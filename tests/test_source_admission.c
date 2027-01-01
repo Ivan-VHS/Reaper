@@ -30,11 +30,12 @@ static int expect_format(
 
 static int test_required_extensions_are_routed(void)
 {
-    REQUIRE(expect_format("src/target.ptl", ".ptl", "pytyliki-target-contract", "Pytyliki", REAPER_SOURCE_ROUTE_CONTRACT_VALIDATOR));
+    REQUIRE(expect_format("src/target.ptl", ".ptl", "pytyliki-source-v1", "Pytyliki", REAPER_SOURCE_ROUTE_CONTRACT_VALIDATOR));
     REQUIRE(expect_format("audit.opl", ".opl", "oplague-inspection-v1", "OPlague", REAPER_SOURCE_ROUTE_DELEGATED_READ_ONLY));
     REQUIRE(expect_format("app.ka", ".ka", "reaper-ka-uk", "Reaper", REAPER_SOURCE_ROUTE_REAPER_PROFILE));
     REQUIRE(expect_format("proof.gdr", ".gdr", "god-ra-source", "Reaper", REAPER_SOURCE_ROUTE_STATIC_VALIDATOR));
     REQUIRE(expect_format("src/main.most", ".most", "reaper-most-ru", "Reaper", REAPER_SOURCE_ROUTE_REAPER_PROFILE));
+    REQUIRE(expect_format("src/main.most-uk", ".most-uk", "reaper-most-uk", "Reaper", REAPER_SOURCE_ROUTE_REAPER_PROFILE));
     return 1;
 }
 
