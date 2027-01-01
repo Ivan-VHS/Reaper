@@ -135,7 +135,9 @@
         "KAS-001",
         "KAS-002",
         "KAS-003",
-        "KAS-004"
+        "KAS-004",
+        "KAS-005",
+        "KAS-006"
       ]
     },
     {
@@ -1275,6 +1277,43 @@
         "RPR-004"
       ],
       "acceptance": "all 13 repository bindings match the canonical task registry; duplicated generic roadmap content is removed or reduced to migration pointers; retained domain specifications are inventoried",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "KAS-005",
+      "owner": "kaskad",
+      "phase": "S4",
+      "title": "Operate institute governance, independent review and evidence-led external recognition",
+      "dependencies": [
+        "KAS-001",
+        "KAS-003"
+      ],
+      "acceptance": "the Institute and book series remain distinct; statutes, roles, decision logs, review submissions and external outcomes are versioned; claimed recognition is backed by an independently verifiable record; planned applications are not reported as recognition",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "high"
+    },
+    {
+      "id": "KAS-006",
+      "owner": "kaskad",
+      "phase": "S6",
+      "title": "Build and publish the Kaskad book series from canonical research sources",
+      "dependencies": [
+        "KAS-001",
+        "KAS-003",
+        "KAS-005"
+      ],
+      "acceptance": "canonical manuscript, source provenance manifest, editorial review, reproducible PDF/EPUB/HTML artifacts where supported, formula/font/link validation, version tag and archive are produced; preflight is not represented as a public release",
       "status": "planned",
       "required_receipts": [
         "source_commit",
