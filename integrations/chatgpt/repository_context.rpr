@@ -1,0 +1,17 @@
+# Reaper: canonical language and orchestration authority.
+craft assistant_repository_name() {
+    yield "Ivan-VHS/Reaper"
+}
+
+craft assistant_repository_mission() {
+    yield [
+        "Reaper owns canonical language semantics, compiler policy, typed IR, runtime contracts and general application orchestration.",
+        "New general-purpose product logic and cross-repository policy use the canonical .rpr language contract.",
+        "Pytyliki owns bounded native mechanisms and ABI services; specialist repositories retain domain algorithms.",
+        "Reference-runtime support and native C17 compiler support have distinct maturity gates."
+    ]
+}
+
+craft assistant_authoritative_sources() {
+    yield ["AGENTS.md", "LANGUAGE.md", "docs/LANGUAGE_CANON.md", "docs/LANGUAGE_FABRIC_V1.md", "language/language-canon.v1.json", "tests and conformance fixtures"]
+}
