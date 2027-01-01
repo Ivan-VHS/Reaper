@@ -98,6 +98,7 @@ class Lexer:
     """Convert source text into a profile-aware, position-aware token stream."""
 
     _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", "..", "+-", "--", "=+", "??"}
+    _DOMAIN_TAGS = frozenset({"bus"})
     _ONE_CHAR = set("+-*/%<>(){}[],:;>.")
     _MULTI_CHAR = (
         "&&&", "...", "..<", "..="
