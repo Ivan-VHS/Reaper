@@ -97,13 +97,28 @@ class Token:
 class Lexer:
     """Convert source text into a profile-aware, position-aware token stream."""
 
-    _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", "..", "+-", "--", "=+", "??"}
-    # The shared scanner handles only operators valid in every grammar profile.
-    # Keep :: on its special path (inline composition vs. line continuation) and
-    # ?? on the expressive-v2-only path below.
-    _MULTI_CHAR = tuple(sorted(_TWO_CHAR - {"::", "??"}, key=lambda value: (-len(value), value)))
-    # Three-character reserved forms use token_catalog; -> is diagnosed separately.
-    _RESERVED_MULTI_CHAR = frozenset()
+    _TWO_CHAR = {
+        ":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", "..",
+        "+-", "--", "=+", "??", "?.",
+    }
+    _ONE_CHAR = set("+-*/%<>(){}[],:;>")
+    _GLYPH_CHARS = frozenset(GLYPH_ALPHABET)
+    _DOMAIN_TAGS = frozenset({"bus"})
+    _RESERVED_MULTI_CHAR = frozenset({
+        "...", "=>", "|>>", "|=>", "-+", "--", "&&&", "|||",
+        "<<<", ">>>", "::@", "::*", "::?", "::!",
+    })
+    # Longest-match table shared by glyph and punctuation paths. Keep :: and ..
+    # on their contextual paths; they distinguish pipeline/continuation and
+    # range/legacy meanings respectively.
+    _MULTI_CHAR = tuple(sorted(
+        (_TWO_CHAR - {"::", ".."})
+        | {
+            "...", "..=", "..<", "=>", "|>>", "|=>", "-+",
+            "&&&", "|||", "<<<", ">>>", "::@", "::*", "::?", "::!",
+        },
+        key=lambda value: (-len(value), value),
+    ))
     _ONE_CHAR = set("+-*/%<>(){}[],:;>")
     _GLYPH_CHARS = frozenset(GLYPH_ALPHABET)
 
@@ -510,15 +525,6 @@ class Lexer:
                 return
 
         triplet = self.source[self.index:self.index + 3]
-        if self.profile.grammar_id == "reaper-expressive-v2" and triplet in {"..<", "..="}:
-            for _ in range(3):
-                self._advance()
-            self._append_token(Token(
-                triplet, triplet, start_line, start_column,
-                self._span(start, byte_start, start_line, start_column),
-            ))
-            return
-
         # ZDMO's allocation sigil is a real executable token, not a catalog glyph.
         if triplet == "=$=":
             for _ in range(3):
@@ -587,9 +593,7 @@ class Lexer:
                 start, start + len(pair),
             )
 
-        if pair in self._TWO_CHAR and (
-            pair != "??" or self.profile.grammar_id == "reaper-expressive-v2"
-        ):
+        if pair in self._TWO_CHAR:
             self._advance()
             self._advance()
             self._append_token(Token(
