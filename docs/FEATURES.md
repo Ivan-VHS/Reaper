@@ -36,6 +36,7 @@
 | Reaper Game Engine Roadmap 0–100 | 101 Reaper-authored work-item contracts, stable IDs, dependency validation and maturity inventory | catalog/policy only; not a game-engine runtime |
 | Reaper Game Engine Logic v1 | 25 Reaper functions for bounded fixed-step, collision, input, hitstop, animation, render/audio intents, replay, rollback, snapshots, scripts, AI, progression and telemetry | executable pure logic/validation; host device and privileged mechanisms remain external |
 | Reaper Game Native Mechanisms v1 | Fixed-point OBB rigid-body solver plus Reaper GPU, audio, focused input, network, HMAC and durable-store contracts; C17 host ABI adds capability-gated GPU/audio/sync operations | Reaper solver executable in the reference tree-walk/VM; native device and OS adapters are not yet qualified |
+| Unified Game Online Stack v1 | One engine-owned lifecycle composing transport, HMAC authentication, replay-window, tick/input admission, rollback and durable snapshots | Source-level orchestration policy; real network/crypto/storage providers remain host-qualified work |
 | Quotas/resources | steps, calls, collections, text, heap, open handles | reference runtime |
 | File format registry | suffix/basename metadata, Reaper builtins, C17 lookup ABI | implemented metadata slice; parser/tool adapters and full native source lowering pending |
 | Execution Trace v1 | bounded source-mapped C17 event ledger for compiler/runtime stages | implemented native API; frontend/VM/backend emission hooks pending |

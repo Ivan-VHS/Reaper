@@ -56,6 +56,8 @@ Input events are routed to an authenticated focused surface handle. The Reaper m
 
 ## 6. Network session and replay policy
 
+The engine-level lifecycle, packet/authentication binding, canonical replay state, remote input admission, rollback horizon and durable snapshot gate are composed by [Unified Game Online Stack v1](REAPER_GAME_ONLINE_STACK_V1.md). The focused modules below remain the policy owners; the facade does not replace their host providers.
+
 Source: backend/game_network_stack.rpr.  
 Native operations: net.socket_open, net.resolve, net.connect, net.send, net.receive and net.shutdown under NETWORK.
 
