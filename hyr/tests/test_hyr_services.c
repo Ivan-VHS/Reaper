@@ -355,6 +355,16 @@ static void test_audio_capacity_pan_and_saturation(void) {
     assert(hyr_audio_play(&mixer, &clip, -1, 0, 0u, &untouched) == HYR_AUDIO_INVALID);
     assert(hyr_audio_play(&mixer, &clip, INT16_MAX, INT16_MAX + 1, 0u, &untouched)
         == HYR_AUDIO_INVALID);
+
+    HyrAudioVoiceHandle panned;
+    assert(hyr_audio_play(&mixer, &clip, INT16_MAX, INT16_MIN, 1u, &panned)
+        == HYR_AUDIO_OK);
+    assert(hyr_audio_mix_i16(&mixer, output, 1u) == HYR_AUDIO_OK);
+    assert(output[0] == INT16_MAX && output[1] == 0);
+    assert(hyr_audio_voice_set_mix(&mixer, panned, INT16_MAX, INT16_MAX)
+        == HYR_AUDIO_OK);
+    assert(hyr_audio_mix_i16(&mixer, output, 1u) == HYR_AUDIO_OK);
+    assert(output[0] == 0 && output[1] == INT16_MAX);
 }
 
 static void test_audio_rate_conversion_loop_and_stereo(void) {
