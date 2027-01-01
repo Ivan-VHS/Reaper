@@ -1,0 +1,192 @@
+# HopeYouRise deterministic world lifecycle v2.
+# Reaper validates game commands; the authoritative C17 world remains the execution owner.
+
+export make HYRW_SCHEMA := "hope-you-rise.world-runtime/v2"
+export make HYRW_HANDLE_SCHEMA := "hope-you-rise.entity-handle/v1"
+export make HYRW_MAX_CAPACITY := 65536
+export make HYRW_MAX_SAFE_INTEGER := 9007199254740991
+
+export craft hyrw_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+# World tuple: [schema, world_generation, tick, capacity, slots].
+# Slot tuple: [slot_index, generation, alive].
+export craft hyrw_slot_valid(slot, expected_index) {
+    when kind(slot) != "list" or size(slot) != 3 { yield false }
+    yield hyrw_integer_between(slot[0], 0, HYRW_MAX_CAPACITY - 1) and
+        slot[0] == expected_index and
+        hyrw_integer_between(slot[1], 1, 4294967295) and
+        kind(slot[2]) == "boolean"
+}
+
+export craft hyrw_world_valid(world) {
+    when kind(world) != "list" or size(world) != 5 or
+         world[0] != HYRW_SCHEMA or
+         not hyrw_integer_between(world[1], 1, HYRW_MAX_SAFE_INTEGER) or
+         not hyrw_integer_between(world[2], 0, HYRW_MAX_SAFE_INTEGER) or
+         not hyrw_integer_between(world[3], 1, HYRW_MAX_CAPACITY) or
+         kind(world[4]) != "list" or size(world[4]) != world[3] {
+        yield false
+    }
+    vary index := 0
+    each slot in world[4] {
+        when not hyrw_slot_valid(slot, index) { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft hyrw_world_create(world_generation, capacity) {
+    when not hyrw_integer_between(world_generation, 1, HYRW_MAX_SAFE_INTEGER) or
+         not hyrw_integer_between(capacity, 1, HYRW_MAX_CAPACITY) {
+        yield ["ERR", "HYRW-E0001"]
+    }
+    vary slots := []
+    vary index := 0
+    loop while index < capacity {
+        change slots := push(slots, [index, 1, false])
+        change index := index + 1
+    }
+    yield ["OK", [HYRW_SCHEMA, world_generation, 0, capacity, slots]]
+}
+
+export craft hyrw_handle_valid(world, handle) {
+    when not hyrw_world_valid(world) or
+         kind(handle) != "list" or size(handle) != 2 or
+         not hyrw_integer_between(handle[0], 0, world[3] - 1) or
+         not hyrw_integer_between(handle[1], 1, 4294967295) {
+        yield false
+    }
+    make slot := world[4][handle[0]]
+    yield slot[2] == true and slot[1] == handle[1]
+}
+
+export craft hyrw_handle_make(slot_index, generation) {
+    when not hyrw_integer_between(slot_index, 0, HYRW_MAX_CAPACITY - 1) or
+         not hyrw_integer_between(generation, 1, 4294967295) {
+        yield ["ERR", "HYRW-E0002"]
+    }
+    yield ["OK", [slot_index, generation]]
+}
+
+export craft hyrw_entity_create(world) {
+    when not hyrw_world_valid(world) { yield ["ERR", "HYRW-E0003"] }
+    vary selected := -1
+    each slot in world[4] {
+        when selected == -1 and slot[2] == false {
+            change selected := slot[0]
+        }
+    }
+    when selected == -1 { yield ["ERR", "HYRW-E0004"] }
+
+    vary slots := []
+    vary handle := []
+    each slot in world[4] {
+        when slot[0] == selected {
+            change slots := push(slots, [slot[0], slot[1], true])
+            change handle := [slot[0], slot[1]]
+        } otherwise {
+            change slots := push(slots, slot)
+        }
+    }
+    make next_world := [world[0], world[1], world[2], world[3], slots]
+    yield ["OK", next_world, handle]
+}
+
+export craft hyrw_entity_destroy(world, handle) {
+    when not hyrw_handle_valid(world, handle) { yield ["ERR", "HYRW-E0005"] }
+    when world[4][handle[0]][1] >= 4294967295 { yield ["ERR", "HYRW-E0006"] }
+
+    vary slots := []
+    each slot in world[4] {
+        when slot[0] == handle[0] {
+            change slots := push(slots, [slot[0], slot[1] + 1, false])
+        } otherwise {
+            change slots := push(slots, slot)
+        }
+    }
+    yield ["OK", [world[0], world[1], world[2], world[3], slots]]
+}
+
+export craft hyrw_world_advance(world, step_count, maximum_steps) {
+    when not hyrw_world_valid(world) or
+         not hyrw_integer_between(maximum_steps, 1, 64) or
+         not hyrw_integer_between(step_count, 0, maximum_steps) or
+         world[2] > HYRW_MAX_SAFE_INTEGER - step_count {
+        yield ["ERR", "HYRW-E0007"]
+    }
+    yield ["OK", [world[0], world[1], world[2] + step_count, world[3], world[4]]]
+}
+
+# Ordered command tuple: [world_generation, sequence, tick, command_kind, entity_handle, payload].
+export craft hyrw_command_valid(command, expected_world, previous_sequence, previous_tick) {
+    when kind(command) != "list" or size(command) != 6 or
+         not hyrw_world_valid(expected_world) or
+         command[0] != expected_world[1] or
+         not hyrw_integer_between(command[1], 1, HYRW_MAX_SAFE_INTEGER) or
+         not hyrw_integer_between(command[2], 0, HYRW_MAX_SAFE_INTEGER) or
+         command[1] <= previous_sequence or command[2] < previous_tick or
+         kind(command[3]) != "text" or kind(command[5]) != "list" {
+        yield false
+    }
+    when command[3] == "entity.create" {
+        yield command[4] == nothing and size(command[5]) == 0
+    }
+    when not hyrw_handle_valid(expected_world, command[4]) { yield false }
+    when command[3] == "entity.destroy" { yield size(command[5]) == 0 }
+    when command[3] == "transform.set" {
+        when size(command[5]) != 4 { yield false }
+        each value in command[5] {
+            when not hyrw_integer_between(value, -2147483648, 2147483647) {
+                yield false
+            }
+        }
+        yield true
+    }
+    when command[3] == "velocity.set" {
+        when size(command[5]) != 2 { yield false }
+        each value in command[5] {
+            when not hyrw_integer_between(value, -2147483648, 2147483647) {
+                yield false
+            }
+        }
+        yield true
+    }
+    when command[3] == "animation.play" {
+        when size(command[5]) != 3 { yield false }
+        yield kind(command[5][0]) == "text" and
+            hyrw_integer_between(command[5][1], 1, 65536) and
+            kind(command[5][2]) == "boolean"
+    }
+    yield false
+}
+
+export craft hyrw_command_batch_valid(commands, world, previous_sequence, previous_tick, maximum_count) {
+    when kind(commands) != "list" or
+         not hyrw_integer_between(maximum_count, 1, 16384) or
+         size(commands) > maximum_count or
+         not hyrw_world_valid(world) {
+        yield false
+    }
+    vary sequence := previous_sequence
+    vary tick := previous_tick
+    each command in commands {
+        when not hyrw_command_valid(command, world, sequence, tick) {
+            yield false
+        }
+        change sequence := command[1]
+        change tick := command[2]
+    }
+    yield true
+}
+
+export craft hyrw_contract_valid() {
+    make created := hyrw_world_create(1, 8)
+    when created[0] != "OK" or not hyrw_world_valid(created[1]) { yield false }
+    make spawned := hyrw_entity_create(created[1])
+    when spawned[0] != "OK" or not hyrw_handle_valid(spawned[1], spawned[2]) { yield false }
+    make removed := hyrw_entity_destroy(spawned[1], spawned[2])
+    yield removed[0] == "OK" and not hyrw_handle_valid(removed[1], spawned[2])
+}
