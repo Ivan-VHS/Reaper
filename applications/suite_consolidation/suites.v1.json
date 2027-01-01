@@ -804,122 +804,133 @@
           "id": "cockos",
           "name": "Cockos",
           "kind": "canonical-application",
-          "owner_repository": "Ivan-VHS/DAK",
-          "source": "config/catalogs/duck-applications.v1.json",
-          "status": "legacy-panel",
+          "owner_repository": "Ivan-VHS/VentuSample",
+          "source": "Ivan-VHS/VentuSample",
+          "status": "ventusample-backed-module",
           "preserve_storage_key": "cockos",
           "capabilities": [
             "audio.input.selected",
             "audio.output.manage",
             "recording.user-consent"
-          ]
+          ],
+          "runtime_boundary": "No independent audio/DSP engine is shipped in the DAK shell. Audio production, synthesis and rendering must use the VentuSample implementation."
         },
         {
           "id": "concrete-thump",
           "name": "Concrete Thump",
           "kind": "canonical-application",
-          "owner_repository": "Ivan-VHS/DAK",
-          "source": "config/catalogs/duck-applications.v1.json",
-          "status": "legacy-panel",
+          "owner_repository": "Ivan-VHS/VentuSample",
+          "source": "Ivan-VHS/VentuSample",
+          "status": "ventusample-backed-module",
           "preserve_storage_key": "concrete-thump",
           "capabilities": [
             "audio.profiles.read",
             "audio.profiles.write"
-          ]
+          ],
+          "runtime_boundary": "No independent audio/DSP engine is shipped in the DAK shell. Audio production, synthesis and rendering must use the VentuSample implementation."
         },
         {
           "id": "audio-routing",
           "name": "audio-routing",
           "kind": "suite-module",
-          "owner_repository": "Ivan-VHS/DAK",
-          "source": "src/mora/app.rpr",
-          "status": "module-provider-required",
+          "owner_repository": "Ivan-VHS/VentuSample",
+          "source": "Ivan-VHS/VentuSample",
+          "status": "ventusample-backed-module",
           "preserve_storage_key": "audio-routing",
-          "capabilities": []
+          "capabilities": [],
+          "runtime_boundary": "No independent audio/DSP engine is shipped in the DAK shell. Audio production, synthesis and rendering must use the VentuSample implementation."
         },
         {
           "id": "audio",
           "name": "audio",
           "kind": "suite-module",
-          "owner_repository": "Ivan-VHS/DAK",
-          "source": "src/mora/app.rpr",
-          "status": "module-provider-required",
+          "owner_repository": "Ivan-VHS/VentuSample",
+          "source": "Ivan-VHS/VentuSample",
+          "status": "ventusample-backed-module",
           "preserve_storage_key": "audio",
-          "capabilities": []
+          "capabilities": [],
+          "runtime_boundary": "No independent audio/DSP engine is shipped in the DAK shell. Audio production, synthesis and rendering must use the VentuSample implementation."
         },
         {
           "id": "dak.media",
           "name": "Audio and Video Player",
           "kind": "canonical-application",
-          "owner_repository": "Ivan-VHS/DAK",
-          "source": "config/catalogs/duck-applications.v1.json",
-          "status": "legacy-panel",
+          "owner_repository": "Ivan-VHS/VentuSample",
+          "source": "Ivan-VHS/VentuSample",
+          "status": "ventusample-backed-module",
           "preserve_storage_key": "dak.media",
           "capabilities": [
             "files.read.selected",
             "network.stream.request",
             "audio.output.manage"
-          ]
+          ],
+          "runtime_boundary": "No independent audio/DSP engine is shipped in the DAK shell. Audio production, synthesis and rendering must use the VentuSample implementation."
         },
         {
           "id": "tone-lab",
           "name": "tone-lab",
           "kind": "suite-module",
-          "owner_repository": "Ivan-VHS/DAK",
-          "source": "src/mora/app.rpr",
-          "status": "module-provider-required",
+          "owner_repository": "Ivan-VHS/VentuSample",
+          "source": "Ivan-VHS/VentuSample",
+          "status": "ventusample-backed-module",
           "preserve_storage_key": "tone-lab",
-          "capabilities": []
+          "capabilities": [],
+          "runtime_boundary": "No independent audio/DSP engine is shipped in the DAK shell. Audio production, synthesis and rendering must use the VentuSample implementation."
         },
         {
           "id": "chop-desk",
           "name": "chop-desk",
           "kind": "suite-module",
-          "owner_repository": "Ivan-VHS/DAK",
-          "source": "src/mora/app.rpr",
-          "status": "module-provider-required",
+          "owner_repository": "Ivan-VHS/VentuSample",
+          "source": "Ivan-VHS/VentuSample",
+          "status": "ventusample-backed-module",
           "preserve_storage_key": "chop-desk",
-          "capabilities": []
+          "capabilities": [],
+          "runtime_boundary": "No independent audio/DSP engine is shipped in the DAK shell. Audio production, synthesis and rendering must use the VentuSample implementation."
         },
         {
           "id": "pocket-engine",
           "name": "pocket-engine",
           "kind": "suite-module",
-          "owner_repository": "Ivan-VHS/DAK",
-          "source": "src/mora/app.rpr",
-          "status": "module-provider-required",
+          "owner_repository": "Ivan-VHS/VentuSample",
+          "source": "Ivan-VHS/VentuSample",
+          "status": "ventusample-backed-module",
           "preserve_storage_key": "pocket-engine",
-          "capabilities": []
+          "capabilities": [],
+          "runtime_boundary": "No independent audio/DSP engine is shipped in the DAK shell. Audio production, synthesis and rendering must use the VentuSample implementation."
         },
         {
           "id": "crate",
           "name": "crate",
           "kind": "suite-module",
-          "owner_repository": "Ivan-VHS/DAK",
-          "source": "src/mora/app.rpr",
-          "status": "module-provider-required",
+          "owner_repository": "Ivan-VHS/VentuSample",
+          "source": "Ivan-VHS/VentuSample",
+          "status": "ventusample-backed-module",
           "preserve_storage_key": "crate",
-          "capabilities": []
+          "capabilities": [],
+          "runtime_boundary": "No independent audio/DSP engine is shipped in the DAK shell. Audio production, synthesis and rendering must use the VentuSample implementation."
         },
         {
           "id": "route-graph",
           "name": "route-graph",
           "kind": "suite-module",
-          "owner_repository": "Ivan-VHS/DAK",
-          "source": "src/mora/app.rpr",
-          "status": "module-provider-required",
+          "owner_repository": "Ivan-VHS/VentuSample",
+          "source": "Ivan-VHS/VentuSample",
+          "status": "ventusample-backed-module",
           "preserve_storage_key": "route-graph",
-          "capabilities": []
+          "capabilities": [],
+          "runtime_boundary": "No independent audio/DSP engine is shipped in the DAK shell. Audio production, synthesis and rendering must use the VentuSample implementation."
         },
         {
           "id": "print-meter-receipt",
           "name": "print-meter-receipt",
           "kind": "suite-module",
-          "owner_repository": "Ivan-VHS/DAK",
-          "source": "src/mora/app.rpr",
-          "status": "module-provider-required",
+          "owner_repository": "Ivan-VHS/VentuSample",
+          "source": "Ivan-VHS/VentuSample",
+          "status": "ventusample-backed-module",
           "preserve_storage_key": "print-meter-receipt",
-          "capabilities": []
+          "capabilities": [],
+          "runtime_boundary": "No independent audio/DSP engine is shipped in the DAK shell. Audio production, synthesis and rendering must use the VentuSample implementation."
         },
         {
           "id": "repo:ventusample",
@@ -2411,7 +2422,9 @@
       "kind": "canonical-application",
       "source": "config/catalogs/duck-applications.v1.json",
       "preserve_storage_key": "dak.media",
-      "launchable_alias": true
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/VentuSample",
+      "domain_owner_note": "VentuSample is the sole audio/DSP source owner."
     },
     {
       "legacy_id": "dak.editor",
@@ -2447,7 +2460,9 @@
       "kind": "canonical-application",
       "source": "config/catalogs/duck-applications.v1.json",
       "preserve_storage_key": "cockos",
-      "launchable_alias": true
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/VentuSample",
+      "domain_owner_note": "VentuSample is the sole audio/DSP source owner."
     },
     {
       "legacy_id": "kavun",
@@ -2555,7 +2570,9 @@
       "kind": "canonical-application",
       "source": "config/catalogs/duck-applications.v1.json",
       "preserve_storage_key": "concrete-thump",
-      "launchable_alias": true
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/VentuSample",
+      "domain_owner_note": "VentuSample is the sole audio/DSP source owner."
     },
     {
       "legacy_id": "seu-beu",
@@ -3565,5 +3582,9 @@
       "data_policy": "local_catalog_and_source_evidence",
       "native_execution": "disabled_until_DABI64_dispatch_is_registered"
     }
-  ]
+  ],
+  "audio_dsp_ownership": {
+    "owner_repository": "Ivan-VHS/VentuSample",
+    "rule": "All audio creation, synthesis, DSP, sample generation and render functionality is owned by VentuSample. Legacy Cockos and Concrete Thump names are routes/modules, not independent audio engines."
+  }
 }
