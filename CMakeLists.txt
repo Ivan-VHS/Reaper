@@ -2067,6 +2067,7 @@ install(FILES include/reaper/win32_fabric.h DESTINATION include/reaper)
 install(FILES include/reaper/fundamental_atoms.h DESTINATION include/reaper)
 
 install(TARGETS reaper-c reaper-source-route reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
+install(TARGETS reaper_source_admission ARCHIVE DESTINATION lib)
 install(TARGETS reaper_hyter ARCHIVE DESTINATION lib)
 install(FILES include/reaper/hyter.h DESTINATION include/reaper)
 install(TARGETS reaper_most_text reaper_markdown reaper_volt15 reaper_intrinsics hyr reaper_hope_you_rise_combat reaper_hope_you_rise_presentation ARCHIVE DESTINATION lib)
