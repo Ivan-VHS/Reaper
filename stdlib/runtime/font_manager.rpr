@@ -1,0 +1,82 @@
+# Reaper Font Manager v1.
+# Policy and request construction only. The fonts.v1 host adapter performs I/O.
+import "host_gateway.rpr" as host
+
+make FONT_MANAGER_ABI := 1
+make FONT_MANAGER_MAX_FILES := 256
+make FONT_MANAGER_MAX_FILE_BYTES := 134217728
+make FONT_MANAGER_EXTENSIONS := [".ttf", ".otf", ".ttc", ".otc"]
+
+craft _font_safe_filename(name) {
+    when kind(name) != "text" or size(name) < 5 or size(name) > 255 { yield false }
+    when contains(name, "/") or contains(name, "\\") or contains(name, ":") or contains(name, "..") { yield false }
+    make extension := lower(name[-4..])
+    when not contains(FONT_MANAGER_EXTENSIONS, extension) { yield false }
+    yield true
+}
+
+craft _font_sha256_valid(digest) {
+    when kind(digest) != "text" or size(digest) != 64 { yield false }
+    each character in digest {
+        when not ((character >= "0" and character <= "9") or (character >= "a" and character <= "f")) {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft font_package_validate(records) {
+    when kind(records) != "list" or size(records) < 1 or size(records) > FONT_MANAGER_MAX_FILES {
+        yield [false, "RPR-FONT-0001", "package must contain 1..256 font records"]
+    }
+    vary names := []
+    each record in records {
+        when kind(record) != "list" or size(record) != 5 {
+            yield [false, "RPR-FONT-0002", "record must contain filename, family, size, SHA-256 and licence"]
+        }
+        when not _font_safe_filename(record[0]) or kind(record[1]) != "text" or
+             size(record[1]) == 0 or size(record[1]) > 128 {
+            yield [false, "RPR-FONT-0003", "font filename or family is invalid"]
+        }
+        when kind(record[2]) != "number" or record[2] < 1 or
+             record[2] > FONT_MANAGER_MAX_FILE_BYTES or record[2] % 1 != 0 {
+            yield [false, "RPR-FONT-0004", "font file size is outside the v1 limit"]
+        }
+        when not _font_sha256_valid(record[3]) or kind(record[4]) != "text" or size(record[4]) == 0 {
+            yield [false, "RPR-FONT-0005", "font checksum or licence metadata is missing"]
+        }
+        when contains(names, lower(record[0])) {
+            yield [false, "RPR-FONT-0006", "duplicate font filename"]
+        }
+        change names := push(names, lower(record[0]))
+    }
+    yield [true, "FONT_PACKAGE_VALID", names]
+}
+
+export craft font_operation_request(action, records, manifest_id, auth, request_id) {
+    when action != "install" and action != "replace" and action != "uninstall" and action != "inventory" {
+        yield [false, "RPR-FONT-0010", "operation is not supported"]
+    }
+    when action == "install" or action == "replace" {
+        make checked := font_package_validate(records)
+        when not checked[0] { yield checked }
+    }
+    when action == "uninstall" and (kind(manifest_id) != "text" or size(manifest_id) == 0 or size(manifest_id) > 128) {
+        yield [false, "RPR-FONT-0011", "uninstall requires a bounded manager manifest identity"]
+    }
+    make operation := "fonts.inventory.read"
+    make payload := ["current-user", "owned-manifest-v1"]
+    when action == "install" {
+        change operation := "fonts.install.user"
+        change payload := ["current-user", records, "sha256-before-publish", "no-overwrite-unowned"]
+    }
+    when action == "replace" {
+        change operation := "fonts.replace.user"
+        change payload := ["current-user", records, manifest_id, "stage-verify-atomic-rollback"]
+    }
+    when action == "uninstall" {
+        change operation := "fonts.uninstall.user"
+        change payload := ["current-user", manifest_id, "remove-only-unchanged-owned-files"]
+    }
+    yield host["host_request_make"](operation, request_id, payload, auth, 30000)
+}
