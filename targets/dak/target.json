@@ -1,0 +1,17 @@
+{
+  "schema": "reaper.dak-target.v1",
+  "target": "wasm32-wasip1",
+  "artifact_extension": ".dak",
+  "source_ir": "typed FlowIR",
+  "lowering": "verified FlowIR to WebAssembly core module",
+  "manifest_schema": "dak.manifest.v1",
+  "abi": "dak-wasi-v1",
+  "payload_kind": "wasm32-wasip1",
+  "packaging_command": "dak-exec pack --manifest <manifest.json> --module <module.wasm> --out <output.dak>",
+  "post_build_checks": [
+    "validate target ABI and imported WASI functions",
+    "package using DAKEXE v1.0",
+    "run dak-exec verify before artifact publication"
+  ],
+  "native_fallback": "separate platform target; never embed PE/ELF/Mach-O in DAKEXE v1.0"
+}

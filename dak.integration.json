@@ -1,0 +1,44 @@
+{
+  "schema_version": "1.0",
+  "repository": "Ivan-VHS/Reaper",
+  "project": "Reaper",
+  "role": "typed-compiler-backend-and-artifact-producer",
+  "format_version": "1.0",
+  "payload_target": "wasm32-wasip1",
+  "runtime": {
+    "engine": "Wasmtime",
+    "launcher": "dak-exec verify / dak-exec run",
+    "host_policy": "least-privilege-wasi"
+  },
+  "host_compatibility": {
+    "DAK": "DABI64/WASI native kernel adapter planned; not hardware-validated",
+    "Windows": "PE launcher plus compatible Wasmtime required; CI matrix configured, remote run pending",
+    "Linux": "ELF launcher plus compatible Wasmtime required; CI matrix configured, remote run pending",
+    "macOS": "Mach-O launcher plus compatible Wasmtime required; CI matrix configured, remote run pending"
+  },
+  "contract": {
+    "inputs": [
+      "Typed FlowIR after semantic validation",
+      "WASM32-WASIP1 module and dak.manifest.v1"
+    ],
+    "outputs": [
+      "A .dak compilation target",
+      "Verifier result and artifact digest receipt"
+    ],
+    "capabilities": [
+      "wasi-preview1"
+    ],
+    "conformance": [
+      "validate DAKEXE v1.0 header and bounded sections",
+      "verify SHA-256 and WebAssembly 1.0 signature",
+      "fail closed on unsupported payloads and host permissions"
+    ]
+  },
+  "security": {
+    "native_payloads_allowed": false,
+    "hash_semantics": "integrity-only",
+    "publisher_authentication": "not-defined-in-v1",
+    "host_grants": "runtime-controlled"
+  },
+  "integration_state": "contract-defined"
+}
