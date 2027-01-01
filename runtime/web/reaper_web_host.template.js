@@ -144,7 +144,7 @@
       case "input_type":
         if (role !== "input" || ![
           "text", "search", "email", "password", "number", "tel", "url",
-          "checkbox", "radio", "date", "time", "submit", "reset", "button"
+          "checkbox", "radio", "date", "time", "range", "submit", "reset", "button"
         ].includes(value)) fail("unsupported input type");
         break;
       case "disabled":
