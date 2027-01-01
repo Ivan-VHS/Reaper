@@ -1,0 +1,116 @@
+# RIFT WARDEN — fixed duel command and attack-profile policy v1.
+# Reaper validates data and command admission; DAK/HopeYouRise own the simulation.
+
+export make RIFT_WARDEN_POLICY_SCHEMA := "rift-warden.reaper-policy/v1"
+export make RIFT_WARDEN_TICK_RATE_HZ := 120
+export make RIFT_WARDEN_INPUT_BUFFER_FRAMES := 3
+export make RIFT_WARDEN_PERFECT_PARRY_MS := 140
+export make RIFT_WARDEN_NORMAL_PARRY_MS := 220
+export make RIFT_WARDEN_PERFECT_SHIFT_MS := 150
+export make RIFT_WARDEN_COUNTER_START_MS := 450
+export make RIFT_WARDEN_COUNTER_END_MS := 650
+export make RIFT_WARDEN_ALLOWED_ACTIONS := [
+    "strike", "parry", "shift", "counter",
+    "spacing_left", "spacing_right", "spacing_forward", "spacing_back"
+]
+export make RIFT_WARDEN_FORBIDDEN_ACTIONS := [
+    "walk", "run", "sprint", "jump", "roll", "navmesh_move", "free_dodge"
+]
+
+export craft rw_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+export craft rw_root_lock_valid(player_root, boss_root) {
+    when kind(player_root) != "list" or size(player_root) != 3 or
+         kind(boss_root) != "list" or size(boss_root) != 3 {
+        yield false
+    }
+    yield player_root[0] == 0 and player_root[1] == 0 and player_root[2] == 0 and
+        boss_root[0] == 0 and boss_root[1] == 0 and boss_root[2] == -4.5
+}
+
+export craft rw_timing_profile_valid(tick_rate_hz, buffer_frames,
+    perfect_parry_ms, normal_parry_ms, perfect_shift_ms,
+    counter_start_ms, counter_end_ms, strike_startup_ms) {
+    yield tick_rate_hz == RIFT_WARDEN_TICK_RATE_HZ and
+        buffer_frames == RIFT_WARDEN_INPUT_BUFFER_FRAMES and
+        perfect_parry_ms == RIFT_WARDEN_PERFECT_PARRY_MS and
+        normal_parry_ms == RIFT_WARDEN_NORMAL_PARRY_MS and
+        normal_parry_ms >= perfect_parry_ms and
+        perfect_shift_ms == RIFT_WARDEN_PERFECT_SHIFT_MS and
+        counter_start_ms == RIFT_WARDEN_COUNTER_START_MS and
+        counter_end_ms == RIFT_WARDEN_COUNTER_END_MS and
+        counter_end_ms > counter_start_ms and
+        strike_startup_ms == 200
+}
+
+# Attack: [stable_id, windup_ticks, active_ticks, recovery_ticks, damage, shape, unblockable].
+export craft rw_attack_profile_valid(attack) {
+    when kind(attack) != "list" or size(attack) != 7 or
+         kind(attack[0]) != "text" or size(attack[0]) == 0 or
+         not rw_integer_between(attack[1], 1, 120) or
+         not rw_integer_between(attack[2], 1, 60) or
+         not rw_integer_between(attack[3], 1, 240) or
+         not rw_integer_between(attack[4], 1, 1000) or
+         not contains(["high", "thrust", "sweep", "projectile", "unblockable", "bait"], attack[5]) or
+         kind(attack[6]) != "boolean" {
+        yield false
+    }
+    when attack[6] { yield attack[5] == "unblockable" }
+    yield attack[5] != "unblockable"
+}
+
+export craft rw_shift_matches(attack_shape, shift_kind) {
+    when attack_shape == "high" { yield shift_kind == "slip" }
+    when attack_shape == "sweep" { yield shift_kind == "pivot" }
+    when attack_shape == "projectile" or attack_shape == "unblockable" {
+        yield shift_kind == "rift"
+    }
+    when attack_shape == "thrust" { yield contains(["slip", "pivot"], shift_kind) }
+    yield false
+}
+
+export craft rw_counter_admissible(elapsed_ms, perfect_defense, boss_staggered) {
+    yield perfect_defense == true and boss_staggered == true and
+        rw_integer_between(elapsed_ms, RIFT_WARDEN_COUNTER_START_MS,
+            RIFT_WARDEN_COUNTER_END_MS)
+}
+
+export craft rw_action_admissible(action, player_alive, boss_mode, counter_open) {
+    when not contains(RIFT_WARDEN_ALLOWED_ACTIONS, action) { yield false }
+    when contains(RIFT_WARDEN_FORBIDDEN_ACTIONS, action) { yield false }
+    when not player_alive { yield false }
+    when action == "counter" { yield counter_open == true }
+    when action == "strike" {
+        yield boss_mode == "recovery" or boss_mode == "staggered"
+    }
+    yield true
+}
+
+export craft rw_phase_valid(phase, boss_health_percent) {
+    when not rw_integer_between(boss_health_percent, 0, 100) { yield false }
+    when phase == "examination" {
+        yield boss_health_percent > 66
+    }
+    when phase == "fracture" {
+        yield boss_health_percent <= 66 and boss_health_percent > 33
+    }
+    when phase == "last_warden" {
+        yield boss_health_percent <= 33
+    }
+    yield false
+}
+
+export craft rw_profile_valid(schema, tick_rate_hz, buffer_frames,
+    player_root, boss_root, timing_profile) {
+    when schema != RIFT_WARDEN_POLICY_SCHEMA or
+         not rw_root_lock_valid(player_root, boss_root) or
+         kind(timing_profile) != "list" or size(timing_profile) != 8 {
+        yield false
+    }
+    yield rw_timing_profile_valid(tick_rate_hz, buffer_frames,
+        timing_profile[0], timing_profile[1], timing_profile[2],
+        timing_profile[3], timing_profile[4], timing_profile[5])
+}
