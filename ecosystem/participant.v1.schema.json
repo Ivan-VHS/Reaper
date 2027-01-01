@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/ecosystem/participant.v1.schema.json",
+  "title": "Reaper portfolio participant v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "repository",
+    "repository_id",
+    "coordinator",
+    "coordinator_entrypoint",
+    "portfolio_registry",
+    "protocol",
+    "adapter_entrypoint",
+    "conformance_entrypoint",
+    "role",
+    "domain_authority",
+    "state",
+    "discovery_mode",
+    "execution_enabled",
+    "default_effects",
+    "capabilities"
+  ],
+  "properties": {
+    "schema": {
+      "const": "ivan-vhs.reaper-participant.v1"
+    },
+    "version": {
+      "const": 1
+    },
+    "repository": {
+      "type": "string",
+      "pattern": "^Ivan-VHS/[A-Za-z0-9._-]+$"
+    },
+    "repository_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "coordinator": {
+      "const": "Ivan-VHS/Reaper"
+    },
+    "coordinator_entrypoint": {
+      "const": "reaper/portfolio_gateway.rpr"
+    },
+    "portfolio_registry": {
+      "const": "ecosystem/portfolio.v1.json"
+    },
+    "protocol": {
+      "const": "ivan-vhs.reaper-peer.v1"
+    },
+    "adapter_entrypoint": {
+      "type": "string",
+      "minLength": 1
+    },
+    "conformance_entrypoint": {
+      "type": "string",
+      "minLength": 1
+    },
+    "role": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "domain_authority": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024
+    },
+    "state": {
+      "enum": [
+        "canonical",
+        "contract-only",
+        "qualified",
+        "disabled"
+      ]
+    },
+    "discovery_mode": {
+      "enum": [
+        "metadata-only",
+        "local-registry"
+      ]
+    },
+    "execution_enabled": {
+      "type": "boolean"
+    },
+    "default_effects": {
+      "const": "deny"
+    },
+    "capabilities": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "operation",
+          "summary",
+          "provider",
+          "required_effects"
+        ],
+        "properties": {
+          "operation": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9_-]*){1,7}$"
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "provider": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "required_effects": {
+            "type": "array",
+            "uniqueItems": true,
+            "maxItems": 32,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        }
+      }
+    }
+  }
+}
