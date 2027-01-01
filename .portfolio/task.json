@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
-  "task_id": "2027-01-01-hyr-engine-consolidation",
+  "task_id": "2027-01-01-hyr-zig-native-profile",
   "repository": "Ivan-VHS/Reaper",
-  "contribution": "Coordinate the 13-repository HYR engine consolidation, preserve Reaper policy ownership, update the canonical work order and expose explicit local and remote verification semantics.",
+  "contribution": "Define Reaper-to-Zig native toolchain ownership and a narrow, versioned C ABI boundary; Python is excluded from the HopeYouRise bundle only.",
   "deliverables": [
-    "docs/HYR_ENGINE_CONSOLIDATION_PORTFOLIO_V1.md"
+    "docs/HYR_ZIG_TOOLCHAIN_BRIDGE_V1.md"
   ],
-  "evidence": "GitHub artifact commit b6da98f7da9fa650f6887a66732296b6f7141df6 created docs/HYR_ENGINE_CONSOLIDATION_PORTFOLIO_V1.md on the repository default branch; task manifest is updated separately. Local task CI and the global portfolio gate have not yet been observed.",
+  "evidence": "GitHub commit 11faae758488075288e29d90ed43dd70fc0919ec adds docs/HYR_ZIG_TOOLCHAIN_BRIDGE_V1.md on the repository default branch. This repository-specific artifact is in place; cross-repository Zig CI and final package verification remain pending.",
   "status": "implemented"
 }
