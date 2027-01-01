@@ -4,7 +4,40 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#ifdef __cplusplus
+#if defined(_MSC_VER) && !defined(__cplusplus)
+/* MSVC's C frontend does not ship the C11 <stdatomic.h> implementation.
+   Windows Interlocked primitives provide the same SPSC acquire/release
+   boundary (as full barriers) without introducing a lock or heap allocation. */
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+typedef volatile LONG HyrAtomicUint32;
+typedef volatile LONG64 HyrAtomicUint64;
+#define memory_order_relaxed 0
+#define memory_order_acquire 2
+#define memory_order_release 3
+#define atomic_init(object, value) atomic_store_explicit((object), (value), memory_order_relaxed)
+#define atomic_is_lock_free(object) ((void)(object), 1)
+#define atomic_load_explicit(object, order) \
+    ((void)(order), (sizeof(*(object)) == sizeof(LONG)) \
+        ? (uint64_t)InterlockedCompareExchange((volatile LONG *)(object), 0, 0) \
+        : (uint64_t)InterlockedCompareExchange64((volatile LONG64 *)(object), 0, 0))
+#define atomic_store_explicit(object, value, order) do { \
+    (void)(order); \
+    if (sizeof(*(object)) == sizeof(LONG)) \
+        (void)InterlockedExchange((volatile LONG *)(object), (LONG)(value)); \
+    else \
+        (void)InterlockedExchange64((volatile LONG64 *)(object), (LONG64)(value)); \
+} while (0)
+#define atomic_fetch_add_explicit(object, value, order) \
+    ((void)(order), (sizeof(*(object)) == sizeof(LONG)) \
+        ? (uint64_t)InterlockedExchangeAdd((volatile LONG *)(object), (LONG)(value)) \
+        : (uint64_t)InterlockedExchangeAdd64((volatile LONG64 *)(object), (LONG64)(value)))
+#elif defined(__cplusplus)
 #include <atomic>
 typedef std::atomic<uint_least32_t> HyrAtomicUint32;
 typedef std::atomic<uint_fast64_t> HyrAtomicUint64;
