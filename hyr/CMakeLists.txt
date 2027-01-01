@@ -33,6 +33,7 @@ add_library(hyr STATIC
     src/physics.c
     src/rollback.c
     src/scene.c
+    src/scene_graph.c
     src/techniques.c
     src/texture_import.c
 )
