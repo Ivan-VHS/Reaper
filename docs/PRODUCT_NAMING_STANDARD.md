@@ -88,7 +88,7 @@ Choose names that communicate the actual domain role, state, unit or operation. 
 
 The ordinary language term **duck typing** is unrelated to the operating-system brand. Preserve it, Reaper's structural-inspection profile and its `duck_*` language built-ins. Existing C ABI symbol names that contain historical terminology remain compatibility identifiers until a separately versioned ABI migration is designed; they are not product-display names.
 
-Legacy machine identifiers such as `duckos` may remain accepted by existing schema versions for backward compatibility. New user-facing text and new product documentation must use **DAK OS** or **DAK**. Preserve existing producer/consumer compatibility during any separately reviewed wire-format migration.
+Historical machine identifiers may remain accepted only at explicitly versioned compatibility boundaries. All new user-facing text, product documentation, interfaces and release material must use **DAK OS** or **DAK**. Preserve existing producer/consumer compatibility during any separately reviewed wire-format migration.
 
 This is a product-identity correction, not authorization for destructive renames.
 
