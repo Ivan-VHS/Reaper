@@ -12,6 +12,18 @@ make inventory := migration["source_record"](
 )
 assert(inventory[0], "HTML source can be inventoried with a Reaper target")
 
+
+make sha256 := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+make sha256_record := migration["source_record"](
+    "assets/theme.css",
+    "css",
+    sha256,
+    "reaper-migration/sources/assets/theme.css.rpr",
+    "inventory",
+    []
+)
+assert(sha256_record[0], "64-character Git object identifiers are accepted")
+
 make wrong_kind := migration["source_record"](
     "desktop/index.html",
     "css",
