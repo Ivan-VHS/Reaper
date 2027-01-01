@@ -2,16 +2,14 @@
 
 **Status:** normative cross-repository work-selection contract  
 **Coordinator:** Reaper  
-**Canonical language tracks:** Pytyliki, Oplag, Ventu, Reaper and Ynifed  
-**Workstreams:** Language Engineering · Hardware & Native Engineering · Domain & Integration Engineering  
-**Machine-readable registry:** [`.vhs/language-work-router.v1.json`](../.vhs/language-work-router.v1.json)  
-**Registry schema:** [`vhs.language-work-router.v1.schema.json`](../schemas/vhs.language-work-router.v1.schema.json)  
-**Local repository map:** [`.vhs/workstream-map.v1.json`](../.vhs/workstream-map.v1.json)  
-**Local map schema:** [`.vhs/workstream-map.v1.schema.json`](../.vhs/workstream-map.v1.schema.json)
+**Core language-federation scope:** Pytyliki, OPlague/OPL, VentuSample/VENTU, Reaper and Ynifed  
+**Global repository scope:** all ten repositories mapped by [Repository–Language Symbiosis Standard v1](REPOSITORY_LANGUAGE_SYMBIOSIS_V1.md)  
+**Machine-readable source:** [`.vhs/language-work-router.v1.json`](../.vhs/language-work-router.v1.json)  
+**Schema:** [`vhs.language-work-router.v1.schema.json`](../schemas/vhs.language-work-router.v1.schema.json)
 
 ## 1. Purpose and governing model
 
-This router separates engineering work by the kind of artifact being changed, then selects the language and repository that canonically own that artifact. It is an ownership and decision contract, not a language merger, universal compiler, build system or autonomous background service.
+This router makes engineering work discoverable and consistently assignable without merging independent language grammars or moving code into a single repository. Every request is classified into three workstreams, then assigned to the repository that owns the canonical artifact being changed. For reciprocal repository/language enrichment across all ten connected repositories, apply the [Repository–Language Symbiosis Standard v1](REPOSITORY_LANGUAGE_SYMBIOSIS_V1.md); this router continues to define the narrower four-language federation and its existing ownership boundaries.
 
 The ecosystem uses **five canonical language tracks** with different identities:
 
@@ -122,7 +120,15 @@ For the requested capability:
 
 Do not add syntax just to increase feature counts. Do not treat a grammar document, AST schema, parser, static manifest, fake backend or passing metadata validation as proof of executable behavior.
 
-## 7. Repository ownership and handoff protocol
+1. Read this registry, the [Repository–Language Symbiosis Standard v1](REPOSITORY_LANGUAGE_SYMBIOSIS_V1.md), the target repository's `AGENTS.md`, `.vhs/language-profile.v1.json`, local `.vhs/workstream-map.v1.json`, feature matrix, source and tests. Validate the local map against its mirrored `.vhs/workstream-map.v1.schema.json`.
+2. Identify the canonical artifact being changed. A filename extension or matching keyword is only a clue, never sufficient proof of ownership.
+3. Select one primary workstream and one primary repository. Name supporting repositories only when a concrete interface requires them.
+4. Check current maturity. A proposal, schema, catalog, parser, fake backend or contract is not automatically an executable language feature or physical hardware support.
+5. Preserve language independence and single-owner-per-module rules. Reuse must pass through an explicit, versioned source/IR/ABI/data contract with ownership, effects, budgets and conformance evidence.
+6. Keep hardware discovery and package inspection non-mutating by default. OPlague may orchestrate only its documented Windows user-mode PnP/Driver Store transactions through exact-target plans, expiring typed approval, an already elevated session, native request validation, backups, post-state verification and audit. Kernel/firmware writes, MMIO, DMA and other privileged mechanisms require separate capability design and recovery evidence.
+7. Preserve existing domain-owned implementations until replacement behavior, numerical results, malformed-input cases, resource bounds and compatibility pass their gates.
+8. If the selected artifact remains genuinely ambiguous after inspection, ask one focused question rather than modifying multiple repositories speculatively.
+9. Report the chosen language/repository, primary and supporting workstreams, changed files and exact checks actually run.
 
 | Repository | Language Engineering | Hardware & Native Engineering | Domain & Integration Engineering |
 |---|---|---|---|
