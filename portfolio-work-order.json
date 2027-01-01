@@ -65,13 +65,14 @@
       "task_id": "2027-01-01-reaper-portfolio-federation-v1",
       "branch": "feat/reaper-portfolio-federation-2027-01-01",
       "role": "Windows device inventory and driver/package evidence workbench.",
-      "contribution": "Expose read-only device snapshot validation and bounded package inspection planning while explicitly withholding install, removal and firmware mutation.",
+      "contribution": "Expose read-only device snapshot validation and bounded package inspection planning while explicitly withholding install, removal and firmware mutation. The peer branch also repairs the missing .gitmodules URL for its already-pinned Reaper submodule to unblock checkout.",
       "deliverables": [
         "src/reaper/portfolio_gateway_v1.rpr",
         "src/reaper/tests/portfolio_gateway_v1_tests.rpr",
-        ".portfolio/task.json"
+        ".portfolio/task.json",
+        ".gitmodules"
       ],
-      "evidence": "The domain-specific reciprocal gateway, focused test and local portfolio task record are committed on feat/reaper-portfolio-federation-2027-01-01. Integration maturity is recorded as reference_runtime_contract; test execution remains pending and no peer-native action is claimed as executed by Reaper.",
+      "evidence": "The domain-specific reciprocal gateway, focused test and local portfolio task record are committed on feat/reaper-portfolio-federation-2027-01-01. Integration maturity is recorded as reference_runtime_contract; test execution remains pending and no peer-native action is claimed as executed by Reaper. OPlague's failed checkout was traced to a missing .gitmodules entry for src/ecosystem/Reaper and repaired on the declared branch; rerun is pending.",
       "status": "implemented",
       "verification_status": "pending",
       "integration_maturity": "reference_runtime_contract"
