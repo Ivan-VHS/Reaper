@@ -34,13 +34,13 @@
     {
       "repository": "Ivan-VHS/Reaper",
       "role": "Flow-first programming language, compiler/toolchain, runtime and Studio; canonical portfolio task orchestrator.",
-      "contribution": "Define the Reaper-to-Zig native toolchain contract, preserve Reaper semantic ownership, and coordinate the 13-repository Python-free HopeYouRise bundle profile.",
+      "contribution": "Define the Reaper-to-Zig native toolchain bridge, preserve Reaper semantic ownership, and coordinate the 13-repository HopeYouRise C17+Zig Python-free bundle and its verification gates.",
       "deliverables": [
         "docs/HYR_ZIG_TOOLCHAIN_BRIDGE_V1.md",
         "portfolio-work-order.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 11faae758488075288e29d90ed43dd70fc0919ec and local task-record commit a793dc9a2cd8acf6155b904dab1da865c9f3f337 are on main; the current work order is updated in this commit.",
+      "evidence": "Toolchain bridge commit 11faae758488075288e29d90ed43dd70fc0919ec; portfolio work-order commit 0a75f1773c6b8301545a9a6de34f6997d15aa8b7; Reaper local task-record update follows this work-order revision. Global portfolio gate result remains pending.",
       "status": "implemented"
     },
     {
@@ -146,7 +146,7 @@
     {
       "repository": "Ivan-VHS/HopeYouRise",
       "role": "Reusable game-engine project: authoritative bounded C17 runtime, deterministic simulation, CPU reference rendering and staged 2D/2.5D/3D foundations.",
-      "contribution": "Add a native Zig 0.17.1 conformance layer for C17 Q16.16 and AABB rules, optional CMake wiring, dedicated CI, version pin and explicit Python-free HopeYouRise export policy.",
+      "contribution": "Maintain the authoritative bounded C17 engine and add Zig 0.17.1 numerical/AABB conformance, optional CMake wiring, a dedicated Zig workflow, and a Python-excluding ZIP builder that packages the full HopeYouRise source plus role-fit artifacts and records from all 12 companion repositories.",
       "deliverables": [
         "engine/hyr/zig/src/hyr.zig",
         "engine/hyr/zig/README.md",
@@ -154,11 +154,15 @@
         ".github/workflows/zig.yml",
         "engine/hyr/CMakeLists.txt",
         "docs/HYR_ZIG_NATIVE_PROFILE_V1.md",
-        "docs/IMPLEMENTATION_STATUS.md"
+        "scripts/build_portfolio_bundle.sh",
+        "provenance/PORTFOLIO_BUNDLE_INPUTS_V1.tsv",
+        "portfolio/README.md",
+        ".github/workflows/portfolio-bundle.yml",
+        ".portfolio/task.json"
       ],
-      "evidence": "Zig source test commit 75a14c5aac6bbdc657c4d9871bfa3e214463f652b54fafe199cd060d09e89f1c, CMake commit e8803a3f9f7f4e09fbc52bbd166c0b9ace89d17f96710f8b53ba789af32196e2 and task-record commit 6f26c852d93b15bd8bac2c8ca233f02de5e51e320b4363d8686084885d9be824 are on main; Zig compiler was unavailable in the execution environment and CI result is pending.",
+      "evidence": "Zig source commit 75a14c5aac6bbdc657c4d9871bfa3e214463f652b54fafe199cd060d09e89f1c; CMake Zig integration commit e8803a3f9f7f4e09fbc52bbd166c0b9ace89d17f96710f8b53ba789af32196e2; archive workflow commit ae8693bfeec629ddcc029f5aa885854139aed915667f7e73df288804d9bd4ac4; bundle script final sparse-checkout fix commit c9c2a70b2d061c11a496e870c99daaefb48f5f0ef621a28fbaf4e6890cf10ddd; local task record commit 47b05c4a447b34fd6e5db9e42d3590812b1482f4f14a4982d9171987c03f7a68. CI results and archive artifact publication remain pending.",
       "status": "implemented"
     }
   ],
-  "completion_rule": "Keep the task open for verification until all 13 local records and deliverables exist, the HopeYouRise C17 and Zig workflows pass on the exact commit, the Reaper portfolio gate passes, and the export archive is validated. Status implemented means artifacts are committed, not that the verification gates have passed."
+  "completion_rule": "Do not mark this task verified until all 13 local records and deliverables are present; the HopeYouRise archive workflow successfully compiles/tests C17 and Zig 0.17.1, confirms the archive contains no Python artifacts, uploads the ZIP+SHA-256 artifact, and the Reaper portfolio validation gate passes on the recorded source heads."
 }
