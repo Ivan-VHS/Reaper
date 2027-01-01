@@ -1,4 +1,6 @@
 #include "reaper/repository_kernel.h"
+#include "reaper/ecosystem_addons.h"
+#include "reaper/ecosystem_core.h"
 
 #include <assert.h>
 #include <stdint.h>
@@ -92,6 +94,12 @@ int main(void) {
 
     reaper_repository_kernel_init_v1(&kernel);
     assert(reaper_repository_count_v1() == 13U);
+    assert(rpr_ecosystem_addon_count() == 13U);
+    assert(rpr_core_subsystem_count() == 13U);
+    assert(rpr_ecosystem_addon_find("reaper.addon.reaper") != NULL);
+    assert(rpr_ecosystem_addon_find("reaper.addon.hope_you_rise") != NULL);
+    assert(rpr_core_has_subsystem("language_toolchain"));
+    assert(rpr_core_has_subsystem("game_engine"));
     assert(reaper_repository_at_v1(0U) != NULL);
     assert(reaper_repository_at_v1(12U) != NULL);
     assert(reaper_repository_at_v1(13U) == NULL);
