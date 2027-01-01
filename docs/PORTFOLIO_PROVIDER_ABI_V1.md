@@ -54,6 +54,19 @@ Capabilities identify *which domain provider* may receive a request. Effects ide
 
 The ABI currently defines filesystem read/write, process, network, device and real-time effect categories. Domain-specific permission profiles must be reviewed before a host grants them.
 
+## Existing host-grant bridge
+
+The provider dispatcher also accepts the existing `ReaperHostGatewayGrantV1` through:
+
+- `rpr_ecosystem_invoke_with_host_grant_v1(...)`
+- `rpr_ecosystem_invoke_capability_with_host_grant_v1(...)`
+
+This reuses Reaper's existing host grant as the admission decision for provider effects instead of inventing a parallel permission record. File reads require the host filesystem-read, rooted-path and resource-acquire permissions plus the filesystem adapter. File writes require the corresponding write permissions. Network requests require the connect/send/receive host permissions and the HTTPS adapter. Input and output sizes are capped by the grant's payload limit.
+
+The current host gateway does not define provider grants for process execution, device mutation/access or real-time callbacks. Those effects are therefore denied by the bridge even when a provider declares them. They require future owner-specific host operations and explicit policy; they are not enabled by registration or by the ABI manifest.
+
+This bridge is an authorization/admission check, not syscall interception. A native callback is still trusted in-process code and could attempt effects outside the declared contract. The host must only link reviewed providers; untrusted modules need an isolated process and a narrower IPC transport.
+
 ## Important ownership and timing boundaries
 
 - **DAK:** Reaper policy cannot grant kernel, bootloader, syscall or driver authority. Those mechanisms remain DAK-owned.
@@ -72,6 +85,6 @@ Registration must finish before concurrent dispatch begins. The registry does no
 
 ## Maturity status
 
-The provider ABI, native registry, effect checks and tests are implemented in the Reaper branch. The twelve peer integration manifests are contracts, not runnable native callbacks. Each peer is currently marked `contract-only` / `not_registered` until it ships a callback and passes pair-level tests.
+The provider ABI, native registry, per-call effect checks, existing-host-grant bridge and tests are implemented in the Reaper branch. The twelve peer integration manifests are contracts, not runnable native callbacks. Each peer is currently marked `contract-only` / `not_registered` until it ships a callback and passes pair-level tests.
 
 A provider may be promoted to `verified` only after owner-side implementation, ABI and malformed-input tests, resource-bound tests, target ABI checks, clean build, runtime integration and reproducible evidence all pass. A JSON record, addon descriptor or successful parse is not runtime integration.
