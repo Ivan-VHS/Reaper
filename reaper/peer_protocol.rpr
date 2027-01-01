@@ -1,0 +1,63 @@
+# Reaper peer protocol v1
+
+export make PEER_PROTOCOL_SCHEMA := "ivan-vhs.reaper-peer.v1"
+export make PEER_REQUEST_SCHEMA := "ivan-vhs.reaper-peer-request.v1"
+export make PEER_RECEIPT_SCHEMA := "ivan-vhs.reaper-peer-receipt.v1"
+export make PEER_PROTOCOL_VERSION := 1
+export make PEER_DEFAULT_EXECUTION := false
+export make PEER_MAX_RUNTIME_MS := 120000
+export make PEER_MAX_INPUT_BYTES := 16777216
+export make PEER_MAX_OUTPUT_BYTES := 8388608
+
+import reaper.portfolio_gateway
+
+# Check that a request can be routed to the declared owner. This produces a plan,
+# never a provider call. The transport/host performs the call only after qualification.
+export craft peer_request_plan(schema, repository, operation, effect_grants, runtime_ms, input_bytes, output_bytes) {
+    when schema != PEER_REQUEST_SCHEMA {
+        yield ["rejected", "RPR-PEER-0101", "unsupported request schema"]
+    }
+    when repository == nothing or operation == nothing {
+        yield ["rejected", "RPR-PEER-0102", "repository and operation are required"]
+    }
+    when runtime_ms < 1 or runtime_ms > PEER_MAX_RUNTIME_MS {
+        yield ["rejected", "RPR-PEER-0103", "runtime budget is outside protocol bounds"]
+    }
+    when input_bytes < 1 or input_bytes > PEER_MAX_INPUT_BYTES {
+        yield ["rejected", "RPR-PEER-0104", "input budget is outside protocol bounds"]
+    }
+    when output_bytes < 1 or output_bytes > PEER_MAX_OUTPUT_BYTES {
+        yield ["rejected", "RPR-PEER-0105", "output budget is outside protocol bounds"]
+    }
+    make capability := reaper.portfolio_gateway["portfolio_capability_find"](operation)
+    when capability == nothing {
+        yield ["rejected", "RPR-PEER-0106", "operation is not registered"]
+    }
+    when capability[1] != repository {
+        yield ["rejected", "RPR-PEER-0107", "operation is not owned by the requested repository"]
+    }
+    make missing := []
+    each effect in capability[2][3] {
+        when effect not in effect_grants {
+            change missing := push(missing, effect)
+        }
+    }
+    when size(missing) > 0 {
+        yield ["blocked", "RPR-PEER-0108", missing]
+    }
+    yield ["plan_only", "RPR-PEER-0109", repository, operation, capability[2][2], false]
+}
+
+export craft peer_receipt_completed_valid(adapter_state, execution_enabled, verified) {
+    yield adapter_state == "qualified" and execution_enabled == true and verified == true
+}
+
+assert(PEER_PROTOCOL_VERSION == 1, "peer protocol version must be stable")
+assert(PEER_DEFAULT_EXECUTION == false, "peer execution must default to deny")
+assert(peer_request_plan(PEER_REQUEST_SCHEMA, "Ivan-VHS/VentuSample", "audio.beat.generate", [], 30000, 4096, 4096)[0] == "blocked", "audio writes require explicit effects")
+assert(peer_request_plan(PEER_REQUEST_SCHEMA, "Ivan-VHS/Potreby", "game.combat.simulate", ["game.simulate"], 30000, 4096, 4096)[0] == "plan_only", "qualified route planning does not claim execution")
+assert(peer_request_plan(PEER_REQUEST_SCHEMA, "Ivan-VHS/DAK", "github.merge.request", ["github.read","github.write","operator.approval"], 30000, 4096, 4096)[0] == "rejected", "operation must route only to its owner")
+assert(peer_request_plan("wrong.schema", "Ivan-VHS/Reaper", "language.check", [], 1000, 1024, 1024)[0] == "rejected", "unknown schema must be rejected")
+assert(peer_request_plan(PEER_REQUEST_SCHEMA, "Ivan-VHS/Reaper", "language.check", [], 0, 1024, 1024)[0] == "rejected", "zero runtime budget must be rejected")
+assert(peer_receipt_completed_valid("contract-only", false, false) == false, "contract-only adapters cannot issue completed receipts")
+emit "REAPER_PEER_PROTOCOL_V1:PASS"
