@@ -1,4 +1,4 @@
-"""Mora noir and signal-yellow theme primitives for Reaper Studio."""
+"""MORA Light/Dark theme primitives for Reaper Studio."""
 from __future__ import annotations
 
 import ctypes
@@ -33,77 +33,66 @@ def spacing_px(index: int) -> int:
     return VISUAL_SPACING_SCALE_PX[min(index, len(VISUAL_SPACING_SCALE_PX) - 1)]
 PALETTES: dict[str, dict[str, str]] = {
     "light": {
-        "bg": "#F2F3F0", "surface": "#FFFFFF", "elevated": "#E9ECE8",
-        "fg": "#151719", "secondary": "#41464B", "muted": "#626A70",
-        "heading": "#151719", "blue": "#B99200", "blue_hover": "#A78200", "on_blue": "#101109",
-        "red": "#A43E3B", "red_hover": "#862E2C", "on_red": "#FFFFFF",
-        "border": "#D8DDDA", "focus": "#765900",
-        "selection": "#F4E8B9", "selection_fg": "#2B2108", "disabled": "#687076",
+      "bg": "#EDE7DC",
+      "surface": "#F8F4EC",
+      "elevated": "#FFFDF8",
+      "fg": "#272018",
+      "secondary": "#51463B",
+      "muted": "#706255",
+      "heading": "#272018",
+      "blue": "#835719",
+      "blue_hover": "#A6752C",
+      "on_blue": "#FFFFFF",
+      "red": "#AA4541",
+      "red_hover": "#8E3532",
+      "on_red": "#FFFFFF",
+      "border": "#D5C7B4",
+      "focus": "#3E756B",
+      "selection": "#EBDCC5",
+      "selection_fg": "#272018",
+      "disabled": "#8C8175"
     },
     "dark": {
-        "bg": "#08090B", "surface": "#12151A", "elevated": "#191D23",
-        "fg": "#F6F7F4", "secondary": "#D2D5D9", "muted": "#A5ABB4",
-        "heading": "#F6F7F4", "blue": "#FFE600", "blue_hover": "#FFF29A", "on_blue": "#101109",
-        "red": "#E37C78", "red_hover": "#F09B96", "on_red": "#111111",
-        "border": "#343941", "focus": "#FFE600",
-        "selection": "#3B3500", "selection_fg": "#FFFFFF", "disabled": "#7F8792",
+      "bg": "#0B0C0E",
+      "surface": "#181B20",
+      "elevated": "#252A32",
+      "fg": "#F5F1E8",
+      "secondary": "#D7D0C5",
+      "muted": "#B4AA9B",
+      "heading": "#F5F1E8",
+      "blue": "#D7A34A",
+      "blue_hover": "#F0C26B",
+      "on_blue": "#1A1308",
+      "red": "#E17470",
+      "red_hover": "#F28E88",
+      "on_red": "#270D0A",
+      "border": "#45454A",
+      "focus": "#86B7AA",
+      "selection": "#3D2C17",
+      "selection_fg": "#F5F1E8",
+      "disabled": "#9D968C"
     },
     "mora": {
-        "bg": "#050507", "surface": "#101116", "elevated": "#1E2028",
-        "fg": "#FFFFFF", "secondary": "#F2F3F5", "muted": "#A1A6B3",
-        "heading": "#FFFFFF", "blue": "#FFD600", "blue_hover": "#FFF07A", "on_blue": "#050507",
-        "red": "#FF7777", "red_hover": "#FF9A9A", "on_red": "#050507",
-        "border": "#1E2028", "focus": "#FFD600",
-        "selection": "#B88600", "selection_fg": "#050507", "disabled": "#A1A6B3",
-        "glass": "#101116B8", "glass_elevated": "#1E2028",
-        "glass_border": "#FFFFFF1F", "glass_highlight": "#FFFFFF29",
-        "active_glass": "#FFD60024", "active_glass_border": "#FFD60073",
-        "light_glass": "#FFFFFFD1", "light_glass_border": "#0505071F",
-        "black_1": "#050507", "black_2": "#101116", "black_3": "#1E2028",
-        "yellow_1": "#FFD600", "yellow_2": "#FFF07A", "yellow_3": "#B88600",
-        "white_1": "#FFFFFF", "white_2": "#F2F3F5", "white_3": "#A1A6B3",
-        "gold_glint": "#FFF07A", "progress_track": "#1E2028", "progress_fill": "#FFD600",
+      "bg": "#0B0C0E",
+      "surface": "#181B20",
+      "elevated": "#252A32",
+      "fg": "#F5F1E8",
+      "secondary": "#D7D0C5",
+      "muted": "#B4AA9B",
+      "heading": "#F5F1E8",
+      "blue": "#D7A34A",
+      "blue_hover": "#F0C26B",
+      "on_blue": "#1A1308",
+      "red": "#E17470",
+      "red_hover": "#F28E88",
+      "on_red": "#270D0A",
+      "border": "#45454A",
+      "focus": "#86B7AA",
+      "selection": "#3D2C17",
+      "selection_fg": "#F5F1E8",
+      "disabled": "#9D968C"
     },
 }
-
-# Preserve historical user settings without maintaining duplicate palettes.
-# These names are compatibility aliases; the canonical visual identities are light/dark.
-PALETTES.update({
-    "dawn": dict(PALETTES["light"]),
-    "sunset": dict(PALETTES["light"]),
-    "night": dict(PALETTES["dark"]),
-})
-
-
-
-# Reaper Studio can opt into the shared GHOST CABLE profile without
-# changing the existing Mora Revival defaults or atmospheric presets.
-PALETTES.update({
-    "ghost-cable-dark": {
-        "bg": "#0A1017", "surface": "#111B25", "elevated": "#192633",
-        "fg": "#EDF2F6", "secondary": "#C6D1D9", "muted": "#9BAAB5",
-        "heading": "#91D0F3", "blue": "#28658E", "blue_hover": "#347EAA", "on_blue": "#FFFFFF",
-        "red": "#8E3743", "red_hover": "#B54B52", "on_red": "#FFFFFF",
-        "border": "#344652", "focus": "#A5D9F1", "selection": "#244B65",
-        "selection_fg": "#F4FAFD", "disabled": "#71808B",
-    },
-    "ghost-cable-light": {
-        "bg": "#E9EEF1", "surface": "#F8FAFB", "elevated": "#FFFFFF",
-        "fg": "#172630", "secondary": "#344B59", "muted": "#506673",
-        "heading": "#175D86", "blue": "#175D86", "blue_hover": "#0E4C71", "on_blue": "#FFFFFF",
-        "red": "#963C42", "red_hover": "#7C2D35", "on_red": "#FFFFFF",
-        "border": "#BAC8D0", "focus": "#165E89", "selection": "#C7DFED",
-        "selection_fg": "#142C3A", "disabled": "#6B7C86",
-    },
-    "ghost-cable-contrast": {
-        "bg": "#000000", "surface": "#000000", "elevated": "#101010",
-        "fg": "#FFFFFF", "secondary": "#F1F1F1", "muted": "#D4D4D4",
-        "heading": "#75D2FF", "blue": "#75D2FF", "blue_hover": "#B5E8FF", "on_blue": "#000000",
-        "red": "#FF8B8B", "red_hover": "#FFC0C0", "on_red": "#000000",
-        "border": "#FFFFFF", "focus": "#FFFFFF", "selection": "#004C7A",
-        "selection_fg": "#FFFFFF", "disabled": "#B0B0B0",
-    },
-})
 
 def contrast_ratio(foreground: str, background: str) -> float:
     """Return WCAG contrast ratio for two #RRGGBB colors."""
@@ -126,7 +115,7 @@ def contrast_ratio(foreground: str, background: str) -> float:
 def _install_semantic_status_tokens() -> None:
     """Keep success, warning, error and info roles distinct from brand chrome."""
     for theme_name, palette in PALETTES.items():
-        dark = theme_name in {"dark", "night", "mora", "ghost-cable-dark", "ghost-cable-contrast"}
+        dark = theme_name == "dark"
         palette.update({
             "success": "#2EAD68" if dark else "#187A45",
             "warning": "#FFD700" if dark else "#8A5A00",
@@ -135,50 +124,11 @@ def _install_semantic_status_tokens() -> None:
         })
         if theme_name == "mora":
             palette.update({
-                "bg": "#FCFBF7", "surface": "#FFFFFF", "elevated": "#F2F2F0",
-                "fg": "#0A0A0A", "secondary": "#2E2E2E", "muted": "#4A4A4A",
-                "heading": "#0A0A0A", "blue": "#FFE600", "blue_hover": "#E09F00", "on_blue": "#0A0A0A",
-                "red": "#FF7D78", "red_hover": "#FFA39B", "on_red": "#190B0B",
-                "border": "#D4D4D4", "focus": "#0A0A0A",
-                "selection": "#FFF9B0", "selection_fg": "#0A0A0A", "disabled": "#4A4A4A",
-                "glass": "#FFFFFF", "glass_elevated": "#F2F2F0", "glass_border": "#D4D4D4",
-                "gold_glint": "#A66A00", "progress_track": "#E5E3DC", "progress_fill": "#FFE600",
-                "surface_low": "#F4F3EE", "surface_high": "#FFFFFF",
-                "edge_light": "#FFFFFF", "edge_shadow": "#C9C7C0",
-                "success": "#176B45", "warning": "#7A4A00", "error": "#B51A10", "info": "#174C7D",
-                "brand": "#FFE600", "brand_hover": "#E09F00", "on_brand": "#0A0A0A",
-                "brand_secondary": "#CCA000", "on_brand_secondary": "#0A0A0A",
-            })
-        else:
-            palette.update({
-                "bg": "#050505", "surface": "#141414", "elevated": "#1F1F1F",
-                "fg": "#FFFFFF", "secondary": "#F5EED6", "muted": "#D4D4D4",
-                "heading": "#FFFFFF", "blue": "#FFE600", "blue_hover": "#E09F00", "on_blue": "#0A0A0A",
-                "red": "#FFC400", "red_hover": "#E09F00", "on_red": "#0A0A0A",
-                "border": "#4A4A4A", "focus": "#F7FF00",
-                "selection": "#2E2E2E", "selection_fg": "#FFFFFF", "disabled": "#737373",
-                "glass": "#111315", "glass_elevated": "#1A1C20", "glass_border": "#34373D",
-                "gold_glint": "#FFD700", "progress_track": "#292B2F", "progress_fill": "#FFE600",
-                "surface_low": "#0D0E0F", "surface_high": "#262626",
-                "edge_light": "#34373D", "edge_shadow": "#080808",
-                "success": "#79C99A", "warning": "#FFC400", "error": "#FF7D78", "info": "#79B8FF",
-                "brand": "#FFE600", "brand_hover": "#E09F00", "on_brand": "#0A0A0A",
-                "brand_secondary": "#CCA000", "on_brand_secondary": "#0A0A0A",
-            })
-            continue
-
-        if theme_name.startswith("ghost-cable-"):
-            palette.update({
-                "brand": palette["blue"],
-                "brand_hover": palette["blue_hover"],
-                "on_brand": palette["on_blue"],
-                "brand_secondary": palette["focus"],
-                "on_brand_secondary": (
-                    "#071A2D"
-                    if contrast_ratio("#071A2D", palette["focus"])
-                    >= contrast_ratio("#FFFFFF", palette["focus"])
-                    else "#FFFFFF"
-                ),
+                "success": "#7EC49A", "warning": "#E7B65F",
+                "error": "#E17470", "info": "#86B8D9",
+                "brand": "#D7A34A", "brand_hover": "#F0C26B",
+                "on_brand": "#1A1308", "brand_secondary": "#86B7AA",
+                "on_brand_secondary": "#0D1B16",
             })
             continue
 
@@ -265,10 +215,9 @@ def _load_theme(app_key: str) -> str:
     try:
         payload = json.loads(_settings_path(app_key).read_text(encoding="utf-8"))
         theme = payload.get("theme") if isinstance(payload, dict) else None
-        default_theme = "mora"
-        return theme if theme in PALETTES else default_theme
+        return {"mora": "dark", "night": "dark", "dawn": "light", "sunset": "light"}.get(theme, theme) if theme in {"light", "dark", "mora", "night", "dawn", "sunset"} else "dark"
     except (OSError, ValueError, TypeError):
-        return "mora"
+        return "dark"
 
 
 def _save_theme(app_key: str, theme: str) -> None:
@@ -276,7 +225,7 @@ def _save_theme(app_key: str, theme: str) -> None:
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(
-            json.dumps({"version": 1, "theme": theme}, ensure_ascii=False, indent=2) + "\n",
+            json.dumps({"version": 2, "theme": {"mora": "dark", "night": "dark", "dawn": "light", "sunset": "light"}.get(theme, theme)}, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
     except OSError:
@@ -311,13 +260,15 @@ def _system_dark() -> bool:
 def palette_for(mode: str = "system", *, system_dark: bool | None = None) -> dict[str, str]:
     """Compatibility adapter for the previous Reaper theme API."""
     requested = str(mode or "system").casefold()
-    override = os.environ.get(THEME_ENV, "").casefold()
+    aliases = {"mora": "dark", "night": "dark", "dawn": "light", "sunset": "light"}
+    override = aliases.get(os.environ.get(THEME_ENV, "").casefold(), os.environ.get(THEME_ENV, "").casefold())
+    requested = aliases.get(requested, requested)
     if requested == "system" and override in PALETTES:
         requested = override
     if requested == "system":
         requested = "dark" if (_system_dark() if system_dark is None else system_dark) else "light"
     if requested not in PALETTES:
-        raise ValueError("Theme must be 'system', 'light', 'dark', 'dawn', 'sunset' or 'night'")
+        raise ValueError("Theme must be MORA Light, MORA Dark or system")
     result = dict(PALETTES[requested])
     issues = palette_contrast_issues(result)
     if issues:
@@ -363,18 +314,14 @@ def _paint_native_widgets(root: tk.Misc, palette: dict[str, str]) -> None:
 def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
     """Apply and persist light/dark semantic tokens across all Studio surfaces."""
     mora_theme = os.environ.get("MORA_THEME_MODE", "").strip().casefold()
-    inherited_theme = mora_theme if mora_theme in {"light", "dark"} else None
-    selected = theme if theme in PALETTES else (
-        getattr(root, "_dak_theme", None) or _load_theme(app_key)
-    )
-    palette = dict(PALETTES[selected])
-    persona = persona_palette_for()
-    palette.update({
-        "persona_accent": persona["accent"],
-        "persona_deep": persona["deep"],
-        "persona_secondary": persona["secondary"],
-        "persona_highlight": persona["highlight"],
-    })
+    aliases = {"mora": "dark", "night": "dark", "dawn": "light", "sunset": "light"}
+    requested = aliases.get(str(theme or "").casefold(), str(theme or "").casefold())
+    if not requested and mora_theme in {"light", "dark"}:
+        requested = mora_theme
+    selected = requested if requested in PALETTES else (getattr(root, "_dak_theme", None) or _load_theme(app_key))
+    if selected not in PALETTES:
+        selected = "dark"
+    palette = PALETTES[selected]
     root._dak_theme = selected  # type: ignore[attr-defined]
     root._dak_palette = dict(palette)  # type: ignore[attr-defined]
     try:
@@ -424,24 +371,14 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
 
     style.configure(
         "TButton", background=palette["surface"], foreground=palette["fg"],
-        bordercolor=palette["border"], lightcolor=edge_light, darkcolor=edge_shadow,
+        bordercolor=palette["border"], lightcolor=palette["surface"], darkcolor=palette["border"],
         borderwidth=1, relief="raised", focusthickness=2, focuscolor=palette["focus"],
-        padding=(10, 7), font=("Segoe UI", 9, "bold"),
+        padding=(14, 13),
     )
     style.map(
         "TButton",
         background=[("disabled", palette["elevated"]), ("pressed", palette["selection"]), ("active", palette["surface_high"] if "surface_high" in palette else palette["elevated"])],
         foreground=[("disabled", palette["disabled"]), ("pressed", palette["selection_fg"]), ("active", palette["fg"])],
-        relief=[("pressed", "sunken"), ("!pressed", "raised")],
-    )
-    style.configure(
-        "Toolbar.TButton", background=palette["elevated"], foreground=palette["fg"],
-        bordercolor=palette["border"], lightcolor=edge_light, darkcolor=edge_shadow,
-        borderwidth=1, relief="raised", padding=(10, 7), font=("Segoe UI", 9, "bold"),
-    )
-    style.map(
-        "Toolbar.TButton",
-        background=[("pressed", palette["selection"]), ("active", palette["surface_high"] if "surface_high" in palette else palette["surface"])],
         relief=[("pressed", "sunken"), ("!pressed", "raised")],
     )
     style.configure(
@@ -494,10 +431,7 @@ def apply_theme(root: tk.Misc, app_key: str, theme: str | None = None) -> str:
 
 def toggle_theme(root: tk.Misc, app_key: str) -> str:
     current = getattr(root, "_dak_theme", _load_theme(app_key))
-    order = ("mora", "dawn", "sunset", "night", "ghost-cable-dark", "ghost-cable-light", "ghost-cable-contrast")
-    if current in {"light", "dark"}:
-        current = "night" if current == "dark" else "dawn"
-    next_mode = order[(order.index(current) + 1) % len(order)] if current in order else order[0]
+    next_mode = "light" if current == "dark" else "dark"
     return apply_theme(root, app_key, next_mode)
 
 
