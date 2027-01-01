@@ -12,6 +12,6 @@
     "IVAN_VHS_STYLE_MANIFESTO.md",
     "docs/IVAN_VHS_PORTFOLIO_INDEX.md"
   ],
-  "evidence": "This repository runs the global gate on pull requests and pushes; the gate verifies the complete 13-row matrix and local deliverable paths.",
+  "evidence": "Validation PR exercises the live portfolio work-order gate, including remote main-branch task records and all declared deliverable paths; final workflow result is recorded by GitHub Actions.",
   "status": "implemented"
 }
