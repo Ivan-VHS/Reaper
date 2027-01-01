@@ -1,0 +1,238 @@
+# Reaper-side structural and release-policy validator for VentuSample Axiom reports.
+# This module validates evidence only. It never reads or mutates audio buffers,
+# changes gain, invokes a renderer or authorizes file writes.
+
+export make AXIOM_REPORT_SCHEMA := "ventusample.axiom-verifier.v1"
+
+export craft axiom_verifier_integer(value, minimum, maximum) {
+    when kind(value) != "number" {
+        yield false
+    }
+    when value != value {
+        yield false
+    }
+    yield value >= minimum and value <= maximum and value % 1 == 0
+}
+
+export craft axiom_verifier_number(value, minimum, maximum) {
+    when kind(value) != "number" {
+        yield false
+    }
+    when value != value {
+        yield false
+    }
+    yield value >= minimum and value <= maximum
+}
+
+export craft axiom_verifier_optional_number(value, minimum, maximum) {
+    when kind(value) == "nothing" {
+        yield true
+    }
+    yield axiom_verifier_number(value, minimum, maximum)
+}
+
+export craft axiom_verifier_profile_valid(profile) {
+    when kind(profile) != "text" or size(profile) == 0 or size(profile) > 128 {
+        yield false
+    }
+    yield true
+}
+
+export craft axiom_verifier_dynamic_range_valid(dynamic_range) {
+    when kind(dynamic_range) != "map" or size(dynamic_range) != 3 {
+        yield false
+    }
+    when not ("crest_db" in dynamic_range) or
+         not ("attack_to_body_ratio" in dynamic_range) or
+         not ("clipping_ratio" in dynamic_range) {
+        yield false
+    }
+    when not axiom_verifier_optional_number(dynamic_range.crest_db, 0, 1000) or
+         not axiom_verifier_optional_number(dynamic_range.attack_to_body_ratio, 0, 1000000000000) or
+         not axiom_verifier_optional_number(dynamic_range.clipping_ratio, 0, 1) {
+        yield false
+    }
+    yield true
+}
+
+export craft axiom_verifier_phase_valid(phase) {
+    when kind(phase) != "map" or size(phase) != 5 {
+        yield false
+    }
+    when not ("applicable" in phase) or
+         not ("minimum_correlation" in phase) or
+         not ("mean_correlation" in phase) or
+         not ("maximum_correlation" in phase) or
+         not ("anti_phase_windows" in phase) {
+        yield false
+    }
+    when kind(phase.applicable) != "boolean" or
+         not axiom_verifier_optional_number(phase.minimum_correlation, -1, 1) or
+         not axiom_verifier_optional_number(phase.mean_correlation, -1, 1) or
+         not axiom_verifier_optional_number(phase.maximum_correlation, -1, 1) or
+         not axiom_verifier_integer(phase.anti_phase_windows, 0, 1000000) {
+        yield false
+    }
+    when phase.applicable and
+         (kind(phase.minimum_correlation) != "number" or
+          kind(phase.mean_correlation) != "number" or
+          kind(phase.maximum_correlation) != "number") {
+        yield false
+    }
+    when not phase.applicable and
+         (kind(phase.minimum_correlation) != "nothing" or
+          kind(phase.mean_correlation) != "nothing" or
+          kind(phase.maximum_correlation) != "nothing" or
+          phase.anti_phase_windows != 0) {
+        yield false
+    }
+    yield true
+}
+
+export craft axiom_verifier_spectrum_valid(spectrum) {
+    when kind(spectrum) != "map" or size(spectrum) != 4 {
+        yield false
+    }
+    when not ("valid" in spectrum) or
+         not ("centroid_hz" in spectrum) or
+         not ("flatness" in spectrum) or
+         not ("band_energy_ratio" in spectrum) {
+        yield false
+    }
+    when kind(spectrum.valid) != "boolean" or
+         not axiom_verifier_optional_number(spectrum.centroid_hz, 0, 1000000) or
+         not axiom_verifier_optional_number(spectrum.flatness, 0, 1) or
+         kind(spectrum.band_energy_ratio) != "list" or
+         size(spectrum.band_energy_ratio) != 5 {
+        yield false
+    }
+    each ratio in spectrum.band_energy_ratio {
+        when not axiom_verifier_optional_number(ratio, 0, 1) {
+            yield false
+        }
+        when spectrum.valid and kind(ratio) != "number" {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft axiom_verifier_findings_valid(findings) {
+    when kind(findings) != "list" or size(findings) > 10000 {
+        yield false
+    }
+    each finding in findings {
+        when kind(finding) != "map" or size(finding) != 5 {
+            yield false
+        }
+        when not ("code" in finding) or
+             not ("severity" in finding) or
+             not ("dimension" in finding) or
+             not ("message" in finding) or
+             not ("recommendation" in finding) {
+            yield false
+        }
+        when kind(finding.code) != "text" or size(finding.code) == 0 or
+             kind(finding.severity) != "text" or
+             not contains(["Info", "Warning", "Error"], finding.severity) or
+             kind(finding.dimension) != "text" or size(finding.dimension) == 0 or
+             kind(finding.message) != "text" or size(finding.message) == 0 or
+             kind(finding.recommendation) != "text" {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft axiom_verifier_report_valid(report) {
+    when kind(report) != "map" or size(report) != 15 {
+        yield false
+    }
+    when not ("schema" in report) or
+         not ("profile" in report) or
+         not ("valid" in report) or
+         not ("compliant" in report) or
+         not ("measurement_basis" in report) or
+         not ("true_peak_dbtp" in report) or
+         not ("true_peak_ceiling_dbtp" in report) or
+         not ("integrated_lufs" in report) or
+         not ("target_integrated_lufs" in report) or
+         not ("loudness_tolerance_lu" in report) or
+         not ("dynamic_range" in report) or
+         not ("phase" in report) or
+         not ("spectrum" in report) or
+         not ("findings" in report) or
+         not ("message" in report) {
+        yield false
+    }
+    when kind(report.schema) != "text" or
+         report.schema != AXIOM_REPORT_SCHEMA or
+         not axiom_verifier_profile_valid(report.profile) or
+         kind(report.valid) != "boolean" or
+         kind(report.compliant) != "boolean" or
+         kind(report.measurement_basis) != "text" or
+         size(report.measurement_basis) == 0 or
+         not axiom_verifier_optional_number(report.true_peak_dbtp, -240, 1000) or
+         not axiom_verifier_number(report.true_peak_ceiling_dbtp, -24, 0) or
+         not axiom_verifier_optional_number(report.integrated_lufs, -120, 1000) or
+         not axiom_verifier_optional_number(report.target_integrated_lufs, -70, 0) or
+         not axiom_verifier_number(report.loudness_tolerance_lu, 0, 24) or
+         kind(report.message) != "text" {
+        yield false
+    }
+    when report.valid and kind(report.true_peak_dbtp) != "number" and
+         report.compliant {
+        yield false
+    }
+    when kind(report.true_peak_dbtp) == "number" and
+         report.true_peak_dbtp > report.true_peak_ceiling_dbtp + 0.01 and
+         report.compliant {
+        yield false
+    }
+    when kind(report.target_integrated_lufs) == "number" and
+         kind(report.integrated_lufs) == "nothing" and report.compliant {
+        yield false
+    }
+    when kind(report.target_integrated_lufs) == "number" and
+         kind(report.integrated_lufs) == "number" and report.compliant and
+         (report.integrated_lufs - report.target_integrated_lufs > report.loudness_tolerance_lu or
+          report.target_integrated_lufs - report.integrated_lufs > report.loudness_tolerance_lu) {
+        yield false
+    }
+    when report.profile == "axiom.spotify-streaming-master.v1" and
+         (kind(report.target_integrated_lufs) != "number" or
+          report.target_integrated_lufs != -14 or
+          report.true_peak_ceiling_dbtp > -1) {
+        yield false
+    }
+    when not report.valid and report.compliant {
+        yield false
+    }
+    when not axiom_verifier_dynamic_range_valid(report.dynamic_range) or
+         not axiom_verifier_phase_valid(report.phase) or
+         not axiom_verifier_spectrum_valid(report.spectrum) or
+         not axiom_verifier_findings_valid(report.findings) {
+        yield false
+    }
+    each finding in report.findings {
+        when report.compliant and finding.severity == "Error" {
+            yield false
+        }
+    }
+    yield true
+}
+
+# Returns [accepted, result_code, safety_status]. This is policy validation only:
+# Reaper remains outside the audio renderer and cannot mutate the reviewed signal.
+export craft axiom_verifier_release_admission(report) {
+    when not axiom_verifier_report_valid(report) {
+        yield [false, "AXIOM_REPORT_INVALID", "NO_AUDIO_MUTATION"]
+    }
+    when not report.valid {
+        yield [false, "AXIOM_MEASUREMENT_INVALID", "NO_AUDIO_MUTATION"]
+    }
+    when not report.compliant {
+        yield [false, "AXIOM_RELEASE_GATE_FAILED", "NO_AUDIO_MUTATION"]
+    }
+    yield [true, "AXIOM_RELEASE_GATE_PASSED", "EVIDENCE_ONLY_NO_AUDIO_MUTATION"]
+}
