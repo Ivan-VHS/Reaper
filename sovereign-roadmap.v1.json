@@ -300,7 +300,7 @@
   "tasks": [
     {
       "id": "RPR-001",
-      "owner": "Reaper",
+      "owner": "reaper",
       "phase": "S1",
       "title": "Freeze language grammar, static semantics, typed IR, source maps and diagnostics",
       "dependencies": [],
@@ -315,7 +315,7 @@
     },
     {
       "id": "RPR-002",
-      "owner": "Reaper",
+      "owner": "reaper",
       "phase": "S1",
       "title": "Close native C17 compiler and runtime target gates",
       "dependencies": [
@@ -332,7 +332,7 @@
     },
     {
       "id": "RPR-003",
-      "owner": "Reaper",
+      "owner": "reaper",
       "phase": "S1",
       "title": "Harden lexer/parser, module loading, errors and compiler robustness",
       "dependencies": [
@@ -349,7 +349,7 @@
     },
     {
       "id": "RPR-004",
-      "owner": "Reaper",
+      "owner": "reaper",
       "phase": "S0",
       "title": "Implement sovereign roadmap validator, topological planner and receipt promotion",
       "dependencies": [],
@@ -364,7 +364,7 @@
     },
     {
       "id": "RPR-005",
-      "owner": "Reaper",
+      "owner": "reaper",
       "phase": "S2",
       "title": "Build signed multi-repository host adapter for allowlisted tasks",
       "dependencies": [
@@ -383,7 +383,7 @@
     },
     {
       "id": "RPR-006",
-      "owner": "Reaper",
+      "owner": "reaper",
       "phase": "S6",
       "title": "Publish versioned compiler/runtime releases with conformance evidence",
       "dependencies": [
@@ -402,7 +402,7 @@
     },
     {
       "id": "PYT-001",
-      "owner": "Pytyliki",
+      "owner": "pytyliki",
       "phase": "S3",
       "title": "Verify C11 read-only CPU and memory discovery",
       "dependencies": [],
@@ -417,7 +417,7 @@
     },
     {
       "id": "PYT-002",
-      "owner": "Pytyliki",
+      "owner": "pytyliki",
       "phase": "S3",
       "title": "Harden bounded readers, arenas, checkpoints and malformed-input handling",
       "dependencies": [
@@ -434,7 +434,7 @@
     },
     {
       "id": "PYT-003",
-      "owner": "Pytyliki",
+      "owner": "pytyliki",
       "phase": "S3",
       "title": "Close .ptl target profile, layout evaluator and x86_64 ELF relocatable output",
       "dependencies": [
@@ -452,7 +452,7 @@
     },
     {
       "id": "PYT-004",
-      "owner": "Pytyliki",
+      "owner": "pytyliki",
       "phase": "S2",
       "title": "Emit versioned hardware measurement evidence for DAK/OPlague consumers",
       "dependencies": [
@@ -470,7 +470,7 @@
     },
     {
       "id": "OPL-001",
-      "owner": "OPlague",
+      "owner": "oplague",
       "phase": "S3",
       "title": "Verify read-only PnP device inventory and stable identifiers",
       "dependencies": [],
@@ -485,7 +485,7 @@
     },
     {
       "id": "OPL-002",
-      "owner": "OPlague",
+      "owner": "oplague",
       "phase": "S3",
       "title": "Bound INF/ZIP/UDRV package inspection and integrity verification",
       "dependencies": [
@@ -502,7 +502,7 @@
     },
     {
       "id": "OPL-003",
-      "owner": "OPlague",
+      "owner": "oplague",
       "phase": "S3",
       "title": "Produce traceable hardware/package compatibility evidence",
       "dependencies": [
@@ -520,7 +520,7 @@
     },
     {
       "id": "OPL-004",
-      "owner": "OPlague",
+      "owner": "oplague",
       "phase": "S3",
       "title": "Gate driver/device mutation behind explicit approval and recovery",
       "dependencies": [
@@ -538,7 +538,7 @@
     },
     {
       "id": "VS-001",
-      "owner": "VentuSample",
+      "owner": "ventusample",
       "phase": "S4",
       "title": "Stabilize deterministic beat/sample generation profiles and pack manifests",
       "dependencies": [],
@@ -553,7 +553,7 @@
     },
     {
       "id": "VS-002",
-      "owner": "VentuSample",
+      "owner": "ventusample",
       "phase": "S4",
       "title": "Verify bounded PCM/WAV processing and DSP correctness",
       "dependencies": [
@@ -570,7 +570,7 @@
     },
     {
       "id": "VS-003",
-      "owner": "VentuSample",
+      "owner": "ventusample",
       "phase": "S4",
       "title": "Complete cohesive pack generation, mastering/export and reproducible metadata",
       "dependencies": [
@@ -588,7 +588,7 @@
     },
     {
       "id": "VS-004",
-      "owner": "VentuSample",
+      "owner": "ventusample",
       "phase": "S6",
       "title": "Release offline production workstation and desktop workflow",
       "dependencies": [
@@ -606,7 +606,7 @@
     },
     {
       "id": "DAK-001",
-      "owner": "DAK",
+      "owner": "dak",
       "phase": "S3",
       "title": "Qualify experimental x86_64 Limine boot and early kernel state",
       "dependencies": [],
@@ -621,12 +621,11 @@
     },
     {
       "id": "DAK-002",
-      "owner": "DAK",
+      "owner": "dak",
       "phase": "S3",
       "title": "Close memory, process, scheduler and syscall/DABI64 paths",
       "dependencies": [
-        "DAK-001",
-        "PYT-003"
+        "DAK-001"
       ],
       "acceptance": "ring-3, page-table, context-switch, syscall ABI and failure rollback tests",
       "status": "planned",
@@ -639,7 +638,7 @@
     },
     {
       "id": "DAK-003",
-      "owner": "DAK",
+      "owner": "dak",
       "phase": "S3",
       "title": "Harden capability broker, VFS and service IPC boundaries",
       "dependencies": [
@@ -656,7 +655,7 @@
     },
     {
       "id": "DAK-004",
-      "owner": "DAK",
+      "owner": "dak",
       "phase": "S3",
       "title": "Implement driver lifecycle with bounded DMA/IRQ/MMIO ownership",
       "dependencies": [
@@ -674,7 +673,7 @@
     },
     {
       "id": "DAK-005",
-      "owner": "DAK",
+      "owner": "dak",
       "phase": "S5",
       "title": "Integrate user services, Mora, launcher and game-session contracts",
       "dependencies": [
@@ -693,7 +692,7 @@
     },
     {
       "id": "KAS-001",
-      "owner": "Kaskad",
+      "owner": "kaskad",
       "phase": "S4",
       "title": "Ratify definitions, assumptions, notation and claim provenance",
       "dependencies": [],
@@ -708,7 +707,7 @@
     },
     {
       "id": "KAS-002",
-      "owner": "Kaskad",
+      "owner": "kaskad",
       "phase": "S4",
       "title": "Verify exact base-1000 arithmetic and canonical reference implementation",
       "dependencies": [
@@ -725,7 +724,7 @@
     },
     {
       "id": "KAS-003",
-      "owner": "Kaskad",
+      "owner": "kaskad",
       "phase": "S4",
       "title": "Build claim/proof-obligation graph and formal proof workflow",
       "dependencies": [
@@ -743,7 +742,7 @@
     },
     {
       "id": "KAS-004",
-      "owner": "Kaskad",
+      "owner": "kaskad",
       "phase": "S6",
       "title": "Reproduce computational papers and research releases",
       "dependencies": [
@@ -761,7 +760,7 @@
     },
     {
       "id": "SAM-001",
-      "owner": "SAM",
+      "owner": "sam",
       "phase": "S2",
       "title": "Freeze fail-closed PR eligibility and required-check contracts",
       "dependencies": [],
@@ -776,7 +775,7 @@
     },
     {
       "id": "SAM-002",
-      "owner": "SAM",
+      "owner": "sam",
       "phase": "S2",
       "title": "Implement idempotent decision receipts and remote status reconciliation",
       "dependencies": [
@@ -793,7 +792,7 @@
     },
     {
       "id": "SAM-003",
-      "owner": "SAM",
+      "owner": "sam",
       "phase": "S2",
       "title": "Plan conflict-aware merge queue with repository-order dependencies",
       "dependencies": [
@@ -810,7 +809,7 @@
     },
     {
       "id": "SAM-004",
-      "owner": "SAM",
+      "owner": "sam",
       "phase": "S6",
       "title": "Integrate guarded auto-merge only after all policy gates",
       "dependencies": [
@@ -829,7 +828,7 @@
     },
     {
       "id": "KUNG-001",
-      "owner": "Kungen",
+      "owner": "kungen",
       "phase": "S4",
       "title": "Ratify authored methodology, terminology and source provenance",
       "dependencies": [],
@@ -844,7 +843,7 @@
     },
     {
       "id": "KUNG-002",
-      "owner": "Kungen",
+      "owner": "kungen",
       "phase": "S4",
       "title": "Build traceable curriculum, lesson and assessment progression",
       "dependencies": [
@@ -861,7 +860,7 @@
     },
     {
       "id": "KUNG-003",
-      "owner": "Kungen",
+      "owner": "kungen",
       "phase": "S4",
       "title": "Enforce safeguarding, supervision and training safety procedures",
       "dependencies": [
@@ -878,7 +877,7 @@
     },
     {
       "id": "KUNG-004",
-      "owner": "Kungen",
+      "owner": "kungen",
       "phase": "S6",
       "title": "Publish multilingual, accessible handbook and review evidence",
       "dependencies": [
@@ -897,12 +896,10 @@
     },
     {
       "id": "POT-001",
-      "owner": "Potreby",
+      "owner": "potreby",
       "phase": "S5",
       "title": "Freeze game/product scope separately from HopeYouRise engine",
-      "dependencies": [
-        "HYR-001"
-      ],
+      "dependencies": [],
       "acceptance": "game-specific combat, roster, arenas and progression owned by Potreby",
       "status": "planned",
       "required_receipts": [
@@ -914,7 +911,7 @@
     },
     {
       "id": "POT-002",
-      "owner": "Potreby",
+      "owner": "potreby",
       "phase": "S5",
       "title": "Verify deterministic combat model, 60 Hz tick and action validation",
       "dependencies": [
@@ -931,7 +928,7 @@
     },
     {
       "id": "POT-003",
-      "owner": "Potreby",
+      "owner": "potreby",
       "phase": "S5",
       "title": "Integrate HopeYouRise engine APIs and DAK session boundary",
       "dependencies": [
@@ -949,7 +946,7 @@
     },
     {
       "id": "POT-004",
-      "owner": "Potreby",
+      "owner": "potreby",
       "phase": "S5",
       "title": "Complete renderer, input, animation and asset pipeline",
       "dependencies": [
@@ -967,7 +964,7 @@
     },
     {
       "id": "POT-005",
-      "owner": "Potreby",
+      "owner": "potreby",
       "phase": "S6",
       "title": "Add save/replay, arcade and local-versus progression",
       "dependencies": [
@@ -984,7 +981,7 @@
     },
     {
       "id": "DIND-001",
-      "owner": "DIND",
+      "owner": "dind",
       "phase": "S4",
       "title": "Freeze brief, project, scene, shot and production-job contracts",
       "dependencies": [],
@@ -999,7 +996,7 @@
     },
     {
       "id": "DIND-002",
-      "owner": "DIND",
+      "owner": "dind",
       "phase": "S4",
       "title": "Implement storyboard/timeline and asset-provenance workbench",
       "dependencies": [
@@ -1016,7 +1013,7 @@
     },
     {
       "id": "DIND-003",
-      "owner": "DIND",
+      "owner": "dind",
       "phase": "S4",
       "title": "Integrate render providers with explicit authorization and QC receipts",
       "dependencies": [
@@ -1034,7 +1031,7 @@
     },
     {
       "id": "DIND-004",
-      "owner": "DIND",
+      "owner": "dind",
       "phase": "S6",
       "title": "Package production studio and reproducible export pipeline",
       "dependencies": [
@@ -1052,7 +1049,7 @@
     },
     {
       "id": "NOI-001",
-      "owner": "Noi",
+      "owner": "noi",
       "phase": "S4",
       "title": "Harden native local playback and FFmpeg provider boundary",
       "dependencies": [],
@@ -1067,7 +1064,7 @@
     },
     {
       "id": "NOI-002",
-      "owner": "Noi",
+      "owner": "noi",
       "phase": "S4",
       "title": "Make LUT/lens/image catalogs versioned and local-first",
       "dependencies": [
@@ -1084,7 +1081,7 @@
     },
     {
       "id": "NOI-003",
-      "owner": "Noi",
+      "owner": "noi",
       "phase": "S4",
       "title": "Bound decode/cache/resource handling and recovery",
       "dependencies": [
@@ -1101,7 +1098,7 @@
     },
     {
       "id": "NOI-004",
-      "owner": "Noi",
+      "owner": "noi",
       "phase": "S6",
       "title": "Finish accessible review shell and offline packaging",
       "dependencies": [
@@ -1119,7 +1116,7 @@
     },
     {
       "id": "BUPT-001",
-      "owner": "Builder-UPT",
+      "owner": "builder-upt",
       "phase": "S2",
       "title": "Ratify build manifest and target profile contracts",
       "dependencies": [],
@@ -1134,7 +1131,7 @@
     },
     {
       "id": "BUPT-002",
-      "owner": "Builder-UPT",
+      "owner": "builder-upt",
       "phase": "S2",
       "title": "Harden deterministic dependency planner",
       "dependencies": [
@@ -1151,7 +1148,7 @@
     },
     {
       "id": "BUPT-003",
-      "owner": "Builder-UPT",
+      "owner": "builder-upt",
       "phase": "S2",
       "title": "Bound execution through explicit argv presets and approvals",
       "dependencies": [
@@ -1168,7 +1165,7 @@
     },
     {
       "id": "BUPT-004",
-      "owner": "Builder-UPT",
+      "owner": "builder-upt",
       "phase": "S6",
       "title": "Verify artifact hashes and portable packaging receipts",
       "dependencies": [
@@ -1185,7 +1182,7 @@
     },
     {
       "id": "HYR-001",
-      "owner": "HopeYouRise",
+      "owner": "hope-you-rise",
       "phase": "S5",
       "title": "Freeze reusable C17 engine core and public API boundaries",
       "dependencies": [],
@@ -1200,7 +1197,7 @@
     },
     {
       "id": "HYR-002",
-      "owner": "HopeYouRise",
+      "owner": "hope-you-rise",
       "phase": "S5",
       "title": "Harden deterministic world, entities, collision and physics",
       "dependencies": [
@@ -1217,7 +1214,7 @@
     },
     {
       "id": "HYR-003",
-      "owner": "HopeYouRise",
+      "owner": "hope-you-rise",
       "phase": "S5",
       "title": "Verify CPU reference renderer and render-command contract",
       "dependencies": [
@@ -1234,7 +1231,7 @@
     },
     {
       "id": "HYR-004",
-      "owner": "HopeYouRise",
+      "owner": "hope-you-rise",
       "phase": "S5",
       "title": "Complete asset, scene, input and animation data workflows",
       "dependencies": [
@@ -1252,7 +1249,7 @@
     },
     {
       "id": "HYR-005",
-      "owner": "HopeYouRise",
+      "owner": "hope-you-rise",
       "phase": "S5",
       "title": "Verify replay/rollback foundations and consuming game integration",
       "dependencies": [
