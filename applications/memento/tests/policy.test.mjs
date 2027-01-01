@@ -115,3 +115,10 @@ test("dependency blocks do not behave like timed external waits", () => {
   assert.deepEqual(evaluateMementoRecord(["blocked", -1, 90, 0, true, false]), ["waiting", "dependency_hold", 0]);
   assert.deepEqual(evaluateMementoRecord(["waiting", -1, 90, 0, true, false]), ["waiting", "follow_up_due", 100]);
 });
+
+test("MEMENTO shell keeps accessible controls and visible keyboard focus", () => {
+  const styles = readFileSync(resolve(here, "../styles-part-4.css"), "utf8");
+  assert.match(styles, /\.nav-item\s*\{\s*min-height:\s*44px/);
+  assert.match(styles, /\.icon-button,\s*\.avatar\s*\{\s*width:\s*44px;\s*height:\s*44px/);
+  assert.match(styles, /outline:\s*3px solid var\(--accent\)/);
+});
