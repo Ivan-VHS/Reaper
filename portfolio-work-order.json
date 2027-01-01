@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "task_id": "2027-01-01-hyr-replay-zig-foundation",
-  "title": "Add bounded deterministic replay envelope and native Zig build support to HopeYouRise",
-  "state": "implemented",
+  "task_id": "2027-01-01-reaper-unified-portfolio-entry",
+  "title": "Establish Reaper as the single gateway and reciprocal integration protocol for all 13 Ivan-VHS repositories",
+  "state": "contract_foundation_implemented_runtime_qualification_pending",
   "inventory_checked_at": "2027-01-01",
   "required_repositories": [
     "Ivan-VHS/Pytyliki",
@@ -22,172 +22,373 @@
   "repositories": [
     {
       "repository": "Ivan-VHS/Pytyliki",
-      "role": "C11 processor diagnostics and read-only native systems inspection.",
-      "contribution": "Add independent replay-envelope C11 conformance and diagnostics requirements without duplicating the authoritative HYR codec.",
+      "role": "Native C11 processor and systems inspection",
+      "contribution": "Publish a Reaper peer contract for hardware inventory, bounded measurement, static diagnostics and memory experiments.",
       "deliverables": [
-        "docs/HYR_REPLAY_C_ABI_CONFORMANCE_V1.md",
+        "integrations/reaper/participant.v1.json",
+        "integrations/reaper/adapter.rpr",
+        "integrations/reaper/tests/adapter_conformance.rpr",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 1a9a40836b22190fe520468963df4ae401947554 on feat/hyr-replay-foundation-2027-01-01. Local task record commit d496c15f0b3759a2455c46db77da82483391d9be. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "The listed peer contract and Reaper endpoint are present on feat/reaper-unified-portfolio-entry-2027-01-01. Adapter conformance fixtures have been authored but have not been executed in this connected GitHub session. Provider execution remains contract-only pending owner-repository binding, CI qualification and a reconciled receipt.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/Reaper",
-      "role": "Reaper language/toolchain, deterministic game-policy validation and canonical portfolio orchestration.",
-      "contribution": "Add Reaper-owned game/runtime/policy revision admission, replay-frame and checkpoint ordering validators, explicit replay module/flow ownership and tests, remove the stale HYR audio-runtime assignment, and coordinate the 13-repository work order.",
+      "role": "Canonical language, compiler, runtime and portfolio coordinator",
+      "contribution": "Add the 13-repository registry, gateway, protocol schemas, admission module, conformance fixtures and canonical orchestration documentation.",
       "deliverables": [
-        "applications/hope_you_rise/replay_policy.rpr",
-        "tests/hope_you_rise_replay_policy.rpr",
-        "docs/HYR_REPLAY_REAPER_POLICY_V1.md",
-        "portfolio-work-order.json",
+        "ecosystem/portfolio.v1.json",
+        "ecosystem/portfolio.v1.schema.json",
+        "ecosystem/peer-request.v1.schema.json",
+        "ecosystem/peer-receipt.v1.schema.json",
+        "reaper/portfolio_gateway.rpr",
+        "reaper/peer_protocol.rpr",
+        "tests/portfolio_gateway_v1.rpr",
+        "tests/peer_protocol_v1.rpr",
+        "docs/REAPER_PORTFOLIO_GATEWAY_V1.md",
+        "docs/REAPER_PEER_PROTOCOL_V1.md",
         ".portfolio/task.json",
-        "applications/hope_you_rise/manifest.v1.json",
-        "applications/hope_you_rise/architecture_policy.rpr",
-        "tests/hope_you_rise_architecture.rpr"
+        "portfolio-work-order.json"
       ],
-      "evidence": "Replay policy/test source and architecture integration are on feat/hyr-replay-foundation-2027-01-01. The application manifest assigns replay admission to Reaper and no longer assigns audio runtime/output to HYR; VentuSample remains the sole audio implementation owner and DAK owns explicit host file access. Reaper policy conformance and global portfolio gate remain pending.",
+      "evidence": "The listed peer contract and Reaper endpoint are present on feat/reaper-unified-portfolio-entry-2027-01-01. Adapter conformance fixtures have been authored but have not been executed in this connected GitHub session. Provider execution remains contract-only pending owner-repository binding, CI qualification and a reconciled receipt.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/OPlague",
-      "role": "Windows device, driver, package and target evidence inspection.",
-      "contribution": "Add a strict replay target-evidence schema with compiler/driver provenance and separate decode, CRC, checkpoint and authenticity states.",
+      "role": "Windows device and driver-package workbench",
+      "contribution": "Publish peer contracts for read-only device inventory, package inspection, compatibility review and separately approved device management.",
       "deliverables": [
-        "schemas/hyr-replay-target-evidence.v1.schema.json",
+        "integrations/reaper/participant.v1.json",
+        "integrations/reaper/adapter.rpr",
+        "integrations/reaper/tests/adapter_conformance.rpr",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit dfd73ac1515b9d08251083047965711203a28f5c on feat/hyr-replay-foundation-2027-01-01. Local task record commit 1c8e1b49f4aa66a4c8e4d6907ddfa681dfb694c9. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "The listed peer contract and Reaper endpoint are present on feat/reaper-unified-portfolio-entry-2027-01-01. Adapter conformance fixtures have been authored but have not been executed in this connected GitHub session. Provider execution remains contract-only pending owner-repository binding, CI qualification and a reconciled receipt.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/VentuSample",
-      "role": "Exclusive owner of audio creation, samples, DSP, workstation and audio-device output.",
-      "contribution": "Add a schema for optional presentation-only cues derived from confirmed replay events; keep audio buffers and runtime outside HYR.",
+      "role": "Exclusive audio generation and DSP workbench",
+      "contribution": "Publish peer contracts for beat generation, sample packs, offline rendering and audio analysis while retaining all audio authority in VentuSample.",
       "deliverables": [
-        "schemas/hyr-replay-audio-cue.v1.schema.json",
+        "integrations/reaper/participant.v1.json",
+        "integrations/reaper/adapter.rpr",
+        "integrations/reaper/tests/adapter_conformance.rpr",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 0e0734502b685a1b71826c6b34b918c2eb60aad4 on feat/hyr-replay-foundation-2027-01-01. Local task record commit a439b0905f65262aed4020275033cb74e97f5b78. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "The listed peer contract and Reaper endpoint are present on feat/reaper-unified-portfolio-entry-2027-01-01. Adapter conformance fixtures have been authored but have not been executed in this connected GitHub session. Provider execution remains contract-only pending owner-repository binding, CI qualification and a reconciled receipt.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/DAK",
-      "role": "Duck operating-system user-space host providers, platform capabilities and desktop integration.",
-      "contribution": "Specify an explicit user-space replay file-provider boundary for bounded reads, durable writes, atomic replacement and path capabilities.",
+      "role": "Operating system, DABI64, services and Mora desktop",
+      "contribution": "Publish peer contracts for platform inventory, package plans, service control, kernel build and desktop launch.",
       "deliverables": [
-        "docs/HYR_REPLAY_DUCK_HOST_FILE_PROVIDER_V1.md",
+        "integrations/reaper/participant.v1.json",
+        "integrations/reaper/adapter.rpr",
+        "integrations/reaper/tests/adapter_conformance.rpr",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit f4d85382179993514b662a540a4752acc3359fed on feat/hyr-replay-foundation-2027-01-01. Local task record commit 0a80754bfcd7e9b63bd1caefb7f2114dab84822c. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "The listed peer contract and Reaper endpoint are present on feat/reaper-unified-portfolio-entry-2027-01-01. Adapter conformance fixtures have been authored but have not been executed in this connected GitHub session. Provider execution remains contract-only pending owner-repository binding, CI qualification and a reconciled receipt.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/Kaskad",
-      "role": "Exact mathematics, finite arithmetic, invariant catalog and reproducible property research.",
-      "contribution": "Specify exact byte layout arithmetic, signed-axis conversion, CRC32 parameters, record-order constraints and cross-implementation property vectors.",
+      "role": "K3 mathematics and reproducible research corpus",
+      "contribution": "Publish peer contracts for exact finite computation, proof-obligation validation, computational evidence and typed theory bridges.",
       "deliverables": [
-        "docs/HYR_REPLAY_FORMAT_ARITHMETIC_PROFILE_V1.md",
+        "integrations/reaper/participant.v1.json",
+        "integrations/reaper/adapter.rpr",
+        "integrations/reaper/tests/adapter_conformance.rpr",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit c0867241781c0735fc46be069f6996cf9033a760 on feat/hyr-replay-foundation-2027-01-01. Local task record commit 6aa9dc3045df89dd25b7018046401f03aa6f4e38. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "The listed peer contract and Reaper endpoint are present on feat/reaper-unified-portfolio-entry-2027-01-01. Adapter conformance fixtures have been authored but have not been executed in this connected GitHub session. Provider execution remains contract-only pending owner-repository binding, CI qualification and a reconciled receipt.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/SAM",
-      "role": "Guarded delivery, GitHub automation, merge policy, audit and release evidence.",
-      "contribution": "Define a typed delivery-receipt schema binding source revision, compiler/toolchain, test results and portfolio gate outcomes.",
+      "role": "GitHub delivery policy and repository fleet control",
+      "contribution": "Publish peer contracts for fleet audit, PR evaluation, queue planning and guarded merge requests with operator approval.",
       "deliverables": [
-        "schemas/hyr-replay-delivery-receipt.v1.schema.json",
+        "integrations/reaper/participant.v1.json",
+        "integrations/reaper/adapter.rpr",
+        "integrations/reaper/tests/adapter_conformance.rpr",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 1a13da099fdca496a08de514569ed118860bbbb278f443df064c3091de127e0b on feat/hyr-replay-foundation-2027-01-01. Local task record commit a442b2ee39b35f51b9bdce8bcebfc5e88c9c87422a9b584fcdcbd03af18e79f8. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "The listed peer contract and Reaper endpoint are present on feat/reaper-unified-portfolio-entry-2027-01-01. Adapter conformance fixtures have been authored but have not been executed in this connected GitHub session. Provider execution remains contract-only pending owner-repository binding, CI qualification and a reconciled receipt.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/Kungen",
-      "role": "Karate curriculum, educational materials, instructor practice and safeguarding.",
-      "contribution": "Add an instructor-led learning module on integer-frame timelines, replay reconstruction, checkpoint divergence and CRC32 limitations.",
+      "role": "Shotokan curriculum, handbook and safeguarding",
+      "contribution": "Publish peer contracts for curriculum search, practice planning, safety evaluation and source provenance.",
       "deliverables": [
-        "docs/curriculum/HYR_REPLAY_FRAME_DETERMINISM_MODULE_V1.md",
+        "integrations/reaper/participant.v1.json",
+        "integrations/reaper/adapter.rpr",
+        "integrations/reaper/tests/adapter_conformance.rpr",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 8f05cf833c75417b8037fb45b5f7cde46056b21ac97ba42207e70be3975881a3 on feat/hyr-replay-foundation-2027-01-01. Local task record commit c1b898b3adc94df17850966650c4f7e4b8559b926a504723d1d11bba55ebf57c. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "The listed peer contract and Reaper endpoint are present on feat/reaper-unified-portfolio-entry-2027-01-01. Adapter conformance fixtures have been authored but have not been executed in this connected GitHub session. Provider execution remains contract-only pending owner-repository binding, CI qualification and a reconciled receipt.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/Potreby",
-      "role": "C++20 consumer game and authority for fighters, combat semantics, match state and balance.",
-      "contribution": "Define fail-closed replay admission and checkpoint verification while preserving Potreby's ownership of game-command meaning and authoritative match state.",
+      "role": "Tactical fighting game and authoritative game rules",
+      "contribution": "Publish peer contracts for asset/content validation, native combat simulation, replay validation and balance analysis.",
       "deliverables": [
-        "docs/engineering/HYR_REPLAY_GAME_CONSUMER_BOUNDARY_V1.md",
+        "integrations/reaper/participant.v1.json",
+        "integrations/reaper/adapter.rpr",
+        "integrations/reaper/tests/adapter_conformance.rpr",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 94befb99bc5d255da1fb1ec559cde498612cd9f2fdbc92808999db5d9704e473 on feat/hyr-replay-foundation-2027-01-01. Local task record commit d73511e8963a641d86f462c577be4f0534e04979afcc26e6b0e2e4b3594dedb4. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "The listed peer contract and Reaper endpoint are present on feat/reaper-unified-portfolio-entry-2027-01-01. Adapter conformance fixtures have been authored but have not been executed in this connected GitHub session. Provider execution remains contract-only pending owner-repository binding, CI qualification and a reconciled receipt.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/DIND",
-      "role": "Video and animation planning, shot manifests, frame ranges and media handoff.",
-      "contribution": "Add a validated tick-to-shot-frame handoff schema that keeps presentation edits outside simulation state.",
+      "role": "Video and animation planning workbench",
+      "contribution": "Publish peer contracts for creative brief planning, shot/timeline validation, render planning and delivery audit.",
       "deliverables": [
-        "schemas/hyr-replay-shot-handoff.v1.schema.json",
+        "integrations/reaper/participant.v1.json",
+        "integrations/reaper/adapter.rpr",
+        "integrations/reaper/tests/adapter_conformance.rpr",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 6cf4d85fc91dc4697e37a117e5ce8f05f01ecc84e5cfe3131f3ee5e917b68804 on feat/hyr-replay-foundation-2027-01-01. Local task record commit 5175c46e79cb04c2e62b42bab73f1a2b4d51e9e1a008c858ffbb84dec1582cfc. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "The listed peer contract and Reaper endpoint are present on feat/reaper-unified-portfolio-entry-2027-01-01. Adapter conformance fixtures have been authored but have not been executed in this connected GitHub session. Provider execution remains contract-only pending owner-repository binding, CI qualification and a reconciled receipt.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/Noi",
-      "role": "Offline media playback, visual review, look-development and raw-pixel inspection.",
-      "contribution": "Specify separate evidence for replay integrity, simulation checkpoints, raw renderer pixels and display-only grading.",
+      "role": "Offline media playback and visual look-development workstation",
+      "contribution": "Publish peer contracts for local playback, frame inspection, look evaluation and LUT application.",
       "deliverables": [
-        "docs/HYR_REPLAY_RAW_FRAME_REVIEW_PROTOCOL_V1.md",
+        "integrations/reaper/participant.v1.json",
+        "integrations/reaper/adapter.rpr",
+        "integrations/reaper/tests/adapter_conformance.rpr",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 79bf9363910190e97ef123beab434e20cb760fb7e3fe9d1458e5d78072c415c8 on feat/hyr-replay-foundation-2027-01-01. Local task record commit 8100325c61b0ef0c267281fd439061ba9dec324e6718ff5ffdd3314710199384. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "The listed peer contract and Reaper endpoint are present on feat/reaper-unified-portfolio-entry-2027-01-01. Adapter conformance fixtures have been authored but have not been executed in this connected GitHub session. Provider execution remains contract-only pending owner-repository binding, CI qualification and a reconciled receipt.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/Builder-UPT",
-      "role": "Build orchestration, guarded toolchain discovery, deterministic test execution and release packaging.",
-      "contribution": "Add a machine-readable C17 and Zig build/test plan with explicit commands, no Python requirement and fail-closed handling for missing tools.",
+      "role": "Local build, toolchain and release orchestrator",
+      "contribution": "Publish peer contracts for project inspection, build-plan validation, approved execution, artifact verification and release packaging.",
       "deliverables": [
-        "examples/hyr-replay-zig-build-plan.v1.json",
+        "integrations/reaper/participant.v1.json",
+        "integrations/reaper/adapter.rpr",
+        "integrations/reaper/tests/adapter_conformance.rpr",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 643d67fcf948a083bbd20b1d0cab4f05a5f732c008f0707fe9e1a216b0044e45 on feat/hyr-replay-foundation-2027-01-01. Local task record commit 9e0e1a868602918ed93aef3c730242d28e0ec8d536766c8f88e475aa1e377b55. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "The listed peer contract and Reaper endpoint are present on feat/reaper-unified-portfolio-entry-2027-01-01. Adapter conformance fixtures have been authored but have not been executed in this connected GitHub session. Provider execution remains contract-only pending owner-repository binding, CI qualification and a reconciled receipt.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/HopeYouRise",
-      "role": "Authoritative bounded C17 reusable engine runtime, deterministic simulation, reference renderer, rollback and replay foundation.",
-      "contribution": "Add HYRRP1 little-endian replay encode/decode, revision metadata, bounded input/checkpoint validation, C17 regression tests, CMake integration, Zig-native build graph and maturity documentation.",
+      "role": "Reusable C17 game-engine runtime",
+      "contribution": "Publish peer contracts for deterministic world simulation, replay validation, CPU rendering, asset checks and collision queries.",
       "deliverables": [
-        "engine/hyr/include/hyr/hyr_replay.h",
-        "engine/hyr/src/replay.c",
-        "engine/hyr/tests/test_hyr_replay.c",
-        "engine/hyr/CMakeLists.txt",
-        "build.zig",
-        "docs/REPLAY_ENVELOPE_V1.md",
-        "docs/IMPLEMENTATION_STATUS.md",
-        "docs/DETERMINISM_AND_REPLAY.md",
+        "integrations/reaper/participant.v1.json",
+        "integrations/reaper/adapter.rpr",
+        "integrations/reaper/tests/adapter_conformance.rpr",
         ".portfolio/task.json"
       ],
-      "evidence": "Replay C17 codec/API/tests, CMake integration and Zig build graph are present with matching blob identities on main. The replay status section and merged task manifest are committed at 5b0338ffb460eca8982fdd7f706b27d913e200690c9ff99611349229114e2945 on the HopeYouRise task branch. Focused strict-C17 and ASan/UBSan tests passed; full repository CMake/CTest and Zig build/test remain pending.",
-      "status": "implemented",
-      "record_commit": "5b0338ffb460eca8982fdd7f706b27d913e200690c9ff99611349229114e2945"
+      "evidence": "The listed peer contract and Reaper endpoint are present on feat/reaper-unified-portfolio-entry-2027-01-01. Adapter conformance fixtures have been authored but have not been executed in this connected GitHub session. Provider execution remains contract-only pending owner-repository binding, CI qualification and a reconciled receipt.",
+      "status": "implemented"
+    }
+  ],
+  "previous_task_history": [
+    {
+      "task_id": "2027-01-01-hyr-replay-zig-foundation",
+      "title": "Add bounded deterministic replay envelope and native Zig build support to HopeYouRise",
+      "state": "implemented",
+      "inventory_checked_at": "2027-01-01",
+      "repositories": [
+        {
+          "repository": "Ivan-VHS/Pytyliki",
+          "role": "C11 processor diagnostics and read-only native systems inspection.",
+          "contribution": "Add independent replay-envelope C11 conformance and diagnostics requirements without duplicating the authoritative HYR codec.",
+          "deliverables": [
+            "docs/HYR_REPLAY_C_ABI_CONFORMANCE_V1.md",
+            ".portfolio/task.json"
+          ],
+          "evidence": "Artifact commit 1a9a40836b22190fe520468963df4ae401947554 on feat/hyr-replay-foundation-2027-01-01. Local task record commit d496c15f0b3759a2455c46db77da82483391d9be. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+          "status": "implemented"
+        },
+        {
+          "repository": "Ivan-VHS/Reaper",
+          "role": "Reaper language/toolchain, deterministic game-policy validation and canonical portfolio orchestration.",
+          "contribution": "Add Reaper-owned game/runtime/policy revision admission, replay-frame and checkpoint ordering validators, explicit replay module/flow ownership and tests, remove the stale HYR audio-runtime assignment, and coordinate the 13-repository work order.",
+          "deliverables": [
+            "applications/hope_you_rise/replay_policy.rpr",
+            "tests/hope_you_rise_replay_policy.rpr",
+            "docs/HYR_REPLAY_REAPER_POLICY_V1.md",
+            "portfolio-work-order.json",
+            ".portfolio/task.json",
+            "applications/hope_you_rise/manifest.v1.json",
+            "applications/hope_you_rise/architecture_policy.rpr",
+            "tests/hope_you_rise_architecture.rpr"
+          ],
+          "evidence": "Replay policy/test source and architecture integration are on feat/hyr-replay-foundation-2027-01-01. The application manifest assigns replay admission to Reaper and no longer assigns audio runtime/output to HYR; VentuSample remains the sole audio implementation owner and DAK owns explicit host file access. Reaper policy conformance and global portfolio gate remain pending.",
+          "status": "implemented"
+        },
+        {
+          "repository": "Ivan-VHS/OPlague",
+          "role": "Windows device, driver, package and target evidence inspection.",
+          "contribution": "Add a strict replay target-evidence schema with compiler/driver provenance and separate decode, CRC, checkpoint and authenticity states.",
+          "deliverables": [
+            "schemas/hyr-replay-target-evidence.v1.schema.json",
+            ".portfolio/task.json"
+          ],
+          "evidence": "Artifact commit dfd73ac1515b9d08251083047965711203a28f5c on feat/hyr-replay-foundation-2027-01-01. Local task record commit 1c8e1b49f4aa66a4c8e4d6907ddfa681dfb694c9. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+          "status": "implemented"
+        },
+        {
+          "repository": "Ivan-VHS/VentuSample",
+          "role": "Exclusive owner of audio creation, samples, DSP, workstation and audio-device output.",
+          "contribution": "Add a schema for optional presentation-only cues derived from confirmed replay events; keep audio buffers and runtime outside HYR.",
+          "deliverables": [
+            "schemas/hyr-replay-audio-cue.v1.schema.json",
+            ".portfolio/task.json"
+          ],
+          "evidence": "Artifact commit 0e0734502b685a1b71826c6b34b918c2eb60aad4 on feat/hyr-replay-foundation-2027-01-01. Local task record commit a439b0905f65262aed4020275033cb74e97f5b78. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+          "status": "implemented"
+        },
+        {
+          "repository": "Ivan-VHS/DAK",
+          "role": "Duck operating-system user-space host providers, platform capabilities and desktop integration.",
+          "contribution": "Specify an explicit user-space replay file-provider boundary for bounded reads, durable writes, atomic replacement and path capabilities.",
+          "deliverables": [
+            "docs/HYR_REPLAY_DUCK_HOST_FILE_PROVIDER_V1.md",
+            ".portfolio/task.json"
+          ],
+          "evidence": "Artifact commit f4d85382179993514b662a540a4752acc3359fed on feat/hyr-replay-foundation-2027-01-01. Local task record commit 0a80754bfcd7e9b63bd1caefb7f2114dab84822c. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+          "status": "implemented"
+        },
+        {
+          "repository": "Ivan-VHS/Kaskad",
+          "role": "Exact mathematics, finite arithmetic, invariant catalog and reproducible property research.",
+          "contribution": "Specify exact byte layout arithmetic, signed-axis conversion, CRC32 parameters, record-order constraints and cross-implementation property vectors.",
+          "deliverables": [
+            "docs/HYR_REPLAY_FORMAT_ARITHMETIC_PROFILE_V1.md",
+            ".portfolio/task.json"
+          ],
+          "evidence": "Artifact commit c0867241781c0735fc46be069f6996cf9033a760 on feat/hyr-replay-foundation-2027-01-01. Local task record commit 6aa9dc3045df89dd25b7018046401f03aa6f4e38. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+          "status": "implemented"
+        },
+        {
+          "repository": "Ivan-VHS/SAM",
+          "role": "Guarded delivery, GitHub automation, merge policy, audit and release evidence.",
+          "contribution": "Define a typed delivery-receipt schema binding source revision, compiler/toolchain, test results and portfolio gate outcomes.",
+          "deliverables": [
+            "schemas/hyr-replay-delivery-receipt.v1.schema.json",
+            ".portfolio/task.json"
+          ],
+          "evidence": "Artifact commit 1a13da099fdca496a08de514569ed118860bbbb278f443df064c3091de127e0b on feat/hyr-replay-foundation-2027-01-01. Local task record commit a442b2ee39b35f51b9bdce8bcebfc5e88c9c87422a9b584fcdcbd03af18e79f8. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+          "status": "implemented"
+        },
+        {
+          "repository": "Ivan-VHS/Kungen",
+          "role": "Karate curriculum, educational materials, instructor practice and safeguarding.",
+          "contribution": "Add an instructor-led learning module on integer-frame timelines, replay reconstruction, checkpoint divergence and CRC32 limitations.",
+          "deliverables": [
+            "docs/curriculum/HYR_REPLAY_FRAME_DETERMINISM_MODULE_V1.md",
+            ".portfolio/task.json"
+          ],
+          "evidence": "Artifact commit 8f05cf833c75417b8037fb45b5f7cde46056b21ac97ba42207e70be3975881a3 on feat/hyr-replay-foundation-2027-01-01. Local task record commit c1b898b3adc94df17850966650c4f7e4b8559b926a504723d1d11bba55ebf57c. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+          "status": "implemented"
+        },
+        {
+          "repository": "Ivan-VHS/Potreby",
+          "role": "C++20 consumer game and authority for fighters, combat semantics, match state and balance.",
+          "contribution": "Define fail-closed replay admission and checkpoint verification while preserving Potreby's ownership of game-command meaning and authoritative match state.",
+          "deliverables": [
+            "docs/engineering/HYR_REPLAY_GAME_CONSUMER_BOUNDARY_V1.md",
+            ".portfolio/task.json"
+          ],
+          "evidence": "Artifact commit 94befb99bc5d255da1fb1ec559cde498612cd9f2fdbc92808999db5d9704e473 on feat/hyr-replay-foundation-2027-01-01. Local task record commit d73511e8963a641d86f462c577be4f0534e04979afcc26e6b0e2e4b3594dedb4. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+          "status": "implemented"
+        },
+        {
+          "repository": "Ivan-VHS/DIND",
+          "role": "Video and animation planning, shot manifests, frame ranges and media handoff.",
+          "contribution": "Add a validated tick-to-shot-frame handoff schema that keeps presentation edits outside simulation state.",
+          "deliverables": [
+            "schemas/hyr-replay-shot-handoff.v1.schema.json",
+            ".portfolio/task.json"
+          ],
+          "evidence": "Artifact commit 6cf4d85fc91dc4697e37a117e5ce8f05f01ecc84e5cfe3131f3ee5e917b68804 on feat/hyr-replay-foundation-2027-01-01. Local task record commit 5175c46e79cb04c2e62b42bab73f1a2b4d51e9e1a008c858ffbb84dec1582cfc. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+          "status": "implemented"
+        },
+        {
+          "repository": "Ivan-VHS/Noi",
+          "role": "Offline media playback, visual review, look-development and raw-pixel inspection.",
+          "contribution": "Specify separate evidence for replay integrity, simulation checkpoints, raw renderer pixels and display-only grading.",
+          "deliverables": [
+            "docs/HYR_REPLAY_RAW_FRAME_REVIEW_PROTOCOL_V1.md",
+            ".portfolio/task.json"
+          ],
+          "evidence": "Artifact commit 79bf9363910190e97ef123beab434e20cb760fb7e3fe9d1458e5d78072c415c8 on feat/hyr-replay-foundation-2027-01-01. Local task record commit 8100325c61b0ef0c267281fd439061ba9dec324e6718ff5ffdd3314710199384. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+          "status": "implemented"
+        },
+        {
+          "repository": "Ivan-VHS/Builder-UPT",
+          "role": "Build orchestration, guarded toolchain discovery, deterministic test execution and release packaging.",
+          "contribution": "Add a machine-readable C17 and Zig build/test plan with explicit commands, no Python requirement and fail-closed handling for missing tools.",
+          "deliverables": [
+            "examples/hyr-replay-zig-build-plan.v1.json",
+            ".portfolio/task.json"
+          ],
+          "evidence": "Artifact commit 643d67fcf948a083bbd20b1d0cab4f05a5f732c008f0707fe9e1a216b0044e45 on feat/hyr-replay-foundation-2027-01-01. Local task record commit 9e0e1a868602918ed93aef3c730242d28e0ec8d536766c8f88e475aa1e377b55. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+          "status": "implemented"
+        },
+        {
+          "repository": "Ivan-VHS/HopeYouRise",
+          "role": "Authoritative bounded C17 reusable engine runtime, deterministic simulation, reference renderer, rollback and replay foundation.",
+          "contribution": "Add HYRRP1 little-endian replay encode/decode, revision metadata, bounded input/checkpoint validation, C17 regression tests, CMake integration, Zig-native build graph and maturity documentation.",
+          "deliverables": [
+            "engine/hyr/include/hyr/hyr_replay.h",
+            "engine/hyr/src/replay.c",
+            "engine/hyr/tests/test_hyr_replay.c",
+            "engine/hyr/CMakeLists.txt",
+            "build.zig",
+            "docs/REPLAY_ENVELOPE_V1.md",
+            "docs/IMPLEMENTATION_STATUS.md",
+            "docs/DETERMINISM_AND_REPLAY.md",
+            ".portfolio/task.json"
+          ],
+          "evidence": "Replay C17 codec/API/tests, CMake integration and Zig build graph are present with matching blob identities on main. The replay status section and merged task manifest are committed at 5b0338ffb460eca8982fdd7f706b27d913e200690c9ff99611349229114e2945 on the HopeYouRise task branch. Focused strict-C17 and ASan/UBSan tests passed; full repository CMake/CTest and Zig build/test remain pending.",
+          "status": "implemented",
+          "record_commit": "5b0338ffb460eca8982fdd7f706b27d913e200690c9ff99611349229114e2945"
+        }
+      ],
+      "verification": {
+        "focused_c17_codec_tests": "pass",
+        "focused_address_undefined_sanitizer_tests": "pass",
+        "full_cmake_ctest": "pending",
+        "zig_build": "pending",
+        "zig_test": "pending",
+        "reaper_policy_conformance": "pending",
+        "github_pull_request_checks": "pending",
+        "portfolio_gate": "pending",
+        "notes": "The focused HYR replay codec test was compiled with strict C17 warnings-as-errors and run normally and with AddressSanitizer/UndefinedBehaviorSanitizer. The full repository suite was not run. Zig is not installed in the current local execution environment, so Zig build/test remains pending."
+      },
+      "completion_rule": "Do not mark verified or merge until all 13 repository task records and listed deliverables are present on their task branches, full HopeYouRise CMake/CTest is green, Zig 0.17.1 formatting/build/test is green on CI, Reaper replay policy conformance passes, all relevant PR checks are green, and the Reaper portfolio gate confirms the exact source heads and test receipts."
     }
   ],
   "verification": {
-    "focused_c17_codec_tests": "pass",
-    "focused_address_undefined_sanitizer_tests": "pass",
-    "full_cmake_ctest": "pending",
-    "zig_build": "pending",
-    "zig_test": "pending",
-    "reaper_policy_conformance": "pending",
-    "github_pull_request_checks": "pending",
-    "portfolio_gate": "pending",
-    "notes": "The focused HYR replay codec test was compiled with strict C17 warnings-as-errors and run normally and with AddressSanitizer/UndefinedBehaviorSanitizer. The full repository suite was not run. Zig is not installed in the current local execution environment, so Zig build/test remains pending."
+    "portfolio_registry": "created_on_task_branch",
+    "request_receipt_schemas": "created_on_task_branch",
+    "reaper_gateway_and_protocol": "created_on_task_branch",
+    "peer_participant_manifests": "12_of_12_present",
+    "peer_adapter_entrypoints": "12_of_12_present",
+    "peer_conformance_fixtures": "12_of_12_present",
+    "per_repository_task_records": "12_of_12_present",
+    "reaper_gateway_runtime_test": "not_run_no_reaper_runtime_in_github_connector",
+    "peer_native_provider_tests": "not_run_no_peer_runtime_in_github_connector",
+    "ci": "pending_pull_request_checks",
+    "notes": "Source artifacts and branch existence were verified through GitHub. This session has no connected local runtime for Reaper or each native provider; do not infer runtime execution or full functional qualification from the authored fixtures."
   },
-  "completion_rule": "Do not mark verified or merge until all 13 repository task records and listed deliverables are present on their task branches, full HopeYouRise CMake/CTest is green, Zig 0.17.1 formatting/build/test is green on CI, Reaper replay policy conformance passes, all relevant PR checks are green, and the Reaper portfolio gate confirms the exact source heads and test receipts."
+  "completion_rule": "Do not mark the federation fully qualified or merge while any peer is contract-only. Each provider must pass its own positive, negative, malformed-input, boundary, timeout, recovery and security tests, emit a revision-bound receipt, and pass Reaper receipt reconciliation and the portfolio gate."
 }
