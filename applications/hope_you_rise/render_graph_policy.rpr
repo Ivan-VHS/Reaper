@@ -1,0 +1,70 @@
+# Render graph admission is declarative policy; no device or queue effects execute here.
+export make HYR_RENDER_GRAPH_SCHEMA := "hope-you-rise.render-graph-policy/v1"
+export make HYR_RENDER_PASS_SCHEMA := "hope-you-rise.render-pass-policy/v1"
+export make HYR_RENDER_PROFILE_SCHEMA := "hope-you-rise.render-quality-profile/v1"
+export make HYR_RENDER_MAX_RESOURCES := 64
+export make HYR_RENDER_MAX_PASSES := 64
+export make HYR_RENDER_MIN_SCALE := 250
+export make HYR_RENDER_MAX_SCALE := 2000
+
+export craft hyr_render_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+# [schema, resource_capacity, pass_capacity, fixed_simulation_clock,
+#  dynamic_resolution_allowed, max_scale_per_mille].
+export craft hyr_render_graph_policy_valid(policy) {
+    when kind(policy) != "list" or size(policy) != 6 { yield false }
+    when policy[0] != HYR_RENDER_GRAPH_SCHEMA { yield false }
+    yield hyr_render_integer_between(policy[1], 1, HYR_RENDER_MAX_RESOURCES) and
+        hyr_render_integer_between(policy[2], 1, HYR_RENDER_MAX_PASSES) and
+        policy[3] == true and kind(policy[4]) == "bool" and
+        hyr_render_integer_between(policy[5], HYR_RENDER_MIN_SCALE, HYR_RENDER_MAX_SCALE)
+}
+
+# [schema, stable_pass_id, stage, queue, optional_capability].
+export craft hyr_render_pass_policy_valid(pass) {
+    when kind(pass) != "list" or size(pass) != 5 { yield false }
+    when pass[0] != HYR_RENDER_PASS_SCHEMA or
+         kind(pass[1]) != "string" or size(pass[1]) == 0 { yield false }
+    when pass[3] != "graphics" and pass[3] != "compute" and
+         pass[3] != "transfer" and pass[3] != "async_compute" { yield false }
+    when pass[2] != "depth_prepass" and pass[2] != "shadows" and
+         pass[2] != "gbuffer" and pass[2] != "ambient_occlusion" and
+         pass[2] != "lighting" and pass[2] != "volumetric_fog" and
+         pass[2] != "reflections" and pass[2] != "transparency" and
+         pass[2] != "bloom_extract" and pass[2] != "bloom_blur" and
+         pass[2] != "temporal_aa" and pass[2] != "tone_mapping" and
+         pass[2] != "ui" and pass[2] != "present" and pass[2] != "custom" {
+        yield false
+    }
+    when pass[3] == "async_compute" and pass[2] != "lighting" and
+         pass[2] != "volumetric_fog" and pass[2] != "bloom_extract" and
+         pass[2] != "bloom_blur" and pass[2] != "custom" { yield false }
+    yield kind(pass[4]) == "string"
+}
+
+export craft hyr_render_pass_table_valid(passes) {
+    when kind(passes) != "list" or size(passes) < 1 or
+         size(passes) > HYR_RENDER_MAX_PASSES { yield false }
+    each pass in passes {
+        when not hyr_render_pass_policy_valid(pass) { yield false }
+    }
+    yield true
+}
+
+# [schema, tier, render_scale_per_mille, volumetrics, ray_tracing,
+#  simulation_independent].
+export craft hyr_render_quality_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 6 { yield false }
+    when profile[0] != HYR_RENDER_PROFILE_SCHEMA { yield false }
+    when profile[1] != "low" and profile[1] != "medium" and
+         profile[1] != "high" and profile[1] != "ultra" { yield false }
+    when not hyr_render_integer_between(profile[2], HYR_RENDER_MIN_SCALE, HYR_RENDER_MAX_SCALE) {
+        yield false
+    }
+    when kind(profile[3]) != "bool" or kind(profile[4]) != "bool" { yield false }
+    when profile[1] == "low" and (profile[3] == true or profile[4] == true) { yield false }
+    yield profile[5] == true
+}
