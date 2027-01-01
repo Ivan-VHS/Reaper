@@ -123,7 +123,8 @@ class ReaperSpectrumWebAdapterTests(unittest.TestCase):
         self.assertIn('filenames "*.rpr", "*.most"', rouge)
         self.assertIn("source.reaper", linguist)
         self.assertIn("sample.rpr", linguist)
-        self.assertIn("module image::pipeline", sample)
+        self.assertIn("export craft", sample)
+        self.assertIn("yield", sample)
 
 
 if __name__ == "__main__":
