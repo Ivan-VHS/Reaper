@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This module defines a local-only provider selection contract for the DAK compute service. Reaper owns the policy shape and deterministic preference rules; it does not own device enumeration, driver loading, queue submission or privileged hardware access.
+This module defines a local-only provider selection contract for the Duck compute service. Reaper owns the policy shape and deterministic preference rules; it does not own device enumeration, driver loading, queue submission or privileged hardware access.
 
 ## Provider model
 
