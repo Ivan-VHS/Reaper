@@ -8,7 +8,7 @@
     "library": "hyr"
   },
   "policy_owner": "reaper",
-  "host_owner": "DAK",
+  "host_owner": "Duck",
   "runtime_boundary": "unprivileged-user-space",
   "tick_rate_hz": {
     "default": 60,
@@ -46,5 +46,14 @@
     "audio.output.f32_stereo"
   ],
   "kernel_loading": false,
-  "automatic_execution": false
+  "automatic_execution": false,
+  "audio": {
+    "library": "hyr_audio",
+    "api_header": "../../hyr/include/hyr/audio.h",
+    "output_format": "interleaved-f32-stereo",
+    "maximum_voices": 64,
+    "buses": 8,
+    "callback_api": "hyr_audio_render_f32",
+    "device_owner": "Duck"
+  }
 }
