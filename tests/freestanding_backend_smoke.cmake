@@ -61,12 +61,21 @@ if(DEFINED NM AND NOT NM STREQUAL "")
     if(NOT nm_result EQUAL 0)
         message(FATAL_ERROR "Could not inspect freestanding undefined symbols: ${nm_stderr}")
     endif()
-    if(NOT undefined_symbols MATCHES "dak_program")
-        message(FATAL_ERROR "The object does not expose its single intended DABI64 import: ${undefined_symbols}")
+    if(NOT undefined_symbols STREQUAL "")
+        message(FATAL_ERROR "Freestanding Reaper object has unresolved imports: ${undefined_symbols}")
     endif()
-    foreach(forbidden IN ITEMS "printf" "malloc" "memcpy" "memset" "abort" "stack_chk_fail")
-        if(undefined_symbols MATCHES "${forbidden}")
-            message(FATAL_ERROR "Freestanding object imports hosted symbol ${forbidden}: ${undefined_symbols}")
+    execute_process(
+        COMMAND "${NM}" -g --defined-only "${object_path}"
+        RESULT_VARIABLE defined_result
+        OUTPUT_VARIABLE defined_symbols
+        ERROR_VARIABLE defined_stderr
+    )
+    if(NOT defined_result EQUAL 0)
+        message(FATAL_ERROR "Could not inspect freestanding definitions: ${defined_stderr}")
+    endif()
+    foreach(required IN ITEMS "reaper_kernel_stage0" "dak_program")
+        if(NOT defined_symbols MATCHES "${required}")
+            message(FATAL_ERROR "Freestanding object is missing required definition ${required}: ${defined_symbols}")
         endif()
     endforeach()
 endif()
