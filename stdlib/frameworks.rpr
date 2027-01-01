@@ -21,12 +21,4 @@ export craft framework_available(name_or_id) {
     yield suite["framework_available"](name_or_id)
 }
 
-export craft framework_catalog() {
-    yield suite["framework_catalog"]()
-}
-
-export craft framework_validate() {
-    yield suite["framework_validate"]()
-}
-
 export environment_modifier_plus
