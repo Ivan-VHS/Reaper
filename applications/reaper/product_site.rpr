@@ -1,0 +1,32 @@
+# Reaper — Reaper product-site semantic source.
+import "../../stdlib/ivhs_product_site.rpr" as site
+
+export make compiled_plan := site["build_product_site"](
+    "reaper.product-site",
+    "Reaper",
+    "Reaper — Flow-First Programming Language & Toolchain",
+    "Make program intent inspectable.",
+    "Built around a specific job. Clear about the boundaries.",
+    "Reaper brings a flow-first language model, typed structures, stable diagnostics and a practical CLI/Studio workflow into one evolving toolchain. Start with the working reference implementation, understand every stage, and track native capabilities against conformance evidence.",
+    "https://github.com/Ivan-VHS/Reaper",
+    "https://github.com/Ivan-VHS/Reaper/blob/main/README.md",
+    [
+        ["language", "Readable language model", "Express program flow using Reaper source files and structured language constructs."],
+        ["diagnostics", "Diagnostics and conformance", "Inspect parser and type diagnostics with stable identifiers where defined, backed by examples and tests."],
+        ["studio", "CLI and Studio", "Check programs, explore source and use the multi-document .rpr editor with safe-save behavior."],
+        ["tools", "Integrated tools", "Use NEKO, Hyter, SPIT and other separately scoped tools through explicit, versioned boundaries."]
+    ],
+    [
+        ["01", "Author", "Write the intended program in canonical Reaper source."],
+        ["02", "Check", "Run parser, type and static checks before execution."],
+        ["03", "Explore", "Use the CLI, REPL, language services and Studio tools."],
+        ["04", "Verify", "Run conformance tests and inspect the backend maturity evidence."]
+    ],
+    [
+        ["native", "Native backend maturity", "The reference runtime supports more constructs than the current native AOT subset."],
+        ["effects", "Explicit effects", "Filesystem, network, clock and host operations require declared effect and capability boundaries."],
+        ["scope", "No universal replacement claim", "Reaper is an evolving language and toolchain, not a claim of full replacement parity with every general-purpose language."]
+    ]
+)
+assert(compiled_plan[0], "Reaper product-site compiles from Reaper source")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "Reaper product-site uses canonical render-plan schema")
