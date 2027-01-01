@@ -11,6 +11,7 @@ craft valid_focus_element(element) {
          (element[2] != true and element[2] != false) or
          (element[3] != true and element[3] != false) or
          kind(element[4]) != "number" or element[4] % 1 != 0 or
+         element[4] < -32768 or element[4] > 32767 or
          (element[5] != true and element[5] != false) or
          kind(element[6]) != "text" {
         yield false
@@ -18,24 +19,51 @@ craft valid_focus_element(element) {
     yield true
 }
 
+craft insert_focus_order(ordered, item) {
+    vary result := []
+    vary inserted := false
+    each existing in ordered {
+        when not inserted and item[0] < existing[0] {
+            change result := push(result, item)
+            change inserted := true
+        }
+        change result := push(result, existing)
+    }
+    when not inserted { change result := push(result, item) }
+    yield result
+}
+
 export craft focusable_element_ids(elements) {
     when kind(elements) != "list" or size(elements) > MAX_FOCUSABLE_ELEMENTS {
         yield [false, [], "focus-list-limit"]
     }
-    vary ids := []
+    vary ordered := []
+    vary ids_seen := []
+    vary source_index := 0
     each element in elements {
         when not valid_focus_element(element) {
             yield [false, [], "focus-element-invalid"]
         }
         # [id, visible, aria_hidden, aria_disabled, tab_index, enabled, role]
         when element[1] == true and element[2] == false and
-             element[3] == false and element[4] != -1 and element[5] == true {
-            when not contains(ids, element[0]) {
-                change ids := push(ids, element[0])
-            } otherwise {
+             element[3] == false and element[4] >= 0 and element[5] == true {
+            when contains(ids_seen, element[0]) {
                 yield [false, [], "duplicate-focus-target"]
             }
+            change ids_seen := push(ids_seen, element[0])
+            # Positive tabindex sorts first; zero retains source order.
+            make sort_key := pick(
+                element[4] > 0,
+                element[4],
+                1000000 + source_index
+            )
+            change ordered := insert_focus_order(ordered, [sort_key, element[0]])
         }
+        change source_index := source_index + 1
+    }
+    vary ids := []
+    each item in ordered {
+        change ids := push(ids, item[1])
     }
     yield [true, ids, "ok"]
 }
