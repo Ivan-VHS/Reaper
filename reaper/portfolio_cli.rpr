@@ -1,0 +1,72 @@
+# Reaper Portfolio CLI v1
+# Single command surface for discovery and effect-gated routing across all 13 repositories.
+# It never invokes a peer provider; "plan" returns a non-executing invocation plan.
+
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import sys
+# py-import: from .portfolio_gateway import portfolio_repository_catalog, portfolio_repository_find, portfolio_capability_find, portfolio_validate_registry, portfolio_plan
+
+make CLI_SCHEMA := "reaper.portfolio-cli.v1"
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("reaper portfolio", "Discover and plan work across the 13-repository Reaper portfolio.")
+    make commands := parser["add_subparsers"]("command", true)
+
+    make _ := commands["add_parser"]("list", "list every repository and its declared capabilities")
+    make show := commands["add_parser"]("show", "show the canonical owner and capabilities for one repository")
+    make _ := show["add_argument"]("repository", "repository ID or exact Ivan-VHS/name")
+
+    make plan := commands["add_parser"]("plan", "resolve an operation to its owner and validate effect grants (no execution)")
+    make _ := plan["add_argument"]("--repository", true, "ID or exact owner/name", "repository owner")
+    make _ := plan["add_argument"]("--operation", true, "OPERATION", "registered capability identifier")
+    make _ := plan["add_argument"]("--grant", "*", [], "explicit effect grant; repeat for each granted effect")
+
+    make _ := commands["add_parser"]("verify", "validate the embedded 13-repository registry")
+    yield parser
+}
+
+craft _json(value) {
+    yield json["dumps"]({"schema": CLI_SCHEMA, "data": value}, false, 2)
+}
+
+craft main(argv) {
+    make parser := build_parser()
+    make args := parser["parse_args"](pick((argv == nothing), sys["argv"][slice_range(1, nothing)], argv))
+
+    if (args["command"] == "list") {
+        emit _json(portfolio_repository_catalog())
+        yield 0
+    }
+    if (args["command"] == "show") {
+        make peer := portfolio_repository_find(args["repository"])
+        if (peer == nothing) {
+            make _ := parser["error"]("unknown portfolio repository: " ++ text(args["repository"]))
+        }
+        emit _json(peer)
+        yield 0
+    }
+    if (args["command"] == "plan") {
+        make plan := portfolio_plan(args["repository"], args["operation"], args["grant"])
+        emit _json(plan)
+        if (plan["status"] == "rejected") {
+            yield 2
+        }
+        if (plan["status"] == "blocked") {
+            yield 3
+        }
+        yield 0
+    }
+    if (args["command"] == "verify") {
+        make valid := portfolio_validate_registry()
+        emit _json({"valid": valid, "repository_count": 13, "execution_enabled": false})
+        yield pick(valid, 0, 4)
+    }
+    make _ := parser["error"]("choose list, show, plan or verify")
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}
