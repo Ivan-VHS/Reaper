@@ -1,4 +1,3 @@
-import "numeric.rpr" as numeric
 import "text.rpr" as textlib
 import "json.rpr" as jsonlib
 
@@ -89,7 +88,7 @@ export craft brand_2027_color_rows_valid(rows, maximum) {
         when kind(row[0]) != "text" or size(trim(row[0])) < 1 or size(row[0]) > 64 {
             yield false
         }
-        when kind(row[1]) != "text" or size(row[1]) != 7 or not starts_with(row[1], "#") {
+        when kind(row[1]) != "text" or size(row[1]) != 7 or not textlib["starts_with_text"](row[1], "#") {
             yield false
         }
         when contains(ids, row[0]) {
