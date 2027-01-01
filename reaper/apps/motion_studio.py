@@ -88,7 +88,7 @@ def run(payload: dict[str, Any]) -> dict[str, Any]:
         "frame_count": max(0, frame_count),
         "steps": [
             {"id": "project.validate", "owner": "Reaper", "effect": "none"},
-            {"id": "capability.check", "owner": "Duck", "effect": "project-scoped-capability-request"},
+            {"id": "capability.check", "owner": "DAK", "effect": "project-scoped-capability-request"},
             {"id": "scene.render", "owner": "Blender", "effect": "local-render"},
             {"id": "frames.qa", "owner": "DIND", "effect": "local-frame-verification"},
             {"id": "video.encode", "owner": "FFmpeg", "effect": "local-video-write"},
