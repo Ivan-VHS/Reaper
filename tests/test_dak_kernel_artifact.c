@@ -55,7 +55,7 @@ static ReaperElf64Status build_fixture(
         {
             ".note.dak.abi",
             REAPER_ELF64_SHT_NOTE,
-            0u,
+            REAPER_ELF64_SHF_ALLOC,
             4u,
             0u,
             note,
