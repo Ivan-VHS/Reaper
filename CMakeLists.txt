@@ -305,27 +305,14 @@ else()
     endforeach()
 endif()
 
-
-# Portable C17 tensor reference operations used by Reaper neural and GPU contracts.
-add_library(reaper_tensor_compute STATIC src/tensor_compute.c)
-target_include_directories(reaper_tensor_compute PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-if(UNIX)
-    target_link_libraries(reaper_tensor_compute PUBLIC m)
-endif()
+# Bounded native resource handle runtime (ABI v1).
+add_library(reaper_resource_runtime STATIC src/resource_runtime.c)
+target_include_directories(reaper_resource_runtime PUBLIC \${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_resource_runtime PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
-    target_compile_options(reaper_tensor_compute PRIVATE /W4)
+    target_compile_options(reaper_resource_runtime PRIVATE /W4)
 else()
-    target_compile_options(reaper_tensor_compute PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-# Durable, bounded level-3 compensation journal for composed Workframes.
-add_library(reaper_workframe_rollback STATIC src/workframe_rollback.c)
-target_include_directories(reaper_workframe_rollback PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_workframe_rollback PUBLIC reaper_crc32c reaper_sha256)
-if(MSVC)
-    target_compile_options(reaper_workframe_rollback PRIVATE /W4)
-else()
-    target_compile_options(reaper_workframe_rollback PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    target_compile_options(reaper_resource_runtime PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
 add_library(reaper_core STATIC
@@ -337,7 +324,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics reaper_discourse)
+target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics reaper_resource_runtime)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -649,10 +636,10 @@ if(REAPER_BUILD_TESTS)
  reaper_enable_native_test_assertions(reaper-resource-runtime-abi-tests)
  add_test(NAME native-resource-runtime-abi-v1 COMMAND reaper-resource-runtime-abi-tests)
 
- add_executable(reaper-prism-runtime-tests tests/test_prism_runtime.c)
- target_link_libraries(reaper-prism-runtime-tests PRIVATE reaper_prism_runtime)
- reaper_enable_native_test_assertions(reaper-prism-runtime-tests)
- add_test(NAME native-prism-dual-anchor-runtime COMMAND reaper-prism-runtime-tests)
+ add_executable(reaper-resource-runtime-tests tests/test_resource_runtime.c)
+ target_link_libraries(reaper-resource-runtime-tests PRIVATE reaper_resource_runtime)
+ reaper_enable_native_test_assertions(reaper-resource-runtime-tests)
+ add_test(NAME native-resource-runtime-registry-v1 COMMAND reaper-resource-runtime-tests)
 
  add_executable(reaper-strict-types-v1-tests tests/test_strict_types_v1.c)
  target_link_libraries(reaper-strict-types-v1-tests PRIVATE reaper_strict_types_v1)
