@@ -25,9 +25,8 @@ endif()
 file(READ "${assembly_path}" assembly)
 foreach(required IN ITEMS
         "reaper_kernel_stage0"
-        "dak_program"
+        "dak_fn_1"
         ".note.dak.abi"
-        "call dak_program"
         "call dak_fn_1"
         ".size reaper_kernel_stage0")
     if(NOT assembly MATCHES "${required}")
@@ -74,7 +73,7 @@ if(DEFINED NM AND NOT NM STREQUAL "")
     if(NOT defined_result EQUAL 0)
         message(FATAL_ERROR "Could not inspect freestanding definitions: ${defined_stderr}")
     endif()
-    foreach(required IN ITEMS "reaper_kernel_stage0" "dak_program")
+    foreach(required IN ITEMS "reaper_kernel_stage0" "dak_fn_1")
         if(NOT defined_symbols MATCHES "${required}")
             message(FATAL_ERROR "Freestanding object is missing required definition ${required}: ${defined_symbols}")
         endif()
