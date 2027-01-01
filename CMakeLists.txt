@@ -502,16 +502,6 @@ else()
  target_compile_options(reaper_system PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
-# Shared C17 host bridge for provider-backed Engine Online sessions and bounded frames.
-add_library(reaper_engine_online STATIC src/engine_online.c)
-target_include_directories(reaper_engine_online PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_engine_online PUBLIC reaper_system)
-if(MSVC)
- target_compile_options(reaper_engine_online PRIVATE /W4)
-else()
- target_compile_options(reaper_engine_online PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
 add_library(reaper_toolforge STATIC
     src/toolforge_plan.c
     src/toolforge_host.c
@@ -1026,11 +1016,16 @@ if(REAPER_BUILD_TESTS)
  reaper_enable_native_test_assertions(reaper-system-tests)
  add_test(NAME native-system-abi COMMAND reaper-system-tests)
 
+  add_executable(reaper-toolforge-plan-tests tests/test_toolforge_plan.c)
+  target_link_libraries(reaper-toolforge-plan-tests PRIVATE reaper_toolforge)
+  reaper_enable_native_test_assertions(reaper-toolforge-plan-tests)
+  add_test(NAME native-toolforge-plan COMMAND reaper-toolforge-plan-tests)
 
- add_executable(reaper-format-fabric-tests tests/test_format_fabric.c)
- target_link_libraries(reaper-format-fabric-tests PRIVATE reaper_format_fabric)
- reaper_enable_native_test_assertions(reaper-format-fabric-tests)
- add_test(NAME native-format-fabric-v1 COMMAND reaper-format-fabric-tests)
+  add_executable(reaper-toolforge-host-tests tests/test_toolforge_host.c)
+  target_link_libraries(reaper-toolforge-host-tests PRIVATE reaper_toolforge)
+  reaper_enable_native_test_assertions(reaper-toolforge-host-tests)
+  add_test(NAME native-toolforge-host-bridge COMMAND reaper-toolforge-host-tests)
+
 
  add_executable(reaper-volt15-backend-tests tests/test_volt15_native.c)
  target_link_libraries(reaper-volt15-backend-tests PRIVATE reaper_intrinsics)
@@ -1327,11 +1322,7 @@ install(TARGETS reaper_ffi_shared
 install(TARGETS reaper_hope_you_rise_combat ARCHIVE DESTINATION lib)
 install(FILES include/reaper/hope_you_rise_combat.h DESTINATION include/reaper)
 install(TARGETS reaper_system ARCHIVE DESTINATION lib)
-install(TARGETS reaper2_catalog ARCHIVE DESTINATION lib)
+install(TARGETS reaper_toolforge ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ui_extent ARCHIVE DESTINATION lib)
-install(TARGETS reaper_retro LIBRARY DESTINATION lib RUNTIME DESTINATION bin ARCHIVE DESTINATION lib)
-install(FILES include/reaper/retro.h DESTINATION include/reaper)
-install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h DESTINATION include/reaper)
-
-install(FILES include/reaper/system_runtime.h include/reaper/reaper2_catalog.h DESTINATION include/reaper)
+install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/toolforge_plan.h include/reaper/toolforge_host.h DESTINATION include/reaper)
