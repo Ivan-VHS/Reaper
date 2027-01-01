@@ -4,9 +4,11 @@
 
 **IVAN-VHS / IMPERIAL NOIR & GLASS.** 作品集采用统一的视觉外壳；每个产品自身的用途、技术边界、成熟度与身份仍是首要准则。
 
-<p align="center"><img src="assets/ivan-vhs-brand.svg" alt="Ivan-VHS — Reaper" width="100%"></p>
+![Reaper — Ivan-VHS portfolio hero](docs/uiux/hero.svg)
 
-**让执行过程显式化。为每种 effect 定义契约。在信任 backend 之前先验证语义。**
+**IVAN-VHS / IMPERIAL NOIR & GLASS.** 本项目属于采用统一视觉外壳的工程作品集；Reaper 语言自身的身份、技术边界与实际成熟度仍为首要准则。[作品集品牌规范](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVAN_VHS_PORTFOLIO_BRAND_STANDARD_V1.md)。
+
+**具有数据流组合、语义核心和多层工具链的编程语言。**
 
 [English (US)](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · **简体中文**
 

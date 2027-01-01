@@ -4,9 +4,11 @@
 
 **IVAN-VHS / IMPERIAL NOIR & GLASS.** Проєкти портфеля мають спільну візуальну оболонку; призначення, технічні межі, зрілість і власна ідентичність кожного продукту залишаються визначальними.
 
-<p align="center"><img src="assets/ivan-vhs-brand.svg" alt="Ivan-VHS — Reaper" width="100%"></p>
+![Reaper — Ivan-VHS portfolio hero](docs/uiux/hero.svg)
 
-**Роби виконання явним. Закріплюй ефекти контрактами. Перевіряй семантику, перш ніж довіряти backend.**
+**IVAN-VHS / IMPERIAL NOIR & GLASS.** Проєкт є частиною інженерного портфеля зі спільною візуальною оболонкою; ідентичність мови Reaper, технічні межі та фактична зрілість залишаються визначальними. [Стандарт бренду портфеля](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVAN_VHS_PORTFOLIO_BRAND_STANDARD_V1.md).
+
+**Мова програмування з потоковою композицією, семантичним ядром і багаторівневим toolchain.**
 
 [English (US)](README.md) · **Українська** · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
