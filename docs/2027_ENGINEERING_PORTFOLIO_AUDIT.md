@@ -13,7 +13,7 @@
 | Reaper | 5,695 | 157 | Reaper language, compiler, runtime, tooling |
 | OPlague | 1,467 | 111 | OPL/OPLAG, device and driver evidence, guarded transactions |
 | VentuSample | 1,639 | 102 | Offline audio/DSP, C++20 parity and rendering |
-| DAK | 6,638 | 187 | DAK OS, kernel, boot, memory and device integration |
+| DAK | 6,638 | 187 | Duck OS, kernel, boot, memory and device integration |
 | Kaskad | 1,221 | 87 | Mathematics-first research and exact computation |
 | SAM | 742 | 49 | Merge control plane, eligibility and idempotent actuation |
 | Kungen | 732 | 40 | Karate curriculum, sourced content and supporting tooling |
