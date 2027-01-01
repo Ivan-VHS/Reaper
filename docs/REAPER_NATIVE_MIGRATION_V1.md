@@ -70,7 +70,7 @@ The native host ABI must keep privileged operations explicit. A Reaper program r
 ## Current baseline and known blockers
 
 - The repository already has a C17 lexer/parser/IR path, a typed-IR verifier/emitter and the reaper-c executable.
-- The existing reaper-c program currently exposes native token/AST inspection and a bounded integer-expression evaluator; it is not yet a full .rpr runtime.
+- `reaper-c --check-program` exposes the C17 complete-program frontend through parser, checked HIR, verified MIR and verified LIR. `--emit-asm --target dak-dabi64-v1` emits code for a narrower scalar/control-flow subset. Neither command is a complete general-purpose runtime or proof of whole-language parity.
 - The current pyproject.toml defines the primary CLI, LSP, DAP, Studio and multiple host tools as Python entry points.
 - scripts/verify-all.sh currently requires Python 3.10–3.12 and uses Python for tests, validators, examples and wheel packaging.
 - The plugin contract currently permits trusted in-process Python extensions. Native plugin ABI and capability enforcement must exist before those extensions can be removed.

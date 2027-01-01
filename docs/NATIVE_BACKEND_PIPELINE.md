@@ -16,8 +16,17 @@ Reaper source files:
    scalar DAK DABI64 v1 subset.
 
 The frontend, HIR, MIR, LIR, and code generator are built as
-reaper_native_backend. The reaper-c executable links that target and exposes
-the path with:
+`reaper_native_backend`, linked directly into the C17 `reaper-c` executable.
+The frontend/IR check and backend emission are separate commands:
+
+```sh
+reaper-c --check-program examples/native/program.rpr
+```
+
+This command parses a complete `.rpr` unit, performs native HIR name/type/scope
+checks, builds and verifies MIR, builds and verifies LIR, then prints a compact
+stage summary. It does not execute the program or claim that every LIR operation
+has a native machine-code lowering. The backend emission path is:
 
     reaper-c --emit-asm --target dak-dabi64-v1 examples/native/program.rpr -o program.s
 

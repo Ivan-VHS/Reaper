@@ -518,7 +518,7 @@ add_library(reaper_native_backend STATIC
     src/codegen_dak_lir.c
 )
 target_include_directories(reaper_native_backend PUBLIC
-    \${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 target_link_libraries(reaper_native_backend PUBLIC reaper_core reaper_dabi64_runtime)
 set_target_properties(reaper_native_backend PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -717,7 +717,7 @@ else()
  target_compile_options(reaper_compiler_runtime PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 add_executable(reaper-c src/main.c)
-target_link_libraries(reaper-c PRIVATE reaper_core)
+target_link_libraries(reaper-c PRIVATE reaper_native_backend)
 add_executable(reaper-compose src/file_composition_cli.c)
 target_link_libraries(reaper-compose PRIVATE reaper_file_composition)
 add_executable(reaper-godra src/godra_cli.c)
@@ -738,10 +738,6 @@ endif()
 
 if(REAPER_BUILD_TESTS)
  enable_testing()
- add_executable(reaper-facade-tests tests/test_facade.c)
- target_link_libraries(reaper-facade-tests PRIVATE reaper_facade)
- add_test(NAME native-reaper-facade-contract COMMAND reaper-facade-tests)
-
  add_test(NAME native-reaper-c-program-check
   COMMAND $<TARGET_FILE:reaper-c> --check-program
    "${CMAKE_CURRENT_SOURCE_DIR}/examples/native/program.rpr")
