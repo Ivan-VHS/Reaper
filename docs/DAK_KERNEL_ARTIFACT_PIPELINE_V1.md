@@ -52,8 +52,8 @@ or execute it.
 
 ```sh
 cmake -S . -B build -DREAPER_BUILD_TESTS=ON
-cmake --build build --target reaper-dak-kernel-artifact-tests reaper-dak-kernel-image --parallel
-ctest --test-dir build --output-on-failure -R 'native-dak-kernel-(artifact|image-help|image-roundtrip)'
+cmake --build build --target reaper-elf64-linker-tests reaper-elf64-limine-linker-tests reaper-dak-kernel-artifact-tests reaper-dak-kernel-image --parallel
+ctest --test-dir build --output-on-failure -R 'native-(elf64-linker|elf64-limine-linker|dak-kernel-(artifact|image-help|image-roundtrip))'
 ```
 
 Tests cover a successful ET_REL-to-ET_EXEC build, allocatable assembler-style DAK ABI notes, incompatible ABI versions, missing notes, W^X rejection and linked-image identity validation. The CLI round-trip test writes a fixture ET_REL object, builds the image through the executable, and verifies the on-disk result.
@@ -83,10 +83,12 @@ This artifact pipeline is an enabling compiler/toolchain slice, not a bootable k
 2. A Reaper-authored Limine entry/startup module and a freestanding runtime with zero hosted symbols.
 3. Reaper-owned construction and verification of the boot image/initramfs, pinned to the DAK boot contract.
 4. QEMU BIOS/UEFI tests that prove kernel entry, memory initialization, scheduler, IPC and service startup.
-5. Preserve the ELF section-header table and Limine request sections
-   (`.limine_requests_start`, `.limine_requests`, `.limine_requests_end`);
-   the current generic static linker intentionally emits a section-header-free
-   ET_EXEC and is not yet a Limine-qualified kernel linker.
+5. Integrate `reaper_elf64_link_limine` with the actual DAK kernel
+   link inputs, synthesize the linker-script boundary symbols
+   (`__kernel_start/end`, text/rodata/data bounds and request range bounds),
+   then prove program-header parity against DAK's existing LLD kernel image.
+   The new Limine profile is separately tested, but DAK's production boot
+   workflow still links its kernel with the pinned LLD script.
 6. A real DABI64 user process and display/compositor services that start Mora,
    followed by a captured desktop session tied to the exact image hash and commit.
 
