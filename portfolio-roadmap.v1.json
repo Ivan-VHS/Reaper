@@ -6,77 +6,91 @@
   "canonical_coordinator": "Ivan-VHS/Reaper",
   "source_of_truth": {
     "repository_inventory": "live GitHub inventory at task start",
-    "repository_roadmaps": "docs/PORTFOLIO_ROADMAP_2027.md in each repository",
+    "repository_roadmaps": "docs/MASTER_ROADMAP_2027.md in each repository",
     "local_task_record": ".portfolio/task.json in each repository",
     "central_work_order": "portfolio-work-order.json in Reaper",
     "existing_reaper_roadmap": "automation-roadmap.v1.json (preserved; not replaced)",
-    "master_roadmap": "docs/MASTER_ROADMAP_2027.md"
+    "master_roadmap": "docs/MASTER_ROADMAP_2027.md",
+    "compatibility_index": "docs/PORTFOLIO_ROADMAP_2027.md in each repository"
   },
   "repositories": [
     {
       "repository": "Ivan-VHS/Pytyliki",
       "role": "C11 hardware discovery, bounded measurements and diagnostics",
-      "roadmap": "docs/PORTFOLIO_ROADMAP_2027.md"
+      "roadmap": "docs/MASTER_ROADMAP_2027.md",
+      "index": "docs/PORTFOLIO_ROADMAP_2027.md"
     },
     {
       "repository": "Ivan-VHS/Reaper",
       "role": "Canonical policy, language tooling, portfolio planning and cross-repository verification",
-      "roadmap": "docs/PORTFOLIO_ROADMAP_2027.md"
+      "roadmap": "docs/MASTER_ROADMAP_2027.md",
+      "index": "docs/PORTFOLIO_ROADMAP_2027.md"
     },
     {
       "repository": "Ivan-VHS/OPlague",
       "role": "Windows device inventory, driver-package evidence and authorized management boundary",
-      "roadmap": "docs/PORTFOLIO_ROADMAP_2027.md"
+      "roadmap": "docs/MASTER_ROADMAP_2027.md",
+      "index": "docs/PORTFOLIO_ROADMAP_2027.md"
     },
     {
       "repository": "Ivan-VHS/VentuSample",
       "role": "Exclusive audio generation, DSP, sample packs and audio output",
-      "roadmap": "docs/PORTFOLIO_ROADMAP_2027.md"
+      "roadmap": "docs/MASTER_ROADMAP_2027.md",
+      "index": "docs/PORTFOLIO_ROADMAP_2027.md"
     },
     {
       "repository": "Ivan-VHS/DAK",
       "role": "Experimental x86_64 OS, DABI64, services, platform integration and Mora",
-      "roadmap": "docs/PORTFOLIO_ROADMAP_2027.md"
+      "roadmap": "docs/MASTER_ROADMAP_2027.md",
+      "index": "docs/PORTFOLIO_ROADMAP_2027.md"
     },
     {
       "repository": "Ivan-VHS/Kaskad",
       "role": "K3 research, KASKAD-UCT, proof obligations and evidence provenance",
-      "roadmap": "docs/PORTFOLIO_ROADMAP_2027.md"
+      "roadmap": "docs/MASTER_ROADMAP_2027.md",
+      "index": "docs/PORTFOLIO_ROADMAP_2027.md"
     },
     {
       "repository": "Ivan-VHS/SAM",
       "role": "GitHub review policy, guarded merge queue, delivery receipts and remote reconciliation",
-      "roadmap": "docs/PORTFOLIO_ROADMAP_2027.md"
+      "roadmap": "docs/MASTER_ROADMAP_2027.md",
+      "index": "docs/PORTFOLIO_ROADMAP_2027.md"
     },
     {
       "repository": "Ivan-VHS/Kungen",
       "role": "Karate curriculum, handbook methodology and safeguarding",
-      "roadmap": "docs/PORTFOLIO_ROADMAP_2027.md"
+      "roadmap": "docs/MASTER_ROADMAP_2027.md",
+      "index": "docs/PORTFOLIO_ROADMAP_2027.md"
     },
     {
       "repository": "Ivan-VHS/Potreby",
       "role": "Standalone tactical fighting game, gameplay/content, assets and acceptance",
-      "roadmap": "docs/PORTFOLIO_ROADMAP_2027.md"
+      "roadmap": "docs/MASTER_ROADMAP_2027.md",
+      "index": "docs/PORTFOLIO_ROADMAP_2027.md"
     },
     {
       "repository": "Ivan-VHS/DIND",
       "role": "Video/animation production planning, shot/job graphs and render QC",
-      "roadmap": "docs/PORTFOLIO_ROADMAP_2027.md"
+      "roadmap": "docs/MASTER_ROADMAP_2027.md",
+      "index": "docs/PORTFOLIO_ROADMAP_2027.md"
     },
     {
       "repository": "Ivan-VHS/Noi",
       "role": "Offline media playback, frame inspection and visual look-development",
-      "roadmap": "docs/PORTFOLIO_ROADMAP_2027.md"
+      "roadmap": "docs/MASTER_ROADMAP_2027.md",
+      "index": "docs/PORTFOLIO_ROADMAP_2027.md"
     },
     {
       "repository": "Ivan-VHS/Builder-UPT",
       "role": "Toolchain discovery, guarded build/test execution, artifact verification and packaging",
-      "roadmap": "docs/PORTFOLIO_ROADMAP_2027.md"
+      "roadmap": "docs/MASTER_ROADMAP_2027.md",
+      "index": "docs/PORTFOLIO_ROADMAP_2027.md"
     },
     {
       "repository": "Ivan-VHS/HopeYouRise",
       "role": "Reusable C17 game-engine runtime, deterministic simulation, CPU rendering and replay",
-      "roadmap": "docs/PORTFOLIO_ROADMAP_2027.md"
+      "roadmap": "docs/MASTER_ROADMAP_2027.md",
+      "index": "docs/PORTFOLIO_ROADMAP_2027.md"
     }
   ],
   "stages": [
@@ -285,5 +299,20 @@
     "verified": "implementation and acceptance evidence pass on the exact revision",
     "blocked": "a concrete prerequisite or check prevents safe continuation",
     "superseded": "later evidence invalidated the forecast item"
+  },
+  "master_roadmaps": {
+    "Pytyliki": "Ivan-VHS/Pytyliki/docs/MASTER_ROADMAP_2027.md",
+    "Reaper": "Ivan-VHS/Reaper/docs/MASTER_ROADMAP_2027.md",
+    "OPlague": "Ivan-VHS/OPlague/docs/MASTER_ROADMAP_2027.md",
+    "VentuSample": "Ivan-VHS/VentuSample/docs/MASTER_ROADMAP_2027.md",
+    "DAK": "Ivan-VHS/DAK/docs/MASTER_ROADMAP_2027.md",
+    "Kaskad": "Ivan-VHS/Kaskad/docs/MASTER_ROADMAP_2027.md",
+    "SAM": "Ivan-VHS/SAM/docs/MASTER_ROADMAP_2027.md",
+    "Kungen": "Ivan-VHS/Kungen/docs/MASTER_ROADMAP_2027.md",
+    "Potreby": "Ivan-VHS/Potreby/docs/MASTER_ROADMAP_2027.md",
+    "DIND": "Ivan-VHS/DIND/docs/MASTER_ROADMAP_2027.md",
+    "Noi": "Ivan-VHS/Noi/docs/MASTER_ROADMAP_2027.md",
+    "Builder-UPT": "Ivan-VHS/Builder-UPT/docs/MASTER_ROADMAP_2027.md",
+    "HopeYouRise": "Ivan-VHS/HopeYouRise/docs/MASTER_ROADMAP_2027.md"
   }
 }
