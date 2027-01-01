@@ -180,6 +180,12 @@ This repository follows the [IVHS Triad 22 color system](design-system/IVHS_COLO
 - [FAQ](FAQ.md) — answers to common beginner questions and project boundaries.
 
 
-## Covenant Core
+## Federated toolchain
 
-The Covenant Core architecture and implementation boundaries are documented in [Covenant Core Vision](docs/COVENANT_CORE_VISION.md), [Stage 1 report](docs/COVENANT_CORE_STAGE1.md), and [ADR-0001](docs/decisions/ADR-0001-reaper-native-boundary.md). The first increment adds a Reaper-native inventory model, a revision-pinned JSON fixture and optional durable Capsule snapshots; it does not claim a live scanner, queryable embedded database or web deployment.
+Run the unified Reaper / Pytyliki / OPlague verification matrix from this checkout:
+
+~~~sh
+python tools/federated_toolchain.py
+~~~
+
+The runner accepts explicit repository roots, supports a JSON report and dry-run planning, and keeps each project’s native build and test contract in its own .vhs/toolchain.json. See [Federated Toolchain v1](docs/FEDERATED_TOOLCHAIN_V1.md).
