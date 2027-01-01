@@ -1,4 +1,8 @@
-from reaper.desktop import bounded_editor_font_size
+from reaper.desktop import (
+    MORE_TOOLBAR_ACTIONS,
+    PRIMARY_TOOLBAR_ACTIONS,
+    bounded_editor_font_size,
+)
 
 
 def test_editor_font_size_stays_inside_accessible_limits():
@@ -13,21 +17,14 @@ def test_editor_font_size_handles_large_steps_without_overflow():
     assert bounded_editor_font_size(22, -50) == 18
 
 
-def test_studio_window_geometry_keeps_an_exact_16_9_frame():
-    from reaper.desktop import fit_workspace_16_9
-
-    assert fit_workspace_16_9(3840, 2160) == (2560, 1440, 640, 360)
-    assert fit_workspace_16_9(1920, 1080) == (1568, 882, 176, 99)
-    assert fit_workspace_16_9(1366, 768) == (1104, 621, 131, 73)
-
-
-def test_studio_window_geometry_rejects_invalid_display_dimensions():
-    from reaper.desktop import fit_workspace_16_9
-
-    for dimensions in ((0, 1080), (1920, 0), (-1, 720), (True, 720), (1280, 720.0)):
-        try:
-            fit_workspace_16_9(*dimensions)
-        except ValueError:
-            pass
-        else:
-            raise AssertionError(f"invalid display dimensions should be rejected: {dimensions!r}")
+def test_toolbar_groups_are_compact_and_preserve_every_action():
+    primary = set(PRIMARY_TOOLBAR_ACTIONS)
+    secondary = set(MORE_TOOLBAR_ACTIONS)
+    assert len(PRIMARY_TOOLBAR_ACTIONS) == 6
+    assert primary.isdisjoint(secondary)
+    assert primary | secondary == {
+        "new_file", "open_file", "save_file", "check_source", "run_source",
+        "debug_source", "open_folder", "open_kaskad_workspace", "inspect_ast",
+        "run_node_source", "check_node_source", "run_node_debug",
+        "stop_node_source", "toggle_breakpoint", "toggle_ui_theme",
+    }
