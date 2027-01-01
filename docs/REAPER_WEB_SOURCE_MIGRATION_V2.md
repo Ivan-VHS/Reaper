@@ -1,0 +1,67 @@
+# Reaper Web Source Migration v2
+
+**Canonical application source:** Reaper `.rpr`  
+**Browser output:** generated HTML/CSS/JavaScript only  
+**Native host boundary:** versioned host adapters; repository-owned domain APIs remain authoritative
+
+## Outcome
+
+HTML, CSS and browser JavaScript are migration inputs, not permanent application source. Their behavior must be re-authored in Reaper and lowered into generated host artifacts. Generated HTML/CSS/JavaScript are allowed because browsers still require a DOM host; they must be reproducible from the Reaper source and pinned host toolchain.
+
+This migration covers every repository and every matching source extension, including `.mjs`. The inventory deliberately includes tests, tools, demos, archived/recovered files and vendored integrations. These categories are not all product screens and must be migrated according to their role rather than mechanically converted into UI trees.
+
+## Per-file workflow
+
+1. Inventory the exact path, Git blob SHA, source kind, owner, role and dependency links.
+2. Parse the source and identify routes, DOM structure, selectors, state, event handlers, storage, network/media APIs, keyboard behavior, accessibility names, responsive rules and error/loading/empty states.
+3. Author the equivalent Reaper module. HTML becomes a semantic component tree; CSS becomes semantic theme/layout tokens or a typed renderer contract; JavaScript behavior becomes Reaper functions and explicit host calls.
+4. Extend Reaper where a required construct is missing. New syntax is not introduced when an existing function/module API can express the feature.
+5. Lower the source to a versioned typed UI plan and host package. Every action must call the receiving repository's real domain API with its existing authorization, validation and failure semantics.
+6. Run source-vs-Reaper differential tests, interaction tests, browser/native render tests, keyboard/accessibility checks, responsive checks and target builds.
+7. Switch the receiving surface behind a reversible feature flag and exercise rollback.
+
+## Reaper-owned retirement gate
+
+`domains/web_migration/contract.v1.rpr` is the executable evidence contract. A source cannot be marked `parity_verified` or `retired` until all eleven evidence items exist:
+
+- source inventory and parser result;
+- typed UI IR;
+- behavior and renderer parity;
+- interaction and accessibility parity;
+- capability audit;
+- differential tests;
+- target build;
+- exercised rollback.
+
+An inventory record is not a conversion. A converted Reaper descriptor is not proof of browser/native behavior. A passing render-plan test is not proof that a named action executed. No source may be deleted merely because a sidecar `.rpr` file exists.
+
+## Repository ownership
+
+- **Reaper:** canonical language, typed frontend contracts, compiler/toolchain and generated web host.
+- **Pytyliki:** bounded native window, input, drawing, layout, DPI and accessibility mechanisms.
+- **DAK:** operating-system, Mora desktop and system-service behavior.
+- **Kaskad:** mathematical/research interface; matrix and solver semantics remain in Kaskad.
+- **OPlague:** device/driver evidence UI; Reaper descriptors never grant device authority.
+- **VentuSample:** creative UI; audio generation, DSP and real-time work remain in VentuSample.
+- **Potreby:** game-facing menus/tools; deterministic native gameplay and renderer remain in Potreby/HopeYouRise where configured.
+- **SAM:** repository delivery UI; merge policy and GitHub operations remain in SAM.
+- **Kungen:** handbook, curriculum and editorial reading surfaces.
+- **DIND:** video/animation production planning UI; media/render providers remain host-owned.
+- **Noi:** offline media review/look-development UI; playback and frame processing remain in the native media host.
+- **Builder-UPT:** build/release workbench UI; command admission, execution and receipts remain in its guarded domain core.
+- **HopeYouRise:** engine tooling and frame inspector; simulation, renderer and editor ABI remain in HYR.
+
+## Current Reaper Web Frontend boundary
+
+The current frontend already provides semantic nodes, typed properties/styles, named event descriptors, signals, bindings, routes and a render-plan format. The browser host can render the validated semantic subset and forward named events. Browser-side execution of arbitrary Reaper handlers, complete CSS cascade compatibility and a complete native renderer are not claimed by this migration increment. Unsupported semantics remain explicitly blocked and the source remains intact until the missing runtime capability is implemented.
+
+## Verification
+
+Run the contract fixture with:
+
+```sh
+python -m reaper --check domains/web_migration/contract.v1.rpr
+python -m reaper examples/web_migration_contract_smoke.rpr
+```
+
+The per-repository source inventories under `reaper/migration/` record every source path and Git blob SHA discovered on the default branch. Re-run the inventory after each source change; do not infer completion from file counts alone.
