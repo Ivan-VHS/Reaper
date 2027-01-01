@@ -231,41 +231,9 @@ else()
     target_compile_options(reaper_volt15 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
-
-# Bounded native adapters for structured data, safe markup, read-only SQL plans,
-# and the explicitly isolated Malbolge reference VM.
-add_library(reaper_format_fabric STATIC src/format_fabric.c)
-target_include_directories(reaper_format_fabric PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-set_target_properties(reaper_format_fabric PROPERTIES
-    C_STANDARD 17
-    C_STANDARD_REQUIRED ON
-    C_EXTENSIONS OFF
-    POSITION_INDEPENDENT_CODE ON
-)
-if(MSVC)
-    target_compile_options(reaper_format_fabric PRIVATE /W4)
-else()
-    target_compile_options(reaper_format_fabric PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-# Bounded caller-owned runtime primitives adopted from the 15-construct proposal.
-add_library(reaper_constructs_runtime STATIC src/constructs_runtime.c)
-target_include_directories(reaper_constructs_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-set_target_properties(reaper_constructs_runtime PROPERTIES
-    C_STANDARD 17
-    C_STANDARD_REQUIRED ON
-    C_EXTENSIONS OFF
-    POSITION_INDEPENDENT_CODE ON
-)
-if(MSVC)
-    target_compile_options(reaper_constructs_runtime PRIVATE /W4)
-else()
-    target_compile_options(reaper_constructs_runtime PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-add_library(reaper_intrinsics STATIC src/intrinsics.c src/volt15_intrinsic.c)
+add_library(reaper_intrinsics STATIC src/intrinsics.c src/intrinsic_host_dispatch.c src/volt15_intrinsic.c)
 target_include_directories(reaper_intrinsics PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_intrinsics PUBLIC reaper_volt15 reaper_system reaper_constructs_runtime)
+target_link_libraries(reaper_intrinsics PUBLIC reaper_volt15 reaper_system)
 set_target_properties(reaper_intrinsics PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
     target_compile_options(reaper_intrinsics PRIVATE /W4)
