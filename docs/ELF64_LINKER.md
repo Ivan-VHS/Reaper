@@ -16,3 +16,4 @@ It admits only DAK-marked ET_REL inputs with a compatible `.note.dak.abi`, emits
 a DAK-marked ET_EXEC with a `PT_NOTE`, and verifies the image through
 `reaper_elf64_plan_load`. The result is a statically linked, loader-plan
 validated artifact; it is not proof of a Limine boot or a running desktop.
+Input SHT_NOTE sections are ignored as loadable data, including assembler-emitted allocatable notes; target-specific image builders validate and re-emit required notes as PT_NOTE metadata.
