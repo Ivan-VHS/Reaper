@@ -209,10 +209,14 @@ make search := web["node"]("input", "dak-mora-command-search",
 make search_binding := web["binding"](
     "dak-mora-command-query", "dak-mora-command-search", "value"
 )
-make empty_state := web["text_node"](
-    "dak-mora-command-empty",
-    "No results. Try an application name or a setting keyword.",
-    body_style[1]
+make empty_state := web["node"](
+    "text", "dak-mora-command-empty",
+    [
+        ["text", "No results. Try an application name or a setting keyword."],
+        ["visible", false],
+        ["accessible_name", "No matching commands"]
+    ],
+    body_style[1], [], []
 )
 vary result_nodes := []
 make initial_results := search_actions("")
