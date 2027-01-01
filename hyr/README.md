@@ -28,10 +28,20 @@ The engine library itself is native C17. Reaper's `.rpr` modules define applicat
 ## Build HYR on its own
 
 ```sh
-cmake -S hyr -B build/hyr -DCMAKE_BUILD_TYPE=Release
+cmake -S hyr -B build/hyr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
 cmake --build build/hyr --parallel
 ctest --test-dir build/hyr --output-on-failure
-~~~
+```
+
+Optional platform and image providers can be enabled independently:
+
+```sh
+cmake -S hyr -B build/hyr-host -DBUILD_TESTING=ON \
+  -DHYR_ENABLE_SDL2_HOST=ON -DHYR_ENABLE_IMAGE_CODECS=ON
+cmake --build build/hyr-host --parallel
+ctest --test-dir build/hyr-host --output-on-failure
+```
+
 
 The same library is available as a subdirectory of the Reaper build. The public APIs are in `hyr/include/hyr/hyr.h` and `hyr/include/hyr/hyr_render_plus.h`.
 
