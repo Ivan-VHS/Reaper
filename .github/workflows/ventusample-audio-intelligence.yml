@@ -5,12 +5,16 @@ on:
     branches: [main, "feat/**"]
     paths:
       - "ecosystem/ventusample/audio_intelligence_v1.rpr"
+      - "ecosystem/ventusample/sovereign_beat_77_v1.rpr"
       - "tests/ventusample_audio_intelligence_v1.rpr"
+      - "tests/ventusample_sovereign_beat_77_v1.rpr"
       - ".github/workflows/ventusample-audio-intelligence.yml"
   pull_request:
     paths:
       - "ecosystem/ventusample/audio_intelligence_v1.rpr"
+      - "ecosystem/ventusample/sovereign_beat_77_v1.rpr"
       - "tests/ventusample_audio_intelligence_v1.rpr"
+      - "tests/ventusample_sovereign_beat_77_v1.rpr"
       - ".github/workflows/ventusample-audio-intelligence.yml"
 
 permissions:
@@ -32,11 +36,23 @@ jobs:
           set -euo pipefail
           python -m reaper --check ecosystem/ventusample/audio_intelligence_v1.rpr
           python -m reaper --check tests/ventusample_audio_intelligence_v1.rpr
+          python -m reaper --check ecosystem/ventusample/sovereign_beat_77_v1.rpr
+          python -m reaper --check tests/ventusample_sovereign_beat_77_v1.rpr
       - name: Run deterministic audio-intelligence conformance
         run: |
           set -euo pipefail
           python -m reaper tests/ventusample_audio_intelligence_v1.rpr | tee audio-intelligence.txt
           grep -qx "REAPER_VENTUSAMPLE_AUDIO_INTELLIGENCE_V1:PASS" audio-intelligence.txt
+      - name: Run Sovereign 77 policy on the reference interpreter
+        run: |
+          set -euo pipefail
+          python -m reaper tests/ventusample_sovereign_beat_77_v1.rpr | tee sovereign-beat-77.txt
+          grep -qx "REAPER_VENTUSAMPLE_SOVEREIGN_BEAT_77_V1:PASS" sovereign-beat-77.txt
+      - name: Run Sovereign 77 policy on the bytecode VM
+        run: |
+          set -euo pipefail
+          python -m reaper --engine vm tests/ventusample_sovereign_beat_77_v1.rpr | tee sovereign-beat-77-vm.txt
+          grep -qx "REAPER_VENTUSAMPLE_SOVEREIGN_BEAT_77_V1:PASS" sovereign-beat-77-vm.txt
       - name: Run the same fixture on the bytecode VM
         run: |
           set -euo pipefail
