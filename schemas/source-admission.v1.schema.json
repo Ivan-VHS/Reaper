@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/source-admission.v1.schema.json",
+  "title": "Reaper Source Admission Contract v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "contract_version",
+    "required_gate",
+    "unknown_extension_action",
+    "default_parser_fallback",
+    "content_validation_required",
+    "metadata_lookup_opens_files",
+    "format_rules"
+  ],
+  "properties": {
+    "$schema": {"type": "string"},
+    "schema": {"const": "reaper.source-admission.v1"},
+    "contract_version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "required_gate": {"const": true},
+    "unknown_extension_action": {"const": "reject"},
+    "default_parser_fallback": {"const": "forbidden"},
+    "content_validation_required": {"const": true},
+    "metadata_lookup_opens_files": {"const": false},
+    "format_rules": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "extension",
+          "format_id",
+          "owner_repository",
+          "route",
+          "adapter_id",
+          "entrypoint",
+          "reaper_admission_required",
+          "read_only",
+          "reaper_managed_execution",
+          "native_c17",
+          "effects"
+        ],
+        "properties": {
+          "extension": {"type": "string", "pattern": "^\\.[a-z0-9][a-z0-9-]*$"},
+          "format_id": {"type": "string", "minLength": 1},
+          "owner_repository": {"type": "string", "minLength": 1},
+          "route": {"enum": ["native-c17", "reaper-profile", "static-validator", "delegated-read-only", "contract-validator"]},
+          "adapter_id": {"type": "string", "minLength": 1},
+          "entrypoint": {"type": "string", "minLength": 1},
+          "reaper_admission_required": {"const": true},
+          "read_only": {"type": "boolean"},
+          "reaper_managed_execution": {"type": "boolean"},
+          "native_c17": {"type": "boolean"},
+          "effects": {"type": "array", "items": {"type": "string"}},
+          "prohibited_effects": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    }
+  }
+}
