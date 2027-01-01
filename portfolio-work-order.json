@@ -59,9 +59,10 @@
         "reaper/portfolio_cli.rpr",
         "reaper/cli.rpr",
         "tests/portfolio_cli.v1.rpr",
-        ".github/workflows/ci.yml"
+        ".github/workflows/ci.yml",
+        "ecosystem/dak/platform.rpr"
       ],
-      "evidence": "The central 13-repository ingress, 40-operation catalog, fail-closed planner, and pure reference-call dispatch through existing Reaper adapters are committed on the task branch. Reaper now invokes existing pure validators for Pytyliki, OPlague, VentuSample, DAK, Kaskad, SAM and Kungen; native/provider operations remain gated. Runtime/CI execution is pending. The public Reaper CLI dispatcher and portfolio command module plus CLI conformance tests are committed; CI workflow covers both gateway and CLI tests. Existing PR-triggered Reaper CI now syntax-checks and executes the gateway and CLI fixtures and exercises `reaper portfolio validate` plus the 13-repository CLI inventory; this avoids relying on a new workflow that cannot run until merge.",
+      "evidence": "The central 13-repository ingress, 40-operation catalog, fail-closed planner, and pure reference-call dispatch through existing Reaper adapters are committed on the task branch. Reaper now invokes existing pure validators for Pytyliki, OPlague, VentuSample, DAK, Kaskad, SAM and Kungen; native/provider operations remain gated. Runtime/CI execution is pending. The public Reaper CLI dispatcher and portfolio command module plus CLI conformance tests are committed; CI workflow covers both gateway and CLI tests. Existing PR-triggered Reaper CI now syntax-checks and executes the gateway and CLI fixtures and exercises `reaper portfolio validate` plus the 13-repository CLI inventory; this avoids relying on a new workflow that cannot run until merge. New gateway code and tests use a canonical DAK adapter and DAK capability schema; the older pre-existing module remains as a compatibility surface for legacy federation consumers.",
       "status": "implemented",
       "verification_status": "pending",
       "integration_maturity": "reference_runtime_contract"
