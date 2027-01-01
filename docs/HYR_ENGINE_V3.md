@@ -5,7 +5,7 @@
 **Language:** ISO C17  
 **Current state hash schema:** v3  
 **Runtime:** bounded 2D engine core  
-**Status:** native simulation, AABB contact solver, PCM mixer, scene serialization/editor model and snapshot/input rollback are implemented; optional SDL2 and PNG/JPEG/WebP targets require system development libraries.
+**Status:** native simulation, bounded AABB physics, float32 real-time audio, scene serialization/editor model, snapshot/input rollback and bounded rendering extensions are implemented; SDL2 presentation/audio and PNG/JPEG/WebP decoding are optional host adapters that require system development libraries.
 
 HYR extends the existing hyr/ runtime. It does not introduce a second world model, entity system, sprite renderer or game policy framework. Reaper remains the language/game-policy layer. The host remains responsible for operating-system services, file access, devices, networking, allocation and final application lifecycle.
 
@@ -37,7 +37,7 @@ The CPU renderer and SDL2 accelerated presenter consume the same HyrDrawCommand 
 - Texture pixel memory remains borrowed, immutable and host-owned.
 - SDL2 caches a backend texture by slot generation and the CPU-computed texture content identity.
 - Hosts must not mutate or release a pixel buffer while HYR or a retained rollback snapshot can read it.
-- The PCM mixer borrows immutable sample buffers; the host must keep clip data alive for every active voice.
+- The HyrAudioEngine borrows immutable float32 sample buffers; the host must keep clip data alive until the corresponding voice is inactive.
 - Scene files store texture content identities, not pointers or device handles. Assets must be registered in the destination world before loading a scene which references them.
 
 ## Simulation and physics
@@ -65,27 +65,30 @@ The default CPU reference renderer remains available without external dependenci
 - tint and straight-alpha source-over blending;
 - surface clipping and preflight validation.
 
-When SDL2 is available, the optional hyr-sdl target provides an accelerated SDL renderer. It requires the SDL renderer to report the accelerated flag and fails closed otherwise. It creates a resizable native host window, polls keyboard/mouse/wheel/quit input and up to four SDL game controllers (buttons and axes), uploads texture registry entries and presents the same HYR draw list through SDL textures and draw calls. It can open an SDL audio device for the native PCM mixer callback.
+When SDL2 is available, the optional hyr-sdl target provides an accelerated SDL renderer. It requires the SDL renderer to report the accelerated flag and fails closed otherwise. It creates a resizable native host window, polls keyboard/mouse/wheel/quit input and up to four SDL game controllers (buttons and axes), uploads texture registry entries and presents the same HYR draw list through SDL textures and draw calls. It can open an SDL float32-stereo audio device and call the canonical HyrAudioEngine renderer from its callback.
 
 This target is an accelerated 2D presentation backend. It is not a direct Vulkan, Direct3D 12 or Metal device/queue implementation; it does not provide 3D mesh pipelines, compute shaders, ray tracing, shader compilation, descriptor heaps, explicit GPU fences or GPU resource recovery. SDL2 selects its platform renderer implementation. The CPU renderer remains the deterministic reference path.
 
 ## Audio engine
 
-hyr_audio_mixer_init, hyr_audio_play, hyr_audio_stop, hyr_audio_voice_set_mix and hyr_audio_mix_i16 expose a caller-owned, fixed-capacity stereo PCM16 mixer.
+The standalone `hyr_audio` target implements the canonical caller-owned `HyrAudioEngine` API in `hyr/include/hyr/audio.h` and `hyr/src/audio.c`. The old PCM16 `HyrAudioMixer` header was never backed by an implementation and is now a deprecated include shim; it does not advertise nonexistent symbols.
+
+Supported API: `hyr_audio_init`, `hyr_audio_play`, `hyr_audio_stop`, `hyr_audio_voice_set`, `hyr_audio_bus_set`, `hyr_audio_profile_set`, `hyr_audio_render_f32` and `hyr_audio_stats_snapshot`.
 
 Implemented behavior:
 
-- up to 32 generation-qualified voices;
-- mono and stereo PCM16 clip input;
-- sample-rate conversion using fixed-point phase accumulation and linear interpolation;
-- per-voice volume and left/right panning;
-- looping and finite playback;
-- saturating output accumulation;
-- no allocation or device calls inside the mixer callback.
+- up to 64 fixed-capacity voices and 8 gain/mute/solo buses;
+- caller-owned interleaved float32 mono/stereo clip data;
+- fractional Q32.32 sample-rate conversion, pitch, looping and one-shot playback;
+- per-voice gain ramps, fade stops and stereo pan;
+- bounded SPSC command queue with explicit queue-full reporting;
+- master gain, low-pass filtering, soft saturation and bounded bit-depth/profile processing;
+- F32 output and atomic render/voice/queue diagnostics;
+- no heap allocation, device access, blocking locks or filesystem work in the render callback.
 
-The SDL2 host adapter can open a matching PCM16 stereo output device and call the mixer from its audio callback. Host code must lock the audio device around concurrent voice/clip control calls using hyr_sdl_audio_lock and hyr_sdl_audio_unlock.
+The SDL2 host opens a matching float32 stereo device and calls `hyr_audio_render_f32` from its callback. The engine's single-producer rule still applies: serialize control calls before submitting commands. Stop and close the device before destroying the engine or releasing borrowed clip storage. `hyr_sdl_audio_lock` / `hyr_sdl_audio_unlock` are available when the host must temporarily exclude callback execution during an engine-lifetime operation.
 
-This increment does not provide spatial audio, 3D attenuation, HRTF, a DSP/effects graph, streaming decoders, sample-bank filesystem, MIDI/sequencer, audio capture or platform-specific low-latency guarantees. It is a functional PCM mixer foundation, not a DAW-scale audio engine.
+This is a bounded game-runtime audio engine, not a DAW. It does not provide spatial/HRTF rendering, a general plugin/effects graph, device-independent stream decoding, sample-bank filesystem, MIDI/sequencer, audio capture or platform-specific low-latency guarantees. Those remain explicit host/production deliverables.
 
 ## Image codecs and asset path
 
