@@ -1,0 +1,1272 @@
+{
+  "schema": "ivhs.sovereign-roadmap.v1",
+  "roadmap_id": "ivhs.sovereign-roadmap",
+  "version": "2027.1",
+  "effective_date": "2027-01-01",
+  "authority": {
+    "repository": "Ivan-VHS/Reaper",
+    "markdown": "SOVEREIGN-ROADMAP.md",
+    "machine_contract": "sovereign-roadmap.v1.json"
+  },
+  "rules": {
+    "status": [
+      "planned",
+      "ready",
+      "in_progress",
+      "blocked",
+      "verified",
+      "superseded"
+    ],
+    "maturity": [
+      "unknown",
+      "specified",
+      "implemented",
+      "compiled",
+      "unit_tested",
+      "integration_tested",
+      "target_verified",
+      "installable",
+      "released"
+    ],
+    "verified_requires": [
+      "implementation_reference",
+      "fresh_required_checks",
+      "exact_commit",
+      "artifact_or_test_evidence"
+    ],
+    "safety": {
+      "default_mode": "dry_run",
+      "protected_branches": [
+        "main",
+        "master"
+      ],
+      "require_topic_branch": true,
+      "require_explicit_approval_for_writes": true,
+      "require_signed_capability_grant": true,
+      "allow_unregistered_commands": false,
+      "allow_unbounded_execution": false,
+      "autonomous_merge": false,
+      "autonomous_release": false,
+      "automatic_privileged_dak_actions": false
+    },
+    "audio_production_owner": "VentuSample",
+    "os_identity": "DAK",
+    "language_identity": "Reaper",
+    "game_engine_owner": "HopeYouRise",
+    "consuming_game_owner": "Potreby"
+  },
+  "repositories": [
+    {
+      "id": "reaper",
+      "name": "Reaper",
+      "full_name": "Ivan-VHS/Reaper",
+      "role": "language, compiler, semantics, .rpr orchestration and roadmap engine",
+      "first_work": "RPR-004",
+      "task_ids": [
+        "RPR-001",
+        "RPR-002",
+        "RPR-003",
+        "RPR-004",
+        "RPR-005",
+        "RPR-006"
+      ]
+    },
+    {
+      "id": "pytyliki",
+      "name": "Pytyliki",
+      "full_name": "Ivan-VHS/Pytyliki",
+      "role": "C11 read-only processor and systems workbench",
+      "first_work": "PYT-001",
+      "task_ids": [
+        "PYT-001",
+        "PYT-002",
+        "PYT-003",
+        "PYT-004"
+      ]
+    },
+    {
+      "id": "oplague",
+      "name": "OPlague",
+      "full_name": "Ivan-VHS/OPlague",
+      "role": "Windows device and driver evidence workbench",
+      "first_work": "OPL-001",
+      "task_ids": [
+        "OPL-001",
+        "OPL-002",
+        "OPL-003",
+        "OPL-004"
+      ]
+    },
+    {
+      "id": "ventusample",
+      "name": "VentuSample",
+      "full_name": "Ivan-VHS/VentuSample",
+      "role": "sole audio-production, DSP, beat and sample-pack owner",
+      "first_work": "VS-001",
+      "task_ids": [
+        "VS-001",
+        "VS-002",
+        "VS-003",
+        "VS-004"
+      ]
+    },
+    {
+      "id": "dak",
+      "name": "DAK",
+      "full_name": "Ivan-VHS/DAK",
+      "role": "experimental x86_64 operating system and Mora integration tree",
+      "first_work": "DAK-001",
+      "task_ids": [
+        "DAK-001",
+        "DAK-002",
+        "DAK-003",
+        "DAK-004",
+        "DAK-005"
+      ]
+    },
+    {
+      "id": "kaskad",
+      "name": "Kaskad",
+      "full_name": "Ivan-VHS/Kaskad",
+      "role": "Vyunenko Theory K3 mathematical research corpus",
+      "first_work": "KAS-001",
+      "task_ids": [
+        "KAS-001",
+        "KAS-002",
+        "KAS-003",
+        "KAS-004"
+      ]
+    },
+    {
+      "id": "sam",
+      "name": "SAM",
+      "full_name": "Ivan-VHS/SAM",
+      "role": "GitHub delivery control plane and guarded merge orchestration",
+      "first_work": "SAM-001",
+      "task_ids": [
+        "SAM-001",
+        "SAM-002",
+        "SAM-003",
+        "SAM-004"
+      ]
+    },
+    {
+      "id": "kungen",
+      "name": "Kungen",
+      "full_name": "Ivan-VHS/Kungen",
+      "role": "authored karate curriculum, handbook and safeguarding",
+      "first_work": "KUNG-001",
+      "task_ids": [
+        "KUNG-001",
+        "KUNG-002",
+        "KUNG-003",
+        "KUNG-004"
+      ]
+    },
+    {
+      "id": "potreby",
+      "name": "Potreby",
+      "full_name": "Ivan-VHS/Potreby",
+      "role": "tactical fighting game consuming HopeYouRise",
+      "first_work": "POT-001",
+      "task_ids": [
+        "POT-001",
+        "POT-002",
+        "POT-003",
+        "POT-004",
+        "POT-005"
+      ]
+    },
+    {
+      "id": "dind",
+      "name": "DIND",
+      "full_name": "Ivan-VHS/DIND",
+      "role": "Reaper-native video and animation production workflow",
+      "first_work": "DIND-001",
+      "task_ids": [
+        "DIND-001",
+        "DIND-002",
+        "DIND-003",
+        "DIND-004"
+      ]
+    },
+    {
+      "id": "noi",
+      "name": "Noi",
+      "full_name": "Ivan-VHS/Noi",
+      "role": "offline-first media player and visual look-development workstation",
+      "first_work": "NOI-001",
+      "task_ids": [
+        "NOI-001",
+        "NOI-002",
+        "NOI-003",
+        "NOI-004"
+      ]
+    },
+    {
+      "id": "builder-upt",
+      "name": "Builder-UPT",
+      "full_name": "Ivan-VHS/Builder-UPT",
+      "role": "local build and release orchestrator",
+      "first_work": "BUPT-001",
+      "task_ids": [
+        "BUPT-001",
+        "BUPT-002",
+        "BUPT-003",
+        "BUPT-004"
+      ]
+    },
+    {
+      "id": "hope-you-rise",
+      "name": "HopeYouRise",
+      "full_name": "Ivan-VHS/HopeYouRise",
+      "role": "reusable C17 game engine; not a game",
+      "first_work": "HYR-001",
+      "task_ids": [
+        "HYR-001",
+        "HYR-002",
+        "HYR-003",
+        "HYR-004",
+        "HYR-005"
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "S0",
+      "name": "Baseline, authority and consolidation",
+      "gate": [
+        "all_13_local_bindings_present",
+        "canonical_owners_recorded",
+        "duplicate_roadmaps_migrated_or_deleted",
+        "planner_contract_tests_pass"
+      ]
+    },
+    {
+      "id": "S1",
+      "name": "Reaper semantic and toolchain authority",
+      "gate": [
+        "stable_language_promises_map_to_tests",
+        "backend_target_coverage_declared",
+        "reference_native_parity_measured"
+      ]
+    },
+    {
+      "id": "S2",
+      "name": "Cross-repository contracts and safe automation",
+      "gate": [
+        "deterministic_plan_replay",
+        "signed_host_and_path_scopes",
+        "fresh_receipts_required",
+        "rollback_and_threat_model_tests_pass"
+      ]
+    },
+    {
+      "id": "S3",
+      "name": "Native system, hardware and evidence foundations",
+      "gate": [
+        "target_specific_host_qemu_hardware_evidence",
+        "abi_and_capability_boundaries_verified"
+      ]
+    },
+    {
+      "id": "S4",
+      "name": "Research and production workbenches",
+      "gate": [
+        "provenance_and_bounds",
+        "domain_specific_regression_evidence"
+      ]
+    },
+    {
+      "id": "S5",
+      "name": "Game engine and consuming game",
+      "gate": [
+        "deterministic_engine_replay",
+        "real_consumer_integration",
+        "launch_and_renderer_maturity_separate"
+      ]
+    },
+    {
+      "id": "S6",
+      "name": "Release, compatibility and external validation",
+      "gate": [
+        "clean_reproducible_builds",
+        "sbom_license_hashes",
+        "security_and_recovery_evidence",
+        "known_limits_published"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "RPR-001",
+      "owner": "Reaper",
+      "phase": "S1",
+      "title": "Freeze language grammar, static semantics, typed IR, source maps and diagnostics",
+      "dependencies": [],
+      "acceptance": "stable language guarantees map to positive and negative conformance fixtures",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "RPR-002",
+      "owner": "Reaper",
+      "phase": "S1",
+      "title": "Close native C17 compiler and runtime target gates",
+      "dependencies": [
+        "RPR-001"
+      ],
+      "acceptance": "native build and reference parity reports for each declared profile",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "RPR-003",
+      "owner": "Reaper",
+      "phase": "S1",
+      "title": "Harden lexer/parser, module loading, errors and compiler robustness",
+      "dependencies": [
+        "RPR-001"
+      ],
+      "acceptance": "fuzz corpus, malformed input, EOF, Unicode/byte-span and deterministic regression tests",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "RPR-004",
+      "owner": "Reaper",
+      "phase": "S0",
+      "title": "Implement sovereign roadmap validator, topological planner and receipt promotion",
+      "dependencies": [],
+      "acceptance": "schema, DAG, duplicate ID, unknown dependency, stale receipt, denied-state and deterministic-order tests",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "RPR-005",
+      "owner": "Reaper",
+      "phase": "S2",
+      "title": "Build signed multi-repository host adapter for allowlisted tasks",
+      "dependencies": [
+        "RPR-004",
+        "SAM-001",
+        "BUPT-001"
+      ],
+      "acceptance": "signed grant, least privilege, branch isolation, idempotency, rollback and remote fixture tests",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "RPR-006",
+      "owner": "Reaper",
+      "phase": "S6",
+      "title": "Publish versioned compiler/runtime releases with conformance evidence",
+      "dependencies": [
+        "RPR-002",
+        "RPR-003",
+        "SAM-002"
+      ],
+      "acceptance": "reproducible artifacts, manifests, hashes, compatibility and migration report",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "PYT-001",
+      "owner": "Pytyliki",
+      "phase": "S3",
+      "title": "Verify C11 read-only CPU and memory discovery",
+      "dependencies": [],
+      "acceptance": "host fake-provider tests and explicit unsupported hardware report",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "PYT-002",
+      "owner": "Pytyliki",
+      "phase": "S3",
+      "title": "Harden bounded readers, arenas, checkpoints and malformed-input handling",
+      "dependencies": [
+        "PYT-001"
+      ],
+      "acceptance": "overflow, boundary, fuzz and no-source-mutation tests",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "PYT-003",
+      "owner": "Pytyliki",
+      "phase": "S3",
+      "title": "Close .ptl target profile, layout evaluator and x86_64 ELF relocatable output",
+      "dependencies": [
+        "RPR-001",
+        "PYT-002"
+      ],
+      "acceptance": "reproducible ELF section/symbol/relocation and ABI fixtures",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "PYT-004",
+      "owner": "Pytyliki",
+      "phase": "S2",
+      "title": "Emit versioned hardware measurement evidence for DAK/OPlague consumers",
+      "dependencies": [
+        "PYT-001",
+        "PYT-002"
+      ],
+      "acceptance": "provenanced bounded evidence fixture; no privileged machine writes",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "OPL-001",
+      "owner": "OPlague",
+      "phase": "S3",
+      "title": "Verify read-only PnP device inventory and stable identifiers",
+      "dependencies": [],
+      "acceptance": "Windows integration fixtures, permissions and missing-device negative cases",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "OPL-002",
+      "owner": "OPlague",
+      "phase": "S3",
+      "title": "Bound INF/ZIP/UDRV package inspection and integrity verification",
+      "dependencies": [
+        "OPL-001"
+      ],
+      "acceptance": "entry/size/decompression/path limits, hash/signature and malformed archive tests",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "OPL-003",
+      "owner": "OPlague",
+      "phase": "S3",
+      "title": "Produce traceable hardware/package compatibility evidence",
+      "dependencies": [
+        "PYT-004",
+        "OPL-002"
+      ],
+      "acceptance": "candidate evidence never becomes installable without signature and target checks",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "OPL-004",
+      "owner": "OPlague",
+      "phase": "S3",
+      "title": "Gate driver/device mutation behind explicit approval and recovery",
+      "dependencies": [
+        "OPL-003",
+        "RPR-005"
+      ],
+      "acceptance": "negative authorization, rollback and audit tests",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "VS-001",
+      "owner": "VentuSample",
+      "phase": "S4",
+      "title": "Stabilize deterministic beat/sample generation profiles and pack manifests",
+      "dependencies": [],
+      "acceptance": "fixed-seed golden project and asset manifest fixtures",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "VS-002",
+      "owner": "VentuSample",
+      "phase": "S4",
+      "title": "Verify bounded PCM/WAV processing and DSP correctness",
+      "dependencies": [
+        "VS-001"
+      ],
+      "acceptance": "numerical parity, clipping, malformed file, overflow and duration-limit tests",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "VS-003",
+      "owner": "VentuSample",
+      "phase": "S4",
+      "title": "Complete cohesive pack generation, mastering/export and reproducible metadata",
+      "dependencies": [
+        "VS-001",
+        "VS-002"
+      ],
+      "acceptance": "same inputs and seeds reproduce declared outputs and provenance",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "VS-004",
+      "owner": "VentuSample",
+      "phase": "S6",
+      "title": "Release offline production workstation and desktop workflow",
+      "dependencies": [
+        "VS-003",
+        "BUPT-003"
+      ],
+      "acceptance": "clean CMake builds, export smoke tests, persistence and platform limits",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "DAK-001",
+      "owner": "DAK",
+      "phase": "S3",
+      "title": "Qualify experimental x86_64 Limine boot and early kernel state",
+      "dependencies": [],
+      "acceptance": "host tests plus QEMU boot, memory-map and serial/framebuffer evidence",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "DAK-002",
+      "owner": "DAK",
+      "phase": "S3",
+      "title": "Close memory, process, scheduler and syscall/DABI64 paths",
+      "dependencies": [
+        "DAK-001",
+        "PYT-003"
+      ],
+      "acceptance": "ring-3, page-table, context-switch, syscall ABI and failure rollback tests",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "DAK-003",
+      "owner": "DAK",
+      "phase": "S3",
+      "title": "Harden capability broker, VFS and service IPC boundaries",
+      "dependencies": [
+        "DAK-002"
+      ],
+      "acceptance": "generation/revocation, path, permission, IPC bounds and recovery tests",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "DAK-004",
+      "owner": "DAK",
+      "phase": "S3",
+      "title": "Implement driver lifecycle with bounded DMA/IRQ/MMIO ownership",
+      "dependencies": [
+        "DAK-003",
+        "OPL-003"
+      ],
+      "acceptance": "timeout/deadline, quiescence, revoke/unload and target-specific tests",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "DAK-005",
+      "owner": "DAK",
+      "phase": "S5",
+      "title": "Integrate user services, Mora, launcher and game-session contracts",
+      "dependencies": [
+        "DAK-003",
+        "HYR-001",
+        "POT-003"
+      ],
+      "acceptance": "real service launch and UI integration; manifest/catalogue alone is not enough",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "KAS-001",
+      "owner": "Kaskad",
+      "phase": "S4",
+      "title": "Ratify definitions, assumptions, notation and claim provenance",
+      "dependencies": [],
+      "acceptance": "machine-readable definitions and explicit open/accepted/proved states",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "KAS-002",
+      "owner": "Kaskad",
+      "phase": "S4",
+      "title": "Verify exact base-1000 arithmetic and canonical reference implementation",
+      "dependencies": [
+        "KAS-001"
+      ],
+      "acceptance": "exact vectors, normalization and independent reference tests",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "KAS-003",
+      "owner": "Kaskad",
+      "phase": "S4",
+      "title": "Build claim/proof-obligation graph and formal proof workflow",
+      "dependencies": [
+        "KAS-001",
+        "KAS-002"
+      ],
+      "acceptance": "proof status cannot be promoted by numerical experiments",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "KAS-004",
+      "owner": "Kaskad",
+      "phase": "S6",
+      "title": "Reproduce computational papers and research releases",
+      "dependencies": [
+        "KAS-002",
+        "KAS-003"
+      ],
+      "acceptance": "environment, inputs, code, hashes, citations and open limitations included",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "SAM-001",
+      "owner": "SAM",
+      "phase": "S2",
+      "title": "Freeze fail-closed PR eligibility and required-check contracts",
+      "dependencies": [],
+      "acceptance": "stale/missing/skipped/unknown checks deny merge eligibility",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "SAM-002",
+      "owner": "SAM",
+      "phase": "S2",
+      "title": "Implement idempotent decision receipts and remote status reconciliation",
+      "dependencies": [
+        "SAM-001"
+      ],
+      "acceptance": "request accepted vs merged distinguished; retries produce no duplicate decisions",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "SAM-003",
+      "owner": "SAM",
+      "phase": "S2",
+      "title": "Plan conflict-aware merge queue with repository-order dependencies",
+      "dependencies": [
+        "SAM-001"
+      ],
+      "acceptance": "deterministic queue ordering and dependency/conflict test matrix",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "SAM-004",
+      "owner": "SAM",
+      "phase": "S6",
+      "title": "Integrate guarded auto-merge only after all policy gates",
+      "dependencies": [
+        "SAM-002",
+        "SAM-003",
+        "RPR-005"
+      ],
+      "acceptance": "protected-branch, approval, CI and audit enforcement; no bypass path",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "KUNG-001",
+      "owner": "Kungen",
+      "phase": "S4",
+      "title": "Ratify authored methodology, terminology and source provenance",
+      "dependencies": [],
+      "acceptance": "clear distinction between authored material and historical claims",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "KUNG-002",
+      "owner": "Kungen",
+      "phase": "S4",
+      "title": "Build traceable curriculum, lesson and assessment progression",
+      "dependencies": [
+        "KUNG-001"
+      ],
+      "acceptance": "technique, objectives, prerequisites and instructor guidance linked",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "KUNG-003",
+      "owner": "Kungen",
+      "phase": "S4",
+      "title": "Enforce safeguarding, supervision and training safety procedures",
+      "dependencies": [
+        "KUNG-002"
+      ],
+      "acceptance": "risk review, consent, supervision and incident response checks",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "KUNG-004",
+      "owner": "Kungen",
+      "phase": "S6",
+      "title": "Publish multilingual, accessible handbook and review evidence",
+      "dependencies": [
+        "KUNG-001",
+        "KUNG-002",
+        "KUNG-003"
+      ],
+      "acceptance": "translation parity, link validation and versioned approvals",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "POT-001",
+      "owner": "Potreby",
+      "phase": "S5",
+      "title": "Freeze game/product scope separately from HopeYouRise engine",
+      "dependencies": [
+        "HYR-001"
+      ],
+      "acceptance": "game-specific combat, roster, arenas and progression owned by Potreby",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "POT-002",
+      "owner": "Potreby",
+      "phase": "S5",
+      "title": "Verify deterministic combat model, 60 Hz tick and action validation",
+      "dependencies": [
+        "POT-001"
+      ],
+      "acceptance": "runtime Reaper acceptance suite and C17 integration regressions pass",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "POT-003",
+      "owner": "Potreby",
+      "phase": "S5",
+      "title": "Integrate HopeYouRise engine APIs and DAK session boundary",
+      "dependencies": [
+        "HYR-002",
+        "DAK-003"
+      ],
+      "acceptance": "consumer build calls engine APIs; launch maturity reported separately",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "POT-004",
+      "owner": "Potreby",
+      "phase": "S5",
+      "title": "Complete renderer, input, animation and asset pipeline",
+      "dependencies": [
+        "POT-002",
+        "POT-003"
+      ],
+      "acceptance": "visual regression, controller mapping and 60 FPS target evidence",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "POT-005",
+      "owner": "Potreby",
+      "phase": "S6",
+      "title": "Add save/replay, arcade and local-versus progression",
+      "dependencies": [
+        "POT-004"
+      ],
+      "acceptance": "versioned saves and deterministic replay tests",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "DIND-001",
+      "owner": "DIND",
+      "phase": "S4",
+      "title": "Freeze brief, project, scene, shot and production-job contracts",
+      "dependencies": [],
+      "acceptance": "validated schema and dependency-cycle rejection",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "DIND-002",
+      "owner": "DIND",
+      "phase": "S4",
+      "title": "Implement storyboard/timeline and asset-provenance workbench",
+      "dependencies": [
+        "DIND-001"
+      ],
+      "acceptance": "project round-trip, ordering and bounded asset-import tests",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "DIND-003",
+      "owner": "DIND",
+      "phase": "S4",
+      "title": "Integrate render providers with explicit authorization and QC receipts",
+      "dependencies": [
+        "DIND-001",
+        "BUPT-003"
+      ],
+      "acceptance": "provider timeouts, resource caps, output hashes and QC evidence",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "DIND-004",
+      "owner": "DIND",
+      "phase": "S6",
+      "title": "Package production studio and reproducible export pipeline",
+      "dependencies": [
+        "DIND-002",
+        "DIND-003"
+      ],
+      "acceptance": "clean environment and media fixture release report",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "NOI-001",
+      "owner": "Noi",
+      "phase": "S4",
+      "title": "Harden native local playback and FFmpeg provider boundary",
+      "dependencies": [],
+      "acceptance": "malformed media, seek, stop, EOF and decoder cleanup tests",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "NOI-002",
+      "owner": "Noi",
+      "phase": "S4",
+      "title": "Make LUT/lens/image catalogs versioned and local-first",
+      "dependencies": [
+        "NOI-001"
+      ],
+      "acceptance": "catalog provenance, lookup and import validation",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "NOI-003",
+      "owner": "Noi",
+      "phase": "S4",
+      "title": "Bound decode/cache/resource handling and recovery",
+      "dependencies": [
+        "NOI-001"
+      ],
+      "acceptance": "memory, duration, frame and cancellation stress tests",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "NOI-004",
+      "owner": "Noi",
+      "phase": "S6",
+      "title": "Finish accessible review shell and offline packaging",
+      "dependencies": [
+        "NOI-002",
+        "NOI-003"
+      ],
+      "acceptance": "keyboard navigation, scaling, media smoke tests and offline install",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "BUPT-001",
+      "owner": "Builder-UPT",
+      "phase": "S2",
+      "title": "Ratify build manifest and target profile contracts",
+      "dependencies": [],
+      "acceptance": "schema rejects duplicate task IDs, missing tools and cyclic dependencies",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "BUPT-002",
+      "owner": "Builder-UPT",
+      "phase": "S2",
+      "title": "Harden deterministic dependency planner",
+      "dependencies": [
+        "BUPT-001"
+      ],
+      "acceptance": "stable DAG order and unsatisfied dependency report",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "BUPT-003",
+      "owner": "Builder-UPT",
+      "phase": "S2",
+      "title": "Bound execution through explicit argv presets and approvals",
+      "dependencies": [
+        "BUPT-002"
+      ],
+      "acceptance": "no shell by default, timeout/output caps, cancel/cleanup and denial tests",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "BUPT-004",
+      "owner": "Builder-UPT",
+      "phase": "S6",
+      "title": "Verify artifact hashes and portable packaging receipts",
+      "dependencies": [
+        "BUPT-003"
+      ],
+      "acceptance": "path/symlink/secret exclusion and archive round-trip tests",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "HYR-001",
+      "owner": "HopeYouRise",
+      "phase": "S5",
+      "title": "Freeze reusable C17 engine core and public API boundaries",
+      "dependencies": [],
+      "acceptance": "game-agnostic API and ABI tests; no Potreby-specific rules in engine",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "HYR-002",
+      "owner": "HopeYouRise",
+      "phase": "S5",
+      "title": "Harden deterministic world, entities, collision and physics",
+      "dependencies": [
+        "HYR-001"
+      ],
+      "acceptance": "fixed-step, entity generations, collision edge cases and state hash tests",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "HYR-003",
+      "owner": "HopeYouRise",
+      "phase": "S5",
+      "title": "Verify CPU reference renderer and render-command contract",
+      "dependencies": [
+        "HYR-001"
+      ],
+      "acceptance": "golden frames and bounded texture/resource tests",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "HYR-004",
+      "owner": "HopeYouRise",
+      "phase": "S5",
+      "title": "Complete asset, scene, input and animation data workflows",
+      "dependencies": [
+        "HYR-002",
+        "HYR-003"
+      ],
+      "acceptance": "versioned serialization, deterministic input and animation fixtures",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "HYR-005",
+      "owner": "HopeYouRise",
+      "phase": "S5",
+      "title": "Verify replay/rollback foundations and consuming game integration",
+      "dependencies": [
+        "HYR-002",
+        "HYR-004"
+      ],
+      "acceptance": "same inputs yield same digest; Potreby consumer integration evidence",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    }
+  ]
+}
