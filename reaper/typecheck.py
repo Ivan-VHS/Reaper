@@ -1053,8 +1053,14 @@ class TypeChecker:
                 if parts and parts[0] == "Result" and len(parts[1]) == 2:
                     return f"Result<{parts[1][0]}, {mapped}>"
                 return "Result[Any, Any]"
-            if name in {"zip_ok", "zip3_ok"}:
-                return self._zip_result_type(name, argument_types)
+            if name == "zip_ok" and len(argument_types) == 2:
+                left = self._generic_parts(argument_types[0])
+                right = self._generic_parts(argument_types[1])
+                if left and right and left[0] == right[0] == "Result":
+                    return "Result<List[Any], Any>"
+                return "Result<List[Any], Any>"
+            if name == "zip3_ok":
+                return "Result<List[Any], Any>"
             if name == "push" and argument_types:
                 item_type = argument_types[1] if len(argument_types) > 1 else ANY
                 element_type = self._element_type(argument_types[0], node)
