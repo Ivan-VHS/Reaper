@@ -1446,6 +1446,11 @@ if(REAPER_BUILD_TESTS)
  add_test(NAME native-program-frontend-golden COMMAND reaper-program-golden-tests)
  add_test(NAME native-program-frontend-golden-json COMMAND reaper-program-golden-tests --json)
 
+ add_executable(reaper-elf64-linker-tests tests/test_elf64_link.c)
+ target_link_libraries(reaper-elf64-linker-tests PRIVATE reaper_elf64_linker)
+ reaper_enable_native_test_assertions(reaper-elf64-linker-tests)
+ add_test(NAME native-elf64-linker COMMAND reaper-elf64-linker-tests)
+
  add_executable(reaper-dak-kernel-artifact-tests tests/test_dak_kernel_artifact.c)
  target_link_libraries(reaper-dak-kernel-artifact-tests PRIVATE reaper_dak_kernel_artifact)
  reaper_enable_native_test_assertions(reaper-dak-kernel-artifact-tests)
