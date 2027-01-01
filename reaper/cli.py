@@ -132,18 +132,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     arguments = sys.argv[1:] if argv is None else argv
-    if arguments and arguments[0] == "neko":
-        from .neko_runtime import main as neko_runtime_main
-        return neko_runtime_main(arguments[1:])
-    if arguments and arguments[0] == "project":
-        if len(arguments) > 1 and arguments[1] == "atlas":
-            from .project_atlas import main as project_atlas_main
-            return project_atlas_main(arguments[2:])
-        from .project_cli import main as project_main
-        return project_main(arguments[1:])
-    if arguments and arguments[0] == "loom":
-        from .loom import main as loom_main
-        return loom_main(arguments[1:])
+    if arguments and arguments[0] == "fmt":
+        from .format_cli import main as format_main
+        return format_main(arguments[1:])
     if arguments and arguments[0] == "--explain":
         if len(arguments) != 2:
             print("Usage: python -m reaper --explain RPR-E0013", file=sys.stderr)
