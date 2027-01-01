@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "project": "Reaper",
+  "role": "Educational and product-visual pipeline for the Reaper programming language and toolchain",
+  "asset_domains": [
+    "The .rpr source-to-runtime pipeline: lexer, parser, typed FlowIR, validation, lowering and runtime",
+    "CLI, REPL, Studio and editor walkthroughs",
+    "Versioned diagnostics, code actions and native/backend capability explanations"
+  ],
+  "visual_identity": "editorial developer-tool visuals; charcoal and signal-yellow accents; crisp code typography",
+  "continuity_locks": [
+    "Write the language name exactly as Reaper and preserve .rpr syntax spelling.",
+    "Do not imply native backend support beyond the verified subset documented by the project.",
+    "Keep the order and ownership of compiler stages semantically correct."
+  ],
+  "quality_gates": [
+    "Every compiler stage is named consistently with the current architecture.",
+    "Code shown in frames is syntactically plausible and legible.",
+    "Planned and experimental features are labelled; generated artwork is not treated as runtime evidence."
+  ],
+  "generation": {
+    "gif": {
+      "default_duration_seconds": 4,
+      "max_duration_seconds": 8,
+      "default_fps": 12,
+      "default_aspect_ratio": "1:1",
+      "aspect_ratios": [
+        "1:1",
+        "4:5",
+        "9:16",
+        "16:9"
+      ]
+    },
+    "video": {
+      "default_duration_seconds": 30,
+      "max_duration_seconds": 180,
+      "default_fps": 24,
+      "default_aspect_ratio": "16:9",
+      "aspect_ratios": [
+        "16:9",
+        "9:16",
+        "1:1",
+        "4:5",
+        "21:9"
+      ]
+    }
+  },
+  "limits": {
+    "max_frames": 2400,
+    "max_dimension": 4096,
+    "max_output_bytes": 1073741824
+  }
+}
