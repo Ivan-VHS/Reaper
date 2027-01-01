@@ -60,11 +60,45 @@ static void test_floor_division_modulo(void) {
     assert(!rpr_mod_i64(1, 0, &result) && result == 73);
 }
 
+static void test_unsigned_arithmetic(void) {
+    uint64_t result = UINT64_C(73);
+    assert(rpr_add_u64(20U, 22U, &result) && result == 42U);
+    assert(rpr_sub_u64(22U, 20U, &result) && result == 2U);
+    assert(rpr_mul_u64(6U, 7U, &result) && result == 42U);
+    assert(rpr_div_u64(7U, 3U, &result) && result == 2U);
+    assert(rpr_mod_u64(7U, 3U, &result) && result == 1U);
+    assert(rpr_add_u64(UINT64_MAX, 0U, &result) && result == UINT64_MAX);
+
+    result = UINT64_C(73);
+    assert(!rpr_add_u64(UINT64_MAX, 1U, &result) && result == 73U);
+    assert(!rpr_sub_u64(0U, 1U, &result) && result == 73U);
+    assert(!rpr_mul_u64(UINT64_MAX, 2U, &result) && result == 73U);
+    assert(!rpr_div_u64(1U, 0U, &result) && result == 73U);
+    assert(!rpr_mod_u64(1U, 0U, &result) && result == 73U);
+    assert(!rpr_add_u64(1U, 1U, NULL));
+}
+
+static void test_format_u64(void) {
+    char buffer[32] = "unchanged";
+    assert(rpr_format_u64(0U, buffer, sizeof buffer));
+    assert(strcmp(buffer, "0") == 0);
+    assert(rpr_format_u64(UINT64_MAX, buffer, sizeof buffer));
+    assert(strcmp(buffer, "18446744073709551615") == 0);
+
+    char short_buffer[8] = {'s', 'a', 'f', 'e', '!', '!', '!', '!'};
+    assert(!rpr_format_u64(UINT64_MAX, short_buffer, sizeof short_buffer));
+    assert(short_buffer[0] == 's' && short_buffer[7] == '!');
+    assert(!rpr_format_u64(1U, buffer, 0U));
+    assert(!rpr_format_u64(1U, NULL, sizeof buffer));
+}
+
 int main(void) {
     test_add_subtract();
     test_multiply();
     test_floor_division_modulo();
     test_format_i64();
+    test_unsigned_arithmetic();
+    test_format_u64();
     puts("Reaper compiler runtime tests passed");
     return 0;
 }

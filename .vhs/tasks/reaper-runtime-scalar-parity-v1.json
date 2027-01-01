@@ -1,0 +1,14 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "reaper-runtime-scalar-parity-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": [
+    "c",
+    "python",
+    "reaper"
+  ],
+  "rationale": "Reaper owns scalar runtime semantics and bytecode execution; C17 adds the matching native compiler-runtime API, and Python only hosts the existing reference-runtime conformance harness."
+}
