@@ -3,6 +3,8 @@ on:
   push:
     paths:
       - 'hyr/**'
+      - 'applications/hope_you_rise/**'
+      - 'tests/test_hope_you_rise_product_contract.py'
       - '.github/workflows/hyr.yml'
   pull_request:
     paths:
@@ -13,6 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Validate HopeYouRise product contract
+        run: python3 -m unittest discover -s tests -p 'test_hope_you_rise_product_contract.py'
       - name: Install native engine providers and image codecs
         run: |
           sudo apt-get update
