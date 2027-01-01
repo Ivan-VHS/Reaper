@@ -1,0 +1,35 @@
+name: Reaper Web Migration Contract
+
+on:
+  pull_request:
+    paths:
+      - "domains/web_migration/**"
+      - "examples/web_migration_contract_smoke.rpr"
+      - "docs/REAPER_WEB_SOURCE_MIGRATION_V2.md"
+      - ".github/workflows/reaper-web-migration-contract.yml"
+  push:
+    branches: [main]
+    paths:
+      - "domains/web_migration/**"
+      - "examples/web_migration_contract_smoke.rpr"
+      - "docs/REAPER_WEB_SOURCE_MIGRATION_V2.md"
+      - ".github/workflows/reaper-web-migration-contract.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  migration-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+      - name: Install Reaper
+        run: python -m pip install -e .
+      - name: Check contract source
+        run: python -m reaper --check domains/web_migration/contract.v1.rpr
+      - name: Execute migration contract smoke tests
+        run: python -m reaper examples/web_migration_contract_smoke.rpr
