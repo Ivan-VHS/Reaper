@@ -126,7 +126,7 @@ craft ProjectTreeTests__test_required_polyglot_sources_are_visible_without_becom
         make _ := path["write_text"]("source payload", "utf-8")
     }
     make entries := list(iter_project_entries(root))
-    make names := "{entry.path.name for entry in entries}"
+    make names := "[entry.path.name for entry in entries]"
     each extension in [".ka", ".most", ".most-uk", ".gdr", ".ptl", ".opl"] {
         make _ := self["assertIn"]("sample" ++ extension, names)
     }
