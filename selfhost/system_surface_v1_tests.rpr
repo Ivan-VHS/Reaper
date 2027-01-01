@@ -1,0 +1,185 @@
+# Reaper-native conformance tests for Unified System Surface v1.
+import "../stdlib/system_surface_v1.rpr" as surface
+
+make host := [
+    "reaper.system-surface.host.v1",
+    1,
+    1,
+    "dak-x86_64",
+    ["FS_READ", "FS_WRITE", "DESKTOP_NOTIFICATION_POST", "system.shutdown"],
+    65536,
+    131072,
+    42
+]
+
+make file_read := [
+    "reaper.system-surface.request.v1",
+    1,
+    0,
+    "fs.read",
+    1001,
+    9000,
+    4096,
+    4096,
+    "dak-x86_64"
+]
+
+assert(surface["system_surface_catalog_valid"](), "system surface catalog must be complete and unique")
+assert(size(surface["system_surface_operation_catalog"]()) == 87,
+    "unified runtime and DAK operation count drifted")
+assert(surface["system_surface_operation_status"]("desktop.notification.post") == "host-contract",
+    "registered desktop notification contract lost its status")
+assert(surface["system_surface_operation_status"]("system.request_shutdown") == "planned",
+    "unqualified DAK shutdown service must remain planned")
+assert(surface["system_surface_request_valid"](file_read), "valid filesystem request rejected")
+assert(surface["system_surface_host_valid"](host), "valid host descriptor rejected")
+assert(surface["system_surface_effects_cover"]("fs.read", ["filesystem"]), "filesystem effect not recognized")
+assert(not surface["system_surface_effects_cover"]("fs.read", ["console"]), "unrelated effect accepted")
+assert(not surface["system_surface_effects_cover"]("fs.read", ["filesystem", "unknown.effect"]),
+    "unknown effect vocabulary was accepted")
+assert(not surface["system_surface_effects_cover"]("fs.read", ["filesystem", "filesystem"]),
+    "duplicate effect declaration was accepted")
+assert(surface["system_surface_operation_layer"]("desktop.notification.post") == "desktop-host",
+    "desktop notification must resolve to the desktop host")
+assert(surface["system_surface_operation_capability"]("desktop.notification.post") == "DESKTOP_NOTIFICATION_POST",
+    "desktop notification capability drifted")
+assert(surface["system_surface_tray_host_operation"]() == "desktop.notification.post",
+    "tray notification bridge symbol drifted")
+assert(not surface["system_surface_tray_native_icons_available"](),
+    "v1 must not claim an unregistered native tray icon API")
+
+make allowed_file_read := surface["system_surface_authorize"](
+    file_read, host, ["filesystem"], 1000
+)
+assert(allowed_file_read[0] == "OK", "granted filesystem request was denied")
+assert(allowed_file_read[1][2] == "system-services", "authorization lost its owning layer")
+
+make denied_effect := surface["system_surface_authorize"](
+    file_read, host, ["console"], 1000
+)
+assert(denied_effect[0] == "ERR" and denied_effect[1] == "system.effect.denied",
+    "missing declared effect was not denied")
+
+make no_filesystem_grant := [
+    "reaper.system-surface.host.v1", 1, 1, "dak-x86_64",
+    ["FS_WRITE"], 65536, 131072, 42
+]
+make denied_capability := surface["system_surface_authorize"](
+    file_read, no_filesystem_grant, ["filesystem"], 1000
+)
+assert(denied_capability[0] == "ERR" and denied_capability[1] == "system.capability.denied",
+    "missing host capability was not denied")
+
+make wrong_target := [
+    "reaper.system-surface.request.v1", 1, 0, "fs.read",
+    1002, 9000, 4096, 4096, "other-target"
+]
+assert(surface["system_surface_authorize"](wrong_target, host, ["filesystem"], 1000)[1]
+    == "system.target.mismatch", "target mismatch was not denied")
+
+make expired_request := [
+    "reaper.system-surface.request.v1", 1, 0, "fs.read",
+    1003, 1000, 4096, 4096, "dak-x86_64"
+]
+assert(surface["system_surface_authorize"](expired_request, host, ["filesystem"], 1000)[1]
+    == "system.deadline.expired", "expired deadline was not denied")
+
+make oversized_request := [
+    "reaper.system-surface.request.v1", 1, 0, "fs.read",
+    1004, 9000, 70000, 4096, "dak-x86_64"
+]
+assert(surface["system_surface_authorize"](oversized_request, host, ["filesystem"], 1000)[1]
+    == "system.budget.exceeded", "host transfer budget was not enforced")
+
+make unknown_request := [
+    "reaper.system-surface.request.v1", 1, 0, "kernel.raw_page_map",
+    1005, 9000, 0, 0, "dak-x86_64"
+]
+assert(not surface["system_surface_request_valid"](unknown_request),
+    "unregistered privileged kernel operation was accepted")
+
+make fractional_byte_request := [
+    "reaper.system-surface.request.v1", 1, 0, "fs.read",
+    1009, 9000, 1.5, 1, "dak-x86_64"
+]
+assert(not surface["system_surface_request_valid"](fractional_byte_request),
+    "fractional transfer byte count was accepted")
+
+make future_abi_request := [
+    "reaper.system-surface.request.v1", 1, 2, "fs.read",
+    1006, 9000, 1, 1, "dak-x86_64"
+]
+assert(surface["system_surface_authorize"](future_abi_request, host, ["filesystem"], 1000)[1]
+    == "system.abi.mismatch", "unsupported minor ABI version was accepted")
+
+make notification_request := [
+    "reaper.system-surface.request.v1", 1, 0, "desktop.notification.post",
+    1007, 9000, 128, 0, "dak-x86_64"
+]
+assert(surface["system_surface_authorize"](notification_request, host, ["native"], 1000)[0] == "OK",
+    "explicitly granted desktop notification was denied")
+
+make shutdown_request := [
+    "reaper.system-surface.request.v1", 1, 0, "system.request_shutdown",
+    1008, 9000, 0, 0, "dak-x86_64"
+]
+make denied_unqualified_shutdown := surface["system_surface_authorize"](
+    shutdown_request, host, ["native"], 1000
+)
+assert(denied_unqualified_shutdown[0] == "ERR" and
+    denied_unqualified_shutdown[1] == "system.provider.not-ready",
+    "unqualified DAK shutdown provider did not fail closed")
+
+make file_handle := [
+    "reaper.system-surface.handle.v1", 7001, 3, 42,
+    "File", ["read", "stat"], "open"
+]
+assert(surface["system_surface_handle_valid"](file_handle, 42, "File", "read"),
+    "owned read handle rejected")
+assert(not surface["system_surface_handle_valid"](file_handle, 99, "File", "read"),
+    "foreign process handle accepted")
+assert(not surface["system_surface_handle_valid"](file_handle, 42, "File", "write"),
+    "missing handle right accepted")
+make closed_handle := [
+    "reaper.system-surface.handle.v1", 7001, 3, 42,
+    "File", ["read"], "closed"
+]
+assert(not surface["system_surface_handle_valid"](closed_handle, 42, "File", "read"),
+    "closed handle remained usable")
+
+assert(surface["system_surface_handle_transition_valid"]("created", "open"),
+    "resource creation transition rejected")
+assert(surface["system_surface_handle_transition_valid"]("open", "closing"),
+    "resource close transition rejected")
+assert(surface["system_surface_handle_transition_valid"]("closing", "closed"),
+    "resource finalization transition rejected")
+assert(not surface["system_surface_handle_transition_valid"]("closed", "open"),
+    "closed resource was reopened")
+
+assert(surface["system_surface_budget_valid"]([1000, 1048576, 32, 9000, 64], 1000),
+    "valid execution budget rejected")
+assert(not surface["system_surface_budget_valid"]([0, 1048576, 32, 9000, 64], 1000),
+    "zero execution-step budget accepted")
+assert(not surface["system_surface_budget_valid"]([1000, 1048576, 32, 1000, 64], 1000),
+    "expired budget deadline accepted")
+assert(not surface["system_surface_budget_valid"]([1000, 1048576, 32.5, 9000, 64], 1000),
+    "fractional handle budget accepted")
+
+make tray_item := [
+    "reaper.desktop.tray-item.v1", 42, 11,
+    "Reaper Studio", "Compiler and project status",
+    "reaper.studio.status", "visible"
+]
+assert(surface["system_surface_tray_item_valid"](tray_item), "valid tray model rejected")
+assert(not surface["system_surface_tray_item_valid"]([
+    "reaper.desktop.tray-item.v1", 0, 11,
+    "Reaper Studio", "Compiler status", "reaper.studio.status", "visible"
+]), "tray item with no owning process accepted")
+assert(surface["system_surface_tray_transition_valid"]("hidden", "visible"),
+    "tray item could not become visible")
+assert(surface["system_surface_tray_transition_valid"]("visible", "attention"),
+    "tray attention state transition rejected")
+assert(not surface["system_surface_tray_transition_valid"]("hidden", "attention"),
+    "tray item skipped its visible state")
+
+emit "REAPER_SYSTEM_SURFACE_V1:PASS"
