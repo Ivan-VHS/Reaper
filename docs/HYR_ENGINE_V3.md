@@ -5,7 +5,7 @@
 **Language:** ISO C17  
 **Current state hash schema:** v3  
 **Runtime:** bounded 2D engine core  
-**Status:** native simulation, AABB contact solver, PCM mixer, scene serialization/editor model and snapshot/input rollback are implemented; optional SDL2 and PNG/JPEG/WebP targets require system development libraries.
+**Status:** native simulation, AABB contact solver, scene serialization/editor model and snapshot/input rollback are implemented; optional SDL2 video-only and PNG/JPEG/WebP targets require system development libraries. HYR ships no audio processing modules.
 
 HYR extends the existing hyr/ runtime. It does not introduce a second world model, entity system, sprite renderer or game policy framework. Reaper remains the language/game-policy layer. The host remains responsible for operating-system services, file access, devices, networking, allocation and final application lifecycle.
 
