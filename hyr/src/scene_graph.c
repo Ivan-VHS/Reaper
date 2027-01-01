@@ -5,12 +5,23 @@
 
 #define HYR_SCENE_Q16_ONE INT32_C(65536)
 
-static int32_t clamp_checked_q16(int64_t value, int *overflow) {
-    if (value > INT32_MAX || value < INT32_MIN) {
-        *overflow = 1;
-        return 0;
+static HyrSceneStatus store_i32(int64_t value, int32_t *out_value) {
+    if (out_value == NULL) return HYR_SCENE_INVALID;
+    if (value > INT32_MAX || value < INT32_MIN) return HYR_SCENE_OVERFLOW;
+    *out_value = (int32_t)value;
+    return HYR_SCENE_OK;
+}
+
+static HyrSceneStatus perspective_divide(
+    int32_t value, int32_t homogeneous_w, int32_t *out_value) {
+    int64_t scaled;
+    if (homogeneous_w == 0 || out_value == NULL) return HYR_SCENE_INVALID;
+    if ((int64_t)value > INT64_MAX / HYR_SCENE_Q16_ONE ||
+        (int64_t)value < INT64_MIN / HYR_SCENE_Q16_ONE) {
+        return HYR_SCENE_OVERFLOW;
     }
-    return (int32_t)value;
+    scaled = ((int64_t)value * HYR_SCENE_Q16_ONE) / homogeneous_w;
+    return store_i32(scaled, out_value);
 }
 
 static int64_t q16_multiply(int32_t left, int32_t right) {
@@ -86,7 +97,6 @@ HyrSceneStatus hyr_mat4_transform_point(
     const HyrMat4 *matrix, HyrVec3 point, HyrVec3 *out_point) {
     HyrVec3 result;
     int32_t homogeneous_w;
-    int64_t numerator;
     if (matrix == NULL || out_point == NULL) return HYR_SCENE_INVALID;
     if (transform_component(matrix, 0u, point, &result.x) != HYR_SCENE_OK ||
         transform_component(matrix, 1u, point, &result.y) != HYR_SCENE_OK ||
@@ -96,20 +106,13 @@ HyrSceneStatus hyr_mat4_transform_point(
     }
     if (homogeneous_w == 0) return HYR_SCENE_INVALID;
     if (homogeneous_w != HYR_SCENE_Q16_ONE) {
-        if ((int64_t)result.x > INT64_MAX / HYR_SCENE_Q16_ONE ||
-            (int64_t)result.x < INT64_MIN / HYR_SCENE_Q16_ONE ||
-            (int64_t)result.y > INT64_MAX / HYR_SCENE_Q16_ONE ||
-            (int64_t)result.y < INT64_MIN / HYR_SCENE_Q16_ONE ||
-            (int64_t)result.z > INT64_MAX / HYR_SCENE_Q16_ONE ||
-            (int64_t)result.z < INT64_MIN / HYR_SCENE_Q16_ONE) {
-            return HYR_SCENE_OVERFLOW;
-        }
-        numerator = (int64_t)result.x * HYR_SCENE_Q16_ONE;
-        result.x = clamp_checked_q16(numerator / homogeneous_w, &(int){0});
-        numerator = (int64_t)result.y * HYR_SCENE_Q16_ONE;
-        result.y = clamp_checked_q16(numerator / homogeneous_w, &(int){0});
-        numerator = (int64_t)result.z * HYR_SCENE_Q16_ONE;
-        result.z = clamp_checked_q16(numerator / homogeneous_w, &(int){0});
+        HyrSceneStatus status;
+        status = perspective_divide(result.x, homogeneous_w, &result.x);
+        if (status != HYR_SCENE_OK) return status;
+        status = perspective_divide(result.y, homogeneous_w, &result.y);
+        if (status != HYR_SCENE_OK) return status;
+        status = perspective_divide(result.z, homogeneous_w, &result.z);
+        if (status != HYR_SCENE_OK) return status;
     }
     *out_point = result;
     return HYR_SCENE_OK;
@@ -122,23 +125,24 @@ HyrSceneStatus hyr_projection_orthographic(
     int64_t horizontal_range = (int64_t)right - left;
     int64_t vertical_range = (int64_t)top - bottom;
     int64_t depth_range = (int64_t)far_plane - near_plane;
-    int overflow = 0;
     if (out_matrix == NULL || horizontal_range <= 0 || vertical_range <= 0 ||
         near_plane < 0 || depth_range <= 0) return HYR_SCENE_INVALID;
 
     (void)hyr_mat4_identity(&result);
-    result.m[0] = clamp_checked_q16(q16_divide(2LL * HYR_SCENE_Q16_ONE,
-                                               horizontal_range), &overflow);
-    result.m[3] = clamp_checked_q16(
-        q16_divide(-((int64_t)right + left), horizontal_range), &overflow);
-    result.m[5] = clamp_checked_q16(q16_divide(2LL * HYR_SCENE_Q16_ONE,
-                                               vertical_range), &overflow);
-    result.m[7] = clamp_checked_q16(
-        q16_divide(-((int64_t)top + bottom), vertical_range), &overflow);
-    result.m[10] = clamp_checked_q16(q16_divide(HYR_SCENE_Q16_ONE,
-                                                 depth_range), &overflow);
-    result.m[11] = clamp_checked_q16(-q16_divide(near_plane, depth_range), &overflow);
-    if (overflow != 0) return HYR_SCENE_OVERFLOW;
+    if (store_i32(q16_divide(2LL * HYR_SCENE_Q16_ONE, horizontal_range),
+                  &result.m[0]) != HYR_SCENE_OK ||
+        store_i32(q16_divide(-((int64_t)right + left), horizontal_range),
+                  &result.m[3]) != HYR_SCENE_OK ||
+        store_i32(q16_divide(2LL * HYR_SCENE_Q16_ONE, vertical_range),
+                  &result.m[5]) != HYR_SCENE_OK ||
+        store_i32(q16_divide(-((int64_t)top + bottom), vertical_range),
+                  &result.m[7]) != HYR_SCENE_OK ||
+        store_i32(q16_divide(HYR_SCENE_Q16_ONE, depth_range),
+                  &result.m[10]) != HYR_SCENE_OK ||
+        store_i32(-q16_divide(near_plane, depth_range),
+                  &result.m[11]) != HYR_SCENE_OK) {
+        return HYR_SCENE_OVERFLOW;
+    }
     *out_matrix = result;
     return HYR_SCENE_OK;
 }
@@ -152,13 +156,11 @@ HyrSceneStatus hyr_projection_perspective(
     if (out_matrix == NULL || vertical_scale <= 0 || aspect <= 0 ||
         near_plane <= 0 || depth_range <= 0) return HYR_SCENE_INVALID;
     (void)hyr_mat4_identity(&result);
-    result.m[0] = (int32_t)q16_divide(vertical_scale, aspect);
-    if (q16_divide(vertical_scale, aspect) > INT32_MAX ||
-        q16_divide(vertical_scale, aspect) < INT32_MIN) return HYR_SCENE_OVERFLOW;
+    if (store_i32(q16_divide(vertical_scale, aspect), &result.m[0]) != HYR_SCENE_OK ||
+        store_i32(q16_divide(far_plane, depth_range), &result.m[10]) != HYR_SCENE_OK) {
+        return HYR_SCENE_OVERFLOW;
+    }
     result.m[5] = vertical_scale;
-    result.m[10] = (int32_t)q16_divide(far_plane, depth_range);
-    if (q16_divide(far_plane, depth_range) > INT32_MAX ||
-        q16_divide(far_plane, depth_range) < INT32_MIN) return HYR_SCENE_OVERFLOW;
     depth_offset = ((int64_t)far_plane * near_plane) / depth_range;
     if (depth_offset > INT32_MAX || depth_offset < INT32_MIN) return HYR_SCENE_OVERFLOW;
     result.m[11] = -(int32_t)depth_offset;
