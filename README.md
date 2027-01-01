@@ -215,6 +215,7 @@ The integrated Reaper build also exposes `reaper_hope_you_rise_combat` and `reap
 - [Reaper Project Check v1](docs/REAPER_PROJECT_CHECK_V1.md) — non-executing checks for multi-file `.rpr` projects, import boundaries and effect policies.
 
 - [Reaper Improvement Modules v1](docs/REAPER_IMPROVEMENT_MODULES_V1.md) — backend conformance gate, diagnostic contracts, pure effects, .rpr/.ka conversion and bounded DAP pipeline trace.
+- [NEKA-27 Polyglot Profile](docs/NEKA27_POLYGLOT_INTEGRATION_V1.md) — 63-module normalized catalog, bounded epoch integration and explicit adapter maturity boundaries.
 - [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
 - [Feature matrix](docs/FEATURES.md)
 - [Complete Ivan-VHS application visual surface standard](docs/IVHS_COMPLETE_UI_SURFACE_STANDARD_V1.md) — screen inventory, shared UI grammar and acceptance criteria for every product.
