@@ -92,11 +92,13 @@ craft SyntaxRouter__route(self, source, filename, syntax_mode) {
         }
     }
     make extension_profile := self["_extensions"]["get"](extension)
-    if ((extension_profile != nothing) and (selected != nothing)) {
-        make selected_key := selected["casefold"]()["replace"]("_", "-")
-        make selected_profile := self["_profiles"]["get"](selected_key)
-        if ((selected_profile == nothing) or (selected_profile["mode_id"] != extension_profile)) {
-            # py-stmt: raise SyntaxSelectionError(f"syntax override '{selected}' conflicts with the mandatory {extension} profile '{extension_profile}'")
+    if ((extension in [".ka", ".most", ".most-uk"]) and (extension_profile != nothing)) {
+        if (selected != nothing) {
+            make selected_key := selected["casefold"]()["replace"]("_", "-")
+            make selected_profile := self["_profiles"]["get"](selected_key)
+            if ((selected_profile == nothing) or (selected_profile["mode_id"] != extension_profile)) {
+                # py-stmt: raise SyntaxSelectionError(f"syntax override '{selected}' conflicts with the extension-owned {extension} language profile '{extension_profile}'")
+            }
         }
         change selected := extension_profile
     }
