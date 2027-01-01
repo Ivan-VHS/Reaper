@@ -1,0 +1,10 @@
+{
+  "schema": "reaper.github-linguist-source-signature.v1",
+  "extension": ".rpr",
+  "language": "Reaper",
+  "required_all": [
+    "^[ \\t]*(?:export[ \\t]+)?craft[ \\t]+[A-Za-z_][A-Za-z0-9_]*[ \\t]*\\(",
+    "\\byield\\b"
+  ],
+  "explanation": "Conservative candidate signature: a Reaper craft declaration at line start plus a yield token anywhere in the source. This is a proposal for collision review, not an assertion that Linguist currently applies the rule."
+}

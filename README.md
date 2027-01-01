@@ -75,6 +75,7 @@ cmake --build build --parallel
 
 - [Language runtime and tooling](reaper/)
 - [Applications and developer workbenches](applications/)
+- [GitHub Linguist readiness and contribution kit](integrations/github-linguist/README.md)
 - [Integrations and adapters](integrations/)
 - [Tests and conformance checks](tests/)
 - [Native source and build configuration](CMakeLists.txt)
