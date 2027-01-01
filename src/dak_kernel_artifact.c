@@ -242,7 +242,6 @@ static ReaperElf64Status append_dak_note(
         file[4] != 2u || file[5] != 1u ||
         read16(file + 16u) != ELF_ET_EXEC ||
         read16(file + 18u) != ELF_EM_X86_64 ||
-        read32(file + 20u) != ELF_EV_CURRENT ||
         read16(file + 54u) != ELF_PROGRAM_HEADER_SIZE) {
         return fail(error, 0u, REAPER_ELF64_UNSUPPORTED,
                     "static linker did not return a supported x86-64 ELF64 ET_EXEC image");
@@ -251,91 +250,44 @@ static ReaperElf64Status append_dak_note(
     const uint64_t phoff = read64(file + 32u);
     const uint16_t phentsize = read16(file + 54u);
     const uint16_t phnum = read16(file + 56u);
-    uint64_t old_table_end = 0u;
-    uint64_t new_table_end = 0u;
-    if (phentsize != ELF_PROGRAM_HEADER_SIZE || phnum == 0u ||
-        phnum == UINT16_MAX ||
-        !add_u64(phoff, (uint64_t)phnum * phentsize, &old_table_end) ||
-        !add_u64(phoff, (uint64_t)(phnum + 1u) * phentsize, &new_table_end) ||
+    if (phentsize != ELF_PROGRAM_HEADER_SIZE ||
         !range_ok(phoff, (uint64_t)phnum * phentsize, image->size)) {
         return fail(error, 0u, REAPER_ELF64_RANGE_ERROR,
-                    "linked ELF program-header table cannot accept a DAK PT_NOTE entry");
+                    "linked ELF program-header table is invalid");
     }
 
-    uint8_t *header_segment = NULL;
-    uint64_t header_segment_offset = 0u;
-    uint64_t first_payload_offset = UINT64_MAX;
+    uint32_t note_count = 0u;
     for (uint16_t i = 0u; i < phnum; ++i) {
         uint8_t *program = file + (size_t)phoff +
             (size_t)i * ELF_PROGRAM_HEADER_SIZE;
-        if (read32(program) != ELF_PT_LOAD) {
-            continue;
-        }
+        if (read32(program) != ELF_PT_NOTE) continue;
+        ++note_count;
+
         const uint64_t offset = read64(program + 8u);
-        if (offset == 0u) {
-            if (header_segment != NULL) {
-                return fail(error, i, REAPER_ELF64_INVALID_ARGUMENT,
-                            "linked ELF contains multiple header load segments");
-            }
-            header_segment = program;
-            header_segment_offset = (uint64_t)(program - file);
-        } else if (offset < first_payload_offset) {
-            first_payload_offset = offset;
+        const uint64_t file_size = read64(program + 32u);
+        const uint64_t memory_size = read64(program + 40u);
+        if (read32(program + 4u) != ELF_PF_R ||
+            read64(program + 16u) != 0u ||
+            read64(program + 24u) != 0u ||
+            read64(program + 48u) != 4u ||
+            file_size != REAPER_DAK_KERNEL_IMAGE_NOTE_SIZE ||
+            memory_size != REAPER_DAK_KERNEL_IMAGE_NOTE_SIZE ||
+            (offset & 3u) != 0u ||
+            !range_ok(offset, file_size, image->size) ||
+            !note_is_valid(file + (size_t)offset, file_size, NULL, NULL)) {
+            return fail(error, i, REAPER_ELF64_UNSUPPORTED,
+                        "linked DAK PT_NOTE is malformed or has an incompatible ABI");
         }
     }
 
-    if (header_segment == NULL ||
-        first_payload_offset == UINT64_MAX ||
-        new_table_end > first_payload_offset ||
-        old_table_end > read64(header_segment + 32u) ||
-        old_table_end > read64(header_segment + 40u)) {
-        return fail(error, 0u, REAPER_ELF64_RANGE_ERROR,
-                    "DAK PT_NOTE header does not fit in the reserved ELF header page");
+    if (note_count == 0u) {
+        return fail(error, 0u, REAPER_ELF64_INVALID_ARGUMENT,
+                    "linked DAK image has no DABI64 PT_NOTE segment");
     }
 
-    uint64_t note_offset = image->size;
-    const uint64_t note_padding = (4u - (note_offset & 3u)) & 3u;
-    uint64_t new_size = 0u;
-    if (image->size > (uint64_t)SIZE_MAX ||
-        !add_u64(note_offset, note_padding, &note_offset) ||
-        !add_u64(note_offset, REAPER_DAK_KERNEL_IMAGE_NOTE_SIZE, &new_size) ||
-        new_size > (uint64_t)SIZE_MAX) {
-        return fail(error, 0u, REAPER_ELF64_RANGE_ERROR,
-                    "DAK ABI note would exceed the image addressable size");
-    }
-
-    uint8_t *grown = (uint8_t *)realloc(image->data, (size_t)new_size);
-    if (grown == NULL) {
-        return fail(error, 0u, REAPER_ELF64_OUT_OF_MEMORY,
-                    "cannot extend linked image with DAK ABI note");
-    }
-    image->data = grown;
-    file = grown;
-    header_segment = file + (size_t)header_segment_offset;
-
-    uint8_t note[REAPER_DAK_KERNEL_IMAGE_NOTE_SIZE];
-    make_note(note);
-    if (note_offset > image->size) {
-        memset(file + (size_t)image->size, 0,
-               (size_t)(note_offset - image->size));
-    }
-    memcpy(file + (size_t)note_offset, note, sizeof note);
-
-    uint8_t *note_program = file + (size_t)phoff +
-        (size_t)phnum * ELF_PROGRAM_HEADER_SIZE;
-    memset(note_program, 0, ELF_PROGRAM_HEADER_SIZE);
-    write32(note_program, ELF_PT_NOTE);
-    write32(note_program + 4u, ELF_PF_R);
-    write64(note_program + 8u, note_offset);
-    write64(note_program + 32u, sizeof note);
-    write64(note_program + 40u, sizeof note);
-    write64(note_program + 48u, 4u);
-
-    write64(header_segment + 32u, new_table_end);
-    write64(header_segment + 40u, new_table_end);
-    write16(file + 56u, (uint16_t)(phnum + 1u));
+    /* Every admitted object already carried the canonical note. The linker
+       preserves those notes as PT_NOTE; do not append a duplicate. */
     file[7] = REAPER_DABI64_ELF_OSABI;
-    image->size = new_size;
     return REAPER_ELF64_OK;
 }
 
@@ -402,9 +354,9 @@ ReaperElf64Status reaper_dak_kernel_image_verify(
                         "DAK PT_NOTE segment is malformed or has an incompatible ABI");
         }
     }
-    if (note_count != 1u) {
+    if (note_count == 0u) {
         return fail(error, 0u, REAPER_ELF64_INVALID_ARGUMENT,
-                    "DAK image must contain exactly one DABI64 PT_NOTE segment");
+                    "DAK image must contain at least one DABI64 PT_NOTE segment");
     }
 
     ReaperElf64LoadPlan plan = {0};
