@@ -1,0 +1,214 @@
+name: Ecosystem Contract Matrix
+
+on:
+  pull_request:
+    paths:
+      - "federation/ecosystem-contract-matrix.v1.json"
+      - "schemas/ecosystem-contract-matrix.v1.schema.json"
+      - "tools/validate_ecosystem_contract_matrix.py"
+      - "tests/test_ecosystem_contract_matrix.py"
+      - "docs/ECOSYSTEM_CONTRACT_MATRIX_V1.md"
+      - ".github/workflows/ecosystem-contract-matrix.yml"
+      - "include/reaper/dabi64.h"
+      - "docs/DABI64_ABI.md"
+      - "docs/DAK_DABI64_HOST.md"
+      - "scripts/dependency_audit.py"
+      - "pyproject.toml"
+      - "requirements*.txt"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "package.json"
+      - "package-lock.json"
+      - "pnpm-lock.yaml"
+      - "yarn.lock"
+      - "CMakeLists.txt"
+  push:
+    branches: [main, "hardening/**"]
+    paths:
+      - "federation/ecosystem-contract-matrix.v1.json"
+      - "schemas/ecosystem-contract-matrix.v1.schema.json"
+      - "tools/validate_ecosystem_contract_matrix.py"
+      - "tests/test_ecosystem_contract_matrix.py"
+      - "docs/ECOSYSTEM_CONTRACT_MATRIX_V1.md"
+      - ".github/workflows/ecosystem-contract-matrix.yml"
+      - "scripts/dependency_audit.py"
+      - "pyproject.toml"
+      - "requirements*.txt"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "package.json"
+      - "package-lock.json"
+      - "pnpm-lock.yaml"
+      - "yarn.lock"
+      - "CMakeLists.txt"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ecosystem-contract-matrix-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pinned-contracts:
+    name: Validate immutable peer contracts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the coordinating Reaper revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Validate matrix syntax and policy
+        run: |
+          set -euo pipefail
+          python -m json.tool federation/ecosystem-contract-matrix.v1.json >/dev/null
+          python -m json.tool schemas/ecosystem-contract-matrix.v1.schema.json >/dev/null
+          python tools/validate_ecosystem_contract_matrix.py --print-checkouts >/dev/null
+          python tests/test_ecosystem_contract_matrix.py
+
+      - name: Check out peer repositories at immutable revisions
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ivhs-peers"
+          python tools/validate_ecosystem_contract_matrix.py --print-checkouts > "$RUNNER_TEMP/peer-checkouts.tsv"
+          : > "$RUNNER_TEMP/peer-roots.tsv"
+          while IFS=$'\t' read -r project_id repository branch expected_sha; do
+            test -n "$project_id"
+            destination="$RUNNER_TEMP/ivhs-peers/$project_id"
+            git clone --quiet --filter=blob:none --depth=1 --single-branch --branch "$branch" \
+              "https://github.com/$repository.git" "$destination"
+            observed_sha="$(git -C "$destination" rev-parse HEAD)"
+            if [[ "$observed_sha" != "$expected_sha" ]]; then
+              echo "::error::$project_id revision drift: expected $expected_sha, observed $observed_sha"
+              exit 1
+            fi
+            printf '%s\t%s\n' "$project_id" "$destination" >> "$RUNNER_TEMP/peer-roots.tsv"
+          done < "$RUNNER_TEMP/peer-checkouts.tsv"
+
+      - name: Validate cross-repository paths, revisions and object formats
+        run: |
+          python tools/validate_ecosystem_contract_matrix.py \
+            --self-root . \
+            --peer-roots-file "$RUNNER_TEMP/peer-roots.tsv" \
+            --verify-revisions
+
+  reaper-repeatability:
+    name: Reaper reference and VM repeatability
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Compare repeated reference-runtime and VM outputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          fixture="domains/genreflow/conformance.rpr"
+          for engine in reference vm; do
+            if [[ "$engine" == "reference" ]]; then
+              python -m reaper "$fixture" > "$RUNNER_TEMP/$engine-1.txt"
+              python -m reaper "$fixture" > "$RUNNER_TEMP/$engine-2.txt"
+            else
+              python -m reaper --engine vm "$fixture" > "$RUNNER_TEMP/$engine-1.txt"
+              python -m reaper --engine vm "$fixture" > "$RUNNER_TEMP/$engine-2.txt"
+            fi
+            cmp "$RUNNER_TEMP/$engine-1.txt" "$RUNNER_TEMP/$engine-2.txt"
+            grep -qx "GENREFLOW_REAPER_CONTRACT:PASS" "$RUNNER_TEMP/$engine-1.txt"
+            sha256sum "$RUNNER_TEMP/$engine-1.txt"
+          done
+
+  dependency-integrity:
+    name: Dependency inventory and lock hygiene
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Inventory direct dependencies and lock hygiene
+        run: |
+          set -euo pipefail
+          python scripts/dependency_audit.py --root . --output "$RUNNER_TEMP/reaper-dependency-audit.json"
+          python - "$RUNNER_TEMP/reaper-dependency-audit.json" <<'PY'
+          import json
+          import sys
+
+          report = json.load(open(sys.argv[1], encoding="utf-8"))
+          assert report["schema"] == "repository-dependency-audit.v1"
+          assert isinstance(report["dependency_count"], int)
+          assert isinstance(report["unpinned_count"], int)
+          print(
+              "DEPENDENCY_AUDIT:PASS "
+              f"dependencies={report['dependency_count']} "
+              f"unpinned={report['unpinned_count']} "
+              f"lockfiles={len(report['lockfiles'])} "
+              f"pin_hygiene={report['pin_hygiene_score']}"
+          )
+          if not report["lockfile_present"]:
+              print("::warning::No recognized dependency lockfile is present; peer source pins remain separate from package lock coverage.")
+          if report["unpinned_count"]:
+              print("::warning::Unpinned direct dependencies were inventoried for explicit lockfile remediation.")
+          PY
+
+  pytyliki-abi-repeatability:
+    name: Pytyliki ABI and deterministic ELF64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Check out Pytyliki at the matrix pin
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --quiet --filter=blob:none --depth=1 --single-branch --branch main \
+            https://github.com/Ivan-VHS/Pytyliki.git "$RUNNER_TEMP/Pytyliki"
+          expected="$(python -c 'import json; d=json.load(open("federation/ecosystem-contract-matrix.v1.json")); print(next(x["source_revision"] for x in d["repositories"] if x["id"]=="pytyliki"))')"
+          observed="$(git -C "$RUNNER_TEMP/Pytyliki" rev-parse HEAD)"
+          test "$observed" = "$expected"
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+
+      - name: Build and run ABI layout tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          src="$RUNNER_TEMP/Pytyliki"
+          cmake -S "$src" -B "$RUNNER_TEMP/pytyliki-build" \
+            -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/pytyliki-build" --parallel 2 \
+            --target pytyliki-abi-layout-tests pytyliki-low-level-contract-tests
+          ctest --test-dir "$RUNNER_TEMP/pytyliki-build" --output-on-failure \
+            -R '^(abi-layout-v1-tests|low-level-hardware-contract-tests)$'
+          node "$src/tools/validate_abi_layout_manifest.mjs"
+          bash "$src/tools/check_elf64_conformance.sh"
