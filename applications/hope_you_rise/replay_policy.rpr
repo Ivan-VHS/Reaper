@@ -1,0 +1,91 @@
+# HopeYouRise — deterministic replay admission policy.
+# Reaper owns game command meaning and revision compatibility.
+# HYR owns the byte codec; host providers own explicit file I/O.
+
+import "./combat.rpr" as combat
+
+export make HYR_REPLAY_POLICY_SCHEMA := "hope-you-rise.replay-policy/v1"
+export make HYR_REPLAY_POLICY_MAX_PLAYERS := 8
+export make HYR_REPLAY_POLICY_MAX_RECORDS := 65536
+export make HYR_REPLAY_POLICY_MAX_TICK_HZ := 1000
+
+# Metadata tuple: [tick_hz, game_revision, runtime_revision, policy_revision,
+#                 seed, world_id, initial_tick, initial_state_hash].
+export craft hyr_replay_policy_metadata_valid(metadata,
+    expected_tick_hz, expected_game_revision, expected_runtime_revision,
+    expected_policy_revision) {
+    when kind(metadata) != "list" or size(metadata) != 8 {
+        yield false
+    }
+    when not combat["hope_you_rise_integer_between"](
+        metadata[0], 1, HYR_REPLAY_POLICY_MAX_TICK_HZ
+    ) or metadata[0] != expected_tick_hz {
+        yield false
+    }
+    when metadata[1] != expected_game_revision or
+         metadata[2] != expected_runtime_revision or
+         metadata[3] != expected_policy_revision {
+        yield false
+    }
+    when not combat["hope_you_rise_integer_between"](metadata[1], 1, combat["HOPE_YOU_RISE_MAX_SAFE_INTEGER"]) or
+         not combat["hope_you_rise_integer_between"](metadata[2], 1, combat["HOPE_YOU_RISE_MAX_SAFE_INTEGER"]) or
+         not combat["hope_you_rise_integer_between"](metadata[3], 1, combat["HOPE_YOU_RISE_MAX_SAFE_INTEGER"]) or
+         not combat["hope_you_rise_integer_between"](metadata[4], 0, combat["HOPE_YOU_RISE_MAX_SAFE_INTEGER"]) or
+         not combat["hope_you_rise_integer_between"](metadata[5], 1, combat["HOPE_YOU_RISE_MAX_SAFE_INTEGER"]) or
+         not combat["hope_you_rise_integer_between"](metadata[6], 0, combat["HOPE_YOU_RISE_MAX_SAFE_INTEGER"]) or
+         not combat["hope_you_rise_integer_between"](metadata[7], 0, combat["HOPE_YOU_RISE_MAX_SAFE_INTEGER"]) {
+        yield false
+    }
+    yield true
+}
+
+# Input tuple: [tick, sequence, player_id, buttons, axis_x, axis_y].
+# This policy validates ordering metadata only; button meanings remain game-owned.
+export craft hyr_replay_policy_frame_valid(frame, initial_tick,
+    previous_tick, previous_player, previous_sequence) {
+    when kind(frame) != "list" or size(frame) != 6 {
+        yield false
+    }
+    when not combat["hope_you_rise_integer_between"](frame[0], 1, combat["HOPE_YOU_RISE_MAX_SAFE_INTEGER]) or
+         not combat["hope_you_rise_integer_between"](frame[1], 1, combat["HOPE_YOU_RISE_MAX_SAFE_INTEGER]) or
+         not combat["hope_you_rise_integer_between"](frame[2], 0, HYR_REPLAY_POLICY_MAX_PLAYERS - 1) or
+         not combat["hope_you_rise_integer_between"](frame[3], 0, 4294967295) or
+         not combat["hope_you_rise_integer_between"](frame[4], -32768, 32767) or
+         not combat["hope_you_rise_integer_between"](frame[5], -32768, 32767) {
+        yield false
+    }
+    when frame[0] <= initial_tick {
+        yield false
+    }
+    when frame[1] <= previous_sequence {
+        yield false
+    }
+    when frame[0] < previous_tick or
+         (frame[0] == previous_tick and frame[2] <= previous_player) {
+        yield false
+    }
+    yield true
+}
+
+export craft hyr_replay_policy_checkpoint_valid(checkpoint,
+    initial_tick, previous_tick) {
+    when kind(checkpoint) != "list" or size(checkpoint) != 2 {
+        yield false
+    }
+    when not combat["hope_you_rise_integer_between"](checkpoint[0], 1, combat["HOPE_YOU_RISE_MAX_SAFE_INTEGER"]) or
+         not combat["hope_you_rise_integer_between"](checkpoint[1], 0, combat["HOPE_YOU_RISE_MAX_SAFE_INTEGER"]) {
+        yield false
+    }
+    yield checkpoint[0] > initial_tick and checkpoint[0] > previous_tick
+}
+
+# CRC32 validates accidental corruption only. It can never admit an identity,
+# signature, peer, or authenticated source. Host trust checks are separate.
+export craft hyr_replay_policy_crc_is_authentication(_crc_valid) {
+    yield false
+}
+
+export craft hyr_replay_policy_record_count_valid(frame_count, checkpoint_count) {
+    yield combat["hope_you_rise_integer_between"](frame_count, 0, HYR_REPLAY_POLICY_MAX_RECORDS) and
+        combat["hope_you_rise_integer_between"](checkpoint_count, 0, HYR_REPLAY_POLICY_MAX_RECORDS)
+}

@@ -6,10 +6,14 @@ make modules := [
     [arch["HYR_ARCH_MODULE_SCHEMA"], "hyr.world", "hyr", "simulation_world", "native_runtime"],
     [arch["HYR_ARCH_MODULE_SCHEMA"], "reaper.assets", "reaper", "asset_policy", "deterministic_tooling"],
     [arch["HYR_ARCH_MODULE_SCHEMA"], "reaper.combat", "reaper", "combat_policy", "deterministic_policy"],
+    [arch["HYR_ARCH_MODULE_SCHEMA"], "reaper.replay", "reaper", "replay_admission", "deterministic_policy"],
     [arch["HYR_ARCH_MODULE_SCHEMA"], "reaper.presentation", "reaper", "presentation_policy", "deterministic_policy"],
     [arch["HYR_ARCH_MODULE_SCHEMA"], "ventusample.audio", "ventusample", "audio_runtime", "audio_effect"]
 ]
 assert(arch["hyr_arch_module_table_valid"](modules, 16), "all modules retain their canonical owner and effect boundary")
+
+make forged_replay_owner := [arch["HYR_ARCH_MODULE_SCHEMA"], "reaper.replay", "hyr", "replay_admission", "native_runtime"]
+assert(not arch["hyr_arch_module_valid"](forged_replay_owner), "replay admission remains Reaper-owned")
 
 make forged_owner := [arch["HYR_ARCH_MODULE_SCHEMA"], "reaper.combat", "hyr", "combat_policy", "native_runtime"]
 assert(not arch["hyr_arch_module_valid"](forged_owner), "combat policy cannot be reassigned to the engine runtime")
@@ -24,7 +28,9 @@ make flows := [
     [arch["HYR_ARCH_FLOW_SCHEMA"], "hyr.world", "reaper.presentation", "world_snapshot", "read_only"],
     [arch["HYR_ARCH_FLOW_SCHEMA"], "reaper.presentation", "hyr.renderer", "render_packet", "presentation_only"],
     [arch["HYR_ARCH_FLOW_SCHEMA"], "hyr.renderer", "dak.host", "framebuffer", "output_only"],
-    [arch["HYR_ARCH_FLOW_SCHEMA"], "reaper.combat", "ventusample.audio", "confirmed_audio_event", "event_only"]
+    [arch["HYR_ARCH_FLOW_SCHEMA"], "reaper.combat", "ventusample.audio", "confirmed_audio_event", "event_only"],
+    [arch["HYR_ARCH_FLOW_SCHEMA"], "hyr.world", "reaper.replay", "state_checkpoint", "read_only"],
+    [arch["HYR_ARCH_FLOW_SCHEMA"], "reaper.replay", "reaper.combat", "validated_input", "input_only"]
 ]
 assert(arch["hyr_arch_flow_table_valid"](flows, 32), "documented host/world/policy/render/audio flows are valid")
 make forbidden_feedback := [arch["HYR_ARCH_FLOW_SCHEMA"], "ventusample.audio", "reaper.combat", "audio_callback", "state_mutation"]

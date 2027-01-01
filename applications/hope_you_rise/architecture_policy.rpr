@@ -45,6 +45,9 @@ export craft hyr_arch_module_valid(module) {
     when module[1] == "reaper.presentation" {
         yield module[2] == "reaper" and module[3] == "presentation_policy" and module[4] == "deterministic_policy"
     }
+    when module[1] == "reaper.replay" {
+        yield module[2] == "reaper" and module[3] == "replay_admission" and module[4] == "deterministic_policy"
+    }
     when module[1] == "ventusample.audio" {
         yield module[2] == "ventusample" and module[3] == "audio_runtime" and module[4] == "audio_effect"
     }
@@ -101,6 +104,14 @@ export craft hyr_arch_flow_valid(flow) {
     }
     when flow[1] == "reaper.combat" and flow[2] == "ventusample.audio" and
          flow[3] == "confirmed_audio_event" and flow[4] == "event_only" {
+        yield true
+    }
+    when flow[1] == "hyr.world" and flow[2] == "reaper.replay" and
+         flow[3] == "state_checkpoint" and flow[4] == "read_only" {
+        yield true
+    }
+    when flow[1] == "reaper.replay" and flow[2] == "reaper.combat" and
+         flow[3] == "validated_input" and flow[4] == "input_only" {
         yield true
     }
     yield false
