@@ -1,0 +1,79 @@
+# Deterministic context selection for agent and assistant requests.
+# Candidate row:
+# [stable_id, source_ref, body, token_cost, priority, relevance, trust, freshness]
+# token_cost must be measured by the active tokenizer; this module never guesses it.
+
+export craft candidate_valid(candidate) {
+    when kind(candidate) != "list" or size(candidate) != 8 { yield false }
+    when kind(candidate[0]) != "text" or size(candidate[0]) == 0 or size(candidate[0]) > 96 { yield false }
+    when kind(candidate[1]) != "text" or size(candidate[1]) == 0 or size(candidate[1]) > 512 { yield false }
+    when kind(candidate[2]) != "text" or size(candidate[2]) == 0 or size(candidate[2]) > 65536 { yield false }
+    when kind(candidate[3]) != "number" or candidate[3] % 1 != 0 or candidate[3] < 1 or candidate[3] > 65536 { yield false }
+    when kind(candidate[4]) != "number" or candidate[4] % 1 != 0 or candidate[4] < 0 or candidate[4] > 1000 { yield false }
+    when kind(candidate[5]) != "number" or candidate[5] % 1 != 0 or candidate[5] < 0 or candidate[5] > 1000 { yield false }
+    when kind(candidate[6]) != "number" or candidate[6] % 1 != 0 or candidate[6] < 0 or candidate[6] > 1000 { yield false }
+    when kind(candidate[7]) != "number" or candidate[7] % 1 != 0 or candidate[7] < 0 or candidate[7] > 1000 { yield false }
+    yield true
+}
+
+export craft candidate_score(candidate) {
+    # Explicit lexicographic weighting: priority > relevance > trust > freshness.
+    yield candidate[4] * 1000000000 + candidate[5] * 1000000 + candidate[6] * 1000 + candidate[7]
+}
+
+export craft plan_context(candidates, budget_tokens, max_items) {
+    when kind(candidates) != "list" or size(candidates) > 256 { yield ["invalid", [], [], budget_tokens] }
+    when kind(budget_tokens) != "number" or budget_tokens % 1 != 0 or budget_tokens < 1 or budget_tokens > 131072 {
+        yield ["invalid", [], [], budget_tokens]
+    }
+    when kind(max_items) != "number" or max_items % 1 != 0 or max_items < 1 or max_items > 128 {
+        yield ["invalid", [], [], budget_tokens]
+    }
+
+    vary seen_ids := []
+    each candidate in candidates {
+        when not candidate_valid(candidate) { yield ["invalid", [], [], budget_tokens] }
+        when contains(seen_ids, candidate[0]) { yield ["invalid", [], [], budget_tokens] }
+        change seen_ids := push(seen_ids, candidate[0])
+    }
+
+    vary selected := []
+    vary selected_ids := []
+    vary remaining := budget_tokens
+    vary pick_round := 0
+
+    loop while pick_round < max_items and size(selected) < size(candidates) {
+        vary best_index := -1
+        vary best_score := -1
+        vary candidate_index := 0
+
+        each candidate in candidates {
+            when not contains(selected_ids, candidate[0]) and candidate[3] <= remaining {
+                make score := candidate_score(candidate)
+                when score > best_score {
+                    change best_score := score
+                    change best_index := candidate_index
+                }
+            }
+            change candidate_index := candidate_index + 1
+        }
+
+        when best_index < 0 {
+            change pick_round := max_items
+        } otherwise {
+            make chosen := candidates[best_index]
+            change selected := push(selected, chosen)
+            change selected_ids := push(selected_ids, chosen[0])
+            change remaining := remaining - chosen[3]
+            change pick_round := pick_round + 1
+        }
+    }
+
+    vary dropped := []
+    each candidate in candidates {
+        when not contains(selected_ids, candidate[0]) {
+            change dropped := push(dropped, candidate)
+        }
+    }
+    yield ["ok", selected, dropped, remaining]
+}
