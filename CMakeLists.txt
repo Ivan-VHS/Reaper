@@ -506,13 +506,21 @@ if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
 
-# Optional C# Reaper Vision NativeAOT adapter. Disabled by default: the trusted
-# host must explicitly enable the loader and supply the managed native artifact.
-option(REAPER_ENABLE_VISION_ADAPTER
-    "Build and link the opt-in Reaper Vision NativeAOT adapter host" OFF)
-if(REAPER_ENABLE_VISION_ADAPTER)
-    add_subdirectory(integrations/reaper-vision/native)
-    target_link_libraries(reaper_core PUBLIC reaper_vision_adapter_host)
+# Bounded native reader and semantic verifier for the Akira Story IR domain.
+add_library(reaper_akira_world STATIC src/akira_world.c)
+target_include_directories(reaper_akira_world PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_akira_world PUBLIC reaper_core)
+if(MSVC)
+    target_compile_options(reaper_akira_world PRIVATE /W4)
+else()
+    target_compile_options(reaper_akira_world PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+add_executable(reaper-akira-check tools/akira_world_check.c)
+target_link_libraries(reaper-akira-check PRIVATE reaper_akira_world)
+if(MSVC)
+    target_compile_options(reaper-akira-check PRIVATE /W4)
+else()
+    target_compile_options(reaper-akira-check PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
 # The static core is also linked into the optional shared ABI bridge.
@@ -1576,106 +1584,9 @@ if(REAPER_BUILD_TESTS)
     add_test(NAME native-web-action-dispatch COMMAND reaper-web-actions-tests)
 endif()
 
-if(REAPER_BUILD_TESTS)
-    add_executable(reaper-gui-builder-tests tests/test_gui_builder.c)
-    target_link_libraries(reaper-gui-builder-tests PRIVATE reaper_gui_builder)
-    reaper_enable_native_test_assertions(reaper-gui-builder-tests)
-    add_test(NAME native-gui-builder-core COMMAND reaper-gui-builder-tests)
-endif()
-
-if(REAPER_BUILD_TESTS)
-    add_executable(reaper-gui-builder-native-tests tests/test_gui_builder_native.c)
-    target_link_libraries(reaper-gui-builder-native-tests PRIVATE reaper_gui_builder_native)
-    reaper_enable_native_test_assertions(reaper-gui-builder-native-tests)
-    add_test(NAME native-gui-builder-host COMMAND reaper-gui-builder-native-tests)
-endif()
-
-if(REAPER_BUILD_TESTS)
-    add_executable(reaper-video-engine-tests tests/test_video_engine.c)
-    target_link_libraries(reaper-video-engine-tests PRIVATE reaper_video_engine)
-    reaper_enable_native_test_assertions(reaper-video-engine-tests)
-    add_test(NAME native-video-engine COMMAND reaper-video-engine-tests)
-
-    add_executable(reaper-gui-video-bridge-tests tests/test_gui_video_bridge.c)
-    target_link_libraries(reaper-gui-video-bridge-tests PRIVATE reaper_gui_video_bridge)
-    reaper_enable_native_test_assertions(reaper-gui-video-bridge-tests)
-    add_test(NAME native-gui-video-bridge COMMAND reaper-gui-video-bridge-tests)
-endif()
-
-
-# Hyter owns deterministic framework-plan composition and bounded C17 pruning.
-add_subdirectory(hyter)
-
-# HopeYouRise is an independently buildable engine; Reaper owns language-level
-# combat policy and the deterministic application adapters.
-add_subdirectory(hyr)
-
-add_library(reaper_hope_you_rise_combat STATIC src/hope_you_rise_combat.c)
-target_include_directories(reaper_hope_you_rise_combat PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_hope_you_rise_combat PUBLIC hyr)
-if(MSVC)
-    target_compile_options(reaper_hope_you_rise_combat PRIVATE /W4 /UNDEBUG)
-else()
-    target_compile_options(reaper_hope_you_rise_combat PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-add_library(reaper_hope_you_rise_presentation STATIC src/hope_you_rise_presentation.c)
-target_include_directories(reaper_hope_you_rise_presentation PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_hope_you_rise_presentation PUBLIC reaper_hope_you_rise_combat hyr)
-if(MSVC)
-    target_compile_options(reaper_hope_you_rise_presentation PRIVATE /W4 /UNDEBUG)
-else()
-    target_compile_options(reaper_hope_you_rise_presentation PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-add_library(reaper_hope_you_rise_architecture STATIC src/hope_you_rise_architecture.c)
-target_include_directories(reaper_hope_you_rise_architecture PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-if(MSVC)
-    target_compile_options(reaper_hope_you_rise_architecture PRIVATE /W4 /UNDEBUG)
-else()
-    target_compile_options(reaper_hope_you_rise_architecture PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-if(REAPER_BUILD_TESTS)
-    add_executable(reaper-hyr-combat-tests tests/test_hope_you_rise_combat.c)
-    target_link_libraries(reaper-hyr-combat-tests PRIVATE reaper_hope_you_rise_combat)
-    reaper_enable_native_test_assertions(reaper-hyr-combat-tests)
-    add_test(NAME hope-you-rise-combat-policy COMMAND reaper-hyr-combat-tests)
-
-    add_executable(reaper-hyr-presentation-tests tests/test_hope_you_rise_presentation.c)
-    target_link_libraries(reaper-hyr-presentation-tests PRIVATE reaper_hope_you_rise_presentation)
-    reaper_enable_native_test_assertions(reaper-hyr-presentation-tests)
-    add_test(NAME hope-you-rise-sprite-presentation COMMAND reaper-hyr-presentation-tests)
-
-    add_executable(reaper-hyr-architecture-tests tests/test_hope_you_rise_architecture.c)
-    target_link_libraries(reaper-hyr-architecture-tests PRIVATE reaper_hope_you_rise_architecture)
-    reaper_enable_native_test_assertions(reaper-hyr-architecture-tests)
-    add_test(NAME hope-you-rise-architecture-policy COMMAND reaper-hyr-architecture-tests)
-endif()
-
-add_library(reaper_fundamental_atoms STATIC src/fundamental_atoms.c)
-target_include_directories(reaper_fundamental_atoms PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-if(MSVC)
-    target_compile_options(reaper_fundamental_atoms PRIVATE /W4)
-else()
-    target_compile_options(reaper_fundamental_atoms PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-if(REAPER_BUILD_TESTS)
-    add_executable(reaper-fundamental-atoms-tests tests/test_fundamental_atoms.c)
-    target_link_libraries(reaper-fundamental-atoms-tests PRIVATE reaper_fundamental_atoms)
-    reaper_enable_native_test_assertions(reaper-fundamental-atoms-tests)
-    add_test(NAME reaper-fundamental-atoms-v1 COMMAND reaper-fundamental-atoms-tests)
-endif()
-
-install(TARGETS reaper_fundamental_atoms ARCHIVE DESTINATION lib)
-install(FILES include/reaper/fundamental_atoms.h DESTINATION include/reaper)
-
-install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
-install(TARGETS reaper_most_text reaper_volt15 reaper_intrinsics reaper_fixed_q16 ARCHIVE DESTINATION lib)
-install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
-install(TARGETS reaper_compiler_runtime ARCHIVE DESTINATION lib)
-install(FILES include/reaper/compiler_runtime.h DESTINATION include/reaper)
+install(TARGETS reaper-c reaper-godra reaper-harw reaper-akira-check vhs-language-gate RUNTIME DESTINATION bin)
+install(TARGETS reaper_most_text reaper_volt15 reaper_intrinsics ARCHIVE DESTINATION lib)
+install(TARGETS reaper_typed_ir_backend reaper_akira_world ARCHIVE DESTINATION lib)
 install(TARGETS reaper_strict_types_v1 ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi_shared
@@ -1692,4 +1603,5 @@ install(FILES include/reaper/hope_you_rise_architecture.h DESTINATION include/re
 install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_toolforge ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
-install(FILES include/reaper/most_text.h include/reaper/rvoid_fixed.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h DESTINATION include/reaper)
+install(TARGETS reaper_ui_extent ARCHIVE DESTINATION lib)
+install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/akira_world.h DESTINATION include/reaper)
