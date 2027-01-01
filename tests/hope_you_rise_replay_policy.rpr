@@ -1,0 +1,43 @@
+# HopeYouRise replay policy conformance.
+import "../applications/hope_you_rise/replay_policy.rpr" as replay
+
+make metadata := [60, 101, 202, 303, 0, 404, 10, 505]
+assert(replay["hyr_replay_policy_metadata_valid"](metadata, 60, 101, 202, 303),
+       "matching replay revisions must pass")
+assert(not replay["hyr_replay_policy_metadata_valid"](metadata, 60, 999, 202, 303),
+       "mismatched game revision must fail closed")
+assert(not replay["hyr_replay_policy_metadata_valid"](metadata, 120, 101, 202, 303),
+       "tick-rate mismatch must fail closed")
+assert(not replay["hyr_replay_policy_metadata_valid"]([60, 101, 202, 0, 0, 404, 10, 505], 60, 101, 202, 303),
+       "missing policy revision must fail")
+
+make first_frame := [11, 1, 0, 16, -32768, 32767]
+assert(replay["hyr_replay_policy_frame_valid"](first_frame, 10, 10, 0, 0),
+       "first ordered frame and axis extrema must pass")
+make duplicate_tick_player := [11, 2, 0, 32, 0, 0]
+assert(not replay["hyr_replay_policy_frame_valid"](duplicate_tick_player, 10, 11, 0, 1),
+       "duplicate player/tick must fail")
+make decreasing_tick := [10, 2, 1, 0, 0, 0]
+assert(not replay["hyr_replay_policy_frame_valid"](decreasing_tick, 9, 11, 0, 1),
+       "decreasing frame tick must fail")
+make invalid_player := [12, 3, 8, 0, 0, 0]
+assert(not replay["hyr_replay_policy_frame_valid"](invalid_player, 9, 11, 0, 1),
+       "player slot outside the eight-player profile must fail")
+make repeated_sequence := [12, 1, 1, 0, 0, 0]
+assert(not replay["hyr_replay_policy_frame_valid"](repeated_sequence, 9, 11, 0, 1),
+       "per-player sequence must increase")
+
+assert(replay["hyr_replay_policy_checkpoint_valid"]([12, 900], 10, 10),
+       "strictly later checkpoint must pass")
+assert(not replay["hyr_replay_policy_checkpoint_valid"]([10, 900], 10, 0),
+       "checkpoint at initial tick must fail")
+assert(not replay["hyr_replay_policy_checkpoint_valid"]([12, 900], 10, 12),
+       "repeated checkpoint tick must fail")
+assert(not replay["hyr_replay_policy_crc_is_authentication"](true),
+       "CRC32 is not authentication")
+assert(replay["hyr_replay_policy_record_count_valid"](0, 0),
+       "empty input/checkpoint payload is structurally valid")
+assert(not replay["hyr_replay_policy_record_count_valid"](65537, 0),
+       "frame count above cap must fail")
+
+emit "HOPE_YOU_RISE_REPLAY_POLICY_V1:PASS"
