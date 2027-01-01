@@ -1,0 +1,355 @@
+# Reaper Production Intelligence v1.
+# Shared semantic contracts for local music generation, signal quality,
+# offline AI assistance, plug-in admission and repeatable export.
+#
+# Reaper owns decisions and plans. VentuSample owns DSP/render execution.
+# This module performs no audio processing, model inference, plug-in loading,
+# filesystem writes, device access or network access.
+
+export craft valid_integer(value, minimum, maximum) {
+    yield kind(value) == "number" and
+        value % 1 == 0 and
+        value >= minimum and
+        value <= maximum
+}
+
+export craft valid_fraction(value, minimum, maximum) {
+    yield kind(value) == "number" and
+        value == value and
+        value >= minimum and
+        value <= maximum
+}
+
+export craft generation_request_valid(request) {
+    when kind(request) != "list" or size(request) != 12 {
+        yield false
+    }
+    when request[0] != "ventu.generation-request.v1" {
+        yield false
+    }
+    when kind(request[1]) != "text" or size(request[1]) == 0 or size(request[1]) > 64 {
+        yield false
+    }
+    when not valid_integer(request[2], 20, 400) {
+        yield false
+    }
+    when not valid_fraction(request[3], 0, 1) {
+        yield false
+    }
+    when not valid_integer(request[4], 1, 256) {
+        yield false
+    }
+    when not valid_integer(request[5], 1, 64) {
+        yield false
+    }
+    when not valid_integer(request[6], 0, 4294967295) {
+        yield false
+    }
+    when not valid_fraction(request[7], 0, 1) or
+         not valid_fraction(request[8], 0, 1) or
+         not valid_fraction(request[9], 0, 1) or
+         not valid_fraction(request[10], 0, 1) or
+         not valid_fraction(request[11], 0, 1) {
+        yield false
+    }
+    yield true
+}
+
+export craft variation_seed(seed, variation_index) {
+    when not valid_integer(seed, 0, 4294967295) or
+         not valid_integer(variation_index, 0, 63) {
+        yield ["ERR", "RPR-GEN-0001"]
+    }
+    # A deterministic, bounded seed stream. The native renderer still owns
+    # the PRNG algorithm and draw order identified in its render manifest.
+    yield ["OK", (seed + variation_index * 2654435761) % 4294967296]
+}
+
+export craft render_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 8 {
+        yield false
+    }
+    when profile[0] != "ventu.render-profile.v1" {
+        yield false
+    }
+    when not contains([48000, 96000], profile[1]) {
+        yield false
+    }
+    when not contains([1, 2], profile[2]) {
+        yield false
+    }
+    when not contains(["s24le", "f32le"], profile[3]) {
+        yield false
+    }
+    when not valid_integer(profile[4], 64, 8192) or profile[4] % 16 != 0 {
+        yield false
+    }
+    when not contains([2, 4, 8], profile[5]) {
+        yield false
+    }
+    when not valid_integer(profile[6], 0, 4294967295) {
+        yield false
+    }
+    when profile[7] != "offline_worker" {
+        yield false
+    }
+    yield true
+}
+
+export craft enhancement_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 9 {
+        yield false
+    }
+    when profile[0] != "ventu.enhancement-profile.v1" or kind(profile[1]) != "boolean" {
+        yield false
+    }
+    when not contains([2, 4], profile[2]) {
+        yield false
+    }
+    when not valid_integer(profile[3], 0, 100) or
+         not valid_integer(profile[4], 0, 100) or
+         not valid_integer(profile[5], 0, 100) or
+         not valid_integer(profile[6], 0, 100) {
+        yield false
+    }
+    when not valid_integer(profile[7], 80, 200) {
+        yield false
+    }
+    when not valid_integer(profile[8], 0, 4294967295) {
+        yield false
+    }
+    yield true
+}
+
+export craft mastering_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 7 {
+        yield false
+    }
+    when profile[0] != "ventu.mastering-profile.v1" {
+        yield false
+    }
+    when not valid_integer(profile[1], -12000, -100) {
+        yield false
+    }
+    when not valid_fraction(profile[2], 0, 20) or
+         not valid_fraction(profile[3], 1, 1000) {
+        yield false
+    }
+    when not contains([2, 4, 8], profile[4]) {
+        yield false
+    }
+    when profile[5] != false {
+        yield false
+    }
+    when profile[6] != "linked_true_peak_limiter" {
+        yield false
+    }
+    yield true
+}
+
+export craft quality_report_valid(report) {
+    when kind(report) != "list" or size(report) != 10 {
+        yield false
+    }
+    when report[0] != "ventu.signal-quality-report.v1" {
+        yield false
+    }
+    when not contains([48000, 96000], report[1]) or
+         not contains([1, 2], report[2]) {
+        yield false
+    }
+    when not valid_integer(report[3], -120000, 12000) or
+         not valid_integer(report[4], -120000, 12000) or
+         not valid_integer(report[5], -120000, 0) {
+        yield false
+    }
+    when not valid_integer(report[6], 0, 1000) or
+         not valid_integer(report[7], -1000, 1000) {
+        yield false
+    }
+    when not valid_integer(report[8], 0, 100) or
+         not valid_integer(report[9], 0, 1000) {
+        yield false
+    }
+    yield true
+}
+
+export craft quality_disposition(report) {
+    when not quality_report_valid(report) {
+        yield "REJECT_INVALID_REPORT"
+    }
+    when report[9] > 0 {
+        yield "REJECT_SIGNAL_ERRORS"
+    }
+    when report[3] > 0 {
+        yield "REJECT_SAMPLE_CLIPPING"
+    }
+    when report[4] > -1000 {
+        yield "REQUIRES_TRUE_PEAK_MASTERING"
+    }
+    when report[8] < 75 {
+        yield "NEEDS_QUALITY_REWORK"
+    }
+    yield "ACCEPT_TECHNICAL_QUALITY"
+}
+
+export craft mastering_plan(profile) {
+    when not mastering_profile_valid(profile) {
+        yield ["REJECT", "invalid mastering profile"]
+    }
+    yield ["OFFLINE_ONLY", [
+        "dc_block_if_needed",
+        "high_pass_and_low_end_control",
+        "input_gain_trim",
+        "linked_channel_lookahead_limiter",
+        "inter_sample_peak_recheck",
+        "quality_analysis"
+    ], profile[1], profile[2], profile[3], profile[4]]
+}
+
+export craft enhancement_plan(profile) {
+    when not enhancement_profile_valid(profile) {
+        yield ["REJECT", "invalid enhancement profile"]
+    }
+    when profile[1] == false {
+        yield ["BYPASS", "legacy_render_identity_preserved"]
+    }
+    yield ["OFFLINE_ONLY", [
+        "oversampled_asymmetric_saturation",
+        "dc_block",
+        "transient_shaping",
+        "upper_mid_harshness_control",
+        "low_frequency_side_filter",
+        "mid_side_width",
+        "seeded_character_noise",
+        "linked_lookahead_safety"
+    ], profile[2], profile[7], profile[8]]
+}
+
+export craft neural_assistance_disposition(request) {
+    when kind(request) != "list" or size(request) != 11 {
+        yield "REJECT_SCHEMA"
+    }
+    when request[0] != "ventu.ai-assistance-request.v1" {
+        yield "REJECT_SCHEMA"
+    }
+    when request[1] == "heuristic" {
+        when request[2] != "local_signal_analysis" or
+             request[6] != false or request[7] != false or
+             request[8] != "offline_worker" {
+            yield "REJECT_HEURISTIC_POLICY"
+        }
+        yield "ADMIT_LOCAL_ANALYSIS_ASSISTANCE"
+    }
+    when request[1] != "local_model" or request[2] != "local_neural_runtime" {
+        yield "REJECT_BACKEND"
+    }
+    when request[3] != true or kind(request[4]) != "text" or size(request[4]) != 64 {
+        yield "REQUIRE_VERIFIED_MODEL_AND_SHA256"
+    }
+    when request[5] != "user_approved" or
+         request[6] != false or request[7] != false or
+         request[8] != "offline_worker" {
+        yield "REJECT_EXECUTION_BOUNDARY"
+    }
+    when not valid_integer(request[9], 1, 16777216) or
+         not valid_integer(request[10], 1, 65536) {
+        yield "REJECT_RESOURCE_BUDGET"
+    }
+    # Admission metadata only. The contract does not claim an installed or
+    # executable neural runtime; the adapter must report availability first.
+    yield "ADMIT_POLICY_ONLY_RUNTIME_NOT_ASSERTED"
+}
+
+export craft vst3_effect_disposition(plugin) {
+    when kind(plugin) != "list" or size(plugin) != 10 {
+        yield "REJECT_DESCRIPTOR"
+    }
+    when plugin[0] != "ventu.vst3-effect-descriptor.v1" or
+         kind(plugin[1]) != "text" or size(plugin[1]) == 0 or
+         plugin[2] != "vst3" or plugin[3] != "audio_effect" {
+        yield "REJECT_DESCRIPTOR"
+    }
+    when plugin[4] != "f32" or plugin[5] != "mono_stereo_main_bus" {
+        yield "UNSUPPORTED_HOST_LAYOUT"
+    }
+    when plugin[6] != true or plugin[7] != true or plugin[8] != true {
+        yield "QUARANTINE_UNTRUSTED_OR_UNAPPROVED"
+    }
+    when plugin[9] != false {
+        yield "REJECT_NETWORK_CAPABILITY"
+    }
+    yield "ALLOW_TRUSTED_IN_PROCESS_EFFECT_ONLY"
+}
+
+export craft self_improvement_disposition(baseline, candidate, user_approved) {
+    when not quality_report_valid(baseline) or
+         not quality_report_valid(candidate) or
+         kind(user_approved) != "boolean" {
+        yield "REJECT_INVALID_EVIDENCE"
+    }
+    when quality_disposition(candidate) != "ACCEPT_TECHNICAL_QUALITY" {
+        yield "REJECT_CANDIDATE_QUALITY"
+    }
+    when candidate[8] <= baseline[8] {
+        yield "KEEP_CURRENT_PROFILE"
+    }
+    when user_approved != true {
+        yield "PREVIEW_IMPROVEMENT_ONLY"
+    }
+    # This approves a proposed profile revision, not an automatic mutation.
+    yield "APPROVE_VERSIONED_PROFILE_CANDIDATE"
+}
+
+export craft export_disposition(request) {
+    when kind(request) != "list" or size(request) != 7 {
+        yield "REJECT_SCHEMA"
+    }
+    when request[0] != "ventu.export-request.v1" {
+        yield "REJECT_SCHEMA"
+    }
+    when not contains([
+        "wav_pcm16", "wav_pcm24", "wav_float32",
+        "midi_type1", "stem_bundle", "pack_v2"
+    ], request[1]) {
+        yield "REJECT_FORMAT"
+    }
+    when request[2] != "local_destination" or
+         request[3] != true or request[4] != true or
+         request[5] != true {
+        yield "REJECT_DESTINATION_APPROVAL_OR_PROVENANCE"
+    }
+    when request[6] != "ACCEPT_TECHNICAL_QUALITY" {
+        yield "REJECT_UNVERIFIED_AUDIO"
+    }
+    yield "ADMIT_LOCAL_ATOMIC_EXPORT"
+}
+
+export craft production_pipeline_plan(generation, render, enhancement, mastering) {
+    when not generation_request_valid(generation) {
+        yield ["REJECT", "generation_request"]
+    }
+    when not render_profile_valid(render) {
+        yield ["REJECT", "render_profile"]
+    }
+    when not enhancement_profile_valid(enhancement) {
+        yield ["REJECT", "enhancement_profile"]
+    }
+    when not mastering_profile_valid(mastering) {
+        yield ["REJECT", "mastering_profile"]
+    }
+    yield ["ADMIT_OFFLINE_RENDER", [
+        "validate_genre_and_arrangement",
+        "freeze_seed_and_generator_version",
+        "generate_seeded_variations",
+        "role_aware_humanization",
+        "sample_chop_and_resample",
+        "track_bus_and_insert_graph",
+        "optional_living_audio_enhancement",
+        "linked_true_peak_mastering",
+        "peak_rms_lufs_phase_spectrum_analysis",
+        "sample_quality_gate",
+        "atomic_local_export",
+        "manifest_provenance_and_checksum"
+    ]]
+}
