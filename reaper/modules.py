@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from pathlib import PurePosixPath
+from importlib.resources import files as package_files
 from typing import Any
 
 from .errors import ReaperRuntimeError
@@ -17,6 +17,12 @@ class ModuleError(ReaperRuntimeError):
 
 class ModuleCycleError(ModuleError):
     """An import would create a dependency cycle."""
+
+
+_STANDARD_MODULES = {
+    "std.database": "database.rpr",
+    "std.database.ffi": "database.ffi.rpr",
+}
 
 
 class ModuleLoader:
@@ -48,25 +54,17 @@ class ModuleLoader:
     def resolve(self, specifier: str, importer: str) -> Path:
         if not isinstance(specifier, str) or not specifier.strip():
             raise ModuleError("import path must be non-empty text")
-        logical_path = PurePosixPath(specifier.replace("\\", "/"))
-        if logical_path.parts and logical_path.parts[0] == "stdlib":
-            # The stdlib namespace is reserved. Resolve it only from the
-            # installed Reaper package so a project-local file cannot shadow
-            # a trusted standard module.
-            if logical_path.is_absolute() or ".." in logical_path.parts or len(logical_path.parts) < 2:
-                raise ModuleError(f"invalid packaged standard-library path: {specifier!r}")
-            package_root = (Path(__file__).resolve().parent / "stdlib").resolve()
-            candidate = package_root.joinpath(*logical_path.parts[1:])
+        standard_file = _STANDARD_MODULES.get(specifier)
+        if standard_file is not None:
             try:
-                packaged_target = candidate.resolve(strict=True)
-            except OSError as error:
-                raise ModuleError(f"standard-library module not found: {specifier}") from error
-            if not packaged_target.is_relative_to(package_root) or not packaged_target.is_file():
-                raise ModuleError(f"standard-library path escapes the package: {specifier}")
-            target = packaged_target
-        else:
-            base = Path(importer).resolve().parent if not importer.startswith("<") else Path.cwd()
-            target = (base / specifier).resolve()
+                target = Path(str(package_files("stdlib").joinpath(standard_file))).resolve()
+            except (ModuleNotFoundError, OSError, TypeError, ValueError) as error:
+                raise ModuleError(f"standard module package is unavailable: {specifier}: {error}") from error
+            if not target.is_file():
+                raise ModuleError(f"standard module source is missing: {specifier}")
+            return target
+        base = Path(importer).resolve().parent if not importer.startswith("<") else Path.cwd()
+        target = (base / specifier).resolve()
         if target.suffix.casefold() not in supported_source_extensions():
             supported = ", ".join(sorted(supported_source_extensions()))
             raise ModuleError(f"unsupported Reaper module extension for {target}; expected one of: {supported}")

@@ -51,7 +51,7 @@ from .lexer import Token
 from .parser import Node, parse
 from .morph import MorphConcept, MorphRoleError
 from .impact import catalog as impact_catalog, find_profile as impact_profile, rank_profiles as impact_rank, search_profiles as impact_search
-from . import arithmetic, duck as duck_profile, metric_space, native as pytyliki_native, result as result_profile
+from . import arithmetic, database as sqlite_database, duck as duck_profile, metric_space, native as pytyliki_native, result as result_profile
 from pathlib import Path
 
 from .debugger import RuntimeDebugger
@@ -345,6 +345,7 @@ class Interpreter:
         self._active_token: Token | None = None
         self._current_environment: Environment | None = None
         self._ffi_libraries: list[Any] = []
+        self._database_handles: list[Any] = []
         self.source_map: SourceMap | None = None
         self.syntax_mode = "reaper-classic"
         self._active_span: Span | None = None
@@ -397,7 +398,12 @@ class Interpreter:
             raise ReaperRuntimeError(f"{filename}: continue can only be used inside a loop") from signal
         finally:
             self.resources.close_all()
-            self.obscura.close(self.memory)
+            for connection in reversed(self._database_handles):
+                try:
+                    connection.close()
+                except Exception:
+                    pass
+            self._database_handles.clear()
             for library in reversed(self._ffi_libraries):
                 library.close()
             self._ffi_libraries.clear()
@@ -2322,6 +2328,335 @@ class Interpreter:
             if not isinstance(library, (CAbiLibrary, PytylikiBridge)):
                 raise TypeError("ffi_close expects a handle returned by ffi_open or pytyliki_open")
             library.close()
+
+        def database_disabled() -> Any:
+            return result_profile.err(
+                "DB-FFI-DISABLED",
+                "SQLite access is disabled; run Reaper with --allow-native-ffi",
+                {"capability": "native-ffi", "library": "libsqlite3"},
+            )
+
+        def database_open(path: Any, flags: Any = None) -> Any:
+            if not self.allow_native_ffi:
+                return database_disabled()
+            if not isinstance(path, str):
+                return result_profile.err("DB-CONNECTION", "database path must be text")
+            opened = sqlite_database.open_database(path, flags=flags)
+            if opened.succeeded and isinstance(opened.value, sqlite_database.Connection):
+                self._database_handles.append(opened.value)
+            return opened
+
+        def database_close(handle: Any) -> Any:
+            if not self.allow_native_ffi:
+                return database_disabled()
+            if isinstance(handle, sqlite_database.Connection):
+                return handle.close()
+            if isinstance(handle, sqlite_database.Statement):
+                return handle.close()
+            return result_profile.err("DB-CLOSED", "database_close expects a Connection or Stmt handle")
+
+        def database_prepare(handle: Any, sql: Any) -> Any:
+            if not self.allow_native_ffi:
+                return database_disabled()
+            if not isinstance(sql, str):
+                return result_profile.err("DB-QUERY", "SQL must be text")
+            if isinstance(handle, (sqlite_database.Connection, sqlite_database.Transaction)):
+                return handle.prepare(sql)
+            return result_profile.err("DB-CLOSED", "database_prepare expects a Connection or Transaction handle")
+
+        def database_exec(handle: Any, sql: Any, params: Any = ()) -> Any:
+            if not self.allow_native_ffi:
+                return database_disabled()
+            if not isinstance(sql, str):
+                return result_profile.err("DB-QUERY", "SQL must be text")
+            if isinstance(handle, (sqlite_database.Connection, sqlite_database.Transaction)):
+                return handle.exec(sql, params)
+            return result_profile.err("DB-CLOSED", "database_exec expects a Connection or Transaction handle")
+
+        def database_query(handle: Any, sql: Any, params: Any = ()) -> Any:
+            if not self.allow_native_ffi:
+                return database_disabled()
+            if not isinstance(sql, str):
+                return result_profile.err("DB-QUERY", "SQL must be text")
+            if isinstance(handle, (sqlite_database.Connection, sqlite_database.Transaction)):
+                return handle.query(sql, params)
+            return result_profile.err("DB-CLOSED", "database_query expects a Connection or Transaction handle")
+
+        def database_bind(statement: Any, index: Any, value: Any) -> Any:
+            if not self.allow_native_ffi:
+                return database_disabled()
+            if not isinstance(statement, sqlite_database.Statement):
+                return result_profile.err("DB-BIND", "database_bind expects a Stmt handle")
+            return statement.bind(index, value)
+
+        def database_bind_sqlite(statement: Any, index: Any, value: Any) -> Any:
+            if not self.allow_native_ffi:
+                return database_disabled()
+            if not isinstance(statement, sqlite_database.Statement):
+                return result_profile.err("DB-BIND", "database_bind_sqlite expects a Stmt handle")
+            return statement.bind_sqlite(index, value)
+
+        def database_bind_all(statement: Any, params: Any) -> Any:
+            if not self.allow_native_ffi:
+                return database_disabled()
+            if not isinstance(statement, sqlite_database.Statement):
+                return result_profile.err("DB-BIND", "database_bind_all expects a Stmt handle")
+            return statement.bind_all(params)
+
+        def database_step(statement: Any) -> Any:
+            if not self.allow_native_ffi:
+                return database_disabled()
+            if not isinstance(statement, sqlite_database.Statement):
+                return result_profile.err("DB-QUERY", "database_step expects a Stmt handle")
+            return statement.step()
+
+        def database_reset(statement: Any) -> Any:
+            if not self.allow_native_ffi:
+                return database_disabled()
+            if not isinstance(statement, sqlite_database.Statement):
+                return result_profile.err("DB-CLOSED", "database_reset expects a Stmt handle")
+            return statement.reset()
+
+        def database_clear_bindings(statement: Any) -> Any:
+            if not self.allow_native_ffi:
+                return database_disabled()
+            if not isinstance(statement, sqlite_database.Statement):
+                return result_profile.err("DB-CLOSED", "database_clear_bindings expects a Stmt handle")
+            return statement.clear_bindings()
+
+        def database_finalize(statement: Any) -> Any:
+            return database_close(statement)
+
+        def database_stmt_exec(statement: Any) -> Any:
+            if not self.allow_native_ffi:
+                return database_disabled()
+            if not isinstance(statement, sqlite_database.Statement):
+                return result_profile.err("DB-QUERY", "database_stmt_exec expects a Stmt handle")
+            return statement.exec()
+
+        def database_stmt_query(statement: Any) -> Any:
+            if not self.allow_native_ffi:
+                return database_disabled()
+            if not isinstance(statement, sqlite_database.Statement):
+                return result_profile.err("DB-QUERY", "database_stmt_query expects a Stmt handle")
+            return statement.query()
+
+        def database_changes(handle: Any) -> Any:
+            if not self.allow_native_ffi:
+                return database_disabled()
+            if isinstance(handle, sqlite_database.Transaction):
+                try:
+                    handle._ensure_active()
+                except Exception as error:
+                    return result_profile.err("DB-TRANSACTION", str(error))
+                return handle.connection.changes()
+            if isinstance(handle, sqlite_database.Connection):
+                return handle.changes()
+            return result_profile.err("DB-CLOSED", "database_changes expects a Connection or Transaction handle")
+
+        def database_errmsg(handle: Any) -> Any:
+            if not self.allow_native_ffi:
+                return database_disabled()
+            if not isinstance(handle, sqlite_database.Connection):
+                return result_profile.err("DB-CLOSED", "database_errmsg expects a Connection handle")
+            return handle.errmsg()
+
+        def database_begin_transaction(handle: Any, immediate: Any = False) -> Any:
+            if not self.allow_native_ffi:
+                return database_disabled()
+            if not isinstance(handle, sqlite_database.Connection):
+                return result_profile.err("DB-TRANSACTION", "begin_transaction expects a Connection handle")
+            return handle.begin_transaction(immediate)
+
+        def database_transaction(handle: Any, function: Any, immediate: Any = False) -> Any:
+            if not self.allow_native_ffi:
+                return database_disabled()
+            if not isinstance(handle, sqlite_database.Connection):
+                return result_profile.err("DB-TRANSACTION", "transaction expects a Connection handle")
+            if not isinstance(immediate, bool):
+                return result_profile.err("DB-TRANSACTION", "immediate must be boolean")
+            callback(function)
+            return handle.transaction(
+                lambda transaction: self._call(
+                    function, [transaction], Token("BUILTIN", "database_transaction", 1, 1)
+                ),
+                immediate=immediate,
+            )
+
+        def database_commit(transaction: Any) -> Any:
+            if not self.allow_native_ffi:
+                return database_disabled()
+            if not isinstance(transaction, sqlite_database.Transaction):
+                return result_profile.err("DB-TRANSACTION", "commit expects a Transaction handle")
+            return transaction.commit()
+
+        def database_rollback(transaction: Any) -> Any:
+            if not self.allow_native_ffi:
+                return database_disabled()
+            if not isinstance(transaction, sqlite_database.Transaction):
+                return result_profile.err("DB-TRANSACTION", "rollback expects a Transaction handle")
+            return transaction.rollback()
+
+        def database_row_get(row: Any, index: Any) -> Any:
+            if not isinstance(row, sqlite_database.Row):
+                return result_profile.err("DB-DECODE", "row_get expects a Row")
+            return row.get(index)
+
+        def database_row_get_by_name(row: Any, name: Any) -> Any:
+            if not isinstance(row, sqlite_database.Row):
+                return result_profile.err("DB-DECODE", "row_get_by_name expects a Row")
+            return row.get_by_name(name)
+
+        def database_row_get_text(row: Any, name: Any) -> Any:
+            if not isinstance(row, sqlite_database.Row):
+                return result_profile.err("DB-DECODE", "row_get_text expects a Row")
+            return row.get_text(name)
+
+        def database_row_get_int64(row: Any, name: Any) -> Any:
+            if not isinstance(row, sqlite_database.Row):
+                return result_profile.err("DB-DECODE", "row_get_int64 expects a Row")
+            return row.get_int64(name)
+
+        def database_row_get_opt_text(row: Any, name: Any) -> Any:
+            if not isinstance(row, sqlite_database.Row):
+                return result_profile.err("DB-DECODE", "row_get_opt_text expects a Row")
+            return row.get_opt_text(name)
+
+        def database_ffi_column_count(statement: Any) -> Any:
+            if not self.allow_native_ffi:
+                return database_disabled()
+            if not isinstance(statement, sqlite_database.Statement):
+                return result_profile.err("DB-DECODE", "column_count expects a Stmt handle")
+            return statement.column_count()
+
+        def database_ffi_column_name(statement: Any, index: Any) -> Any:
+            if not self.allow_native_ffi:
+                return database_disabled()
+            if not isinstance(statement, sqlite_database.Statement):
+                return result_profile.err("DB-DECODE", "column_name expects a Stmt handle")
+            return statement.column_name(index)
+
+        def database_ffi_column_type(statement: Any, index: Any) -> Any:
+            if not self.allow_native_ffi:
+                return database_disabled()
+            if not isinstance(statement, sqlite_database.Statement):
+                return result_profile.err("DB-DECODE", "column_type expects a Stmt handle")
+            return statement.column_type(index)
+
+        def database_ffi_column_value(statement: Any, index: Any) -> Any:
+            if not self.allow_native_ffi:
+                return database_disabled()
+            if not isinstance(statement, sqlite_database.Statement):
+                return result_profile.err("DB-DECODE", "column_value expects a Stmt handle")
+            return statement.column_value(index)
+
+        def database_ffi_bind_int64(statement: Any, index: Any, value: Any) -> Any:
+            try:
+                typed = sqlite_database.SqlValue.int(value)
+            except (TypeError, ValueError) as error:
+                return result_profile.err("DB-BIND", str(error))
+            return database_bind_sqlite(statement, index, typed)
+
+        def database_ffi_bind_double(statement: Any, index: Any, value: Any) -> Any:
+            try:
+                typed = sqlite_database.SqlValue.float(value)
+            except (TypeError, ValueError) as error:
+                return result_profile.err("DB-BIND", str(error))
+            return database_bind_sqlite(statement, index, typed)
+
+        def database_ffi_bind_null(statement: Any, index: Any) -> Any:
+            return database_bind_sqlite(statement, index, sqlite_database.SqlValue.null())
+
+        def database_ffi_bind_text(statement: Any, index: Any, value: Any) -> Any:
+            try:
+                typed = sqlite_database.SqlValue.text(value)
+            except (TypeError, ValueError) as error:
+                return result_profile.err("DB-BIND", str(error))
+            return database_bind_sqlite(statement, index, typed)
+
+        def database_ffi_bind_blob(statement: Any, index: Any, value: Any) -> Any:
+            try:
+                typed = sqlite_database.SqlValue.blob(value)
+            except (TypeError, ValueError) as error:
+                return result_profile.err("DB-BIND", str(error))
+            return database_bind_sqlite(statement, index, typed)
+
+        def database_ffi_column_as(statement: Any, index: Any, kind: str) -> Any:
+            value = database_ffi_column_value(statement, index)
+            if not isinstance(value, result_profile.ResultValue) or not value.succeeded:
+                return value
+            converters = {
+                "int64": value.value.as_int,
+                "double": value.value.as_float,
+                "text": value.value.as_text,
+                "blob": value.value.as_blob,
+            }
+            return converters[kind]()
+
+        def database_ffi_column_bytes(statement: Any, index: Any) -> Any:
+            if not self.allow_native_ffi:
+                return database_disabled()
+            if not isinstance(statement, sqlite_database.Statement):
+                return result_profile.err("DB-DECODE", "column_bytes expects a Stmt handle")
+            return statement.column_bytes(index)
+
+        register("database_info", sqlite_database.database_info, 0, 0)
+        register("database_symbols", sqlite_database.database_symbols, 0, 0)
+        register("database_open", database_open, 1, 2)
+        register("database_close", database_close, 1, 1)
+        register("database_prepare", database_prepare, 2, 2)
+        register("database_exec", database_exec, 2, 3)
+        register("database_query", database_query, 2, 3)
+        register("database_bind", database_bind, 3, 3)
+        register("database_bind_sqlite", database_bind_sqlite, 3, 3)
+        register("database_bind_all", database_bind_all, 2, 2)
+        register("database_step", database_step, 1, 1)
+        register("database_reset", database_reset, 1, 1)
+        register("database_clear_bindings", database_clear_bindings, 1, 1)
+        register("database_finalize", database_finalize, 1, 1)
+        register("database_stmt_exec", database_stmt_exec, 1, 1)
+        register("database_stmt_query", database_stmt_query, 1, 1)
+        register("database_changes", database_changes, 1, 1)
+        register("database_errmsg", database_errmsg, 1, 1)
+        register("database_begin_transaction", database_begin_transaction, 1, 2)
+        register("database_transaction", database_transaction, 2, 3)
+        register("database_commit", database_commit, 1, 1)
+        register("database_rollback", database_rollback, 1, 1)
+        register("database_sql_null", sqlite_database.SqlValue.null, 0, 0)
+        register("database_sql_int", sqlite_database.SqlValue.int, 1, 1)
+        register("database_sql_float", sqlite_database.SqlValue.float, 1, 1)
+        register("database_sql_text", sqlite_database.SqlValue.text, 1, 1)
+        register("database_sql_blob", sqlite_database.SqlValue.blob, 1, 1)
+        register("database_sql_value", sqlite_database.SqlValue.coerce, 1, 1)
+        register("database_sql_kind", lambda value: value.type_name() if isinstance(value, sqlite_database.SqlValue) else result_profile.err("DB-DECODE", "sql_kind expects a SqlValue"), 1, 1)
+        register("database_row_get", database_row_get, 2, 2)
+        register("database_row_get_by_name", database_row_get_by_name, 2, 2)
+        register("database_row_get_text", database_row_get_text, 2, 2)
+        register("database_row_get_int64", database_row_get_int64, 2, 2)
+        register("database_row_get_opt_text", database_row_get_opt_text, 2, 2)
+        register("database_ffi_open_v2", database_open, 2, 2)
+        register("database_ffi_close_v2", database_close, 1, 1)
+        register("database_ffi_prepare_v2", database_prepare, 2, 2)
+        register("database_ffi_bind_int64", database_ffi_bind_int64, 3, 3)
+        register("database_ffi_bind_double", database_ffi_bind_double, 3, 3)
+        register("database_ffi_bind_null", database_ffi_bind_null, 2, 2)
+        register("database_ffi_bind_text", database_ffi_bind_text, 3, 3)
+        register("database_ffi_bind_blob", database_ffi_bind_blob, 3, 3)
+        register("database_ffi_step", database_step, 1, 1)
+        register("database_ffi_changes", database_changes, 1, 1)
+        register("database_ffi_errmsg", database_errmsg, 1, 1)
+        register("database_ffi_finalize", database_finalize, 1, 1)
+        register("database_ffi_reset", database_reset, 1, 1)
+        register("database_ffi_clear_bindings", database_clear_bindings, 1, 1)
+        register("database_ffi_column_count", database_ffi_column_count, 1, 1)
+        register("database_ffi_column_name", database_ffi_column_name, 2, 2)
+        register("database_ffi_column_type", database_ffi_column_type, 2, 2)
+        register("database_ffi_column_value", database_ffi_column_value, 2, 2)
+        register("database_ffi_column_int64", lambda statement, index: database_ffi_column_as(statement, index, "int64"), 2, 2)
+        register("database_ffi_column_double", lambda statement, index: database_ffi_column_as(statement, index, "double"), 2, 2)
+        register("database_ffi_column_text", lambda statement, index: database_ffi_column_as(statement, index, "text"), 2, 2)
+        register("database_ffi_column_blob", lambda statement, index: database_ffi_column_as(statement, index, "blob"), 2, 2)
+        register("database_ffi_column_bytes", database_ffi_column_bytes, 2, 2)
 
         register("absolute_path", lambda value: str(resolve_path(value)), 1, 1)
         register("path_join", path_join, 1, None)

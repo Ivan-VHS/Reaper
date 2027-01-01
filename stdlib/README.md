@@ -72,55 +72,16 @@ in-memory queue helpers, pagination, feature flags, audit data shapes and webhoo
 It is not a network, storage, authentication or payment provider. See
 `docs/SAAS_COMMON_V1.md` for capability boundaries and conformance tests.
 
-## Game Engine Policy v1
 
-Import bounded game-command and simulation-profile validators with:
+## SQLite Database v1
 
-    import "../../stdlib/game_engine.rpr" as game
-    make valid := game["game_engine_profile_valid"](60, 4, 8, 250000000)
-    emit valid
+Import the local SQLite layer with canonical module names:
 
-The module validates Reaper-side intent for a DAK user-space runtime. It does not implement simulation, renderer, physics, device access or OS authority. See docs/REAPER_GAME_ENGINE_POLICY_V1.md.
+    import "std.database" as database
+    import "std.database.ffi" as sqlite_ffi
 
-## Unified Sprite Forge v1
-
-Import the one-operation request validator and existing `sprite.set` command builder with:
-
-    import "stdlib/game_sprite_forge.rpr" as sprites
-    make valid := sprites["sprite_forge_request_valid"](request)
-    emit valid
-
-The C17 image pipeline consumes decoded RGBA8 buffers and applies one reference palette across a bounded batch. File decoding, texture registration and rendering remain host-owned. See `docs/REAPER_UNIFIED_SPRITE_FORGE_V1.md`.
-
-## Offline Fighting Policy v1
-
-Import bounded local-fighting contracts with:
-
-    import "stdlib/offline_fighting.rpr" as fighting
-    make local_match := fighting["offline_fighting_profile_valid"](60, 2, true, false)
-    make ordered_inputs := fighting["offline_fighting_input_stream_valid"](
-        [[1, 10, 0, 4], [2, 11, 1, 32]], 2, 63, 0, 0, 32
-    )
-    emit local_match
-    emit ordered_inputs
-
-The module validates offline 1-v-1 profiles, ordered input histories, local replay records, fixed-step budgets, integer combo proration, presentation-only animation metadata and bounded stage-camera geometry. It has no host, device, filesystem, clock or network effects. Contact resolution, damage, match state and replay persistence remain owned by the native game runtime. See docs/REAPER_OFFLINE_FIGHTING_LIBRARY_V1.md.
-
-
-## Repository Fabric v1
-
-Import the bounded, analysis-only repository toolkit with:
-
-```reaper
-import "stdlib/repository_fabric.rpr" as fabric
-
-make checked := fabric["registry_validate"](components)
-make impact := fabric["dead_code_candidates"](components)
-make bundles := fabric["bundle_plan"](components)
-```
-
-The module lives in the packaged Reaper standard library. It validates component records,
-summarizes dependencies and taxonomy, plans deterministic bundles/monolith candidates,
-compares caller-supplied signatures and component metadata, checks protected components, and prepares platform
-or driver-contract review plans, and emits documentation drafts as data. Its diagnostics reuse `stdlib/error_envelope.rpr` and the canonical `reaper.error.v1` schema.
-It never mutates source files, performs a build, or grants host capabilities. See `docs/REAPER_REPOSITORY_FABRIC_V1.md`.
+It exposes typed SQL values, parameterized prepared statements, structured Result errors,
+row decoding, explicit resource cleanup and rollback-capable transactions. Native SQLite
+access is opt-in through the host's `--allow-native-ffi` setting. The adapter keeps raw
+SQLite pointers inside the runtime. See `docs/STD_DATABASE_SQLITE_V1.md` and
+`examples/database_sqlite.rpr` for the full contract and executable example.
