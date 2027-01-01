@@ -145,5 +145,5 @@ export craft hyrsc_contract_valid() {
     when not hyrsc_load_admissible(chunks, 3, 8192) { yield false }
     when hyrsc_eviction_candidate(chunks) != 2 { yield false }
     make moved := hyrsc_transition(chunks, 3, "loading")
-    yield moved[0] == "ERR" or not hyrsc_transition_allowed("queued", "loading")
+    yield moved[0] == "OK" and hyrsc_transition_allowed("queued", "loading")
 }
