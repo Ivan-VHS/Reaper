@@ -18,6 +18,8 @@ typedef struct {
     int cancelled;
     int force_oversize_response;
     unsigned waits;
+    unsigned blocked_writes;
+    unsigned blocked_reads;
 } MockChannel;
 
 static void prepare_response(MockChannel *mock) {
@@ -48,6 +50,11 @@ static ReaperProviderIoStatus mock_write(
     assert(mock != NULL);
     assert(bytes != NULL);
     assert(written != NULL);
+    if (mock->blocked_writes > 0U) {
+        --mock->blocked_writes;
+        *written = 0U;
+        return REAPER_PROVIDER_IO_WOULD_BLOCK;
+    }
     if (mock->request_size + amount > sizeof mock->request) {
         return REAPER_PROVIDER_IO_FAILED;
     }
@@ -67,6 +74,11 @@ static ReaperProviderIoStatus mock_read(
     assert(mock != NULL);
     assert(bytes != NULL);
     assert(read_bytes != NULL);
+    if (mock->blocked_reads > 0U) {
+        --mock->blocked_reads;
+        *read_bytes = 0U;
+        return REAPER_PROVIDER_IO_WOULD_BLOCK;
+    }
     if (mock->response_offset >= mock->response_size) {
         return REAPER_PROVIDER_IO_WOULD_BLOCK;
     }
@@ -130,6 +142,8 @@ static void test_fragmented_roundtrip(void) {
     ReaperProviderTransportStatus status;
 
     mock.now_ns = UINT64_C(100);
+    mock.blocked_writes = 1U;
+    mock.blocked_reads = 1U;
     mock.expected_request_size = 4U + sizeof(request) - 1U;
     status = reaper_provider_transport_exchange_v1(
         &channel, UINT64_C(100000), request, sizeof(request) - 1U,
@@ -139,7 +153,7 @@ static void test_fragmented_roundtrip(void) {
     assert(response_size == sizeof(expected) - 1U);
     assert(memcmp(response, expected, response_size) == 0);
     assert(mock.request_size == mock.expected_request_size);
-    assert(mock.waits == 0U);
+    assert(mock.waits == 2U);
 }
 
 static void test_timeout_and_cancellation(void) {
@@ -166,6 +180,93 @@ static void test_timeout_and_cancellation(void) {
         response, sizeof(response), 128U, &response_size
     ) == REAPER_PROVIDER_TRANSPORT_CANCELLED);
     assert(mock.cancelled == 1);
+}
+
+static void test_reaper_polyglot_provider_dispatch(void) {
+    static const char request_json[] =
+        "{\"schema\":\"vhs.module-call.v1\",\"contract_id\":\"provider.ping\","
+        "\"abi_version\":1,\"request_id\":\"req-1\",\"function_id\":\"ping\","
+        "\"argument_types\":[],\"arguments\":[],\"result_type\":\"i64\","
+        "\"ownership\":\"borrowed\",\"effects\":[],"
+        "\"budget\":{\"memory_bytes\":4096,\"steps\":16,\"wall_time_ms\":1000}}";
+    const char *runtime_ids[3] = {"dak", "ventusample", "sam"};
+    MockChannel mocks[3] = {{0}};
+    ReaperProviderChannelV1 channels[3];
+    ReaperPolyglotProviderContextV1 contexts[3] = {{0}};
+    ReaperPolyglotAdapterV1 adapter_storage[3] = {{0}};
+    ReaperPolyglotRegistryV1 registry;
+    ReaperPolyglotPolicyV1 policy = {0};
+    ReaperPolyglotRequestV1 request = {0};
+    char response[256];
+    char diagnostic[REAPER_POLYGLOT_DIAGNOSTIC_BYTES];
+    size_t response_size = 0U;
+    size_t index;
+
+    policy.abi_version = REAPER_POLYGLOT_ABI_VERSION;
+    policy.struct_size = (uint32_t)sizeof(policy);
+    policy.allowed_capabilities = REAPER_POLYGLOT_CAP_INSPECT;
+    policy.max_request_bytes = 16384U;
+    policy.max_response_bytes = 256U;
+    policy.max_memory_bytes = 8192U;
+    policy.max_steps = 100U;
+    policy.max_wall_time_ms = 2000U;
+
+    assert(reaper_polyglot_registry_init(
+        &registry, adapter_storage, 3U, &policy,
+        diagnostic, sizeof(diagnostic)
+    ) == REAPER_POLYGLOT_OK);
+
+    for (index = 0U; index < 3U; ++index) {
+        channels[index] = make_channel(&mocks[index]);
+        contexts[index].abi_version = REAPER_PROVIDER_TRANSPORT_ABI_VERSION;
+        contexts[index].struct_size = (uint32_t)sizeof(contexts[index]);
+        contexts[index].channel = &channels[index];
+        contexts[index].max_frame_bytes = 256U;
+        mocks[index].now_ns = UINT64_C(100);
+        mocks[index].blocked_writes = 1U;
+        mocks[index].blocked_reads = 1U;
+        mocks[index].expected_request_size = 4U + sizeof(request_json) - 1U;
+
+        adapter_storage[index].abi_version = REAPER_POLYGLOT_ABI_VERSION;
+        adapter_storage[index].struct_size = (uint32_t)sizeof(adapter_storage[index]);
+        (void)snprintf(adapter_storage[index].language_id,
+                       sizeof(adapter_storage[index].language_id), "reaper");
+        (void)snprintf(adapter_storage[index].runtime_id,
+                       sizeof(adapter_storage[index].runtime_id), "%s", runtime_ids[index]);
+        (void)snprintf(adapter_storage[index].runtime_version,
+                       sizeof(adapter_storage[index].runtime_version), "1.0.0");
+        adapter_storage[index].capabilities = REAPER_POLYGLOT_CAP_INSPECT;
+        adapter_storage[index].verification = REAPER_POLYGLOT_ADAPTER_INSPECT_ONLY;
+        adapter_storage[index].dispatch = reaper_polyglot_provider_dispatch_v1;
+        adapter_storage[index].context = &contexts[index];
+        assert(reaper_polyglot_register_adapter(
+            &registry, &adapter_storage[index], diagnostic, sizeof(diagnostic)
+        ) == REAPER_POLYGLOT_OK);
+    }
+
+    assert(reaper_polyglot_registry_seal(
+        &registry, diagnostic, sizeof(diagnostic)
+    ) == REAPER_POLYGLOT_OK);
+
+    request.abi_version = REAPER_POLYGLOT_ABI_VERSION;
+    request.struct_size = (uint32_t)sizeof(request);
+    request.operation = REAPER_POLYGLOT_OPERATION_INSPECT;
+    request.request_json = request_json;
+    request.request_json_size = (uint64_t)(sizeof(request_json) - 1U);
+    request.memory_budget_bytes = 4096U;
+    request.step_budget = 16U;
+    request.wall_time_ms = 1000U;
+
+    for (index = 0U; index < 3U; ++index) {
+        assert(reaper_polyglot_dispatch(
+            &registry, "reaper", runtime_ids[index], &request,
+            response, sizeof(response), &response_size,
+            diagnostic, sizeof(diagnostic)
+        ) == REAPER_POLYGLOT_OK);
+        assert(response_size > 0U);
+        assert(mocks[index].request_size == mocks[index].expected_request_size);
+        assert(mocks[index].waits == 2U);
+    }
 }
 
 static void test_frame_limit_and_bad_channel(void) {
@@ -195,6 +296,7 @@ int main(void) {
     test_fragmented_roundtrip();
     test_timeout_and_cancellation();
     test_frame_limit_and_bad_channel();
+    test_reaper_polyglot_provider_dispatch();
     puts("Reaper local provider transport v1: PASS");
     return 0;
 }
