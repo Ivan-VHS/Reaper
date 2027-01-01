@@ -43,7 +43,7 @@
     "asset decoding, package streaming and resource residency",
     "persistent combat replay and versioned snapshots",
     "native Reaper source conformance and cross-target numeric qualification",
-    "platform-qualified Duck PCM provider, loopback, xrun/underrun and latency qualification"
+    "verified sound-cue bridge to VentuSample/Duck host, dropped-cue diagnostics and platform presentation-latency qualification"
   ],
   "presentation_implementation": {
     "language": "C17",
