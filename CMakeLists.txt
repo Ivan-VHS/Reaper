@@ -1455,6 +1455,13 @@ if(REAPER_BUILD_TESTS)
  set_tests_properties(native-dak-kernel-image-help PROPERTIES
     PASS_REGULAR_EXPRESSION "DAK kernel image tool")
 
+ add_test(NAME native-dak-kernel-image-roundtrip
+    COMMAND ${CMAKE_COMMAND}
+        -DARTIFACT_TEST=$<TARGET_FILE:reaper-dak-kernel-artifact-tests>
+        -DCLI=$<TARGET_FILE:reaper-dak-kernel-image>
+        -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/dak-kernel-cli-smoke
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/dak_kernel_image_cli_smoke.cmake)
+
  add_executable(reaper-style-fabric-tests tests/test_style_fabric.c)
  target_link_libraries(reaper-style-fabric-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-style-fabric-tests)
