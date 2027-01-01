@@ -104,6 +104,9 @@ export craft build_product_site(
     make hero_eyebrow := web["text_node"](
         product_id + "-hero-eyebrow", product_name + " · REAPER PRODUCT SURFACE", eyebrow_style[1]
     )
+    make page_label := web["text_node"](
+        product_id + "-page-title", page_title, muted_style[1]
+    )
     make hero_heading := web["node"](
         "heading", product_id + "-hero-title",
         [["text", hero_title], ["accessible_name", hero_title]],
@@ -134,7 +137,7 @@ export craft build_product_site(
         "stack", product_id + "-hero",
         [["accessible_name", product_name + " product introduction"]],
         card_style[1], [], [
-            hero_eyebrow[1], hero_heading[1], hero_tagline_node[1],
+            hero_eyebrow[1], page_label[1], hero_heading[1], hero_tagline_node[1],
             hero_summary_node[1], hero_actions[1]
         ]
     )
@@ -235,10 +238,10 @@ export craft build_product_site(
     vary boundary_nodes := []
     vary boundary_ids := []
     each boundary in boundaries {
-        when kind(boundary) != "list" or size(boundary) != 2 {
+        when kind(boundary) != "list" or size(boundary) != 3 {
             yield [false, [], "boundary-descriptor-shape"]
         }
-        when kind(boundary[0]) != "text" or kind(boundary[1]) != "text" {
+        when kind(boundary[0]) != "text" or kind(boundary[1]) != "text" or kind(boundary[2]) != "text" {
             yield [false, [], "boundary-descriptor-types"]
         }
         when contains(boundary_ids, boundary[0]) { yield [false, [], "duplicate-boundary-id"] }
@@ -248,7 +251,14 @@ export craft build_product_site(
             [["text", boundary[1]], ["accessible_name", boundary[1]]],
             heading_style[1], [], []
         )
-        change boundary_nodes := push(boundary_nodes, boundary_title[1])
+        make boundary_copy := web["text_node"](
+            product_id + "-boundary-copy-" + boundary[0], boundary[2], body_style[1]
+        )
+        change boundary_nodes := push(boundary_nodes, web["node"](
+            "stack", product_id + "-boundary-card-" + boundary[0],
+            [["accessible_name", boundary[1] + " scope note"]],
+            card_style[1], [], [boundary_title[1], boundary_copy[1]]
+        )[1])
     }
     make boundaries_title := web["node"](
         "heading", product_id + "-boundaries-title",
