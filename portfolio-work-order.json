@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "task_id": "2027-01-01-hyr-replay-zig-foundation",
-  "title": "Add bounded deterministic replay envelope and native Zig build support to HopeYouRise",
-  "state": "implemented",
+  "task_id": "2027-01-01-duck-zero-na-portfolio-gate",
+  "title": "Implement Duck-local fail-closed portfolio admission and bind all 13 repository contributions to exact evidence",
+  "state": "in_progress",
   "inventory_checked_at": "2027-01-01",
   "required_repositories": [
     "Ivan-VHS/Pytyliki",
@@ -22,172 +22,333 @@
   "repositories": [
     {
       "repository": "Ivan-VHS/Pytyliki",
-      "role": "C11 processor diagnostics and read-only native systems inspection.",
-      "contribution": "Add independent replay-envelope C11 conformance and diagnostics requirements without duplicating the authoritative HYR codec.",
+      "task_id": "2027-01-01-duck-zero-na-portfolio-gate",
+      "role": "C11 processor diagnostics and bounded read-only native evidence mechanisms.",
+      "contribution": "Define a processor-evidence receipt for portfolio verification runs, binding each workload to an explicit host profile, toolchain provenance, resource bounds and measured-versus-unmeasured state without inventing hardware results.",
       "deliverables": [
-        "docs/HYR_REPLAY_C_ABI_CONFORMANCE_V1.md",
+        "schemas/native-evidence-receipt.v1.schema.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 1a9a40836b22190fe520468963df4ae401947554 on feat/hyr-replay-foundation-2027-01-01. Local task record commit d496c15f0b3759a2455c46db77da82483391d9be. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Artifact commit 50522dde5a5c49c8f01937fe8503d1b102b0376c on feat/2027-01-01-duck-zero-na-portfolio-gate; Draft 2020-12 schema validation command executed: python3 -c \"import json; from jsonschema import Draft202012Validator; s=json.load(open('schemas/native-evidence-receipt.v1.schema.json', encoding='utf-8')); Draft202012Validator.check_schema(s)\"; local schema structure and declared invariants checked.",
+      "verification": {
+        "source_commit": "50522dde5a5c49c8f01937fe8503d1b102b0376c",
+        "branch": "feat/2027-01-01-duck-zero-na-portfolio-gate",
+        "checks": [
+          {
+            "name": "JSON Schema Draft 2020-12 validation",
+            "command": "python3 -c \"import json; from jsonschema import Draft202012Validator; s=json.load(open('schemas/native-evidence-receipt.v1.schema.json', encoding='utf-8')); Draft202012Validator.check_schema(s)\"",
+            "result": "passed"
+          }
+        ]
+      },
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/Reaper",
-      "role": "Reaper language/toolchain, deterministic game-policy validation and canonical portfolio orchestration.",
-      "contribution": "Add Reaper-owned game/runtime/policy revision admission, replay-frame and checkpoint ordering validators, explicit replay module/flow ownership and tests, remove the stale HYR audio-runtime assignment, and coordinate the 13-repository work order.",
+      "task_id": "2027-01-01-duck-zero-na-portfolio-gate",
+      "role": "Reaper language/toolchain semantics, global portfolio coordination and strict evidence verification.",
+      "contribution": "Strengthen the portfolio coordinator so every one of the 13 repository rows is bound to the same task ID, exact artifact commit and branch, matching deliverable paths, and named passed checks in the remote task record; add deterministic tests for omissions and receipt mismatches.",
       "deliverables": [
-        "applications/hope_you_rise/replay_policy.rpr",
-        "tests/hope_you_rise_replay_policy.rpr",
-        "docs/HYR_REPLAY_REAPER_POLICY_V1.md",
+        "tools/portfolio_work_order_gate.py",
+        "tests/test_portfolio_work_order_receipts.py",
+        "docs/DUCK_ZERO_NA_PORTFOLIO_COORDINATION_V1.md",
         "portfolio-work-order.json",
-        ".portfolio/task.json",
-        "applications/hope_you_rise/manifest.v1.json",
-        "applications/hope_you_rise/architecture_policy.rpr",
-        "tests/hope_you_rise_architecture.rpr"
+        ".portfolio/task.json"
       ],
-      "evidence": "Replay policy/test source and architecture integration are on feat/hyr-replay-foundation-2027-01-01. The application manifest assigns replay admission to Reaper and no longer assigns audio runtime/output to HYR; VentuSample remains the sole audio implementation owner and DAK owns explicit host file access. Reaper policy conformance and global portfolio gate remain pending.",
+      "evidence": "Portfolio gate implementation commit 9465ee54adf665d4853479db51ac9dc646b66241; regression tests commit 2282f0cef211c970a8160ad68a4e61b218c9370f; coordination contract commit 225eb9b2268ad098da7ecdb7a69361d9cdb8b68c. Local mirrored regression suite: 9 passed; Python compilation passed. Remote-main portfolio gate remains pending until all 13 task branches are merged under their checks.",
+      "verification": {
+        "source_commit": "9465ee54adf665d4853479db51ac9dc646b66241",
+        "branch": "feat/2027-01-01-duck-zero-na-portfolio-gate",
+        "checks": [
+          {
+            "name": "portfolio work-order receipt regression tests",
+            "command": "python3 -m unittest discover -s tests -p 'test_portfolio_work_order_receipts.py' -v",
+            "result": "passed"
+          },
+          {
+            "name": "portfolio gate Python compilation",
+            "command": "python3 -m py_compile tools/portfolio_work_order_gate.py tests/test_portfolio_work_order_receipts.py",
+            "result": "passed"
+          }
+        ]
+      },
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/OPlague",
-      "role": "Windows device, driver, package and target evidence inspection.",
-      "contribution": "Add a strict replay target-evidence schema with compiler/driver provenance and separate decode, CRC, checkpoint and authenticity states.",
+      "task_id": "2027-01-01-duck-zero-na-portfolio-gate",
+      "role": "Read-only device inventory, driver intelligence and controlled hardware-lifecycle evidence.",
+      "contribution": "Add a read-only device-observation contract for portfolio task evidence, distinguishing discovered device metadata from candidate driver matches and expressly prohibiting mutation, installation or firmware actions.",
       "deliverables": [
-        "schemas/hyr-replay-target-evidence.v1.schema.json",
+        "schemas/readonly-device-observation.v1.schema.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit dfd73ac1515b9d08251083047965711203a28f5c on feat/hyr-replay-foundation-2027-01-01. Local task record commit 1c8e1b49f4aa66a4c8e4d6907ddfa681dfb694c9. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Artifact commit 8bcd5cdb698b2dd3ffe6ad3d070d14f99d4fddd3 on feat/2027-01-01-duck-zero-na-portfolio-gate; Draft 2020-12 schema validation command executed: python3 -c \"import json; from jsonschema import Draft202012Validator; s=json.load(open('schemas/readonly-device-observation.v1.schema.json', encoding='utf-8')); Draft202012Validator.check_schema(s)\"; local schema structure and declared invariants checked.",
+      "verification": {
+        "source_commit": "8bcd5cdb698b2dd3ffe6ad3d070d14f99d4fddd3",
+        "branch": "feat/2027-01-01-duck-zero-na-portfolio-gate",
+        "checks": [
+          {
+            "name": "JSON Schema Draft 2020-12 validation",
+            "command": "python3 -c \"import json; from jsonschema import Draft202012Validator; s=json.load(open('schemas/readonly-device-observation.v1.schema.json', encoding='utf-8')); Draft202012Validator.check_schema(s)\"",
+            "result": "passed"
+          }
+        ]
+      },
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/VentuSample",
-      "role": "Exclusive owner of audio creation, samples, DSP, workstation and audio-device output.",
-      "contribution": "Add a schema for optional presentation-only cues derived from confirmed replay events; keep audio buffers and runtime outside HYR.",
+      "task_id": "2027-01-01-duck-zero-na-portfolio-gate",
+      "role": "Exclusive audio creation, DSP, synthesis, effects, routing, mixing and rendering owner.",
+      "contribution": "Publish a machine-readable audio capability ownership contract that reserves sample creation, DSP, synthesis, routing and rendering to VentuSample while allowing other repositories only versioned presentation or transport adapters.",
       "deliverables": [
-        "schemas/hyr-replay-audio-cue.v1.schema.json",
+        "schemas/audio-capability-ownership.v1.schema.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 0e0734502b685a1b71826c6b34b918c2eb60aad4 on feat/hyr-replay-foundation-2027-01-01. Local task record commit a439b0905f65262aed4020275033cb74e97f5b78. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Artifact commit ca793c7db033e3fc44a81c73eac885d4948a4518 on feat/2027-01-01-duck-zero-na-portfolio-gate; Draft 2020-12 schema validation command executed: python3 -c \"import json; from jsonschema import Draft202012Validator; s=json.load(open('schemas/audio-capability-ownership.v1.schema.json', encoding='utf-8')); Draft202012Validator.check_schema(s)\"; local schema structure and declared invariants checked.",
+      "verification": {
+        "source_commit": "ca793c7db033e3fc44a81c73eac885d4948a4518",
+        "branch": "feat/2027-01-01-duck-zero-na-portfolio-gate",
+        "checks": [
+          {
+            "name": "JSON Schema Draft 2020-12 validation",
+            "command": "python3 -c \"import json; from jsonschema import Draft202012Validator; s=json.load(open('schemas/audio-capability-ownership.v1.schema.json', encoding='utf-8')); Draft202012Validator.check_schema(s)\"",
+            "result": "passed"
+          }
+        ]
+      },
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/DAK",
-      "role": "Duck operating-system user-space host providers, platform capabilities and desktop integration.",
-      "contribution": "Specify an explicit user-space replay file-provider boundary for bounded reads, durable writes, atomic replacement and path capabilities.",
+      "task_id": "2027-01-01-duck-zero-na-portfolio-gate",
+      "role": "Duck operating-system kernel/platform contracts, native services, Mora desktop and OS integration.",
+      "contribution": "Implement a dependency-free Duck local portfolio admission gate with path-safe deliverable checks, source-commit provenance and exact passed command receipts; wire it into DAK Python tests and pull-request CI while leaving global 13-repository coordination to Reaper.",
       "deliverables": [
-        "docs/HYR_REPLAY_DUCK_HOST_FILE_PROVIDER_V1.md",
+        "scripts/validate_portfolio_task.py",
+        "tests/test_portfolio_task_gate.py",
+        "docs/PORTFOLIO_TASK_GATE.md",
+        "docs/ALL_REPOSITORIES_ZERO_NA_DAK_ADOPTION_V1.md",
+        "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
+        "AGENTS.md",
+        "Makefile",
+        ".github/workflows/portfolio-task.yml",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit f4d85382179993514b662a540a4752acc3359fed on feat/hyr-replay-foundation-2027-01-01. Local task record commit 0a80754bfcd7e9b63bd1caefb7f2114dab84822c. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "DAK validator/test artifact commit dcd170a4af9d71105d00541c24aab452604c489b; DAK-specific adoption contract commit 35592964c4a6ed6545611a124b3e6f741f314902; portfolio standard link commit bab4f3e7f18bfdd21c1adc039ebcbf7514668e87; AGENTS adoption commit 2b3b830ed98e637bbd506194439fef2878ff92ff. Local mirrored unit suite: 11 passed; local validator accepted all 8 declared deliverables in a mirror with existing files.",
+      "verification": {
+        "source_commit": "35592964c4a6ed6545611a124b3e6f741f314902",
+        "branch": "feat/2027-01-01-duck-zero-na-portfolio-gate",
+        "checks": [
+          {
+            "name": "portfolio task gate regression tests",
+            "command": "python3 -m unittest discover -s tests -p 'test_portfolio_task_gate.py' -v",
+            "result": "passed"
+          },
+          {
+            "name": "DAK task record admission",
+            "command": "python3 scripts/validate_portfolio_task.py --expected-repository Ivan-VHS/DAK",
+            "result": "passed"
+          }
+        ]
+      },
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/Kaskad",
-      "role": "Exact mathematics, finite arithmetic, invariant catalog and reproducible property research.",
-      "contribution": "Specify exact byte layout arithmetic, signed-axis conversion, CRC32 parameters, record-order constraints and cross-implementation property vectors.",
+      "task_id": "2027-01-01-duck-zero-na-portfolio-gate",
+      "role": "Exact mathematical research, formal invariants and reproducible finite evidence.",
+      "contribution": "Define exact finite-state invariants for portfolio evidence claims, including the implication that verified work requires a passing global gate and that missing or unobserved checks cannot be coerced into success.",
       "deliverables": [
-        "docs/HYR_REPLAY_FORMAT_ARITHMETIC_PROFILE_V1.md",
+        "docs/portfolio/evidence-state-invariants.v1.schema.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit c0867241781c0735fc46be069f6996cf9033a760 on feat/hyr-replay-foundation-2027-01-01. Local task record commit 6aa9dc3045df89dd25b7018046401f03aa6f4e38. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Artifact commit 7025acd203378b3e43d944efb3aae3402c205f2d on feat/2027-01-01-duck-zero-na-portfolio-gate; Draft 2020-12 schema validation command executed: python3 -c \"import json; from jsonschema import Draft202012Validator; s=json.load(open('docs/portfolio/evidence-state-invariants.v1.schema.json', encoding='utf-8')); Draft202012Validator.check_schema(s)\"; local schema structure and declared invariants checked.",
+      "verification": {
+        "source_commit": "7025acd203378b3e43d944efb3aae3402c205f2d",
+        "branch": "feat/2027-01-01-duck-zero-na-portfolio-gate",
+        "checks": [
+          {
+            "name": "JSON Schema Draft 2020-12 validation",
+            "command": "python3 -c \"import json; from jsonschema import Draft202012Validator; s=json.load(open('docs/portfolio/evidence-state-invariants.v1.schema.json', encoding='utf-8')); Draft202012Validator.check_schema(s)\"",
+            "result": "passed"
+          }
+        ]
+      },
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/SAM",
-      "role": "Guarded delivery, GitHub automation, merge policy, audit and release evidence.",
-      "contribution": "Define a typed delivery-receipt schema binding source revision, compiler/toolchain, test results and portfolio gate outcomes.",
+      "task_id": "2027-01-01-duck-zero-na-portfolio-gate",
+      "role": "Policy-first delivery eligibility, decision receipts and sole production GitHub auto-merge actuator.",
+      "contribution": "Add the SAM-owned promotion receipt contract binding a pull request to one exact head SHA, fresh required checks and review evidence; only a request for GitHub auto-merge is representable, never an immediate merge action.",
       "deliverables": [
-        "schemas/hyr-replay-delivery-receipt.v1.schema.json",
+        "contracts/portfolio-promotion-receipt.v1.schema.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 1a13da099fdca496a08de514569ed118860bbbb278f443df064c3091de127e0b on feat/hyr-replay-foundation-2027-01-01. Local task record commit a442b2ee39b35f51b9bdce8bcebfc5e88c9c87422a9b584fcdcbd03af18e79f8. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Artifact commit 2d95be3a34c260415bde848485bfb0a71e8b4d824898f5afb241bdfe10fb1c01 on feat/2027-01-01-duck-zero-na-portfolio-gate; Draft 2020-12 schema validation command executed: python3 -c \"import json; from jsonschema import Draft202012Validator; s=json.load(open('contracts/portfolio-promotion-receipt.v1.schema.json', encoding='utf-8')); Draft202012Validator.check_schema(s)\"; local schema structure and declared invariants checked.",
+      "verification": {
+        "source_commit": "2d95be3a34c260415bde848485bfb0a71e8b4d824898f5afb241bdfe10fb1c01",
+        "branch": "feat/2027-01-01-duck-zero-na-portfolio-gate",
+        "checks": [
+          {
+            "name": "JSON Schema Draft 2020-12 validation",
+            "command": "python3 -c \"import json; from jsonschema import Draft202012Validator; s=json.load(open('contracts/portfolio-promotion-receipt.v1.schema.json', encoding='utf-8')); Draft202012Validator.check_schema(s)\"",
+            "result": "passed"
+          }
+        ]
+      },
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/Kungen",
-      "role": "Karate curriculum, educational materials, instructor practice and safeguarding.",
-      "contribution": "Add an instructor-led learning module on integer-frame timelines, replay reconstruction, checkpoint divergence and CRC32 limitations.",
+      "task_id": "2027-01-01-duck-zero-na-portfolio-gate",
+      "role": "Instructor-led curriculum, source provenance, training safeguards and educational review.",
+      "contribution": "Add an instructor-led curriculum provenance workshop that separates sourced facts, observations and interpretations, with consent, safeguarding and non-biometric review boundaries.",
       "deliverables": [
-        "docs/curriculum/HYR_REPLAY_FRAME_DETERMINISM_MODULE_V1.md",
+        "training/PORTFOLIO_EVIDENCE_PROVENANCE_LESSON_V1.md",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 8f05cf833c75417b8037fb45b5f7cde46056b21ac97ba42207e70be3975881a3 on feat/hyr-replay-foundation-2027-01-01. Local task record commit c1b898b3adc94df17850966650c4f7e4b8559b926a504723d1d11bba55ebf57c. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Artifact commit 58b092b79ffdb04a374a7373f7cacf4b8f8ccdc62a9920c327b13ec430a6a188 on feat/2027-01-01-duck-zero-na-portfolio-gate; GitHub content fetch plus four required-section assertions passed for provenance, safeguarding, revision-specific review and outcome-claim limits.",
+      "verification": {
+        "source_commit": "58b092b79ffdb04a374a7373f7cacf4b8f8ccdc62a9920c327b13ec430a6a188",
+        "branch": "feat/2027-01-01-duck-zero-na-portfolio-gate",
+        "checks": [
+          {
+            "name": "curriculum lesson structure and safeguarding assertions",
+            "command": "GitHub fetch_file + required-section content assertions",
+            "result": "passed"
+          }
+        ]
+      },
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/Potreby",
-      "role": "C++20 consumer game and authority for fighters, combat semantics, match state and balance.",
-      "contribution": "Define fail-closed replay admission and checkpoint verification while preserving Potreby's ownership of game-command meaning and authoritative match state.",
+      "task_id": "2027-01-01-duck-zero-na-portfolio-gate",
+      "role": "Native C++20 fighting game, combat rules, roster, match state and balance authority.",
+      "contribution": "Define a safe C++20 consumer receipt for Duck host capabilities while keeping Potreby's combat rules and authoritative match state inside the game.",
       "deliverables": [
-        "docs/engineering/HYR_REPLAY_GAME_CONSUMER_BOUNDARY_V1.md",
+        "contracts/duck-host-integration-receipt.v1.schema.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 94befb99bc5d255da1fb1ec559cde498612cd9f2fdbc92808999db5d9704e473 on feat/hyr-replay-foundation-2027-01-01. Local task record commit d73511e8963a641d86f462c577be4f0534e04979afcc26e6b0e2e4b3594dedb4. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Artifact commit 8bcd5cdb698b2dd3ffe6ad3d070d14f99d4fddd3 on feat/2027-01-01-duck-zero-na-portfolio-gate; GitHub fetch and JSON.parse succeeded; 7 required top-level contract declarations were checked.",
+      "verification": {
+        "source_commit": "8bcd5cdb698b2dd3ffe6ad3d070d14f99d4fddd3",
+        "branch": "feat/2027-01-01-duck-zero-na-portfolio-gate",
+        "checks": [
+          {
+            "name": "artifact JSON parse and required-field assertions",
+            "command": "GitHub fetch_file + JSON.parse + required-field assertions",
+            "result": "passed"
+          }
+        ]
+      },
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/DIND",
-      "role": "Video and animation planning, shot manifests, frame ranges and media handoff.",
-      "contribution": "Add a validated tick-to-shot-frame handoff schema that keeps presentation edits outside simulation state.",
+      "task_id": "2027-01-01-duck-zero-na-portfolio-gate",
+      "role": "Video and animation production planning, rational timelines, shot manifests and media handoff.",
+      "contribution": "Add an exact rational tick-to-frame handoff contract for DIND editorial timelines without allowing presentation time to mutate authoritative simulation state.",
       "deliverables": [
-        "schemas/hyr-replay-shot-handoff.v1.schema.json",
+        "schemas/duck-host-timeline-clock-handoff.v1.schema.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 6cf4d85fc91dc4697e37a117e5ce8f05f01ecc84e5cfe3131f3ee5e917b68804 on feat/hyr-replay-foundation-2027-01-01. Local task record commit 5175c46e79cb04c2e62b42bab73f1a2b4d51e9e1a008c858ffbb84dec1582cfc. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Artifact commit c39e1a3c4e4fa135008599b5971b849578c44039199a11140a437a3a2803561d on feat/2027-01-01-duck-zero-na-portfolio-gate; GitHub fetch and JSON.parse succeeded; 7 required top-level contract declarations were checked.",
+      "verification": {
+        "source_commit": "c39e1a3c4e4fa135008599b5971b849578c44039199a11140a437a3a2803561d",
+        "branch": "feat/2027-01-01-duck-zero-na-portfolio-gate",
+        "checks": [
+          {
+            "name": "artifact JSON parse and required-field assertions",
+            "command": "GitHub fetch_file + JSON.parse + required-field assertions",
+            "result": "passed"
+          }
+        ]
+      },
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/Noi",
-      "role": "Offline media playback, visual review, look-development and raw-pixel inspection.",
-      "contribution": "Specify separate evidence for replay integrity, simulation checkpoints, raw renderer pixels and display-only grading.",
+      "task_id": "2027-01-01-duck-zero-na-portfolio-gate",
+      "role": "Offline-first media playback, look development, codec/render evidence and frame review.",
+      "contribution": "Add an offline-only capability snapshot contract that distinguishes detected, available, selected and actually used media backends without implicit network access.",
       "deliverables": [
-        "docs/HYR_REPLAY_RAW_FRAME_REVIEW_PROTOCOL_V1.md",
+        "schemas/offline-capability-review-snapshot.v1.schema.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 79bf9363910190e97ef123beab434e20cb760fb7e3fe9d1458e5d78072c415c8 on feat/hyr-replay-foundation-2027-01-01. Local task record commit 8100325c61b0ef0c267281fd439061ba9dec324e6718ff5ffdd3314710199384. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Artifact commit 99fdc2ed13d1a5e5f2015329cfc61bfdee925e01421ec5f1f76dcba057082c4c on feat/2027-01-01-duck-zero-na-portfolio-gate; GitHub fetch and JSON.parse succeeded; 8 required top-level contract declarations were checked.",
+      "verification": {
+        "source_commit": "99fdc2ed13d1a5e5f2015329cfc61bfdee925e01421ec5f1f76dcba057082c4c",
+        "branch": "feat/2027-01-01-duck-zero-na-portfolio-gate",
+        "checks": [
+          {
+            "name": "artifact JSON parse and required-field assertions",
+            "command": "GitHub fetch_file + JSON.parse + required-field assertions",
+            "result": "passed"
+          }
+        ]
+      },
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/Builder-UPT",
-      "role": "Build orchestration, guarded toolchain discovery, deterministic test execution and release packaging.",
-      "contribution": "Add a machine-readable C17 and Zig build/test plan with explicit commands, no Python requirement and fail-closed handling for missing tools.",
+      "task_id": "2027-01-01-duck-zero-na-portfolio-gate",
+      "role": "Guarded toolchain discovery, approved build execution, verification receipts and packaging.",
+      "contribution": "Publish a reviewed, non-executing build plan for DAK's local task-gate checks with explicit approval, fixed argument arrays, timeouts and reproducible receipts.",
       "deliverables": [
-        "examples/hyr-replay-zig-build-plan.v1.json",
+        "examples/duck-portfolio-gate-build-plan.v1.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 643d67fcf948a083bbd20b1d0cab4f05a5f732c008f0707fe9e1a216b0044e45 on feat/hyr-replay-foundation-2027-01-01. Local task record commit 9e0e1a868602918ed93aef3c730242d28e0ec8d536766c8f88e475aa1e377b55. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Artifact commit 1201f23d36612294ece9dc8770802f88236c130013a42af344fc3bb905f20542 on feat/2027-01-01-duck-zero-na-portfolio-gate; GitHub fetch and JSON.parse succeeded; 6 required top-level contract declarations were checked.",
+      "verification": {
+        "source_commit": "1201f23d36612294ece9dc8770802f88236c130013a42af344fc3bb905f20542",
+        "branch": "feat/2027-01-01-duck-zero-na-portfolio-gate",
+        "checks": [
+          {
+            "name": "artifact JSON parse and required-field assertions",
+            "command": "GitHub fetch_file + JSON.parse + required-field assertions",
+            "result": "passed"
+          }
+        ]
+      },
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/HopeYouRise",
-      "role": "Authoritative bounded C17 reusable engine runtime, deterministic simulation, reference renderer, rollback and replay foundation.",
-      "contribution": "Add HYRRP1 little-endian replay encode/decode, revision metadata, bounded input/checkpoint validation, C17 regression tests, CMake integration, Zig-native build graph and maturity documentation.",
+      "task_id": "2027-01-01-duck-zero-na-portfolio-gate",
+      "role": "Reusable C17 game-engine runtime, deterministic simulation and engine-side host adapter consumer.",
+      "contribution": "Define the engine-side Duck host capability adapter contract with fail-closed handling of unknown, denied and stale capabilities while keeping simulation authority in HopeYouRise.",
       "deliverables": [
-        "engine/hyr/include/hyr/hyr_replay.h",
-        "engine/hyr/src/replay.c",
-        "engine/hyr/tests/test_hyr_replay.c",
-        "engine/hyr/CMakeLists.txt",
-        "build.zig",
-        "docs/REPLAY_ENVELOPE_V1.md",
-        "docs/IMPLEMENTATION_STATUS.md",
-        "docs/DETERMINISM_AND_REPLAY.md",
+        "integrations/duck/host-capability-adapter.v1.schema.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Replay C17 codec/API/tests, CMake integration and Zig build graph are present with matching blob identities on main. The replay status section and merged task manifest are committed at 5b0338ffb460eca8982fdd7f706b27d913e200690c9ff99611349229114e2945 on the HopeYouRise task branch. Focused strict-C17 and ASan/UBSan tests passed; full repository CMake/CTest and Zig build/test remain pending.",
-      "status": "implemented",
-      "record_commit": "5b0338ffb460eca8982fdd7f706b27d913e200690c9ff99611349229114e2945"
+      "evidence": "Artifact commit 67507c4b2fe31e5bcad86740c770382f5567d3d0acebb32334dcd3f8f9880d0f on feat/2027-01-01-duck-zero-na-portfolio-gate; GitHub fetch and JSON.parse succeeded; 8 required top-level contract declarations were checked.",
+      "verification": {
+        "source_commit": "67507c4b2fe31e5bcad86740c770382f5567d3d0acebb32334dcd3f8f9880d0f",
+        "branch": "feat/2027-01-01-duck-zero-na-portfolio-gate",
+        "checks": [
+          {
+            "name": "artifact JSON parse and required-field assertions",
+            "command": "GitHub fetch_file + JSON.parse + required-field assertions",
+            "result": "passed"
+          }
+        ]
+      },
+      "status": "implemented"
     }
   ],
   "verification": {
-    "focused_c17_codec_tests": "pass",
-    "focused_address_undefined_sanitizer_tests": "pass",
-    "full_cmake_ctest": "pending",
-    "zig_build": "pending",
-    "zig_test": "pending",
-    "reaper_policy_conformance": "pending",
-    "github_pull_request_checks": "pending",
-    "portfolio_gate": "pending",
-    "notes": "The focused HYR replay codec test was compiled with strict C17 warnings-as-errors and run normally and with AddressSanitizer/UndefinedBehaviorSanitizer. The full repository suite was not run. Zig is not installed in the current local execution environment, so Zig build/test remains pending."
+    "inventory": "13-of-13 repository task records inspected and updated on the shared task branch",
+    "work_order_rows": "13-of-13 structured rows generated from the matching repository task records",
+    "exact_commit_binding": "implemented in the Reaper gate",
+    "matching_deliverable_paths": "implemented in the Reaper gate",
+    "local_DAK_gate_tests": "passed (11 tests in local mirrored workspace)",
+    "Reaper_receipt_tests": "passed (9 tests in local mirrored workspace)",
+    "Reaper_portfolio_gate": "pending until all 13 PRs are merged and their deliverables are visible on main",
+    "github_pull_request_checks": "pending"
   },
-  "completion_rule": "Do not mark verified or merge until all 13 repository task records and listed deliverables are present on their task branches, full HopeYouRise CMake/CTest is green, Zig 0.17.1 formatting/build/test is green on CI, Reaper replay policy conformance passes, all relevant PR checks are green, and the Reaper portfolio gate confirms the exact source heads and test receipts."
+  "completion_rule": "Keep the task open until all 13 task records and every declared deliverable are present on main, each remote task record matches its work-order row including exact source commit, branch, deliverables and passed checks, all repository CI checks pass, and the Reaper portfolio gate succeeds. Do not mark the work order verified while any branch, check, row or remote artifact is pending."
 }
