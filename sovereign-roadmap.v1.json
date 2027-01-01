@@ -136,7 +136,10 @@
         "DAK-002",
         "DAK-003",
         "DAK-004",
-        "DAK-005"
+        "DAK-005",
+        "DAK-006",
+        "DAK-007",
+        "DAK-008"
       ]
     },
     {
@@ -1765,6 +1768,67 @@
         "artifact_or_test_evidence"
       ],
       "risk": "medium"
+    },
+    {
+      "id": "DAK-006",
+      "owner": "dak",
+      "phase": "S3",
+      "title": "Qualify DAK Mobile catalogue, adapters and native mobile OS target profiles",
+      "dependencies": [
+        "DAK-001",
+        "DAK-002",
+        "DAK-003"
+      ],
+      "acceptance": "the DAK mobile catalogue lists source, adapter status, supported scope and limitations; PWA/Android APK, emulator, physical-device port and bootable DAK ROM are reported separately; each adapter has explicit capabilities, provenance, offline/consent behavior and contract tests; a device target is selected only with unlock/restore proof and kernel/BSP provenance",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "high"
+    },
+    {
+      "id": "DAK-007",
+      "owner": "dak",
+      "phase": "S6",
+      "title": "Deliver trustworthy DAK installation, Secure Boot, update, recovery and release path",
+      "dependencies": [
+        "DAK-002",
+        "DAK-003",
+        "DAK-004"
+      ],
+      "acceptance": "UEFI installer, signed artifacts and controlled keys, A/B update slots, boot-success checks, rollback and data-preserving recovery are implemented and tested on disposable QEMU disks and declared devices; an ISO or host installer is not reported as a production installer",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "high"
+    },
+    {
+      "id": "DAK-008",
+      "owner": "dak",
+      "phase": "S3",
+      "title": "Maintain source-linked DAK system maturity and hardware evidence register",
+      "dependencies": [
+        "DAK-001",
+        "DAK-002",
+        "DAK-003",
+        "DAK-004",
+        "DAK-005",
+        "DAK-006",
+        "DAK-007"
+      ],
+      "acceptance": "every system domain has current boundary, source evidence and test paths that exist in the same commit; statuses distinguish native partial, policy-only, host-only and planned; dependency graph is acyclic; stale baseline snapshots are explicitly dated; host, QEMU and physical-device results remain separate",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "high"
     }
   ]
 }
