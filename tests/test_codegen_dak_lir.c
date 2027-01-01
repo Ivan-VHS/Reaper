@@ -118,6 +118,7 @@ static void emits_complete_scalar_program_deterministically(void) {
     char *b = read_stream(second);
     assert(strcmp(a, b) == 0);
     assert(strstr(a, ".note.dak.abi") != NULL);
+    assert(strstr(a, ".long 4\\n") != NULL);
     assert(strstr(a, ".globl dak_program") != NULL);
     assert(strstr(a, ".globl dak_fn_1") != NULL);
     assert(strstr(a, ".globl dak_fn_2") != NULL);
