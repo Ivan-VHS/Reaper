@@ -59,8 +59,8 @@ For the exact supported targets and optional dependencies, follow the repository
 ## Cross-repository architecture
 
 - **Reaper is the language/toolchain project.** Other repositories may carry Reaper integration contracts or examples, but their own native components retain their declared implementation language and ownership.
-- **Duck is the operating-system project (repository slug: `DAK`).** Kernel foundation, native contracts, host desktop, browser shell and mobile PWA are separate execution surfaces. A host application or static preview is not evidence of kernel functionality.
-- **Pytyliki and OPlague cover different hardware concerns.** Pytyliki focuses on processor/system diagnostics and bounded measurement; OPlague focuses on device and driver inventory with a separately controlled Windows lifecycle path.
+- **DAK is the operating-system project.** Kernel foundation, native contracts, host desktop, browser shell and mobile PWA are separate execution surfaces. A host application or static preview is not evidence of kernel functionality.
+- **Pytyliki and OPlague cover different hardware concerns.** Pytyliki focuses on processor/system diagnostics and bounded measurement; OPlague focuses on read-only device and driver inventory, package inspection and evidence.
 - **VentuSample owns audio production functionality.** Audio generation, rendering, device playback and optional plug-in hosting must be documented according to their own verified targets.
 - **Kaskad, Ynifed and MEMENTO own distinct data models.** Mathematical claims, engineering decisions and task/context state must not be conflated or presented as one storage/runtime layer.
 - **SAM owns merge policy and orchestration.** It may request GitHub auto-merge, but repository protection and GitHub remain the final enforcement layer.
@@ -75,6 +75,10 @@ For the exact supported targets and optional dependencies, follow the repository
 5. Distinguish implemented and tested behavior from partial implementations, prototypes, examples, research, proposals and roadmap items.
 6. Never claim that a release, CI job, platform or hardware path is verified unless the corresponding artifact or successful run is available.
 7. Use the canonical names **Duck** for the operating system and **Reaper** for the programming language; `DAK` remains the repository slug.
+
+## Open implementation threads
+
+A dated [portfolio inventory of open, potentially unimplemented GitHub threads](PORTFOLIO_UNIMPLEMENTED_THREADS_2026-12-24.md) records 52 open Issues across eight repositories, excludes the Potreby fighting game, and notes known PR overlaps and stale findings. Treat it as a snapshot; issue acceptance criteria and current checks remain authoritative.
 
 ## Component README catalog
 
