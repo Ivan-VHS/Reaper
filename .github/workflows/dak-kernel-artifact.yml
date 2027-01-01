@@ -7,6 +7,7 @@ on:
       - "include/reaper/dak_kernel_artifact.h"
       - "include/reaper/elf64.h"
       - "src/dak_kernel_artifact.c"
+      - "tools/dak_kernel_image.c"
       - "src/elf64.c"
       - "src/elf64_link.c"
       - "src/elf64_loader.c"
@@ -43,7 +44,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Configure native Reaper tests
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DREAPER_BUILD_TESTS=ON
-      - name: Build the DAK artifact pipeline
-        run: cmake --build build --target reaper-dak-kernel-artifact-tests --parallel 2
-      - name: Verify DAK object-to-image contracts
-        run: ctest --test-dir build --output-on-failure -R "^native-dak-kernel-artifact$"
+      - name: Build the DAK artifact pipeline and CLI
+        run: cmake --build build --target reaper-dak-kernel-artifact-tests reaper-dak-kernel-image --parallel 2
+      - name: Verify DAK object-to-image and CLI contracts
+        run: ctest --test-dir build --output-on-failure -R "^native-dak-kernel-(artifact|image-help)$"
