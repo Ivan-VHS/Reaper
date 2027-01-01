@@ -30,23 +30,33 @@ set_target_properties(hyr PROPERTIES
     C_STANDARD_REQUIRED ON
     C_EXTENSIONS OFF
 )
+
+# Keep the real-time mixer as a separate leaf library for audio-only hosts.
+add_library(hyr_audio STATIC src/audio.c)
+target_include_directories(hyr_audio PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(hyr_audio PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+    C_STANDARD 17
+    C_STANDARD_REQUIRED ON
+    C_EXTENSIONS OFF
+)
 if(UNIX)
     target_link_libraries(hyr PUBLIC m)
+    target_link_libraries(hyr_audio PUBLIC m)
 endif()
 if(MSVC)
+    target_compile_options(hyr PRIVATE /W4 /sdl)
     target_compile_options(hyr_audio PRIVATE /W4 /sdl)
 else()
     target_compile_options(hyr PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-    if(UNIX)
-        target_link_libraries(hyr PUBLIC m)
-    endif()
+    target_compile_options(hyr_audio PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
 if(HYR_ENABLE_TESTS)
     add_executable(hyr-tests tests/test_hyr.c)
     target_link_libraries(hyr-tests PRIVATE hyr)
     add_executable(hyr-audio-tests tests/test_audio.c)
-    target_link_libraries(hyr-audio-tests PRIVATE hyr)
+    target_link_libraries(hyr-audio-tests PRIVATE hyr_audio)
     if(MSVC)
         target_compile_options(hyr-tests PRIVATE /W4 /UNDEBUG)
         target_compile_options(hyr-audio-tests PRIVATE /W4 /UNDEBUG)
@@ -55,6 +65,7 @@ if(HYR_ENABLE_TESTS)
         target_compile_options(hyr-audio-tests PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
     endif()
     add_test(NAME hyr-core COMMAND hyr-tests)
+    add_test(NAME hyr-audio COMMAND hyr-audio-tests)
 
     add_executable(hyr-render-plus-tests tests/test_render_plus.c)
     target_link_libraries(hyr-render-plus-tests PRIVATE hyr)
