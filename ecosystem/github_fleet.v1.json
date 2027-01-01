@@ -123,7 +123,7 @@
       "role": "operating_system_and_host_platform",
       "head_sha": "ca969cd20fefc60f098078dbf28d5588c6a00e44",
       "default_branch": "main",
-      "native_authority": "Duck operating-system kernel/platform, native ABI, services and desktop/session host.",
+      "native_authority": "Duck OS kernel and platform; C11/DABI64 native core; C++17/Qt desktop; Python host services.",
       "task_adapter": {
         "role": "Duck operating-system platform integration",
         "task_translation": "Translate the task into Duck OS native platform, kernel/service/ABI, desktop/session, package/capability, or system-integration behavior without bypassing privilege and capability boundaries.",
