@@ -49,7 +49,11 @@ export craft cutover_classify(path, content) {
         yield "FOREIGN_IMPLEMENTATION"
     }
     when cutover_has_suffix(path, ".rpr") {
-        when cutover_contains(content, "# py-import:") or cutover_contains(content, "# py-stmt:") or cutover_contains(content, "# py-ann:") or cutover_contains(content, "# py-assign:") {
+        make import_marker := "# py-" ++ "import:"
+        make statement_marker := "# py-" ++ "stmt:"
+        make annotation_marker := "# py-" ++ "ann:"
+        make assignment_marker := "# py-" ++ "assign:"
+        when cutover_contains(content, import_marker) or cutover_contains(content, statement_marker) or cutover_contains(content, annotation_marker) or cutover_contains(content, assignment_marker) {
             yield "REAPER_TRANSLATION_DEBT"
         }
         yield "REAPER_SOURCE"
