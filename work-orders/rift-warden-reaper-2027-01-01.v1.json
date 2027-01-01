@@ -1,0 +1,296 @@
+{
+  "schema_version": 1,
+  "task_id": "2027-01-01-rift-warden-reaper",
+  "title": "Implement Rift Warden as a Reaper-authored DAK Illidia game with all-repository contract support",
+  "state": "implemented-source-pending-runtime-verification",
+  "inventory_checked_at": "2027-01-01",
+  "branch": "feat/rift-warden-reaper-2027-01-01",
+  "required_repositories": [
+    "Ivan-VHS/Pytyliki",
+    "Ivan-VHS/Reaper",
+    "Ivan-VHS/OPlague",
+    "Ivan-VHS/VentuSample",
+    "Ivan-VHS/DAK",
+    "Ivan-VHS/Kaskad",
+    "Ivan-VHS/SAM",
+    "Ivan-VHS/Kungen",
+    "Ivan-VHS/Potreby",
+    "Ivan-VHS/DIND",
+    "Ivan-VHS/Noi",
+    "Ivan-VHS/Builder-UPT",
+    "Ivan-VHS/HopeYouRise"
+  ],
+  "repositories": [
+    {
+      "repository": "Ivan-VHS/Pytyliki",
+      "role": "Read-only hardware timing, processor/frame-budget diagnostics and qualification evidence.",
+      "contribution": "Add a Reaper timing-profile validator and evidence contract that distinguishes not-measured from measured host timing. Also repair the Reaper submodule mapping and the no-Python workflow's CMake package/command.",
+      "deliverables": [
+        "policy/rift_warden/frame_budget.rpr",
+        "tests/rift_warden_frame_budget.rpr",
+        "docs/RIFT_WARDEN_TIMING_EVIDENCE_V1.md",
+        ".portfolio/task.json",
+        ".gitmodules",
+        ".github/workflows/reaper-toolchain.yml"
+      ],
+      "status": "implemented-source-pending-runtime-verification",
+      "pull_request": {
+        "number": 960,
+        "url": "https://github.com/Ivan-VHS/Pytyliki/pull/960",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      }
+    },
+    {
+      "repository": "Ivan-VHS/Reaper",
+      "role": "Canonical Reaper language policy, application boundary and 13-repository orchestration.",
+      "contribution": "Add bounded session/input/render admission rules and a central all-repository work order.",
+      "deliverables": [
+        "applications/rift_warden/host_policy.rpr",
+        "tests/rift_warden_host_policy.rpr",
+        "docs/RIFT_WARDEN_REAPER_APPLICATION_V1.md",
+        "work-orders/rift-warden-reaper-2027-01-01.v1.json",
+        ".portfolio/task.json"
+      ],
+      "status": "implemented-source-pending-runtime-verification",
+      "pull_request": {
+        "number": 1538,
+        "url": "https://github.com/Ivan-VHS/Reaper/pull/1538",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      }
+    },
+    {
+      "repository": "Ivan-VHS/OPlague",
+      "role": "Driver/package trust, signing provenance and security evidence.",
+      "contribution": "Add fail-closed asset-package evidence admission bound to publisher, digest, signature state and exact target profile. Also restore the canonical Reaper gitlink mapping required for checkout.",
+      "deliverables": [
+        "policy/rift_warden/package_trust.rpr",
+        "tests/rift_warden_package_trust.rpr",
+        "docs/RIFT_WARDEN_ASSET_TRUST_V1.md",
+        ".portfolio/task.json",
+        ".gitmodules",
+        "docs/RIFT_WARDEN_SUBMODULE_CHECKOUT_FIX_V1.md"
+      ],
+      "status": "implemented-source-pending-runtime-verification",
+      "pull_request": {
+        "number": 795,
+        "url": "https://github.com/Ivan-VHS/OPlague/pull/795",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      }
+    },
+    {
+      "repository": "Ivan-VHS/VentuSample",
+      "role": "Exclusive audio/DSP/samples/device-output implementation owner.",
+      "contribution": "Add a Reaper-only audio cue event envelope for parry, phase, boss, overheat and victory events; no DSP/backend duplication. Also restore the canonical existing Reaper submodule URL mapping for checkout.",
+      "deliverables": [
+        "policy/rift_warden/audio_cues.rpr",
+        "tests/rift_warden_audio_cues.rpr",
+        "docs/RIFT_WARDEN_AUDIO_HANDOFF_V1.md",
+        ".portfolio/task.json",
+        ".gitmodules"
+      ],
+      "status": "implemented-source-pending-runtime-verification",
+      "pull_request": {
+        "number": 824,
+        "url": "https://github.com/Ivan-VHS/VentuSample/pull/824",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      }
+    },
+    {
+      "repository": "Ivan-VHS/DAK",
+      "role": "Target OS, Illidia game catalogue, host simulation and application integration.",
+      "contribution": "Author the Rift Warden gameplay rules and tests only in Reaper; add manifest, documentation and a non-launchable Illidia catalogue entry. Also restore the canonical existing Reaper submodule URL mapping for checkout.",
+      "deliverables": [
+        "src/applications/illidia/games/rift_warden.rpr",
+        "tests/rift_warden_game.rpr",
+        "config/games/rift-warden/manifest.v1.json",
+        "docs/DAK_RIFT_WARDEN_REAPER_ONLY_V1.md",
+        "config/catalogs/games.v1.json",
+        "src/applications/illidia/games/README.md",
+        ".portfolio/task.json",
+        ".gitmodules"
+      ],
+      "status": "implemented-source-pending-runtime-verification",
+      "pull_request": {
+        "number": 1311,
+        "url": "https://github.com/Ivan-VHS/DAK/pull/1311",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      }
+    },
+    {
+      "repository": "Ivan-VHS/Kaskad",
+      "role": "Exact integer arithmetic and invariant research.",
+      "contribution": "Add independent six-strike damage, phase-boundary and parry-window invariants. Also restore the canonical existing Reaper submodule URL mapping for checkout.",
+      "deliverables": [
+        "reaper/rift_warden/invariants.rpr",
+        "tests/rift_warden_invariants.rpr",
+        "docs/RIFT_WARDEN_COMBAT_ARITHMETIC_V1.md",
+        ".portfolio/task.json",
+        ".gitmodules"
+      ],
+      "status": "implemented-source-pending-runtime-verification",
+      "pull_request": {
+        "number": 681,
+        "url": "https://github.com/Ivan-VHS/Kaskad/pull/681",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      }
+    },
+    {
+      "repository": "Ivan-VHS/SAM",
+      "role": "Delivery receipts, release gating, audit and merge safeguards.",
+      "contribution": "Add a fail-closed release receipt requiring Reaper execution, host integration, assets, capture review, device qualification and rollback evidence.",
+      "deliverables": [
+        "policy/rift_warden/release_gate.rpr",
+        "tests/rift_warden_release_gate.rpr",
+        "docs/RIFT_WARDEN_RELEASE_GATE_V1.md",
+        ".portfolio/task.json"
+      ],
+      "status": "implemented-source-pending-runtime-verification",
+      "pull_request": {
+        "number": 394,
+        "url": "https://github.com/Ivan-VHS/SAM/pull/394",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      }
+    },
+    {
+      "repository": "Ivan-VHS/Kungen",
+      "role": "Learning curriculum, instruction and timing practice.",
+      "contribution": "Add an executable Reaper lesson/quiz for parry boundaries, phase apertures and boss attack cadence.",
+      "deliverables": [
+        "curriculum/reaper/rift_warden_timing.rpr",
+        "tests/rift_warden_timing_lesson.rpr",
+        "docs/RIFT_WARDEN_TIMING_LESSON_V1.md",
+        ".portfolio/task.json"
+      ],
+      "status": "implemented-source-pending-runtime-verification",
+      "pull_request": {
+        "number": 376,
+        "url": "https://github.com/Ivan-VHS/Kungen/pull/376",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      }
+    },
+    {
+      "repository": "Ivan-VHS/Potreby",
+      "role": "Independent game consumer semantics and normalized input/lifecycle boundary.",
+      "contribution": "Define a namespaced Rift Warden input vocabulary and reject Potreby fighter action leakage and active input during suspension.",
+      "deliverables": [
+        "policy/rift_warden/consumer_boundary.rpr",
+        "tests/rift_warden_consumer_boundary.rpr",
+        "docs/RIFT_WARDEN_INPUT_BOUNDARY_V1.md",
+        ".portfolio/task.json"
+      ],
+      "status": "implemented-source-pending-runtime-verification",
+      "pull_request": {
+        "number": 222,
+        "url": "https://github.com/Ivan-VHS/Potreby/pull/222",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      }
+    },
+    {
+      "repository": "Ivan-VHS/DIND",
+      "role": "Animation, presentation timelines, shot/event handoff.",
+      "contribution": "Add bounded presentation event scheduling with a hard invariant that presentation cannot mutate the simulation tick.",
+      "deliverables": [
+        "reaper/rift_warden/presentation_timeline.rpr",
+        "tests/rift_warden_presentation_timeline.rpr",
+        "docs/RIFT_WARDEN_PRESENTATION_TIMELINE_V1.md",
+        ".portfolio/task.json"
+      ],
+      "status": "implemented-source-pending-runtime-verification",
+      "pull_request": {
+        "number": 180,
+        "url": "https://github.com/Ivan-VHS/DIND/pull/180",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      }
+    },
+    {
+      "repository": "Ivan-VHS/Noi",
+      "role": "Offline visual review, image capture and provenance.",
+      "contribution": "Add provenance validation that strictly separates concepts, host captures and physical-device captures.",
+      "deliverables": [
+        "policy/rift_warden/capture_provenance.rpr",
+        "tests/rift_warden_capture_provenance.rpr",
+        "docs/RIFT_WARDEN_CAPTURE_PROVENANCE_V1.md",
+        ".portfolio/task.json"
+      ],
+      "status": "implemented-source-pending-runtime-verification",
+      "pull_request": {
+        "number": 119,
+        "url": "https://github.com/Ivan-VHS/Noi/pull/119",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      }
+    },
+    {
+      "repository": "Ivan-VHS/Builder-UPT",
+      "role": "Reproducible build/package planning and artifact evidence.",
+      "contribution": "Add a Reaper-only package manifest validator that keeps launchable false while runner, host and asset gates are pending.",
+      "deliverables": [
+        "reaper/rift_warden/package_contract.rpr",
+        "tests/rift_warden_package_contract.rpr",
+        "docs/RIFT_WARDEN_PACKAGE_CONTRACT_V1.md",
+        ".portfolio/task.json"
+      ],
+      "status": "implemented-source-pending-runtime-verification",
+      "pull_request": {
+        "number": 112,
+        "url": "https://github.com/Ivan-VHS/Builder-UPT/pull/112",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      }
+    },
+    {
+      "repository": "Ivan-VHS/HopeYouRise",
+      "role": "Reusable engine runtime, deterministic snapshots and host integration boundary.",
+      "contribution": "Add a Reaper bridge contract for 60 Hz generation-bound world snapshots and consecutive tick receipts without modifying/copying the engine backend.",
+      "deliverables": [
+        "src/integrations/reaper/games/rift_warden/engine_bridge.rpr",
+        "tests/reaper/rift_warden_engine_bridge.rpr",
+        "docs/RIFT_WARDEN_ENGINE_BRIDGE_V1.md",
+        ".portfolio/task.json"
+      ],
+      "status": "implemented-source-pending-runtime-verification",
+      "pull_request": {
+        "number": 53,
+        "url": "https://github.com/Ivan-VHS/HopeYouRise/pull/53",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      }
+    }
+  ],
+  "verification": {
+    "local_static_delimiter_and_forbidden_syntax_checks": "pass-for-local-DAK-source-and-test",
+    "independent_six_hit_integer_arithmetic_model": "pass",
+    "reaper_vm_tests": "pending",
+    "native_host_presentation": "pending",
+    "asset_package_and_signature": "pending",
+    "device_qualification": "pending",
+    "screenshot_visual_review": "pending",
+    "release_authorization": "blocked",
+    "ci_status": "pending-after-checkout-repairs-with-known-consumer-runner-blocker",
+    "ci_note": "Checkout metadata repairs were committed for Pytyliki, OPlague, VentuSample, DAK and Kaskad; the linked Reaper/Kaskad commit IDs exist in their canonical repositories. Pytyliki's no-Python toolchain workflow now installs and invokes cmake rather than the nonexistent scripts/cmake command. The OPlague checkout error is resolved, but its Beelzebul workflow then fails at Python unittest discovery over a .rpr file (0 tests collected, exit code 5); this is an existing migration/runner integration defect and is not represented as passing. VentuSample native desktop/DSP workflows and UI/layout checks, Kaskad research-site startup, and Potreby/Noi release workflows have also shown failures in the sampled CI run; their causes are not all verified. New branch-head runs are pending. No CI green result is claimed."
+  },
+  "completion_rule": "Do not mark the game launchable or merge the portfolio until every repository task record and source artifact is present on the task branch, all Reaper fixtures pass on the pinned Reaper runtime, host presentation and asset package checks pass, capture provenance is reviewed, exact target qualification and rollback evidence exist, and the aggregate PR checks are green."
+}

@@ -1,18 +1,15 @@
 {
   "schema_version": 1,
-  "task_id": "2027-01-01-hyr-replay-zig-foundation",
+  "task_id": "2027-01-01-rift-warden-reaper-dak",
   "repository": "Ivan-VHS/Reaper",
-  "contribution": "Add Reaper-owned game/runtime/policy revision admission, replay-frame and checkpoint ordering validators, explicit replay module/flow ownership and tests, remove the stale HYR audio-runtime assignment, and coordinate the 13-repository work order.",
+  "contribution": "Own the Reaper application boundary for Rift Warden, add session/input/render request validators, conformance fixtures and the central all-13-repository work order; keep Reaper as the only gameplay rules language.",
   "deliverables": [
-    "applications/hope_you_rise/replay_policy.rpr",
-    "tests/hope_you_rise_replay_policy.rpr",
-    "docs/HYR_REPLAY_REAPER_POLICY_V1.md",
-    "portfolio-work-order.json",
-    ".portfolio/task.json",
-    "applications/hope_you_rise/manifest.v1.json",
-    "applications/hope_you_rise/architecture_policy.rpr",
-    "tests/hope_you_rise_architecture.rpr"
+    "applications/rift_warden/host_policy.rpr",
+    "tests/rift_warden_host_policy.rpr",
+    "docs/RIFT_WARDEN_REAPER_APPLICATION_V1.md",
+    "work-orders/rift-warden-reaper-2027-01-01.v1.json",
+    ".portfolio/task.json"
   ],
-  "evidence": "Reaper replay policy/test source and architecture/manifest integration are present on feat/hyr-replay-foundation-2027-01-01. The stale HYR audio-runtime assignment and audio output capability have been removed; the application manifest now points to Reaper replay policy, while audio implementation remains with VentuSample and file access remains with DAK. Reaper policy tests and global portfolio gate remain pending.",
+  "evidence": "Reaper host boundary policy, fixtures, documentation and central 13-repository work order are committed on feat/rift-warden-reaper-2027-01-01. Local static syntax surface checks cover only DAK's main source/test pair; Reaper VM execution for all fixtures remains pending.",
   "status": "implemented"
 }

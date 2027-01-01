@@ -1,0 +1,32 @@
+import "../applications/rift_warden/host_policy.rpr" as host
+
+make caps := ["game.input.read", "game.simulation.advance", "graphics.surface.acquire", "graphics.surface.present"]
+make session := ["dak.rift-warden.session.v1", 42, 60, caps]
+assert(host["rift_host_session_valid"](session), "60 Hz session with declared capabilities is admitted")
+assert(not host["rift_host_session_valid"](["dak.rift-warden.session.v1", 42, 120, caps]),
+    "unsupported tick profile is rejected")
+assert(not host["rift_host_session_valid"](["dak.rift-warden.session.v1", 42, 60, ["game.input.read"]]),
+    "missing simulation capability is rejected")
+
+make input := ["dak.rift-warden.input.v1", 1, 20, 4, 0]
+assert(host["rift_host_input_valid"](input), "normalized Pulse Vault input is valid")
+assert(not host["rift_host_input_valid"](["dak.rift-warden.input.v1", 1, 20, 8, 0]),
+    "unknown action id is rejected")
+assert(not host["rift_host_input_valid"](["dak.rift-warden.input.v1", 1, 20, 0, 50]),
+    "reaction time is forbidden on non-timing actions")
+
+make batch := [
+    ["dak.rift-warden.input.v1", 1, 20, 4, 0],
+    ["dak.rift-warden.input.v1", 2, 21, 0, 0]
+]
+assert(host["rift_host_input_batch_valid"](batch, 0, 0), "ordered input batch is admitted")
+assert(not host["rift_host_input_batch_valid"]([batch[1], batch[0]], 0, 0),
+    "decreasing sequence is rejected")
+assert(host["rift_host_frame_profile_valid"](60, 8, 250000), "bounded fixed-step host profile is valid")
+assert(not host["rift_host_frame_profile_valid"](144, 8, 250000), "variable tick rate is rejected")
+
+make render := ["dak.rift-warden.render-request.v1", 20, 0, 98304, 1, 1000]
+assert(host["rift_host_render_request_valid"](render), "render descriptor is bounded")
+assert(not host["rift_host_render_request_valid"](["wrong", 20, 0, 98304, 1, 1000]),
+    "unknown render descriptor schema is rejected")
+emit "RIFT_WARDEN_HOST_POLICY:PASS"
