@@ -1,17 +1,8 @@
 # Reaper documentation
 
-- [HopeYouRise Audio Engine v1](../hyr/docs/AUDIO_ENGINE_V1.md) — bounded C17 game music/SFX mixer, realtime DSP, sample-rate/bit-depth profiles and verification boundary.
-- [HYR Audio Integration v1](HYR_AUDIO_INTEGRATION_V1.md) — Reaper policy, DAK host bridge and device-provider ownership.
+## Controlled architecture
 
-## Portfolio and cross-repository documentation
-
-- [Ivan-VHS project portfolio](IVAN_VHS_PORTFOLIO_INDEX.md) — one canonical map of all ten connected repositories, build/test entry points and cross-project ownership boundaries.
-- [Nested README catalog](IVAN_VHS_README_CATALOG.md) — navigation to all 315 component, integration, example and subproject README files across the portfolio.
-
-## GitHub automation and engineering assistants
-
-- [GitHub Auto-Mentor & Forge v3.1](github_mentor_forge.rpr) — declarative Reaper policy for repository bootstrap, repair, CI/CD, review, issues, API safety, untrusted-content handling and release readiness. It requires a separate permission-scoped host adapter and does not execute GitHub operations itself.
-- [Code Mentor v2](../CodeMentor_v2.rpr) — general Reaper-native engineering reference module; the Forge profile adds the specialized GitHub repository-automation policy.
+- [Controlled Implosion Standard v1](CONTROLLED_IMPLOSION_V1.md) — semantic-core convergence, explicit effects and backend conformance.
 
 ## Documentation governance
 
