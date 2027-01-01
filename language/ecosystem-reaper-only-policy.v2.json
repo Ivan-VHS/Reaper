@@ -1,0 +1,137 @@
+{
+  "schema": "ivan-vhs.reaper-only-ecosystem-policy.v2",
+  "version": 2,
+  "effective_snapshot": "2027-01-01",
+  "owner": "Ivan-VHS",
+  "target": {
+    "language": "Reaper",
+    "extension": ".rpr",
+    "policy": "All repository-owned portable application, product, policy, validation, orchestration, test and tooling logic is authored in Reaper once the relevant compiler/runtime capability and migration evidence gates pass."
+  },
+  "current_scope": {
+    "captured_on": "2027-01-01",
+    "repository_count": 13,
+    "tracked_files": 61807,
+    "count_semantics": "Recursive Git tree blob counts on each default main branch. Includes code, documentation, declarative files, assets, generated and vendored content; it is not a source-code count and is not a conversion denominator.",
+    "migration_complete": false,
+    "legacy_retirement_allowed": false,
+    "repositories": [
+      {
+        "repository": "Ivan-VHS/Reaper",
+        "role": "language compiler, runtime, standard library and orchestration",
+        "tracked_files": 20849,
+        "tree_sha": "4424cbb443142703a4a3833560dabf57d3ea5f60"
+      },
+      {
+        "repository": "Ivan-VHS/DAK",
+        "role": "operating system, kernel, drivers, services and desktop",
+        "tracked_files": 19298,
+        "tree_sha": "e3a6169ad4603383be1ba2fb2f966ff67c280ad6"
+      },
+      {
+        "repository": "Ivan-VHS/Potreby",
+        "role": "game application and engine consumer",
+        "tracked_files": 11319,
+        "tree_sha": "61692f2eacf672ae784033be95ede3db71c3788249c6f1fb6ed648eb336f199a"
+      },
+      {
+        "repository": "Ivan-VHS/VentuSample",
+        "role": "audio application, DSP and sample generation",
+        "tracked_files": 1829,
+        "tree_sha": "338c2e673673b52199585b881d0cedf7723d54be"
+      },
+      {
+        "repository": "Ivan-VHS/Pytyliki",
+        "role": "native processor, memory, ABI and diagnostics",
+        "tracked_files": 2110,
+        "tree_sha": "6e51e1f00fdafa0d781203c939d0621dabe2a7f6"
+      },
+      {
+        "repository": "Ivan-VHS/OPlague",
+        "role": "device inspection, evidence and security workbench",
+        "tracked_files": 1454,
+        "tree_sha": "ce52c14f0cd1d1f376a77c5c0615d53e48286b0d"
+      },
+      {
+        "repository": "Ivan-VHS/Kaskad",
+        "role": "mathematical research, exact computation and evidence",
+        "tracked_files": 1300,
+        "tree_sha": "53ade6b9ebfbcae866f15f6fc2cc4993a56d78b4"
+      },
+      {
+        "repository": "Ivan-VHS/SAM",
+        "role": "merge automation, queue policy and delivery coordination",
+        "tracked_files": 1030,
+        "tree_sha": "a2e9e07e276c9b82445739a737dfaaecbd560f72f85f8eb944462b31e9e8ce55"
+      },
+      {
+        "repository": "Ivan-VHS/Kungen",
+        "role": "catalogue, training and content workflows",
+        "tracked_files": 912,
+        "tree_sha": "6da284992f297cf95996bd27c99f24aa0824b10001b536810ff52436a8614c7b"
+      },
+      {
+        "repository": "Ivan-VHS/DIND",
+        "role": "native desktop and animation application",
+        "tracked_files": 718,
+        "tree_sha": "eafb3ca20af936e67fe3300bb0a77fa5a207b8d023203b1ed58e80801827725f"
+      },
+      {
+        "repository": "Ivan-VHS/Noi",
+        "role": "native media runtime and presentation",
+        "tracked_files": 489,
+        "tree_sha": "256ed6d78833ab4fdc9387ccbd453cb3b695f1c95dee58edcf175a77df9e2440"
+      },
+      {
+        "repository": "Ivan-VHS/Builder-UPT",
+        "role": "build tooling and project generation",
+        "tracked_files": 199,
+        "tree_sha": "5178aca49dbecc17db96ae86e727d77fcd0c57710fdb3a5498d4fe9587ad6eee"
+      },
+      {
+        "repository": "Ivan-VHS/HopeYouRise",
+        "role": "reusable game engine and runtime",
+        "tracked_files": 300,
+        "tree_sha": "aec9f469ddc59a36c31e2cca107d30969f25ca76cb405babe5a6849e32e42513"
+      }
+    ]
+  },
+  "historical_baseline": {
+    "policy": "language/ecosystem-reaper-only-policy.v1.json",
+    "effective_snapshot": "2026-12-11",
+    "repository_count": 9,
+    "tracked_source_and_dsl_files": 4275,
+    "existing_reaper_profile_files": 1094,
+    "legacy_language_files": 3181,
+    "note": "Historical source/DSL-only inventory. Do not compare it with current_scope.tracked_files: the date, repository scope and counting method differ."
+  },
+  "migration_order": [
+    "Reaper compiler, runtime, standard library and reliable module/effect/host contracts",
+    "Shared pure logic, validators, deterministic transformations and conformance harnesses",
+    "Pytyliki ABI/native primitives and OPlague read-only inspection slices",
+    "VentuSample DSP planning and sample-accurate audio slices",
+    "DAK boot/kernel/driver/system-service/desktop vertical slices",
+    "Potreby and HopeYouRise game/engine logic and runtime bridges",
+    "SAM, Kaskad, Kungen, DIND, Noi and Builder-UPT domain workflows and host boundaries",
+    "Clean-host verification, dependency retirement and release qualification"
+  ],
+  "required_migration_evidence": [
+    "source path, ownership, source commit and behavior description",
+    "target Reaper module, imports, effects and host adapter contracts",
+    "positive, negative, malformed-input, boundary and deterministic regression vectors",
+    "differential results against the previous implementation",
+    "public API, ABI, data format, persistence and protocol compatibility results",
+    "build, test, platform integration, security, resource and performance evidence",
+    "caller/call-graph switch evidence, dependency audit and rollback procedure",
+    "reviewed owner approval before deleting the previous implementation"
+  ],
+  "invariants": [
+    "No mass extension renames and no source conversion based on file suffix alone.",
+    "Declarative manifests, schemas, workflow definitions, documentation, mathematical proofs and product assets remain in their native formats unless they contain embedded executable logic.",
+    "Third-party and vendored code is not rewritten or relicensed.",
+    "Native boot, driver, device, GUI, audio callback and platform ABI code remains behind explicit versioned contracts until equivalent Reaper targets are qualified.",
+    "No previous implementation is deleted before all retirement gates pass.",
+    "Each repository retains its ownership boundary; shared Reaper modules and versioned adapters connect the fleet.",
+    "All repository changes land through reviewed pull requests; main is not modified directly."
+  ]
+}
