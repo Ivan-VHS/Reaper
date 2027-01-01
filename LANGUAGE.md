@@ -3,7 +3,8 @@
 **Normative specification:** [Reaper Language Canon v1](docs/LANGUAGE_CANON.md)  
 **Machine-readable contract:** [language/language-canon.v1.json](language/language-canon.v1.json)
 **Evolution capability profile:** [Reaper Evolution Profile v1](docs/REAPER_EVOLUTION_PROFILE_V1.md) · [machine-readable inventory](reaper/evolution_profile.v1.json)
-**2027 direction:** [Compact core, stronger guarantees](docs/REAPER_2027_COMPACT_CORE.md)
+
+Inspect the versioned capability map with `python -m reaper --language-capabilities`; search a capability or Russian trait with `python -m reaper --language-capability QUERY`. Each entry states its maturity, implementation mechanism, evidence and scope limit.
 
 Inspect the versioned capability map with `python -m reaper --language-capabilities`; search a capability or Russian trait with `python -m reaper --language-capability QUERY`. Each entry states its maturity, implementation mechanism, evidence and scope limit.
 
