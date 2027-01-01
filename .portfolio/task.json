@@ -2,13 +2,17 @@
   "schema_version": 1,
   "task_id": "2027-01-01-hyr-replay-zig-foundation",
   "repository": "Ivan-VHS/Reaper",
-  "contribution": "Own Reaper's replay admission and game-policy rules, maintain version compatibility checks for game/runtime/policy/tick-rate, validate frame/checkpoint sequencing and CRC32 trust boundaries, and coordinate the 13-repository replay work order.",
+  "contribution": "Add Reaper-owned game/runtime/policy revision admission, replay-frame and checkpoint ordering validators, explicit replay module/flow ownership and tests, remove the stale HYR audio-runtime assignment, enforce host-selected file capabilities, and coordinate the 13-repository work order.",
   "deliverables": [
     "applications/hope_you_rise/replay_policy.rpr",
     "tests/hope_you_rise_replay_policy.rpr",
     "docs/HYR_REPLAY_REAPER_POLICY_V1.md",
-    "portfolio-work-order.json"
+    "portfolio-work-order.json",
+    ".portfolio/task.json",
+    "applications/hope_you_rise/manifest.v1.json",
+    "applications/hope_you_rise/architecture_policy.rpr",
+    "tests/hope_you_rise_architecture.rpr"
   ],
-  "evidence": "Reaper replay policy and test source commit c14e92fd5f51aed226750e74d6ad572d0472bbbd is present on feat/hyr-replay-foundation-2027-01-01. The central 13-repository work order and local record are added in the follow-up branch commit. Reaper policy conformance and global portfolio gate remain pending.",
+  "evidence": "Reaper replay policy/test source commit c14e92fd5f51aed226750e74d6ad572d0472bbbd plus architecture/manifest integration updates are present on feat/hyr-replay-foundation-2027-01-01. The stale HYR audio-runtime assignment and audio output capability have been removed; the app manifest now points to Reaper replay policy and explicit Duck user-selected file capabilities. Reaper policy tests and global portfolio gate remain pending.",
   "status": "implemented"
 }

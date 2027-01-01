@@ -28,14 +28,14 @@
       "path": "combat.rpr"
     },
     {
+      "id": "replay-policy",
+      "owner": "reaper",
+      "path": "replay_policy.rpr"
+    },
+    {
       "id": "presentation-policy",
       "owner": "reaper",
       "path": "presentation_policy.rpr"
-    },
-    {
-      "id": "audio-runtime",
-      "owner": "hyr",
-      "path": "../../hyr"
     }
   ],
   "capabilities_required": [
@@ -43,7 +43,8 @@
     "game.simulation.advance",
     "graphics.surface.acquire",
     "graphics.surface.present",
-    "audio.output.f32_stereo"
+    "user.file.read.selected",
+    "user.file.write.selected"
   ],
   "kernel_loading": false,
   "automatic_execution": false

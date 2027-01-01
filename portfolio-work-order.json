@@ -34,15 +34,18 @@
     {
       "repository": "Ivan-VHS/Reaper",
       "role": "Reaper language/toolchain, deterministic game-policy validation and canonical portfolio orchestration.",
-      "contribution": "Add game/runtime/policy revision admission, replay-frame and checkpoint ordering validators, CRC32 trust-boundary tests and the 13-repository work order.",
+      "contribution": "Add Reaper-owned game/runtime/policy revision admission, replay-frame and checkpoint ordering validators, explicit replay module/flow ownership and tests, remove the stale HYR audio-runtime assignment, enforce host-selected file capabilities, and coordinate the 13-repository work order.",
       "deliverables": [
         "applications/hope_you_rise/replay_policy.rpr",
         "tests/hope_you_rise_replay_policy.rpr",
         "docs/HYR_REPLAY_REAPER_POLICY_V1.md",
         "portfolio-work-order.json",
-        ".portfolio/task.json"
+        ".portfolio/task.json",
+        "applications/hope_you_rise/manifest.v1.json",
+        "applications/hope_you_rise/architecture_policy.rpr",
+        "tests/hope_you_rise_architecture.rpr"
       ],
-      "evidence": "Artifact commit c14e92fd5f51aed226750e74d6ad572d0472bbbd on feat/hyr-replay-foundation-2027-01-01. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
+      "evidence": "Replay policy/test source commit c14e92fd5f51aed226750e74d6ad572d0472bbbd and ownership/integration updates are on feat/hyr-replay-foundation-2027-01-01. The application manifest now assigns replay admission to Reaper, leaves audio runtime exclusively in VentuSample, and uses explicit user-selected host file capabilities. Reaper policy conformance and global portfolio gate remain pending.",
       "status": "implemented"
     },
     {
