@@ -56,4 +56,52 @@ when consolidation["suite_for"]("repo:ventusample") == "ventusample-workstation"
     # py-stmt: raise AssertionError("VentuSample must own the audio/DSP suite")
 }
 
+when consolidation["suite_for"]("system-tools") == "dak-system" {
+    emit "PASS alias.system_tools_to_dak_system"
+} otherwise {
+    # py-stmt: raise AssertionError("system-tools must resolve to DAK System")
+}
+
+when consolidation["suite_for"]("reaper-app:chrono_synapse") == "dak-system" {
+    emit "PASS app.chrono_synapse_to_dak_system"
+} otherwise {
+    # py-stmt: raise AssertionError("Chrono-Synapse route missing")
+}
+
+when consolidation["suite_for"]("reaper-app:document_forge") == "mora-office" {
+    emit "PASS app.document_forge_to_mora_office"
+} otherwise {
+    # py-stmt: raise AssertionError("Document Forge route missing")
+}
+
+when consolidation["suite_for"]("reaper-app:frameforge") == "mora-creative" {
+    emit "PASS app.frameforge_to_mora_creative"
+} otherwise {
+    # py-stmt: raise AssertionError("FrameForge route missing")
+}
+
+when consolidation["suite_for"]("reaper-app:judo") == "dak-security" {
+    emit "PASS app.judo_to_dak_security"
+} otherwise {
+    # py-stmt: raise AssertionError("Judo route missing")
+}
+
+when consolidation["suite_for"]("reaper-app:lolo") == "dak-connect" {
+    emit "PASS app.lolo_to_dak_connect"
+} otherwise {
+    # py-stmt: raise AssertionError("LoLo route missing")
+}
+
+when consolidation["suite_for"]("service:capability-broker") == "dak-system" {
+    emit "PASS service.capability_broker_to_dak_system"
+} otherwise {
+    # py-stmt: raise AssertionError("Capability Broker route missing")
+}
+
+when consolidation["suite_for"]("provider:audio-endpoint-routing") == "ventusample-workstation" {
+    emit "PASS provider.audio_endpoint_under_ventusample_workspace"
+} otherwise {
+    # py-stmt: raise AssertionError("audio endpoint routing workspace missing")
+}
+
 emit "PASS suite.consolidation.contract"
