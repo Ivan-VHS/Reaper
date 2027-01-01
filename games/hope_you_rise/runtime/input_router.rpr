@@ -42,15 +42,14 @@ export craft hyrin_axis_normalize(axis, deadzone) {
 export craft hyrin_direction_from_axes(axis_x, axis_y, deadzone) {
     make nx := hyrin_axis_normalize(axis_x, deadzone)
     make ny := hyrin_axis_normalize(axis_y, deadzone)
-    when nx[0] == "ERR" or ny[0] == "ERR" { yield 0 }
-    when nx[1] == 0 and ny[1] == 0 { yield 5 }
-    when nx[1] < 0 and ny[1] < 0 { yield 7 }
-    when nx[1] == 0 and ny[1] < 0 { yield 8 }
-    when nx[1] > 0 and ny[1] < 0 { yield 9 }
-    when nx[1] < 0 and ny[1] == 0 { yield 4 }
-    when nx[1] > 0 and ny[1] == 0 { yield 6 }
-    when nx[1] < 0 and ny[1] > 0 { yield 1 }
-    when nx[1] == 0 and ny[1] > 0 { yield 2 }
+    when nx == 0 and ny == 0 { yield 5 }
+    when nx < 0 and ny < 0 { yield 7 }
+    when nx == 0 and ny < 0 { yield 8 }
+    when nx > 0 and ny < 0 { yield 9 }
+    when nx < 0 and ny == 0 { yield 4 }
+    when nx > 0 and ny == 0 { yield 6 }
+    when nx < 0 and ny > 0 { yield 1 }
+    when nx == 0 and ny > 0 { yield 2 }
     yield 3
 }
 
@@ -60,12 +59,12 @@ export craft hyrin_normalize_input(input, deadzone) {
         yield ["ERR", "HYRIN-E0002"]
     }
     when not input[6] {
-        yield ["OK", [input[0], input[1], input[2], 5, 0, 0]]
+        yield ["OK", [input[0], input[1], input[2], 5, 0, 0, 0]]
     }
     make direction := hyrin_direction_from_axes(input[3], input[4], deadzone)
     make axis_x := hyrin_axis_normalize(input[3], deadzone)
     make axis_y := hyrin_axis_normalize(input[4], deadzone)
-    yield ["OK", [input[0], input[1], input[2], direction, axis_x[1], axis_y[1], input[5]]]
+    yield ["OK", [input[0], input[1], input[2], direction, axis_x, axis_y, input[5]]]
 }
 
 # Buffer item: [sequence, tick, direction, buttons].
@@ -121,7 +120,7 @@ export craft hyrin_buffer_append(events, event, player_index, maximum_items) {
 }
 
 export craft hyrin_motion_matches(events, directions, button_mask, current_tick, maximum_gap) {
-    when kind(events) != "list" or kind(directions) != "list" or
+    when not hyrin_buffer_valid(events, 0, HYRIN_MAX_BUFFER) or kind(directions) != "list" or
          size(directions) < 2 or size(directions) > HYRIN_MAX_BUFFER or
          not hyrin_integer_between(button_mask, 0, HYRIN_BUTTON_LIMIT) or
          not hyrin_integer_between(current_tick, 0, 9007199254740991) or
