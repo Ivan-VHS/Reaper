@@ -119,6 +119,309 @@ static uint32_t decode_u32_be(const unsigned char header[4]) {
            (uint32_t)header[3];
 }
 
+static void json_skip_whitespace(
+    const unsigned char *bytes,
+    size_t length,
+    size_t *position
+) {
+    while (*position < length &&
+           (bytes[*position] == (unsigned char)' ' ||
+            bytes[*position] == (unsigned char)'\t' ||
+            bytes[*position] == (unsigned char)'\n' ||
+            bytes[*position] == (unsigned char)'\r')) {
+        ++(*position);
+    }
+}
+
+static int json_skip_string(
+    const unsigned char *bytes,
+    size_t length,
+    size_t *position
+) {
+    if (*position >= length || bytes[*position] != (unsigned char)'"') return 0;
+    ++(*position);
+    while (*position < length) {
+        unsigned char byte = bytes[*position];
+        if (byte == (unsigned char)'"') {
+            ++(*position);
+            return 1;
+        }
+        if (byte < UINT8_C(0x20)) return 0;
+        if (byte == (unsigned char)'\\') {
+            ++(*position);
+            if (*position >= length) return 0;
+            if (bytes[*position] == (unsigned char)'u') {
+                size_t index;
+                if (length - *position < 5U) return 0;
+                for (index = 1U; index <= 4U; ++index) {
+                    unsigned char escape = bytes[*position + index];
+                    if (!((escape >= (unsigned char)'0' && escape <= (unsigned char)'9') ||
+                          (escape >= (unsigned char)'a' && escape <= (unsigned char)'f') ||
+                          (escape >= (unsigned char)'A' && escape <= (unsigned char)'F'))) {
+                        return 0;
+                    }
+                }
+                *position += 5U;
+                continue;
+            }
+            if (bytes[*position] != (unsigned char)'"' &&
+                bytes[*position] != (unsigned char)'\\' &&
+                bytes[*position] != (unsigned char)'/' &&
+                bytes[*position] != (unsigned char)'b' &&
+                bytes[*position] != (unsigned char)'f' &&
+                bytes[*position] != (unsigned char)'n' &&
+                bytes[*position] != (unsigned char)'r' &&
+                bytes[*position] != (unsigned char)'t') {
+                return 0;
+            }
+            ++(*position);
+            continue;
+        }
+        ++(*position);
+    }
+    return 0;
+}
+
+static int json_skip_value(
+    const unsigned char *bytes,
+    size_t length,
+    size_t *position
+) {
+    unsigned char closing[REAPER_POLYGLOT_MAX_JSON_DEPTH + 2U];
+    size_t depth = 0U;
+    json_skip_whitespace(bytes, length, position);
+    if (*position >= length) return 0;
+
+    if (bytes[*position] == (unsigned char)'"') {
+        return json_skip_string(bytes, length, position);
+    }
+    if (bytes[*position] == (unsigned char)'{' ||
+        bytes[*position] == (unsigned char)'[') {
+        closing[depth++] = bytes[*position] == (unsigned char)'{'
+            ? (unsigned char)'}' : (unsigned char)']';
+        ++(*position);
+        while (*position < length && depth > 0U) {
+            unsigned char byte = bytes[*position];
+            if (byte == (unsigned char)'"') {
+                if (!json_skip_string(bytes, length, position)) return 0;
+                continue;
+            }
+            if (byte == (unsigned char)'{' || byte == (unsigned char)'[') {
+                if (depth >= (size_t)(REAPER_POLYGLOT_MAX_JSON_DEPTH + 1U)) return 0;
+                closing[depth++] = byte == (unsigned char)'{'
+                    ? (unsigned char)'}' : (unsigned char)']';
+                ++(*position);
+                continue;
+            }
+            if (byte == (unsigned char)'}' || byte == (unsigned char)']') {
+                if (depth == 0U || closing[depth - 1U] != byte) return 0;
+                --depth;
+                ++(*position);
+                continue;
+            }
+            ++(*position);
+        }
+        return depth == 0U;
+    }
+
+    {
+        size_t start = *position;
+        while (*position < length &&
+               bytes[*position] != (unsigned char)',' &&
+               bytes[*position] != (unsigned char)'}' &&
+               bytes[*position] != (unsigned char)']' &&
+               bytes[*position] != (unsigned char)' ' &&
+               bytes[*position] != (unsigned char)'\t' &&
+               bytes[*position] != (unsigned char)'\n' &&
+               bytes[*position] != (unsigned char)'\r') {
+            ++(*position);
+        }
+        return *position > start;
+    }
+}
+
+/* Find one direct object member. Duplicate copies of the requested key are rejected. */
+static int json_find_top_level_member(
+    const unsigned char *bytes,
+    size_t length,
+    const char *wanted_key,
+    size_t *value_start,
+    size_t *value_end,
+    int *found
+) {
+    size_t position = 0U;
+    size_t wanted_length;
+
+    if (bytes == NULL || wanted_key == NULL || value_start == NULL ||
+        value_end == NULL || found == NULL) return 0;
+    *found = 0;
+    wanted_length = strlen(wanted_key);
+    json_skip_whitespace(bytes, length, &position);
+    if (position >= length || bytes[position] != (unsigned char)'{') return 0;
+    ++position;
+
+    for (;;) {
+        size_t key_start;
+        size_t key_end;
+        size_t current_value_start;
+        size_t current_value_end;
+        int matches;
+
+        json_skip_whitespace(bytes, length, &position);
+        if (position >= length) return 0;
+        if (bytes[position] == (unsigned char)'}') {
+            ++position;
+            break;
+        }
+
+        key_start = position;
+        if (!json_skip_string(bytes, length, &position)) return 0;
+        key_end = position - 1U;
+        matches = key_end - (key_start + 1U) == wanted_length &&
+                  memcmp(bytes + key_start + 1U, wanted_key, wanted_length) == 0;
+
+        json_skip_whitespace(bytes, length, &position);
+        if (position >= length || bytes[position] != (unsigned char)':') return 0;
+        ++position;
+        json_skip_whitespace(bytes, length, &position);
+        current_value_start = position;
+        if (!json_skip_value(bytes, length, &position)) return 0;
+        current_value_end = position;
+
+        if (matches) {
+            if (*found != 0) return 0;
+            *found = 1;
+            *value_start = current_value_start;
+            *value_end = current_value_end;
+        }
+
+        json_skip_whitespace(bytes, length, &position);
+        if (position >= length) return 0;
+        if (bytes[position] == (unsigned char)'}') {
+            ++position;
+            break;
+        }
+        if (bytes[position] != (unsigned char)',') return 0;
+        ++position;
+    }
+
+    json_skip_whitespace(bytes, length, &position);
+    return position == length;
+}
+
+static int json_member_string_token(
+    const unsigned char *bytes,
+    size_t length,
+    const char *key,
+    const unsigned char **token,
+    size_t *token_length
+) {
+    size_t start = 0U;
+    size_t end = 0U;
+    size_t position;
+    int found = 0;
+    if (!json_find_top_level_member(bytes, length, key, &start, &end, &found) ||
+        found == 0 || start >= end || bytes[start] != (unsigned char)'"') return 0;
+    position = start;
+    if (!json_skip_string(bytes, length, &position) || position != end) return 0;
+    *token = bytes + start + 1U;
+    *token_length = end - start - 2U;
+    return 1;
+}
+
+static int json_member_boolean(
+    const unsigned char *bytes,
+    size_t length,
+    const char *key,
+    int *value
+) {
+    size_t start = 0U;
+    size_t end = 0U;
+    int found = 0;
+    if (!json_find_top_level_member(bytes, length, key, &start, &end, &found) ||
+        found == 0) return 0;
+    if (end - start == 4U && memcmp(bytes + start, "true", 4U) == 0) {
+        *value = 1;
+        return 1;
+    }
+    if (end - start == 5U && memcmp(bytes + start, "false", 5U) == 0) {
+        *value = 0;
+        return 1;
+    }
+    return 0;
+}
+
+static int json_member_exists(
+    const unsigned char *bytes,
+    size_t length,
+    const char *key
+) {
+    size_t start = 0U;
+    size_t end = 0U;
+    int found = 0;
+    return json_find_top_level_member(
+               bytes, length, key, &start, &end, &found
+           ) && found != 0;
+}
+
+static int valid_provider_result_envelope(
+    const char *request_json,
+    size_t request_bytes,
+    const char *response_json,
+    size_t response_bytes
+) {
+    static const char request_schema[] = "vhs.module-call.v1";
+    static const char result_schema[] = "vhs.module-result.v1";
+    const unsigned char *request_schema_token = NULL;
+    const unsigned char *response_schema_token = NULL;
+    const unsigned char *request_id_token = NULL;
+    const unsigned char *response_id_token = NULL;
+    size_t request_schema_length = 0U;
+    size_t response_schema_length = 0U;
+    size_t request_id_length = 0U;
+    size_t response_id_length = 0U;
+    int ok = 0;
+
+    if (!json_member_string_token(
+            (const unsigned char *)request_json, request_bytes, "schema",
+            &request_schema_token, &request_schema_length) ||
+        request_schema_length != sizeof(request_schema) - 1U ||
+        memcmp(request_schema_token, request_schema, request_schema_length) != 0 ||
+        !json_member_string_token(
+            (const unsigned char *)request_json, request_bytes, "request_id",
+            &request_id_token, &request_id_length) ||
+        request_id_length == 0U ||
+        !json_member_string_token(
+            (const unsigned char *)response_json, response_bytes, "schema",
+            &response_schema_token, &response_schema_length) ||
+        response_schema_length != sizeof(result_schema) - 1U ||
+        memcmp(response_schema_token, result_schema, response_schema_length) != 0 ||
+        !json_member_string_token(
+            (const unsigned char *)response_json, response_bytes, "request_id",
+            &response_id_token, &response_id_length) ||
+        request_id_length != response_id_length ||
+        memcmp(request_id_token, response_id_token, request_id_length) != 0 ||
+        !json_member_boolean(
+            (const unsigned char *)response_json, response_bytes, "ok", &ok)) {
+        return 0;
+    }
+
+    if (ok != 0) {
+        return json_member_exists(
+                   (const unsigned char *)response_json, response_bytes, "result"
+               ) &&
+               !json_member_exists(
+                   (const unsigned char *)response_json, response_bytes, "error"
+               );
+    }
+    return json_member_exists(
+               (const unsigned char *)response_json, response_bytes, "error"
+           ) &&
+           !json_member_exists(
+               (const unsigned char *)response_json, response_bytes, "result"
+           );
+}
+
 static int valid_channel(const ReaperProviderChannelV1 *channel) {
     return channel != NULL &&
            channel->abi_version == REAPER_PROVIDER_TRANSPORT_ABI_VERSION &&
@@ -264,6 +567,15 @@ int reaper_polyglot_provider_dispatch_v1(
     if (status != REAPER_PROVIDER_TRANSPORT_OK) {
         write_diagnostic(diagnostic, diagnostic_capacity,
                          reaper_provider_transport_status_name(status));
+        return -1;
+    }
+    if (!valid_provider_result_envelope(
+            request->request_json, (size_t)request->request_json_size,
+            response_json, *response_size)) {
+        *response_size = 0U;
+        provider->channel->cancel(provider->channel->context);
+        write_diagnostic(diagnostic, diagnostic_capacity,
+                         "provider result envelope is invalid or request_id does not match");
         return -1;
     }
     return 0;
