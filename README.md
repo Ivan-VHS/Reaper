@@ -108,3 +108,12 @@ Reaper (`.rpr`) is the canonical language for this repository's application logi
 ## Maintainer
 
 [ Ivan-VHS ](https://github.com/Ivan-VHS) · [License](LICENSE)
+
+---
+
+## Repository motto
+
+- **Русский:** «Язык заслуживает доверия, когда смысл программы остаётся ясным от исходного кода до выполнения.»
+- **Українська:** «Мова заслуговує на довіру, коли зміст програми залишається зрозумілим від вихідного коду до виконання.»
+- **English:** “A language earns trust when a program’s meaning remains clear from source to execution.”
+- **中文：**「当程序的含义从源代码到执行始终清晰，语言才值得信赖。」
