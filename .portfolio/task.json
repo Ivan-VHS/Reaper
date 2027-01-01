@@ -1,18 +1,18 @@
 {
   "schema_version": 1,
-  "task_id": "2027-01-01-hyr-replay-zig-foundation",
+  "task_id": "2027-01-01-dak-anthem-mobile-os-platform",
   "repository": "Ivan-VHS/Reaper",
-  "contribution": "Add Reaper-owned game/runtime/policy revision admission, replay-frame and checkpoint ordering validators, explicit replay module/flow ownership and tests, remove the stale HYR audio-runtime assignment, and coordinate the 13-repository work order.",
+  "contribution": "Create the canonical cross-repository DAK Anthem mobile OS build policy and thirteen-repository work order; define reproducible plan admission, exact architecture/device-class/profile matching, bounded no-shell execution and evidence-based release boundaries.",
   "deliverables": [
-    "applications/hope_you_rise/replay_policy.rpr",
-    "tests/hope_you_rise_replay_policy.rpr",
-    "docs/HYR_REPLAY_REAPER_POLICY_V1.md",
+    "docs/DAK_ANTHEM_BUILD_ORCHESTRATION_V1.md",
+    "docs/DAK_ANTHEM_BUILD_PLAN_V1.schema.json",
+    "tests/test_dak_anthem_build_plan.rpr",
+    "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
     "portfolio-work-order.json",
     ".portfolio/task.json",
-    "applications/hope_you_rise/manifest.v1.json",
-    "applications/hope_you_rise/architecture_policy.rpr",
-    "tests/hope_you_rise_architecture.rpr"
+    ".portfolio/history/2027-01-01-hyr-replay-zig-foundation.json",
+    "portfolio-work-orders/2027-01-01-hyr-replay-zig-foundation.json"
   ],
-  "evidence": "Reaper replay policy/test source and architecture/manifest integration are present on feat/hyr-replay-foundation-2027-01-01. The stale HYR audio-runtime assignment and audio output capability have been removed; the application manifest now points to Reaper replay policy, while audio implementation remains with VentuSample and file access remains with DAK. Reaper policy tests and global portfolio gate remain pending.",
+  "evidence": "New policy/schema/test and the 13-row work order are on feat/dak-anthem-mobile-os-platform-2027-01-01. The previous HYR work order and local record are archived on this branch. Reaper main requires a pull request and reaper-8-gates; CI has not passed and this task remains unverified.",
   "status": "implemented"
 }
