@@ -1,6 +1,6 @@
 # HYR — HopeYouRise Engine v3
 
-HYR is a standalone, embeddable C17 game-runtime and software-rendering library. It is built independently from the Reaper language toolchain and can be hosted by Reaper, DAK or another application without granting the engine operating-system privileges.
+HYR is a standalone, embeddable C17 game-runtime and software-rendering library. It is built independently from the Reaper language toolchain and can be hosted by Reaper, Duck or another application without granting the engine operating-system privileges.
 
 - generation-qualified world entities and texture handles;
 - Q16.16 fixed-step simulation with an all-or-nothing catch-up frame;
@@ -11,7 +11,6 @@ HYR is a standalone, embeddable C17 game-runtime and software-rendering library.
 - deterministic CPU reference rendering for solid/textured sprites;
 - canonical field-by-field world hash schema v3;
 - caller-owned scene serialization, an edit-command/undo model, snapshot rollback ring and per-player input timeline;
-- fixed-capacity PCM16 voice mixer.
 
 - Caller-owned fixed-capacity world storage; no heap allocation in the core.
 - World-scoped, generation-checked entity handles; stale and cross-world handles fail closed.
@@ -23,7 +22,7 @@ HYR is a standalone, embeddable C17 game-runtime and software-rendering library.
 - Bounded Carmack-era technique pack in `hyr/techniques.h`: dirty-tile invalidation, fixed-point 2.5D grid ray casting, front-to-back BSP traversal, visplane span merging, PVS bitsets, generation-aware LRU surface/page cache, triangle scan conversion, cubic Bezier tessellation, validated material-pass descriptors, Q16.16 square-root/reciprocal-square-root and trigonometric LUT, 2D software light accumulation, asset-descriptor admission and frame-budget evidence.
 - Offline execution policy: network prediction/transport/server discovery and VR timewarp/stereo are not built into the runtime. Self-modifying code is explicitly disabled. GPU stencil shadow volumes remain a future qualified backend capability.
 
-The engine library itself is native C17. Reaper's `.rpr` modules define application/game policy and validation. DAK is a host and platform provider; the engine is not a kernel module.
+The engine library itself is native C17. Reaper's `.rpr` modules define application/game policy and validation. Duck is a host and platform provider; the engine is not a kernel module.
 
 ## Build HYR on its own
 
@@ -39,9 +38,9 @@ The same library is available as a subdirectory of the Reaper build. The public 
 
 **HYR owns:** world state, entity lifecycle, fixed ticks, engine-level collision queries and CPU software rendering primitives.
 
-## Audio runtime
+## Audio boundary
 
-The C17 audio module provides 64 fixed voice slots, 8 buses, fractional sample-rate conversion, looping/one-shot playback, pitch and pan, gain ramps, bus mute/solo, low-pass filtering, soft saturation, bit-depth reduction and sample-rate character profiles. The callback allocates no memory and takes no blocking locks. See the Audio Engine v1 document under hyr/docs for the API, tests and qualification limits.
+HYR emits validated gameplay sound-cue intents only. It does not ship a mixer, DSP graph, PCM decoder, streaming engine or audio-device callback. VentuSample owns all audio authoring, rendering and processing modules; Duck owns physical device lifecycle and the trusted platform audio adapter. Audio failure cannot mutate combat or fixed-tick simulation state.
 
 ## Current scope
 
