@@ -6,7 +6,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from reaper.ide_support import SOURCE_EXTENSIONS, highlight_spans
+from reaper.errors import LexError, ParseError
+from reaper.ide_support import highlight_spans
 from reaper.ir import lower
 from reaper.language_service import LanguageService
 from reaper.native_compiler import compile_source
@@ -44,9 +45,11 @@ class SyntaxProfileTests(unittest.TestCase):
         self.assertEqual(resolve_syntax_profile(filename="main.most-uk").profile_id, "most-uk")
         self.assertEqual(resolve_syntax_profile(filename="main.most-uk").default_locale, "uk")
         self.assertEqual(resolve_syntax_profile(filename="main.ka").profile_id, "ka")
-        self.assertEqual(resolve_syntax_profile(filename="main.ka").default_locale, "uk")
-        self.assertTrue(profiles["ka"].unicode_identifiers)
-        self.assertFalse(profiles["reaper"].unicode_identifiers)
+        self.assertEqual(resolve_syntax_profile(filename="main.ka").locale, "uk")
+        self.assertTrue(resolve_syntax_profile(filename="main.ka").unicode_identifiers)
+        self.assertEqual(resolve_syntax_profile(filename="main.most").locale, "ru")
+        self.assertTrue(resolve_syntax_profile(filename="main.most").unicode_identifiers)
+        self.assertEqual(resolve_syntax_profile(filename="main.most").version, "1.0.0")
 
     def test_explicit_profile_overrides_extension_without_content_guessing(self) -> None:
         profile = resolve_syntax_profile("most-uk", "ordinary.rpr")
@@ -69,6 +72,54 @@ class SyntaxProfileTests(unittest.TestCase):
         self.assertEqual(shapes[0], shapes[1])
         self.assertEqual(shapes[0], shapes[2])
         self.assertEqual(shapes[0], shapes[3])
+
+    def test_most_and_ka_sources_share_identical_semantics_and_ir(self) -> None:
+        sources = (
+            ("main.rpr", "craft double(value) { yield value * 2 }\nmake total := [1, 2, 3] :: map(double) :: sum()\nemit total\n"),
+            ("main.most", "функция double(value) { вернуть value * 2 }\nобъявить total := [1, 2, 3] :: map(double) :: sum()\nпоказать total\n"),
+            ("main.ka", "функція double(value) { повернути value * 2 }\nнехай total := [1, 2, 3] :: map(double) :: sum()\nвивести total\n"),
+        )
+        shapes = []
+        for filename, source in sources:
+            module = lower(parse(source, filename), filename)
+            shapes.append(tuple((item.op, item.argument) for item in module.code))
+            output: list[str] = []
+            Interpreter(output=output.append).run(source, filename)
+            self.assertEqual(output, ["12"])
+        self.assertEqual(shapes[0], shapes[1])
+        self.assertEqual(shapes[0], shapes[2])
+
+    def test_profile_aliases_are_exact_and_reserved_words_fail_closed(self) -> None:
+        from reaper.lexer import tokenize
+        self.assertEqual(tokenize("нехай value := 1", "main.most")[0].kind, "IDENT")
+        self.assertEqual(tokenize("объявить value := 1", "main.ka")[0].kind, "IDENT")
+        self.assertEqual(tokenize("ритуал handler", "main.most")[0].kind, "FN")
+        with self.assertRaises(ParseError):
+            parse("ритуал handler {}", "main.most")
+
+    def test_most_and_ka_unicode_identifiers_execute(self) -> None:
+        programs = (
+            ("main.most", "функция удвоить(значение) { вернуть значение * 2 }\nобъявить сумма := удвоить(21)\nпоказать сумма\n"),
+            ("main.ka", "функція подвоїти(значення) { повернути значення * 2 }\nнехай сума := подвоїти(21)\nвивести сума\n"),
+        )
+        for filename, source in programs:
+            output: list[str] = []
+            Interpreter(output=output.append).run(source, filename)
+            self.assertEqual(output, ["42"])
+
+    def test_unicode_identifiers_follow_the_pinned_xid_contract(self) -> None:
+        from reaper.lexer import tokenize
+
+        decomposed_name = "е\u0301мя"
+        for filename in ("main.most", "main.ka"):
+            tokens = tokenize(f"{decomposed_name} := 1", filename)
+            self.assertEqual(tokens[0].kind, "IDENT")
+            self.assertEqual(tokens[0].value, decomposed_name)
+
+            for invalid_name in ("😀name", "\u0301name", "Ж★name"):
+                with self.subTest(filename=filename, invalid_name=invalid_name):
+                    with self.assertRaises(LexError):
+                        tokenize(f"{invalid_name} := 1", filename)
 
     def test_native_aot_parser_accepts_explicit_syntax_override(self) -> None:
         generated = compile_source(

@@ -19,7 +19,7 @@ from .syntax_profiles import (
     CLASSIC_KEYWORD_ALIASES,
     KA_KEYWORD_ALIASES,
     MOST_UK_KEYWORD_ALIASES,
-    REAPER_KEYWORD_ALIASES,
+    MOST_RU_KEYWORD_ALIASES as KEYWORD_ALIASES,
     resolve_syntax_profile,
 )
 
@@ -171,9 +171,9 @@ class Lexer:
                 self._string()
             elif char.isascii() and char.isdigit():
                 self._number()
-            elif (char.isascii() and (char.isalpha() or char == "_")) or is_xid_start(char):
-                # Exact localized aliases are accepted in every profile. Arbitrary
-                # Unicode identifiers remain gated by the selected source profile.
+            elif (char.isascii() and (char.isalpha() or char == "_")) or (
+                self.profile.unicode_identifiers and is_xid_start(char)
+            ):
                 self._identifier()
             else:
                 self._operator_or_punctuation()
@@ -351,9 +351,8 @@ class Lexer:
         start_line, start_column = self.line, self.column
         start, byte_start = self.index, self.byte_index
         while (
-            (self._peek().isascii() and self._peek().isalnum())
-            or self._peek() == "_"
-            or is_xid_continue(self._peek())
+            (self._peek().isascii() and (self._peek() == "_" or self._peek().isalnum()))
+            or (self.profile.unicode_identifiers and is_xid_continue(self._peek()))
         ):
             self._advance()
         if self.index - start > MAX_IDENTIFIER_CHARS:
