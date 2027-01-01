@@ -54,6 +54,11 @@ static void test_matrix_and_projection(void)
         assert(projected.x == Q16 / 4);
         assert(projected.y == Q16 / 8);
         assert(projected.z > 0 && projected.z < Q16);
+        assert(hyr_projection_perspective(
+            Q16, 2 * Q16, Q16, 10 * Q16, &projection
+        ) == HYR_SCENE_OK);
+        assert(projection.m[0] == Q16 / 2);
+        assert(projection.m[5] == Q16);
         assert(hyr_projection_perspective(Q16, 0, Q16, 10 * Q16, &projection)
             == HYR_SCENE_INVALID);
     }
