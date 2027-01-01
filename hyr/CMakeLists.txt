@@ -131,6 +131,9 @@ if(HYR_ENABLE_TESTS)
     add_executable(hyr-systems-tests tests/test_hyr_systems.c)
     target_link_libraries(hyr-systems-tests PRIVATE hyr)
 
+    add_executable(hyr-services-tests tests/test_hyr_services.c)
+    target_link_libraries(hyr-services-tests PRIVATE hyr)
+
     add_executable(hyr-texture-tests tests/test_hyr_texture.c)
     target_link_libraries(hyr-texture-tests PRIVATE hyr)
 
@@ -140,7 +143,7 @@ if(HYR_ENABLE_TESTS)
     if(MSVC)
         foreach(target IN ITEMS
             hyr-tests hyr-render-plus-tests hyr-systems-tests
-            hyr-texture-tests hyr-techniques-tests
+            hyr-services-tests hyr-texture-tests hyr-techniques-tests
         )
             target_compile_options(${target} PRIVATE /W4 /UNDEBUG)
         endforeach()
@@ -158,6 +161,7 @@ if(HYR_ENABLE_TESTS)
     add_test(NAME hyr-core COMMAND hyr-tests)
     add_test(NAME hyr-render-plus COMMAND hyr-render-plus-tests)
     add_test(NAME hyr-systems COMMAND hyr-systems-tests)
+    add_test(NAME hyr-services COMMAND hyr-services-tests)
     add_test(NAME hyr-texture COMMAND hyr-texture-tests)
     add_test(NAME hyr-techniques COMMAND hyr-techniques-tests)
 
