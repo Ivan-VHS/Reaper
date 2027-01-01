@@ -115,6 +115,7 @@ def check_policy(policy: dict, contract: dict) -> list[str]:
     boolean_fields = [
         "require_human_approval",
         "require_copilot_approval",
+        "require_policy_approval",
         "require_branch_protection",
         "allow_branch_protection_bypass",
         "require_current_head_approval",
@@ -127,7 +128,7 @@ def check_policy(policy: dict, contract: dict) -> list[str]:
     for field in boolean_fields:
         require(isinstance(policy.get(field), bool), f"policy field {field} must be an explicit boolean")
 
-    require(policy["require_human_approval"] or policy["require_copilot_approval"],
+    require(policy["require_human_approval"] or policy["require_copilot_approval"] or policy["require_policy_approval"],
             "at least one independent review mode must be required")
     require(policy["require_current_head_approval"], "approval must cover the exact current head")
     require(policy["require_resolved_review_threads"], "all review threads must be resolved")
@@ -160,6 +161,9 @@ def check_policy(policy: dict, contract: dict) -> list[str]:
     if policy["require_copilot_approval"]:
         require("missing-current-head-copilot-approval" in script,
                 "Copilot-review policy is not enforced by the merge script")
+    if policy["require_policy_approval"]:
+        require("policy-approved" in script,
+                "automated policy-approval mode is not enforced by the merge script")
     if policy["require_branch_protection"]:
         require("branch protection" in script.lower(),
                 "policy requires branch protection but the merge script has no protection guard")

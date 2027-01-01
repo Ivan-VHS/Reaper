@@ -10,8 +10,11 @@ jq -e '
   .schema_version == 1 and
   .base_branch == "main" and
   .merge_method == "squash" and
-  .require_human_approval == false and
-  .require_copilot_approval == true and
+  (.require_human_approval | type == "boolean") and
+  (.require_copilot_approval | type == "boolean") and
+  (.require_policy_approval | type == "boolean") and
+  (.require_human_approval or .require_copilot_approval or .require_policy_approval) and
+  ((.require_branch_protection // false) | type == "boolean") and
   .require_current_head_approval == true and
   .require_resolved_review_threads == true and
   .allow_branch_protection_bypass == false and
@@ -47,14 +50,16 @@ review_state() {
   jq -r --arg author "$author" --arg sha "$expected_sha" --arg require_human "$require_human" --arg require_copilot "$require_copilot" --arg require_policy "$require_policy" '
     [ .[]
       | select(.submitted_at != null)
-      | {login:(.user.login // ""), state:(.state // ""), commit_id:(.commit_id // ""), submitted_at:.submitted_at}
+      | {login:(.user.login // ""), type:(.user.type // ""), state:(.state // ""), commit_id:(.commit_id // ""), submitted_at:.submitted_at}
     ]
     | sort_by(.submitted_at)
     | group_by(.login)
     | map(.[-1]) as $latest
     | if any($latest[]; .login != $author and .state == "CHANGES_REQUESTED") then "changes-requested"
-      elif any($latest[]; .login == "copilot-pull-request-reviewer[bot]" and .state == "APPROVED" and .commit_id == $sha) then "approved"
-      else "missing-current-head-copilot-approval" end
+      elif $require_human == "true" and any($latest[]; .login != $author and .type != "Bot" and ((.login | endswith("[bot]")) | not) and .state == "APPROVED" and .commit_id == $sha) then "approved"
+      elif $require_copilot == "true" and any($latest[]; .login == "copilot-pull-request-reviewer[bot]" and .state == "APPROVED" and .commit_id == $sha) then "approved"
+      elif $require_policy == "true" then "policy-approved"
+      else "missing-current-head-review-approval" end
   ' <<< "$reviews_json"
 }
 get_unresolved_review_threads() {
@@ -224,8 +229,8 @@ while IFS= read -r encoded_pr; do
 
   reviews="$(gh api --paginate "repos/$REPOSITORY/pulls/$PR_NUMBER/reviews?per_page=100" --jq '.[]' | jq -s '.')"
   current_review_state="$(review_state "$reviews" "$PR_AUTHOR" "$HEAD_SHA")"
-  if [[ "$current_review_state" != "approved" ]]; then
-    block_pr "a Copilot APPROVED review on the exact current head is required; state=$current_review_state"
+  if [[ "$current_review_state" != "approved" && "$current_review_state" != "policy-approved" ]]; then
+    block_pr "automated review policy is not satisfied on the exact current head; state=$current_review_state"
     blocked_count=$((blocked_count + 1))
     echo "::endgroup::"
     continue
@@ -289,7 +294,7 @@ while IFS= read -r encoded_pr; do
   fi
   final_reviews="$(gh api --paginate "repos/$REPOSITORY/pulls/$PR_NUMBER/reviews?per_page=100" --jq '.[]' | jq -s '.')"
   final_review_state="$(review_state "$final_reviews" "$PR_AUTHOR" "$HEAD_SHA")"
-  if [[ "$final_review_state" != "approved" ]]; then
+  if [[ "$final_review_state" != "approved" && "$final_review_state" != "policy-approved" ]]; then
     block_pr "the final exact-head Copilot-review recheck failed: $final_review_state"
     blocked_count=$((blocked_count + 1))
     echo "::endgroup::"
