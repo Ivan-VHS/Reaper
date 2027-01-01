@@ -9,7 +9,7 @@
 # py-import: import unittest
 # py-import: from pathlib import Path
 # py-import: import sys
-# py-import: from reaper.polyglot_fabric import FabricError, TaskResult, execute_graph, extract_loom, load_fleet_tasks, parse_loom, parse_project_manifest
+# py-import: from reaper.polyglot_fabric import FabricError, LANGUAGE_EXTENSIONS, TaskResult, execute_graph, extract_loom, load_fleet_tasks, parse_loom, parse_project_manifest
 # class LoomContainerTests(unittest.TestCase)
 craft LoomContainerTests__test_parses_multiple_languages_and_unescapes_reserved_markers(self) {
     make source := "\n"["join"](["#!vhs-loom/1", "%%vhs:unit {\"id\":\"policy\",\"language\":\"reaper\",\"path\":\"src/policy.rpr\"}", "export craft answer() { yield 42 }", "%%vhs:end", "%%vhs:unit {\"id\":\"helper\",\"language\":\"python\",\"path\":\"tools/helper.py\"}", "print(\"mixed\")", "\\%%vhs:end", "%%vhs:end"])
@@ -187,6 +187,12 @@ craft TaskGraphTests__test_executes_real_argv_without_a_shell(self) {
     make result := execute_graph(tasks, 1)[0]
     make _ := self["assertEqual"](result["status"], "passed")
     make _ := self["assertIn"]("polyglot-ok", result["stdout"])
+}
+
+craft LoomContainerTests__test_accepts_all_five_required_runtime_formats(self) {
+    make source := "\n"["join"](["#!vhs-loom/1", "%%vhs:unit {\"id\":\"ka\",\"language\":\"reaper\",\"path\":\"policy/main.ka\"}", "yield 1", "%%vhs:end", "%%vhs:unit {\"id\":\"most\",\"language\":\"reaper\",\"path\":\"policy/main.most\"}", "yield 2", "%%vhs:end", "%%vhs:unit {\"id\":\"ptl\",\"language\":\"ptl\",\"path\":\"workers/math.ptl\"}", "bounded worker", "%%vhs:end", "%%vhs:unit {\"id\":\"opl\",\"language\":\"opl\",\"path\":\"inspection/report.opl\"}", "read only", "%%vhs:end", "%%vhs:unit {\"id\":\"gdr\",\"language\":\"godra\",\"path\":\"models/claim.gdr\"}", "claim", "%%vhs:end"])
+    make units := parse_loom(source)
+    make _ := self["assertEqual"]("[unit.language for unit in units]", ["reaper", "reaper", "ptl", "opl", "godra"])
 }
 
 if (__name__ == "__main__") {

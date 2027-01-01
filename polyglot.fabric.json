@@ -173,6 +173,39 @@
               "tools/validate_required_runtime_formats.mjs"
             ],
             "timeout": 120
+          },
+          {
+            "id": "required-runtime-runner-syntax",
+            "command": [
+              "python",
+              "-m",
+              "reaper",
+              "--check",
+              ".polyglot-fabric/runner.rpr"
+            ],
+            "timeout": 120
+          },
+          {
+            "id": "polyglot-format-registry-syntax",
+            "command": [
+              "python",
+              "-m",
+              "reaper",
+              "--check",
+              "reaper/polyglot_fabric.rpr"
+            ],
+            "timeout": 120
+          },
+          {
+            "id": "polyglot-format-registry-tests-syntax",
+            "command": [
+              "python",
+              "-m",
+              "reaper",
+              "--check",
+              "tests/test_polyglot_fabric.rpr"
+            ],
+            "timeout": 120
           }
         ]
       }

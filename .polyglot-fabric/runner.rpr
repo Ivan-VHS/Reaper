@@ -32,6 +32,32 @@ make EXT := {".py": "python", ".pyw": "python", ".js": "javascript", ".mjs": "ja
 make POLY_EXT := {"python": ".py", "javascript": ".js", "typescript": ".ts", "bash": ".sh", "powershell": ".ps1", "ruby": ".rb", "php": ".php", "perl": ".pl", "lua": ".lua", "c": ".c", "cpp": ".cpp", "rust": ".rs", "go": ".go", "reaper": ".rpr", "opl": ".opl", "oplag": ".oplag", "godra": ".gdr", "swift": ".swift", "java": ".java", "kotlin": ".kts", "haskell": ".hs", "erlang": ".erl", "elixir": ".ex", "fsharp": ".fsx", "ocaml": ".ml", "scala": ".scala", "clojure": ".clj", "julia": ".jl", "r": ".r", "nim": ".nim", "dart": ".dart", "zig": ".zig"}
 make RUNTIMES := {"python": {"command": ["python", "{file}"]}, "javascript": {"command": ["node", "{file}"]}, "typescript": {"command": ["node", "--experimental-strip-types", "{file}"]}, "bash": {"command": ["bash", "{file}"]}, "powershell": {"command": ["pwsh", "-File", "{file}"]}, "ruby": {"command": ["ruby", "{file}"]}, "php": {"command": ["php", "{file}"]}, "perl": {"command": ["perl", "{file}"]}, "lua": {"command": ["lua", "{file}"]}, "go": {"command": ["go", "run", "{file}"]}, "c": {"compile": ["cc", "{file}", "-o", "{binary}"], "run": ["{binary}"]}, "cpp": {"compile": ["c++", "-std=c++20", "{file}", "-o", "{binary}"], "run": ["{binary}"]}, "rust": {"compile": ["rustc", "{file}", "-o", "{binary}"], "run": ["{binary}"]}, "swift": {"command": ["swift", "{file}"]}, "java": {"command": ["java", "{file}"]}, "kotlin": {"command": ["kotlinc", "-script", "{file}"]}, "haskell": {"command": ["runghc", "{file}"]}, "erlang": {"command": ["escript", "{file}"]}, "elixir": {"command": ["elixir", "{file}"]}, "fsharp": {"command": ["dotnet", "fsi", "{file}"]}, "ocaml": {"command": ["ocaml", "{file}"]}, "scala": {"command": ["scala", "{file}"]}, "clojure": {"command": ["clojure", "-M", "{file}"]}, "julia": {"command": ["julia", "{file}"]}, "r": {"command": ["Rscript", "{file}"]}, "nim": {"command": ["nim", "r", "{file}"]}, "dart": {"command": ["dart", "{file}"]}, "zig": {"command": ["zig", "run", "{file}"]}}
 make HEADER := re["compile"]("^%%\\s+([A-Za-z0-9_+.#-]+)(?:\\s+name=([A-Za-z0-9_.-]+))?\\s*$")
+craft validate_runtime_authority(data, manifest_path) {
+    # Reaper admission is mandatory for the five registered source formats.
+    # py-stmt: authority = data.get("runtime_authority")
+    # py-stmt: required = {".ptl": "pytyliki", ".opl": "opl", ".ka": "reaper", ".gdr": "godra", ".most": "reaper"}
+    # py-stmt: if not isinstance(authority, dict) or authority.get("schema") != "ivhs.reaper.required-runtime-authority.v1" or authority.get("authority") != "Reaper" or authority.get("mandatory") is not True or authority.get("unknown_extension") != "reject" or authority.get("fallback") != "none": raise ValueError("Reaper mandatory runtime authority is missing or malformed")
+    # py-stmt: extensions = data.get("discovery", {}).get("extensions", {})
+    # py-stmt: runtimes = data.get("runtimes", {})
+    # py-stmt: route_errors = [extension for extension, adapter in required.items() if extensions.get(extension) != adapter or not isinstance(runtimes.get(adapter), dict) or not isinstance(runtimes.get(adapter, {}).get("command"), list) or not runtimes[adapter]["command"] or any(not isinstance(arg, str) or not arg for arg in runtimes[adapter]["command"])]
+    # py-stmt: if route_errors: raise ValueError("Reaper mandatory runtime routes are incomplete: " + ", ".join(route_errors))
+    # py-stmt: contract_root = Path(manifest_path).resolve().parent
+    # py-stmt: contract_path = (contract_root / str(authority.get("contract", ""))).resolve()
+    # py-stmt: contract_path.relative_to(contract_root)
+    # py-stmt: contract = json.loads(contract_path.read_text("utf-8"))
+    # py-stmt: consumer_authority = contract.get("runtime_authority", {})
+    # py-stmt: contract_is_canonical = contract.get("authority") == "Reaper" and contract.get("mandatory") is True
+    # py-stmt: contract_is_consumer = isinstance(consumer_authority, dict) and consumer_authority.get("name") == "Reaper" and consumer_authority.get("mandatory") is True and consumer_authority.get("fallback") == "forbidden"
+    # py-stmt: if not (contract_is_canonical or contract_is_consumer): raise ValueError("referenced format contract does not require Reaper")
+    # py-stmt: schema = contract.get("schema")
+    # py-stmt: if schema == "ivhs.reaper.required-runtime-formats.v1": contract_routes = {item.get("extension"): item.get("adapter") for item in contract.get("formats", []) if isinstance(item, dict)}
+    # py-stmt: elif schema == "ivhs.reaper.runtime-consumer.v1": contract_routes = {extension: route.get("adapter") for extension, route in contract.get("format_routes", {}).items() if isinstance(route, dict)}
+    # py-stmt: else: raise ValueError("unsupported Reaper runtime contract schema: " + str(schema))
+    # py-stmt: contract_errors = [extension for extension, adapter in required.items() if contract_routes.get(extension) != adapter]
+    # py-stmt: if contract_errors: raise ValueError("Reaper format contract routes are incomplete: " + ", ".join(contract_errors))
+    yield true
+}
+
 craft load(path) {
     # py-try
     make data := json["loads"](path["read_text"]("utf-8"))
@@ -46,6 +72,7 @@ craft load(path) {
     if ((not isinstance(data["get"]("services", []), list)) or (not isinstance(data["get"]("runtimes", {}), dict))) {
         # py-stmt: raise ValueError('services and runtimes must be arrays/objects')
     }
+    make _ := validate_runtime_authority(data, path)
     yield data
 }
 

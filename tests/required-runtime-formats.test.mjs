@@ -25,3 +25,10 @@ test("the executable policy validator passes against the Fabric manifest", () =>
   const result = spawnSync(process.execPath, ["tools/validate_required_runtime_formats.mjs"], { encoding: "utf8" });
   assert.equal(result.status, 0, result.stderr || result.stdout);
 });
+
+test("Polyglot Fabric enforces Reaper admission before loading a project", () => {
+  const runner = readFileSync(new URL("../.polyglot-fabric/runner.rpr", import.meta.url), "utf8");
+  assert.match(runner, /craft validate_runtime_authority/);
+  assert.match(runner, /validate_runtime_authority\\(data, path\\)/);
+  assert.match(runner, /Reaper mandatory runtime authority is missing or malformed/);
+});
