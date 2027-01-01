@@ -1,10 +1,22 @@
 # HopeYouRise (HYR) native engine
 
-HYR is a general-purpose C17 game engine. It is not a game. A consuming game owns its own characters, rules, levels, match state and authored assets.
+HYR is a standalone, embeddable C17 game-runtime and software-rendering library. It is built independently from the Reaper language toolchain and can be hosted by Reaper, DAK or another application without granting the engine operating-system privileges.
 
 ## Build
 
-From the repository root:
+- Caller-owned fixed-capacity world storage; no heap allocation in the core.
+- World-scoped, generation-checked entity handles; stale and cross-world handles fail closed.
+- Q16.16 fixed-step movement with a bounded accumulator and per-frame step budget.
+- Layer-masked AABB collision-pair reporting with explicit output-capacity reporting.
+- Deterministic ARGB8888 software rectangle renderer with camera transform, zoom, clipping, stable layer order and source-over alpha blending.
+- Native 2D/3D rendering extension with 12 2D and 13 3D algorithms. See [Render Plus v1](docs/RENDER_PLUS_V1.md) for the API, numeric contracts and limitations.
+- Canonical field-by-field FNV-1a state hash. The hash does not read struct padding and serializes integers in a fixed byte order, so identical logical states produce identical replay evidence on supported C implementations.
+- Bounded Carmack-era technique pack in `hyr/techniques.h`: dirty-tile invalidation, fixed-point 2.5D grid ray casting, front-to-back BSP traversal, visplane span merging, PVS bitsets, generation-aware LRU surface/page cache, triangle scan conversion, cubic Bezier tessellation, validated material-pass descriptors, Q16.16 square-root/reciprocal-square-root and trigonometric LUT, 2D software light accumulation, asset-descriptor admission and frame-budget evidence.
+- Offline execution policy: network prediction/transport/server discovery and VR timewarp/stereo are not built into the runtime. Self-modifying code is explicitly disabled. GPU stencil shadow volumes remain a future qualified backend capability.
+
+The engine library itself is native C17. Reaper's `.rpr` modules define application/game policy and validation. DAK is a host and platform provider; the engine is not a kernel module.
+
+## Build HYR on its own
 
 ```sh
 cmake -S hyr -B build/hyr -DBUILD_TESTING=ON -DHYR_ENABLE_SANITIZERS=ON -DCMAKE_BUILD_TYPE=Debug

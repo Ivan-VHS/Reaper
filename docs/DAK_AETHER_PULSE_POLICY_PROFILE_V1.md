@@ -1,19 +1,19 @@
-# Duck AETHER-PULSE policy profile — Reaper boundary v1
+# DAK AETHER-PULSE policy profile — Reaper boundary v1
 
 **Status:** integration note; no Reaper language feature or runtime API is added  
-**Owning product:** Duck  
-**Policy source:** Duck `policy/specs/system/aether_pulse.rpr`  
-**Canonical product contract:** [Duck AETHER-PULSE architecture v1](https://github.com/Ivan-VHS/DAK/blob/main/docs/AETHER_PULSE_ARCHITECTURE_V1.md)
+**Owning product:** DAK  
+**Policy source:** DAK `policy/specs/system/aether_pulse.rpr`  
+**Canonical product contract:** [DAK AETHER-PULSE architecture v1](https://github.com/Ivan-VHS/DAK/blob/main/docs/AETHER_PULSE_ARCHITECTURE_V1.md)
 
 ## Purpose
 
 AETHER-PULSE uses Reaper only for deterministic policy over already-normalized, non-identifying operating-system performance aggregates. Duck owns the OS product, privileged capabilities, service lifecycle and all Duck-specific policy files. Reaper owns the language, compiler and runtime implementation.
 
-This profile does not move Duck-owned source into the Reaper repository and does not make AETHER-PULSE a generic Reaper subsystem.
+This profile does not move DAK-owned source into the Reaper repository and does not make AETHER-PULSE a generic Reaper subsystem.
 
 ## Supported policy surface
 
-The Duck module uses the existing, documented `craft`, `when`, `yield`, list and arithmetic subset. Its input is a bounded tuple containing a local monotonic sequence, a device-local monotonic timestamp and four aggregate pressure values in the range 0–1000.
+The DAK module uses the existing, documented `craft`, `when`, `yield`, list and arithmetic subset. Its input is a bounded tuple containing a local monotonic sequence, a device-local monotonic timestamp and four aggregate pressure values in the range 0–1000.
 
 The module:
 - rejects malformed, missing or out-of-range data;
@@ -32,7 +32,7 @@ A Reaper policy result is a deterministic decision value, not an authorization t
 
 ## Compiler and maturity boundary
 
-The Duck-owned test corpus runs against its pinned Reaper reference runtime in tree-walk and VM modes. This is not evidence that native C17 AOT emits a system daemon, that Typed IR has acquired ambient platform effects, or that a Windows/Android provider exists.
+The DAK-owned test corpus runs against its pinned Reaper reference runtime in tree-walk and VM modes. This is not evidence that native C17 AOT emits a system daemon, that Typed IR has acquired ambient platform effects, or that a Windows/Android provider exists.
 
 Any future compiler change must update the Semantic Core, grammar, typed/effect model, conformance corpus and each supported backend together. Until then the policy remains within the currently implemented pure language subset.
 

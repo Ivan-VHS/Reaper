@@ -220,10 +220,4 @@ The Python reference runtime is the current behavioral baseline. Canonical IR an
 - [HYR Engine v1](HYR_ENGINE_V1.md) — standalone C17 runtime, fixed-step simulation, deterministic state hash and ownership boundaries.
 - [HopeYouRise / Reaper integration v1](HOPE_YOU_RISE_REAPER_INTEGRATION_V1.md) — combat, sprite-presentation and platform responsibility map.
 
-- [HYR ecosystem adapters v1](HYR_ECOSYSTEM_ADAPTERS_V1.md) — integration boundaries for Duck, Pytyliki, OPlague, Kaskad, MEMENTO, Ynifed, VentuSample and SAM.
-
-
-## Documentation quality profile
-
-- [Repository documentation profile](DOCUMENTATION_PROFILE_V1.md) — this project's minimum context, technical details, evidence and useful-visual rules for independently readable pages.
-- [Shared documentation standard v1.3](https://github.com/Ivan-VHS/DAK/blob/docs/standalone-visual-documentation-v1/docs/UNIFIED_DOCUMENTATION_STANDARD.md) — common document roles, self-containment, technical preservation and visual-information acceptance.
+- [HYR ecosystem adapters v1](HYR_ECOSYSTEM_ADAPTERS_V1.md) — integration boundaries for DAK, Pytyliki, OPlague, Kaskad, MEMENTO, Ynifed, VentuSample and SAM.

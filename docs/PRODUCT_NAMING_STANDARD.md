@@ -1,7 +1,7 @@
 # Ivan-VHS Product Naming Standard
 
 **Status:** normative cross-repository naming standard  
-**Version:** 1.0  
+**Version:** 1.2  
 **Scope:** product and application names, repository presentation, documentation, UI labels, module names, file and directory naming, cross-repository references.
 
 This document is the single source of truth for first-party product spellings. It standardizes identity and presentation; it does not claim that a concept is implemented merely because it appears in this catalog.
@@ -12,9 +12,8 @@ Use these exact display names and spellings in titles, prose, UI, release notes 
 
 | Canonical name | Product area | Repository / compatibility note |
 |---|---|---|
-| **Duck** | Operating system, kernel, platform services and desktop environment | Existing repository slug `DAK` is retained as a repository locator and compatibility namespace |
-| **Clo Reaper** | Integrated language platform, compiler/runtime/toolchain product identity | `Ivan-VHS/Reaper` (repository slug retained) |
-| **Reaper** | Programming language and canonical source-language identity within Clo Reaper | `Ivan-VHS/Reaper` (language and technical namespace) |
+| **DAK OS** | Operating system, kernel, platform services and desktop environment | Canonical product brand; repository: `Ivan-VHS/DAK` |
+| **Reaper** | Programming language, compiler and developer toolchain | `Ivan-VHS/Reaper` |
 | **Pytyliki** | Native processor diagnostics and repeatable measurement toolkit | `Ivan-VHS/Pytyliki` |
 | **OPlague** | Hardware inventory, driver intelligence and controlled lifecycle workbench | `Ivan-VHS/OPlague`; `OPL` remains a distinct technical language/format identifier |
 | **VentuSample** | Audio and sample-generation workstation | `Ivan-VHS/VentuSample` |
@@ -24,14 +23,14 @@ Use these exact display names and spellings in titles, prose, UI, release notes 
 | **SAM** | Safe Auto-Merge and repository-fleet control plane | `Ivan-VHS/SAM`; acronym spelling is intentional |
 | **KUNGEN** | Karate learning, reference and practice archive | Existing repository slug `Kungen`; preserve the product's uppercase display identity |
 
-### 1.1 Duck-owned application identities
+### 1.1 DAK OS-owned application identities
 
 These names are registered as first-party product/application identities. Their inclusion does not assert a particular implementation or release state.
 
 | Canonical name | Role |
 |---|---|
-| **Mora** | Duck desktop shell and desktop environment |
-| **Potreby** | Fully offline 1-v-1 fighting game for Duck |
+| **Mora** | DAK OS desktop shell and desktop environment |
+| **Potreby** | Fully offline 1-v-1 fighting game for DAK OS |
 | **Klipot** | Unified security center and security product family |
 | **Illidia** | Game launcher |
 | **Kavun** | Photo gallery |
@@ -42,10 +41,9 @@ Use each name exactly as written. Do not split, respell, translate or change the
 
 ## 2. Mandatory spelling rules
 
-- The operating system's sole user-facing product name is **Duck**. Use `Duck` in titles, prose, UI, release notes and portfolio references.
-- Keep `DAK` as the existing GitHub repository slug and preserve established `dak` technical namespaces and compatibility identifiers. Do not use `DAK`, `Dak` or `Dac` as alternate user-facing product names.
-- **Clo Reaper** is the canonical user-facing name of the integrated language platform.
-- **Reaper** remains the exact name of the programming language within Clo Reaper. Never spell the language name `RIPER`, `Riper` or `REAPER` in user-facing product copy.
+- The operating system's sole user-facing product name is **DAK OS**. Use `DAK OS` in titles, prose, UI, release notes and portfolio references. Use **DAK** as the compact brand where the operating-system context is already clear.
+- `Ivan-VHS/DAK` is the canonical repository for DAK OS. Preserve established lowercase `dak` technical namespaces and compatibility identifiers.
+- **Reaper** is the programming language and toolchain. Never spell the language name `RIPER`, `Riper` or `REAPER` in user-facing product copy.
 - The hardware product is **OPlague**. Do not normalize it to `Oplague` or `OPLAGUE`. The separate identifier `OPL` is not a spelling of the product name.
 - **MEMENTO** and **KUNGEN** retain their uppercase display identities. Their existing repository slugs remain locators.
 - **SAM** remains uppercase because it is an acronym and established product identity.
@@ -59,13 +57,13 @@ Keep the brand separate from its category or application surface. Use clear desc
 - Pytyliki Workbench.
 - OPlague Workbench.
 - VentuSample workstation.
-- Duck desktop; Mora desktop shell.
+- DAK OS desktop; Mora desktop shell.
 - Klipot Security Center.
 - Potreby fighting game.
 
 Use **Studio** for an editing or creative production surface, **Workbench** for a technical inspection/configuration surface, and **Control Center** for a product's central navigation or status surface. These suffixes describe an application surface; they do not silently rename the underlying product.
 
-Do not prepend Duck to independent product names. Clo Reaper, Pytyliki, OPlague, VentuSample, Kaskad, Ynifed, MEMENTO, SAM and KUNGEN remain independent identities. Within Clo Reaper, the programming language itself is named Reaper.
+Do not prepend DAK OS to independent product names. Reaper, Pytyliki, OPlague, VentuSample, Kaskad, Ynifed, MEMENTO, SAM and KUNGEN remain independent identities.
 
 ## 4. Identifier conventions
 
@@ -88,12 +86,11 @@ Choose names that communicate the actual domain role, state, unit or operation. 
 
 ## 5. Compatibility and migration
 
-Established technical uses of the word `duck` are not alternative OS names. Preserve the standard term **duck typing**, the Reaper structural-inspection profile and its `duck_*` built-ins. Preserve the existing `ReaperDuck*` C ABI symbol family until a separately versioned ABI migration is designed; these public symbols are compatibility identifiers, not the Duck product spelling.
+The ordinary language term **duck typing** is unrelated to the operating-system brand. Preserve it, Reaper's structural-inspection profile and its `duck_*` language built-ins. Existing C ABI symbol names that contain historical terminology remain compatibility identifiers until a separately versioned ABI migration is designed; they are not product-display names.
 
-The machine identifiers `dak` and legacy `duckos` remain schema/compatibility values only; neither changes the user-facing product name **Duck**. Preserve existing producer/consumer compatibility during any separately reviewed migration.
+Legacy machine identifiers such as `duckos` may remain accepted by existing schema versions for backward compatibility. New user-facing text and new product documentation must use **DAK OS** or **DAK**. Preserve existing producer/consumer compatibility during any separately reviewed wire-format migration.
 
-
-This is a presentation and naming correction, not authorization for destructive renames.
+This is a product-identity correction, not authorization for destructive renames.
 
 Do not rename a GitHub repository, default branch, source path, package, executable, public symbol, ABI entry, CLI flag, environment variable, diagnostic code, JSON key, database field, schema property, protocol identifier or persisted value solely to achieve visual consistency.
 
@@ -117,11 +114,10 @@ Every repository retains its domain vocabulary and visual identity. A shared nam
 ## 7. Acceptance checklist
 
 - [ ] Product names match the canonical registry exactly.
-- [ ] Duck is the only user-facing name for the operating system.
-- [ ] Clo Reaper is used for the integrated platform; Reaper is used for the programming language.
-- [ ] OPlague, MEMENTO and KUNGEN use their canonical casing.
+- [ ] DAK OS is the only user-facing name for the operating system.
+- [ ] Reaper, OPlague, MEMENTO and KUNGEN use their canonical casing.
 - [ ] Repository slugs and technical compatibility identifiers are not mistaken for product names.
-- [ ] Independent products are not prefixed with Duck.
+- [ ] Independent products are not prefixed with DAK OS.
 - [ ] New identifiers follow their implementation language's idioms.
 - [ ] No public or persisted contract was silently renamed.
 - [ ] Any actual identifier migration has an owner, compatibility plan and verification evidence.

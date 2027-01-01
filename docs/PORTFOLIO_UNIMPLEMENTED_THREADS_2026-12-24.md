@@ -72,8 +72,8 @@
 
 ### DAK — 11
 
-- [#571: P1: restore Duck OS kernel, boot-image, ABI and desktop CI gates](https://github.com/Ivan-VHS/DAK/issues/571)
-- [#575: P1: clear DAK / Duck content licensing before redistribution or open-source release](https://github.com/Ivan-VHS/DAK/issues/575)
+- [#571: P1: restore DAK OS kernel, boot-image, ABI and desktop CI gates](https://github.com/Ivan-VHS/DAK/issues/571)
+- [#575: P1: clear DAK / DAK content licensing before redistribution or open-source release](https://github.com/Ivan-VHS/DAK/issues/575)
 - [#573: P1: enforce default-branch review and required CI protection](https://github.com/Ivan-VHS/DAK/issues/573)
 - [#360: P0: Replace declared OS capabilities with an executable boot-to-user vertical slice](https://github.com/Ivan-VHS/DAK/issues/360)
 - [#242: Publish DAK system-invariant evidence for PytyRe theory engine and migrate checks](https://github.com/Ivan-VHS/DAK/issues/242)

@@ -66,7 +66,7 @@ FLEET = (
     Repository("Pytyliki", "C11 processor diagnostics and repeatable measurements", ("C", "Python", "Rust"), "https://github.com/Ivan-VHS/Pytyliki.git"),
     Repository("OPlague", "Read-only hardware inventory and driver-package analysis", ("Python", "Rust", "Slint"), "https://github.com/Ivan-VHS/OPlague.git"),
     Repository("VentuSample", "Deterministic audio generation and production engine", ("C", "C++", "Python"), "https://github.com/Ivan-VHS/VentuSample.git"),
-    Repository("DAK", "Duck platform foundations, native contracts and desktop surfaces", ("C", "C++", "Python", "JavaScript", "HTML", "CSS"), "https://github.com/Ivan-VHS/DAK.git"),
+    Repository("DAK", "DAK platform foundations, native contracts and desktop surfaces", ("C", "C++", "Python", "JavaScript", "HTML", "CSS"), "https://github.com/Ivan-VHS/DAK.git"),
     Repository("Kaskad", "K3 mathematical research, exact reference package and native tools", ("Python", "C", "HTML", "CSS"), "https://github.com/Ivan-VHS/Kaskad.git"),
     Repository("Ynifed", "Decision archive, federation manifest and typed data/proof tools", ("Python", "C", "Reaper", "SQL"), "https://github.com/Ivan-VHS/Ynifed.git"),
     Repository("MEMENTO", "Local-first task, memo and alert contracts", ("C", "Python", "C++", "Reaper"), "https://github.com/Ivan-VHS/MEMENTO.git"),
