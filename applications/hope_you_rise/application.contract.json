@@ -2,11 +2,12 @@
   "schema": "reaper.application.foundation.v1",
   "id": "reaper.hope_you_rise",
   "name": "HopeYouRise",
-  "purpose": "Deterministic real-time combat domain and bounded native combat simulation kernel.",
+  "purpose": "Deterministic real-time combat simulation with bounded CPU sprite and frame-animation presentation.",
   "source_language": "Reaper",
   "source_format": ".rpr",
   "source_files": [
     "combat_policy.rpr",
+    "presentation_policy.rpr",
     "README.md"
   ],
   "maturity": "foundation",
@@ -16,7 +17,9 @@
     "timed hit windows and geometry-based hit detection",
     "dodge, backstep, slide, jump and block movement states",
     "bounded opponent behavior decisions and short-term action memory",
-    "deterministic combat event stream"
+    "deterministic combat event stream",
+    "bounded ARGB8888 sprite-atlas rendering with nearest-neighbour sampling",
+    "deterministic tick-driven animation clips and atomic frame-event delivery"
   ],
   "native_implementation": {
     "language": "C17",
@@ -33,10 +36,21 @@
     "default_mode": "deterministic-local-simulation"
   },
   "pending": [
-    "3D rigid-body and navigation integration",
-    "animation graph and authored motion capture",
-    "renderer and GPU presentation backend",
+    "native GPU/device backend and window presentation",
+    "full animation graph, skeletal deformation and authored motion capture",
+    "asset decoding, package streaming and resource residency",
     "persistent combat replay and versioned snapshots",
     "native Reaper source conformance and cross-target numeric qualification"
-  ]
+  ],
+  "presentation_implementation": {
+    "language": "C17",
+    "header": "include/reaper/hope_you_rise_presentation.h",
+    "source": "src/hope_you_rise_presentation.c",
+    "test": "tests/test_hope_you_rise_presentation.c",
+    "formats": [
+      "argb8888-straight-alpha"
+    ],
+    "sampling": "nearest-neighbour",
+    "ownership": "caller-owned atlas, animation and destination buffers"
+  }
 }
