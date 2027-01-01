@@ -15,15 +15,18 @@
 
 Product hero → one-line pitch → badges/navigation → maturity boundary → requirements and quick start → documentation-revival comparison → implementation matrix → repository-specific technical atlas → Mermaid architecture → real configuration/trust boundaries → repository map → verification and roadmap links → contribution/license.
 
-## Text-first identity
+## Hero assets
 
-Do not add decorative hero images, logos, wordmarks, preview artwork or standalone SVG diagrams. Keep public surfaces text-first and preserve product-specific typography and code examples.
+Use the single dark Reaper hero asset at `assets/readme/hero-banner-dark.svg` with accessible alt text. Do not add a plain light-background duplicate or a theme-switching picture pair. SVG assets must be self-contained and use no external network resources.
 
-## Screenshots
+## Screenshots and architecture visuals
 
-- Only use a screenshot captured from the running application by the checked-in workflow in `assets/screenshots/`.
-- Do not keep mockups, workflow illustrations, generated promotional artwork or stale captures in the repository.
-- Do not describe a diagram or mockup as a screenshot. If no current application capture exists, leave the documentation text-only.
+- Do not republish the retired legacy Studio capture with its default host title/menu strip.
+- Capture a replacement only after the Studio interface has a finished, repository-specific visual design and the capture has been reviewed.
+- Prefer repository-specific, technically informative diagrams in `docs/visual-atlas/`; avoid generic white-background cards and top navigation strips presented as product UI.
+- Do not call architecture diagrams screenshots.
+- Add meaningful alt text and captions. Never depict a planned native compiler or IDE surface as implemented.
+- If no verified capture exists, say so and use clearly labelled schematics.
 
 ## Technical accuracy
 
