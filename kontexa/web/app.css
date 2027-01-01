@@ -9,103 +9,31 @@
 
 .editor-panel.drag-active{outline:2px dashed var(--accent);outline-offset:-7px;background:rgba(157,178,132,.06)}
 
+.feature-coverage-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 16px}
+.feature-coverage-summary .report-card .big{font:700 38px var(--display)}
+.feature-matrix-toolbar{display:grid;grid-template-columns:minmax(200px,1fr) 220px auto;gap:12px;align-items:end;margin:16px 0}
+.feature-matrix-toolbar label{display:grid;gap:7px;color:#9ba6b0;font-size:10px}
+.feature-matrix-toolbar input,.feature-matrix-toolbar select{width:100%;height:37px;padding:0 11px;border:1px solid #35404a;border-radius:7px;background:#1c2228;color:#e3e8ed;font:13px var(--sans)}
+.feature-matrix-toolbar>span{padding:10px 0;color:#8c98a2;font:10px var(--mono);text-align:right}
+.feature-matrix{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.coverage-card{min-width:0;padding:15px 16px;background:#191e23;border:1px solid #303943;border-radius:9px}
+.coverage-card-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.coverage-id{font:10px var(--mono);letter-spacing:.8px;color:#83909a}
+.coverage-status{padding:5px 8px;border-radius:5px;font:9px var(--mono);border:1px solid #3b444d;color:#aab4bd}
+.coverage-status.status-implemented{border-color:#526b45;color:#b6d39b}
+.coverage-status.status-partial{border-color:#6b5a37;color:#d6bd82}
+.coverage-status.status-planned{border-color:#424b55;color:#9aa5ae}
+.coverage-card h3{font:600 17px var(--display);line-height:1.35;margin:11px 0 7px;color:#e2e7eb}
+.coverage-card p{font:12px/1.55 var(--sans);color:#aab3bb;margin:0 0 10px}
+.coverage-card small{display:block;font:10px/1.5 var(--sans);color:#78848e}
+.feature-matrix-note{font:11px/1.6 var(--sans);color:#75818b;margin:16px 0 0}
+@media(max-width:800px){.feature-matrix{grid-template-columns:1fr}.feature-matrix-toolbar{grid-template-columns:1fr 1fr}.feature-matrix-toolbar>span{grid-column:1/-1;text-align:left}.feature-coverage-summary{grid-template-columns:repeat(2,1fr)}}
 
-/* MORA 2026 / Kontexa — executive workspace rhythm, preserving Reaper's lime identity. */
-:root {
-  --bg: #0D1117;
-  --panel: #151C24;
-  --panel-2: #1D2732;
-  --line: #344453;
-  --muted: #AAB6C2;
-  --muted-2: #CED7E0;
-  --accent: #B9E46D;
-  --accent-2: #D1F59B;
-  --accent-dim: rgba(185, 228, 109, .11);
-  --blue: #82C9DB;
-  --danger: #E17878;
-  --amber: #E9B46B;
-  --radius: 12px;
-}
-body { background: radial-gradient(ellipse at 72% 0%, rgba(185,228,109,.055), transparent 34rem), var(--bg); }
-.shell { background: linear-gradient(145deg, rgba(21,28,36,.98), rgba(13,17,23,.99)); }
-.sidebar {
-  background: linear-gradient(180deg, #0D1117, #10161D);
-  border-right-color: rgba(130, 201, 219, .13);
-}
-.brand { padding-bottom: 24px; }
-.brand-mark { border: 1px solid rgba(185,228,109,.24); background: rgba(185,228,109,.07); }
-.brand-mark i { border-radius: 2px; }
-.workspace-chip {
-  background: rgba(29,39,50,.68);
-  border-color: rgba(130,201,219,.16);
-  border-radius: 8px;
-}
-.nav-item {
-  min-height: 44px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
-}
-.nav-item.active {
-  color: var(--accent-2);
-  background: var(--accent-dim);
-  border-color: rgba(185,228,109,.17);
-  box-shadow: inset 2px 0 var(--accent);
-}
-.nav-item:focus-visible, .icon-button:focus-visible, .primary-small:focus-visible,
-.toolbar-button:focus-visible, .subtle-button:focus-visible, select:focus-visible,
-textarea:focus-visible, input:focus-visible {
-  outline: 2px solid var(--color-focus, #D1F59B);
-  outline-offset: 2px;
-}
-.privacy-card {
-  background: linear-gradient(145deg, rgba(29,39,50,.82), rgba(21,28,36,.92));
-  border-color: rgba(185,228,109,.17);
-}
-.main { background: transparent; }
-.topbar {
-  background: rgba(13,17,23,.92);
-  border-bottom-color: rgba(130,201,219,.12);
-}
-.icon-button, .modal-close { border-radius: 8px; }
-.primary-small {
-  min-height: 36px;
-  border: 1px solid rgba(185,228,109,.45);
-  box-shadow: 0 8px 22px rgba(185,228,109,.09);
-}
-.page-heading h1, .section-heading h1 { letter-spacing: -1.1px; }
-.translation-controls {
-  background: linear-gradient(145deg, rgba(21,28,36,.96), rgba(16,22,30,.98));
-  border-color: rgba(130,201,219,.16);
-  border-radius: 10px;
-}
-.translation-controls select, .settings-form input {
-  background: #0D141C;
-  border-color: #344453;
-  border-radius: 7px;
-}
-.editor-toolbar {
-  background: #151C24;
-  border-color: #344453;
-}
-.editor-panel {
-  background: #0D1117;
-  border-color: #344453;
-}
-.panel-heading { background: #151C24; border-bottom-color: #344453; }
-.editor-panel textarea {
-  background: #0D1117;
-  color: #F3F5F7;
-  caret-color: var(--accent);
-}
-.meter-track, .progress-track { background: #344453; }
-.meter-fill, .progress-fill { background: var(--accent); }
-.primary-small:hover, .toolbar-button:hover, .subtle-button:hover {
-  border-color: rgba(185,228,109,.44);
-}
-@media (prefers-reduced-motion: reduce) {
-  .nav-item, .primary-small, .toolbar-button, .subtle-button, .meter-fill, .progress-fill {
-    transition: none !important;
-    animation: none !important;
-  }
+/* Keep view navigation reachable on narrow screens. */
+@media(max-width:800px){
+  .sidebar{position:sticky;top:0;z-index:8;background:#15191e}
+  .side-nav{display:flex;align-items:center;gap:5px;overflow-x:auto;white-space:nowrap;padding:7px 0 2px;scrollbar-width:thin}
+  .side-nav .nav-caption{display:none}
+  .nav-item{width:auto;flex:none;padding:8px 11px;font-size:11px}
+  .nav-count{margin-left:3px}
 }

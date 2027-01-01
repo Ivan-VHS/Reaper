@@ -80,3 +80,8 @@ The implemented application, local API, package build and deterministic safety c
 ## Cognitive layer v1
 
 The cognitive analysis profile, score heuristics, counterfactual branch schema and editorial resonance contract are specified in [KONTEXA_COGNITIVE_LAYER_V1.md](KONTEXA_COGNITIVE_LAYER_V1.md). All content interpretation remains explicitly reviewable; motif recurrence and acoustic metrics are not semantic proofs. The UI never applies a model-produced branch without a selected target range and explicit confirmation.
+
+
+## Reaper domain-policy integration
+
+The host adapter retains HTTP, external provider I/O, SQLite, worker lifecycle and secrets. Reaper's `kontexa/reaper/translation_policy.v1.rpr` owns request admission limits and is executed by the reference tree-walk runtime in the full Reaper distribution. The host validates JSON types before the policy is called. The standalone wheel uses and reports a bounded compatibility path through `/api/backend`. `/api/features` and the **Карта возможностей** UI expose all 100 source categories with conservative implementation status; roadmap-only speech, video, camera, OCR, cross-device and embedded-model functions are not presented as shipped.
