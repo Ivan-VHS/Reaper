@@ -32,7 +32,8 @@
         ".github/workflows/portfolio-task.yml"
       ],
       "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
-      "status": "implemented"
+      "status": "implemented",
+      "task_id": "2027-01-01-all-repositories-zero-na-rollout"
     },
     {
       "repository": "Ivan-VHS/Reaper",
@@ -45,7 +46,8 @@
         ".github/workflows/portfolio-task.yml"
       ],
       "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
-      "status": "implemented"
+      "status": "implemented",
+      "task_id": "2027-01-01-all-repositories-zero-na-rollout"
     },
     {
       "repository": "Ivan-VHS/OPlague",
@@ -58,7 +60,8 @@
         ".github/workflows/portfolio-task.yml"
       ],
       "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
-      "status": "implemented"
+      "status": "implemented",
+      "task_id": "2027-01-01-all-repositories-zero-na-rollout"
     },
     {
       "repository": "Ivan-VHS/VentuSample",
@@ -71,7 +74,8 @@
         ".github/workflows/portfolio-task.yml"
       ],
       "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
-      "status": "implemented"
+      "status": "implemented",
+      "task_id": "2027-01-01-all-repositories-zero-na-rollout"
     },
     {
       "repository": "Ivan-VHS/DAK",
@@ -84,7 +88,8 @@
         ".github/workflows/portfolio-task.yml"
       ],
       "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
-      "status": "implemented"
+      "status": "implemented",
+      "task_id": "2027-01-01-all-repositories-zero-na-rollout"
     },
     {
       "repository": "Ivan-VHS/Kaskad",
@@ -97,7 +102,8 @@
         ".github/workflows/portfolio-task.yml"
       ],
       "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
-      "status": "implemented"
+      "status": "implemented",
+      "task_id": "2027-01-01-all-repositories-zero-na-rollout"
     },
     {
       "repository": "Ivan-VHS/SAM",
@@ -110,7 +116,8 @@
         ".github/workflows/portfolio-task.yml"
       ],
       "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
-      "status": "implemented"
+      "status": "implemented",
+      "task_id": "2027-01-01-all-repositories-zero-na-rollout"
     },
     {
       "repository": "Ivan-VHS/Kungen",
@@ -123,7 +130,8 @@
         ".github/workflows/portfolio-task.yml"
       ],
       "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
-      "status": "implemented"
+      "status": "implemented",
+      "task_id": "2027-01-01-all-repositories-zero-na-rollout"
     },
     {
       "repository": "Ivan-VHS/Potreby",
@@ -136,7 +144,8 @@
         ".github/workflows/portfolio-task.yml"
       ],
       "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
-      "status": "implemented"
+      "status": "implemented",
+      "task_id": "2027-01-01-all-repositories-zero-na-rollout"
     },
     {
       "repository": "Ivan-VHS/DIND",
@@ -149,7 +158,8 @@
         ".github/workflows/portfolio-task.yml"
       ],
       "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
-      "status": "implemented"
+      "status": "implemented",
+      "task_id": "2027-01-01-all-repositories-zero-na-rollout"
     },
     {
       "repository": "Ivan-VHS/Noi",
@@ -162,7 +172,8 @@
         ".github/workflows/portfolio-task.yml"
       ],
       "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
-      "status": "implemented"
+      "status": "implemented",
+      "task_id": "2027-01-01-all-repositories-zero-na-rollout"
     },
     {
       "repository": "Ivan-VHS/Builder-UPT",
@@ -175,20 +186,24 @@
         ".github/workflows/portfolio-task.yml"
       ],
       "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
-      "status": "implemented"
+      "status": "implemented",
+      "task_id": "2027-01-01-all-repositories-zero-na-rollout"
     },
     {
       "repository": "Ivan-VHS/HopeYouRise",
-      "role": "Portfolio coordination, repository bootstrap and cross-repository integration evidence until a product brief establishes a narrower product domain.",
-      "contribution": "Adopt and enforce the portfolio execution standard in the context and workflow of HopeYouRise; establish a role-specific participation lens and require a verifiable per-task deliverable.",
+      "role": "Reusable game-engine project: standalone bounded C17 HYR runtime, deterministic simulation, CPU reference rendering and staged 2D/2.5D/3D foundations.",
+      "contribution": "Translate each portfolio task into an engine-owned runtime primitive, deterministic simulation or replay contract, bounded resource/asset fixture, renderer descriptor, native C17 test or explicit host-integration boundary; keep game-domain rules with consuming games and audio outside HYR.",
       "deliverables": [
-        "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
+        "README.md",
         "SYSTEM_CONTEXT.prompt",
+        "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
+        "docs/PORTFOLIO_TASK_INTEGRATION.md",
         ".portfolio/task.json",
         ".github/workflows/portfolio-task.yml"
       ],
       "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
-      "status": "implemented"
+      "status": "implemented",
+      "task_id": "2027-01-01-all-repositories-zero-na-rollout"
     }
   ],
   "completion_rule": "Do not mark a future task complete until all 13 local records and deliverables are verified and this matrix passes the portfolio gate."
