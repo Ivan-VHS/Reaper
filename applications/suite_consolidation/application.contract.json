@@ -1,0 +1,24 @@
+{
+  "schema": "reaper.application-suite-consolidation.v1",
+  "version": 1,
+  "id": "reaper.application-suite-consolidation",
+  "title": "DAK Ecosystem Suite Consolidation",
+  "runtime": "Reaper",
+  "source_of_truth": "applications/suite_consolidation/suites.v1.json",
+  "entrypoint": "applications/suite_consolidation/main.rpr",
+  "checks": "applications/suite_consolidation/checks.rpr",
+  "responsibilities": [
+    "validate unique suite IDs",
+    "validate every legacy route",
+    "preserve owner-repository modules",
+    "enforce VentuSample audio/DSP ownership",
+    "preserve HopeYouRise engine identity",
+    "preserve Potreby separate game identity"
+  ],
+  "non_goals": [
+    "move domain implementations without migration parity",
+    "delete files with unresolved references",
+    "auto-launch host tools or apps",
+    "infer runtime readiness from catalogue membership"
+  ]
+}
