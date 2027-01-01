@@ -652,41 +652,6 @@ else()
   target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
  endforeach()
 endif()
-add_library(reaper_bootstrap_evidence STATIC src/bootstrap_evidence.c)
-target_include_directories(reaper_bootstrap_evidence PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_bootstrap_evidence PUBLIC reaper_sha256)
-if(MSVC)
- target_compile_options(reaper_bootstrap_evidence PRIVATE /W4)
-else()
- target_compile_options(reaper_bootstrap_evidence PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-add_executable(reaper-bootstrap-evidence tools/bootstrap_evidence/main.c)
-target_link_libraries(reaper-bootstrap-evidence PRIVATE reaper_bootstrap_evidence)
-
-set(REAPER_BOOTSTRAP_STAGE2_C17 "" CACHE FILEPATH "Stage2 generated C17 translation unit")
-set(REAPER_BOOTSTRAP_STAGE3_C17 "" CACHE FILEPATH "Stage3 generated C17 translation unit")
-if(REAPER_BOOTSTRAP_STAGE2_C17 AND REAPER_BOOTSTRAP_STAGE3_C17)
-    add_custom_target(reaper-verify-stage2-stage3-parity
-        COMMAND $<TARGET_FILE:reaper-bootstrap-evidence> compare-c17
-                "\${REAPER_BOOTSTRAP_STAGE2_C17}" "\${REAPER_BOOTSTRAP_STAGE3_C17}"
-        DEPENDS reaper-bootstrap-evidence
-        COMMENT "Checking byte-identical Stage2/Stage3 C17 output"
-        VERBATIM
-    )
-endif()
-
-set(REAPER_BOOTSTRAP_SEED "" CACHE FILEPATH "Reaper self-host seed executable")
-set(REAPER_BOOTSTRAP_SEED_SHA256 "" CACHE STRING "Pinned lowercase SHA-256 for the Reaper seed executable")
-if(REAPER_BOOTSTRAP_SEED AND REAPER_BOOTSTRAP_SEED_SHA256)
-    add_custom_target(reaper-verify-bootstrap-seed
-        COMMAND $<TARGET_FILE:reaper-bootstrap-evidence> verify-seed
-                "\${REAPER_BOOTSTRAP_SEED}" "\${REAPER_BOOTSTRAP_SEED_SHA256}"
-        DEPENDS reaper-bootstrap-evidence
-        COMMENT "Verifying the pinned Reaper bootstrap seed"
-        VERBATIM
-    )
-endif()
-
 add_library(reaper_compiler_runtime STATIC src/compiler_runtime.c)
 target_include_directories(reaper_compiler_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 if(MSVC)
@@ -749,11 +714,10 @@ if(REAPER_BUILD_TESTS)
    target_compile_options(${target} PRIVATE -UNDEBUG)
   endif()
  endfunction()
- add_executable(reaper-ivhs-installer-host-tests tests/test_ivhs_installer_host.c)
- target_link_libraries(reaper-ivhs-installer-host-tests PRIVATE reaper_ivhs_installer_host)
- reaper_enable_native_test_assertions(reaper-ivhs-installer-host-tests)
- add_test(NAME ivhs-installer-host-v1 COMMAND reaper-ivhs-installer-host-tests)
- add_test(NAME ivhs-installer-host-cli-json COMMAND ivhs-installer-host --json)
+ add_executable(reaper-compiler-runtime-tests tests/test_compiler_runtime.c)
+ target_link_libraries(reaper-compiler-runtime-tests PRIVATE reaper_compiler_runtime)
+ reaper_enable_native_test_assertions(reaper-compiler-runtime-tests)
+ add_test(NAME native-compiler-runtime-i64 COMMAND reaper-compiler-runtime-tests)
 
  add_executable(reaper-resource-runtime-abi-tests tests/test_resource_runtime_abi.c)
  target_link_libraries(reaper-resource-runtime-abi-tests PRIVATE reaper_resource_runtime)
@@ -1354,11 +1318,8 @@ endif()
 install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
 install(TARGETS reaper_most_text reaper_volt15 reaper_intrinsics hyr reaper_hope_you_rise_combat reaper_hope_you_rise_presentation ARCHIVE DESTINATION lib)
 install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
-install(TARGETS reaper_gui_builder ARCHIVE DESTINATION lib)
-install(TARGETS reaper_gui_builder_native ARCHIVE DESTINATION lib)
-if(WIN32)
-    install(TARGETS reaper_gui_builder_win32 ARCHIVE DESTINATION lib)
-endif()
+install(TARGETS reaper_compiler_runtime ARCHIVE DESTINATION lib)
+install(FILES include/reaper/compiler_runtime.h DESTINATION include/reaper)
 install(TARGETS reaper_strict_types_v1 ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi_shared

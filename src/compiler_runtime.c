@@ -1,9 +1,6 @@
 #include "reaper/compiler_runtime.h"
 #include <limits.h>
 #include <stddef.h>
-#include <inttypes.h>
-#include <stdio.h>
-#include <string.h>
 
 int rpr_add_i64(int64_t left, int64_t right, int64_t *output) {
     if (output == NULL) return 0;
@@ -18,12 +15,6 @@ int rpr_sub_i64(int64_t left, int64_t right, int64_t *output) {
     if ((right < 0 && left > INT64_MAX + right) ||
         (right > 0 && left < INT64_MIN + right)) return 0;
     *output = left - right;
-    return 1;
-}
-
-int rpr_neg_i64(int64_t value, int64_t *output) {
-    if (output == NULL || value == INT64_MIN) return 0;
-    *output = -value;
     return 1;
 }
 
@@ -67,17 +58,5 @@ int rpr_mod_i64(int64_t left, int64_t right, int64_t *output) {
         }
     }
     *output = remainder;
-    return 1;
-}
-
-int rpr_format_i64(int64_t value, char *buffer, size_t capacity) {
-    if (buffer == NULL || capacity == 0U) return 0;
-
-    char formatted[32];
-    const int written = snprintf(formatted, sizeof formatted, "%" PRId64, value);
-    if (written < 0 || (size_t)written >= sizeof formatted ||
-        (size_t)written >= capacity) return 0;
-
-    memcpy(buffer, formatted, (size_t)written + 1U);
     return 1;
 }

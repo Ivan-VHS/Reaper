@@ -8,7 +8,7 @@ from typing import Any
 from .errors import ParseError
 from .morph import MORPH_ROLES
 from .lexer import Token, tokenize
-from .source import SourceSpan, Span
+from .source import SourceBuffer, SourceSpan
 from .source_profile import localize_parse_message, span_for_token
 from .mood import build_mood_profile, is_mood_modifier
 
@@ -28,7 +28,8 @@ class Node:
     metadata: dict[str, Any] | None = None
     end_token: Token | None = field(default=None, repr=False, compare=False)
     start_token: Token | None = field(default=None, repr=False, compare=False)
-    span: SourceSpan | None = field(default=None, repr=False, compare=False)
+    _span_override: SourceSpan | None = field(default=None, repr=False, compare=False)
+    source_buffer: SourceBuffer | None = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if self.span is not None:
@@ -947,10 +948,9 @@ class Parser:
 
 def parse(source: str, filename: str = "<memory>", syntax: str | None = None) -> Node:
     """Parse one source file through its selected surface syntax and shared AST."""
-    routed_mode = syntax or "classic"
-    source_buffer = SourceBuffer.from_text(source, filename, routed_mode)
+    buffer = SourceBuffer.from_text(source, filename)
     return Parser(
         tokenize(source, filename, syntax=syntax),
         filename,
-        source_buffer=source_buffer,
+        source_buffer=buffer,
     ).parse()

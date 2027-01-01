@@ -7,7 +7,10 @@ from typing import Any
 from .debugger import DebuggerStopped
 from .errors import ExecutionLimitError, FailureContext, ReaperRuntimeError
 from .ir import CanonicalIR, IRFunction, IRInstruction, verify
-from .runtime import Builtin, Environment, _ReturnSignal, _is_register_number
+from .runtime import (
+    Builtin, Environment, _BreakSignal, _ContinueSignal, _ReturnSignal,
+    _is_register_number,
+)
 from .lexer import Token
 from .source import SourceSpan
 from .zdmo import member_value as zdmo_member

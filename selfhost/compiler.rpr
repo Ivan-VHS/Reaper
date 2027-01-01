@@ -1718,42 +1718,13 @@ craft compiler_c_i64(value) {
     yield "INT64_C(" ++ compiler_int_text(value) ++ ")"
 }
 
-craft compiler_c_type(type_name) {
-    when type_name == "text" or type_name == "slot:text" {
-        yield "const char *"
-    }
-    yield "int64_t"
-}
-
-craft compiler_c_string(value) {
-    vary result := "\""
-    vary index := 0
-    loop while index < size(value) {
-        make character := value[index]
-        when character == "\"" {
-            change result := result ++ "\\\""
-        } otherwise {
-            when character == "\\" {
-                change result := result ++ "\\\\"
-            } otherwise {
-                when character == "\n" {
-                    change result := result ++ "\\n"
-                } otherwise {
-                    when character == "\r" {
-                        change result := result ++ "\\r"
-                    } otherwise {
-                        when character == "\t" {
-                            change result := result ++ "\\t"
-                        } otherwise {
-                            change result := result ++ character
-                        }
-                    }
-                }
-            }
-        }
-        change index := index + 1
-    }
-    yield result ++ "\""
+craft compiler_ir_value_producer(opcode) {
+    when opcode == "const" or opcode == "copy" { yield true }
+    when opcode == "load" or opcode == "add" { yield true }
+    when opcode == "sub" or opcode == "mul" { yield true }
+    when opcode == "div" or opcode == "mod" { yield true }
+    when opcode == "compare" { yield true }
+    yield false
 }
 
 craft compiler_ir_value_type(module, value_name) {
@@ -2053,11 +2024,8 @@ craft compiler_emit_c17(module, source_length) {
         }
     }
 
-    make main_reachable := compiler_ir_reachable_blocks(module, module[2])
-    when main_reachable[0] != "OK" { yield ["ERR", "RPR-E5016", "cannot find the main CFG body", 1, 1, main_reachable] }
-    make main_body := compiler_c17_emit_body(module, main_reachable[1], module[2], nothing)
-    when main_body[0] != "OK" { yield main_body }
-    change output := output ++ "int main(void) {\n" ++ main_body[1] ++ "}\n"
+    vary output := "#include <stdint.h>\n#include <inttypes.h>\n#include <stdio.h>\n#include \"reaper/compiler_runtime.h\"\n\n"
+    change output := output ++ "int main(void) {\n"
 
     vary declaration_index := 0
     loop while declaration_index < size(slots) {

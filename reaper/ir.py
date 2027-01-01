@@ -228,39 +228,13 @@ class _Lowerer:
             for _ in range(self.scope_depth - base_scope_depth):
                 self.emit("EXIT_SCOPE", None, node.token)
             self.emit("JUMP", target, node.token)
-        elif node.kind == "throw":
-            if len(children) != 1:
-                raise IRVerificationError("THROW requires exactly one value expression")
-            self.expression(children[0])
-            self.emit("THROW", None, node)
-        elif node.kind == "attempt":
-            recover_name, has_recover, has_final = node.value
-            cursor = 1
-            recover_block = children[cursor] if has_recover else None
-            if has_recover:
-                cursor += 1
-            final_block = children[cursor] if has_final else None
-
-            def lower_attempt_block(block: Node | None, label: str) -> IRFunction | None:
-                if block is None:
-                    return None
-                nested = _Lowerer(self.source_name)
-                nested.statements(block.children)
-                return IRFunction(
-                    label,
-                    (),
-                    tuple(nested.code),
-                    span=getattr(block, "span", None),
-                )
-
-            body_code = lower_attempt_block(children[0], "attempt_body")
-            recover_code = lower_attempt_block(recover_block, "attempt_recover")
-            final_code = lower_attempt_block(final_block, "attempt_finally")
-            self.emit(
-                "ATTEMPT",
-                (recover_name, body_code, recover_code, final_code),
-                node,
-            )
+        elif node.kind == "break":
+            if not self.loop_stack:
+                raise IRVerificationError("'break' has no enclosing loop")
+            _continue_target, base_scope_depth, break_jumps = self.loop_stack[-1]
+            for _ in range(self.scope_depth - base_scope_depth):
+                self.emit("EXIT_SCOPE", None, node.token)
+            break_jumps.append(self.emit("JUMP", None, node.token))
         elif node.kind == "expression":
             self.expression(children[0])
             self.emit("POP", None, node)
