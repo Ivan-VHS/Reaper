@@ -1,0 +1,174 @@
+{
+  "schema": "ivhs.application-suite.v1",
+  "version": "1.0.0",
+  "owner": "Ivan-VHS/Reaper",
+  "product_name": "Ivan-VHS Seven-App Suite",
+  "design_system": {
+    "name": "Ivan-VHS Infernal Modernism",
+    "canonical_style_source": "IVAN_VHS_STYLE_MANIFESTO.md",
+    "surfaces": "Native Qt Widgets; black graphite, white content, DAK signal yellow; glass only on non-content chrome with opaque high-contrast fallback.",
+    "runtime_policy": "No HTML/CSS/JavaScript/WebView application runtime. Each app stays in its owning repository."
+  },
+  "host_contract": {
+    "os_owner": "Ivan-VHS/DAK",
+    "shell": "Mora",
+    "native_framework": "Qt 6 Widgets",
+    "app_identity": "Stable app ids are lower-case slugs; catalog visibility does not imply launchability.",
+    "admission": "DAK app catalogue and capability policy are authoritative. Only verified packages with host launch adapters may be launchable.",
+    "persistence": "Local-first, bounded schemas, atomic writes and explicit import/export.",
+    "cross_repo_contract_owner": "Ivan-VHS/Reaper"
+  },
+  "applications": [
+    {
+      "id": "cockos",
+      "name": "Cockos",
+      "owner": "Ivan-VHS/VentuSample",
+      "placement": "VentuSample Workstation / Cockos Project Desk",
+      "maturity": "partial",
+      "implemented": [
+        "Read-only REAPER RPP project inspection",
+        "Track, media-item, marker and source counts",
+        "Explicit open in registered external application"
+      ],
+      "not_implemented": [
+        "Project editing or writing",
+        "Independent DAW/audio engine",
+        "Automatic media-source resolution"
+      ],
+      "host_status": "VentuSample Workstation tab; not admitted as a DAK launch target"
+    },
+    {
+      "id": "kavun",
+      "name": "Kavun",
+      "owner": "Ivan-VHS/DAK",
+      "placement": "Mora native application",
+      "maturity": "partial",
+      "implemented": [
+        "Local photo library",
+        "Canonical local paths and bounded metadata",
+        "Search, removal from library and explicit open"
+      ],
+      "not_implemented": [
+        "Provider-backed visual search runtime",
+        "Cloud photo upload or replication"
+      ],
+      "host_status": "Native Qt panel; local-only vertical slice"
+    },
+    {
+      "id": "kabon",
+      "name": "Ka-bon",
+      "owner": "Ivan-VHS/DAK",
+      "placement": "Mora native application",
+      "maturity": "partial",
+      "implemented": [
+        "Income and expense ledger",
+        "Integer minor-unit amounts",
+        "Currency-separated totals via existing C11 approval money ABI"
+      ],
+      "not_implemented": [
+        "Bank synchronisation",
+        "Automatic transaction ingestion"
+      ],
+      "host_status": "Native Qt panel; local ledger"
+    },
+    {
+      "id": "gloverty",
+      "name": "Gloverty",
+      "owner": "Ivan-VHS/DAK",
+      "placement": "Mora native application",
+      "maturity": "partial",
+      "implemented": [
+        "Allowlisted rule editor",
+        "Bounded triggers and actions",
+        "Dry-run preview and local persistence"
+      ],
+      "not_implemented": [
+        "Scheduler",
+        "External action executor",
+        "Shell command execution"
+      ],
+      "host_status": "Native Qt panel; dry-run only"
+    },
+    {
+      "id": "po",
+      "name": "Po",
+      "owner": "Ivan-VHS/DAK",
+      "placement": "Mora native application",
+      "maturity": "partial",
+      "implemented": [
+        "Searchable allowlisted application command index",
+        "Permission-aware external HTTP(S) links",
+        "Ask/allow/deny policy"
+      ],
+      "not_implemented": [
+        "Arbitrary command strings",
+        "Forced private-browser session"
+      ],
+      "host_status": "Native Qt panel; explicit user action required"
+    },
+    {
+      "id": "illidia",
+      "name": "Illidia",
+      "owner": "Ivan-VHS/DAK",
+      "placement": "Mora Gaming Center",
+      "maturity": "partial",
+      "implemented": [
+        "Existing native game catalogue",
+        "Trusted GitHub source validation",
+        "Catalogue search and maturity labels"
+      ],
+      "not_implemented": [
+        "Launch without verified installed package and host-launch adapter"
+      ],
+      "host_status": "Native gaming catalogue; launch remains disabled until admission is verified"
+    },
+    {
+      "id": "unify",
+      "name": "Unify",
+      "owner": "Ivan-VHS/DAK",
+      "placement": "Mora native application",
+      "maturity": "partial",
+      "implemented": [
+        "Manual unify.transfer.v1 JSON import/export",
+        "Bounded link and attachment metadata",
+        "URL validation and de-duplication"
+      ],
+      "not_implemented": [
+        "Device pairing",
+        "Background sync",
+        "Automatic link navigation or implicit permission grants"
+      ],
+      "host_status": "Native Qt panel; manual file transfer only"
+    }
+  ],
+  "shared_invariants": [
+    "DAK owns OS, Mora shell, application discovery and app admission.",
+    "VentuSample is the sole owner of audio, DSP, playback, routing, generation and rendering.",
+    "Cockos is a VentuSample Workstation module and must not create a second audio stack.",
+    "Reaper owns cross-repository semantic contracts; it does not absorb product-owned implementation code.",
+    "Local data is bounded, validated and saved atomically where persistence is implemented.",
+    "A visible app, descriptor, route or draft PR is not proof of a complete operational product.",
+    "Application promotion follows specified -> implemented -> tested -> integrated -> release-verified."
+  ],
+  "integration_edges": [
+    {
+      "from": "reaper",
+      "to": "dak",
+      "capability": "Versioned app identity, ownership, maturity and host-admission contract",
+      "status": "contract-published; DAK consumer admission remains partial",
+      "runtime_connected": false
+    },
+    {
+      "from": "dak",
+      "to": "ventusample",
+      "capability": "Seven-app suite ownership map; Cockos Project Desk remains within VentuSample Workstation",
+      "status": "separate implementation PRs; no DAK launch adapter for Cockos",
+      "runtime_connected": false
+    }
+  ],
+  "implementation_evidence": {
+    "dak_pr": "https://github.com/Ivan-VHS/DAK/pull/1240",
+    "ventusample_pr": "https://github.com/Ivan-VHS/VentuSample/pull/737",
+    "verification": "Draft PRs; build and CI evidence pending"
+  }
+}

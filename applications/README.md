@@ -67,3 +67,7 @@ A descriptor, payload validator or smoke scenario is not proof of an operational
 ## Reaper developer tools
 
 - **UI/UX Builder** — visual component canvas, Reaper-validated project model, accessibility checks, portable .uix.json files and declarative .rpr export. See [UI/UX Builder v1](../docs/UI_UX_BUILDER_V1_RU.md).
+
+## Cross-repository application contract
+
+The seven Ivan-VHS app identities, repository ownership, current maturity and DAK/VentuSample boundaries are defined by the application suite contract in .architecture/application-suite.v1.json and its JSON Schema in .architecture/application-suite.v1.schema.json. Reaper owns this semantic contract; product implementation remains in DAK and VentuSample.
