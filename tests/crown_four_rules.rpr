@@ -1,0 +1,42 @@
+import "../games/audio/game_audio_core.rpr" as audio
+import "../games/chess/crown_four_rules.rpr" as crown
+
+make p0 := ["reaper.crown-four-puzzle/v1", 0, 4]
+assert(crown["crown_four_progress_valid"](p0), "new puzzle progress is valid")
+assert(crown["crown_four_square_name"](0) == "A5", "square zero is A5")
+assert(crown["crown_four_square_name"](24) == "E1", "last square is E1")
+assert(not crown["crown_four_square_valid"](25), "square beyond 5x5 is invalid")
+
+make line := [[7,9], [17,7], [7,5], [9,6]]
+make replies := [[0,1], [1,0], [0,1]]
+vary progress := p0
+each move in line {
+    make move_number := progress[1]
+    assert(crown["crown_four_move_matches"](move_number, move[0], move[1]),
+           "canonical player move is accepted")
+    change progress := crown["crown_four_progress_after"](progress, move[0], move[1])
+    assert(crown["crown_four_progress_valid"](progress), "progress remains valid")
+    when progress[1] < 4 {
+        make reply := crown["crown_four_dark_reply"](progress[1])
+        assert(reply == replies[progress[1] - 1], "dark forced reply follows the canonical line")
+    }
+}
+assert(progress == ["reaper.crown-four-puzzle/v1", 4, 4],
+       "puzzle ends after exactly four player moves")
+assert(not crown["crown_four_move_matches"](3, 7, 8),
+       "a different fourth move does not satisfy the puzzle")
+assert(crown["crown_four_progress_after"](progress, 9, 6) == [],
+       "terminal progress cannot accept another move")
+assert(crown["crown_four_progress_after"](p0, 7, 8) == [],
+       "off-line move is rejected")
+
+make move_cue := crown["crown_four_audio_cue"](1, 10, "move")
+make check_cue := crown["crown_four_audio_cue"](2, 20, "check")
+make mate_cue := crown["crown_four_audio_cue"](3, 30, "mate")
+assert(audio["game_audio_cue_valid"](move_cue, 64, 4096), "move cue follows shared Reaper audio schema")
+assert(audio["game_audio_cue_valid"](check_cue, 64, 4096), "check cue follows shared Reaper audio schema")
+assert(audio["game_audio_cue_valid"](mate_cue, 64, 4096), "mate cue follows shared Reaper audio schema")
+assert(crown["crown_four_audio_cue"](4, 40, "unknown") == [],
+       "unknown game event does not emit an audio asset")
+
+emit "crown-four-rules:PASS"

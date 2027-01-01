@@ -1,0 +1,98 @@
+export make CROWN_FOUR_SCHEMA := "reaper.crown-four-puzzle/v1"
+export make CROWN_FOUR_BOARD_SIDE := 5
+export make CROWN_FOUR_PLAYER_MOVE_LIMIT := 4
+export make CROWN_FOUR_NO_ENTITY := 4294967295
+
+export craft crown_four_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 {
+        yield false
+    }
+    yield value >= minimum and value <= maximum
+}
+
+export craft crown_four_square_valid(square) {
+    yield crown_four_integer_between(square, 0, 24)
+}
+
+export craft crown_four_move_for(move_number) {
+    when move_number == 0 { yield [7, 9] }
+    when move_number == 1 { yield [17, 7] }
+    when move_number == 2 { yield [7, 5] }
+    when move_number == 3 { yield [9, 6] }
+    yield []
+}
+
+export craft crown_four_dark_reply(after_player_move) {
+    when after_player_move == 1 { yield [0, 1] }
+    when after_player_move == 2 { yield [1, 0] }
+    when after_player_move == 3 { yield [0, 1] }
+    yield []
+}
+
+export craft crown_four_move_matches(move_number, from_square, to_square) {
+    when not crown_four_integer_between(move_number, 0, 3) or
+         not crown_four_square_valid(from_square) or
+         not crown_four_square_valid(to_square) or
+         from_square == to_square {
+        yield false
+    }
+    make expected := crown_four_move_for(move_number)
+    yield size(expected) == 2 and
+          expected[0] == from_square and expected[1] == to_square
+}
+
+export craft crown_four_square_name(square) {
+    when not crown_four_square_valid(square) {
+        yield ""
+    }
+    make file := square % CROWN_FOUR_BOARD_SIDE
+    make rank := 5 - (square - file) / CROWN_FOUR_BOARD_SIDE
+    yield "ABCDE"[file] + rank
+}
+
+export craft crown_four_progress_valid(progress) {
+    when kind(progress) != "list" or size(progress) != 3 {
+        yield false
+    }
+    yield progress[0] == CROWN_FOUR_SCHEMA and
+          crown_four_integer_between(progress[1], 0, CROWN_FOUR_PLAYER_MOVE_LIMIT) and
+          progress[2] == CROWN_FOUR_PLAYER_MOVE_LIMIT
+}
+
+export craft crown_four_progress_after(progress, from_square, to_square) {
+    when not crown_four_progress_valid(progress) {
+        yield []
+    }
+    make move_number := progress[1]
+    when move_number >= CROWN_FOUR_PLAYER_MOVE_LIMIT or
+         not crown_four_move_matches(move_number, from_square, to_square) {
+        yield []
+    }
+    yield [CROWN_FOUR_SCHEMA, move_number + 1, CROWN_FOUR_PLAYER_MOVE_LIMIT]
+}
+
+export craft crown_four_audio_asset(event_class) {
+    when event_class == "move" { yield 1 }
+    when event_class == "check" { yield 2 }
+    when event_class == "mate" { yield 3 }
+    when event_class == "error" { yield 4 }
+    yield 0
+}
+
+export craft crown_four_audio_cue(sequence, tick_index, event_class) {
+    make asset := crown_four_audio_asset(event_class)
+    when asset == 0 {
+        yield []
+    }
+    make profile_class := "ui"
+    when event_class == "check" { change profile_class := "damage" }
+    when event_class == "mate" { change profile_class := "ko" }
+    make volume := 850
+    when event_class == "mate" { change volume := 1000 }
+    yield game_audio_cue_build(
+        sequence, tick_index, asset,
+        [CROWN_FOUR_NO_ENTITY, 0],
+        volume, 0, profile_class, false,
+        64, 4096
+    )
+}
