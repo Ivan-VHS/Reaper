@@ -1,0 +1,39 @@
+name: Reaper Portfolio Fabric
+
+on:
+  push:
+    branches: [main, "integration/reaper-portfolio-fabric-*"]
+    paths:
+      - "ecosystem/portfolio_fabric.v1.*"
+      - "scripts/validate_portfolio_fabric.py"
+      - "tests/test_portfolio_fabric.py"
+      - ".github/workflows/portfolio-fabric.yml"
+  pull_request:
+    paths:
+      - "ecosystem/portfolio_fabric.v1.*"
+      - "scripts/validate_portfolio_fabric.py"
+      - "tests/test_portfolio_fabric.py"
+      - ".github/workflows/portfolio-fabric.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portfolio-fabric-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  registry-and-contract-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate the 13-repository route registry
+        run: python3 scripts/validate_portfolio_fabric.py --manifest ecosystem/portfolio_fabric.v1.json
+      - name: Run graph and peer-contract regression tests
+        run: python3 -m unittest tests.test_portfolio_fabric -v
+      - name: Validate JSON syntax
+        run: python3 -m json.tool ecosystem/portfolio_fabric.v1.json >/dev/null
