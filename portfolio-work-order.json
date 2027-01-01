@@ -31,9 +31,10 @@
         ".portfolio/history/2027-01-01-dak-anthem-mobile-os-platform.json",
         ".portfolio/task.json",
         "config/.portfolio/history/2027-01-01-pre-application-modularization-2027-01-01-hyr-reaper-runtime-expansion-v2.json",
-        "config/.portfolio/task.json"
+        "config/.portfolio/task.json",
+        ".gitmodules"
       ],
-      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 6 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases. The repository's legacy config/.portfolio task record is retained as a compatibility mirror and its previous contents are archived.",
+      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 6 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases. The repository's legacy config/.portfolio task record is retained as a compatibility mirror and its previous contents are archived. The existing pinned Reaper gitlink now has an explicit canonical submodule URL for reproducible checkout.",
       "status": "implemented"
     },
     {
@@ -65,9 +66,10 @@
         ".portfolio/history/2027-01-01-dak-anthem-mobile-os-platform.json",
         ".portfolio/task.json",
         "config/.portfolio/history/2027-01-01-pre-application-modularization-2027-01-01-hyr-reaper-runtime-expansion-v2.json",
-        "config/.portfolio/task.json"
+        "config/.portfolio/task.json",
+        ".gitmodules"
       ],
-      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 6 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases. The repository's legacy config/.portfolio task record is retained as a compatibility mirror and its previous contents are archived.",
+      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 6 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases. The repository's legacy config/.portfolio task record is retained as a compatibility mirror and its previous contents are archived. The existing pinned Reaper gitlink now has an explicit canonical submodule URL for reproducible checkout.",
       "status": "implemented"
     },
     {
@@ -81,9 +83,10 @@
         ".portfolio/history/2027-01-01-dak-anthem-mobile-os-platform.json",
         ".portfolio/task.json",
         "config/.portfolio/history/2027-01-01-pre-application-modularization-2027-01-01-hyr-reaper-runtime-expansion-v2.json",
-        "config/.portfolio/task.json"
+        "config/.portfolio/task.json",
+        ".gitmodules"
       ],
-      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 6 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases. The repository's legacy config/.portfolio task record is retained as a compatibility mirror and its previous contents are archived.",
+      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 6 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases. The repository's legacy config/.portfolio task record is retained as a compatibility mirror and its previous contents are archived. The existing pinned Reaper gitlink now has an explicit canonical submodule URL for reproducible checkout.",
       "status": "implemented"
     },
     {
@@ -97,9 +100,10 @@
         ".portfolio/history/2027-01-01-dak-anthem-mobile-os-platform.json",
         ".portfolio/task.json",
         "config/.portfolio/history/2027-01-01-pre-application-modularization-2027-01-01-hyr-replay-zig-foundation.json",
-        "config/.portfolio/task.json"
+        "config/.portfolio/task.json",
+        ".gitmodules"
       ],
-      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 6 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases. The repository's legacy config/.portfolio task record is retained as a compatibility mirror and its previous contents are archived.",
+      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 6 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases. The repository's legacy config/.portfolio task record is retained as a compatibility mirror and its previous contents are archived. The existing pinned Reaper gitlink now has an explicit canonical submodule URL for reproducible checkout.",
       "status": "implemented"
     },
     {
@@ -113,9 +117,10 @@
         ".portfolio/history/2027-01-01-dak-anthem-mobile-os-platform.json",
         ".portfolio/task.json",
         "config/.portfolio/history/2027-01-01-pre-application-modularization-2027-01-01-hyr-reaper-runtime-expansion-v2.json",
-        "config/.portfolio/task.json"
+        "config/.portfolio/task.json",
+        ".gitmodules"
       ],
-      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 6 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases. The repository's legacy config/.portfolio task record is retained as a compatibility mirror and its previous contents are archived.",
+      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 6 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases. The repository's legacy config/.portfolio task record is retained as a compatibility mirror and its previous contents are archived. The existing pinned Reaper gitlink now has an explicit canonical submodule URL for reproducible checkout.",
       "status": "implemented"
     },
     {
