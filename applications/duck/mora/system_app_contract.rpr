@@ -157,9 +157,13 @@ craft digit(value) {
 }
 
 export craft valid_iso_timestamp(value) {
-    when kind(value) != "text" or size(value) < 20 or size(value) > 40 { yield false }
+    when kind(value) != "text" or (size(value) != 20 and size(value) != 24) {
+        yield false
+    }
     when value[4] != "-" or value[7] != "-" or value[10] != "T" or
-         value[13] != ":" or value[16] != ":" { yield false }
+         value[13] != ":" or value[16] != ":" {
+        yield false
+    }
     vary index := 0
     loop while index < 19 {
         when index != 4 and index != 7 and index != 10 and index != 13 and index != 16 {
@@ -167,19 +171,27 @@ export craft valid_iso_timestamp(value) {
         }
         change index := index + 1
     }
-    when value[19] != "Z" and value[19] != "." and value[19] != "+" and value[19] != "-" {
-        yield false
+    when size(value) == 20 and value[19] != "Z" { yield false }
+    when size(value) == 24 {
+        when value[19] != "." or not digit(value[20]) or
+             not digit(value[21]) or not digit(value[22]) or value[23] != "Z" {
+            yield false
+        }
     }
+    make year := int(value[0] ++ value[1] ++ value[2] ++ value[3])
     make month := int(value[5] ++ value[6])
     make day := int(value[8] ++ value[9])
     make hour := int(value[11] ++ value[12])
     make minute := int(value[14] ++ value[15])
     make second := int(value[17] ++ value[18])
-    when month < 1 or month > 12 or day < 1 or day > 31 or
-         hour > 23 or minute > 59 or second > 59 {
+    when year < 1 or month < 1 or month > 12 or hour > 23 or
+         minute > 59 or second > 59 {
         yield false
     }
-    yield true
+    make month_days := [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+    make leap_year := year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)
+    make days_in_month := pick(month == 2 and leap_year, 29, month_days[month - 1])
+    yield day >= 1 and day <= days_in_month
 }
 
 export craft validate_workspace_state(value) {
