@@ -1,0 +1,149 @@
+# HopeYouRise bounded deterministic navigation graph v2.
+# This is an offline path-planning policy over declared nodes, not a physics or path-following host.
+
+export make HYRNV_SCHEMA := "hope-you-rise.navigation-graph/v2"
+export make HYRNV_MAX_NODES := 256
+export make HYRNV_MAX_EDGES_PER_NODE := 64
+export make HYRNV_MAX_COST := 1000000000
+
+export craft hyrnv_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+# Node: [id, x, y, edges], edge: [target_id, positive_cost].
+export craft hyrnv_node_valid(node) {
+    when kind(node) != "list" or size(node) != 4 or
+         not hyrnv_integer_between(node[0], 1, 9007199254740991) or
+         not hyrnv_integer_between(node[1], -1073741824, 1073741824) or
+         not hyrnv_integer_between(node[2], -1073741824, 1073741824) or
+         kind(node[3]) != "list" or size(node[3]) > HYRNV_MAX_EDGES_PER_NODE {
+        yield false
+    }
+    vary targets := []
+    each edge in node[3] {
+        when kind(edge) != "list" or size(edge) != 2 or
+             not hyrnv_integer_between(edge[0], 1, 9007199254740991) or
+             not hyrnv_integer_between(edge[1], 1, HYRNV_MAX_COST) or
+             edge[0] == node[0] or contains(targets, edge[0]) {
+            yield false
+        }
+        change targets := push(targets, edge[0])
+    }
+    yield true
+}
+
+export craft hyrnv_node_index(nodes, node_id) {
+    vary index := 0
+    each node in nodes {
+        when node[0] == node_id { yield index }
+        change index := index + 1
+    }
+    yield -1
+}
+
+export craft hyrnv_graph_valid(nodes) {
+    when kind(nodes) != "list" or size(nodes) == 0 or size(nodes) > HYRNV_MAX_NODES {
+        yield false
+    }
+    vary ids := []
+    each node in nodes {
+        when not hyrnv_node_valid(node) or contains(ids, node[0]) { yield false }
+        change ids := push(ids, node[0])
+    }
+    each node in nodes {
+        each edge in node[3] {
+            when hyrnv_node_index(nodes, edge[0]) < 0 { yield false }
+        }
+    }
+    yield true
+}
+
+# Stable Dijkstra. Equal distances choose the lower node ID.
+# Returns the path in goal-to-start order to avoid a nondeterministic reverse operation.
+export craft hyrnv_shortest_path(nodes, start_id, goal_id, maximum_work) {
+    when not hyrnv_graph_valid(nodes) or
+         hyrnv_node_index(nodes, start_id) < 0 or
+         hyrnv_node_index(nodes, goal_id) < 0 or
+         not hyrnv_integer_between(maximum_work, 1, 1048576) or
+         size(nodes) * size(nodes) > maximum_work {
+        yield ["ERR", "HYRNV-E0001"]
+    }
+    make infinity := 9007199254740991
+    vary distances := []
+    vary previous := []
+    vary visited := []
+    vary index := 0
+    loop while index < size(nodes) {
+        change distances := push(distances, infinity)
+        change previous := push(previous, 0)
+        change visited := push(visited, false)
+        change index := index + 1
+    }
+    make start_index := hyrnv_node_index(nodes, start_id)
+    change distances[start_index] := 0
+
+    vary iteration := 0
+    loop while iteration < size(nodes) {
+        vary selected_index := -1
+        vary selected_distance := infinity
+        vary selected_id := infinity
+        index := 0
+        each node in nodes {
+            when not visited[index] and
+                 (distances[index] < selected_distance or
+                  distances[index] == selected_distance and node[0] < selected_id) {
+                change selected_index := index
+                change selected_distance := distances[index]
+                change selected_id := node[0]
+            }
+            change index := index + 1
+        }
+        when selected_index < 0 or selected_distance == infinity { break }
+        change visited[selected_index] := true
+        when nodes[selected_index][0] == goal_id { break }
+
+        each edge in nodes[selected_index][3] {
+            make neighbor_index := hyrnv_node_index(nodes, edge[0])
+            when not visited[neighbor_index] and
+                 selected_distance <= infinity - edge[1] {
+                make candidate := selected_distance + edge[1]
+                when candidate < distances[neighbor_index] {
+                    change distances[neighbor_index] := candidate
+                    change previous[neighbor_index] := nodes[selected_index][0]
+                }
+            }
+        }
+        change iteration := iteration + 1
+    }
+
+    make goal_index := hyrnv_node_index(nodes, goal_id)
+    when distances[goal_index] == infinity { yield ["OK", [], infinity] }
+    vary path := []
+    vary current_id := goal_id
+    vary steps := 0
+    loop while current_id != 0 and steps < size(nodes) {
+        change path := push(path, current_id)
+        when current_id == start_id { break }
+        make current_index := hyrnv_node_index(nodes, current_id)
+        change current_id := previous[current_index]
+        change steps := steps + 1
+    }
+    when size(path) == 0 or path[size(path) - 1] != start_id {
+        yield ["ERR", "HYRNV-E0002"]
+    }
+    yield ["OK", path, distances[goal_index]]
+}
+
+export craft hyrnv_contract_valid() {
+    make graph := [
+        [1, 0, 0, [[2, 5], [3, 1]]],
+        [2, 10, 0, [[4, 1]]],
+        [3, 0, 10, [[2, 1], [4, 10]]],
+        [4, 10, 10, []]
+    ]
+    make path := hyrnv_shortest_path(graph, 1, 4, 1024)
+    yield hyrnv_graph_valid(graph) and path[0] == "OK" and
+        path[1] == [4, 2, 3, 1] and path[2] == 3 and
+        hyrnv_shortest_path(graph, 4, 1, 1024)[1] == []
+}
