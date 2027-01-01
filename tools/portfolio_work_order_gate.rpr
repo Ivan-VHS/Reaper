@@ -144,6 +144,10 @@ craft validate_portfolio(local_task_id) {
     }
     each row in rows {
         make repo := row["repository"]
+        make branch := row["get"]("branch")
+        if ((not isinstance(branch, str)) or (not branch["strip"]())) {
+            make _ := fail(text(repo) ++ ": a branch ref is required for cross-repository verification")
+        }
         if (row["get"]("task_id") != local_task_id) {
             make _ := fail(text(repo) ++ ": task_id does not match the portfolio task")
         }
@@ -176,15 +180,16 @@ craft validate_portfolio(local_task_id) {
     yield rows
 }
 
-craft fetch_raw_text(repository, path) {
+craft fetch_raw_text(repository, path, ref) {
     make quoted := urllib["parse"]["quote"](path, "/")
-    make url := text(RAW_ROOT) ++ text(repository) ++ "/main/" ++ text(quoted)
+    make quoted_ref := urllib["parse"]["quote"](ref, "/")
+    make url := text(RAW_ROOT) ++ text(repository) ++ "/" ++ text(quoted_ref) ++ "/" ++ text(quoted)
     make request := urllib["request"]["Request"](url, {"User-Agent": "Ivan-VHS-Portfolio-Gate/1.0", "Accept": "text/plain"})
     # py-try
     # py-with: urllib.request.urlopen(request, timeout=20)
     yield response["read"]()["decode"]("utf-8")
     # py-except (urllib.error.URLError, TimeoutError, UnicodeDecodeError)
-    make _ := fail("cannot verify " ++ text(repository) ++ "/" ++ text(path) ++ " on main: " ++ text(exc))
+    make _ := fail("cannot verify " ++ text(repository) ++ "/" ++ text(path) ++ " on " ++ text(ref) ++ ": " ++ text(exc))
 }
 
 craft verify_remote_repository(row, task_id) {
@@ -203,7 +208,8 @@ craft verify_remote_repository(row, task_id) {
         }
         yield repo
     }
-    make remote_text := fetch_raw_text(repo, ".portfolio/task.json")
+    make branch := row["get"]("branch", "main")
+    make remote_text := fetch_raw_text(repo, ".portfolio/task.json", branch)
     # py-try
     vary remote := json["loads"](remote_text)
     # py-except json.JSONDecodeError
@@ -228,7 +234,7 @@ craft verify_remote_repository(row, task_id) {
         if ((not isinstance(path, str)) or path["startswith"]("/") or (".." in Path(path)["parts"])) {
             make _ := fail(text(repo) ++ ": unsafe remote deliverable path " ++ text(path))
         }
-        make _ := fetch_raw_text(repo, path)
+        make _ := fetch_raw_text(repo, path, branch)
     }
     yield repo
 }
@@ -251,7 +257,7 @@ craft main() {
     if failures {
         make _ := fail("; "["join"](failures))
     }
-    emit "PORTFOLIO GATE PASSED: all " ++ text(len(rows)) ++ " repositories have the same task_id, deliverables and evidence on main."
+    emit "PORTFOLIO GATE PASSED: all " ++ text(len(rows)) ++ " repositories have the same task_id, deliverables and evidence on their declared branch refs."
 }
 
 if (__name__ == "__main__") {
