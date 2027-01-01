@@ -1,0 +1,16 @@
+# Emits one Reaper-generated static ELF64 image for the host execution test.
+import "native_expression_aot.rpr" as native
+
+make result := native["native_expression_aot_compile"](
+    "20 + 22",
+    "native-execution-fixture.rpr"
+)
+assert(result[0] == "OK", "native execution fixture must compile")
+make image := result[1][5][4]
+vary encoded := ""
+each value in image {
+    when size(encoded) > 0 { change encoded := encoded ++ "," }
+    change encoded := encoded ++ text(value)
+}
+emit "REAPER_NATIVE_ELF64_BYTES=" ++ encoded
+emit "REAPER_NATIVE_ELF64_FIXTURE_OK"

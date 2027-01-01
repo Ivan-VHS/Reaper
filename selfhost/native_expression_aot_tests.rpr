@@ -1,0 +1,73 @@
+# End-to-end Reaper source -> verified LIR -> x86-64 -> static ELF64 tests.
+import "native_expression_aot.rpr" as native
+
+make answer := native["native_expression_aot_compile"](
+    "20 + 22",
+    "native-answer.rpr"
+)
+assert(answer[0] == "OK", "Reaper source must compile through its native AOT pipeline")
+assert(answer[1][0] == "REAPER_NATIVE_EXECUTABLE_V1", "native executable envelope mismatch")
+
+make code := answer[1][4]
+assert(code[0] == "NATIVE_CODE_ARTIFACT_V1", "machine-code artifact schema mismatch")
+assert(code[3] == "LINUX_X86_64", "native code target must be exact")
+assert(code[4] == "REAPER_X64_STATUS_RDX_VALUE_RAX_V1", "native result ABI must be explicit")
+assert(size(code[5]) > 40, "machine-code encoder must emit a function body")
+assert(size(code[8]) == 4, "machine source map must retain each lowered operation")
+
+make executable := answer[1][5]
+assert(executable[0] == "NATIVE_EXECUTABLE_ARTIFACT_V1", "ELF executable envelope mismatch")
+assert(executable[1] == "LINUX_X86_64" and executable[2] == "ELF64_ET_EXEC",
+       "ELF executable target and format mismatch")
+assert(executable[3] == 4198400, "ELF entry point must target the startup adapter")
+make image := executable[4]
+assert(image[0] == 127 and image[1] == 69 and image[2] == 76 and image[3] == 70,
+       "native output must contain the ELF magic")
+assert(image[4] == 2 and image[5] == 1 and image[6] == 1,
+       "native output must be ELF64 little-endian")
+assert(image[16] == 2 and image[17] == 0 and image[18] == 62 and image[19] == 0,
+       "native output must be x86-64 ET_EXEC")
+assert(size(image) == 4096 + 34 + size(code[5]),
+       "ELF image extent must match startup and generated machine code")
+
+make negative := native["native_expression_aot_compile"](
+    "-9223372036854775808",
+    "native-minimum.rpr"
+)
+assert(negative[0] == "OK", "INT64_MIN must compile without positive overflow")
+
+make nested := native["native_expression_aot_compile"](
+    "((7 + 5) * 3) - 1",
+    "native-nested.rpr"
+)
+assert(nested[0] == "OK", "nested arithmetic must lower recursively")
+
+make division := native["native_expression_aot_compile"](
+    "20 / 2",
+    "native-unsupported-division.rpr"
+)
+assert(division[0] == "ERR" and division[1] == "RPR-AOT-SOURCE-0008",
+       "unsupported division must fail closed")
+
+make string_value := native["native_expression_aot_compile"](
+    "\"not an integer\"",
+    "native-unsupported-string.rpr"
+)
+assert(string_value[0] == "ERR" and string_value[1] == "RPR-AOT-SOURCE-0004",
+       "string literals must fail closed in the i64 native profile")
+
+make malformed := native["native_expression_aot_compile"](
+    "20 +",
+    "native-malformed.rpr"
+)
+assert(malformed[0] == "ERR" and malformed[1] == "RPR-AOT-SOURCE-0014",
+       "malformed syntax must preserve a stable diagnostic")
+
+make repeated := native["native_expression_aot_compile"](
+    "20 + 22",
+    "native-answer.rpr"
+)
+assert(repeated[0] == "OK" and repeated[1][5][4] == image,
+       "same source and target must produce byte-identical executable images")
+
+emit "REAPER_SOURCE_TO_STATIC_ELF64_AOT_V1:PASS"

@@ -9,11 +9,11 @@ import "elf64_writer_tests.rpr" as elf64_writer_tests
 import "object_pipeline_tests.rpr" as object_pipeline_tests
 import "x86_64_codegen_tests.rpr" as x86_64_codegen_tests
 import "native_expression_pipeline_tests.rpr" as native_expression_pipeline_tests
+import "native_expression_aot_tests.rpr" as native_expression_aot_tests
 import "sha256_tests.rpr" as sha256_tests
 import "parser_recovery.rpr" as parser_recovery_tests
 import "compiler_authority_tests.rpr" as compiler_authority_tests
 import "frontend_golden_runner_tests.rpr" as frontend_golden_runner_tests
-import "parser_recovery.rpr" as parser_recovery_tests
 import "frontend_operator_contract_2027.rpr" as frontend_operator_contract_2027
 import "../tests/legacy_0_1_compatibility.rpr" as legacy_0_1_compatibility_tests
 
@@ -24,6 +24,7 @@ make test_manifest := [
     ["object-pipeline", "passed"],
     ["x86-64-codegen", "passed"],
     ["native-expression-pipeline", "passed"],
+    ["native-expression-aot", "passed"],
     ["sha256", "passed"],
     ["compiler-authority", "passed"],
     ["frontend-golden", "passed"],
@@ -32,7 +33,7 @@ make test_manifest := [
     ["legacy-0.1-compatibility", "passed"]
 ]
 
-assert(size(test_manifest) == 12, "Reaper test manifest count mismatch")
+assert(size(test_manifest) == 13, "Reaper test manifest count mismatch")
 each test_case in test_manifest {
     assert(test_case[1] == "passed", "Reaper test manifest contains a non-passing test")
 }

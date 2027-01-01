@@ -1,0 +1,294 @@
+# Reaper-authored source-to-native-executable pipeline v1.
+# This closes the source frontend -> typed IR -> machine bytes -> static ELF
+# path for a deliberately bounded, straight-line i64 expression profile.
+# No C compiler, assembler, external linker or dynamic interpreter is used
+# to construct the resulting Linux x86-64 executable image.
+
+import "lexer.rpr" as lexer
+import "parser.rpr" as parser
+import "integer_literal_core.rpr" as integers
+import "typed_ir.rpr" as typed_ir
+import "typed_lowering.rpr" as lowering
+import "type_platform.rpr" as platforms
+import "native_aot_x86_64_lir.rpr" as machine
+import "native_aot_elf64.rpr" as elf
+
+craft native_expression_aot_error(code, message, line, column) {
+    yield ["ERR", code, message, line, column]
+}
+
+craft native_expression_aot_span(node, source_name) {
+    when kind(node) != "list" or size(node) == 0 {
+        yield ["ERR", "RPR-AOT-SOURCE-0001", "malformed expression node", 1, 1]
+    }
+    when node[0] == "literal" {
+        yield ["OK", typed_ir["source_span"](
+            source_name, node[3], node[4], node[3], node[4] + size(node[2])
+        )]
+    }
+    when node[0] == "binary" {
+        yield ["OK", typed_ir["source_span"](
+            source_name, node[4], node[5], node[4], node[5] + size(node[1])
+        )]
+    }
+    when node[0] == "unary" {
+        yield ["OK", typed_ir["source_span"](
+            source_name, node[3], node[4], node[3], node[4] + size(node[1])
+        )]
+    }
+    yield ["ERR", "RPR-AOT-SOURCE-0002", "expression form has no native source span", 1, 1]
+}
+
+craft native_expression_aot_lower(node, source_name, next_id, nodes) {
+    when kind(node) != "list" or size(node) == 0 {
+        yield ["ERR", "RPR-AOT-SOURCE-0003", "expression AST node is malformed", 1, 1]
+    }
+
+    when node[0] == "literal" {
+        when size(node) != 5 or node[1] != "NUMBER" {
+            yield native_expression_aot_error(
+                "RPR-AOT-SOURCE-0004",
+                "native expression AOT v1 accepts signed i64 integer literals only",
+                pick(size(node) > 3, node[3], 1),
+                pick(size(node) > 4, node[4], 1)
+            )
+        }
+        make parsed := integers["integer_parse_i64_text"](node[2])
+        when parsed[0] != "OK" {
+            yield native_expression_aot_error(
+                "RPR-AOT-SOURCE-0005", parsed[1], node[3], node[4]
+            )
+        }
+        make span := native_expression_aot_span(node, source_name)
+        when span[0] != "OK" { yield span }
+        make value := typed_ir["typed_ir_node"](
+            next_id, "const", "i64", [], span[1], [], parsed[1]
+        )
+        yield ["OK", next_id + 1, push(nodes, value), next_id]
+    }
+
+    when node[0] == "unary" {
+        when size(node) != 5 or node[1] != "-" {
+            yield native_expression_aot_error(
+                "RPR-AOT-SOURCE-0006",
+                "native expression AOT v1 supports unary negation only",
+                pick(size(node) > 3, node[3], 1),
+                pick(size(node) > 4, node[4], 1)
+            )
+        }
+
+        # Parse a negative literal directly so INT64_MIN does not require an
+        # unrepresentable positive i64 intermediate.
+        when kind(node[2]) == "list" and size(node[2]) == 5 and
+             node[2][0] == "literal" and node[2][1] == "NUMBER" {
+            make parsed_negative := integers["integer_parse_i64_text"]("-" ++ node[2][2])
+            when parsed_negative[0] != "OK" {
+                yield native_expression_aot_error(
+                    "RPR-AOT-SOURCE-0007",
+                    parsed_negative[1],
+                    node[3],
+                    node[4]
+                )
+            }
+            make span := native_expression_aot_span(node, source_name)
+            when span[0] != "OK" { yield span }
+            make value := typed_ir["typed_ir_node"](
+                next_id, "const", "i64", [], span[1], [], parsed_negative[1]
+            )
+            yield ["OK", next_id + 1, push(nodes, value), next_id]
+        }
+
+        make operand := native_expression_aot_lower(
+            node[2], source_name, next_id, nodes
+        )
+        when operand[0] != "OK" { yield operand }
+        make span := native_expression_aot_span(node, source_name)
+        when span[0] != "OK" { yield span }
+
+        make zero := typed_ir["typed_ir_node"](
+            operand[1], "const", "i64", [], span[1], [], 0
+        )
+        make subtract := typed_ir["typed_ir_node"](
+            operand[1] + 1,
+            "sub",
+            "i64",
+            [],
+            span[1],
+            [operand[1], operand[3]],
+            nothing
+        )
+        make updated := push(push(operand[2], zero), subtract)
+        yield ["OK", operand[1] + 2, updated, operand[1] + 1]
+    }
+
+    when node[0] == "binary" {
+        when size(node) != 6 or
+             (node[1] != "+" and node[1] != "-" and node[1] != "*") {
+            yield native_expression_aot_error(
+                "RPR-AOT-SOURCE-0008",
+                "native expression AOT v1 supports binary +, - and * only",
+                pick(size(node) > 4, node[4], 1),
+                pick(size(node) > 5, node[5], 1)
+            )
+        }
+
+        make left := native_expression_aot_lower(
+            node[2], source_name, next_id, nodes
+        )
+        when left[0] != "OK" { yield left }
+        make right := native_expression_aot_lower(
+            node[3], source_name, left[1], left[2]
+        )
+        when right[0] != "OK" { yield right }
+
+        vary operation := "add"
+        when node[1] == "-" { change operation := "sub" }
+        when node[1] == "*" { change operation := "mul" }
+
+        make span := native_expression_aot_span(node, source_name)
+        when span[0] != "OK" { yield span }
+        make value := typed_ir["typed_ir_node"](
+            right[1],
+            operation,
+            "i64",
+            [],
+            span[1],
+            [left[3], right[3]],
+            nothing
+        )
+        yield ["OK", right[1] + 1, push(right[2], value), right[1]]
+    }
+
+    make line := 1
+    make column := 1
+    when size(node) > 3 and kind(node[3]) == "number" { change line := node[3] }
+    when size(node) > 4 and kind(node[4]) == "number" { change column := node[4] }
+    yield native_expression_aot_error(
+        "RPR-AOT-SOURCE-0009",
+        "source expression form is not supported by native AOT v1: " ++ text(node[0]),
+        line,
+        column
+    )
+}
+
+export craft native_expression_aot_compile(source, source_name) {
+    when kind(source) != "text" or size(source) == 0 or size(source) > 65536 {
+        yield native_expression_aot_error(
+            "RPR-AOT-SOURCE-0010",
+            "source must contain 1..65536 characters",
+            1,
+            1
+        )
+    }
+    when kind(source_name) != "text" or size(source_name) == 0 {
+        yield native_expression_aot_error(
+            "RPR-AOT-SOURCE-0011",
+            "source identity must be non-empty text",
+            1,
+            1
+        )
+    }
+
+    make tokens := lexer["tokenize"](source)
+    when kind(tokens) != "list" or size(tokens) == 0 {
+        yield native_expression_aot_error(
+            "RPR-AOT-SOURCE-0012", "lexer returned an invalid token stream", 1, 1
+        )
+    }
+    each token in tokens {
+        when kind(token) == "list" and size(token) == 4 and token[0] == "ERROR" {
+            yield native_expression_aot_error(
+                "RPR-AOT-SOURCE-0013", token[1], token[2], token[3]
+            )
+        }
+    }
+
+    make parsed := parser["parse_expression"](tokens)
+    when kind(parsed) != "list" or size(parsed) != 2 or parsed[0] != "OK" {
+        when kind(parsed) == "list" and size(parsed) >= 4 {
+            yield native_expression_aot_error(
+                "RPR-AOT-SOURCE-0014", parsed[1], parsed[2], parsed[3]
+            )
+        }
+        yield native_expression_aot_error(
+            "RPR-AOT-SOURCE-0014", "expression parser rejected source", 1, 1
+        )
+    }
+
+    make lowered_expression := native_expression_aot_lower(
+        parsed[1], source_name, 0, []
+    )
+    when lowered_expression[0] != "OK" { yield lowered_expression }
+
+    make return_span := native_expression_aot_span(parsed[1], source_name)
+    when return_span[0] != "OK" { yield return_span }
+    make return_node := typed_ir["typed_ir_node"](
+        lowered_expression[1],
+        "return",
+        "i64",
+        [],
+        return_span[1],
+        [lowered_expression[3]],
+        nothing
+    )
+    make nodes := push(lowered_expression[2], return_node)
+    make source_map := typed_ir["typed_ir_build_source_map"](source_name, nodes)
+    when not source_map[0] {
+        yield native_expression_aot_error(
+            "RPR-AOT-SOURCE-0015",
+            "could not construct typed source map",
+            1,
+            1
+        )
+    }
+
+    make module := typed_ir["typed_ir_module"](
+        "native-expression:" ++ source_name,
+        source_name,
+        [],
+        nodes,
+        source_map[1]
+    )
+    make platform := platforms["platform_linux_x86_64"]()
+    make lowered := lowering["lower_typed_pipeline"](module, platform)
+    when not lowered[0] {
+        yield native_expression_aot_error(
+            "RPR-AOT-SOURCE-0016",
+            "verified Typed IR to LIR lowering failed: " ++ text(lowered[1]),
+            1,
+            1
+        )
+    }
+
+    make code := machine["aot_x64_emit_lir"](lowered[1][3])
+    when code[0] != "OK" {
+        yield native_expression_aot_error(
+            "RPR-AOT-SOURCE-0017",
+            "x86-64 machine-code emission failed: " ++ text(code[1]),
+            1,
+            1
+        )
+    }
+
+    make executable := elf["aot_x64_write_static_elf64"](code[1])
+    when executable[0] != "OK" {
+        yield native_expression_aot_error(
+            "RPR-AOT-SOURCE-0018",
+            "static ELF64 image construction failed: " ++ text(executable[1]),
+            1,
+            1
+        )
+    }
+
+    yield ["OK", [
+        "REAPER_NATIVE_EXECUTABLE_V1",
+        source_name,
+        module,
+        lowered[1][3],
+        code[1],
+        executable[1]
+    ]]
+}
+
+export native_expression_aot_lower
+export native_expression_aot_compile
