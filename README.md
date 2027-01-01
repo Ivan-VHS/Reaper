@@ -26,6 +26,19 @@ The desktop workflow tests and packages the standalone Reaper Studio IDE; `v*` t
 
 The reference implementation provides deterministic event routing, dependency ordering, payload schemas, host-controlled effect capabilities, transactional state patches and bounded run tracing. It is an orchestration substrate, not a neural-network inference engine. Native C17 and VM-independent ABI parity are not yet claimed.
 
+## VHS Polyglot Studio
+
+**One local-first IDE shell for the Ivan-VHS project fleet.** Polyglot Studio unifies source editing, project navigation, native build/test/run tasks, local toolchain discovery and Git operations across the ten configured repositories. Each repository keeps its native language semantics, compilers, dependency graph and release contract.
+
+Install the Reaper package and launch the unified IDE with:
+
+~~~sh
+python -m pip install -e .
+reaper-polyglot-studio
+~~~
+
+See [VHS Polyglot Studio v1](docs/POLYGLOT_STUDIO_V1.md) for the repository federation and task contract, plus [Polyglot Studio Engines v1](docs/POLYGLOT_STUDIO_ENGINES_V1.md) for real LSP/DAP transports, diagnostics, dependency indexing, task engines, launch configuration and the current capability boundaries.
+
 ## Language model
 
 - **Flow composition:** the :: operator composes transformations in an explicit order.

@@ -66,12 +66,12 @@ FLEET = (
     Repository("Pytyliki", "C11 processor diagnostics and repeatable measurements", ("C", "Python", "Rust"), "https://github.com/Ivan-VHS/Pytyliki.git"),
     Repository("OPlague", "Read-only hardware inventory and driver-package analysis", ("Python", "Rust", "Slint"), "https://github.com/Ivan-VHS/OPlague.git"),
     Repository("VentuSample", "Deterministic audio generation and production engine", ("C", "C++", "Python"), "https://github.com/Ivan-VHS/VentuSample.git"),
-    Repository("DAK", "DAK platform foundations, native contracts and desktop surfaces", ("C", "C++", "Python", "JavaScript", "HTML", "CSS"), "https://github.com/Ivan-VHS/DAK.git"),
+    Repository("DAK", "Duck platform foundations, native contracts and desktop surfaces", ("C", "C++", "Python", "JavaScript", "HTML", "CSS"), "https://github.com/Ivan-VHS/DAK.git"),
     Repository("Kaskad", "K3 mathematical research, exact reference package and native tools", ("Python", "C", "HTML", "CSS"), "https://github.com/Ivan-VHS/Kaskad.git"),
+    Repository("Ynifed", "Decision archive, federation manifest and typed data/proof tools", ("Python", "C", "Reaper", "SQL"), "https://github.com/Ivan-VHS/Ynifed.git"),
+    Repository("MEMENTO", "Local-first task, memo and alert contracts", ("C", "Python", "C++", "Reaper"), "https://github.com/Ivan-VHS/MEMENTO.git"),
     Repository("SAM", "Polyglot policy and safe auto-merge control plane", ("C#", "TypeScript", "Go", "Rust", "Kotlin", "Swift", "PHP", "SQL", "Bash", "Lua", "Zig", "Haskell", "Erlang", "Reaper"), "https://github.com/Ivan-VHS/SAM.git"),
-    Repository("Kungen", "Karate-dō method, training catalogue and editorial system", ("Markdown", "JSON", "HTML", "CSS", "Python"), "https://github.com/Ivan-VHS/Kungen.git"),
-    Repository("Potreby", "Game runtime, combat systems and gameplay integration archive", ("C++", "C", "Python", "C#", "Reaper"), "https://github.com/Ivan-VHS/Potreby.git"),
-    Repository("DIND", "Reaper-native animation, video, compositing and render studio", ("Reaper", "Python"), "https://github.com/Ivan-VHS/DIND.git"),
+    Repository("Kungen", "Karate-dō method, training catalogue and editorial system", ("Markdown", "JSON", "HTML", "CSS"), "https://github.com/Ivan-VHS/Kungen.git"),
 )
 
 
@@ -525,27 +525,20 @@ def _write_text(path: Path, content: str) -> None:
     path.write_text(content, encoding="utf-8", newline="\n")
 
 
-def launch_gui(
-    workspace: Path | None = None,
-    *,
-    parent=None,
-    host=None,
-):
-    """Embed Polyglot Studio into Reaper Studio; standalone calls delegate to the same host."""
+def launch_gui(workspace: Path | None = None) -> int:
+    """Start the Tk desktop shell; imported lazily so the core remains headless-testable."""
     try:
         import tkinter as tk
         from tkinter import filedialog, messagebox, simpledialog, ttk
-        from reaper.ui_theme import apply_studio_surface, fit_studio_window, studio_font
     except ImportError as error:
         raise StudioError("Tkinter is required for the desktop interface") from error
 
     class PolyglotWindow:
-        def __init__(self, root, *, parent=None, host=None) -> None:
+        def __init__(self, root: tk.Tk) -> None:
             self.root = root
             self.root.title(f"{APP_TITLE} · {APP_VERSION}")
-            apply_studio_surface(self.root)
-            fit_studio_window(self.root, preferred_width=1600, preferred_height=1000,
-                              min_width=980, min_height=620, aspect_ratio=16 / 9)
+            self.root.geometry("1660x1000")
+            self.root.minsize(1180, 760)
             self.workspace: Path | None = None
             self.open_buffers: dict[str, tk.Text] = {}
             self.buffer_frames: dict[str, ttk.Frame] = {}
@@ -569,47 +562,30 @@ def launch_gui(
             self._set_workspace(workspace)
             self._refresh_tools()
             self.root.after(100, self._drain_events)
-            if not self.embedded:
-                self.root.protocol("WM_DELETE_WINDOW", self._close)
+            self.root.protocol("WM_DELETE_WINDOW", self._close)
 
         def _build_styles(self) -> None:
-            """Define only Polyglot-specific accents; the Reaper host owns global ttk styles."""
             style = ttk.Style(self.root)
-            palette = getattr(self.root, "_studio_palette", {})
-            bg = palette.get("bg", "#F2F5FA")
-            surface = palette.get("surface", "#FFFFFF")
-            raised = palette.get("elevated", "#F7F9FD")
-            fg = palette.get("fg", "#17243A")
-            secondary = palette.get("secondary", "#35445D")
-            accent = palette.get("brand", "#175FE8")
-            hover = palette.get("brand_hover", "#0F4FCC")
-            selection = palette.get("selection", "#E6EFFF")
-            selection_fg = palette.get("selection_fg", "#173A78")
-            border = palette.get("border", "#D9E2EF")
-            style.configure("TFrame", background=bg)
-            style.configure("TLabel", background=bg, foreground=fg, font=studio_font(self.root, "ui", 10))
-            style.configure("Title.TLabel", background=bg, font=studio_font(self.root, "heading", 17), foreground=fg)
-            style.configure("Section.TLabel", background=surface, font=studio_font(self.root, "heading", 10), foreground=accent)
-            style.configure("TButton", padding=(9, 7), background=raised, foreground=fg,
-                            bordercolor=border, relief="flat", focusthickness=2, focuscolor=accent)
-            style.map("TButton", background=[("pressed", selection), ("active", surface)],
-                      foreground=[("active", accent)], bordercolor=[("focus", accent)])
-            style.configure("Treeview", background=surface, fieldbackground=surface, foreground=fg,
-                            rowheight=32, bordercolor=border, relief="flat")
-            style.configure("Treeview.Heading", background=raised, foreground=secondary,
-                            bordercolor=border, relief="flat", padding=(8, 6))
-            style.map("Treeview", background=[("selected", selection)],
-                      foreground=[("selected", selection_fg)])
-            style.configure("TNotebook", background=bg, borderwidth=0)
-            style.configure("TNotebook.Tab", background=raised, foreground=secondary, padding=(11, 7))
-            style.map("TNotebook.Tab", background=[("selected", surface), ("active", selection)],
-                      foreground=[("selected", accent), ("active", fg)])
-            style.configure("Vertical.TScrollbar", background=raised, troughcolor=bg,
-                            bordercolor=bg, arrowcolor=secondary)
+            try:
+                style.theme_use("clam")
+            except tk.TclError:
+                pass
+            style.configure("TFrame", background="#090909")
+            style.configure("TLabel", background="#090909", foreground="#f4f4f4")
+            style.configure("Title.TLabel", font=("Segoe UI Semibold", 17), foreground="#f5d800")
+            style.configure("Section.TLabel", font=("Segoe UI Semibold", 10), foreground="#f5d800")
+            style.configure("TButton", padding=(8, 6), background="#1b1b1b", foreground="#f5f5f5")
+            style.map("TButton", background=[("active", "#3a3400"), ("pressed", "#5b5000")])
+            style.configure("Treeview", background="#111111", fieldbackground="#111111", foreground="#e8e8e8", rowheight=25)
+            style.map("Treeview", background=[("selected", "#5a4e00")], foreground=[("selected", "#ffffff")])
+            style.configure("TNotebook", background="#090909", borderwidth=0)
+            style.configure("TNotebook.Tab", background="#171717", foreground="#eeeeee", padding=(10, 6))
+            style.map("TNotebook.Tab", background=[("selected", "#3b3300")], foreground=[("selected", "#ffffff")])
+            style.configure("Vertical.TScrollbar", background="#292929", troughcolor="#090909")
 
         def _panel(self, parent, title: str):
             outer = ttk.Frame(parent)
-            label = ttk.Label(outer, text=title, style="Polyglot.Section.TLabel")
+            label = ttk.Label(outer, text=title, style="Section.TLabel")
             label.pack(anchor="w", padx=8, pady=(7, 4))
             return outer
 
@@ -620,9 +596,9 @@ def launch_gui(
             return ttk.Button(parent, **options)
 
         def _build_header(self) -> None:
-            header = ttk.Frame(self.container)
+            header = ttk.Frame(self.root)
             header.pack(fill="x", padx=10, pady=(8, 4))
-            ttk.Label(header, text="VHS POLYGLOT STUDIO", style="Polyglot.Title.TLabel").pack(side="left")
+            ttk.Label(header, text="VHS POLYGLOT STUDIO", style="Title.TLabel").pack(side="left")
             ttk.Label(header, text="  ONE WORKSPACE  /  MANY NATIVE TOOLCHAINS  /  SHARED CONTROL PLANE").pack(side="left", padx=14)
             self.workspace_label = ttk.Label(header, text="NO WORKSPACE")
             self.workspace_label.pack(side="right")
@@ -648,7 +624,7 @@ def launch_gui(
                 ("Push", lambda: self.git_action("push")), ("Clone fleet", self.clone_fleet),
                 ("Fetch fleet", self.sync_fleet),
             ]
-            toolbar = ttk.Frame(self.container)
+            toolbar = ttk.Frame(self.root)
             toolbar.pack(fill="x", padx=8, pady=3)
             for column in range(12):
                 toolbar.columnconfigure(column, weight=1, uniform="primary-actions")
@@ -692,7 +668,7 @@ def launch_gui(
                 ("Stop Debug", self.stop_dap),
                 ("Debug State", self.show_debug_stack),
             )
-            engine_bar = ttk.Frame(self.container)
+            engine_bar = ttk.Frame(self.root)
             engine_bar.pack(fill="x", padx=8, pady=(0, 4))
             for column in range(13):
                 engine_bar.columnconfigure(column, weight=1, uniform="engine-actions")
@@ -703,7 +679,7 @@ def launch_gui(
                 )
 
         def _build_main(self) -> None:
-            split = ttk.Panedwindow(self.container, orient="horizontal")
+            split = ttk.Panedwindow(self.root, orient="horizontal")
             split.pack(fill="both", expand=True, padx=8, pady=5)
             left = ttk.Frame(split, width=270)
             center = ttk.Frame(split)
@@ -801,12 +777,8 @@ def launch_gui(
 
         def _output_tab(self, title: str) -> tk.Frame:
             frame = ttk.Frame(self.output_tabs if hasattr(self, "output_tabs") else self.root)
-            palette = self.root._studio_palette
-            text = tk.Text(frame, height=9, wrap="word",
-                           background=palette["editor_bg"], foreground=palette["editor_fg"],
-                           insertbackground=palette["focus"], selectbackground=palette["selection"],
-                           selectforeground=palette["selection_fg"], borderwidth=0,
-                           font=studio_font(self.root, "mono", 9))
+            text = tk.Text(frame, height=9, wrap="word", background="#101010", foreground="#e8e8e8",
+                           insertbackground="#f5d800", borderwidth=0, font=("Cascadia Code", 9))
             scroll = ttk.Scrollbar(frame, command=text.yview)
             text.configure(yscrollcommand=scroll.set, state="disabled")
             scroll.pack(side="right", fill="y")
@@ -815,7 +787,7 @@ def launch_gui(
             return frame
 
         def _build_status(self) -> None:
-            bar = ttk.Frame(self.container)
+            bar = ttk.Frame(self.root)
             bar.pack(fill="x", padx=10, pady=(2, 8))
             ttk.Label(bar, textvariable=self.status_label).pack(side="left")
             ttk.Label(bar, text=f"{len(FLEET)} repositories · {len(LANGUAGES)} language profiles · local-first").pack(side="right")
@@ -1024,14 +996,9 @@ def launch_gui(
                 messagebox.showerror(APP_TITLE, str(error))
                 return
             frame = ttk.Frame(self.editor_tabs)
-            palette = self.root._studio_palette
-            editor = tk.Text(frame, undo=True, wrap="none",
-                             background=palette["editor_bg"], foreground=palette["editor_fg"],
-                             insertbackground=palette["focus"], selectbackground=palette["selection"],
-                             selectforeground=palette["selection_fg"],
-                             font=studio_font(self.root, "mono", 10), padx=10, pady=10,
-                             borderwidth=0, highlightthickness=1,
-                             highlightbackground=palette["border"], highlightcolor=palette["focus"])
+            editor = tk.Text(frame, undo=True, wrap="none", background="#0d0d0d", foreground="#eeeeee",
+                             insertbackground="#f5d800", selectbackground="#5a4e00",
+                             font=("Cascadia Code", 10), padx=8, pady=8)
             yscroll = ttk.Scrollbar(frame, orient="vertical", command=editor.yview)
             xscroll = ttk.Scrollbar(frame, orient="horizontal", command=editor.xview)
             editor.configure(yscrollcommand=yscroll.set, xscrollcommand=xscroll.set)
@@ -2101,13 +2068,8 @@ def launch_gui(
             query = tk.StringVar()
             entry = ttk.Entry(dialog, textvariable=query)
             entry.pack(fill="x", padx=10, pady=10)
-            palette = self.root._studio_palette
-            listing = tk.Listbox(dialog, background=palette["surface"], foreground=palette["fg"],
-                                 selectbackground=palette["selection"],
-                                 selectforeground=palette["selection_fg"],
-                                 font=studio_font(self.root, "ui", 10),
-                                 borderwidth=0, highlightthickness=1,
-                                 highlightbackground=palette["border"], highlightcolor=palette["focus"])
+            listing = tk.Listbox(dialog, background="#111111", foreground="#f4f4f4",
+                                 selectbackground="#5a4e00", font=("Segoe UI", 10))
             listing.pack(fill="both", expand=True, padx=10, pady=(0, 10))
             actions = [
                 ("Open workspace", self.choose_workspace), ("Open file", self.open_file),
@@ -2172,57 +2134,26 @@ def launch_gui(
             self._refresh_engine_tree()
             self.log("Workspace explorer, toolchain inventory and engine sessions refreshed.")
 
-        def confirm_close(self) -> bool:
-            """Preflight unsaved fleet buffers without stopping LSP/DAP sessions."""
+        def _close(self) -> None:
+            self._closing = True
             for key in tuple(self.dirty):
                 editor = self.open_buffers.get(key)
-                if editor is not None and key in self.dirty:
-                    if not messagebox.askyesno(
-                        APP_TITLE, f"Discard unsaved changes in {key}?", parent=self.root
-                    ):
-                        return False
-            return True
-
-        def close_for_host_shutdown(self, *, confirmed: bool = False) -> bool:
-            """Release fleet sessions only after the host confirms every page can close."""
-            if self._closing:
-                return True
-            if not confirmed and not self.confirm_close():
-                return False
-            self._closing = True
+                if editor and key in self.dirty:
+                    if not messagebox.askyesno(APP_TITLE, f"Discard unsaved changes in {key}?"):
+                        self._closing = False
+                        return
             for session in tuple(self.lsp_sessions.values()):
                 session.channel.stop()
             self.lsp_sessions.clear()
             if self.dap_session is not None:
                 self.dap_session.channel.stop()
                 self.dap_session = None
-            try:
-                if self.embedded:
-                    self.container.destroy()
-                else:
-                    self.root.destroy()
-            except tk.TclError:
-                pass
-            return True
+            self.root.destroy()
 
-        def _close(self) -> bool:
-            if not self.confirm_close():
-                return False
-            result = self.close_for_host_shutdown(confirmed=True)
-            if result and self.embedded:
-                callback = getattr(self.host, "show_ide", None)
-                if callable(callback):
-                    callback()
-            return result
-
-    if parent is None:
-        from reaper.desktop import ReaperStudio
-
-        root = ReaperStudio()
-        root.after_idle(lambda: root.show_polyglot_studio(workspace))
-        root.mainloop()
-        return 0
-    return PolyglotWindow(host or parent, parent=parent, host=host)
+    root = tk.Tk()
+    PolyglotWindow(root)
+    root.mainloop()
+    return 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
