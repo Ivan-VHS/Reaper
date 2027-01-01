@@ -123,10 +123,7 @@ else()
     target_compile_options(reaper_ui_compositor PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
-# Host-neutral retained UI scene, vector drawing and creative module bridge.
-add_library(reaper_ui_runtime STATIC src/ui_runtime.c)
-target_include_directories(reaper_ui_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_ui_runtime PUBLIC reaper_ui_extent)
+# Host-neutral vector drawing and creative module bridge.
 add_library(reaper_vector_canvas STATIC src/vector_canvas.c)
 target_include_directories(reaper_vector_canvas PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 add_library(reaper_creative_bridge STATIC src/creative_bridge.c)
@@ -1708,9 +1705,6 @@ target_link_libraries(reaper-platform-runtime-tests PRIVATE reaper_platform_runt
 reaper_enable_native_test_assertions(reaper-platform-runtime-tests)
 add_test(NAME native-platform-runtime-v1 COMMAND reaper-platform-runtime-tests)
 
-add_executable(reaper-ui-runtime-tests tests/test_ui_runtime.c)
-target_link_libraries(reaper-ui-runtime-tests PRIVATE reaper_ui_runtime)
-reaper_enable_native_test_assertions(reaper-ui-runtime-tests)
 add_test(NAME native-ui-runtime-v1 COMMAND reaper-ui-runtime-tests)
 
 
@@ -1814,10 +1808,34 @@ add_executable(reaper-ffi-tests tests/test_ffi.c)
   set_tests_properties(python-neko-runtime PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   add_test(NAME python-rfs01 COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_rfs01.py)
   add_test(NAME python-rfs01-ffi COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_rfs01_ffi.py)
-  set_tests_properties(python-processor-fabric-typed-ir PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
-  set_tests_properties(python-bua-contract PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
-  set_tests_properties(python-bua-source-integration PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
-  set_tests_properties(python-hyter-framework-unifier python-studio-dimension-constructors python-token-catalog python-atomic-quantum generated-token-catalog python-self-hosting-bootstrap python-patch-pipeline python-feature-registry most-feature-registry most-combinatorial-matrix most-combinatorial-matrix-data systems-language-matrix python-extended-runtime python-extended-metrics python-native-ffi python-embedded-ffi python-noo-tah-bridge bootstrap-reproducibility-preflight PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  foreach(_reaper_test IN ITEMS
+      python-processor-fabric-typed-ir
+      python-bua-contract
+      python-bua-source-integration
+      python-hyter-framework-unifier
+      python-studio-dimension-constructors
+      python-token-catalog
+      python-atomic-quantum
+      generated-token-catalog
+      python-self-hosting-bootstrap
+      python-patch-pipeline
+      python-feature-registry
+      most-feature-registry
+      most-combinatorial-matrix
+      most-combinatorial-matrix-data
+      systems-language-matrix
+      python-extended-runtime
+      python-extended-metrics
+      python-native-ffi
+      python-embedded-ffi
+      python-noo-tah-bridge
+      bootstrap-reproducibility-preflight
+  )
+    if(TEST ${_reaper_test})
+      set_tests_properties(${_reaper_test} PROPERTIES
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    endif()
+  endforeach()
  endif()
 endif()
 
