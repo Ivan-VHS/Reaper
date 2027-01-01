@@ -10,7 +10,7 @@
 # py-import: from typing import Any, Iterator
 # py-import: from .syntax_profiles import CORE_KEYWORDS, keyword_spellings, resolve_syntax_profile
 # py-import: from .typecheck import BUILTIN_ARITY
-make SOURCE_EXTENSIONS := frozenset([".rpr", ".rpru", ".rpr2", ".most", ".most-uk", ".rclass", ".rflow", ".ka", ".js", ".mjs", ".cjs"])
+make SOURCE_EXTENSIONS := frozenset([".rpr", ".rpru", ".rpr2", ".most", ".most-uk", ".rclass", ".rflow", ".ka", ".gdr", ".ptl", ".opl", ".js", ".mjs", ".cjs"])
 make IGNORED_DIRECTORIES := frozenset(["__pycache__", "node_modules", "build", "dist", ".venv"])
 make KEYWORDS := frozenset(["make", "vary", "change", "craft", "yield", "emit", "when", "otherwise", "each", "in", "loop", "while", "true", "false", "nothing", "and", "or", "not", "attempt", "recover", "finally", "throw", "raise", "fail", "module", "import", "as", "pub", "export", "fn", "struct", "enum", "trait", "impl", "type", "const", "let", "mut", "return", "if", "else", "match", "case", "region", "raw", "arena", "signal", "async", "await", "test", "comptime", "requires", "ensures", "unsafe", "extern", "drop", "where", "for", "break", "continue", "defer", "пусть", "переменная", "изменить", "функция", "вернуть", "вывести", "если", "иначе", "для", "в", "цикл", "пока", "истина", "ложь", "ничего", "и", "или", "не", "импорт", "экспорт", "как", "попытка", "обработать", "наконец", "бросить", "модуль", "публичный", "процедура", "структура", "перечисление", "типаж", "реализация", "тип", "константа", "связать", "изменяемый", "возврат", "условие", "альтернатива", "выбор", "область", "сырой", "арена", "сигнал", "асинхронно", "ожидать", "тест", "вычислить_при_сборке", "требует", "гарантирует", "небезопасно", "внешний", "где", "уничтожить", "для_каждого", "прервать", "продолжить", "отложить", "случай", "при_условии", "вибір", "випадок", "за_умови", "спробувати", "обробити", "нарешті", "кинути"])
 make _TOKEN_PATTERN := re["compile"]("(?P<comment>//[^\\n]*|/\\*[\\s\\S]*?\\*/)|(?P<string>\"(?:\\\\.|[^\"\\\\])*\")|(?P<number>\\b(?:0x[0-9A-Fa-f]+|[0-9]+(?:\\.[0-9]+)?)\\b)|(?P<identifier>[^\\W\\d]\\w*)", re["UNICODE"])
@@ -300,7 +300,11 @@ craft highlight_spans(source, filename, syntax) {
     #
     make extension := Path(filename)["suffix"]["casefold"]()
     make selected := str((syntax or ""))["casefold"]()
-    if ((extension in [".rpr", ".rpru", ".rpr2", ".most", ".most-uk", ".rflow"]) or (selected in ["reaper", "reaper-unicode", "reaper-flow", "reaper-expressive-v2", "most-ru", "most-uk"])) {
+    if (extension in [".ptl", ".opl", ".gdr", ".gdx"]) {
+        # Foreign grammars are owned by their domain adapters; don't apply Reaper keyword colouring.
+        yield ()
+    }
+    if ((extension in [".rpr", ".rpru", ".rpr2", ".most", ".most-uk", ".rflow", ".ka"]) or (selected in ["reaper", "reaper-unicode", "reaper-flow", "reaper-expressive-v2", "most-ru", "most-uk", "ka"])) {
         yield _reaper_highlight_spans(source, filename, syntax)
     }
     make spans := []

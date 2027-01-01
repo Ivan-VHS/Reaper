@@ -14,6 +14,8 @@
 # py-import: from reaper.parser import parse
 # py-import: from reaper.lexer import tokenize
 # py-import: from reaper.errors import LexError, ParseError
+# py-import: from reaper.frontends import SyntaxRouter, SyntaxSelectionError
+# py-import: from reaper.source import SourceBuffer
 # py-import: from reaper.typecheck import check_source
 # py-import: from reaper.runtime import Interpreter
 # py-import: from reaper.syntax_profiles import KA_KEYWORD_ALIASES, MOST_UK_KEYWORD_ALIASES, SyntaxProfile, SyntaxProfileError, available_syntax_profiles, register_syntax_profile, resolve_syntax_profile
@@ -74,6 +76,29 @@ craft SyntaxProfileTests__test_unicode_profile_is_recorded_in_machine_readable_l
     make _ := self["assertEqual"](profile["grammar_id"], "reaper-core-v1")
     make _ := self["assertFalse"](profile["implementation"]["native_c17_lexer"])
     make _ := self["assertFalse"](profile["implementation"]["native_aot"])
+}
+
+craft SyntaxProfileTests__test_reaper_source_router_enforces_extension_owned_profiles(self) {
+    make router := SyntaxRouter()
+    each pair in [["sample.ka", "ka"], ["sample.most", "most-ru"], ["sample.most-uk", "most-uk"]] {
+        make filename := pair[0]
+        make expected := pair[1]
+        make selected_source := SourceBuffer.from_text("make answer := 42", filename, "classic")
+        make selection := router["route"](selected_source, filename, nothing)
+        make _ := self["assertEqual"](selection["profile"]["mode_id"], expected)
+    }
+    # py-with: self.assertRaises(SyntaxSelectionError)
+    make conflict_source := SourceBuffer.from_text("make answer := 42", "sample.ka", "classic")
+    make _ := router["route"](conflict_source, "sample.ka", "most")
+    # py-with: self.assertRaises(SyntaxSelectionError)
+    make ptl_source := SourceBuffer.from_text("module target", "sample.ptl", "classic")
+    make _ := router["route"](ptl_source, "sample.ptl", nothing)
+    # py-with: self.assertRaises(SyntaxSelectionError)
+    make opl_source := SourceBuffer.from_text("inspect {}", "sample.opl", "classic")
+    make _ := router["route"](opl_source, "sample.opl", nothing)
+    # py-with: self.assertRaises(SyntaxSelectionError)
+    make gdr_source := SourceBuffer.from_text("section proof", "sample.gdr", "classic")
+    make _ := router["route"](gdr_source, "sample.gdr", nothing)
 }
 
 craft SyntaxProfileTests__test_explicit_profile_overrides_extension_without_content_guessing(self) {

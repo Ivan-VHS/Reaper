@@ -31,6 +31,12 @@ static const ReaperFileFormatInfo FORMATS[] = {
 
     FF(".rpr", "reaper.source", "reaper", "reaper", REAPER_FILE_KIND_SOURCE, T),
     FF(".ka", "reaper.source-ukrainian", "reaper", "reaper", REAPER_FILE_KIND_SOURCE, T),
+    FF(".most", "reaper.source-most-ru", "reaper", "reaper-profile", REAPER_FILE_KIND_SOURCE, T),
+    FF(".most-uk", "reaper.source-most-uk", "reaper", "reaper-profile", REAPER_FILE_KIND_SOURCE, T),
+    FF(".gdr", "god-ra.source", "god-ra", "reaper-godra", REAPER_FILE_KIND_SOURCE, T),
+    FF(".gdx", "god-ra.exchange", "god-ra", "reaper-godra", REAPER_FILE_KIND_DATA, T),
+    FF(".ptl", "pytyliki.source", "pytyliki", "pytyliki-ptl", REAPER_FILE_KIND_SOURCE, T),
+    FF(".opl", "oplague.source", "oplague", "oplague-opl", REAPER_FILE_KIND_SOURCE, T),
     FF(".c++", "cpp.source", "cpp", "native-cxx", REAPER_FILE_KIND_SOURCE, T),
     FF(".h++", "cpp.header", "cpp", "native-cxx", REAPER_FILE_KIND_HEADER, T),
     FF(".cpp", "cpp.source", "cpp", "native-cxx", REAPER_FILE_KIND_SOURCE, T),

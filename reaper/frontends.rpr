@@ -39,7 +39,9 @@ craft SyntaxRouter____init__(self) {
     # py-ann: self._extensions: dict[str, str] = {}
     make _ := self["register"](SyntaxProfile("reaper-classic", [".rpr"], "reaper.parser.Parser", "reaper.ir.lower", true), ["classic", "reaper"])
     make _ := self["register"](SyntaxProfile("reaper-flow", [".rflow"], "reaper.parser.Parser", "reaper.ir.lower", true), ["flow", "flow-first"])
-    make _ := self["register"](SyntaxProfile("localized-most", [".most"], "reaper.parser.Parser", "reaper.ir.lower", true), ["most", "localized"])
+    make _ := self["register"](SyntaxProfile("most-ru", [".most"], "reaper.parser.Parser", "reaper.ir.lower", true), ["most", "localized"])
+    make _ := self["register"](SyntaxProfile("ka", [".ka"], "reaper.parser.Parser", "reaper.ir.lower", true), ["ka", "ukrainian"])
+    make _ := self["register"](SyntaxProfile("most-uk", [".most-uk"], "reaper.parser.Parser", "reaper.ir.lower", true), ["most-uk", "ukrainian-most"])
     make _ := self["register"](SyntaxProfile("embedded-dsl", [".rdsl"], "adapter:unregistered", "reaper.ir.lower", false), ["dsl", "embedded"])
 }
 
@@ -74,6 +76,13 @@ craft SyntaxRouter__route(self, source, filename, syntax_mode) {
     if (not isinstance(source, SourceBuffer)) {
         # py-stmt: raise TypeError('SyntaxRouter.route expects a SourceBuffer')
     }
+    make extension := Path((filename or source["source_id"]))["suffix"]["casefold"]()
+    if (extension in [".ptl", ".opl", ".gdr", ".gdx"]) {
+        # py-stmt: raise SyntaxSelectionError(f"source format {extension} requires its mandatory domain adapter; it cannot be forced through the Reaper language parser")
+    }
+    if (extension and (self["_extensions"]["get"](extension) == nothing)) {
+        # py-stmt: raise SyntaxSelectionError(f"unknown Reaper source extension: {extension}")
+    }
     vary selected := syntax_mode
     if (selected == nothing) {
         make first_line := source["text"]["split"]("\n", 1)[0]
@@ -82,8 +91,18 @@ craft SyntaxRouter__route(self, source, filename, syntax_mode) {
             change selected := directive["group"](1)
         }
     }
+    make extension_profile := self["_extensions"]["get"](extension)
+    if ((extension in [".ka", ".most", ".most-uk"]) and (extension_profile != nothing)) {
+        if (selected != nothing) {
+            make selected_key := selected["casefold"]()["replace"]("_", "-")
+            make selected_profile := self["_profiles"]["get"](selected_key)
+            if ((selected_profile == nothing) or (selected_profile["mode_id"] != extension_profile)) {
+                # py-stmt: raise SyntaxSelectionError(f"syntax override '{selected}' conflicts with the extension-owned {extension} language profile '{extension_profile}'")
+            }
+        }
+        change selected := extension_profile
+    }
     if (selected == nothing) {
-        make extension := Path((filename or source["source_id"]))["suffix"]["casefold"]()
         change selected := self["_extensions"]["get"](extension, "reaper-classic")
     }
     make normalized := selected["casefold"]()["replace"]("_", "-")

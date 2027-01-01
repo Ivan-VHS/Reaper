@@ -1,0 +1,42 @@
+name: Reaper mandatory source admission
+description: Route every PTL, OPL, KA, GDR and MOST source through Reaper before domain validation.
+
+inputs:
+  reaper-ref:
+    description: Reaper revision containing the source-admission contract and CLI.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Checkout canonical Reaper admission gate
+      uses: actions/checkout@v4
+      with:
+        repository: Ivan-VHS/Reaper
+        ref: ${{ inputs.reaper-ref }}
+        path: .reaper/_deps/reaper
+        persist-credentials: false
+
+    - name: Build the Reaper source-route gate and admit repository sources
+      shell: bash
+      run: |
+        set -euo pipefail
+        REAPER_DIR="$GITHUB_WORKSPACE/.reaper/_deps/reaper"
+        ROUTE_BIN="$RUNNER_TEMP/reaper-source-route"
+        cc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror \
+          -I"$REAPER_DIR/include" \
+          "$REAPER_DIR/src/source_admission.c" \
+          "$REAPER_DIR/src/source_admission_cli.c" \
+          -o "$ROUTE_BIN"
+        count=0
+        while IFS= read -r -d '' path; do
+          "$ROUTE_BIN" "$path" >/dev/null
+          count=$((count + 1))
+        done < <(
+          find "$GITHUB_WORKSPACE" \
+            -type d \( -name .git -o -path "$GITHUB_WORKSPACE/.reaper/_deps" \) -prune -o \
+            -type f \( -iname '*.ptl' -o -iname '*.opl' -o -iname '*.ka' \
+              -o -iname '*.gdr' -o -iname '*.most' -o -iname '*.most-uk' \) \
+            -print0
+        )
+        echo "REAPER_SOURCE_ADMISSION:PASS files=$count"

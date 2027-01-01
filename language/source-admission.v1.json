@@ -1,0 +1,232 @@
+{
+  "$schema": "../schemas/source-admission.v1.schema.json",
+  "schema": "reaper.source-admission.v1",
+  "contract_version": "1.0.0",
+  "required_gate": true,
+  "unknown_extension_action": "reject",
+  "default_parser_fallback": "forbidden",
+  "content_validation_required": true,
+  "metadata_lookup_opens_files": false,
+  "format_rules": [
+    {
+      "extension": ".rflow",
+      "format_id": "reaper-flow",
+      "owner_repository": "Reaper",
+      "route": "reaper-profile",
+      "adapter_id": "reaper-flow-frontend",
+      "entrypoint": "Reaper reference frontend / VM",
+      "reaper_admission_required": true,
+      "read_only": false,
+      "reaper_managed_execution": true,
+      "native_c17": false,
+      "effects": [
+        "declared-reaper-runtime-effects"
+      ],
+      "profile_id": "reaper-flow"
+    },
+    {
+      "extension": ".rpru",
+      "format_id": "reaper-unicode",
+      "owner_repository": "Reaper",
+      "route": "reaper-profile",
+      "adapter_id": "reaper-unicode-frontend",
+      "entrypoint": "Reaper reference frontend / VM",
+      "reaper_admission_required": true,
+      "read_only": false,
+      "reaper_managed_execution": true,
+      "native_c17": false,
+      "effects": [
+        "declared-reaper-runtime-effects"
+      ],
+      "profile_id": "reaper-unicode"
+    },
+    {
+      "extension": ".rclass",
+      "format_id": "reaper-classic",
+      "owner_repository": "Reaper",
+      "route": "reaper-profile",
+      "adapter_id": "reaper-classic-frontend",
+      "entrypoint": "Reaper reference frontend / VM",
+      "reaper_admission_required": true,
+      "read_only": false,
+      "reaper_managed_execution": true,
+      "native_c17": false,
+      "effects": [
+        "declared-reaper-runtime-effects"
+      ],
+      "profile_id": "classic"
+    },
+    {
+      "extension": ".rpr2",
+      "format_id": "reaper-expressive-v2",
+      "owner_repository": "Reaper",
+      "route": "reaper-profile",
+      "adapter_id": "reaper-expressive-v2",
+      "entrypoint": "Reaper reference frontend / VM",
+      "reaper_admission_required": true,
+      "read_only": false,
+      "reaper_managed_execution": true,
+      "native_c17": false,
+      "effects": [
+        "declared-reaper-runtime-effects"
+      ],
+      "profile_id": "reaper-expressive-v2"
+    },
+    {
+      "extension": ".rpr",
+      "format_id": "reaper-canonical",
+      "owner_repository": "Reaper",
+      "route": "native-c17",
+      "adapter_id": "reaper-native-c17",
+      "entrypoint": "reaper-c",
+      "reaper_admission_required": true,
+      "read_only": false,
+      "reaper_managed_execution": true,
+      "native_c17": true,
+      "effects": [
+        "declared-reaper-runtime-effects"
+      ]
+    },
+    {
+      "extension": ".ka",
+      "format_id": "reaper-ka-uk",
+      "owner_repository": "Reaper",
+      "route": "reaper-profile",
+      "adapter_id": "reaper-profile-ka",
+      "entrypoint": "Reaper reference frontend / VM",
+      "reaper_admission_required": true,
+      "read_only": false,
+      "reaper_managed_execution": true,
+      "native_c17": false,
+      "effects": [
+        "declared-reaper-runtime-effects"
+      ],
+      "profile_id": "ka",
+      "locale": "uk",
+      "canonical_parser": "reaper.parser.Parser",
+      "canonical_lowering": "reaper.ir.lower"
+    },
+    {
+      "extension": ".most",
+      "format_id": "reaper-most-ru",
+      "owner_repository": "Reaper",
+      "route": "reaper-profile",
+      "adapter_id": "reaper-profile-most-ru",
+      "entrypoint": "Reaper reference frontend / VM",
+      "reaper_admission_required": true,
+      "read_only": false,
+      "reaper_managed_execution": true,
+      "native_c17": false,
+      "effects": [
+        "declared-reaper-runtime-effects"
+      ],
+      "profile_id": "most-ru",
+      "locale": "ru",
+      "canonical_parser": "reaper.parser.Parser",
+      "canonical_lowering": "reaper.ir.lower"
+    },
+    {
+      "extension": ".most-uk",
+      "format_id": "reaper-most-uk",
+      "owner_repository": "Reaper",
+      "route": "reaper-profile",
+      "adapter_id": "reaper-profile-most-uk",
+      "entrypoint": "Reaper reference frontend / VM",
+      "reaper_admission_required": true,
+      "read_only": false,
+      "reaper_managed_execution": true,
+      "native_c17": false,
+      "effects": [
+        "declared-reaper-runtime-effects"
+      ],
+      "profile_id": "most-uk",
+      "locale": "uk",
+      "canonical_parser": "reaper.parser.Parser",
+      "canonical_lowering": "reaper.ir.lower"
+    },
+    {
+      "extension": ".gdr",
+      "format_id": "god-ra-source",
+      "owner_repository": "Reaper",
+      "route": "static-validator",
+      "adapter_id": "reaper-godra",
+      "entrypoint": "reaper-godra FILE.gdr",
+      "reaper_admission_required": true,
+      "read_only": true,
+      "reaper_managed_execution": false,
+      "native_c17": false,
+      "effects": [],
+      "grammar_version": "0.2.0",
+      "semantic_status": "syntax-validation-only",
+      "proof_obligations_are_proofs": false
+    },
+    {
+      "extension": ".ptl",
+      "format_id": "pytyliki-source-v1",
+      "owner_repository": "Pytyliki",
+      "route": "contract-validator",
+      "adapter_id": "pytyliki-ptl-v1",
+      "entrypoint": "KREMNIY v1 validator or hardware-syntax structural frontend, selected by declared module/version",
+      "reaper_admission_required": true,
+      "read_only": true,
+      "reaper_managed_execution": false,
+      "native_c17": false,
+      "effects": [],
+      "semantic_status": "domain-owned-source; KREMNIY v1 subset has bounded semantic checks; hardware constructs parser is structural-only",
+      "reaper_role": "mandatory extension admission, source-map and diagnostic boundary; Pytyliki owns grammar-specific validation",
+      "source_limit_bytes": 65536,
+      "additional_limits": {
+        "hardware_syntax_source_bytes": 1048576,
+        "kremniy_workspace_bytes": 131072
+      },
+      "prohibited_effects": [
+        "implicit-mmio",
+        "implicit-dma",
+        "implicit-irq-control",
+        "implicit-device-write",
+        "implicit-firmware-write"
+      ]
+    },
+    {
+      "extension": ".opl",
+      "format_id": "oplague-inspection-v1",
+      "owner_repository": "OPlague",
+      "route": "delegated-read-only",
+      "adapter_id": "oplague-opl-v1",
+      "entrypoint": "python -m oplague.lang check|run FILE.opl",
+      "reaper_admission_required": true,
+      "read_only": true,
+      "reaper_managed_execution": false,
+      "native_c17": false,
+      "effects": [
+        "workspace-read",
+        "stdout",
+        "explicit-report-file-write"
+      ],
+      "semantic_status": "oplague-owned-read-only-inspection",
+      "prohibited_effects": [
+        "network",
+        "shell",
+        "driver-load",
+        "binary-execution",
+        "device-mutation",
+        "registry-write",
+        "firmware-write"
+      ]
+    },
+    {
+      "extension": ".gdx",
+      "format_id": "god-ra-exchange",
+      "owner_repository": "Reaper",
+      "route": "static-validator",
+      "adapter_id": "reaper-godra-gdx",
+      "entrypoint": "reaper-godra --check-exchange FILE.gdx",
+      "reaper_admission_required": true,
+      "read_only": true,
+      "reaper_managed_execution": false,
+      "native_c17": false,
+      "effects": [],
+      "exchange_version": "GDX/1"
+    }
+  ]
+}

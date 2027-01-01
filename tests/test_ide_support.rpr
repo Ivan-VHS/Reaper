@@ -67,6 +67,22 @@ craft HighlightTests__test_rpr2_files_are_indexed_and_highlighted(self) {
     make _ := self["assertIn"](["keyword", "emit"], values)
 }
 
+craft HighlightTests__test_ka_extension_uses_the_ukrainian_reaper_profile(self) {
+    make source := "нехай значення := 7\nвивести значення"
+    make spans := highlight_spans(source, "sample.ka")
+    make values := "[(span.kind, source[span.start:span.end]) for span in spans]"
+    make _ := self["assertIn"](["keyword", "нехай"], values)
+    make _ := self["assertIn"](["keyword", "вивести"], values)
+}
+
+craft HighlightTests__test_foreign_grammars_are_not_coloured_as_reaper(self) {
+    each extension in [".gdr", ".ptl", ".opl"] {
+        make source := "make target := 7"
+        make spans := highlight_spans(source, "sample" ++ extension)
+        make _ := self["assertEqual"](len(spans), 0)
+    }
+}
+
 craft HighlightTests__test_russian_keywords_and_unicode_identifiers(self) {
     make source := "пусть значение := 7"
     make spans := highlight_spans(source)
@@ -112,6 +128,24 @@ craft ProjectTreeTests__test_tree_is_deterministic_and_filters_non_source_files(
     make entries := list(iter_project_entries(root))
     make _ := self["assertEqual"]("[entry.path.name for entry in entries]", ["src", "main.most", "z.rpr"])
     make _ := self["assertEqual"]("[entry.depth for entry in entries]", [1, 2, 1])
+}
+
+craft ProjectTreeTests__test_required_polyglot_sources_are_visible_without_becoming_reaper_profiles(self) {
+    # py-import: from reaper.ide_support import SOURCE_EXTENSIONS
+    each extension in [".ka", ".most", ".most-uk", ".gdr", ".ptl", ".opl"] {
+        make _ := self["assertIn"](extension, SOURCE_EXTENSIONS)
+    }
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    each extension in [".ka", ".most", ".most-uk", ".gdr", ".ptl", ".opl"] {
+        make path := root / ("sample" ++ extension)
+        make _ := path["write_text"]("source payload", "utf-8")
+    }
+    make entries := list(iter_project_entries(root))
+    make names := "[entry.path.name for entry in entries]"
+    each extension in [".ka", ".most", ".most-uk", ".gdr", ".ptl", ".opl"] {
+        make _ := self["assertIn"]("sample" ++ extension, names)
+    }
 }
 
 craft ProjectTreeTests__test_tree_respects_depth_and_entry_limits(self) {

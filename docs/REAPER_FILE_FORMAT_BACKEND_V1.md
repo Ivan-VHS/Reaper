@@ -78,7 +78,19 @@ Path inspection is bounded by `REAPER_FILE_FORMAT_MAX_PATH_BYTES`. The registry 
 
 The CMake target `reaper_file_format` is linked into `reaper_core`, and the native conformance test is registered as `native-file-format-registry`.
 
-## 5. Connection to actual file processing
+## 5. Mandatory polyglot source admission
+
+For source files in the registered Reaper/Pytyliki/OPlague family, candidate metadata is not enough. Reaper exposes a separate fail-closed admission API and CLI, backed by `include/reaper/source_admission.h`, `src/source_admission.c`, and `language/source-admission.v1.json`.
+
+- `.ka`, `.most` and `.most-uk` route into registered Reaper language profiles and the canonical managed parser/AST/IR/runtime.
+- `.gdr` routes to the static GodRa syntax validator; its proof obligations are not automatically proven.
+- `.ptl` routes to a Pytyliki-owned versioned frontend (KREMNIY v1 semantic subset or hardware-construct structural frontend).
+- `.opl` routes to an OPlague-owned bounded read-only inspection adapter.
+- Unknown extensions and attempts to force a conflicting Reaper syntax profile fail closed. No default parser fallback is permitted.
+
+Admission is performed before domain-specific parsing and does not read the file, execute a tool, load a driver/library, or grant filesystem/device/process/network capabilities. The content adapter remains responsible for grammar, version, semantic, resource and capability validation. See `docs/SOURCE_ADMISSION_AND_FORMAT_ROUTING_V1.md`.
+
+## 6. Connection to actual file processing
 
 The registry deliberately sits *before* content processing:
 
@@ -106,7 +118,7 @@ Reaper already has managed reference-runtime file handles (`file_open`, `file_re
 
 Likewise, a backend label such as `rustc` or `typescript` is routing metadata, not a command that Reaper executes. A real external-tool adapter must later receive an explicit toolchain identity, argument vector (never a concatenated shell command), working directory, allowed environment, time/resource budget, output bound, cancellation behavior, and filesystem capabilities. A parser backend must return validated structured output and stable Reaper diagnostics.
 
-## 6. Security and repository policy
+## 7. Security and repository policy
 
 - Secret suffixes are labels for cautious handling, not a secret scanner. Contents must never be logged merely because a file was classified.
 - Generated/artifact flags are repository workflow hints. They do not delete, rewrite, or ignore files by themselves.
@@ -114,7 +126,7 @@ Likewise, a backend label such as `rustc` or `typescript` is routing metadata, n
 - The `.bav` extension remains owned by the external DAK BAV security contract. Reaper's buffer specification uses `.bufspec`; these namespaces must not be conflated.
 - The classifier is offline and deterministic. It never follows symlinks or resolves paths on disk.
 
-## 7. Implementation boundary
+## 8. Implementation boundary
 
 Implemented in this increment:
 - broad file-format metadata registry for source, header, script, UI, data, schema, configuration, build, infrastructure, documentation, test, generated, artifact, and sensitive-material families;

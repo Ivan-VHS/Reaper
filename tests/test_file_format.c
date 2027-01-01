@@ -19,6 +19,42 @@ static void checks_basic_language_routes(void) {
     format = reaper_file_format_for_path("src/main.rpr");
     assert(format != NULL);
     assert(strcmp(format->backend, "reaper") == 0);
+
+    format = reaper_file_format_for_path("src/localized.ka");
+    assert(format != NULL);
+    assert(strcmp(format->format_id, "reaper.source-ukrainian") == 0);
+    assert(strcmp(format->backend, "reaper") == 0);
+
+    format = reaper_file_format_for_path("src/localized.most");
+    assert(format != NULL);
+    assert(strcmp(format->format_id, "reaper.source-most-ru") == 0);
+    assert(strcmp(format->backend, "reaper-profile") == 0);
+
+    format = reaper_file_format_for_path("src/localized.most-uk");
+    assert(format != NULL);
+    assert(strcmp(format->format_id, "reaper.source-most-uk") == 0);
+    assert(strcmp(format->backend, "reaper-profile") == 0);
+
+    format = reaper_file_format_for_path("math/proof.gdr");
+    assert(format != NULL);
+    assert(strcmp(format->format_id, "god-ra.source") == 0);
+    assert(strcmp(format->backend, "reaper-godra") == 0);
+
+    format = reaper_file_format_for_path("math/proof.gdx");
+    assert(format != NULL);
+    assert(strcmp(format->format_id, "god-ra.exchange") == 0);
+    assert(format->kind == REAPER_FILE_KIND_DATA);
+    assert(strcmp(format->backend, "reaper-godra") == 0);
+
+    format = reaper_file_format_for_path("hardware/target.ptl");
+    assert(format != NULL);
+    assert(strcmp(format->format_id, "pytyliki.source") == 0);
+    assert(strcmp(format->backend, "pytyliki-ptl") == 0);
+
+    format = reaper_file_format_for_path("audit/driver.opl");
+    assert(format != NULL);
+    assert(strcmp(format->format_id, "oplague.source") == 0);
+    assert(strcmp(format->backend, "oplague-opl") == 0);
 }
 
 static void checks_compound_and_case_sensitive_suffixes(void) {

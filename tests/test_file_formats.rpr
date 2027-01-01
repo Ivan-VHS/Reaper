@@ -13,6 +13,34 @@ craft FileFormatRegistryTests__test_compound_suffixes_take_precedence(self) {
     make _ := self["assertEqual"](classify_file("schema.sjd.json")["format_id"], "reaper.sjd-json")
 }
 
+craft FileFormatRegistryTests__test_godra_exchange_has_data_kind(self) {
+    make descriptor := file_format("math/proof.gdx")
+    make _ := self["assertTrue"](descriptor["known"])
+    make _ := self["assertEqual"](descriptor["format_id"], "god-ra.exchange")
+    make _ := self["assertEqual"](descriptor["kind"], "data")
+    make _ := self["assertEqual"](file_backend("math/proof.gdx"), "reaper-godra")
+}
+
+craft FileFormatRegistryTests__test_required_polyglot_sources_have_explicit_backends(self) {
+    make expected := [
+        [".ka", "reaper.source-ukrainian", "reaper"],
+        [".most", "reaper.source-most-ru", "reaper-profile"],
+        [".most-uk", "reaper.source-most-uk", "reaper-profile"],
+        [".gdr", "god-ra.source", "reaper-godra"],
+        [".ptl", "pytyliki.source", "pytyliki-ptl"],
+        [".opl", "oplague.source", "oplague-opl"]
+    ]
+    each item in expected {
+        make filename := "source" ++ item[0]
+        make descriptor := file_format(filename)
+        make _ := self["assertTrue"](descriptor["known"])
+        make _ := self["assertEqual"](descriptor["format_id"], item[1])
+        make _ := self["assertEqual"](file_backend(filename), item[2])
+        make _ := self["assertEqual"](file_kind(filename), "source")
+        make _ := self["assertTrue"](file_is_text(filename))
+    }
+}
+
 craft FileFormatRegistryTests__test_case_sensitive_preprocessed_assembly_is_distinct(self) {
     make _ := self["assertEqual"](classify_file("kernel.S")["backend"], "assembler-cpp")
     make _ := self["assertEqual"](classify_file("kernel.s")["backend"], "assembler")
