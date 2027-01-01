@@ -42,7 +42,7 @@
         ".portfolio/task.json",
         "tools/portfolio_work_order_gate.py"
       ],
-      "evidence": "Artifact commit b6da98f7da9fa650f6887a66732296b6f7141df6 is on main; local task record is updated; global gate execution is pending.",
+      "evidence": "The Reaper portfolio-work-order CI gate is triggered by the corresponding task pull request and validates all 13 remote main task records, every declared deliverable, local record and canonical repository inventory. Actual workflow conclusion is authoritative.",
       "status": "implemented",
       "task_id": "2027-01-01-hyr-engine-consolidation"
     },
