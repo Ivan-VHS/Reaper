@@ -1,8 +1,8 @@
-<!-- Reaper README · Русский · project maintainer: Ivan-VHS -->
+<!-- Reaper README · Русский · top-tier repository identity v1 -->
 <div align="center">
-<img src="assets/reaper-hero.svg" alt="Главная графика языка и инструментов Reaper" width="100%" />
-<img src="assets/reaper-architecture.svg" alt="Архитектура Reaper от исходника до выполнения" width="49%" />
-<img src="assets/screenshots/reaper-studio.png" alt="Скриншот настольной среды Reaper Studio" width="49%" />
+<img src="assets/reaper-hero.svg" alt="Reaper language and toolchain hero artwork" width="100%" />
+<img src="assets/reaper-architecture.svg" alt="Reaper source-to-runtime architecture diagram" width="49%" />
+<img src="assets/screenshots/reaper-studio.png" alt="Reaper Studio desktop screenshot" width="49%" />
 
 # Reaper — язык программирования с потоком выполнения
 
@@ -10,97 +10,81 @@
 
 [English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
-<img src="https://img.shields.io/badge/Language-.rpr-161616?style=for-the-badge" alt="Reaper .rpr language" />
-<img src="https://img.shields.io/badge/Pipeline-typed_FlowIR-f0c94a?style=for-the-badge" alt="Typed FlowIR" />
-<img src="https://img.shields.io/badge/Tooling-CLI%20%7C%20Studio-161616?style=for-the-badge" alt="CLI and Studio tooling" />
-<img src="https://img.shields.io/badge/README-4_languages-f0c94a?style=for-the-badge" alt="Four languages" />
+<img src="https://img.shields.io/badge/Language-.rpr-171717?style=for-the-badge" alt="Reaper .rpr language" />
+<img src="https://img.shields.io/badge/IR-Typed%20FlowIR-d4af37?style=for-the-badge" alt="Typed FlowIR" />
+<img src="https://img.shields.io/badge/Tools-CLI%20%7C%20Studio-171717?style=for-the-badge" alt="CLI and Studio" />
 </div>
 
-## О проекте
+## Обзор
 
-Reaper — язык программирования и набор инструментов с приоритетом потока выполнения для исходных файлов `.rpr`. В основе — поэтапный конвейер: исходный текст, типизированное промежуточное представление, проверяемое понижение и артефакт выполнения. В репозитории также находятся инструменты языка, нативные компоненты, рабочие среды разработчика и явные контракты интеграций.
+Reaper — язык программирования и набор инструментов с приоритетом потоков для исходного кода `.rpr`. Конвейер преобразует текст программы в типизированное промежуточное представление, проверяет его и выполняет контролируемое понижение к среде исполнения или целевому артефакту. Репозиторий также содержит средства разработки, рабочие среды, интеграционные адаптеры и контракты соответствия.
 
 ## Основные возможности
 
-- Лексер, парсер, профили синтаксиса и структурированная среда выполнения программ `.rpr`.
+- Лексер, парсер, профили синтаксиса и структурированная среда исполнения для программ `.rpr`.
 - Типизированный FlowIR и поэтапный конвейер «исходник → проверка → понижение → артефакт».
-- Reaper bytecode VM для проверенного подмножества; прежний compatibility host остаётся временным путём.
-- Статическая диагностика, REPL, JSON-вывод, лимиты выполнения и необязательные хеш-цепочки аудита.
+- Исполнение байткода Reaper и семантические модели на `.rpr`; нативный бэкенд C17 выполняет документированное ограниченное подмножество.
+- Статическая диагностика, REPL, JSON-вывод, лимиты исполнения и необязательные хеш-связанные журналы аудита.
 - Модули с явными импортами, изолированными областями видимости, кэшированными экспортами и диагностикой циклов зависимостей.
-- Среды разработчика: Clo Reaper Studio, многодокументный RPR File Editor, инструменты NEKO и утилиты фреймворка SPIT.
+- CLI, Clo Reaper Studio, многодокументный редактор RPR, инструменты NEKO и средства фреймворка SPIT.
 
-## Путь компиляции и выполнения
+## Модель компиляции и исполнения
 
-``.rpr исходник` → лексер / парсер → типизированный FlowIR → проверка → верифицируемое понижение → VM или целевой артефакт`
-
-## Технологии
-
-| Area | Details |
-|---|---|
-| Исходный язык | `.rpr` |
-| Среда выполнения и инструменты | Reaper (.rpr); ограниченный нативный backend C17 |
-| Нативные компоненты | C17 / CMake |
-| Инструменты разработчика | CLI, REPL, Studio и редакторы |
-| Модель интеграции | Версионированные контракты и отдельно настраиваемые адаптеры |
+```text
+Исходный код `.rpr` → лексер и парсер → типизированный FlowIR → проверка → контролируемое понижение → VM или целевой артефакт.
+```
 
 ## Быстрый старт
 
-**Запустить REPL**
+Для работы с `.rpr` требуется CLI/runtime Reaper. Для нативного бэкенда нужны CMake и компилятор с поддержкой C17. Необязательные настольные средства и интеграции имеют собственные требования к среде.
+
+Запустите REPL и проверьте исходный код без его исполнения:
 
 ```bash
 reaper --version
 reaper --repl
-```
-
-**Проверить исходник без выполнения**
-
-```bash
 reaper --check path/to/program.rpr
-```
-
-**Запустить файл**
-
-```bash
 reaper path/to/program.rpr
 ```
 
-Optional native targets:
+## Нативный бэкенд
+
+Необязательные нативные цели:
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
 ```
 
-## Карта проекта
-
-- [Language runtime and tooling](reaper/)
-- [Applications and developer workbenches](applications/)
-- [Integrations and adapters](integrations/)
-- [Tests and conformance checks](tests/)
-- [Native source and build configuration](CMakeLists.txt)
-
 ## Инженерные границы
 
-Reaper (`.rpr`) является каноническим языком и источником семантики. Нативный backend C17 пока поддерживает только проверенное подмножество; широкий compatibility host и self-host bootstrap остаются переходными компонентами. Python-совместимые поверхности не являются целевой архитектурой и удаляются только после parity-проверок и CI без Python. Наличие нативных целей не означает, что каждая программа `.rpr` уже компилируется в самостоятельный исполняемый файл.
+Нативный бэкенд C17 пока поддерживает только документированное проверенное подмножество. Общий совместимый хост и bootstrap самосборки остаются переходными компонентами; заявления о нативности или самосборке требуют прохождения acceptance-гейтов без Python и подтверждения поведенческого паритета. Сборка нативных целей через CMake не означает, что каждая программа `.rpr` уже является отдельным нативным исполняемым файлом.
+
+## Архитектурная ответственность
+
+Reaper `.rpr` — канонический источник семантики языка, политик приложений, рабочих процессов, проверок, тестов и собственных инструментов разработки. Нативные компоненты сохраняются для подтверждённых границ платформы, ABI, оборудования, графики, медиа и реального времени.
 
 ## Документация
 
 - [Руководство по языку](LANGUAGE.md)
 - [Начало работы](GETTING_STARTED.md)
 - [Архитектура](ARCHITECTURE.md)
-- [Контракт Flow-First конвейера](PRODUCT_CORE_V1.md)
+- [Контракт конвейера Flow-First](PRODUCT_CORE_V1.md)
 - [Интерактивный атлас модулей](PROJECT_ATLAS.md)
 - [Фреймворк SPIT](docs/SPIT_V1.md)
 - [Локальный процесс ImageForge](docs/IMAGEFORGE_V1.md)
+- [Миграция Reaper в экосистеме](docs/REAPER_ECOSYSTEM_MIGRATION_V1.md)
+- [Лицензирование и сотрудничество](LICENSING_AND_COLLABORATION.md)
+- [История выпусков](https://github.com/Ivan-VHS/Reaper/releases)
 
-- [Licensing and collaboration](LICENSING_AND_COLLABORATION.md)
-- [Release history](https://github.com/Ivan-VHS/Reaper/releases)
+## Проверка
 
-## Ведущий проекта
+Run source checks with `reaper --check`. Native targets use CMake where enabled; conformance expectations are defined by project contracts and tests.
 
-[ Ivan-VHS ](https://github.com/Ivan-VHS) · [Лицензия](LICENSE)
+## Участие и лицензия
 
+Contributions should follow [CONTRIBUTING.md](CONTRIBUTING.md). Licensing terms are in [LICENSING_AND_COLLABORATION.md](LICENSING_AND_COLLABORATION.md).
 
-## Архитектура Reaper-first
+---
 
-Reaper (`.rpr`) — канонический язык прикладной логики, предметных правил, оркестрации, тестов и собственных инструментов. Нативный код сохраняется для ABI, системных интерфейсов и ограниченных runtime-целей. Переход выполняется по поведению и conformance-тестам; старые реализации не удаляются до подтверждения эквивалентности. См. [архитектуру Reaper-first](docs/REAPER_FIRST_ARCHITECTURE_V1.md).
+<sub>Maintained by [Ivan-VHS](https://github.com/Ivan-VHS). Status claims are limited to the verified implementation boundaries described above.</sub>
