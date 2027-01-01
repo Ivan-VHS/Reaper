@@ -1,8 +1,8 @@
 # Canonical Ivan-VHS portfolio registry for Reaper provider ABI v1.
 # This file describes repository ownership and provider maturity, not source migration.
 
-export make ECOSYSTEM_REPOSITORY_REGISTRY_SCHEMA := "ivan-vhs.ecosystem-repository-registry/v2"
-export make ECOSYSTEM_REPOSITORY_REGISTRY_VERSION := 2
+export make ECOSYSTEM_REPOSITORY_REGISTRY_SCHEMA := "ivan-vhs.ecosystem-repository-registry/v1"
+export make ECOSYSTEM_REPOSITORY_REGISTRY_VERSION := 1
 export make ECOSYSTEM_REPOSITORY_COUNT := 13
 
 export make ECOSYSTEM_INTEGRATION_MODES := [
