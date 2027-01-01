@@ -69,7 +69,7 @@ A component contract must define its default, hover, focus-visible, pressed, sel
 
 ## Syntax highlighting
 
-Reaper syntax colors are semantic and stable across native Studio, TextMate-compatible editors, VS Code, terminal renderers and browser adapters. The canonical token keys are in the `syntax` object of `tokens.v1.json`.
+Reaper syntax colors are owned by **Reaper Spectrum** and remain stable across native Studio, TextMate-compatible editors, VS Code, terminal renderers, LSP clients and browser adapters. The canonical role palettes are in `reaper/syntax_spectrum.py` and are mirrored in the `syntax` object of `tokens.v1.json`; MORA shell accents must never recolor source tokens.
 
 Implemented declarations, flow control, imports, literals, types, functions, operators and punctuation each have distinct colors. Catalog/reserved syntax is intentionally muted so an editor does not imply that a reserved word has an executable parser production. Lexical coloring never validates or executes code.
 

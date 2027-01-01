@@ -17,7 +17,7 @@ class ReaperSyntaxDistributionTests(unittest.TestCase):
         self.assertIn("#comments",grammar["patterns"][0]["include"])
         repository=grammar["repository"]
         self.assertIn("#",repository["comments"]["patterns"][0]["match"])
-        for group,scope in (("declarations","keyword.declaration.reaper"),("control","keyword.control.reaper"),("imports","keyword.import.reaper"),("reserved","keyword.other.reserved.reaper")):
+        for group,scope in (("declarations","keyword.declaration.reaper"),("control","keyword.control.reaper"),("imports","keyword.import.reaper"),("reserved","keyword.other.reserved.reaper"),("parameters","variable.parameter.reaper"),("properties","variable.other.property.reaper"),("custom-types","storage.type.reaper")):
             self.assertEqual(repository[group]["patterns"][0]["name"],scope)
 
     def test_vscode_preserves_reaper_most_file_ownership_and_uses_reaper_grammar(self) -> None:
@@ -28,17 +28,21 @@ class ReaperSyntaxDistributionTests(unittest.TestCase):
         self.assertEqual(grammars["most"]["scopeName"],"source.reaper")
         self.assertTrue((VSCODE/grammars["most"]["path"].removeprefix("./")).is_file())
 
-    def test_ghost_cable_theme_is_registered_and_has_distinct_token_colors(self) -> None:
+    def test_reaper_spectrum_themes_are_registered_and_share_semantic_roles(self) -> None:
         package=json.loads((VSCODE/"package.json").read_text(encoding="utf-8"))
         themes={item["label"]:item for item in package["contributes"]["themes"]}
-        entry=themes["Reaper — Ghost & Cable"]
-        theme=json.loads((VSCODE/entry["path"].removeprefix("./")).read_text(encoding="utf-8"))
-        self.assertEqual(theme["colors"]["editor.background"],"#080E14")
-        scopes={scope for rule in theme["tokenColors"] for scope in (rule["scope"] if isinstance(rule["scope"],list) else [rule["scope"]])}
-        self.assertIn("keyword.control.reaper",scopes)
-        self.assertIn("keyword.declaration.reaper",scopes)
-        self.assertIn("keyword.import.reaper",scopes)
-        self.assertTrue(theme["semanticHighlighting"])
+        for label,background in (
+            ("Reaper Spectrum Dark","#101010"),
+            ("Reaper Spectrum Light","#FFFFFF"),
+            ("Reaper Spectrum High Contrast","#000000"),
+        ):
+            entry=themes[label]
+            theme=json.loads((VSCODE/entry["path"].removeprefix("./")).read_text(encoding="utf-8"))
+            self.assertEqual(theme["colors"]["editor.background"],background)
+            scopes={scope for rule in theme["tokenColors"] for scope in (rule["scope"] if isinstance(rule["scope"],list) else [rule["scope"]])}
+            for scope in ("keyword.control.reaper","keyword.declaration.reaper","keyword.import.reaper","variable.parameter.reaper","variable.other.property.reaper"):
+                self.assertIn(scope,scopes)
+            self.assertTrue(theme["semanticHighlighting"])
 
     def test_browser_extension_is_local_and_references_existing_scripts(self) -> None:
         folder=ROOT/"editors"/"browser"
