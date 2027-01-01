@@ -132,3 +132,12 @@ The DAK Mora source now imports `applications/duck/mora/theme.rpr`, which resolv
 The generated Reaper web-host stylesheet has been aligned to the shared matte black / white / signal-yellow palette, with separate light-mode surfaces, text, borders and focus colors. Existing responsive layout, compact/medium viewport behavior, focus-visible rules and reduced-motion handling remain in the generated host stylesheet. This replaces the previous generic blue/steel default palette for Reaper-generated surfaces.
 
 This is a semantic token and renderer-default conversion, not a declaration that every selector, wallpaper, shadow, animation, icon, or per-widget CSS rule from the full DAK stylesheet stack has been reproduced. Those rules remain inventoried and must be mapped into typed Reaper component/theme contracts or host-only rendering primitives before the legacy styles are retired.
+
+
+### Potreby visual-showcase conversion
+
+`applications/potreby/visual_showcase.rpr` re-authors the visible structure of the integrated DAK/Potreby arcade showcase: branded header, introduction and design directive, Afterlight Dojo stage, AXIS-7 and LOOM-3 identity cards, 60 Hz / 480×270 / 3× render specifications, mode switch, status text and preview-impact control. Its visual style uses the expanded semantic `text.warning` and `text.identity` ink roles rather than raw CSS colors.
+
+The old `preview.js` behavior is represented by Reaper functions `mode_descriptor`, `select_arcade`, `select_versus`, `select_dojo` and `preview_impact`. The impact request is explicitly presentation-only and must not change fighter health, match state or combat simulation. The source states the original visual-only boundary; real combat planning, input timing and deterministic 60 Hz resolution remain owned by Potreby's native runtime.
+
+The original inline SVG artwork and the complete CSS selector/animation system are not yet renderer-parity verified. The two canvas components are named host components for the fighter art; the eventual Potreby/Pytyliki drawing adapter must render their declared art contracts before the legacy preview assets can be retired.
