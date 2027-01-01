@@ -1,0 +1,64 @@
+name: Reaper fleet migration policy guard
+
+on:
+  push:
+    branches: [main, "migration/**"]
+    paths:
+      - "language/ecosystem-reaper-only-policy.v2.json"
+      - "docs/REAPER_FLEET_MIGRATION_2027-01-01.md"
+      - ".github/workflows/reaper-fleet-migration-policy.yml"
+  pull_request:
+    paths:
+      - "language/ecosystem-reaper-only-policy.v2.json"
+      - "docs/REAPER_FLEET_MIGRATION_2027-01-01.md"
+      - ".github/workflows/reaper-fleet-migration-policy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-fleet-policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install JSON validator
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends jq
+      - name: Validate repository identities and tree snapshots
+        shell: bash
+        run: |
+          set -euo pipefail
+          policy="language/ecosystem-reaper-only-policy.v2.json"
+          jq -e '
+            .schema == "ivan-vhs.reaper-only-ecosystem-policy.v2"
+            and .version == 2
+            and .current_scope.repository_count == 13
+            and (.current_scope.repositories | length) == 13
+            and .current_scope.migration_complete == false
+            and .current_scope.legacy_retirement_allowed == false
+            and all(.current_scope.repositories[];
+              (.repository | test("^Ivan-VHS/[A-Za-z0-9_.-]+$"))
+              and (.tree_sha | test("^[0-9a-f]{40}$"))
+              and (.tracked_files | type == "number" and . > 0)
+            )
+            and (([.current_scope.repositories[].repository] | unique | length) == 13)
+          ' "$policy" > /dev/null
+
+          total="$(jq '[.current_scope.repositories[].tracked_files] | add' "$policy")"
+          recorded="$(jq -r '.current_scope.tracked_files' "$policy")"
+          test "$total" = "$recorded"
+          test "$total" = "61807"
+          echo "REAPER_FLEET_POLICY:PASS repositories=13 tracked_blobs=$total"
+      - name: Verify migration report and retirement safeguards
+        shell: bash
+        run: |
+          set -euo pipefail
+          report="docs/REAPER_FLEET_MIGRATION_2027-01-01.md"
+          test -s "$report"
+          grep -Fq "61,807" "$report"
+          grep -Fq "does **not** claim" "$report"
+          grep -Fq "migration/legacy_retirement_gate.rpr" "$report"
+          echo "REAPER_FLEET_REPORT:PASS"
