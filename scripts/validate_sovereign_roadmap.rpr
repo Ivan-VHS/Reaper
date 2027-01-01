@@ -1,0 +1,79 @@
+# Validate the canonical sovereign roadmap with Reaper-native policy.
+# Host imports are limited to reading versioned local JSON input.
+# py-import: from pathlib import Path
+# py-import: import json
+# py-import: import sys
+import "../evolution/sovereign_roadmap_engine.rpr" as roadmap
+
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make ROADMAP_PATH := (ROOT / "sovereign-roadmap.v1.json")
+make SCHEMA_PATH := (ROOT / "sovereign-roadmap.v1.schema.json")
+
+craft main() {
+    when not ROADMAP_PATH["is_file"]() {
+        emit "FAIL: canonical roadmap JSON is missing"
+        yield 2
+    }
+    when not SCHEMA_PATH["is_file"]() {
+        emit "FAIL: canonical roadmap schema is missing"
+        yield 2
+    }
+    make data := json["loads"](ROADMAP_PATH["read_text"]("utf-8"))
+    make schema := json["loads"](SCHEMA_PATH["read_text"]("utf-8"))
+
+    when schema["get"]("$schema") != "https://json-schema.org/draft/2020-12/schema" {
+        emit "FAIL: JSON Schema 2020-12 declaration is missing"
+        yield 2
+    }
+    when schema["get"]("properties", {})["get"]("schema", {})["get"]("const") != roadmap["ROADMAP_SCHEMA"] {
+        emit "FAIL: roadmap schema identifier does not match the Reaper engine"
+        yield 2
+    }
+    when size(data["repositories"]) != 13 {
+        emit "FAIL: all 13 repositories must be registered"
+        yield 2
+    }
+    when size(data["tasks"]) < 50 {
+        emit "FAIL: portfolio task registry is unexpectedly small"
+        yield 2
+    }
+
+    make result := roadmap["roadmap_validate"](data)
+    when not result[0] {
+        each issue in result[1] {
+            emit "ERROR: " ++ text(issue)
+        }
+        yield 2
+    }
+
+    each repository in data["repositories"] {
+        each task_id in repository["task_ids"] {
+            make found := false
+            each task in data["tasks"] {
+                when task["id"] == task_id and task["owner"] == repository["id"] {
+                    change found := true
+                }
+            }
+            when not found {
+                emit "FAIL: task binding is missing or has the wrong owner: " ++ text(repository["id"]) ++ "/" ++ text(task_id)
+                yield 2
+            }
+        }
+    }
+
+    make batch := roadmap["next_batch"](data, [], 13)
+    when size(batch) != 13 {
+        emit "FAIL: first portfolio batch must offer one ready task to every repository; got " ++ text(size(batch))
+        yield 2
+    }
+    when not roadmap["self_test"]() {
+        emit "FAIL: embedded Reaper planner self-test failed"
+        yield 2
+    }
+    emit "PASS: sovereign roadmap " ++ text(data["version"]) ++ "; " ++ text(size(data["repositories"])) ++ " repositories; " ++ text(size(data["tasks"])) ++ " tasks; 13 fair first-batch tasks"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}
