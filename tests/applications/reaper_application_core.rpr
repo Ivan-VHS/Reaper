@@ -1,0 +1,17 @@
+# Reaper Studio application-core checks.
+import "../../applications/reaper/application_core.rpr" as app
+
+assert(app["application_identity"]()["application"] == "reaper.studio",
+       "Reaper Studio identity is stable")
+assert(app["lifecycle_transition_valid"]("closed", "starting"),
+       "closed Studio can start")
+assert(not app["lifecycle_transition_valid"]("closed", "ready"),
+       "Studio cannot skip startup")
+assert(app["task_admission"]("compiler", true, true) == "allow-managed-task",
+       "bounded compiler task is admitted")
+assert(app["task_admission"]("compiler", false, true) == "deny-noncancellable-task",
+       "uncancellable compiler task is rejected")
+assert(app["task_admission"]("unknown", true, true) == "deny-unknown-task",
+       "unknown task kinds are rejected")
+
+emit "REAPER_STUDIO_APPLICATION_CORE: PASS"

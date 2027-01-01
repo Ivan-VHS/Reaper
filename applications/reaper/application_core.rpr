@@ -1,0 +1,50 @@
+# Reaper Studio application core.
+# A portable application policy layer; the native Win32 host owns windows and OS effects.
+import "control_center.rpr" as control_center
+import "../shells/core.rpr" as shell
+
+export craft application_identity() {
+    yield {
+        "schema": "reaper.studio-application-core.v1",
+        "application": "reaper.studio",
+        "language": "Reaper",
+        "native_shell": "Win32",
+        "shared_facade": "Studio command and compiler services"
+    }
+}
+
+export craft bootstrap_decision(project_ready, compiler_ready, native_host_ready) {
+    when kind(project_ready) != "boolean" or kind(compiler_ready) != "boolean" or kind(native_host_ready) != "boolean" {
+        yield "deny-invalid-bootstrap-state"
+    }
+    when not project_ready { yield "blocked-project-workspace" }
+    when not compiler_ready { yield "blocked-language-services" }
+    when not native_host_ready { yield "blocked-native-host" }
+    when control_center["compiled_plan"][0] != true { yield "blocked-control-center-contract" }
+    when not shell["component_valid"]("application-frame") { yield "blocked-shell-contract" }
+    yield "allow-studio-session"
+}
+
+export craft command_decision(effect, capability_granted, confirmed) {
+    yield shell["authorize_action"](effect, "application", capability_granted, confirmed)
+}
+
+export craft lifecycle_transition_valid(current_state, next_state) {
+    when current_state == "closed" and next_state == "starting" { yield true }
+    when current_state == "starting" and (next_state == "ready" or next_state == "failed") { yield true }
+    when current_state == "ready" and (next_state == "closing" or next_state == "failed") { yield true }
+    when current_state == "closing" and next_state == "closed" { yield true }
+    yield false
+}
+
+export craft task_admission(effect, cancellable, resource_budget_valid) {
+    when kind(effect) != "text" or kind(cancellable) != "boolean" or kind(resource_budget_valid) != "boolean" {
+        yield "deny-invalid-task"
+    }
+    when not resource_budget_valid { yield "deny-resource-budget" }
+    when effect == "compiler" or effect == "index" or effect == "diagnostics" {
+        when cancellable { yield "allow-managed-task" }
+        yield "deny-noncancellable-task"
+    }
+    yield "deny-unknown-task"
+}
