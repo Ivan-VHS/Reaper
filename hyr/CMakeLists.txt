@@ -20,6 +20,8 @@ option(HYR_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanit
 option(HYR_ENABLE_SDL2_HOST "Build the optional SDL2 window, input and audio host" OFF)
 option(HYR_ENABLE_IMAGE_CODECS "Build the optional PNG, JPEG and WebP decoder adapter" OFF)
 
+include(GNUInstallDirs)
+
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
@@ -153,7 +155,6 @@ if(HYR_ENABLE_TESTS)
     endif()
 endif()
 
-include(GNUInstallDirs)
 set(_HYR_INSTALL_TARGETS hyr hyr_audio)
 if(TARGET hyr-codecs)
     list(APPEND _HYR_INSTALL_TARGETS hyr-codecs)
