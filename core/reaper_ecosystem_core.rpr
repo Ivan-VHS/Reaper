@@ -6,6 +6,10 @@ import "../addons/ecosystem/index.rpr" as ecosystem
 make CORE_SCHEMA := "reaper.ecosystem-core.v1"
 make CORE_VERSION := "1.0.0"
 make CORE_SUBSYSTEM_COUNT := 12
+make PORTFOLIO_PROVIDER_ABI := 1
+make PORTFOLIO_PROVIDER_ENTRYPOINT := "rpr_ecosystem_invoke"
+make PORTFOLIO_CAPABILITY_ENTRYPOINT := "rpr_ecosystem_invoke_capability"
+make PORTFOLIO_PROVIDER_COUNT := 12
 
 make CORE_SUBSYSTEMS := [
     "kernel_abi",
@@ -40,6 +44,12 @@ craft core_status() {
         "schema": CORE_SCHEMA,
         "version": CORE_VERSION,
         "subsystems": CORE_SUBSYSTEM_COUNT,
+        "portfolio_providers": PORTFOLIO_PROVIDER_COUNT,
+        "provider_abi": PORTFOLIO_PROVIDER_ABI,
+        "provider_entrypoint": PORTFOLIO_PROVIDER_ENTRYPOINT,
+        "capability_entrypoint": PORTFOLIO_CAPABILITY_ENTRYPOINT,
+        "provider_activation": "explicit_startup",
+        "unregistered_provider": "provider_unavailable",
         "standalone": true,
         "python_policy": "TRANSITIONAL_COMPATIBILITY_ONLY",
         "legacy_policy": "preserved_until_parity_pass"
