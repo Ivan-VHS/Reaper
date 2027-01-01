@@ -1,6 +1,6 @@
 # HYR — HopeYouRise Engine v4
 
-HYR (HopeYouRise Engine) is a standalone, embeddable C17 runtime library for deterministic simulation, scene transforms, collision queries and renderer-neutral presentation. It builds independently from the Reaper language toolchain and can be hosted by Reaper, Duck or another application without granting the engine operating-system privileges.
+HYR is a standalone, embeddable C17 game-runtime and software-rendering library. It is built independently from the Reaper language toolchain and can be hosted by Reaper, Duck or another application without granting the engine operating-system privileges.
 
 - generation-qualified world entities and texture handles;
 - Q16.16 fixed-step simulation with an all-or-nothing catch-up frame;
@@ -11,13 +11,10 @@ HYR (HopeYouRise Engine) is a standalone, embeddable C17 runtime library for det
 - deterministic CPU reference rendering for solid/textured sprites;
 - canonical field-by-field world hash schema v3;
 - caller-owned scene serialization, an edit-command/undo model, snapshot rollback ring and per-player input timeline;
-- generation-checked 3D scene graph with fixed-point matrix transforms, orthographic/perspective projections and all-or-nothing world-transform evaluation;
-- 3D AABB contact queries with deterministic minimum-penetration-axis selection;
-- optional SDL2 host adapter and optional JPEG/PNG/WebP decoder targets.
 
 The core has no ambient filesystem, network, process, audio-device or privileged operating-system access. Scene storage and simulation buffers are caller-owned and bounded.
 
-The engine library itself is native C17. Reaper's `.rpr` modules define application/game policy and validation. Duck or another host owns platform services; the engine is not a kernel module.
+The engine library itself is native C17. Reaper's `.rpr` modules define application/game policy and validation. Duck is a host and platform provider; the engine is not a kernel module.
 
 HYR deliberately does not ship an audio mixer, DSP runtime, device callback or sound-file decoder. Sound remains a presentation side effect and never changes combat state, simulation ticks or deterministic replay.
 
@@ -34,9 +31,9 @@ Optional image codecs (libpng, libjpeg and libwebp): `-DHYR_ENABLE_IMAGE_CODECS=
 
 Sanitizers can be enabled with `-DHYR_ENABLE_SANITIZERS=ON` on supported GCC/Clang builds.
 
-## Audio ownership
+## Audio boundary
 
-HopeYouRise does not ship an audio mixer, DSP chain, device callback or audio policy module. VentuSample is the sole audio-production and DSP workspace; HopeYouRise receives only exported, pre-authored content through host-owned asset delivery. No audio code is linked into the HYR runtime.
+HYR emits validated gameplay sound-cue intents only. It does not ship a mixer, DSP graph, PCM decoder, streaming engine or audio-device callback. VentuSample owns all audio authoring, rendering and processing modules; Duck owns physical device lifecycle and the trusted platform audio adapter. Audio failure cannot mutate combat or fixed-tick simulation state.
 
 ## Current scope
 

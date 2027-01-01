@@ -9,7 +9,7 @@ HopeYouRise composes the HYR C17 deterministic game runtime with Reaper-owned ga
 - `audio_policy.rpr` — deterministic sound-cue intent only; it does not process samples or call a device.
 - Reaper's native mirrors expose tested combat, presentation and architecture adapters.
 
-Audio production, DSP, mixing, mastering and playback modules are owned exclusively by VentuSample. HopeYouRise does not duplicate an audio runtime or host audio callback; this application composition consumes only non-audio engine services and exported content metadata.
+HopeYouRise emits versioned gameplay sound-cue intents only; it does not own a mixer, DSP callback, PCM decoder, stream ring or audio-device code. VentuSample is the sole owner of audio authoring, rendering and processing modules. Duck owns physical device lifecycle and the trusted host adapter. A failed or delayed audio cue never changes deterministic combat state.
 
 The simulation and game-audio runtime do not require a network service or server dependency. This composition remains an unprivileged user-space application; no game code is loaded into the Duck kernel.
 

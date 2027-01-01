@@ -500,10 +500,6 @@ HyrSdlStatus hyr_sdl_scene_editor_present(
 void hyr_sdl_host_close(HyrSdlHost *host) {
     uint32_t index;
     if (host == NULL) return;
-
-
-
-    }
     for (index = 0u; index < HYR_SDL_MAX_CONTROLLERS; ++index) {
         close_controller(host, index);
     }

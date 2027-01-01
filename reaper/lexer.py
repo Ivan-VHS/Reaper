@@ -97,27 +97,15 @@ class Lexer:
     """Convert source text into a profile-aware, position-aware token stream."""
 
     _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", "..", "+-", "--", "=+", "??"}
-    _DOMAIN_TAGS = frozenset({"bus"})
-    _ONE_CHAR = set("+-*/%<>(){}[],:;>.")
-    _MULTI_CHAR = (
-        "&&&", "...", "..<", "..="
-        "::!", "::*", "::?", "::@"
-        "<<<", ">>>", "|=>", "|>>"
-        "|||", "-+", "--", "=>"
-        "?.", "??"
-    )
-    _RESERVED_MULTI_CHAR = frozenset({
-        "...", "|>>", "|=>", "&&&", "|||", "<<<", ">>>",
-        "::@", "::*", "::?", "::!", "=>", "-+", "--",
-    })
+    _ONE_CHAR = set("+-*/%<>(){}[],:;>=.&")
     _GLYPH_CHARS = frozenset(GLYPH_ALPHABET)
     _DOMAIN_TAGS = frozenset({"bus"})
     _RESERVED_MULTI_CHAR = frozenset({
         "...", "=>", "|>>", "|=>", "-+", "--", "&&&", "|||",
         "<<<", ">>>", "::@", "::*", "::?", "::!",
     })
-    # Scan registered multi-character forms longest-first. Keep :: and ..
-    # on their contextual paths, and leave ?? behind the expressive-v2 gate.
+    # Keep longest-match ordering deterministic while preserving the special
+    # contextual paths for ::, .. and the expressive-v2-only ?? operator.
     _MULTI_CHAR = tuple(sorted(
         (_TWO_CHAR - {"::", "..", "??"})
         | {

@@ -1,5 +1,6 @@
 # Reaper documentation
 
+- [HYR Audio Integration v1](HYR_AUDIO_INTEGRATION_V1.md) — Reaper policy, DAK host bridge and device-provider ownership.
 
 ## Portfolio and cross-repository documentation
 

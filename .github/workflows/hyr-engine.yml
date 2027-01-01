@@ -1,50 +1,61 @@
-name: HYR standalone C17 engine
+name: HopeYouRise game runtime
 
 on:
   pull_request:
     paths:
       - "hyr/**"
+      - "applications/hope_you_rise/**"
+      - "docs/HYR_ENGINE_V3.md"
       - ".github/workflows/hyr-engine.yml"
+      - "reaper/lexer.py"
+      - "tests/test_lexer_operator_registry.py"
   push:
     branches: [main]
     paths:
       - "hyr/**"
+      - "applications/hope_you_rise/**"
+      - "docs/HYR_ENGINE_V3.md"
       - ".github/workflows/hyr-engine.yml"
+      - "reaper/lexer.py"
+      - "tests/test_lexer_operator_registry.py"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: hyr-engine-${{ github.workflow }}-${{ github.ref }}
+  group: hope-you-rise-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  standalone:
-    name: HYR C17 · ${{ matrix.os }}
+  portable:
+    name: HYR C17 core · ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-2022]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Check out Reaper
         uses: actions/checkout@v4
         with:
           persist-credentials: false
 
-      - name: Configure standalone engine and tests
-        run: cmake -S hyr -B build/hyr -DBUILD_TESTING=ON
+      - name: Configure portable game runtime
+        run: cmake -S hyr -B build/hyr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DCMAKE_INSTALL_PREFIX=build/install
 
-      - name: Build engine and test executables
+      - name: Build runtime and tests
         run: cmake --build build/hyr --config Release --parallel 2
 
-      - name: Run engine conformance tests
+      - name: Run CTest
         run: ctest --test-dir build/hyr -C Release --output-on-failure
 
-  optional-hosts:
-    name: HYR optional SDL2 and image codecs
+      - name: Verify install/package layout
+        run: cmake --install build/hyr --config Release
+
+  optional-video-and-codecs:
+    name: HYR SDL2 video and image codecs
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -53,20 +64,25 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install optional host and codec development packages
+      - name: Install optional development libraries
         run: |
           sudo apt-get update
           sudo apt-get install -y libsdl2-dev libpng-dev libjpeg-dev libwebp-dev
 
-      - name: Configure optional adapters and tests
+      - name: Configure optional adapters
         run: >
           cmake -S hyr -B build/hyr-optional
+          -DCMAKE_BUILD_TYPE=Release
           -DBUILD_TESTING=ON
-          -DHYR_ENABLE_SDL2_HOST=ON
+          -DHYR_ENABLE_SDL2_VIDEO_HOST=ON
           -DHYR_ENABLE_IMAGE_CODECS=ON
+          -DCMAKE_INSTALL_PREFIX=build/install-optional
 
-      - name: Build optional adapters
+      - name: Build optional adapters and test targets
         run: cmake --build build/hyr-optional --config Release --parallel 2
 
-      - name: Run portable and codec conformance tests
+      - name: Run CTest
         run: ctest --test-dir build/hyr-optional -C Release --output-on-failure
+
+      - name: Verify optional adapter installation
+        run: cmake --install build/hyr-optional --config Release

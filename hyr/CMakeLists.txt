@@ -9,8 +9,8 @@ else()
 endif()
 
 option(HYR_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
-option(HYR_ENABLE_SDL2_HOST "Build the optional SDL2 window, input and audio host" OFF)
-option(HYR_ENABLE_IMAGE_CODECS "Build the optional PNG, JPEG and WebP decoder adapter" OFF)
+option(HYR_ENABLE_IMAGE_CODECS "Build optional PNG, JPEG and WebP image decoding" OFF)
+option(HYR_ENABLE_SDL2_VIDEO_HOST "Build the optional SDL2 window, input and accelerated presentation host" OFF)
 
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -18,7 +18,6 @@ set(CMAKE_C_EXTENSIONS OFF)
 
 add_library(hyr STATIC
     src/hyr.c
-    src/hyr_audio.c
     src/animation.c
     src/collision.c
     src/physics.c
@@ -44,18 +43,17 @@ endif()
 if(MSVC)
     target_compile_options(hyr PRIVATE /W4 /sdl)
 else()
-    target_compile_options(hyr PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    target_compile_options(hyr PRIVATE
+        -Wall -Wextra -Wpedantic -Wconversion -Wshadow
+    )
 endif()
 
 if(HYR_ENABLE_SANITIZERS AND NOT MSVC)
-    foreach(target IN ITEMS hyr hyr_audio)
-        target_compile_options(${target} PUBLIC
-            -fsanitize=address,undefined -fno-omit-frame-pointer
-        )
-        target_link_options(${target} PUBLIC -fsanitize=address,undefined)
-    endforeach()
+    target_compile_options(hyr PUBLIC
+        -fsanitize=address,undefined -fno-omit-frame-pointer
+    )
+    target_link_options(hyr PUBLIC -fsanitize=address,undefined)
 endif()
-
 
 if(HYR_ENABLE_IMAGE_CODECS)
     find_package(PNG REQUIRED)
@@ -63,7 +61,7 @@ if(HYR_ENABLE_IMAGE_CODECS)
     find_path(HYR_WEBP_INCLUDE_DIR NAMES webp/decode.h)
     find_library(HYR_WEBP_LIBRARY NAMES webp)
     if(NOT HYR_WEBP_INCLUDE_DIR OR NOT HYR_WEBP_LIBRARY)
-        message(FATAL_ERROR "HYR_ENABLE_IMAGE_CODECS requires the WebP development headers and library")
+        message(FATAL_ERROR "HYR_ENABLE_IMAGE_CODECS requires WebP development headers and library")
     endif()
 
     add_library(hyr_codecs STATIC src/codecs.c)
@@ -72,11 +70,42 @@ if(HYR_ENABLE_IMAGE_CODECS)
         ${HYR_WEBP_INCLUDE_DIR}
     )
     target_link_libraries(hyr_codecs PUBLIC PNG::PNG JPEG::JPEG ${HYR_WEBP_LIBRARY})
-    target_compile_features(hyr_codecs PUBLIC c_std_17)
+    set_target_properties(hyr_codecs PROPERTIES
+        POSITION_INDEPENDENT_CODE ON
+        C_STANDARD 17
+        C_STANDARD_REQUIRED ON
+        C_EXTENSIONS OFF
+    )
     if(MSVC)
         target_compile_options(hyr_codecs PRIVATE /W4 /sdl)
     else()
         target_compile_options(hyr_codecs PRIVATE
+            -Wall -Wextra -Wpedantic -Wconversion -Wshadow
+        )
+    endif()
+    if(HYR_ENABLE_SANITIZERS AND NOT MSVC)
+        target_compile_options(hyr_codecs PUBLIC
+            -fsanitize=address,undefined -fno-omit-frame-pointer
+        )
+        target_link_options(hyr_codecs PUBLIC -fsanitize=address,undefined)
+    endif()
+endif()
+
+if(HYR_ENABLE_SDL2_VIDEO_HOST)
+    find_package(SDL2 CONFIG REQUIRED)
+    add_library(hyr_sdl_video STATIC src/sdl_host.c)
+    target_include_directories(hyr_sdl_video PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(hyr_sdl_video PUBLIC hyr SDL2::SDL2)
+    set_target_properties(hyr_sdl_video PROPERTIES
+        POSITION_INDEPENDENT_CODE ON
+        C_STANDARD 17
+        C_STANDARD_REQUIRED ON
+        C_EXTENSIONS OFF
+    )
+    if(MSVC)
+        target_compile_options(hyr_sdl_video PRIVATE /W4 /sdl)
+    else()
+        target_compile_options(hyr_sdl_video PRIVATE
             -Wall -Wextra -Wpedantic -Wconversion -Wshadow
         )
     endif()
@@ -153,23 +182,19 @@ endif()
 hyr_enable_sanitizers(hyr_ai)
 
 if(HYR_ENABLE_TESTS)
+    enable_testing()
+
     add_executable(hyr-tests tests/test_hyr.c)
     target_link_libraries(hyr-tests PRIVATE hyr)
-    if(MSVC)
-        target_compile_options(hyr-tests PRIVATE /W4 /UNDEBUG)
-    else()
-        target_compile_options(hyr-tests PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
-    endif()
-    add_test(NAME hyr-core COMMAND hyr-tests)
 
     add_executable(hyr-render-plus-tests tests/test_render_plus.c)
     target_link_libraries(hyr-render-plus-tests PRIVATE hyr)
 
-    add_executable(hyr-services-tests tests/test_hyr_services.c)
-    target_link_libraries(hyr-services-tests PRIVATE hyr)
-
     add_executable(hyr-systems-tests tests/test_hyr_systems.c)
     target_link_libraries(hyr-systems-tests PRIVATE hyr)
+
+    add_executable(hyr-services-tests tests/test_hyr_services.c)
+    target_link_libraries(hyr-services-tests PRIVATE hyr)
 
     add_executable(hyr-texture-tests tests/test_hyr_texture.c)
     target_link_libraries(hyr-texture-tests PRIVATE hyr)
@@ -179,15 +204,15 @@ if(HYR_ENABLE_TESTS)
 
     if(MSVC)
         foreach(target IN ITEMS
-            hyr-tests hyr-audio-tests hyr-render-plus-tests
-            hyr-services-tests hyr-systems-tests hyr-texture-tests hyr-techniques-tests
+            hyr-tests hyr-render-plus-tests hyr-systems-tests
+            hyr-services-tests hyr-texture-tests hyr-techniques-tests
         )
             target_compile_options(${target} PRIVATE /W4 /UNDEBUG)
         endforeach()
     else()
         foreach(target IN ITEMS
-            hyr-tests hyr-audio-tests hyr-render-plus-tests
-            hyr-services-tests hyr-systems-tests hyr-texture-tests hyr-techniques-tests
+            hyr-tests hyr-render-plus-tests hyr-systems-tests
+            hyr-texture-tests hyr-techniques-tests
         )
             target_compile_options(${target} PRIVATE
                 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
@@ -196,10 +221,9 @@ if(HYR_ENABLE_TESTS)
     endif()
 
     add_test(NAME hyr-core COMMAND hyr-tests)
-    add_test(NAME hyr-audio COMMAND hyr-audio-tests)
     add_test(NAME hyr-render-plus COMMAND hyr-render-plus-tests)
-    add_test(NAME hyr-services COMMAND hyr-services-tests)
     add_test(NAME hyr-systems COMMAND hyr-systems-tests)
+    add_test(NAME hyr-services COMMAND hyr-services-tests)
     add_test(NAME hyr-texture COMMAND hyr-texture-tests)
     add_test(NAME hyr-techniques COMMAND hyr-techniques-tests)
 
@@ -218,24 +242,27 @@ if(HYR_ENABLE_TESTS)
 endif()
 
 include(GNUInstallDirs)
-install(TARGETS hyr hyr_audio ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+install(TARGETS hyr ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+if(TARGET hyr_sdl_video)
+    install(TARGETS hyr_sdl_video ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+    install(FILES include/hyr/hyr_sdl.h
+        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/hyr
+    )
+endif()
+install(FILES
+    include/hyr/hyr.h
+    include/hyr/hyr_animation.h
+    include/hyr/hyr_collision.h
+    include/hyr/hyr_physics.h
+    include/hyr/hyr_render_plus.h
+    include/hyr/hyr_rollback.h
+    include/hyr/hyr_scene.h
+    include/hyr/techniques.h
+    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/hyr
+)
 if(TARGET hyr_codecs)
     install(TARGETS hyr_codecs ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+    install(FILES include/hyr/hyr_codecs.h
+        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/hyr
+    )
 endif()
-
-if(HYR_BUILD_SDL_HOST)
-    find_package(SDL2 REQUIRED CONFIG)
-    add_library(hyr_sdl_host STATIC src/sdl_host.c)
-    target_include_directories(hyr_sdl_host PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-    target_link_libraries(hyr_sdl_host PUBLIC hyr SDL2::SDL2)
-    target_compile_features(hyr_sdl_host PUBLIC c_std_17)
-    if(MSVC)
-        target_compile_options(hyr_sdl_host PRIVATE /W4 /sdl)
-    else()
-        target_compile_options(hyr_sdl_host PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-    endif()
-    install(TARGETS hyr_sdl_host ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
-endif()
-install(TARGETS hyr ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
-install(DIRECTORY include/hyr/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/hyr
-        FILES_MATCHING PATTERN "*.h")

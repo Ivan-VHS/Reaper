@@ -1,145 +1,104 @@
-# HYR Engine v3 — deterministic game runtime
+# HYR Engine v3 — HopeYouRise game runtime
 
-**Product:** HopeYouRise  
-**Engine:** HYR  
-**Language:** ISO C17  
-**Current state hash schema:** v3  
-**Runtime:** bounded 2D engine core  
-**Status:** native simulation, AABB contact solver, scene serialization/editor model, fixed-point scene graph, rendering techniques and snapshot/input rollback are implemented; optional SDL2 and PNG/JPEG/WebP targets require system development libraries.
+**Product:** HopeYouRise · **Engine:** HYR · **Language:** ISO C17  
+**State hash schema:** v3 · **Runtime:** bounded 2D simulation and presentation foundation.
 
-HYR extends the existing hyr/ runtime. It does not introduce a second world model, entity system, sprite renderer or game policy framework. Reaper remains the game-policy layer. The host remains responsible for operating-system services, file access, devices, networking, allocation and final application lifecycle.
+HYR builds on the existing `hyr/` runtime. It does not introduce a second world model, entity system, sprite renderer or game-policy framework. Reaper remains the application/game-policy layer. Duck owns operating-system services, device I/O, filesystem access, networking and final application lifecycle.
 
 ## Ownership
-| Responsibility | Canonical owner | Implementation |
-|---|---|---|
-| Entity/world storage, Q16.16 fixed ticks and deterministic state hash | HYR | hyr/src/hyr.c |
-| Sprite/texture registration and shared render command generation | HYR | hyr/src/render.c, hyr/include/hyr/hyr.h |
-| CPU reference rendering | HYR | hyr_render |
-| Accelerated 2D presentation, window, keyboard/mouse and controller input | HYR SDL2 host adapter | hyr/src/sdl_host.c, optional hyr_sdl_host target |
-| AABB contact impulses, restitution, friction and positional correction | HYR | hyr/src/physics.c |
 
-| PNG/JPEG/WebP decoding to RGBA8 | HYR codec adapter over established system libraries | hyr/src/codecs.c, optional hyr-codecs target |
-| Scene binary schema and transform undo/redo command model | HYR | hyr/src/scene.c |
-| Snapshot ring and per-player ordered input timeline | HYR | hyr/src/rollback.c |
-| Attack policy, animation/game policy and .rpr orchestration | Reaper | applications/hope_you_rise/, backend/game_*.rpr |
-| File I/O, asset discovery/import UI, GPU device ownership, sockets, authenticated networking and OS/window lifecycle policy | DAK or another trusted host | Platform adapter boundary |
+| Responsibility | Owner |
+|---|---|
+| Entity/world storage, Q16.16 fixed ticks, deterministic state hash | HYR |
+| Sprite/texture registry and stable render-command generation | HYR |
+| CPU reference rendering and shared draw-list validation | HYR |
+| AABB physics, restitution, friction, penetration correction | HYR |
+| Animation, scene graph, transform undo/redo model, rollback ring and input timeline | HYR |
+| BMP import and optional PNG/JPEG/WebP decode adapter | HYR |
+| Window, accelerated 2D presentation and keyboard/mouse/controller input | Optional SDL2 video-only host |
+| Attack policy, Reaper orchestration and gameplay cue intents | Reaper |
+| Audio authoring, rendering, processing and playback modules | VentuSample |
+| Physical audio-device lifecycle and trusted host services | Duck |
 
-## Audio boundary
-HYR has no audio mixer, resampler, effects chain, sound-file decoder or device callback. Reaper emits sound-cue intent; VentuSample produces immutable PCM assets; DAK resolves assets and streams them to a negotiated output. The DAK bridge performs only bounded output-format conversion. Audio failure must degrade to silence without modifying simulation state.
+HopeYouRise/HYR does not contain or package a mixer, DSP graph, PCM decoder, stream ring, sample-rate converter, audio callback or device I/O. The Reaper gameplay sound-cue policy is metadata and validation only. Audio failure never mutates deterministic simulation state.
 
-## Build targets
-- `hyr`: deterministic C17 simulation, physics, scene, animation, rollback and renderer-neutral core.
-- `hyr-sdl` (optional): SDL2 window, input, controller and 2D presentation provider.
-- `hyr-codecs` (optional): PNG, JPEG and WebP image decoding adapter.
+## Shared render pipeline
 
-The default core build has no SDL2 or external image-codec dependency. See `hyr/CMakeLists.txt` and `hyr/README.md` for reproducible build commands and test targets.
+`hyr_build_draw_list` is the single source of truth for renderable-entity validation, camera transform, scale, texture-generation checks, source-rectangle validation and stable ascending layer order. The CPU renderer and SDL2 presenter consume the same `HyrDrawCommand` records; backend code does not define a second transform or sorting implementation.
 
-### Resource lifetime
+The render-list API uses caller-owned storage and reports the required command count. The CPU reference renderer supports solid and textured ARGB8888 sprites, camera offset/zoom, nearest-neighbour source sampling, source rectangles, scaling, tint, straight-alpha source-over blending, clipping and preflight validation.
+
+## Resource lifetime and import
 
 - Entities and textures use world-scoped generation handles.
-- Texture pixel memory remains borrowed, immutable and host-owned.
-- SDL2 caches a backend texture by slot generation and the CPU-computed texture content identity.
-- Hosts must not mutate or release a pixel buffer while HYR or a retained rollback snapshot can read it.
-- Scene files store texture content identities, not pointers or device handles. Assets must be registered in the destination world before loading a scene which references them.
+- Texture pixel memory is borrowed, immutable and host-owned.
+- SDL2 caches textures by slot generation and content identity.
+- Scene files persist texture content identities, not pointers or device handles.
+- BMP import supports uncompressed 24-bit and 32-bit BI_RGB.
+- The optional codec adapter decodes PNG/JPEG/WebP in-memory data into caller-owned RGBA8; it does not open files or own buffers.
+- Filesystem enumeration, archive mounting, asset signing, remote downloads and asset streaming remain host/product work.
+
+The codec adapter uses established system libraries. It validates dimensions, pixel limits, input/output overlap and caller capacity before exposing decoded pixels.
 
 ## Simulation and physics
 
-The core preserves bounded caller-owned world storage and a Q16.16 fixed-step clock. hyr_advance remains the simulation integration primitive. It commits a host frame atomically: if a later catch-up tick fails, earlier staged ticks from that call do not leak into the live world.
+The core preserves bounded caller-owned world storage and a Q16.16 fixed-step clock. `hyr_advance` stages a host-frame update atomically: failed catch-up ticks do not partially leak into the live world.
 
-Rigid bodies are configured through hyr_rigidbody_set:
+Rigid bodies support static, dynamic and kinematic modes. `hyr_physics_solve` uses layer/mask-filtered AABB contacts with restitution, friction and positional correction. `hyr_physics_advance` runs the solver after each fixed tick and stages the complete operation before commit.
 
-- **Static:** zero inverse mass and no fixed-step integration.
-- **Dynamic:** positive bounded inverse mass.
-- **Kinematic:** zero inverse mass but externally supplied velocity still affects dynamic contacts.
+This is a bounded 2D solver, not a general-purpose physics engine. Rotated polygons, circles/capsules, angular velocity, torque, joints, constraints, continuous collision detection, spatial broad-phase indexing, sleeping islands and 3D physics are not implemented.
 
-hyr_physics_solve uses the existing layer/mask-filtered AABB candidate query and performs bounded sequential axis-aligned contact resolution. It supports restitution, friction and penetration correction. hyr_physics_advance runs the solver after every fixed tick in the requested host-frame budget and stages the whole operation before commit.
+## Animation, scene model and rollback
 
-This is a real but deliberately limited 2D solver. It does not yet implement rotated polygons, circles/capsules, angular velocity, torque, joints, constraints, continuous collision detection, a broad-phase spatial index, sleeping islands or a full rigid-body integrator. Do not describe it as a general-purpose 3D physics engine.
+The animation module provides bounded frame/clip state and deterministic tick-based advancement. The scene module owns versioned little-endian save/load and a generation-qualified selection/transform command model with bounded undo/redo. Scene loading stages and validates the full incoming representation before replacing a live world; texture hashes must resolve in the destination registry.
 
-## Shared rendering and SDL2 accelerated backend
+The rollback module provides a caller-owned snapshot ring of up to 256 states, per-player ordered input history and a bounded HYRNET1 packet codec. The packet includes session identity, sequence and CRC32. CRC detects accidental corruption; it is not authentication.
 
-The default CPU reference renderer remains available without external dependencies. It draws solid and textured ARGB8888 sprites with:
+These are rollback/session primitives, not a complete multiplayer service. Authenticated transport, peer/session establishment, replay protection, NAT traversal, jitter estimation, missing-input prediction, protocol negotiation and automatic game-specific replay remain host/product work.
 
-- stable layer order from the shared draw list;
-- camera offset and zoom;
-- nearest-neighbour source sampling;
-- source rectangles and transform scaling;
-- tint and straight-alpha source-over blending;
-- surface clipping and preflight validation.
+## Optional SDL2 video host
 
-When SDL2 is available, the optional hyr_sdl_host target provides an accelerated SDL renderer. It requires the SDL renderer to report the accelerated flag and fails closed otherwise. It creates a resizable native host window, polls keyboard/mouse/wheel/quit input and up to four SDL game controllers (buttons and axes), uploads texture registry entries and presents the same HYR draw list through SDL textures and draw calls. It does not initialize an audio device or contain an audio callback.
+The optional `hyr_sdl_video` target creates a resizable native window, requires an accelerated SDL renderer, polls keyboard/mouse/wheel/quit events and up to four game controllers, uploads texture-registry entries and presents the shared HYR draw list.
 
-This target is an accelerated 2D presentation backend. It is not a direct Vulkan, Direct3D 12 or Metal device/queue implementation; it does not provide 3D mesh pipelines, compute shaders, ray tracing, shader compilation, descriptor heaps, explicit GPU fences or GPU resource recovery. SDL2 selects its platform renderer implementation. The CPU renderer remains the deterministic reference path.
+It is strictly video/input. It opens no audio device and contains no audio callback or mixer API. It is not a direct Vulkan, Direct3D 12 or Metal backend; SDL chooses the platform renderer. There is no 3D mesh pipeline, compute shader, ray tracing, explicit GPU queue, descriptor heap or GPU resource recovery.
 
-## Audio ownership
-
-HopeYouRise/HYR does not implement a game audio mixer, DSP chain, player, callback or audio-device adapter. VentuSample is the exclusive owner of audio authoring, DSP, mixing, mastering and playback modules. HYR accepts no audio runtime dependency; audio content remains an external authored asset and any later playback host must not duplicate VentuSample's audio engine.
-
-## Image codecs and asset path
-
-The optional hyr-codecs target uses libpng, libjpeg and libwebp to decode in-memory encoded bytes into caller-owned straight-alpha RGBA8. It checks dimension/pixel bounds, destination capacity and input/output overlap. The decoder does not open files or own either buffer.
-
-The existing BMP importer still decodes uncompressed 24-bit and 32-bit BI_RGB data to ARGB8888. The texture registry also accepts already decoded ARGB8888 from any trusted host decoder.
-
-The codec adapter deliberately uses established system libraries rather than embedding three independent codec implementations. The caller can use hyr_rgba8_to_argb8888 to convert decoded RGBA8 into the HYR texture registry's ARGB8888 layout, or pass RGBA8 directly to Reaper Sprite Forge.
-
-Supported by the optional adapter: PNG, JPEG and WebP. Not included: GIF, AVIF, TIFF, TGA, DDS, KTX, video codecs, filesystem enumeration, archive mounting, asset signing or remote downloads.
-
-## Scene editing and persistence
-
-hyr_scene_editor is the native scene-editing command model. It supports generation-qualified selection and a bounded 64-command transform undo/redo history. It is suitable as the model layer beneath a graphical editor.
-
-hyr_scene_save and hyr_scene_load use an explicit versioned little-endian binary representation. The file contains the fixed-tick state, entity columns, sprite descriptors, rigid-body values and texture content hashes. A CRC32 check detects accidental corruption. It is not cryptographic authentication.
-
-Scene load stages and validates the entire incoming representation before replacing the live world. Texture references are remapped to matching content hashes already registered in the destination world. Missing assets fail closed.
-
-The optional SDL2 host now includes an interactive scene viewport: click selects the topmost sprite, the selection outline/gizmo is shown in the accelerated view, arrow/WASD keys or the first connected controller move the selected transform, and Ctrl+Z/Ctrl+Y uses the same central undo/redo history. It is a practical viewport/editor interaction layer, not yet a complete authoring environment: there is no hierarchy/outliner, property inspector, resize/rotation gizmo, material/asset browser, animation editor, prefab system, plugin UI or dedicated editor executable.
-
-## Rollback and network boundary
-
-hyr_rollback_buffer is a caller-owned ring of up to 256 snapshots. It captures and restores exact tick states and can discard snapshots after a correction point. hyr_input_timeline stores a bounded, per-player sequence-checked input history ordered by tick and player. The versioned HYRNET1 packet encoder/decoder serializes up to 64 ordered frames with a session identifier, packet sequence, fixed little-endian fields and CRC32 validation. It rejects malformed ordering, wrong sessions, truncation and corrupted payloads before exposing frames.
-
-These primitives are useful for local replay and a future rollback session coordinator. They do not implement a network transport. They do not encrypt or authenticate packets, establish sessions, handle NAT traversal, estimate jitter, predict missing input, negotiate versions, or automatically replay a game-specific command stream after restore. The host/network adapter must authenticate peers, enforce replay protection on packet sequence values, validate peer permissions and deliver decoded deterministic input frames to the timeline. CRC32 only detects accidental corruption; it is not authentication. Reaper game policy decides how those frames affect a match.
-
-The state hash is a deterministic divergence diagnostic. It is not an anti-cheat proof, MAC, signature or remote trust mechanism.
+The viewport adapter is not a finished level editor: a hierarchy/outliner, property inspector, transform gizmos, asset/material browser, animation editor, prefab system and dedicated authoring executable remain future work.
 
 ## Build
 
-Standalone core:
+Portable engine:
 
-    cmake -S hyr -B build/hyr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
-    cmake --build build/hyr --parallel
-    ctest --test-dir build/hyr --output-on-failure
+```sh
+cmake -S hyr -B build/hyr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+cmake --build build/hyr --parallel
+ctest --test-dir build/hyr --output-on-failure
+cmake --install build/hyr
+```
 
-To build the optional SDL2 accelerated host and PNG/JPEG/WebP decoders on Debian/Ubuntu:
+Optional SDL2 video and image codecs:
 
-    sudo apt-get install libsdl2-dev libpng-dev libjpeg-dev libwebp-dev pkg-config
-    cmake -S hyr -B build/hyr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DHYR_BUILD_SDL_HOST=ON -DHYR_BUILD_IMAGE_CODECS=ON
-    cmake --build build/hyr --parallel
-    ctest --test-dir build/hyr --output-on-failure
+```sh
+sudo apt-get install libsdl2-dev libpng-dev libjpeg-dev libwebp-dev
+cmake -S hyr -B build/hyr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON \
+  -DHYR_ENABLE_SDL2_VIDEO_HOST=ON -DHYR_ENABLE_IMAGE_CODECS=ON
+cmake --build build/hyr --parallel
+ctest --test-dir build/hyr --output-on-failure
+```
 
-Optional targets are created only when their development libraries are found:
+Optional targets are opt-in:
 
-- hyr — core, texture importer, shared render list, simulation, physics, scene graph, scenes and rollback.
-- hyr_sdl_host — SDL2 accelerated 2D presenter, window, event and controller input provider.
-- hyr-codecs — PNG/JPEG/WebP to RGBA8 codec adapter.
+- `hyr` — game simulation, physics, animation, texture import, render list, scene model and rollback.
+- `hyr_sdl_video` — SDL2 accelerated 2D window/presentation/input host; no audio APIs.
+- `hyr_codecs` — PNG/JPEG/WebP decoder adapter.
 
-The integrated Reaper build configures the same targets through add_subdirectory(hyr). Its HYR CI job installs the optional libraries and builds/tests the optional targets as part of the integrated native gate.
+The integrated Reaper build uses the same targets through `add_subdirectory(hyr)`. A configured target or authored test is not runtime evidence; qualification requires CI to pass on the exact revision.
 
-## Verification status
+## Tests and release limits
 
-The repository contains native tests for:
+Registered CTest coverage includes fixed-step simulation/state hashes, texture lifetime and BMP decoding, draw-list geometry/order/capacity, AABB physics, scene save/load and editor history, rollback snapshots/input ordering/network packet rejection, and optional codec decode/capacity rejection. The optional SDL2 target is compile-qualified in its dedicated CI job.
 
-- fixed-step simulation, deterministic state hashes and atomic overflow;
-- texture registry lifetime, BMP orientation and textured software rendering;
-- shared draw-list geometry, stable order and capacity handling;
-- AABB contact impulses, static-body integration and contact correction;
-- scene save/load round trips, CRC rejection and editor undo/redo;
-- rollback snapshots, restoration, input ordering and stale sequence rejection;
-- PNG/JPEG/WebP decode and capacity rejection.
-
-Tests are source-level regression fixtures until they pass on the exact branch revision. A configured target or an authored test is not itself runtime evidence. The integrated CI run must be green before the branch is considered release-qualified.
+HYR is an engine foundation, not a completed commercial fighting game. Remaining gates include a game executable and content pipeline, complete menus/roster/stage/animation content, full skeletal animation, a production GPU backend beyond SDL's selected renderer, asset residency/streaming, complete editor UX, authenticated network session orchestration, accessibility/input remapping, crash diagnostics and platform performance qualification. Audio authoring/processing belongs to VentuSample; physical audio I/O belongs to Duck.
 
 ## Compatibility
 
-The public HyrWorld, HyrEntity and HyrSprite structures have been extended. The state hash schema is now v3 and differs from v1/v2. Consumers must rebuild against the current headers. Raw in-memory struct dumps are not a save format. Use hyr_scene_save / hyr_scene_load.
+The public `HyrWorld`, `HyrEntity` and `HyrSprite` structures have been extended. The state hash schema is v3 and differs from v1/v2; consumers must rebuild against current headers. Raw in-memory struct dumps are not a save format. Use `hyr_scene_save` / `hyr_scene_load`.
