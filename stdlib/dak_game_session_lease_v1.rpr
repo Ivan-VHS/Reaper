@@ -1,0 +1,86 @@
+# DAK game-session lease v1 — reusable Reaper admission contract.
+# This module validates policy data only; it never opens devices or grants authority.
+export make DAK_GAME_SESSION_SCHEMA := "dak.game-session-lease.v1"
+export make DAK_GAME_SESSION_TICK_HZ := 60
+export make DAK_GAME_SESSION_MAX_INPUT_EVENTS := 128
+export make DAK_GAME_SESSION_MAX_RENDER_COMMANDS := 65536
+export make DAK_GAME_SESSION_MAX_MEMORY_BYTES := 1073741824
+export make DAK_GAME_SESSION_MAX_SURFACE_BYTES := 134217728
+export make DAK_GAME_SESSION_MAX_WORKERS := 16
+export make DAK_GAME_SESSION_CAPABILITIES := ["clock.read","input.read","surface.present","user-data.read","user-data.write"]
+
+export craft dak_game_session_integer(value,minimum,maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+export craft dak_game_session_capabilities_valid(capabilities) {
+    when kind(capabilities) != "list" or size(capabilities) > 5 { yield false }
+    vary accepted := []
+    each capability in capabilities {
+        when not contains(DAK_GAME_SESSION_CAPABILITIES,capability) or contains(accepted,capability) { yield false }
+        change accepted := push(accepted,capability)
+    }
+    yield true
+}
+# Lease tuple follows the native C ABI and is intentionally explicit.
+export craft dak_game_session_lease_valid(lease) {
+    when kind(lease) != "list" or size(lease) != 22 { yield false }
+    when not dak_game_session_integer(lease[0],1,9007199254740991) or
+         not dak_game_session_integer(lease[1],1,9007199254740991) or
+         not dak_game_session_integer(lease[2],1,9007199254740991) or
+         kind(lease[3]) != "text" or kind(lease[4]) != "list" { yield false }
+    when not contains(["active","background","suspended","stopping","revoked"],lease[3]) or
+         not dak_game_session_capabilities_valid(lease[4]) or lease[5] != DAK_GAME_SESSION_TICK_HZ { yield false }
+    when lease[3] == "active" and
+         (not contains(lease[4],"clock.read") or not contains(lease[4],"input.read") or not contains(lease[4],"surface.present")) { yield false }
+    when lease[3] != "revoked" and not contains(lease[4],"clock.read") { yield false }
+    when not dak_game_session_integer(lease[6],1,DAK_GAME_SESSION_MAX_INPUT_EVENTS) or
+         not dak_game_session_integer(lease[7],1,DAK_GAME_SESSION_MAX_RENDER_COMMANDS) or
+         not dak_game_session_integer(lease[8],1,33333) or
+         not dak_game_session_integer(lease[9],1,DAK_GAME_SESSION_MAX_MEMORY_BYTES) or
+         not dak_game_session_integer(lease[10],1,16666) or
+         not dak_game_session_integer(lease[11],1,DAK_GAME_SESSION_MAX_SURFACE_BYTES) or
+         not dak_game_session_integer(lease[12],1,DAK_GAME_SESSION_MAX_WORKERS) { yield false }
+    when not dak_game_session_integer(lease[13],1,9007199254740991) or
+         not dak_game_session_integer(lease[14],1,9007199254740991) or
+         not dak_game_session_integer(lease[15],1,8192) or
+         not dak_game_session_integer(lease[16],1,8192) or
+         not dak_game_session_integer(lease[17],lease[15]*4,DAK_GAME_SESSION_MAX_SURFACE_BYTES) or
+         not dak_game_session_integer(lease[18],lease[17]*lease[16],DAK_GAME_SESSION_MAX_SURFACE_BYTES) or
+         lease[18] > lease[11] or lease[19] != "argb8888" or
+         not dak_game_session_integer(lease[20],0,9007199254740991) or
+         not dak_game_session_integer(lease[21],0,9007199254740991) { yield false }
+    yield true
+}
+export craft dak_game_session_input_valid(lease,batch,last_sequence,last_tick) {
+    when not dak_game_session_lease_valid(lease) or kind(batch) != "list" or size(batch) != 6 { yield false }
+    when lease[3] != "active" or not contains(lease[4],"input.read") { yield false }
+    when batch[0] != lease[0] or batch[1] != lease[1] or batch[2] != lease[2] or
+         not dak_game_session_integer(batch[3],1,9007199254740991) or
+         batch[3] <= last_sequence or batch[3] <= lease[20] or
+         not dak_game_session_integer(batch[4],lease[21],9007199254740991) or
+         batch[4] < last_tick or
+         not dak_game_session_integer(batch[5],1,lease[6]) { yield false }
+    yield true
+}
+export craft dak_game_session_present_valid(lease,request) {
+    when not dak_game_session_lease_valid(lease) or kind(request) != "list" or size(request) != 12 { yield false }
+    when lease[3] != "active" or not contains(lease[4],"surface.present") { yield false }
+    when request[0] != lease[0] or request[1] != lease[1] or request[2] != lease[2] or
+         request[3] != lease[13] or request[4] != lease[14] or
+         request[5] != lease[15] or request[6] != lease[16] or
+         request[7] < lease[17] or request[8] != lease[19] or
+         request[9] < lease[18] or request[9] > lease[11] or
+         request[10] > lease[7] or request[11] > lease[8] { yield false }
+    yield true
+}
+export craft dak_game_session_usage_valid(lease,sample) {
+    when not dak_game_session_lease_valid(lease) or kind(sample) != "list" or size(sample) != 8 { yield false }
+    when sample[0] != lease[0] or sample[1] != lease[1] or sample[2] != lease[2] or
+         sample[3] < lease[21] or sample[4] > lease[9] or sample[5] > lease[11] or
+         sample[6] > lease[10] or sample[7] > lease[12] { yield false }
+    yield true
+}
+export craft dak_game_session_execution_boundary() {
+    yield "Reaper validates session policy; trusted DAK host services authenticate callers, issue leases, enforce native quotas and revoke generations. Game code receives no network, kernel-driver, raw-device or audio-device authority."
+}
