@@ -8,6 +8,8 @@ on:
       - "docs/REAPER_WEB_SOURCE_MIGRATION_V2.md"
       - "applications/**"
       - "stdlib/ivhs_control_center.rpr"
+      - "stdlib/ivhs_product_site.rpr"
+      - "examples/web_migration_product_site_smoke.rpr"
       - "dom/web/frontend.rpr"
       - "runtime/web/**"
       - "include/reaper/web_frontend.h"
@@ -55,6 +57,8 @@ jobs:
         run: python -m reaper examples/web_migration_contract_smoke.rpr
       - name: Verify every repository product UI descriptor
         run: python -m reaper examples/web_migration_product_smoke.rpr
+      - name: Verify product-site HTML and semantic CSS conversions
+        run: python -m reaper examples/web_migration_product_site_smoke.rpr
       - name: Verify HopeYouRise frame inspector behavior
         run: python -m reaper examples/hyr_frame_inspector_smoke.rpr
       - name: Verify range controls and pointer-move frontend descriptors
