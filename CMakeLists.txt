@@ -57,331 +57,13 @@ else()
  target_compile_options(reaper_most_text PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
-# Portable, deterministic package-tree identity shared with the Python toolchain.
-add_library(reaper_package_tree STATIC src/package_tree.c src/sha256.c)
-target_include_directories(reaper_package_tree PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+# Portable checked Q16.16 arithmetic for RVoid's deterministic policy boundary.
+add_library(reaper_fixed_q16 STATIC src/rvoid_fixed.c)
+target_include_directories(reaper_fixed_q16 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 if(MSVC)
- target_compile_options(reaper_package_tree PRIVATE /W4)
+    target_compile_options(reaper_fixed_q16 PRIVATE /W4)
 else()
- target_compile_options(reaper_package_tree PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-# Shared C17 geometry and dimension primitives for Studio interface hosts.
-add_library(reaper_memory STATIC src/memory.c)
-target_include_directories(reaper_memory PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-if(MSVC)
-    target_compile_options(reaper_memory PRIVATE /W4)
-else()
-    target_compile_options(reaper_memory PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-add_library(reaper_ui_extent STATIC src/ui_extent.c)
-target_include_directories(reaper_ui_extent PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-if(UNIX)
-    target_link_libraries(reaper_ui_extent PUBLIC m)
-endif()
-if(MSVC)
-    target_compile_options(reaper_ui_extent PRIVATE /W4)
-else()
-    target_compile_options(reaper_ui_extent PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-# Retained-mode UI scene runtime and advanced vector compositor.
-add_library(reaper_ui_runtime STATIC
-    src/ui_runtime.c
-    src/ui_compositor_v2.c
-)
-target_include_directories(reaper_ui_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_ui_runtime PUBLIC reaper_ui_extent)
-if(MSVC)
-    target_compile_options(reaper_ui_runtime PRIVATE /W4)
-else()
-    target_compile_options(reaper_ui_runtime PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-# Bounded high-fidelity vector paint and deterministic SVG export.
-add_library(reaper_ui_paint STATIC src/ui_paint.c)
-target_include_directories(reaper_ui_paint PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-if(UNIX)
-    target_link_libraries(reaper_ui_paint PUBLIC m)
-endif()
-if(MSVC)
-    target_compile_options(reaper_ui_paint PRIVATE /W4)
-else()
-    target_compile_options(reaper_ui_paint PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-# Advanced bounded vector compositor: gradients, paths, clipping, transforms, shadows and blend modes.
-add_library(reaper_ui_compositor STATIC src/ui_compositor.c)
-target_include_directories(reaper_ui_compositor PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-if(UNIX)
-    target_link_libraries(reaper_ui_compositor PUBLIC m)
-endif()
-if(MSVC)
-    target_compile_options(reaper_ui_compositor PRIVATE /W4)
-else()
-    target_compile_options(reaper_ui_compositor PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-# Host-neutral retained UI scene, vector drawing and creative module bridge.
-add_library(reaper_ui_runtime STATIC src/ui_runtime.c)
-target_include_directories(reaper_ui_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_ui_runtime PUBLIC reaper_ui_extent)
-add_library(reaper_vector_canvas STATIC src/vector_canvas.c)
-target_include_directories(reaper_vector_canvas PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-add_library(reaper_creative_bridge STATIC src/creative_bridge.c)
-target_include_directories(reaper_creative_bridge PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-if(UNIX)
-    target_link_libraries(reaper_ui_runtime PUBLIC m)
-    target_link_libraries(reaper_vector_canvas PUBLIC m)
-endif()
-if(MSVC)
-    target_compile_options(reaper_ui_runtime PRIVATE /W4)
-    target_compile_options(reaper_vector_canvas PRIVATE /W4)
-    target_compile_options(reaper_creative_bridge PRIVATE /W4)
-else()
-    target_compile_options(reaper_ui_runtime PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-    target_compile_options(reaper_vector_canvas PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-    target_compile_options(reaper_creative_bridge PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-# Typed, bounded host-neutral web render plan and browser event mailbox.
-add_library(reaper_web_frontend STATIC
-    src/web_frontend.c
-    src/web_render_plan.c
-    src/web_actions.c
-)
-target_include_directories(reaper_web_frontend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-set_target_properties(reaper_web_frontend PROPERTIES
-    C_STANDARD 17
-    C_STANDARD_REQUIRED ON
-    C_EXTENSIONS OFF
-    POSITION_INDEPENDENT_CODE ON
-)
-if(UNIX)
-    target_link_libraries(reaper_web_frontend PUBLIC m)
-endif()
-if(MSVC)
-    target_compile_options(reaper_web_frontend PRIVATE /W4)
-else()
-    target_compile_options(reaper_web_frontend PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-option(REAPER_BUILD_WEB_PACKAGE "Generate the Reaper browser host package" OFF)
-option(REAPER_BUILD_WEB_WASM "Build the Reaper web render-plan WASM module (requires WASI SDK)" OFF)
-if(REAPER_BUILD_WEB_PACKAGE OR REAPER_BUILD_WEB_WASM)
-    find_package(Python3 COMPONENTS Interpreter REQUIRED)
-endif()
-if(REAPER_BUILD_WEB_PACKAGE)
-    add_custom_target(reaper-web-package
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_web_host.py
-                --output-dir ${CMAKE_BINARY_DIR}/web
-        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-        COMMENT "Generating the Reaper browser host package"
-        VERBATIM
-    )
-    add_custom_target(reaper-web-app
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/compile_web_app.py
-                ${CMAKE_CURRENT_SOURCE_DIR}/examples/web_browser_conformance.rpr
-                --output-dir ${CMAKE_BINARY_DIR}/web
-        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-        COMMENT "Compiling the Reaper browser conformance application"
-        VERBATIM
-    )
-    add_dependencies(reaper-web-app reaper-web-package)
-    add_custom_target(reaper-web-studio
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_web_host.py
-                --output-dir ${CMAKE_BINARY_DIR}/web-studio
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/compile_web_app.py
-                ${CMAKE_CURRENT_SOURCE_DIR}/studio/web/reaper_studio.rpr
-                --output-dir ${CMAKE_BINARY_DIR}/web-studio
-        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-        COMMENT "Generating the Reaper Studio workbench from canonical .rpr source"
-        VERBATIM
-    )
-endif()
-if(REAPER_BUILD_WEB_WASM)
-    add_custom_target(reaper-web-source-to-wasm
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/compile_web_wasm.py
-                ${CMAKE_CURRENT_SOURCE_DIR}/examples/web_browser_conformance.rpr
-                --output-dir ${CMAKE_BINARY_DIR}/web-source-to-wasm
-        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-        COMMENT "Compiling a Reaper .rpr application and its event handlers to WebAssembly"
-        VERBATIM
-    )
-    add_custom_target(reaper-web-wasm
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/build_web_wasm.py
-                --output-dir ${CMAKE_BINARY_DIR}/web
-        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-        COMMENT "Building the Reaper WebAssembly render-plan backend"
-        VERBATIM
-    )
-    if(REAPER_BUILD_WEB_PACKAGE)
-        add_dependencies(reaper-web-wasm reaper-web-app)
-    endif()
-    if(REAPER_BUILD_WEB_PACKAGE)
-        add_custom_target(reaper-web-studio-wasm
-            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/build_web_wasm.py
-                    --output-dir ${CMAKE_BINARY_DIR}/web-studio
-            WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-            COMMENT "Building the bounded C17 WebAssembly host for Reaper Studio"
-            VERBATIM
-        )
-        add_dependencies(reaper-web-studio-wasm reaper-web-studio)
-    endif()
-endif()
-
-# Bounded, allocation-free HTTP/1.1 request-line parsing for native adapters.
-add_library(reaper_http_request STATIC src/http_request.c)
-target_include_directories(reaper_http_request PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-set_target_properties(reaper_http_request PROPERTIES POSITION_INDEPENDENT_CODE ON)
-if(MSVC)
-    target_compile_options(reaper_http_request PRIVATE /W4)
-else()
-    target_compile_options(reaper_http_request PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-# Native Reaper Web Runtime. SQLite is an optional build dependency for the wider
-# repository; when present, this enables a Python-free C17 HTTP host and native app ABI.
-option(REAPER_ENABLE_SQLITE "Build the native SQLite database and Reaper Web Runtime" ON)
-if(REAPER_ENABLE_SQLITE)
-    find_package(SQLite3 QUIET)
-    if(SQLite3_FOUND)
-        find_package(Threads REQUIRED)
-
-        add_library(reaper_std_database STATIC src/database.c)
-        target_include_directories(reaper_std_database PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-        target_link_libraries(reaper_std_database PUBLIC SQLite::SQLite3)
-        set_target_properties(reaper_std_database PROPERTIES POSITION_INDEPENDENT_CODE ON)
-        if(MSVC)
-            target_compile_options(reaper_std_database PRIVATE /W4)
-        else()
-            target_compile_options(reaper_std_database PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-        endif()
-
-        add_library(reaper_web_native SHARED src/web_native.c)
-        target_include_directories(reaper_web_native PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-        target_link_libraries(reaper_web_native PUBLIC reaper_http_request reaper_std_database Threads::Threads)
-        set_target_properties(reaper_web_native PROPERTIES
-            POSITION_INDEPENDENT_CODE ON
-            VERSION 1.0.0
-            SOVERSION 1
-            WINDOWS_EXPORT_ALL_SYMBOLS ON
-        )
-        if(WIN32)
-            target_link_libraries(reaper_web_native PUBLIC ws2_32 bcrypt)
-        endif()
-        if(MSVC)
-            target_compile_options(reaper_web_native PRIVATE /W4)
-        else()
-            target_compile_options(reaper_web_native PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-        endif()
-
-        add_executable(reaper-web-native src/web_native_cli.c)
-        target_link_libraries(reaper-web-native PRIVATE reaper_web_native ${CMAKE_DL_LIBS})
-        if(MSVC)
-            target_compile_options(reaper-web-native PRIVATE /W4)
-        else()
-            target_compile_options(reaper-web-native PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-        endif()
-
-        add_library(reaper-web-native-example MODULE examples/native_web_app.c)
-        target_link_libraries(reaper-web-native-example PRIVATE reaper_web_native)
-        set_target_properties(reaper-web-native-example PROPERTIES
-            PREFIX ""
-            OUTPUT_NAME "reaper-web-example"
-        )
-
-        install(TARGETS reaper_std_database ARCHIVE DESTINATION lib COMPONENT reaper-web)
-        install(TARGETS reaper_web_native
-            LIBRARY DESTINATION lib
-            RUNTIME DESTINATION bin
-            ARCHIVE DESTINATION lib
-            COMPONENT reaper-web
-        )
-        install(TARGETS reaper-web-native RUNTIME DESTINATION bin COMPONENT reaper-web)
-        install(TARGETS reaper-web-native-example
-            LIBRARY DESTINATION lib/reaper/web
-            RUNTIME DESTINATION lib/reaper/web
-            COMPONENT reaper-web
-        )
-        install(FILES include/reaper/database.h include/reaper/web_native.h DESTINATION include/reaper COMPONENT reaper-web)
-
-        if(UNIX AND NOT APPLE)
-            set_target_properties(reaper-web-native PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")
-            set_target_properties(reaper_web_native PROPERTIES INSTALL_RPATH "$ORIGIN")
-            set_target_properties(reaper-web-native-example PROPERTIES INSTALL_RPATH "$ORIGIN/../..")
-        elseif(APPLE)
-            set_target_properties(reaper-web-native PROPERTIES INSTALL_RPATH "@loader_path/../lib")
-            set_target_properties(reaper_web_native PROPERTIES INSTALL_RPATH "@loader_path")
-            set_target_properties(reaper-web-native-example PROPERTIES INSTALL_RPATH "@loader_path/../..")
-        endif()
-    else()
-        message(WARNING "SQLite3 development files were not found; native database and web-runtime targets are disabled.")
-    endif()
-endif()
-target_include_directories(reaper_ui_extent PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-if(UNIX)
-    target_link_libraries(reaper_ui_extent PUBLIC m)
-endif()
-if(MSVC)
-    target_compile_options(reaper_ui_extent PRIVATE /W4)
-else()
-    target_compile_options(reaper_ui_extent PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-# Reaper GUI Builder: immutable component catalogue, typed design tree and native layouts.
-add_library(reaper_gui_builder STATIC src/gui_builder.c)
-target_include_directories(reaper_gui_builder PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-set_target_properties(reaper_gui_builder PROPERTIES POSITION_INDEPENDENT_CODE ON)
-if(UNIX)
-    target_link_libraries(reaper_gui_builder PUBLIC m)
-endif()
-if(MSVC)
-    target_compile_options(reaper_gui_builder PRIVATE /W4)
-else()
-    target_compile_options(reaper_gui_builder PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-# Platform-neutral native desktop-provider contract and event dispatcher.
-add_library(reaper_gui_builder_native STATIC src/gui_builder_native.c)
-target_include_directories(reaper_gui_builder_native PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_gui_builder_native PUBLIC reaper_gui_builder)
-if(MSVC)
-    target_compile_options(reaper_gui_builder_native PRIVATE /W4)
-else()
-    target_compile_options(reaper_gui_builder_native PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-# Host-neutral video decode/session core and bridge into the existing RGUI video-player node.
-add_library(reaper_video_engine STATIC src/video_engine.c)
-target_include_directories(reaper_video_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-set_target_properties(reaper_video_engine PROPERTIES POSITION_INDEPENDENT_CODE ON)
-if(MSVC)
-    target_compile_options(reaper_video_engine PRIVATE /W4)
-else()
-    target_compile_options(reaper_video_engine PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-add_library(reaper_gui_video_bridge STATIC src/gui_video_bridge.c)
-target_include_directories(reaper_gui_video_bridge PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_gui_video_bridge PUBLIC reaper_gui_builder reaper_video_engine)
-if(MSVC)
-    target_compile_options(reaper_gui_video_bridge PRIVATE /W4)
-else()
-    target_compile_options(reaper_gui_video_bridge PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-# Direct Win32/GDI renderer. The symbol exists only on Windows builds.
-if(WIN32)
-    add_library(reaper_gui_builder_win32 STATIC src/gui_builder_win32.c)
-    target_include_directories(reaper_gui_builder_win32 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-    target_link_libraries(reaper_gui_builder_win32 PUBLIC reaper_gui_builder user32 gdi32)
-    if(MSVC)
-        target_compile_options(reaper_gui_builder_win32 PRIVATE /W4)
-    else()
-        target_compile_options(reaper_gui_builder_win32 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-    endif()
+    target_compile_options(reaper_fixed_q16 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
 # Independent C17 leaf modules with explicit public ownership boundaries.
@@ -774,7 +456,7 @@ target_include_directories(reaper_semantic_gate PUBLIC ${CMAKE_CURRENT_SOURCE_DI
 set(_reaper_static_leaf_targets
     reaper_varint reaper_semantic_gate reaper_locale_tag reaper_capability_suite reaper_chatgpt_github_fabric reaper_hardware
     reaper_system_features reaper_evolution reaper_lineage
-    reaper_architecture reaper_snapshot_audit reaper_repo_rule_host_contract
+    reaper_architecture reaper_snapshot_audit reaper_fixed_q16
 )
 set_target_properties(${_reaper_static_leaf_targets} PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
@@ -1209,15 +891,18 @@ if(REAPER_BUILD_TESTS)
     "-DREAPER_VLA_POLICY_OBJECT=${CMAKE_CURRENT_BINARY_DIR}/c17-vla-policy-probe.o"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/check_c17_vla_policy.cmake")
  endif()
- add_executable(reaper-frontier-runtime-tests tests/test_frontier_runtime.c)
- target_link_libraries(reaper-frontier-runtime-tests PRIVATE reaper_frontier_runtime)
- reaper_enable_native_test_assertions(reaper-frontier-runtime-tests)
- add_test(NAME native-frontier-runtime-v1 COMMAND reaper-frontier-runtime-tests)
-
- add_executable(reaper-compiler-runtime-tests tests/test_compiler_runtime.c)
- target_link_libraries(reaper-compiler-runtime-tests PRIVATE reaper_compiler_runtime)
- reaper_enable_native_test_assertions(reaper-compiler-runtime-tests)
- add_test(NAME native-compiler-runtime-i64 COMMAND reaper-compiler-runtime-tests)
+ function(reaper_enable_native_test_assertions target)
+  # Keep assert-based checks active in Windows Release and all other configurations.
+  if(MSVC)
+   target_compile_options(${target} PRIVATE /UNDEBUG)
+  else()
+   target_compile_options(${target} PRIVATE -UNDEBUG)
+  endif()
+ endfunction()
+ add_executable(reaper-q16-fixed-tests tests/test_rvoid_fixed.c)
+ target_link_libraries(reaper-q16-fixed-tests PRIVATE reaper_fixed_q16)
+ reaper_enable_native_test_assertions(reaper-q16-fixed-tests)
+ add_test(NAME native-rvoid-q16-fixed-arithmetic COMMAND reaper-q16-fixed-tests)
 
  add_executable(reaper-resource-runtime-abi-tests tests/test_resource_runtime_abi.c)
  target_link_libraries(reaper-resource-runtime-abi-tests PRIVATE reaper_resource_runtime)
@@ -1987,11 +1672,7 @@ install(TARGETS reaper_fundamental_atoms ARCHIVE DESTINATION lib)
 install(FILES include/reaper/fundamental_atoms.h DESTINATION include/reaper)
 
 install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
-install(TARGETS reaper_hyter ARCHIVE DESTINATION lib)
-install(FILES include/reaper/hyter.h DESTINATION include/reaper)
-install(TARGETS reaper_most_text reaper_volt15 reaper_intrinsics hyr reaper_hope_you_rise_combat reaper_hope_you_rise_presentation ARCHIVE DESTINATION lib)
-install(TARGETS reaper_kaskad_cascade ARCHIVE DESTINATION lib)
-install(FILES include/reaper/kaskad_cascade.h DESTINATION include/reaper)
+install(TARGETS reaper_most_text reaper_volt15 reaper_intrinsics reaper_fixed_q16 ARCHIVE DESTINATION lib)
 install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
 install(TARGETS reaper_compiler_runtime ARCHIVE DESTINATION lib)
 install(FILES include/reaper/compiler_runtime.h DESTINATION include/reaper)
@@ -2011,9 +1692,4 @@ install(FILES include/reaper/hope_you_rise_architecture.h DESTINATION include/re
 install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_toolforge ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
-install(TARGETS reaper_ui_extent ARCHIVE DESTINATION lib)
-install(TARGETS reaper_ui_runtime reaper_vector_canvas reaper_creative_bridge ARCHIVE DESTINATION lib)
-install(FILES include/reaper/ui_runtime.h include/reaper/vector_canvas.h include/reaper/creative_bridge.h DESTINATION include/reaper)
-install(TARGETS reaper_web_frontend ARCHIVE DESTINATION lib)
-install(FILES include/reaper/web_frontend.h include/reaper/web_render_plan.h include/reaper/web_wasm.h include/reaper/web_actions.h DESTINATION include/reaper)
-install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/hope_you_rise_combat.h include/reaper/hope_you_rise_presentation.h DESTINATION include/reaper)
+install(FILES include/reaper/most_text.h include/reaper/rvoid_fixed.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h DESTINATION include/reaper)

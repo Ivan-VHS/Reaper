@@ -4,7 +4,7 @@
 **Project:** RVoid  
 **Language:** Reaper (.rpr)  
 **Initial milestone:** Control Plane + Transformer Contract + Learning Governance v1  
-**Status:** Reaper-native routing, contracts, local decoder-only Transformer inference and offline next-token pretraining are implemented. No pretrained general-purpose RVoid weights are shipped yet.
+**Status:** Reaper-native routing, architecture and learning-governance contracts; no generative model weights, tensor training runtime or inference adapter are shipped by these milestones.
 
 RVoid is planned as an original multilingual, multimodal assistant and model family. The target product experience combines conversational assistance, reasoning, coding, document work, image/audio/video understanding, retrieval, and explicitly granted tools. Its identity is its own model, contracts, memory policy, evaluation system and deployment lifecycle—not a renamed chat window.
 
@@ -60,6 +60,23 @@ Implementation and usage details are documented in [Local Code Transformer Runti
 - portable C17 signed Q16.16 add/subtract/multiply/divide/rational conversion/square root;
 - explicit overflow, divide-by-zero and domain errors; output is unchanged on failure;
 - no compiler-specific 128-bit integer extension.
+
+**Learning governance — `stdlib/rvoid_learning.rpr`**
+
+- versioned sample, dataset, policy and evaluation records;
+- mandatory redaction, explicit consent for user feedback and human review for verified synthetic samples;
+- unique input digests and non-empty, separate train/validation/test partitions;
+- bounded training configuration with synthetic data disabled by default;
+- candidate admission only after full validation-split coverage, loss improvement, non-regressing accuracy, zero recorded safety regressions and explicit human approval;
+- no active-weight mutation: the host must provide artifact verification, atomic backup, canary and rollback.
+
+**Checked numeric primitive — `include/reaper/rvoid_fixed.h` / `src/rvoid_fixed.c`**
+
+- portable C17 signed Q16.16 add/subtract/multiply/divide/rational conversion/square root;
+- explicit overflow, divide-by-zero and domain errors; output is unchanged on failure;
+- no compiler-specific 128-bit integer extension.
+
+The learning module is a governance contract, not a trainer. It does not allocate tensors, perform backpropagation, run Adam, load checkpoints, modify weights or execute inference. See [Learning Governance v1](docs/LEARNING_GOVERNANCE_V1.md) for the data, numerical and promotion boundaries.
 
 ## Architecture: the Hymn becomes a system
 
@@ -186,10 +203,10 @@ Feature parity is a product target, not a claim that RVoid already matches the q
 | 0.1 | Reaper request contracts and router | Routing fixture passes in reference runtime and VM |
 | 0.2 | Transformer architecture contract | Dimensions, parameter estimate, artifact binding and admission fixtures pass |
 | 0.25 | Learning governance and checked Q16.16 primitives | Dataset isolation, consent/review and candidate-gate fixtures pass; C17 arithmetic tests pass |
-| 0.3 | Host adapter ABI and local runtime boundary | Local model load, prompt/response, cancellation, limits and failure tests pass |
-| 0.4 | Tokenizer and checkpoint format | Golden byte round trips, artifact digests and tensor inventory checks pass |
-| 0.5 | RVoid Transformer inference | Forward pass, cached-vs-full differential test, generation smoke test and resource limits pass |
-| 0.6 | Offline training pipeline | Reproducible corpus splits, tokenizer training, checkpoint and held-out loss report |
+| 0.3 | Host adapter ABI and local inference adapter | Real model loaded; prompt/response, cancellation, limits and failure tests pass |
+| 0.4 | Tokenizer, embeddings and Hymnal retrieval | Golden tokenization, retrieval and citation precision/recall tests pass |
+| 0.5 | RVoid Transformer inference | Reference tensor tests, native differential tests and memory/performance benchmarks pass |
+| 0.6 | Training pipeline | Reproducible data manifests, tokenizer training, pretraining checkpoints and loss/eval reports |
 | 0.7 | SFT and preference alignment | Held-out task, safety, multilingual and code benchmarks improve without regression |
 | 0.8 | Multimodal and tool runtime | Independent modality suites, tool authorization and end-to-end safety tests pass |
 | 1.0 | Production RVoid release | Signed artifacts, published model card, license/data provenance, service SLOs and rollback drill |
@@ -210,9 +227,9 @@ python -m reaper --engine vm domains/rvoid/examples/rvoid_model.rpr
 python -m reaper --check domains/rvoid/examples/rvoid_learning.rpr
 python -m reaper domains/rvoid/examples/rvoid_learning.rpr
 python -m reaper --engine vm domains/rvoid/examples/rvoid_learning.rpr
+```
 
-python -m unittest tests.test_rvoid_runtime -v
-\`\`\`
+Expected markers: `REAPER_RVOID_CORE:PASS`, `REAPER_RVOID_TRANSFORMER:PASS` and `REAPER_RVOID_LEARNING:PASS`.
 
 Passing fixtures proves the Reaper contracts and deterministic policy calculations only. They do not prove a model can generate text or that a provider is running.
 
