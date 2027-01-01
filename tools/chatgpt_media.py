@@ -232,7 +232,11 @@ def validate_manifest(
             errors.append(f"{prefix}.loop must be true for a looping GIF")
         if check_files and _safe_relative_path(path_value):
             root = (base_dir or Path.cwd()).resolve()
-            candidate = (root / path_value).resolve()
+            candidate_raw = root / path_value
+            if candidate_raw.is_symlink():
+                errors.append(f"{prefix}.path must not be a symbolic link")
+                continue
+            candidate = candidate_raw.resolve()
             try:
                 candidate.relative_to(root)
             except ValueError:
@@ -277,8 +281,11 @@ def assemble_frames(
     if isinstance(fps, bool) or not isinstance(fps, int) or not 1 <= fps <= 60:
         raise ValueError("fps must be an integer from 1 to 60")
     width, height = _parse_size(size)
+    frames_dir = Path(frames_dir).absolute()
+    if frames_dir.is_symlink():
+        raise ValueError("frames-dir must not be a symbolic link")
     frames_dir = frames_dir.resolve()
-    if frames_dir.is_symlink() or not frames_dir.is_dir():
+    if not frames_dir.is_dir():
         raise ValueError("frames-dir must be a real local directory")
     indexed: list[tuple[int, Path]] = []
     for path in frames_dir.iterdir():
@@ -296,6 +303,9 @@ def assemble_frames(
     if numbers != list(range(1, len(numbers) + 1)):
         raise ValueError("frame numbers must be contiguous and start at 0001")
 
+    output = Path(output).absolute()
+    if output.is_symlink():
+        raise ValueError("refusing to write through a symbolic link")
     output = output.resolve()
     expected_suffix = ".gif" if kind == "gif" else ".mp4"
     if output.suffix.lower() != expected_suffix:
@@ -343,7 +353,7 @@ def run_self_tests(profile: dict[str, Any]) -> None:
     assert "continuity" in gif_prompt.lower()
     video_prompt = build_prompt(profile, "video", "Explain the project workflow.")
     assert "shot list" in video_prompt.lower()
-    assert "Do not claim" in video_prompt
+    assert "only when" in video_prompt.lower()
     valid = {
         "schema_version": 1,
         "project": profile["project"],
