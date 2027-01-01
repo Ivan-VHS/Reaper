@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EXPECTED = ["en", "uk", "ru", "zh-Hans", "es", "fr", "de", "pt-BR", "ja", "ko", "ar", "hi", "tr", "it", "pl"]
-PLACEHOLDER = re.compile(r"\\{([A-Za-z][A-Za-z0-9_]*)\\}")
+PLACEHOLDER = re.compile(r"\{([A-Za-z][A-Za-z0-9_]*)\}")
 RTL = {"ar"}
 
 def fail(message: str) -> None:
@@ -53,7 +53,7 @@ def main() -> None:
             extra = sorted(set(messages or {}) - source_keys)
             fail(f"{tag}: key mismatch; missing={missing}, extra={extra}")
         for key, text in messages.items():
-            if not isinstance(text, str) or not text.strip() or "\\ufffd" in text:
+            if not isinstance(text, str) or not text.strip() or "\ufffd" in text:
                 fail(f"{tag}:{key}: empty or malformed translation")
             if unicodedata.normalize("NFC", text) != text:
                 fail(f"{tag}:{key}: text must be NFC-normalized")
