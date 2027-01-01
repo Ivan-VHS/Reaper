@@ -154,10 +154,7 @@ HyrSceneStatus hyr_projection_perspective(
     int64_t depth = (int64_t)far_plane - near_plane;
     if (output == NULL || vertical_scale <= 0 || aspect <= 0 ||
         near_plane <= 0 || depth <= 0) return HYR_SCENE_INVALID;
-    if (!q16_multiply(vertical_scale, aspect, &horizontal_scale) ||
-        !q16_ratio(far_plane, depth, &staged.m[10]) ||
-        !q16_ratio(-((int64_t)near_plane * far_plane),
-                   depth * HYR_Q16_ONE, &staged.m[11])) {
+    if (!q16_multiply(vertical_scale, aspect, &horizontal_scale)) {
         return HYR_SCENE_OVERFLOW;
     }
     memset(&staged, 0, sizeof(staged));
