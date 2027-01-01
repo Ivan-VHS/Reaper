@@ -8,6 +8,10 @@
 
 ## 1. Purpose and implementation boundary
 
+This planning registry is intentionally scoped to Reaper's declarative stream/storage/I/O/self-host formats. It is not the registry for source-language routing. The five polyglot source families requested for mandatory Reaper admission (`.ptl`, `.opl`, `.ka`, `.gdr`, `.most`, with the paired `.most-uk` profile) are governed by **`language/source-admission.v1.json`** and `schemas/source-admission.v1.schema.json`. That contract is the authoritative routing table and records which repository owns each grammar and semantic validator. The source-admission gate is implemented independently from this planning registry and is required before a domain parser or adapter is selected.
+
+The broad path metadata registry (`src/file_format.c` / `reaper/file_formats.rpr`) also classifies these source suffixes, but classification is only a metadata hint. It must not be used instead of source admission and must never be interpreted as parser validation, proof, execution permission or a capability grant.
+
 This document consolidates the stream, memory, I/O, event, storage, routing and self-host file formats proposed in OS(2).txt. It turns their purpose and invariants into a versioned planning contract.
 
 The registry is an inventory for architecture and review. It is **not** consumed by the current Reaper compiler, interpreter, VM, Studio, LSP or DAP. No parser, formatter, syntax highlighter, module loader or runtime support is claimed for these new formats.
