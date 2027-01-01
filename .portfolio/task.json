@@ -2,11 +2,12 @@
   "schema_version": 1,
   "task_id": "2027-01-01-hyr-zig-native-profile",
   "repository": "Ivan-VHS/Reaper",
-  "contribution": "Coordinate the 13-repository HopeYouRise Zig-native conformance profile, preserve Reaper semantic/toolchain ownership, and maintain the canonical work order for the Python-free HopeYouRise bundle.",
+  "contribution": "Coordinate the 13-repository HopeYouRise C17+Zig native profile, maintain the Reaper toolchain bridge and canonical portfolio work order, and gate the Python-free archive on build/test and provenance evidence.",
   "deliverables": [
     "docs/HYR_ZIG_TOOLCHAIN_BRIDGE_V1.md",
-    "portfolio-work-order.json"
+    "portfolio-work-order.json",
+    ".portfolio/task.json"
   ],
-  "evidence": "Artifact commit 11faae758488075288e29d90ed43dd70fc0919ec adds the Reaper-to-Zig toolchain bridge; work-order commit 0a75f1773c6b8301545a9a6de34f6997d15aa8b7 updates all 13 repository contributions. The local task record is on main. Portfolio CI and Zig conformance remain pending.",
+  "evidence": "Toolchain bridge commit 11faae758488075288e29d90ed43dd70fc0919ec and current canonical work-order commit 14b0223482c74faa43eb837f998f45a7979d6f30 are on main. The complete portfolio matrix is recorded; archive publication, C17/Zig test conclusions and the final portfolio gate remain pending.",
   "status": "implemented"
 }
