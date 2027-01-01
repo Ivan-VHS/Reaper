@@ -1,0 +1,328 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Infernal OS Domain Architecture v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "project",
+    "target_os",
+    "status",
+    "scope",
+    "source_proposal",
+    "ownership",
+    "runtime_boundary",
+    "source_compatibility",
+    "module_layout",
+    "lifecycle",
+    "algorithm_contracts",
+    "capabilities",
+    "forbidden_authority_patterns",
+    "ports",
+    "runtime_constraints",
+    "verification_gates"
+  ],
+  "properties": {
+    "schema": {
+      "const": "ivan-vhs.infernal-os-domain.v1"
+    },
+    "version": {
+      "const": 1
+    },
+    "project": {
+      "const": "Reaper"
+    },
+    "target_os": {
+      "const": "DuckOS"
+    },
+    "status": {
+      "enum": [
+        "design_only",
+        "planned",
+        "partial",
+        "implemented"
+      ]
+    },
+    "scope": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_proposal": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ownership": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "language_and_domain_policy",
+        "application_orchestration",
+        "privileged_system_services",
+        "target_specific_native_mechanisms",
+        "presentation"
+      ],
+      "properties": {
+        "language_and_domain_policy": {
+          "const": "Reaper"
+        },
+        "application_orchestration": {
+          "const": "Reaper"
+        },
+        "privileged_system_services": {
+          "const": "DuckOS"
+        },
+        "target_specific_native_mechanisms": {
+          "type": "string",
+          "minLength": 1
+        },
+        "presentation": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "runtime_boundary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reference_runtime",
+        "native_aot",
+        "freestanding_duckos_kernel",
+        "dabi64_role",
+        "system_service_abi",
+        "dabi64_is_syscall_dispatcher",
+        "executable_system_service_handlers_registered"
+      ],
+      "properties": {
+        "reference_runtime": {
+          "type": "string",
+          "minLength": 1
+        },
+        "native_aot": {
+          "type": "string",
+          "minLength": 1
+        },
+        "freestanding_duckos_kernel": {
+          "const": "unsupported"
+        },
+        "dabi64_role": {
+          "type": "string",
+          "minLength": 1
+        },
+        "system_service_abi": {
+          "const": "ivan-vhs.duckos-system-services.v1"
+        },
+        "dabi64_is_syscall_dispatcher": {
+          "const": false
+        },
+        "executable_system_service_handlers_registered": {
+          "const": false
+        }
+      }
+    },
+    "source_compatibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_language",
+        "uploaded_sample_status",
+        "current_source_surface",
+        "unsupported_in_current_source_slice",
+        "checked_in_as_runnable_example",
+        "fail_closed_on_unsupported_features"
+      ],
+      "properties": {
+        "source_language": {
+          "const": "Reaper"
+        },
+        "uploaded_sample_status": {
+          "const": "non_conforming_proposal"
+        },
+        "current_source_surface": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "unsupported_in_current_source_slice": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "checked_in_as_runnable_example": {
+          "const": false
+        },
+        "fail_closed_on_unsupported_features": {
+          "const": true
+        }
+      }
+    },
+    "module_layout": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "path",
+          "status",
+          "depends_on",
+          "responsibility"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^(domains/infernal_os/|applications/infernal-console/)"
+          },
+          "status": {
+            "enum": [
+              "planned",
+              "partial",
+              "implemented"
+            ]
+          },
+          "depends_on": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            }
+          },
+          "responsibility": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "lifecycle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "initial_state",
+        "states",
+        "terminal_states",
+        "transitions"
+      ],
+      "properties": {
+        "initial_state": {
+          "type": "string",
+          "minLength": 1
+        },
+        "states": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "terminal_states": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "transitions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "from",
+              "event",
+              "to"
+            ],
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "event": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "algorithm_contracts": {
+      "type": "object",
+      "minProperties": 1
+    },
+    "capabilities": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "forbidden_authority_patterns": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    },
+    "ports": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "required_semantics"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "required_semantics": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "runtime_constraints": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    },
+    "verification_gates": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

@@ -1,0 +1,332 @@
+{
+  "schema": "ivan-vhs.infernal-os-domain.v1",
+  "version": 1,
+  "project": "Reaper",
+  "target_os": "DuckOS",
+  "status": "design_only",
+  "scope": "Reaper-owned domain rules and application orchestration for the Infernal OS reference workflow; privileged operating-system behavior remains owned by DuckOS providers.",
+  "source_proposal": "user-supplied Infernal OS / DuckOS Core vertical slice",
+  "ownership": {
+    "language_and_domain_policy": "Reaper",
+    "application_orchestration": "Reaper",
+    "privileged_system_services": "DuckOS",
+    "target_specific_native_mechanisms": "Pytyliki or explicitly trusted platform adapters",
+    "presentation": "DuckOS application client using MORA"
+  },
+  "runtime_boundary": {
+    "reference_runtime": "compatibility_baseline",
+    "native_aot": "experimental_hosted_c17_scalar_subset",
+    "freestanding_duckos_kernel": "unsupported",
+    "dabi64_role": "user_entry_call_frame_and_value_layout",
+    "system_service_abi": "ivan-vhs.duckos-system-services.v1",
+    "dabi64_is_syscall_dispatcher": false,
+    "executable_system_service_handlers_registered": false
+  },
+  "source_compatibility": {
+    "source_language": "Reaper",
+    "uploaded_sample_status": "non_conforming_proposal",
+    "current_source_surface": [
+      "craft",
+      "make",
+      "vary",
+      "change",
+      "yield",
+      "emit",
+      "when",
+      "otherwise",
+      "each",
+      "loop while",
+      "import",
+      "export",
+      "::"
+    ],
+    "unsupported_in_current_source_slice": [
+      "Rust-like struct/enum/impl declarations",
+      "Vec and generic collections",
+      "reference and borrow types",
+      "Result<T,E> typed source surface",
+      "macro-based println!/format!/panic! APIs",
+      "DuckOS privileged system calls"
+    ],
+    "checked_in_as_runnable_example": false,
+    "fail_closed_on_unsupported_features": true
+  },
+  "module_layout": [
+    {
+      "id": "infernal.model",
+      "path": "domains/infernal_os/model/",
+      "status": "planned",
+      "depends_on": [],
+      "responsibility": "Stable domain records and capsule aggregate identity; no host, UI or provider dependencies."
+    },
+    {
+      "id": "infernal.policy",
+      "path": "domains/infernal_os/policy/",
+      "status": "planned",
+      "depends_on": [
+        "infernal.model"
+      ],
+      "responsibility": "Versioned water, material, integrity, lifecycle and resource-limit rules."
+    },
+    {
+      "id": "infernal.ports",
+      "path": "domains/infernal_os/ports/",
+      "status": "planned",
+      "depends_on": [
+        "infernal.model"
+      ],
+      "responsibility": "Narrow repository, sample, infrastructure, capability, audit and clock contracts."
+    },
+    {
+      "id": "infernal.application",
+      "path": "domains/infernal_os/application/",
+      "status": "planned",
+      "depends_on": [
+        "infernal.model",
+        "infernal.policy",
+        "infernal.ports"
+      ],
+      "responsibility": "Use-case orchestration, idempotency, expected-generation checks and transaction boundaries."
+    },
+    {
+      "id": "infernal.provider.duckos",
+      "path": "domains/infernal_os/providers/duckos/",
+      "status": "planned",
+      "depends_on": [
+        "infernal.ports"
+      ],
+      "responsibility": "Versioned adapter to DuckOS system providers; no direct kernel implementation in Reaper."
+    },
+    {
+      "id": "infernal.provider.reference",
+      "path": "domains/infernal_os/providers/reference/",
+      "status": "planned",
+      "depends_on": [
+        "infernal.ports"
+      ],
+      "responsibility": "Deterministic simulation provider for tests; never evidence of hardware access."
+    },
+    {
+      "id": "infernal.read_models",
+      "path": "domains/infernal_os/read_models/",
+      "status": "planned",
+      "depends_on": [
+        "infernal.model"
+      ],
+      "responsibility": "Versioned read-only projections for dashboard and diagnostics."
+    },
+    {
+      "id": "infernal.console",
+      "path": "applications/infernal-console/",
+      "status": "planned",
+      "depends_on": [
+        "infernal.application",
+        "infernal.read_models"
+      ],
+      "responsibility": "Presentation client; commands route through application use cases and cannot grant capabilities."
+    }
+  ],
+  "lifecycle": {
+    "initial_state": "draft",
+    "states": [
+      "draft",
+      "materials_validated",
+      "sample_approved",
+      "ready_to_seal",
+      "sealing",
+      "sealed",
+      "rejected",
+      "failed",
+      "cancelled"
+    ],
+    "terminal_states": [
+      "sealed",
+      "rejected",
+      "failed",
+      "cancelled"
+    ],
+    "transitions": [
+      {
+        "from": "draft",
+        "event": "validate_materials",
+        "to": "materials_validated"
+      },
+      {
+        "from": "draft",
+        "event": "reject_materials",
+        "to": "rejected"
+      },
+      {
+        "from": "materials_validated",
+        "event": "approve_sample",
+        "to": "sample_approved"
+      },
+      {
+        "from": "materials_validated",
+        "event": "reject_sample",
+        "to": "rejected"
+      },
+      {
+        "from": "sample_approved",
+        "event": "prepare",
+        "to": "ready_to_seal"
+      },
+      {
+        "from": "ready_to_seal",
+        "event": "begin_seal",
+        "to": "sealing"
+      },
+      {
+        "from": "sealing",
+        "event": "commit",
+        "to": "sealed"
+      },
+      {
+        "from": "sealing",
+        "event": "provider_failure",
+        "to": "failed"
+      },
+      {
+        "from": "draft",
+        "event": "cancel",
+        "to": "cancelled"
+      },
+      {
+        "from": "materials_validated",
+        "event": "cancel",
+        "to": "cancelled"
+      },
+      {
+        "from": "sample_approved",
+        "event": "cancel",
+        "to": "cancelled"
+      },
+      {
+        "from": "ready_to_seal",
+        "event": "cancel",
+        "to": "cancelled"
+      }
+    ]
+  },
+  "algorithm_contracts": {
+    "water_analysis": {
+      "status": "requires_calibration",
+      "submitted_algorithm": "sum-v1",
+      "required_before_execution": [
+        "units",
+        "accepted_range",
+        "sample_cardinality",
+        "threshold_calibration_source",
+        "non_finite_input_policy",
+        "reason_codes"
+      ],
+      "note": "A normalized or mean-based algorithm must use a new version and independent conformance fixtures."
+    },
+    "material_integrity": {
+      "status": "requires_policy",
+      "invariants": [
+        "finite_measurements",
+        "positive_dimensions",
+        "configured_material_bounds",
+        "purity_range",
+        "independent_shield_state_check"
+      ],
+      "forbidden_bypass": "shield or corrosion metadata cannot waive purity or material validation"
+    }
+  },
+  "capabilities": [
+    "water.sample.read",
+    "capsule.prepare",
+    "capsule.seal",
+    "subject.snapshot.read",
+    "infrastructure.inventory.read",
+    "infrastructure.probe",
+    "derivative.schedule"
+  ],
+  "forbidden_authority_patterns": [
+    "caller_controlled_root_access",
+    "skip_verify",
+    "implicit_shell_fallback",
+    "provider_success_without_evidence"
+  ],
+  "ports": [
+    {
+      "id": "capsule_repository",
+      "required_semantics": [
+        "expected_generation",
+        "idempotency_key",
+        "typed_conflict",
+        "declared_commit_boundary"
+      ]
+    },
+    {
+      "id": "water_sample_source",
+      "required_semantics": [
+        "bounded_samples",
+        "units",
+        "sample_provenance",
+        "finite_measurements"
+      ]
+    },
+    {
+      "id": "infrastructure_provider",
+      "required_semantics": [
+        "stable_identity",
+        "observed_evidence",
+        "health",
+        "freshness",
+        "bounded_probe"
+      ]
+    },
+    {
+      "id": "capability_authority",
+      "required_semantics": [
+        "provider_issued_grants",
+        "least_privilege",
+        "revocation",
+        "audit_identity"
+      ]
+    },
+    {
+      "id": "audit_sink",
+      "required_semantics": [
+        "bounded_structured_records",
+        "correlation_id",
+        "append_result",
+        "no_secret_payloads"
+      ]
+    },
+    {
+      "id": "monotonic_clock",
+      "required_semantics": [
+        "deadline_accounting",
+        "cancellation",
+        "separate_wall_clock_timestamp"
+      ]
+    }
+  ],
+  "runtime_constraints": [
+    "bounded_input_size_and_sample_count",
+    "bounded_work_queues_and_worker_count",
+    "deadlines_and_cancellation",
+    "explicit_backpressure",
+    "deterministic_resource_release",
+    "idempotent_retries_only",
+    "safe_shutdown_and_provider_failure",
+    "simulation_provider_never_claims_hardware_access"
+  ],
+  "verification_gates": [
+    "domain_schema_and_contract_fixtures",
+    "lifecycle_positive_negative_and_boundary_tests",
+    "non_finite_and_numeric_boundary_tests",
+    "sample_cardinality_and_threshold_calibration_tests",
+    "integrity_policy_bypass_regression_tests",
+    "idempotency_and_generation_conflict_tests",
+    "capability_denial_no_side_effect_tests",
+    "provider_failure_timeout_cancellation_and_backpressure_tests",
+    "read_model_cannot_mint_authority_tests",
+    "typed_ir_effect_ownership_and_source_map_tests",
+    "separate_duckos_provider_abi_conformance",
+    "native_target_object_linker_and_boot_qualification"
+  ]
+}

@@ -2,7 +2,7 @@
 
 ## Native build decomposition
 
-The current CMake graph compiles five responsibility groups as OBJECT targets: frontend, IR, data/HARW, language services and architecture services. The `reaper_core` STATIC aggregate composes those groups and preserves the downstream link contract while native ownership is extracted incrementally.
+The C17 build now separates nine focused static libraries (division, locale tags, capability suite, hardware descriptors, system features, evolution, lineage, architecture registry and snapshot audit). The remaining compiler stages are built as four OBJECT groups: frontend, IR, language services and command-palette architecture services. Focused native tests link to the owning static target or object group; CLI and FFI consumers retain the `reaper_core` aggregate. See [Native source decomposition v2](SOURCE_DECOMPOSITION_V1.md) for the exact ownership map and migration gates.
 
 Eight extracted native leaf libraries are grouped in `_reaper_static_leaf_targets`: hardware descriptors, locale tags, capability suite, system features, evolution, lineage, architecture registry and snapshot audit. `reaper_division` is an additional independent leaf under `modules/division/`. Other independently owned targets cover token catalog, execution trace, VOLT//15, intrinsics, typed IR, strict types, system ABI and FFI. The optional `reaper_ffi_shared` target exposes the opt-in shared ABI bridge. These target families do not imply that every language feature has native parity.
 
@@ -72,7 +72,7 @@ The Reaper-native policy module `frameworks/studio_adaptive_experience.rpr` defi
 
 ## Backend foundations v1
 
-The executable Reaper module `backend/foundations.rpr` owns the canonical registry for twelve backend foundations: `memory.arena`, `memory.lifetime`, `target.simd`, `hardware.interrupt`, `hardware.dma`, `hardware.mmio`, `abi.dabi64`, `execution.replay`, `format.write_into`, `target.dispatch`, `runtime.panic` and `security.capability`. It validates stable IDs, contract/mechanism ownership, maturity states, effects, dependency references and deterministic dependency order.
+The executable Reaper module `backend/foundations.rpr` owns the canonical registry for thirteen backend foundations: `memory.arena`, `memory.lifetime`, `target.simd`, `hardware.interrupt`, `hardware.dma`, `hardware.mmio`, `abi.dabi64`, `execution.replay`, `format.write_into`, `target.dispatch`, `runtime.panic`, `security.capability` and `interop.toolchain_adapter`. It validates stable IDs, contract/mechanism ownership, maturity states, effects, dependency references and deterministic dependency order.
 
 Reaper owns the language-facing contracts and validation. Pytyliki owns target-specific native mechanisms for SIMD, interrupts and DMA; privileged device access and authority issuance remain with trusted platform adapters. Existing arena, MMIO, DABI64 and host-capability implementations are reused rather than duplicated. Registry entries do not imply completed compiler bindings, physical hardware access or backend parity. See [Backend Foundations v1](REAPER_BACKEND_FOUNDATIONS_V1.md).
 
@@ -92,3 +92,8 @@ feature parity for the canonical `.rpr` implementation.
 ## AXIOM computational reasoning v1
 
 The Reaper-native bounded record and decision functions live in `stdlib/axiom_reasoning.rpr`. They provide covariance-aware moment propagation, typed interval evidence, finite constraint evaluation, Pareto filtering, drift-candidate screening and precision-tier decisions. They do not claim Monte-Carlo, a general nonlinear solver, live telemetry or GUI parity; see [AXIOM Computational Runtime v1](AXIOM_COMPUTATIONAL_RUNTIME_V1.md).
+
+
+## Infernal OS domain architecture v1
+
+The Infernal OS proposal is recorded as a Reaper-owned domain architecture over the DuckOS provider boundary. Domain policy and application orchestration belong to Reaper; privileged system services remain owned by DuckOS; target-specific native mechanisms remain behind Pytyliki or explicitly trusted platform adapters. The current sample is a non-conforming source proposal, not an executable `.rpr` program or a freestanding kernel. The machine-readable boundary and lifecycle contract is `.architecture/infernal-os-domain.v1.json`; see [Infernal OS Domain Architecture v1](INFERNAL_OS_DOMAIN_ARCHITECTURE_V1.md).
