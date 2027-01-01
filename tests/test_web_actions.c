@@ -243,6 +243,34 @@ static void test_table_validation_and_failure_propagation(void) {
     assert(runtime.granted_capabilities == 0u);
 }
 
+static void test_pointer_move_dispatch(void) {
+    ActionState state = {0u, 0u, 0u, 1};
+    const ReaperWebActionEntry entries[] = {
+        {
+            .handler_id = 55u,
+            .event_mask = REAPER_WEB_ACTION_EVENT_BIT(REAPER_WEB_EVENT_POINTER_MOVE),
+            .payload_kind = REAPER_WEB_PAYLOAD_NONE,
+            .required_capabilities = 0u,
+            .invoke = record_action,
+            .context = &state
+        }
+    };
+    const ReaperWebActionTable table = {
+        REAPER_WEB_ACTION_ABI_VERSION, entries, 1u
+    };
+    ReaperWebActionRuntime runtime = {0};
+    ReaperWebActionError error;
+    ReaperWebEvent event = make_event(
+        55u, REAPER_WEB_EVENT_POINTER_MOVE, REAPER_WEB_PAYLOAD_NONE
+    );
+
+    assert(reaper_web_action_runtime_init(&runtime, &table, 0u, &error) ==
+           REAPER_WEB_ACTION_OK);
+    assert(reaper_web_action_dispatch(&runtime, &event, &error) ==
+           REAPER_WEB_ACTION_OK);
+    assert(state.calls == 1u && state.last_node_id == 7u);
+}
+
 int main(void) {
     test_dispatch_and_capability_admission();
     test_rejects_unknown_handlers_and_wrong_event_shapes();
