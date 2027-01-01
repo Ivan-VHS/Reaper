@@ -102,8 +102,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Validate merge evaluator syntax
-        run: bash -n .github/auto-merge-omega.sh
-      - name: Validate canonical orchestration contracts
-        run: python3 .github/scripts/validate_orchestration_contract.py
-
+      - name: Set up Node.js for PNO
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Require independent approval for the current head
+        working-directory: .pno-trusted
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER_FILTER: ${{ github.event.pull_request.number || '' }}
+        run: bash .github/auto-merge-omega.sh
