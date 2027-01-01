@@ -2,21 +2,7 @@
 
 ![Reaper — Ivan-VHS portfolio hero](docs/uiux/hero.svg)
 
-**IVAN-VHS / IMPERIAL NOIR & GLASS.** This repository is part of an evidence-led engineering portfolio. The shared parent layer unifies contrast, typography and a restrained gold signal; the product's own identity, technical scope and maturity remain authoritative. [Portfolio brand standard](docs/IVAN_VHS_PORTFOLIO_BRAND_STANDARD_V1.md).
-
-Reaper is a language and toolchain for expressing program intent in structured `.rpr` source. Its editor, frontend, runtime, command-line tools, and integrations are separate stages of one contract-driven system. The current project emphasizes readable workflows, explicit boundaries, and diagnostics that retain useful context.
-
-## Language and toolchain capabilities
-
-- **Language frontend:** parse and inspect Reaper source, with typed structures and stable `RPR-E####` diagnostics where defined.
-- **CLI and Studio:** run documented source checks and work with the language through the command-line interface and desktop environment.
-- **RPR File Editor:** edit multiple `.rpr` documents with syntax highlighting, canonical diagnostics, safe saves, and formatting. Opening or saving a file does not execute it.
-- **NEKO v2:** pack, verify, inspect, and unpack a lossless indexed container through Reaper APIs and the `reaper-neko` CLI.
-- **Hyter:** compile bounded framework descriptors into deterministic, digest-bound plans with explicit promotion and rollback snapshots. It does not perform universal cross-language source fusion.
-- **.SPIT:** inspect .NET workspaces, trace project dependencies, identify NuGet version drift, and produce deterministic evolution plans through the documented C# 14 / .NET 10 tool.
-- **ImageForge:** optional, separately installed local image-generation service. Model weights and compatible inference backends are not bundled.
-
-## Quick start
+**Нативные приложения:** [Reaper Studio](reaper_desktop.py) · [Kontexa Native Workbench](kontexa/README.md) · [System Control Center](CONTROL_CENTER.md).
 
 
 ![Reaper — Flow Foundry](docs/uiux/hero.svg)

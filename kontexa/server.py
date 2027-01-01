@@ -75,8 +75,9 @@ def save_config(config: dict) -> None:
 
 
 class JobManager:
-    def __init__(self, cache: TranslationCache):
+    def __init__(self, cache: TranslationCache, *, config_loader=None):
         self.cache = cache
+        self.config_loader = config_loader or load_config
         self.jobs: dict[str, dict] = {}
         self.workers: dict[str, threading.Thread] = {}
         self.lock = threading.RLock()
@@ -109,7 +110,7 @@ class JobManager:
         with self.lock:
             job = self.jobs[job_id]
             job["status"] = "running"
-        config = load_config()
+        config = self.config_loader()
         base_url = str(config.get("base_url", ""))
         model = str(config.get("model", ""))
         api_key = str(config.get("api_key", ""))
@@ -519,7 +520,7 @@ class Handler(BaseHTTPRequestHandler):
 def _main(port: int, *, open_browser: bool = True) -> None:
     cache_path = data_dir() / "translation-cache.sqlite3"
     cache = TranslationCache(cache_path)
-    jobs = JobManager(cache)
+    jobs = JobManager(cache, config_loader=lambda: load_config())
     class AppServer(KontexaServer):
         pass
     server = AppServer(("127.0.0.1", port), Handler)

@@ -17,9 +17,9 @@
       "title": "Системные приложения",
       "items": [
         {
-          "name": "Reaper Applet Deck",
-          "path": "mini-apps/index.html",
-          "detail": "Отдельная оболочка над 19 обработчиками Reaper Application Suite.",
+          "name": "Kontexa Native Workbench",
+          "path": "kontexa/desktop.py",
+          "detail": "Нативное Tk/ttk приложение-переводчик; напрямую использует локальный движок, глоссарий, SQLite-кеш и контроль качества. Web edition — отдельный optional режим.",
           "status": "host"
         },
         {
