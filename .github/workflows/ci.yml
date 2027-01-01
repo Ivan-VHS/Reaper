@@ -263,7 +263,15 @@ jobs:
           python -m reaper applications/omni/checks.rpr | tee omni-strict-gates.txt
           grep -q "PASS omni.high_risk_second_confirmation" omni-strict-gates.txt
 
-      - name: Validate SaaS Common v1 and all Reaper application integrations
+      - name: Validate ecosystem application suite consolidation
+  run: |
+    python -m reaper --check applications/suite_consolidation/domain.rpr
+    python -m reaper --check applications/suite_consolidation/main.rpr
+    python -m reaper --check applications/suite_consolidation/checks.rpr
+    python -m reaper applications/suite_consolidation/checks.rpr | tee suite-consolidation-checks.txt
+    grep -q "PASS suite.consolidation.contract" suite-consolidation-checks.txt
+
+- name: Validate SaaS Common v1 and all Reaper application integrations
         run: |
           python -m reaper --check tests/saas_common_v1.rpr
           python -m reaper tests/saas_common_v1.rpr | tee saas-common.txt
