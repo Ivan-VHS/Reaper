@@ -446,19 +446,19 @@
       ]
     },
     {
-      "id": "compiler.rupture-symbolic-backend.v1",
+      "id": "compiler.native-aot-x86-64.v1",
       "status": "partial",
-      "summary": "Rupture profile contract, lexical/AST/type/conformance descriptors and a Reaper-authored registry/record validator are added. The symbolic lexer, parser/CST producer, AST producer, executable mathematical/geometric/operation registries, action execution, manifest builder, source-to-canonical-IR lowering and automatic conformance generator remain specified; .rrpt is not registered for compilation.",
+      "summary": "Reaper-authored verified straight-line i64 LIR lowering, direct x86-64 instruction-byte encoding and a minimal static Linux ELF64 ET_EXEC image writer are implemented as a bounded vertical slice. General CFG/SSA and physical register allocation, calls/relocations, runtime and ownership lowering, filesystem output, whole-language parity, PE/COFF and other architecture backends remain incomplete.",
       "evidence": [
-        "docs/REAPER_RUPTURE_BACKEND_V1.md",
-        "docs/adr/0004-isolated-rupture-frontend.md",
-        "language/rupture_profile.v1.json",
-        "language/rupture_symbolic_ast.v1.schema.json",
-        "language/rupture_type_families.v1.json",
-        "conformance/rupture/manifest.v1.json",
-        "conformance/rupture/fixtures/symbolic-core.rrpt",
-        "selfhost/rupture_backend_contract.rpr",
-        "selfhost/rupture_backend_contract_tests.rpr"
+        "selfhost/native_aot_x86_64.rpr",
+        "selfhost/native_aot_x86_64_tests.rpr",
+        "selfhost/native_aot_x86_64_lir.rpr",
+        "selfhost/native_aot_x86_64_lir_tests.rpr",
+        "selfhost/native_aot_elf64.rpr",
+        "selfhost/native_aot_elf64_tests.rpr",
+        "docs/NATIVE_AOT_X86_64_ENCODER_V1.md",
+        "docs/NATIVE_AOT_X86_64_LIR_V1.md",
+        "docs/NATIVE_AOT_ELF64_V1.md"
       ]
     }
   ],
