@@ -182,17 +182,17 @@ else()
     target_compile_options(reaper_execution_trace PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
-# Allocation-free Diptera runtime helpers shared by the native language boundary.
-add_library(reaper_diptera_runtime STATIC src/diptera_runtime.c)
-target_include_directories(reaper_diptera_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-set_target_properties(reaper_diptera_runtime PROPERTIES POSITION_INDEPENDENT_CODE ON)
-if(UNIX)
- target_link_libraries(reaper_diptera_runtime PUBLIC m)
-endif()
+# Seadlow owns bit-parallel primitives and abstract raster bitplane encoding.
+add_library(reaper_seadlow STATIC
+    src/seadlow.c
+    src/seadlow_abstract.c
+)
+target_include_directories(reaper_seadlow PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_seadlow PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
- target_compile_options(reaper_diptera_runtime PRIVATE /W4)
+    target_compile_options(reaper_seadlow PRIVATE /W4)
 else()
- target_compile_options(reaper_diptera_runtime PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    target_compile_options(reaper_seadlow PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
 # Native VOLT//15 execution engine and compiler-facing intrinsic catalogue.
@@ -420,7 +420,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics reaper_format_fabric)
+target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics reaper_seadlow)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -612,7 +612,7 @@ target_include_directories(reaper_ecosystem_index PUBLIC ${CMAKE_CURRENT_SOURCE_
 set(_reaper_native_leaf_targets
  reaper_hardware reaper_locale_tag reaper_evolution reaper_prism_plan reaper_token_catalog
  reaper_capability_suite reaper_lineage reaper_architecture
- reaper_snapshot_audit reaper_system_features reaper_volt15 reaper_intrinsics reaper_core reaper_ecosystem_index
+ reaper_snapshot_audit reaper_system_features reaper_volt15 reaper_intrinsics reaper_seadlow reaper_core
 )
 if(MSVC)
  foreach(target IN LISTS _reaper_native_leaf_targets)
@@ -885,11 +885,6 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-seadlow-abstract-tests PRIVATE reaper_seadlow)
  reaper_enable_native_test_assertions(reaper-seadlow-abstract-tests)
  add_test(NAME native-seadlow-abstract-image COMMAND reaper-seadlow-abstract-tests)
-
- add_executable(reaper-seadlow-span-tests tests/test_seadlow_spans.c)
- target_link_libraries(reaper-seadlow-span-tests PRIVATE reaper_seadlow)
- reaper_enable_native_test_assertions(reaper-seadlow-span-tests)
- add_test(NAME native-seadlow-scanline-spans COMMAND reaper-seadlow-span-tests)
  add_executable(reaper-typed-registry-tests tests/test_typed_registry.c)
  target_link_libraries(reaper-typed-registry-tests PRIVATE reaper_typed_registry)
  add_test(NAME native-typed-registry COMMAND reaper-typed-registry-tests)

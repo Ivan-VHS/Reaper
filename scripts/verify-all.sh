@@ -129,7 +129,7 @@ verify_examples() {
   if [[ -d "$ROOT/selfhost" ]]; then cp -a "$ROOT/selfhost/." selfhost/; fi
 
   # Parse/check every maintained end-to-end example used by the current CI flow.
-  for example in flow device_audit typed_registry framework_registry neural_systems mora_archive_contracts early_math mathematical_research theory_claim_dag_v1 semantic_vocabulary quantum_semantic_runtime; do
+  for example in flow device_audit typed_registry framework_registry neural_systems mora_archive_contracts early_math mathematical_research theory_claim_dag_v1 semantic_vocabulary polyflow_abstract_study; do
     "$PYTHON" -m reaper --check "$ROOT/examples/$example.rpr"
   done
 
