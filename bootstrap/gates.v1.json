@@ -1,0 +1,72 @@
+{
+  "schema": "reaper.bootstrap.gates.v1",
+  "repository": "Ivan-VHS/Reaper",
+  "python_policy": "forbidden",
+  "gates": [
+    {
+      "id": 1,
+      "key": "seed-gate",
+      "name": "Seed Gate",
+      "description": "Create a reproducible, SHA-256 verified Reaper seed manifest covering selfhost sources and native C17 runtime inputs.",
+      "artifact": "build/gates/01-seed.sha256",
+      "status_in_repo": "implemented_pending_ci"
+    },
+    {
+      "id": 2,
+      "key": "compiler-gate",
+      "name": "Compiler Gate",
+      "description": "Build native frontend, semantic pipeline, C17 runtime (including reaper_stdlib_host), and native DABI64 backend without Python.",
+      "artifact": "build/gates/02-compiler.status",
+      "status_in_repo": "implemented_pending_ci"
+    },
+    {
+      "id": 3,
+      "key": "stage-chain-gate",
+      "name": "Stage Chain Gate",
+      "description": "Execute deterministic Stage0 -> Stage1 -> Stage2 -> Stage3 native build chain.",
+      "artifact": "build/gates/03-stage-chain.status",
+      "status_in_repo": "implemented_pending_ci"
+    },
+    {
+      "id": 4,
+      "key": "reproducibility-gate",
+      "name": "Reproducibility Gate",
+      "description": "Prove byte-for-byte identity between Stage2 and Stage3 generated DABI64 assembly and token outputs.",
+      "artifact": "build/gates/04-reproducibility.sha256",
+      "status_in_repo": "implemented_pending_ci"
+    },
+    {
+      "id": 5,
+      "key": "conformance-gate",
+      "name": "Conformance Gate",
+      "description": "Run CTest, reaper-stdlib-host-tests, check-program, and DABI64 LIR execution using the newly built Stage3 compiler.",
+      "artifact": "build/gates/05-conformance.status",
+      "status_in_repo": "implemented_pending_ci"
+    },
+    {
+      "id": 6,
+      "key": "clean-host-gate",
+      "name": "Clean Host Gate",
+      "description": "Verify the host container has no Python, Node, Go, Rust, Java, Ruby, or external language toolchains and repeats the build cleanly.",
+      "artifact": "build/gates/06-clean-host.status",
+      "status_in_repo": "implemented_pending_ci"
+    },
+    {
+      "id": 7,
+      "key": "release-gate",
+      "name": "Release Gate",
+      "description": "Fail-closed gate that blocks release packaging unless Gates 1-6 all report PASS with verifiable SHA-256 evidence.",
+      "artifact": "build/gates/07-release-manifest.sha256",
+      "status_in_repo": "implemented_pending_ci"
+    },
+    {
+      "id": 8,
+      "key": "merge-gate",
+      "name": "Merge Gate",
+      "description": "Active GitHub branch ruleset on main requiring PRs, linear history, no deletion/force-push, and required CI status check reaper-8-gates.",
+      "ruleset_id": 30706264,
+      "required_check": "reaper-8-gates",
+      "status_in_repo": "active"
+    }
+  ]
+}
