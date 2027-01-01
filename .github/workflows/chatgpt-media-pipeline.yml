@@ -1,0 +1,34 @@
+name: ChatGPT media pipeline
+
+on:
+  push:
+    paths:
+      - "tools/chatgpt_media.py"
+      - "config/chatgpt-media-pipeline.v1.json"
+      - "tests/test_chatgpt_media_pipeline.py"
+      - ".github/workflows/chatgpt-media-pipeline.yml"
+  pull_request:
+    paths:
+      - "tools/chatgpt_media.py"
+      - "config/chatgpt-media-pipeline.v1.json"
+      - "tests/test_chatgpt_media_pipeline.py"
+      - ".github/workflows/chatgpt-media-pipeline.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contract-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run media pipeline tests
+        run: python -m unittest discover -s tests -p "test_chatgpt_media_pipeline.py" -v
+      - name: Run built-in self-test
+        run: python tools/chatgpt_media.py self-test --profile config/chatgpt-media-pipeline.v1.json
