@@ -1,8 +1,6 @@
 """Accessible joystick and switch-driven source builder for Reaper Studio."""
 from __future__ import annotations
 
-from .ui_theme import apply_studio_surface, fit_studio_window, studio_font
-
 import tkinter as tk
 from tkinter import ttk
 from tkinter.scrolledtext import ScrolledText
@@ -19,7 +17,7 @@ from .accessible_input import (
 )
 
 
-class JoystickStudio(tk.Frame):
+class JoystickStudio(tk.Toplevel):
     """A large-control, block-oriented authoring mode sharing Reaper's real parser."""
 
     def __init__(
@@ -29,14 +27,13 @@ class JoystickStudio(tk.Frame):
         on_close: Callable[[], None] | None = None,
     ) -> None:
         super().__init__(master)
-        apply_studio_surface(self)
         self.master = master
         self.on_insert = on_insert
         self.on_close = on_close
         self._closed = False
         self.title("Reaper Studio · Джойстик")
-        fit_studio_window(self, preferred_width=1280, preferred_height=900,
-                          min_width=840, min_height=620, aspect_ratio=16 / 9)
+        self.geometry("1040x760")
+        self.minsize(900, 680)
         self.transient(master)
 
         self._blocks: list[ProgramBlock] = []
@@ -56,6 +53,7 @@ class JoystickStudio(tk.Frame):
 
         self._configure_style()
         self._build()
+        self.protocol("WM_DELETE_WINDOW", self.close)
         self.bind("<Up>", lambda _event: self._focus_step(-1), add="+")
         self.bind("<Left>", lambda _event: self._focus_step(-1), add="+")
         self.bind("<Down>", lambda _event: self._focus_step(1), add="+")
@@ -66,10 +64,10 @@ class JoystickStudio(tk.Frame):
 
     def _configure_style(self) -> None:
         style = ttk.Style(self)
-        style.configure("Joystick.TButton", font=studio_font(self, "ui", 13, "bold"), padding=(14, 12))
-        style.configure("JoystickAction.TButton", font=studio_font(self, "ui", 12, "bold"), padding=(12, 10))
-        style.configure("JoystickTitle.TLabel", font=studio_font(self, "ui", 18, "bold"))
-        style.configure("JoystickHelp.TLabel", font=studio_font(self, "ui", 11))
+        style.configure("Joystick.TButton", font=("Segoe UI", 13, "bold"), padding=(14, 12))
+        style.configure("JoystickAction.TButton", font=("Segoe UI", 12, "bold"), padding=(12, 10))
+        style.configure("JoystickTitle.TLabel", font=("Segoe UI", 18, "bold"))
+        style.configure("JoystickHelp.TLabel", font=("Segoe UI", 11))
 
     def _bind_action_button(self, button: ttk.Button) -> None:
         """Let switch users activate a focused control with one deliberate press."""
@@ -102,7 +100,7 @@ class JoystickStudio(tk.Frame):
         body.add(palette, weight=2)
         body.add(inspector, weight=3)
 
-        ttk.Label(palette, text="1. ДОБАВЬТЕ БЛОК", font=studio_font(self, "ui", 12, "bold")).pack(anchor="w", pady=(0, 8))
+        ttk.Label(palette, text="1. ДОБАВЬТЕ БЛОК", font=("Segoe UI", 12, "bold")).pack(anchor="w", pady=(0, 8))
         add_grid = ttk.Frame(palette)
         add_grid.pack(fill="x")
         self._add_buttons: list[ttk.Button] = []
@@ -119,7 +117,7 @@ class JoystickStudio(tk.Frame):
         add_grid.columnconfigure(0, weight=1)
         add_grid.columnconfigure(1, weight=1)
 
-        ttk.Label(palette, text="2. ВЫБЕРИТЕ БЛОК", font=studio_font(self, "ui", 12, "bold")).pack(anchor="w", pady=(18, 8))
+        ttk.Label(palette, text="2. ВЫБЕРИТЕ БЛОК", font=("Segoe UI", 12, "bold")).pack(anchor="w", pady=(18, 8))
         navigation = ttk.Frame(palette)
         navigation.pack(fill="x")
         self._previous_button = ttk.Button(
@@ -152,8 +150,8 @@ class JoystickStudio(tk.Frame):
         self._bind_action_button(self._remove_button)
         self._remove_button.pack(fill="x", pady=(6, 0))
 
-        ttk.Label(inspector, text="3. НАСТРОЙТЕ ВЫБРАННЫЙ БЛОК", font=studio_font(self, "ui", 12, "bold")).pack(anchor="w", pady=(0, 8))
-        self._block_title = ttk.Label(inspector, text="Пока ничего не выбрано", font=studio_font(self, "ui", 14, "bold"))
+        ttk.Label(inspector, text="3. НАСТРОЙТЕ ВЫБРАННЫЙ БЛОК", font=("Segoe UI", 12, "bold")).pack(anchor="w", pady=(0, 8))
+        self._block_title = ttk.Label(inspector, text="Пока ничего не выбрано", font=("Segoe UI", 14, "bold"))
         self._block_title.pack(anchor="w")
         self._block_description = ttk.Label(
             inspector, text="Добавьте блок слева. Здесь появятся крупные кнопки для выбора его параметров.",
@@ -169,8 +167,8 @@ class JoystickStudio(tk.Frame):
             wraplength=510,
         ).pack(anchor="w", pady=(12, 0))
 
-        ttk.Label(root, text="ПРОГРАММА REAPER · ПРЕДПРОСМОТР", font=studio_font(self, "ui", 12, "bold")).pack(anchor="w", pady=(14, 5))
-        self._preview = ScrolledText(root, height=8, wrap="none", font=studio_font(self, "mono", 11), state="disabled")
+        ttk.Label(root, text="ПРОГРАММА REAPER · ПРЕДПРОСМОТР", font=("Segoe UI", 12, "bold")).pack(anchor="w", pady=(14, 5))
+        self._preview = ScrolledText(root, height=8, wrap="none", font=("Cascadia Code", 11), state="disabled")
         self._preview.pack(fill="both", expand=False)
 
         footer = ttk.Frame(root)
