@@ -18,13 +18,27 @@ class SourceBufferTests(unittest.TestCase):
         self.assertEqual(span.start_offset, 0)
         self.assertEqual(span.end_offset, 4)
 
-    def test_source_map_replaces_snapshot_by_source_identity(self) -> None:
+    def test_source_map_snapshot_replacement_is_explicit(self) -> None:
         first = SourceBuffer.from_text("emit 1", "memory:main.rpr")
         second = SourceBuffer.from_text("emit 2", "memory:main.rpr")
         source_map = SourceMap.from_buffers([first])
-        source_map.add(second)
+        with self.assertRaisesRegex(ValueError, "different text"):
+            source_map.add(second)
+        source_map.replace(second)
         self.assertEqual(len(source_map), 1)
         self.assertEqual(source_map.get("memory:main.rpr").text, "emit 2")
+
+    def test_source_mode_is_preserved_in_new_spans(self) -> None:
+        buffer = SourceBuffer.from_text("emit 1", "memory:flow.rpr", syntax_mode="flow")
+        span = buffer.span(0, 4)
+        self.assertEqual(span.syntax_mode, "flow")
+        self.assertEqual(buffer.filename, "memory:flow.rpr")
+
+    def test_unpaired_surrogates_do_not_break_byte_or_lsp_mapping(self) -> None:
+        index = LineIndex(chr(0xD800) + "x")
+        self.assertEqual(index.byte_length, 4)
+        self.assertEqual(index.byte_position(3), (1, 2))
+        self.assertEqual(index.lsp_position(3), (0, 1))
 
     def test_line_index_rejects_offsets_outside_utf8_buffer(self) -> None:
         index = LineIndex("😀")
