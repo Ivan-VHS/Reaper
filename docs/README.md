@@ -14,7 +14,8 @@
 
 ## Executable implementation
 
-- [Reaper Repository Rule Engine v1](REAPER_REPO_RULE_ENGINE_V1.md) — deterministic Reaper-native repository rules/planning plus a bounded C17 GitHub host-request preflight.
+- [Polyglot Runtime Bridge v1](POLYGLOT_RUNTIME_BRIDGE_V1.md) — bounded C17 adapter registry, versioned cross-language dispatch, explicit capabilities and host authorization.
+
 - [Executable LCO and Digital Estate policy v1](EXECUTABLE_LCO_DN_POLICY_V1.md) — native Reaper workflow contracts plus fail-closed Python policy evaluation.
 
 The root [README](../README.md) describes the language, current implementation maturity, build entry point and engineering boundaries. The [Reaper Studio screenshot](../assets/screenshots/reaper-studio.png) shows the editor/workbench UI; terminal and toolchain illustrations remain supplementary previews, not proof of backend completeness.

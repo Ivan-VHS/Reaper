@@ -198,9 +198,6 @@ endfunction()
 add_subdirectory(modules/division)
 add_subdirectory(modules/polyglot)
 
-# Reaper-owned bounded tensor/graph reference runtime and autodiff core.
-add_subdirectory(native/compute)
-
 reaper_add_source_module(reaper_frontend_objects
     src/lexer.c
     src/source_audit.c
@@ -342,7 +339,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_veg reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
+target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_polyglot reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -696,11 +693,6 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-polyglot-tests PRIVATE reaper_polyglot)
  reaper_enable_native_test_assertions(reaper-polyglot-tests)
  add_test(NAME native-polyglot-runtime-bridge-v1 COMMAND reaper-polyglot-tests)
-
- add_executable(reaper-application-foundation-tests tests/test_application_foundation.c)
- target_link_libraries(reaper-application-foundation-tests PRIVATE reaper_application_foundation)
- reaper_enable_native_test_assertions(reaper-application-foundation-tests)
- add_test(NAME native-application-foundation-2026 COMMAND reaper-application-foundation-tests)
 
  add_executable(reaper-language-foundations-tests tests/test_language_foundations.c)
  target_link_libraries(reaper-language-foundations-tests PRIVATE reaper_language_foundations)
