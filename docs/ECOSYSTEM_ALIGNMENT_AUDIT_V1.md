@@ -65,3 +65,10 @@ Each pass must capture a baseline, change a narrow module, run the same native t
 ## Pull-request status
 
 The alignment changes are open as draft pull requests. The current source branch is ahead of `main` in all ten repositories and no branch is behind at the time of this snapshot. GitHub Actions checks were observed as queued or pending during this pass; no build/test pass is claimed until the checks complete.
+
+
+## Current repository access reconciliation — 2026-12-25
+
+The 2026-12-18 inventory above is retained as a historical snapshot. A subsequent GitHub API observation on 2026-12-25 resolved eight of the ten registered repositories: Reaper, Pytyliki, DAK, OPlague, VentuSample, Kaskad, SAM and Kungen. Requests for Ynifed and MEMENTO returned HTTP 404. This does not establish deletion; privacy, rename, access permissions or unresolved repository visibility remain possible explanations.
+
+The portfolio registry and Reaper-native catalogue retain both references with access state `unavailable`. SAM's fleet automation allow-list disables those two entries pending a successful access recheck. Their source-contract relationship labels are not upgraded or downgraded solely because the API lookup was unavailable.

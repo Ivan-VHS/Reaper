@@ -23,7 +23,9 @@
     "Do not add a new language or runtime dependency solely to make repositories look uniform.",
     "Do not run repository-wide formatting or mass-renaming as a side effect of a focused integration change.",
     "Kaskad remains mathematics-first and Kungen remains a handbook; neither acquires an artificial runtime dependency on Reaper.",
-    "VentuSample remains the owner of audio/DSP behavior; new feature implementation must not introduce Python as a product implementation language."
+    "VentuSample remains the owner of audio/DSP behavior; new feature implementation must not introduce Python as a product implementation language.",
+    "Repository access is an observed fact, not an assumed property: unavailable references remain registered but must not be automated until access is re-established.",
+    "An HTTP 404 does not prove deletion; it may reflect privacy, rename, permission or unresolved access."
   ],
   "repositories": [
     {
@@ -39,7 +41,9 @@
         "docs/IVAN_VHS_CODE_STYLE.md"
       ],
       "primary_stack": "Reaper .rpr; reference runtime and native C17 track",
-      "runtime_boundary": "Reaper is the canonical source-language and policy owner; language and backend maturity remain feature-evidence-gated."
+      "runtime_boundary": "Reaper is the canonical source-language and policy owner; language and backend maturity remain feature-evidence-gated.",
+      "access_state": "available",
+      "access_observed_at": "2026-12-25"
     },
     {
       "id": "pytyliki",
@@ -53,7 +57,9 @@
         "docs/REAPER_BACKEND_BINDING_V1.md"
       ],
       "primary_stack": "Pytyliki language direction with the existing C11 native core",
-      "runtime_boundary": "Only capabilities backed by the specific adapter and tests are available; no implicit host or device authority."
+      "runtime_boundary": "Only capabilities backed by the specific adapter and tests are available; no implicit host or device authority.",
+      "access_state": "available",
+      "access_observed_at": "2026-12-25"
     },
     {
       "id": "dak",
@@ -67,7 +73,9 @@
         "docs/REAPER_BACKEND_BINDING_V1.md"
       ],
       "primary_stack": "Reaper system contracts with existing C, C++ and assembly bootstrap layers",
-      "runtime_boundary": "A contract or supervisor policy is not proof of a running scheduler, durable storage or privileged device operation."
+      "runtime_boundary": "A contract or supervisor policy is not proof of a running scheduler, durable storage or privileged device operation.",
+      "access_state": "available",
+      "access_observed_at": "2026-12-25"
     },
     {
       "id": "oplague",
@@ -81,7 +89,9 @@
         "docs/REAPER_BACKEND_BINDING_V1.md"
       ],
       "primary_stack": "OPL and OPLAG domain surfaces with existing host adapters",
-      "runtime_boundary": "Inspection is read-only by default; metadata does not authorize driver, firmware, device or package mutation."
+      "runtime_boundary": "Inspection is read-only by default; metadata does not authorize driver, firmware, device or package mutation.",
+      "access_state": "available",
+      "access_observed_at": "2026-12-25"
     },
     {
       "id": "ventusample",
@@ -96,7 +106,9 @@
         "integrations/reaper/audio_contract.rpr"
       ],
       "primary_stack": "VENTU domain with the existing C++20 DSP implementation",
-      "runtime_boundary": "The current boundary is offline audio processing; real-time callbacks must remain isolated from storage, UI, blocking locks and unbounded work."
+      "runtime_boundary": "The current boundary is offline audio processing; real-time callbacks must remain isolated from storage, UI, blocking locks and unbounded work.",
+      "access_state": "available",
+      "access_observed_at": "2026-12-25"
     },
     {
       "id": "kaskad",
@@ -111,7 +123,9 @@
         "docs/STRUCTURAL_AND_FACTUAL_ENGINEERING_STANDARD.md"
       ],
       "primary_stack": "Mathematical source corpus and structured research records",
-      "runtime_boundary": "No mandatory Reaper, native ABI, build, network or third-language runtime dependency; computation never upgrades a conjecture to a theorem."
+      "runtime_boundary": "No mandatory Reaper, native ABI, build, network or third-language runtime dependency; computation never upgrades a conjecture to a theorem.",
+      "access_state": "available",
+      "access_observed_at": "2026-12-25"
     },
     {
       "id": "ynifed",
@@ -129,7 +143,9 @@
         "tests/reaper_contracts.rpr"
       ],
       "primary_stack": "Reaper source-level contracts, bounded YNI C11 front end and documented host-I/O compatibility adapter",
-      "runtime_boundary": "Reaper source artifacts are not treated as executable unless the pinned Reaper parser/runtime check actually runs; Ynifed is not a fifth general-purpose language."
+      "runtime_boundary": "Reaper source artifacts are not treated as executable unless the pinned Reaper parser/runtime check actually runs; Ynifed is not a fifth general-purpose language.",
+      "access_state": "unavailable",
+      "access_observed_at": "2026-12-25"
     },
     {
       "id": "memento",
@@ -146,7 +162,9 @@
         "tests/rift_contract_checks.rpr"
       ],
       "primary_stack": "C++/Qt desktop application, native RIFT core and Reaper .rpr contract sources",
-      "runtime_boundary": "A source-level .rpr contract or repository-layout gate does not establish a production Reaper runtime dependency."
+      "runtime_boundary": "A source-level .rpr contract or repository-layout gate does not establish a production Reaper runtime dependency.",
+      "access_state": "unavailable",
+      "access_observed_at": "2026-12-25"
     },
     {
       "id": "sam",
@@ -163,7 +181,9 @@
         ".github/workflows/polyglot-contracts.yml"
       ],
       "primary_stack": "Polyglot policy adapters with one versioned merge-gate contract and Reaper-authored policy",
-      "runtime_boundary": "Reaper is a CI/reference-runtime dependency, not a required production merge-worker runtime; only the GitHub actuator requests auto-merge."
+      "runtime_boundary": "Reaper is a CI/reference-runtime dependency, not a required production merge-worker runtime; only the GitHub actuator requests auto-merge.",
+      "access_state": "available",
+      "access_observed_at": "2026-12-25"
     },
     {
       "id": "kungen",
@@ -180,7 +200,9 @@
         ".github/workflows/validate-docs.yml"
       ],
       "primary_stack": "Markdown/MkDocs content with limited website and validation tooling",
-      "runtime_boundary": "No Reaper runtime, language or backend dependency is appropriate for the handbook; do not invent one for portfolio uniformity."
+      "runtime_boundary": "No Reaper runtime, language or backend dependency is appropriate for the handbook; do not invent one for portfolio uniformity.",
+      "access_state": "available",
+      "access_observed_at": "2026-12-25"
     }
   ]
 }

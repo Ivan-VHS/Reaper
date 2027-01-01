@@ -15,6 +15,8 @@ export make ECOSYSTEM_INTEGRATION_MODES := [
     "documentation_governance"
 ]
 
+export make ECOSYSTEM_ACCESS_STATES := ["available", "unavailable"]
+
 export make ECOSYSTEM_MATURITY_STATES := [
     "canonical",
     "tested_path",
@@ -24,19 +26,19 @@ export make ECOSYSTEM_MATURITY_STATES := [
     "documentation_only"
 ]
 
-# [repository_id, repository, integration_mode, maturity]
+# [repository_id, repository, integration_mode, maturity, access_state]
 export craft ecosystem_repository_catalog() {
     yield [
-        ["reaper", "Ivan-VHS/Reaper", "canonical_owner", "canonical"],
-        ["pytyliki", "Ivan-VHS/Pytyliki", "backend_federation", "tested_path"],
-        ["dak", "Ivan-VHS/DAK", "backend_federation", "tested_path"],
-        ["oplague", "Ivan-VHS/OPlague", "backend_federation", "tested_path"],
-        ["ventusample", "Ivan-VHS/VentuSample", "backend_federation", "tested_path"],
-        ["kaskad", "Ivan-VHS/Kaskad", "optional_research_support", "optional_not_enabled"],
-        ["ynifed", "Ivan-VHS/Ynifed", "source_contracts", "source_only"],
-        ["memento", "Ivan-VHS/MEMENTO", "source_contracts", "source_only"],
-        ["sam", "Ivan-VHS/SAM", "policy_conformance", "ci_conformance"],
-        ["kungen", "Ivan-VHS/Kungen", "documentation_governance", "documentation_only"]
+        ["reaper", "Ivan-VHS/Reaper", "canonical_owner", "canonical", "available"],
+        ["pytyliki", "Ivan-VHS/Pytyliki", "backend_federation", "tested_path", "available"],
+        ["dak", "Ivan-VHS/DAK", "backend_federation", "tested_path", "available"],
+        ["oplague", "Ivan-VHS/OPlague", "backend_federation", "tested_path", "available"],
+        ["ventusample", "Ivan-VHS/VentuSample", "backend_federation", "tested_path", "available"],
+        ["kaskad", "Ivan-VHS/Kaskad", "optional_research_support", "optional_not_enabled", "available"],
+        ["ynifed", "Ivan-VHS/Ynifed", "source_contracts", "source_only", "unavailable"],
+        ["memento", "Ivan-VHS/MEMENTO", "source_contracts", "source_only", "unavailable"],
+        ["sam", "Ivan-VHS/SAM", "policy_conformance", "ci_conformance", "available"],
+        ["kungen", "Ivan-VHS/Kungen", "documentation_governance", "documentation_only", "available"]
     ]
 }
 
@@ -60,11 +62,11 @@ export craft ecosystem_repository_validate() {
             change valid := false
         }
         when kind(row) == "list" {
-            when size(row) != 4 {
+            when size(row) != 5 {
                 change valid := false
             }
-            when size(row) == 4 {
-                each index in range(0, 4) {
+            when size(row) == 5 {
+                each index in range(0, 5) {
                     when kind(row[index]) != "text" or size(row[index]) == 0 {
                         change valid := false
                     }
@@ -73,6 +75,9 @@ export craft ecosystem_repository_validate() {
                     change valid := false
                 }
                 when not contains(ECOSYSTEM_MATURITY_STATES, row[3]) {
+                    change valid := false
+                }
+                when not contains(ECOSYSTEM_ACCESS_STATES, row[4]) {
                     change valid := false
                 }
                 change ids := push(ids, row[0])
@@ -104,5 +109,8 @@ export craft ecosystem_repository_validate() {
 
 assert(ecosystem_repository_validate(), "ecosystem registry must contain ten unique, valid repository relationships")
 assert(ecosystem_repository_find("sam")[2] == "policy_conformance", "SAM must remain a policy-conformance consumer")
+assert(ecosystem_repository_find("ynifed")[4] == "unavailable", "Ynifed access must remain explicitly unavailable")
+assert(ecosystem_repository_find("memento")[4] == "unavailable", "MEMENTO access must remain explicitly unavailable")
+assert(ecosystem_repository_find("kungen")[4] == "available", "Kungen access must be observed independently from its runtime maturity")
 assert(ecosystem_repository_find("memento")[3] == "source_only", "MEMENTO must not claim an executable Reaper runtime")
 emit "ECOSYSTEM_REPOSITORY_REGISTRY_V1:PASS"
