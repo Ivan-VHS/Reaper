@@ -102,5 +102,38 @@ class WebPackageTests(unittest.TestCase):
                 self.assertIn('integrity="' + sri + '"', index)
 
 
+    def test_native_ui_scene_registry_compiles_through_reaper_web_frontend(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="reaper-native-scene-web-") as temporary:
+            output_dir = Path(temporary)
+            generate(output_dir)
+            plan_path = compile_plan(
+                ROOT / "examples" / "native_ui_scene_web_adapter.rpr",
+                "compiled_plan",
+                output_dir,
+            )
+
+            plan = json.loads(plan_path.read_text(encoding="utf-8"))
+            self.assertEqual(plan[0], "reaper.web.render-plan.v1")
+            self.assertEqual(plan[1], "dak.desktop.home")
+
+            instructions = plan[2]
+            opcodes = [instruction[0] for instruction in instructions]
+            self.assertIn("create_node", opcodes)
+            self.assertIn("set_property", opcodes)
+            self.assertIn("set_style", opcodes)
+            self.assertIn("bind_event", opcodes)
+            self.assertIn("register_route", opcodes)
+
+            properties = {
+                instruction[2]
+                for instruction in instructions
+                if instruction[0] == "set_property"
+            }
+            self.assertTrue({"component", "region", "data_binding", "theme", "action_id", "action_kind", "capability", "confirmation_required", "shortcut", "action_target"} <= properties)
+            self.assertGreater(opcodes.count("create_node"), 1)
+            self.assertGreater(opcodes.count("bind_event"), 0)
+            self.assertEqual(opcodes.count("register_route"), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
