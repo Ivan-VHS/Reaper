@@ -1,0 +1,47 @@
+# Pytyliki Workbench — Imperial Noir 2027 semantic desktop view.
+# Run: python -m reaper ui/2027/pytyliki_view.rpr
+import "frameworks/ivhs_ui_2027.rpr" as ui
+
+make heading := ui["text"]("pyt.heading", "Workbench heading", 24, 18, 900, 36, "PYTYLIKI WORKBENCH", "primary", "bold")
+make subtitle := ui["text"]("pyt.subtitle", "Workbench context", 24, 58, 1100, 24, "Native engineering suite · C11 / Win32 · repository, build, tests and diagnostics", "secondary", "regular")
+
+make n1 := ui["menu_item"]("pyt.nav.overview", "Overview", 12, 18, 196, 40, "pytyliki.navigate.overview", true, "")
+make n2 := ui["menu_item"]("pyt.nav.repository", "Repository", 12, 66, 196, 40, "pytyliki.navigate.repository", false, "")
+make n3 := ui["menu_item"]("pyt.nav.components", "Components", 12, 114, 196, 40, "pytyliki.navigate.components", false, "")
+make n4 := ui["menu_item"]("pyt.nav.build", "Build & tests", 12, 162, 196, 40, "pytyliki.navigate.build", false, "")
+make n5 := ui["menu_item"]("pyt.nav.diagnostics", "Diagnostics", 12, 210, 196, 40, "pytyliki.navigate.diagnostics", false, "")
+make nav := ui["panel"]("pyt.navigation", "Workbench navigation", 24, 100, 220, 680, "elevated", [n1[1], n2[1], n3[1], n4[1], n5[1]])
+
+make ctitle := ui["text"]("pyt.components.title", "Component inventory title", 18, 18, 520, 30, "COMPONENT INVENTORY", "primary", "bold")
+make c1 := ui["text"]("pyt.components.core", "Core component", 18, 66, 400, 24, "CORE · C11 native base", "primary", "semibold")
+make c2 := ui["badge"]("pyt.components.core.status", "READY", 18, 96, 92, 26, "success")
+make c3 := ui["text"]("pyt.components.gui", "GUI component", 18, 142, 400, 24, "GUI · Win32 desktop adapter", "primary", "semibold")
+make c4 := ui["badge"]("pyt.components.gui.status", "PREVIEW", 18, 172, 104, 26, "info")
+make c5 := ui["text"]("pyt.components.cli", "CLI component", 18, 218, 400, 24, "CLI · bounded native commands", "primary", "semibold")
+make c6 := ui["badge"]("pyt.components.cli.status", "BOUND", 18, 248, 92, 26, "success")
+make c7 := ui["text"]("pyt.components.runtime", "Runtime component", 18, 294, 400, 24, "RUNTIME · measurement and report APIs", "primary", "semibold")
+make c8 := ui["progress"]("pyt.components.progress", "Component inventory progress", 18, 344, 520, 18, 8, 8)
+make components := ui["panel"]("pyt.components", "Native workbench components", 264, 100, 600, 430, "surface", [ctitle[1], c1[1], c2[1], c3[1], c4[1], c5[1], c6[1], c7[1], c8[1]])
+
+make dtitle := ui["text"]("pyt.diagnostics.title", "Diagnostics title", 18, 18, 360, 30, "DIAGNOSTICS", "primary", "bold")
+make d1 := ui["text"]("pyt.diagnostics.row1", "Diagnostic row one", 18, 66, 340, 22, "PYT-E0107 · Win32 API", "primary", "mono")
+make d2 := ui["badge"]("pyt.diagnostics.row1.status", "OK", 350, 64, 64, 24, "success")
+make d3 := ui["text"]("pyt.diagnostics.row2", "Diagnostic row two", 18, 112, 340, 22, "PYT-E0214 · DPI / UI", "primary", "mono")
+make d4 := ui["badge"]("pyt.diagnostics.row2.status", "OK", 350, 110, 64, 24, "success")
+make d5 := ui["text"]("pyt.diagnostics.row3", "Diagnostic row three", 18, 158, 340, 22, "PYT-E0331 · Runtime", "primary", "mono")
+make d6 := ui["badge"]("pyt.diagnostics.row3.status", "OK", 350, 156, 64, 24, "success")
+make d7 := ui["text"]("pyt.diagnostics.note", "Diagnostic scope", 18, 224, 360, 54, "Sample diagnostic rows only. No local native scanner is connected to this view.", "secondary", "regular")
+make diagnostics := ui["panel"]("pyt.diagnostics", "Diagnostic inspector", 884, 100, 692, 330, "surface", [dtitle[1], d1[1], d2[1], d3[1], d4[1], d5[1], d6[1], d7[1]])
+
+make btitle := ui["text"]("pyt.build.title", "Build output title", 18, 18, 520, 28, "BUILD / TEST OUTPUT", "primary", "bold")
+make b1 := ui["text"]("pyt.build.line1", "Build line one", 18, 64, 900, 22, "[PREVIEW] pytyliki-workbench · Release x64", "secondary", "mono")
+make b2 := ui["text"]("pyt.build.line2", "Build line two", 18, 96, 900, 22, "[READY] Components and diagnostic panels composed.", "success", "mono")
+make b3 := ui["text"]("pyt.build.line3", "Build line three", 18, 128, 900, 22, "[HOST] Native build execution remains outside this scene packet.", "warning", "mono")
+make build := ui["panel"]("pyt.build", "Build output", 264, 550, 1312, 230, "elevated", [btitle[1], b1[1], b2[1], b3[1]])
+
+make action := ui["button"]("pyt.build.action", "Open build plan", 1360, 48, 190, 40, "pytyliki.build.preview", "primary")
+make packet := ui["shell"]("pytyliki", "Pytyliki Workbench", "icon.pytyliki", "theme:pytyliki.imperial-noir.2027", [heading[1], subtitle[1], nav[1], components[1], diagnostics[1], build[1], action[1]])
+assert(packet[0] == "OK", "Pytyliki scene packet must validate")
+assert(packet[1][3] == "not_rendered", "Pytyliki must not claim native rendering")
+assert(packet[1][2][5][2] * 9 == packet[1][2][5][3] * 16, "Pytyliki scene must be 16:9")
+emit "PYTYLIKI_UI_2027_RPR_PACKET_READY"
