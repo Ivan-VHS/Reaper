@@ -5,7 +5,7 @@
 **Language:** ISO C17  
 **Current state hash schema:** v3  
 **Runtime:** bounded 2D engine core  
-**Status:** native simulation, AABB contact solver, PCM mixer, scene serialization/editor model and snapshot/input rollback are implemented; optional SDL2 and PNG/JPEG/WebP targets require system development libraries.
+**Status:** native simulation, AABB contact solver, scene serialization/editor model, fixed-point scene graph, rendering techniques and snapshot/input rollback are implemented; optional SDL2 and PNG/JPEG/WebP targets require system development libraries.
 
 HYR extends the existing hyr/ runtime. It does not introduce a second world model, entity system, sprite renderer or game policy framework. Reaper remains the language/game-policy layer. The host remains responsible for operating-system services, file access, devices, networking, allocation and final application lifecycle.
 
@@ -16,14 +16,14 @@ HYR extends the existing hyr/ runtime. It does not introduce a second world mode
 | Entity/world storage, Q16.16 fixed ticks and deterministic state hash | HYR | hyr/src/hyr.c |
 | Sprite/texture registration and shared render command generation | HYR | hyr/src/render.c, hyr/include/hyr/hyr.h |
 | CPU reference rendering | HYR | hyr_render |
-| Accelerated 2D presentation, window, keyboard/mouse events and audio-device callback | HYR SDL2 host adapter | hyr/src/sdl_host.c, optional hyr-sdl target |
+| Accelerated 2D presentation, window, keyboard/mouse and controller input | HYR SDL2 host adapter | hyr/src/sdl_host.c, optional hyr_sdl_host target |
 | AABB contact impulses, restitution, friction and positional correction | HYR | hyr/src/physics.c |
-| PCM voice playback/mix and resampling | HYR | hyr/src/audio.c |
+
 | PNG/JPEG/WebP decoding to RGBA8 | HYR codec adapter over established system libraries | hyr/src/codecs.c, optional hyr-codecs target |
 | Scene binary schema and transform undo/redo command model | HYR | hyr/src/scene.c |
 | Snapshot ring and per-player ordered input timeline | HYR | hyr/src/rollback.c |
 | Attack policy, animation/game policy and .rpr orchestration | Reaper | applications/hope_you_rise/, backend/game_*.rpr |
-| File I/O, asset discovery/import UI, audio/GPU device ownership, sockets, authenticated networking and OS/window lifecycle policy | DAK or another trusted host | Platform adapter boundary |
+| File I/O, asset discovery/import UI, GPU device ownership, sockets, authenticated networking and OS/window lifecycle policy | DAK or another trusted host | Platform adapter boundary |
 
 ### One render pipeline
 
@@ -37,7 +37,6 @@ The CPU renderer and SDL2 accelerated presenter consume the same HyrDrawCommand 
 - Texture pixel memory remains borrowed, immutable and host-owned.
 - SDL2 caches a backend texture by slot generation and the CPU-computed texture content identity.
 - Hosts must not mutate or release a pixel buffer while HYR or a retained rollback snapshot can read it.
-- The PCM mixer borrows immutable sample buffers; the host must keep clip data alive for every active voice.
 - Scene files store texture content identities, not pointers or device handles. Assets must be registered in the destination world before loading a scene which references them.
 
 ## Simulation and physics
@@ -65,27 +64,13 @@ The default CPU reference renderer remains available without external dependenci
 - tint and straight-alpha source-over blending;
 - surface clipping and preflight validation.
 
-When SDL2 is available, the optional hyr-sdl target provides an accelerated SDL renderer. It requires the SDL renderer to report the accelerated flag and fails closed otherwise. It creates a resizable native host window, polls keyboard/mouse/wheel/quit input and up to four SDL game controllers (buttons and axes), uploads texture registry entries and presents the same HYR draw list through SDL textures and draw calls. It can open an SDL audio device for the native PCM mixer callback.
+When SDL2 is available, the optional hyr_sdl_host target provides an accelerated SDL renderer. It requires the SDL renderer to report the accelerated flag and fails closed otherwise. It creates a resizable native host window, polls keyboard/mouse/wheel/quit input and up to four SDL game controllers (buttons and axes), uploads texture registry entries and presents the same HYR draw list through SDL textures and draw calls. It does not initialize an audio device or contain an audio callback.
 
 This target is an accelerated 2D presentation backend. It is not a direct Vulkan, Direct3D 12 or Metal device/queue implementation; it does not provide 3D mesh pipelines, compute shaders, ray tracing, shader compilation, descriptor heaps, explicit GPU fences or GPU resource recovery. SDL2 selects its platform renderer implementation. The CPU renderer remains the deterministic reference path.
 
-## Audio engine
+## Audio ownership
 
-hyr_audio_mixer_init, hyr_audio_play, hyr_audio_stop, hyr_audio_voice_set_mix and hyr_audio_mix_i16 expose a caller-owned, fixed-capacity stereo PCM16 mixer.
-
-Implemented behavior:
-
-- up to 32 generation-qualified voices;
-- mono and stereo PCM16 clip input;
-- sample-rate conversion using fixed-point phase accumulation and linear interpolation;
-- per-voice volume and left/right panning;
-- looping and finite playback;
-- saturating output accumulation;
-- no allocation or device calls inside the mixer callback.
-
-The SDL2 host adapter can open a matching PCM16 stereo output device and call the mixer from its audio callback. Host code must lock the audio device around concurrent voice/clip control calls using hyr_sdl_audio_lock and hyr_sdl_audio_unlock.
-
-This increment does not provide spatial audio, 3D attenuation, HRTF, a DSP/effects graph, streaming decoders, sample-bank filesystem, MIDI/sequencer, audio capture or platform-specific low-latency guarantees. It is a functional PCM mixer foundation, not a DAW-scale audio engine.
+HopeYouRise/HYR does not implement a game audio mixer, DSP chain, player, callback or audio-device adapter. VentuSample is the exclusive owner of audio authoring, DSP, mixing, mastering and playback modules. HYR accepts no audio runtime dependency; audio content remains an external authored asset and any later playback host must not duplicate VentuSample's audio engine.
 
 ## Image codecs and asset path
 
@@ -126,14 +111,14 @@ Standalone core:
 To build the optional SDL2 accelerated host and PNG/JPEG/WebP decoders on Debian/Ubuntu:
 
     sudo apt-get install libsdl2-dev libpng-dev libjpeg-dev libwebp-dev pkg-config
-    cmake -S hyr -B build/hyr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DHYR_ENABLE_SDL2_HOST=ON -DHYR_ENABLE_IMAGE_CODECS=ON
+    cmake -S hyr -B build/hyr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DHYR_BUILD_SDL_HOST=ON -DHYR_BUILD_IMAGE_CODECS=ON
     cmake --build build/hyr --parallel
     ctest --test-dir build/hyr --output-on-failure
 
 Optional targets are created only when their development libraries are found:
 
-- hyr — core, texture importer, shared render list, simulation, physics, PCM audio, scenes and rollback.
-- hyr-sdl — SDL2 accelerated 2D presenter, window/event provider and audio output device.
+- hyr — core, texture importer, shared render list, simulation, physics, scene graph, scenes and rollback.
+- hyr_sdl_host — SDL2 accelerated 2D presenter, window, event and controller input provider.
 - hyr-codecs — PNG/JPEG/WebP to RGBA8 codec adapter.
 
 The integrated Reaper build configures the same targets through add_subdirectory(hyr). Its HYR CI job installs the optional libraries and builds/tests the optional targets as part of the integrated native gate.
@@ -146,7 +131,6 @@ The repository contains native tests for:
 - texture registry lifetime, BMP orientation and textured software rendering;
 - shared draw-list geometry, stable order and capacity handling;
 - AABB contact impulses, static-body integration and contact correction;
-- PCM voice playback, mixing and generation-safe release;
 - scene save/load round trips, CRC rejection and editor undo/redo;
 - rollback snapshots, restoration, input ordering and stale sequence rejection;
 - PNG/JPEG/WebP decode and capacity rejection.
