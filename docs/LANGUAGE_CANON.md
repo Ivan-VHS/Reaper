@@ -217,3 +217,39 @@ A change to syntax, semantics, a profile or an ABI MUST update the canonical hum
 Changes that only propose future capability MUST remain marked `specified` or `planned`. Do not rewrite existing source files or rename public syntax as incidental cleanup. Compatibility changes require an explicit migration path and deprecation window.
 
 The acceptance objective is simple: **one Reaper language, one meaning, one canonical semantic contract, multiple implementations only where conformance is proven.**
+
+
+## Unicode text model
+
+Reaper text APIs operate on valid Unicode scalar values. A scalar value is one
+Unicode code point excluding the surrogate range; it is not necessarily one
+user-perceived grapheme. For example, a base letter followed by a combining
+mark is two scalar values. This distinction is explicit so indexing and byte
+offsets remain deterministic.
+
+The reference runtime exposes these bounded builtins:
+
+| Builtin | Contract |
+|---|---|
+| `unicode_chars(text)` | List of one-scalar Text values in source order. |
+| `unicode_codepoints(text)` | List of integer Unicode scalar values. |
+| `unicode_from_codepoints(values)` | Build Text after rejecting booleans, non-integers, out-of-range values and surrogates. |
+| `unicode_profile(text)` | Per-scalar metadata: index, character, integer and hexadecimal code point, general category, combining class, name, East Asian width, mirrored flag, and zero-based half-open UTF-8 byte range. |
+| `utf8_bytes(text)` | UTF-8 encoding as an ordered List[Int] of bytes in the range 0..255. |
+| `utf8_text(bytes)` | Strict UTF-8 decoding; malformed sequences are errors, never replacement-decoded. |
+| `unicode_normalize(text, form)` | Explicit NFC, NFD, NFKC or NFKD normalization; the form defaults to NFC. |
+| `unicode_is_normalized(text, form)` | Test one of the four normalization forms without changing the input. |
+| `unicode_casefold(text)` | Unicode caseless form; does not normalize implicitly. |
+| `unicode_data_version()` | Version of the Unicode Character Database used by the active reference runtime. |
+
+All collection-producing operations obey the interpreter's collection limit;
+text-producing and text-consuming operations obey its text-length limit.
+Invalid surrogate values cannot be converted to UTF-8. No source file or
+Markdown document is normalized or rewritten merely because it is read.
+Callers that need byte-for-byte preservation should retain the original bytes
+and use the strict UTF-8 API only for text interpretation.
+
+**Maturity:** this API is implemented in the Python reference runtime and
+shares its runtime builtin/type-checker contract. Native C17 and self-hosted
+backend parity are not claimed by this change. The reported Unicode database
+version is runtime-dependent and should be recorded for reproducible processing.
