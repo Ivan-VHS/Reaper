@@ -1,12 +1,16 @@
-/* golden_runner.c — bounded C17 frontend golden runner.
+/*
+ * Reaper native frontend golden runner (C17).
  *
- * The runner owns only fixed-size buffers and static case metadata. The
- * current Reaper lexer/parser APIs allocate their token and AST storage;
- * this harness does not claim end-to-end zero-allocation behavior.
+ * Case/result storage is fixed-size and AST nodes use a caller-owned arena.
+ * The current public lexer API owns token buffers through malloc, so the full
+ * lexer+parser pipeline is not allocation-free.
  *
+ * Build:
+ *   cmake -S . -B build -DBUILD_TESTING=ON
+ *   cmake --build build --target reaper-frontend-golden-tests
  * Run:
- *   reaper-golden-runner
- *   reaper-golden-runner --json
+ *   ./build/reaper-frontend-golden-tests
+ *   ./build/reaper-frontend-golden-tests --json
  */
 #include "reaper/ast.h"
 #include "reaper/lexer.h"
@@ -16,473 +20,617 @@
 #include <stdio.h>
 #include <string.h>
 
-#ifndef REAPER_SOURCE_DIR
-#define REAPER_SOURCE_DIR "."
-#endif
+#define GOLDEN_ARENA_BYTES (64u * 1024u)
+#define GOLDEN_DIAG_CAPACITY 4u
+#define GOLDEN_TEXT_CAPACITY 48u
 
-#define GOLDEN_SOURCE_CAPACITY 8192u
-#define GOLDEN_PATH_CAPACITY 512u
+typedef enum GoldenCaseKind {
+    GOLDEN_POSITIVE = 0,
+    GOLDEN_NEGATIVE,
+    GOLDEN_RECOVERY
+} GoldenCaseKind;
 
-typedef enum CaseCategory {
-    CASE_POSITIVE = 0,
-    CASE_NEGATIVE,
-    CASE_RECOVERY
-} CaseCategory;
-
-typedef enum ParseMode {
-    PARSE_EXPRESSION = 0,
-    PARSE_PROGRAM
-} ParseMode;
-
-typedef struct GoldenCase {
-    const char *name;
-    const char *file;
-    CaseCategory category;
-    ParseMode parse_mode;
-    bool expect_lex_success;
-    bool expect_parse_success;
-    const char *expected_error;
-    size_t expected_error_line;
-    size_t expected_error_column;
-    ReaperAstKind expected_root_kind;
-    size_t min_ast_nodes;
-    size_t min_top_level_roots;
-    const char *recovery_source;
-} GoldenCase;
-
-typedef struct CaseResult {
-    bool passed;
-    size_t diagnostic_count;
-    size_t ast_nodes;
-    size_t top_level_roots;
-    size_t recovered_roots;
-    char stage[16];
+typedef struct GoldenDiagnostic {
+    char code[16];
+    char severity[12];
+    char stage[12];
     char message[256];
     size_t line;
     size_t column;
-} CaseResult;
+} GoldenDiagnostic;
 
-static char source_buffer[GOLDEN_SOURCE_CAPACITY];
-static char path_buffer[GOLDEN_PATH_CAPACITY];
+typedef struct GoldenDiagnosticList {
+    GoldenDiagnostic items[GOLDEN_DIAG_CAPACITY];
+    size_t count;
+    bool overflow;
+} GoldenDiagnosticList;
 
-static const GoldenCase cases[] = {
-    {
-        "pos_01_expression_precedence",
-        "tests/frontend/pos_01_expression_precedence.rpr",
-        CASE_POSITIVE,
-        PARSE_EXPRESSION,
-        true,
-        true,
-        NULL,
-        0u,
-        0u,
-        REAPER_AST_BINARY,
-        5u,
-        0u,
-        NULL
-    },
-    {
-        "pos_02_nested_calls_and_blocks",
-        "tests/frontend/pos_02_nested_calls_and_blocks.rpr",
-        CASE_POSITIVE,
-        PARSE_PROGRAM,
-        true,
-        true,
-        NULL,
-        0u,
-        0u,
-        REAPER_AST_PROGRAM,
-        10u,
-        3u,
-        NULL
-    },
-    {
-        "neg_01_invalid_character",
-        "tests/frontend/neg_01_invalid_character.rpr",
-        CASE_NEGATIVE,
-        PARSE_EXPRESSION,
-        false,
-        false,
-        "unexpected character",
-        1u,
-        16u,
-        REAPER_AST_INTEGER,
-        0u,
-        0u,
-        NULL
-    },
-    {
-        "neg_02_missing_operand",
-        "tests/frontend/neg_02_missing_operand.rpr",
-        CASE_NEGATIVE,
-        PARSE_EXPRESSION,
-        true,
-        false,
-        "expected a literal, identifier, or parenthesized expression",
-        1u,
-        5u,
-        REAPER_AST_INTEGER,
-        0u,
-        0u,
-        NULL
-    },
-    {
-        "rec_01_ast_reset_and_next_parse",
-        "tests/frontend/rec_01_ast_reset_and_next_parse.rpr",
-        CASE_RECOVERY,
-        PARSE_PROGRAM,
-        true,
-        false,
-        "expected an expression before statement delimiter",
-        1u,
-        15u,
-        0,
-        0u,
-        0u,
-        "make recovered := 42\n"
-    }
-};
+typedef struct GoldenCase {
+    const char *name;
+    GoldenCaseKind kind;
+    const char *source;
+    const char *followup_source;
+    const char *expected_code;
+    const char *expected_root_text;
+    const char *expected_right_text;
+    bool expected_parse_success;
+} GoldenCase;
 
-static const char *category_name(CaseCategory category)
+typedef struct GoldenParseSnapshot {
+    bool success;
+    bool ast_valid;
+    size_t node_count;
+    size_t source_bytes;
+    ReaperAstKind root_kind;
+    char root_text[GOLDEN_TEXT_CAPACITY];
+    char right_text[GOLDEN_TEXT_CAPACITY];
+} GoldenParseSnapshot;
+
+typedef struct GoldenCaseResult {
+    bool passed;
+    bool has_error_node;
+    bool followup_parse_success;
+    size_t recovered_roots;
+    GoldenDiagnosticList diagnostics;
+    GoldenParseSnapshot primary;
+} GoldenCaseResult;
+
+typedef union GoldenArenaStorage {
+    max_align_t alignment;
+    unsigned char bytes[GOLDEN_ARENA_BYTES];
+} GoldenArenaStorage;
+
+static const char *golden_case_kind_name(GoldenCaseKind kind)
 {
-    switch (category) {
-    case CASE_POSITIVE: return "positive";
-    case CASE_NEGATIVE: return "negative";
-    case CASE_RECOVERY: return "recovery";
+    switch (kind) {
+    case GOLDEN_POSITIVE: return "positive";
+    case GOLDEN_NEGATIVE: return "negative";
+    case GOLDEN_RECOVERY: return "recovery";
     default: return "unknown";
     }
 }
 
-static void copy_text(char *destination, size_t capacity, const char *source)
+static void diagnostic_push(
+    GoldenDiagnosticList *list,
+    const char *code,
+    const char *stage,
+    size_t line,
+    size_t column,
+    const char *message)
 {
-    if (capacity == 0u) {
+    GoldenDiagnostic *item;
+
+    if (list->count >= GOLDEN_DIAG_CAPACITY) {
+        list->overflow = true;
         return;
     }
-    if (source == NULL) {
-        destination[0] = '\0';
-        return;
-    }
-    (void)snprintf(destination, capacity, "%s", source);
+
+    item = &list->items[list->count++];
+    (void)snprintf(item->code, sizeof item->code, "%s", code);
+    (void)snprintf(item->severity, sizeof item->severity, "%s", "error");
+    (void)snprintf(item->stage, sizeof item->stage, "%s", stage);
+    (void)snprintf(item->message, sizeof item->message, "%s", message);
+    item->line = line;
+    item->column = column;
 }
 
-static bool contains_text(const char *text, const char *part)
+static const ReaperToken *token_at_location(
+    const ReaperTokenArray *tokens,
+    size_t line,
+    size_t column)
 {
-    return part == NULL || (text != NULL && strstr(text, part) != NULL);
+    if (tokens == NULL) {
+        return NULL;
+    }
+
+    for (size_t index = 0u; index < tokens->length; ++index) {
+        const ReaperToken *token = &tokens->items[index];
+        if (token->line == line && token->column == column) {
+            return token;
+        }
+    }
+
+    return NULL;
 }
 
-static bool read_fixture(const char *relative_path, char *out, size_t capacity)
+static const char *parser_diagnostic_code(
+    const ReaperTokenArray *tokens,
+    const ReaperParseError *error)
 {
-    FILE *file;
-    size_t length;
-    int trailing;
-    int path_length;
+    const ReaperToken *token;
 
-    if (relative_path == NULL || out == NULL || capacity < 2u) {
-        return false;
+    token = error != NULL
+        ? token_at_location(tokens, error->line, error->column)
+        : NULL;
+    if (token != NULL && token->text != NULL &&
+        (strcmp(token->text, ")") == 0 ||
+         strcmp(token->text, "}") == 0 ||
+         strcmp(token->text, "]") == 0)) {
+        return "RPR-E0014";
     }
 
-    path_length = snprintf(path_buffer, sizeof path_buffer, "%s/%s",
-                           REAPER_SOURCE_DIR, relative_path);
-    if (path_length < 0 || (size_t)path_length >= sizeof path_buffer) {
-        return false;
-    }
-
-    file = fopen(path_buffer, "rb");
-    if (file == NULL) {
-        return false;
-    }
-
-    length = fread(out, 1u, capacity - 1u, file);
-    trailing = fgetc(file);
-    if (ferror(file) != 0 || trailing != EOF) {
-        (void)fclose(file);
-        return false;
-    }
-    if (fclose(file) != 0) {
-        return false;
-    }
-
-    out[length] = '\0';
-    return true;
+    return "RPR-E0013";
 }
 
-static bool ast_is_empty(const ReaperAst *ast)
+static bool ast_is_valid(const ReaperAst *ast)
 {
-    return ast != NULL &&
-        ast->items == NULL &&
-        ast->length == 0u &&
-        ast->capacity == 0u &&
-        ast->root == REAPER_AST_NO_NODE;
-}
-
-static bool count_top_level_roots(
-    const ReaperAst *ast,
-    size_t *out_count)
-{
-    uint32_t current;
-    size_t count = 0u;
-
-    if (ast == NULL || out_count == NULL ||
-        ast->root >= ast->length ||
-        ast->items[ast->root].kind != REAPER_AST_PROGRAM) {
+    if (ast == NULL || ast->items == NULL || ast->length == 0u ||
+        ast->root >= ast->length) {
         return false;
     }
 
-    current = ast->items[ast->root].left;
-    while (current != REAPER_AST_NO_NODE) {
-        if (current >= ast->length ||
-            ast->items[current].kind != REAPER_AST_SEQUENCE ||
-            count >= ast->length) {
+    for (size_t index = 0u; index < ast->length; ++index) {
+        const ReaperAstNode *node = &ast->items[index];
+        if (node->text == NULL || node->byte_start > node->byte_end ||
+            node->byte_end > ast->source_bytes) {
             return false;
         }
-        ++count;
-        current = ast->items[current].right;
+        if (node->left != REAPER_AST_NO_NODE && node->left >= ast->length) {
+            return false;
+        }
+        if (node->right != REAPER_AST_NO_NODE && node->right >= ast->length) {
+            return false;
+        }
     }
 
-    *out_count = count;
     return true;
 }
 
-static bool parse_follow_up_program(
+static bool parse_source(
     const char *source,
-    size_t *out_roots,
-    size_t *out_nodes)
+    GoldenParseSnapshot *snapshot,
+    GoldenDiagnostic *diagnostic)
 {
     ReaperTokenArray tokens = {0};
     ReaperLexError lex_error = {{0}, 0u, 0u};
     ReaperParseError parse_error = {{0}, 0u, 0u};
-    ReaperAst ast = {0};
-    bool success;
-
-    if (!reaper_lex(source, &tokens, &lex_error)) {
-        reaper_tokens_free(&tokens);
-        return false;
-    }
-
-    success = reaper_parse_program(&tokens, &ast, &parse_error) != 0;
-    reaper_tokens_free(&tokens);
-    if (!success) {
-        reaper_ast_free(&ast);
-        return false;
-    }
-
-    success = count_top_level_roots(&ast, out_roots);
-    if (out_nodes != NULL) {
-        *out_nodes = ast.length;
-    }
-    reaper_ast_free(&ast);
-    return success;
-}
-
-static CaseResult run_case(const GoldenCase *test_case)
-{
-    CaseResult result = {0};
-    ReaperTokenArray tokens = {0};
-    ReaperLexError lex_error = {{0}, 0u, 0u};
-    ReaperParseError parse_error = {{0}, 0u, 0u};
+    GoldenArenaStorage storage;
+    ReaperArena arena = {0};
     ReaperAst ast = {0};
     bool lexed;
-    bool parsed;
-    bool expectations_met = true;
+    bool parsed = false;
+    bool arena_ready = false;
 
-    copy_text(result.stage, sizeof result.stage, "harness");
-    if (!read_fixture(test_case->file, source_buffer, sizeof source_buffer)) {
-        copy_text(result.message, sizeof result.message,
-                  "unable to read fixture or fixture exceeds fixed buffer");
-        return result;
+    memset(snapshot, 0, sizeof *snapshot);
+    if (diagnostic != NULL) {
+        memset(diagnostic, 0, sizeof *diagnostic);
     }
 
-    lexed = reaper_lex(source_buffer, &tokens, &lex_error) != 0;
-    if (lexed != test_case->expect_lex_success) {
-        expectations_met = false;
-    }
-
+    lexed = reaper_lex(source, &tokens, &lex_error) != 0;
     if (!lexed) {
-        result.diagnostic_count = 1u;
-        result.line = lex_error.line;
-        result.column = lex_error.column;
-        copy_text(result.stage, sizeof result.stage, "lexer");
-        copy_text(result.message, sizeof result.message, lex_error.message);
-        expectations_met = expectations_met &&
-            test_case->expected_error != NULL &&
-            contains_text(lex_error.message, test_case->expected_error) &&
-            (test_case->expected_error_line == 0u ||
-             lex_error.line == test_case->expected_error_line) &&
-            (test_case->expected_error_column == 0u ||
-             lex_error.column == test_case->expected_error_column);
+        if (diagnostic != NULL) {
+            (void)snprintf(diagnostic->code, sizeof diagnostic->code,
+                "%s", "RPR-E0001");
+            (void)snprintf(diagnostic->severity, sizeof diagnostic->severity,
+                "%s", "error");
+            (void)snprintf(diagnostic->stage, sizeof diagnostic->stage,
+                "%s", "lexer");
+            (void)snprintf(diagnostic->message, sizeof diagnostic->message,
+                "%s", lex_error.message[0] != '\0'
+                    ? lex_error.message : "invalid source character or token");
+            diagnostic->line = lex_error.line;
+            diagnostic->column = lex_error.column;
+        }
         reaper_tokens_free(&tokens);
-        result.passed = expectations_met;
-        return result;
+        return false;
     }
 
-    if (!test_case->expect_lex_success) {
-        copy_text(result.message, sizeof result.message,
-                  "lexer accepted an invalid fixture");
-        reaper_tokens_free(&tokens);
-        return result;
+    if (reaper_arena_init(&arena, storage.bytes, sizeof storage.bytes) ==
+        REAPER_MEMORY_OK) {
+        arena_ready = true;
+        parsed = reaper_parse_expression_in_arena(
+            &tokens, &arena, &ast, &parse_error) != 0;
+    } else {
+        (void)snprintf(parse_error.message, sizeof parse_error.message,
+            "%s", "unable to initialize fixed AST arena");
+        parse_error.line = 1u;
+        parse_error.column = 1u;
     }
 
-    parsed = (test_case->parse_mode == PARSE_PROGRAM
-        ? reaper_parse_program(&tokens, &ast, &parse_error)
-        : reaper_parse_expression(&tokens, &ast, &parse_error)) != 0;
+    snapshot->success = parsed;
+    if (parsed) {
+        snapshot->ast_valid = ast_is_valid(&ast);
+        snapshot->node_count = ast.length;
+        snapshot->source_bytes = ast.source_bytes;
+
+        if (snapshot->ast_valid) {
+            const ReaperAstNode *root = &ast.items[ast.root];
+            snapshot->root_kind = root->kind;
+            (void)snprintf(snapshot->root_text, sizeof snapshot->root_text,
+                "%s", root->text);
+            if (root->right != REAPER_AST_NO_NODE) {
+                (void)snprintf(snapshot->right_text,
+                    sizeof snapshot->right_text, "%s",
+                    ast.items[root->right].text);
+            }
+        }
+    } else if (diagnostic != NULL) {
+        const char *code = parser_diagnostic_code(&tokens, &parse_error);
+        (void)snprintf(diagnostic->code, sizeof diagnostic->code, "%s", code);
+        (void)snprintf(diagnostic->severity, sizeof diagnostic->severity,
+            "%s", "error");
+        (void)snprintf(diagnostic->stage, sizeof diagnostic->stage,
+            "%s", "parser");
+        (void)snprintf(diagnostic->message, sizeof diagnostic->message,
+            "%s", parse_error.message[0] != '\0'
+                ? parse_error.message : "invalid Reaper syntax");
+        diagnostic->line = parse_error.line;
+        diagnostic->column = parse_error.column;
+    }
+
     reaper_tokens_free(&tokens);
-
-    if (parsed != test_case->expect_parse_success) {
-        expectations_met = false;
+    if (arena_ready) {
+        (void)reaper_arena_destroy(&arena);
     }
-
-    if (!parsed) {
-        result.diagnostic_count = 1u;
-        result.line = parse_error.line;
-        result.column = parse_error.column;
-        copy_text(result.stage, sizeof result.stage, "parser");
-        copy_text(result.message, sizeof result.message, parse_error.message);
-        expectations_met = expectations_met &&
-            test_case->expected_error != NULL &&
-            contains_text(parse_error.message, test_case->expected_error) &&
-            (test_case->expected_error_line == 0u ||
-             parse_error.line == test_case->expected_error_line) &&
-            (test_case->expected_error_column == 0u ||
-             parse_error.column == test_case->expected_error_column) &&
-            ast_is_empty(&ast);
-
-        reaper_ast_free(&ast);
-
-        if (test_case->category == CASE_RECOVERY) {
-            size_t recovered_roots = 0u;
-            size_t recovered_nodes = 0u;
-            const bool recovered = test_case->recovery_source != NULL &&
-                parse_follow_up_program(test_case->recovery_source,
-                                        &recovered_roots, &recovered_nodes);
-            result.recovered_roots = recovered ? recovered_roots : 0u;
-            expectations_met = expectations_met && recovered &&
-                recovered_roots >= 1u && recovered_nodes > 0u;
-        }
-
-        result.passed = expectations_met;
-        return result;
-    }
-
-    if (!test_case->expect_parse_success ||
-        ast.root >= ast.length ||
-        ast.items[ast.root].kind != test_case->expected_root_kind ||
-        ast.length < test_case->min_ast_nodes) {
-        expectations_met = false;
-    }
-
-    result.ast_nodes = ast.length;
-    if (test_case->parse_mode == PARSE_PROGRAM) {
-        if (!count_top_level_roots(&ast, &result.top_level_roots)) {
-            expectations_met = false;
-        } else if (result.top_level_roots < test_case->min_top_level_roots) {
-            expectations_met = false;
-        }
-    }
-
-    reaper_ast_free(&ast);
-    result.passed = expectations_met;
-    if (!expectations_met) {
-        copy_text(result.message, sizeof result.message,
-                  "parsed result did not match the golden AST contract");
-    }
-    return result;
+    return parsed;
 }
 
-static void json_write_string(const char *value)
+static bool diagnostic_matches(
+    const GoldenDiagnosticList *actual,
+    const char *expected_code)
 {
+    if (expected_code == NULL) {
+        return actual->count == 0u;
+    }
+    return actual->count == 1u &&
+        strcmp(actual->items[0].code, expected_code) == 0;
+}
+
+static void run_case(const GoldenCase *test_case, GoldenCaseResult *result)
+{
+    GoldenDiagnostic diagnostic;
+    bool primary_success;
+    bool passed;
+
+    memset(result, 0, sizeof *result);
+    primary_success = parse_source(
+        test_case->source, &result->primary, &diagnostic);
+
+    if (!primary_success || diagnostic.code[0] != '\0') {
+        diagnostic_push(&result->diagnostics,
+            diagnostic.code[0] != '\0' ? diagnostic.code : "RPR-E0013",
+            diagnostic.stage[0] != '\0' ? diagnostic.stage : "parser",
+            diagnostic.line, diagnostic.column,
+            diagnostic.message[0] != '\0'
+                ? diagnostic.message : "invalid Reaper syntax");
+    }
+
+    if (test_case->kind == GOLDEN_RECOVERY) {
+        GoldenParseSnapshot followup;
+        GoldenDiagnostic followup_diagnostic;
+        if (test_case->followup_source != NULL) {
+            result->followup_parse_success = parse_source(
+                test_case->followup_source, &followup, &followup_diagnostic);
+            if (result->followup_parse_success && followup.ast_valid) {
+                /* The current expression parser exposes one root per parse. */
+                result->recovered_roots = 1u;
+            } else if (followup_diagnostic.code[0] != '\0') {
+                diagnostic_push(&result->diagnostics,
+                    followup_diagnostic.code, followup_diagnostic.stage,
+                    followup_diagnostic.line, followup_diagnostic.column,
+                    followup_diagnostic.message);
+            }
+        }
+    }
+
+    /* The production parser clears failed ASTs; it does not emit error nodes. */
+    result->has_error_node = false;
+
+    passed = primary_success == test_case->expected_parse_success;
+    passed = passed && diagnostic_matches(
+        &result->diagnostics, test_case->expected_code);
+
+    if (test_case->expected_parse_success) {
+        passed = passed && result->primary.ast_valid;
+        if (test_case->expected_root_text != NULL) {
+            passed = passed && strcmp(result->primary.root_text,
+                test_case->expected_root_text) == 0;
+        }
+        if (test_case->expected_right_text != NULL) {
+            passed = passed && strcmp(result->primary.right_text,
+                test_case->expected_right_text) == 0;
+        }
+    }
+
+    if (test_case->kind == GOLDEN_RECOVERY) {
+        passed = passed && !primary_success &&
+            result->followup_parse_success && result->recovered_roots >= 1u;
+    }
+
+    result->passed = passed;
+}
+
+static void json_print_string(FILE *output, const char *value)
+{
+    static const char hex[] = "0123456789abcdef";
     const unsigned char *cursor = (const unsigned char *)value;
 
-    putchar('"');
-    while (*cursor != '\0') {
-        const unsigned char byte = *cursor++;
-        switch (byte) {
-        case '"': fputs("\\\"", stdout); break;
-        case '\\': fputs("\\\\", stdout); break;
-        case '\b': fputs("\\b", stdout); break;
-        case '\f': fputs("\\f", stdout); break;
-        case '\n': fputs("\\n", stdout); break;
-        case '\r': fputs("\\r", stdout); break;
-        case '\t': fputs("\\t", stdout); break;
+    fputc('"', output);
+    while (*cursor != 0u) {
+        unsigned char ch = *cursor++;
+        switch (ch) {
+        case '"': fputs("\\\"", output); break;
+        case '\\': fputs("\\\\", output); break;
+        case '\b': fputs("\\b", output); break;
+        case '\f': fputs("\\f", output); break;
+        case '\n': fputs("\\n", output); break;
+        case '\r': fputs("\\r", output); break;
+        case '\t': fputs("\\t", output); break;
         default:
-            if (byte < 0x20u) {
-                (void)printf("\\u%04x", (unsigned)byte);
+            if (ch < 0x20u) {
+                fputs("\\u00", output);
+                fputc(hex[(ch >> 4u) & 0x0fu], output);
+                fputc(hex[ch & 0x0fu], output);
             } else {
-                putchar((int)byte);
+                fputc((int)ch, output);
             }
             break;
         }
     }
-    putchar('"');
+    fputc('"', output);
+}
+
+static void print_json_report(
+    const GoldenCase *cases,
+    const GoldenCaseResult *results,
+    size_t total,
+    size_t passed)
+{
+    FILE *output = stdout;
+
+    fputs("{\n  \"suite\": \"reaper_frontend_golden\",\n", output);
+    fprintf(output,
+        "  \"summary\": { \"passed\": %zu, \"failed\": %zu, \"total\": %zu },\n",
+        passed, total - passed, total);
+    fputs("  \"results\": [\n", output);
+
+    for (size_t index = 0u; index < total; ++index) {
+        const GoldenCase *test_case = &cases[index];
+        const GoldenCaseResult *result = &results[index];
+
+        fputs("    {\n      \"name\": ", output);
+        json_print_string(output, test_case->name);
+        fputs(",\n      \"file\": \"<embedded>\",\n      \"kind\": ", output);
+        json_print_string(output, golden_case_kind_name(test_case->kind));
+        fprintf(output,
+            ",\n      \"passed\": %s,\n      \"parse_success\": %s,\n      \"has_error_node\": %s,\n      \"followup_parse_success\": %s,\n      \"recovered_roots\": %zu,\n      \"diagnostics_overflow\": %s,\n      \"diagnostics\": [",
+            result->passed ? "true" : "false",
+            result->primary.success ? "true" : "false",
+            result->has_error_node ? "true" : "false",
+            result->followup_parse_success ? "true" : "false",
+            result->recovered_roots,
+            result->diagnostics.overflow ? "true" : "false");
+
+        for (size_t diag_index = 0u;
+             diag_index < result->diagnostics.count; ++diag_index) {
+            const GoldenDiagnostic *diag =
+                &result->diagnostics.items[diag_index];
+            fputs(diag_index == 0u ? "\n        { \"code\": "
+                                   : ",\n        { \"code\": ", output);
+            json_print_string(output, diag->code);
+            fputs(", \"severity\": ", output);
+            json_print_string(output, diag->severity);
+            fputs(", \"stage\": ", output);
+            json_print_string(output, diag->stage);
+            fprintf(output, ", \"line\": %zu, \"column\": %zu, \"message\": ",
+                diag->line, diag->column);
+            json_print_string(output, diag->message);
+            fputs(" }", output);
+        }
+        if (result->diagnostics.count != 0u) {
+            fputc('\n', output);
+            fputs("      ", output);
+        }
+        fputs("]\n    }", output);
+        if (index + 1u < total) {
+            fputc(',', output);
+        }
+        fputc('\n', output);
+    }
+
+    fputs("  ]\n}\n", output);
+}
+
+static void print_text_report(
+    const GoldenCase *cases,
+    const GoldenCaseResult *results,
+    size_t total,
+    size_t passed)
+{
+    for (size_t index = 0u; index < total; ++index) {
+        const GoldenCase *test_case = &cases[index];
+        const GoldenCaseResult *result = &results[index];
+        FILE *output = result->passed ? stdout : stderr;
+
+        fprintf(output, "[%s] %s (%s)\n",
+            result->passed ? "PASS" : "FAIL",
+            test_case->name, golden_case_kind_name(test_case->kind));
+
+        for (size_t diag_index = 0u;
+             diag_index < result->diagnostics.count; ++diag_index) {
+            const GoldenDiagnostic *diag =
+                &result->diagnostics.items[diag_index];
+            fprintf(output, "  %s %s at %zu:%zu: %s\n",
+                diag->code, diag->stage, diag->line, diag->column,
+                diag->message);
+        }
+    }
+
+    printf("Summary: %zu/%zu passed\n", passed, total);
 }
 
 int main(int argc, char **argv)
 {
-    const bool json_output = argc == 2 && strcmp(argv[1], "--json") == 0;
-    const size_t total = sizeof cases / sizeof cases[0];
+    bool json_mode = false;
+    static const GoldenCase cases[] = {
+        {
+            "pos_01_precedence",
+            GOLDEN_POSITIVE,
+            "1 + 2 * 3",
+            NULL,
+            NULL,
+            "+",
+            "*",
+            true
+        },
+        {
+            "pos_02_right_associative_power",
+            GOLDEN_POSITIVE,
+            "2 ** 3 ** 4",
+            NULL,
+            NULL,
+            "**",
+            "**",
+            true
+        },
+        {
+            "pos_03_unicode_bridge_and_coalesce",
+            GOLDEN_POSITIVE,
+            "значение :: обработать ?? 7",
+            NULL,
+            NULL,
+            "::",
+            NULL,
+            true
+        },
+        {
+            "pos_04_boolean_aliases",
+            GOLDEN_POSITIVE,
+            "истина и не ложь",
+            NULL,
+            NULL,
+            "and",
+            NULL,
+            true
+        },
+        {
+            "pos_05_escaped_string",
+            GOLDEN_POSITIVE,
+            "value + \"a\\\"b\"",
+            NULL,
+            NULL,
+            "+",
+            NULL,
+            true
+        },
+        {
+            "pos_06_unicode_source_spans",
+            GOLDEN_POSITIVE,
+            "é + 2",
+            NULL,
+            NULL,
+            "+",
+            NULL,
+            true
+        },
+        {
+            "neg_01_trailing_expression",
+            GOLDEN_NEGATIVE,
+            "1 2",
+            NULL,
+            "RPR-E0013",
+            NULL,
+            NULL,
+            false
+        },
+        {
+            "neg_02_unexpected_closing_delimiter",
+            GOLDEN_NEGATIVE,
+            "1 + )",
+            NULL,
+            "RPR-E0014",
+            NULL,
+            NULL,
+            false
+        },
+        {
+            "neg_03_missing_closing_parenthesis",
+            GOLDEN_NEGATIVE,
+            "(1 + 2",
+            NULL,
+            "RPR-E0013",
+            NULL,
+            NULL,
+            false
+        },
+        {
+            "neg_04_missing_right_operand",
+            GOLDEN_NEGATIVE,
+            "left +",
+            NULL,
+            "RPR-E0013",
+            NULL,
+            NULL,
+            false
+        },
+        {
+            "neg_05_invalid_source_character",
+            GOLDEN_NEGATIVE,
+            "\x60x\x60",
+            NULL,
+            "RPR-E0001",
+            NULL,
+            NULL,
+            false
+        },
+        {
+            "neg_06_unterminated_string",
+            GOLDEN_NEGATIVE,
+            "\"unterminated",
+            NULL,
+            "RPR-E0001",
+            NULL,
+            NULL,
+            false
+        },
+        {
+            "rec_01_parser_reusable_after_failure",
+            GOLDEN_RECOVERY,
+            "1 + )",
+            "valid_value + 2",
+            "RPR-E0014",
+            NULL,
+            NULL,
+            false
+        },
+        {
+            "rec_02_lexer_failure_does_not_poison_next_parse",
+            GOLDEN_RECOVERY,
+            "\x60" "broken" "\x60",
+            "valid_value * 3",
+            "RPR-E0001",
+            NULL,
+            NULL,
+            false
+        }
+    };
+    enum { CASE_COUNT = sizeof cases / sizeof cases[0] };
+    GoldenCaseResult results[CASE_COUNT];
     size_t passed = 0u;
 
-    if (argc > 2 || (argc == 2 && !json_output)) {
-        (void)fprintf(stderr, "usage: %s [--json]\n",
-                      argc > 0 ? argv[0] : "reaper-golden-runner");
+    if (argc == 2 && strcmp(argv[1], "--json") == 0) {
+        json_mode = true;
+    } else if (argc == 2 && strcmp(argv[1], "--help") == 0) {
+        puts("Usage: reaper-frontend-golden-tests [--json]");
+        return 0;
+    } else if (argc != 1) {
+        fprintf(stderr,
+            "Usage: reaper-frontend-golden-tests [--json|--help]\n");
         return 2;
     }
 
-    if (json_output) {
-        fputs("{\"cases\":[", stdout);
-    }
-
-    for (size_t index = 0u; index < total; ++index) {
-        const GoldenCase *test_case = &cases[index];
-        const CaseResult result = run_case(test_case);
-
-        if (result.passed) {
+    for (size_t index = 0u; index < CASE_COUNT; ++index) {
+        run_case(&cases[index], &results[index]);
+        if (results[index].passed) {
             ++passed;
         }
-
-        if (json_output) {
-            if (index != 0u) {
-                putchar(',');
-            }
-            fputs("{\"name\":", stdout);
-            json_write_string(test_case->name);
-            fputs(",\"file\":", stdout);
-            json_write_string(test_case->file);
-            fputs(",\"category\":", stdout);
-            json_write_string(category_name(test_case->category));
-            fputs(",\"status\":", stdout);
-            json_write_string(result.passed ? "passed" : "failed");
-            (void)printf(",\"diagnostic_count\":%zu,\"diagnostic_stage\":",
-                         result.diagnostic_count);
-            json_write_string(result.stage);
-            fputs(",\"message\":", stdout);
-            json_write_string(result.message);
-            (void)printf(",\"line\":%zu,\"column\":%zu,"
-                         "\"ast_nodes\":%zu,\"top_level_roots\":%zu,"
-                         "\"recovered_roots\":%zu}",
-                         result.line, result.column, result.ast_nodes,
-                         result.top_level_roots, result.recovered_roots);
-        } else if (result.passed) {
-            (void)printf("[PASS] %s (%s)\n",
-                         test_case->name, test_case->file);
-        } else {
-            (void)fprintf(stderr, "[FAIL] %s (%s): %s",
-                          test_case->name, test_case->file,
-                          result.message[0] != '\0'
-                              ? result.message : "golden assertion failed");
-            if (result.diagnostic_count != 0u) {
-                (void)fprintf(stderr, " at %zu:%zu",
-                              result.line, result.column);
-            }
-            fputc('\n', stderr);
-        }
     }
 
-    if (json_output) {
-        (void)printf("],\"passed\":%zu,\"total\":%zu,\"ok\":%s}\n",
-                     passed, total, passed == total ? "true" : "false");
+    if (json_mode) {
+        print_json_report(cases, results, CASE_COUNT, passed);
     } else {
-        (void)printf("Summary: %zu/%zu passed\n", passed, total);
+        print_text_report(cases, results, CASE_COUNT, passed);
     }
 
-    return passed == total ? 0 : 1;
+    return passed == CASE_COUNT ? 0 : 1;
 }

@@ -1,4 +1,5 @@
 #include "reaper/lexer.h"
+#include "reaper/diagnostics.h"
 #include "reaper/token_catalog.h"
 #include <ctype.h>
 #include <stdint.h>
@@ -409,8 +410,22 @@ static int fail(
         snprintf(error->message, sizeof error->message, "%s", message);
         error->line = line;
         error->column = column;
+        error->code[0] = '\0';
     }
+    return 0;
+}
 
+static int fail_with_code(
+    ReaperLexError *error,
+    size_t line,
+    size_t column,
+    const char *message,
+    const char *code)
+{
+    (void)fail(error, line, column, message);
+    if (error != NULL) {
+        (void)snprintf(error->code, sizeof error->code, "%s", code);
+    }
     return 0;
 }
 
@@ -546,7 +561,12 @@ static int is_pair_operator(const char *source)
         "<<",
         ">>",
         "&=",
-        "|="
+        "|=",
+        "-+",
+        "~+",
+        "^&",
+        "*&",
+        "?:"
     };
     const size_t operator_count = sizeof operators / sizeof operators[0];
 
@@ -849,25 +869,55 @@ static int reaper_lex_internal(
 
         const size_t operator_column = column;
 
-        if (expressive_v2 && cursor[0] == '.' && cursor[1] == '.') {
-            const size_t range_length =
-                cursor[2] == '<' || cursor[2] == '=' ? 3u : 2u;
+        /* Longer frontend operators win before catalog glyphs and pairs. */
+        {
+            static const char *const extended[] = {
+                "|>>", "|=>", "|->", "::#"
+            };
+            size_t operator_length = 0u;
+            for (size_t index = 0u;
+                 index < sizeof extended / sizeof extended[0];
+                 ++index) {
+                const size_t candidate_length = strlen(extended[index]);
+                if (strncmp(cursor, extended[index], candidate_length) == 0) {
+                    operator_length = candidate_length;
+                    break;
+                }
+            }
+            if (operator_length != 0u) {
+                if (!append_token(
+                        out, REAPER_TOK_OPERATOR, cursor, operator_length,
+                        (size_t)(cursor - source),
+                        (size_t)(cursor - source) + operator_length,
+                        line, operator_column,
+                        (size_t)(cursor - source),
+                        (size_t)(cursor - source) + operator_length,
+                        &token_limit_exceeded)) {
+                    goto out_of_memory;
+                }
+                cursor += operator_length;
+                column += operator_length;
+                continue;
+            }
+        }
+        if (byte == '=' && (unsigned char)cursor[1] == 0x24u &&
+            cursor[2] == '=') {
             if (!append_token(
                     out,
                     REAPER_TOK_OPERATOR,
                     cursor,
-                    range_length,
+                    3u,
                     (size_t)(cursor - source),
-                    (size_t)(cursor - source) + range_length,
+                    (size_t)(cursor - source) + 3u,
                     line,
                     operator_column,
                     (size_t)(cursor - source),
-                    (size_t)(cursor - source) + range_length,
+                    (size_t)(cursor - source) + 3u,
                     &token_limit_exceeded)) {
                 goto out_of_memory;
             }
-            cursor += range_length;
-            column += range_length;
+            cursor += 3;
+            column += 3u;
             continue;
         }
 
@@ -976,7 +1026,8 @@ static int reaper_lex_internal(
         }
 
         reaper_tokens_free(out);
-        return fail(error, line, column, "unexpected character");
+        return fail_with_code(
+            error, line, column, "unexpected character", REAPER_DIAG_L001);
     }
 
     if (!append_token(

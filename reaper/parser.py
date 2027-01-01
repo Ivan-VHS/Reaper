@@ -117,8 +117,6 @@ class Parser:
     ) -> None:
         self.tokens = tokens
         self.filename = filename
-        self.grammar_id = tokens[0].grammar_id if tokens else "reaper-core-v1"
-        self.flow_arrows = flow_arrows
         self.source_buffer = source_buffer
         self.current = 0
         self._expression_depth = 0
@@ -761,26 +759,7 @@ class Parser:
                 )
 
             operator = self._peek().kind
-            if operator in {"??", "..<", "..="} and self.grammar_id != "reaper-expressive-v2":
-                raise self._error(
-                    self._peek(),
-                    f"operator '{operator}' requires the reaper-expressive-v2 syntax profile",
-                )
-            if (
-                self.grammar_id == "reaper-expressive-v2"
-                and operator in {"..<", "..="}
-                and left.kind == "binary"
-                and left.value in {"..<", "..="}
-            ):
-                raise self._error(self._peek(), "range operators cannot be chained; bind the intermediate range")
-            if operator == "->" and not self.flow_arrows:
-                raise self._error(self._peek(), "flow arrow requires the 'flow-first' syntax profile")
-            precedence_table = (
-                _EXPRESSIVE_V2_PRECEDENCE
-                if self.grammar_id == "reaper-expressive-v2"
-                else _PRECEDENCE
-            )
-            precedence = precedence_table.get(operator, 0)
+            precedence = _PRECEDENCE.get(operator, 0)
 
             if precedence < minimum:
                 break

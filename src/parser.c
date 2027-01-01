@@ -229,6 +229,9 @@ static int precedence(const char *text, int expressive_v2)
         return 0;
     }
     if (strcmp(text, "::") == 0) return 1;
+    if (strcmp(text, "??") == 0 ||
+        strcmp(text, "=+") == 0 ||
+        strcmp(text, "=$=") == 0) return 2;
     if (strcmp(text, "or") == 0 || strcmp(text, "||") == 0) return 3;
     if (strcmp(text, "and") == 0 || strcmp(text, "&&") == 0) return 4;
     if (strcmp(text, "==") == 0 || strcmp(text, "!=") == 0) return 5;
@@ -445,9 +448,14 @@ static uint32_t parse_bp(Parser *parser, int min_binding_power)
         column = operation->column;
         ++parser->pos;
 
-        next_binding_power = binding_power +
-            ((strcmp(name, "**") == 0 ||
-              (parser->expressive_v2 && strcmp(name, "??") == 0)) ? 0 : 1);
+        {
+            const int right_associative =
+                strcmp(name, "**") == 0 ||
+                strcmp(name, "=+") == 0 ||
+                strcmp(name, "=$=") == 0;
+            next_binding_power = binding_power +
+                (right_associative ? 0 : 1);
+        }
         right = parse_bp(parser, next_binding_power);
         if (right == REAPER_AST_NO_NODE) {
             --parser->depth;

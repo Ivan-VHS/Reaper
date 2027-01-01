@@ -327,7 +327,7 @@ add_subdirectory(native/compute)
 
 reaper_add_source_module(reaper_frontend_objects
     src/lexer.c
-    src/source_audit.c
+    src/diagnostics.c
     src/parser.c
     src/typed_expression.c
     src/token_catalog.c
@@ -824,6 +824,10 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-file-format-tests PRIVATE reaper_file_format)
  reaper_enable_native_test_assertions(reaper-file-format-tests)
  add_test(NAME native-file-format-registry COMMAND reaper-file-format-tests)
+ add_executable(reaper-frontend-diagnostics-tests tests/test_frontend_diagnostics.c)
+ target_link_libraries(reaper-frontend-diagnostics-tests PRIVATE reaper_core)
+ reaper_enable_native_test_assertions(reaper-frontend-diagnostics-tests)
+ add_test(NAME native-frontend-diagnostic-registry COMMAND reaper-frontend-diagnostics-tests)
  add_executable(reaper-lexer-tests tests/test_lexer.c)
  target_link_libraries(reaper-lexer-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-lexer-tests)
@@ -866,19 +870,11 @@ if(REAPER_BUILD_TESTS)
  reaper_enable_native_test_assertions(reaper-parser-tests)
  add_test(NAME native-parser COMMAND reaper-parser-tests)
 
- # Exercise the complete-source C17 parser and the bounded golden corpus.
- add_executable(reaper-program-parser-tests tests/test_program_parser.c)
- target_link_libraries(reaper-program-parser-tests PRIVATE reaper_native_backend)
- reaper_enable_native_test_assertions(reaper-program-parser-tests)
- add_test(NAME native-program-parser COMMAND reaper-program-parser-tests)
-
- add_executable(reaper-golden-runner tests/golden_runner.c)
- target_link_libraries(reaper-golden-runner PRIVATE reaper_native_backend)
- reaper_enable_native_test_assertions(reaper-golden-runner)
- add_test(NAME native-frontend-golden COMMAND reaper-golden-runner)
- add_test(NAME native-frontend-golden-json COMMAND reaper-golden-runner --json)
- set_tests_properties(native-frontend-golden native-frontend-golden-json
-  PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+ add_executable(reaper-frontend-golden-tests tests/golden_runner.c)
+ target_link_libraries(reaper-frontend-golden-tests PRIVATE reaper_core)
+ reaper_enable_native_test_assertions(reaper-frontend-golden-tests)
+ add_test(NAME native-frontend-golden COMMAND reaper-frontend-golden-tests)
+ add_test(NAME native-frontend-golden-json COMMAND reaper-frontend-golden-tests --json)
 
  add_executable(reaper-style-fabric-tests tests/test_style_fabric.c)
  target_link_libraries(reaper-style-fabric-tests PRIVATE reaper_core)

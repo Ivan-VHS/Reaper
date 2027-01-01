@@ -217,34 +217,17 @@ static void json_test(void){
  assert(strstr(b,"\"source_bytes\":"));assert(strstr(b,"\"byte_start\":"));assert(strstr(b,"\"byte_end\":"));
  fclose(f);reaper_ast_free(&a);
 }
-static void expressive_v2_parser_test(void)
+static void zdmo_operator_associativity_test(void)
 {
-    ReaperAst ast;
-    ReaperParseError error;
-
-    assert(parse_v2("1 ..< 4", &ast, &error));
-    assert(ast.items[ast.root].kind == REAPER_AST_BINARY);
-    assert(strcmp(ast.items[ast.root].text, "..<") == 0);
-    reaper_ast_free(&ast);
-
-    assert(parse_v2("1 ..= 4", &ast, &error));
-    assert(ast.items[ast.root].kind == REAPER_AST_BINARY);
-    assert(strcmp(ast.items[ast.root].text, "..=") == 0);
-    reaper_ast_free(&ast);
-
-    assert(parse_v2("1 .. 4", &ast, &error));
-    assert(strcmp(ast.items[ast.root].text, "..") == 0);
-    reaper_ast_free(&ast);
-
-    assert(parse_v2("a ?? b ?? c", &ast, &error));
-    assert(strcmp(ast.items[ast.root].text, "??") == 0);
-    assert(ast.items[ast.root].right < ast.length);
-    assert(strcmp(ast.items[ast.items[ast.root].right].text, "??") == 0);
-    reaper_ast_free(&ast);
-
-    assert(!parse("a ?? b", &ast, &error));
-    assert(!parse("1 ..< 4", &ast, &error));
-    assert(!parse_v2("1 ..< 2 ..= 3", &ast, &error));
+ ReaperAst ast;ReaperParseError error;
+ assert(parse("a =+ b =+ c",&ast,&error));
+ assert(!strcmp(ast.items[ast.root].text,"=+"));
+ assert(!strcmp(ast.items[ast.items[ast.root].right].text,"=+"));
+ reaper_ast_free(&ast);
+ assert(parse("a =$= b =$= c",&ast,&error));
+ assert(!strcmp(ast.items[ast.root].text,"=$="));
+ assert(!strcmp(ast.items[ast.items[ast.root].right].text,"=$="));
+ reaper_ast_free(&ast);
 }
 
 static void zdmo_operator_precedence_test(void)
@@ -264,4 +247,4 @@ static void zdmo_operator_precedence_test(void)
  assert(!strcmp(a.items[a.root].text,"=$="));
  reaper_ast_free(&a);
 }
-int main(void){expressive_v2_parser_test();zdmo_operator_precedence_test();invalid_input_clears_ast_test();precedence_test();power_test();bridge_test();legacy_flow_test();literal_test();trailing_test();paren_test();nesting_limit_test();byte_span_test();json_test();puts("native parser tests: 13 groups passed");return 0;}
+int main(void){zdmo_operator_precedence_test();zdmo_operator_associativity_test();invalid_input_clears_ast_test();precedence_test();power_test();bridge_test();legacy_flow_test();literal_test();trailing_test();paren_test();nesting_limit_test();byte_span_test();json_test();puts("native parser tests: 13 groups passed");return 0;}
