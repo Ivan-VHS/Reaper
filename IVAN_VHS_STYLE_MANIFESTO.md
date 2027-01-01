@@ -120,24 +120,25 @@ Prefer concrete, brushed metal, matte polymer, dark glass and subtle film grain 
 
 ## 7. Repository ecosystem
 
-The following roles are grounded in the currently connected repository set. Local architecture documents remain authoritative for implementation details.
+The live GitHub-connected Ivan-VHS portfolio contains 13 repositories. Every user-assigned task requires a substantive contribution from every repository; the portfolio work order and its CI gate are defined in [ALL_REPOSITORIES_EXECUTION_STANDARD.md](ALL_REPOSITORIES_EXECUTION_STANDARD.md) and [portfolio-work-order.json](portfolio-work-order.json).
 
 | Repository | Primary responsibility |
 | --- | --- |
-| [Reaper](https://github.com/Ivan-VHS/Reaper) | Flow-first programming language, compiler/toolchain and Studio. |
+| [Reaper](https://github.com/Ivan-VHS/Reaper) | Programming language, compiler/toolchain, Studio and canonical portfolio orchestration. |
 | [Pytyliki](https://github.com/Ivan-VHS/Pytyliki) | Native C11 processor diagnostics and bounded hardware measurements. |
-| [OPlague](https://github.com/Ivan-VHS/OPlague) | Device/driver inspection and explicitly guarded management workflows. |
-| [VentuSample](https://github.com/Ivan-VHS/VentuSample) | Native sample creation, DSP and music workstation. |
-| [DAK](https://github.com/Ivan-VHS/DAK) | Experimental operating-system project and desktop experience. |
+| [OPlague](https://github.com/Ivan-VHS/OPlague) | Device/driver inspection, compatibility evidence and guarded management workflows. |
+| [VentuSample](https://github.com/Ivan-VHS/VentuSample) | Sole owner of audio production, sample creation, DSP and music workstation functionality. |
+| [DAK](https://github.com/Ivan-VHS/DAK) | Duck operating-system project; DAK remains the repository slug. |
 | [Kaskad](https://github.com/Ivan-VHS/Kaskad) | Mathematical research corpus and exact reference implementations. |
-| [SAM](https://github.com/Ivan-VHS/SAM) | Local ecosystem control center for guarded GitHub delivery and auto-merge. |
+| [SAM](https://github.com/Ivan-VHS/SAM) | Guarded GitHub delivery, pull-request policy and merge orchestration. |
 | [Kungen](https://github.com/Ivan-VHS/Kungen) | Karate school methodology, curriculum and governance handbook. |
 | [Potreby](https://github.com/Ivan-VHS/Potreby) | Native C++20 tactical fighting-game project. |
 | [DIND](https://github.com/Ivan-VHS/DIND) | Reaper-native video and animation production planning/orchestration. |
 | [Noi](https://github.com/Ivan-VHS/Noi) | Offline-first video player and look-development workstation. |
-| [Builder-UPT](https://github.com/Ivan-VHS/Builder-UPT) | Local build planning, execution, receipts and release packaging. |
+| [Builder-UPT](https://github.com/Ivan-VHS/Builder-UPT) | Local build planning, guarded execution, receipts and release packaging. |
+| [HopeYouRise](https://github.com/Ivan-VHS/HopeYouRise) | Portfolio coordination, repository bootstrap and cross-repository integration evidence until its product scope is formally established. |
 
-Cross-repository integration must respect ownership. In particular, mathematical claims belong to their research sources, operating-system claims to DAK's implementation evidence, audio production to VentuSample, and merge actuation to SAM's guarded GitHub adapter.
+Cross-repository execution is mandatory without collapsing ownership. Each project contributes through the implementation, contract, adapter, test, verification, tooling, research, documentation or other durable artifact that fits its actual role. Audio production remains owned by VentuSample; merge actuation remains guarded by SAM; operating-system product naming is Duck (repository slug DAK); Reaper remains the programming language and portfolio coordinator.
 
 ## 8. Adoption and review
 
