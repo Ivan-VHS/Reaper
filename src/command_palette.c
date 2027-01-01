@@ -103,7 +103,7 @@ size_t reaper_palette_rank(const ReaperPaletteCommand *commands,
     query_size = bounded_length(query, REAPER_PALETTE_QUERY_MAX);
     if (query_size == 0u || query_size > REAPER_PALETTE_QUERY_MAX) return 0u;
     for (index = 0u; index < command_count; ++index) {
-        const size_t id_size = bounded_length(commands[index].id, 96u);
+        const size_t id_size = bounded_length(commands[index].id, REAPER_PALETTE_ID_MAX);
         const size_t label_size = bounded_length(commands[index].label, REAPER_PALETTE_FIELD_MAX);
         const size_t keyword_size = bounded_length(commands[index].keywords, REAPER_PALETTE_FIELD_MAX);
         ReaperPaletteMatch candidate;
@@ -131,4 +131,102 @@ size_t reaper_palette_rank(const ReaperPaletteCommand *commands,
         }
     }
     return written;
+}
+
+
+static bool valid_command_id(const char *command_id) {
+    size_t index;
+    const size_t length = bounded_length(command_id, REAPER_PALETTE_ID_MAX);
+    if (length == 0u || length > REAPER_PALETTE_ID_MAX ||
+        command_id[0] < 'a' || command_id[0] > 'z') return false;
+    for (index = 1u; index < length; ++index) {
+        const char value = command_id[index];
+        const bool letter = value >= 'a' && value <= 'z';
+        const bool digit = value >= '0' && value <= '9';
+        if (!letter && !digit && value != '.' && value != '_' && value != '-')
+            return false;
+    }
+    return true;
+}
+
+static uint64_t capability_for_effect(ReaperPaletteEffect effect) {
+    switch (effect) {
+    case REAPER_PALETTE_EFFECT_PURE:
+        return 0u;
+    case REAPER_PALETTE_EFFECT_WORKSPACE:
+        return REAPER_PALETTE_CAP_WORKSPACE;
+    case REAPER_PALETTE_EFFECT_FILE_READ:
+        return REAPER_PALETTE_CAP_FILE_READ;
+    case REAPER_PALETTE_EFFECT_FILE_WRITE:
+        return REAPER_PALETTE_CAP_FILE_WRITE;
+    case REAPER_PALETTE_EFFECT_PROCESS:
+        return REAPER_PALETTE_CAP_PROCESS;
+    case REAPER_PALETTE_EFFECT_NETWORK:
+        return REAPER_PALETTE_CAP_NETWORK;
+    default:
+        return UINT64_MAX;
+    }
+}
+
+bool reaper_palette_action_valid(const ReaperPaletteAction *action) {
+    const size_t label_size = action == NULL ? 0u :
+        bounded_length(action->command.label, REAPER_PALETTE_FIELD_MAX);
+    const size_t keyword_size = action == NULL ? 0u :
+        bounded_length(action->command.keywords, REAPER_PALETTE_FIELD_MAX);
+    const uint64_t required_effect_capability = action == NULL ? UINT64_MAX :
+        capability_for_effect(action->effect);
+    if (action == NULL || !valid_command_id(action->command.id) ||
+        label_size == 0u || label_size > REAPER_PALETTE_FIELD_MAX ||
+        keyword_size > REAPER_PALETTE_FIELD_MAX || action->handler == NULL ||
+        (action->required_capabilities & ~REAPER_PALETTE_CAP_ALL) != 0u ||
+        required_effect_capability == UINT64_MAX) return false;
+    if (action->effect == REAPER_PALETTE_EFFECT_PURE)
+        return action->required_capabilities == 0u;
+    return (action->required_capabilities & required_effect_capability) != 0u;
+}
+
+bool reaper_palette_registry_valid(const ReaperPaletteAction *actions,
+                                   size_t action_count) {
+    size_t index;
+    if (actions == NULL || action_count == 0u ||
+        action_count > REAPER_PALETTE_ACTION_MAX) return false;
+    for (index = 0u; index < action_count; ++index) {
+        size_t other;
+        if (!reaper_palette_action_valid(&actions[index])) return false;
+        for (other = index + 1u; other < action_count; ++other) {
+            if (strcmp(actions[index].command.id, actions[other].command.id) == 0)
+                return false;
+        }
+    }
+    return true;
+}
+
+ReaperPaletteDispatchStatus reaper_palette_dispatch(
+    const ReaperPaletteAction *actions, size_t action_count,
+    const char *command_id, uint64_t granted_capabilities,
+    size_t *selected_index) {
+    size_t index;
+    size_t found = REAPER_PALETTE_NO_SELECTION;
+    if (selected_index != NULL) *selected_index = REAPER_PALETTE_NO_SELECTION;
+    if (!valid_command_id(command_id) ||
+        (granted_capabilities & ~REAPER_PALETTE_CAP_ALL) != 0u)
+        return REAPER_PALETTE_DISPATCH_INVALID_ARGUMENT;
+    if (!reaper_palette_registry_valid(actions, action_count))
+        return REAPER_PALETTE_DISPATCH_INVALID_REGISTRY;
+    for (index = 0u; index < action_count; ++index) {
+        if (strcmp(actions[index].command.id, command_id) == 0) {
+            if (found != REAPER_PALETTE_NO_SELECTION)
+                return REAPER_PALETTE_DISPATCH_AMBIGUOUS;
+            found = index;
+        }
+    }
+    if (found == REAPER_PALETTE_NO_SELECTION)
+        return REAPER_PALETTE_DISPATCH_NOT_FOUND;
+    if (selected_index != NULL) *selected_index = found;
+    if ((granted_capabilities & actions[found].required_capabilities) !=
+        actions[found].required_capabilities)
+        return REAPER_PALETTE_DISPATCH_CAPABILITY_DENIED;
+    if (!actions[found].handler(actions[found].context))
+        return REAPER_PALETTE_DISPATCH_HANDLER_FAILED;
+    return REAPER_PALETTE_DISPATCH_OK;
 }
