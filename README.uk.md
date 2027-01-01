@@ -1,68 +1,101 @@
-# Clo Reaper — платформа мови програмування Reaper
+<!-- Reaper README · Українська · project maintainer: Ivan-VHS -->
+<div align="center">
+<img src="assets/reaper-hero.svg" alt="Головна графіка мови та інструментів Reaper" width="100%" />
+<img src="assets/reaper-architecture.svg" alt="Архітектура Reaper від вихідного коду до виконання" width="32%" />
+<img src="assets/screenshots/reaper-studio.png" alt="Знімок настільного середовища Reaper Studio" width="32%" />
 
-<p align="center"><strong>CLO REAPER / ЯДРО МОВИ / TOOLCHAIN / STUDIO</strong></p>
-<p align="center">[English (US)](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)</p>
-<p align="center"><sub>SOVEREIGN EDITION 2027 · CLO REAPER</sub></p>
+# Reaper — мова програмування з потоком виконання
 
-[English](README.md) · **Українська** · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
+**Єдине семантичне ядро. Типізований FlowIR. Перевірюване зниження. Передбачуване виконання.**
 
-Clo Reaper — інтегрована платформа, побудована навколо мови програмування Reaper: редактор, компілятор, runtime та інтеграції утворюють єдиний контрактний toolchain.
+[English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
-- Лексер, парсер, профілі синтаксису й структуроване середовище виконання для файлів .rpr.
-- Статичний аналіз і діагностика через командний рядок.
-- Явні імпорти модулів, ізольовані області видимості, кешовані експорти та діагностика циклів залежностей.
-- Canonical IR із можливістю вибору Python bytecode VM; tree-walk interpreter зберігається як шлях сумісності.
-- REPL, JSON-вивід, ліміти виконання та необов'язкові hash-chained журнали аудиту.
-- Інструменти й інтеграції для редакторів, фреймворків і локальних робочих середовищ.
+<img src="https://img.shields.io/badge/Language-.rpr-161616?style=for-the-badge" alt="Reaper .rpr language" />
+<img src="https://img.shields.io/badge/Pipeline-typed_FlowIR-f0c94a?style=for-the-badge" alt="Typed FlowIR" />
+<img src="https://img.shields.io/badge/Tooling-CLI%20%7C%20Studio-161616?style=for-the-badge" alt="CLI and Studio tooling" />
+<img src="https://img.shields.io/badge/README-4_languages-f0c94a?style=for-the-badge" alt="Four languages" />
+</div>
 
-## Стан реалізації
+## Про проєкт
 
-- **.SPIT:** єдина збірка C# 14 / .NET 10 із головною можливістю **Project Compass & Impact Radar**. Вона будує статичну карту .NET workspace, показує прямий і транзитивний радіус впливу проєктів, виявляє розбіжності NuGet-версій, відсутні посилання та цикли, а потім формує digest-прив'язаний план перевірки. Команди: `spit doctor`, `spit impact`, `spit plan`. Аналіз read-only: код не запускається, файли не змінюються. [Специфікація](docs/SPIT_V1.md).
-- **Пакування NuGet:** підготовлено `Reaper.SPIT` (C# бібліотека) та `Reaper.SPIT.Tool` (глобальна команда `spit`). Публікація очікує перевіреного релізу, вільних ідентифікаторів пакетів та секрету `NUGET_API_KEY` у GitHub Actions. [Інструкція релізу](docs/SPIT_NUGET.md).
+Reaper — мова програмування та набір інструментів із пріоритетом потоку виконання для вихідних файлів `.rpr`. В основі — поетапний конвеєр: вихідний текст, типізоване проміжне представлення, перевірюване зниження та артефакт виконання. Репозиторій також містить інструменти мови, нативні компоненти, робочі середовища розробника й явні контракти інтеграцій.
 
-## 3. 🩸 СПЕЦИФІКАЦІЯ КРИВАВОГО ПАКТУ
+## Основні можливості
+
+- Лексер, парсер, профілі синтаксису та структуроване середовище виконання програм `.rpr`.
+- Типізований FlowIR і поетапний конвеєр «вихідний код → перевірка → зниження → артефакт».
+- Вибирана віртуальна машина Python bytecode; інтерпретатор обходу дерева збережений для сумісності.
+- Статична діагностика, REPL, JSON-вивід, ліміти виконання та необов’язкові хеш-ланцюги аудиту.
+- Модулі з явними імпортами, ізольованими областями видимості, кешованими експортами та діагностикою циклів залежностей.
+- Середовища розробника: Clo Reaper Studio, багатодокументний RPR File Editor, інструменти NEKO й утиліти фреймворку SPIT.
+
+## Шлях компіляції та виконання
+
+``.rpr вихідний код` → лексер / парсер → типізований FlowIR → перевірка → верифіковане зниження → VM або цільовий артефакт`
+
+## Технології
+
+| Area | Details |
+|---|---|
+| Вихідна мова | `.rpr` |
+| Середовище й інструменти | Python |
+| Нативні компоненти | C17 / CMake |
+| Інструменти розробника | CLI, REPL, Studio та редактори |
+| Модель інтеграції | Версійовані контракти й окремо налаштовувані адаптери |
 
 ## Швидкий старт
 
-Потрібен Python 3.10 або новіший. Виконуйте команди з кореня репозиторію:
+**Запустити REPL**
 
-~~~bash
+```bash
 python -m reaper --version
 python -m reaper --repl
-~~~
+```
 
-Перевірити файл без його виконання:
+**Перевірити вихідний код без виконання**
 
-~~~bash
+```bash
 python -m reaper --check path/to/program.rpr
-~~~
+```
 
-Запустити програму Reaper:
+**Запустити файл**
 
-~~~bash
+```bash
 python -m reaper path/to/program.rpr
-~~~
+```
 
-## Нативні компоненти
+Optional native targets:
 
-Репозиторій також містить компоненти на C17 та конфігурацію CMake. Нативні цілі можна зібрати компілятором із підтримкою C17:
-
-~~~bash
+```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
-~~~
+```
 
-## Платформи
+## Мапа проєкту
 
-Reference runtime орієнтований на Windows, Linux і macOS. Графічне робоче середовище наразі зосереджене на Windows.
+- [Language runtime and tooling](reaper/)
+- [Applications and developer workbenches](applications/)
+- [Integrations and adapters](integrations/)
+- [Tests and conformance checks](tests/)
+- [Native source and build configuration](CMakeLists.txt)
+
+## Інженерні межі
+
+Поточна віртуальна машина за замовчуванням використовує Python bytecode; інтерпретатор обходу дерева збережений для сумісності. CMake збирає нативні цілі репозиторію, але наявність нативних компонентів не означає, що кожна програма `.rpr` уже компілюється в самостійний нативний виконуваний файл. Адаптери конкретних постачальників залишаються окремими інтеграціями з явним налаштуванням.
 
 ## Документація
 
-- [Посібник із мови](LANGUAGE.md)
+- [Посібник з мови](LANGUAGE.md)
 - [Початок роботи](GETTING_STARTED.md)
-- [Контракт проєкту](docs/UNIFIED_PROJECT_CONTRACT.md)
-- [Приклади](examples/README.md)
+- [Архітектура](ARCHITECTURE.md)
+- [Контракт Flow-First конвеєра](PRODUCT_CORE_V1.md)
+- [Інтерактивний атлас модулів](PROJECT_ATLAS.md)
+- [Фреймворк SPIT](docs/SPIT_V1.md)
+- [Локальний процес ImageForge](docs/IMAGEFORGE_V1.md)
 
-## Участь і ліцензія
+- [Licensing and collaboration](LICENSING_AND_COLLABORATION.md)
+- [Release history](https://github.com/Ivan-VHS/Reaper/releases)
 
-Дивіться [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) та [LICENSE](LICENSE).
+## Керівник проєкту
+
+[ Ivan-VHS ](https://github.com/Ivan-VHS) · [Ліцензія](LICENSE)
