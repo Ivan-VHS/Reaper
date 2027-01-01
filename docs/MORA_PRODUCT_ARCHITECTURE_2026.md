@@ -14,7 +14,7 @@ The ecosystem follows a **six-product / one-visual-contract** architecture:
 |---|---|---|---|
 | Reaper Studio | Author, inspect, run and debug code; manage projects and runtimes | Tk desktop IDE + Kontexa local web workspace | Reaper parser, type/runtime, debugger, project services |
 | Pytyliki Processor Lab | Inspect processor capabilities, run bounded benchmarks, inspect memory/DSP evidence | Win32 C workstation | C11 processor/benchmark/audio core |
-| DAK / DuckOS | Navigate the OS, launch applications, switch workspaces and inspect system state | Desktop/mobile-responsive web shell + native OS shell | DAK window/workspace policy, local host and capability broker |
+| DAK | Navigate the OS, launch applications, switch workspaces and inspect system state | Desktop/mobile-responsive web shell + native OS shell | DAK window/workspace policy, local host and capability broker |
 | OPlague Device Workbench | Scan and inspect devices, inspect evidence, verify local data-only bundles | Rust + Slint native workbench; auxiliary Tk tools | Rust application services and `oplague-core` |
 | VentuSample Audio Workshop | Create sessions, edit patterns/samples, process audio and queue offline renders | Qt Widgets desktop application | C++ session/generation/DSP/render services |
 | Kaskad Research Atlas | Read, compare and cite mathematical research artifacts | Static responsive website | Canonical Markdown, LaTeX, formal artifacts and proof records |
@@ -58,7 +58,7 @@ Kontexa is a separate local web workspace: Translate, Glossary, History, Documen
 - **Source Review**: read-only diagnostics and evidence for inspected code.
 - **Motion / Theme Settings**: MORA mode, reduced motion and eco visuals.
 
-### DAK / DuckOS
+### DAK
 
 - **Desktop / Home**: dock, launcher, recent workspaces and system status.
 - **Application Catalog**: registered apps, trust metadata and launch actions.
