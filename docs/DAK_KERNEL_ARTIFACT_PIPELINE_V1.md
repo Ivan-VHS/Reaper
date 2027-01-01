@@ -29,6 +29,24 @@ The source compiler remains a bounded scalar subset. The new artifact layer does
 
 The builder never maps memory, transfers control, enables interrupts, invokes Limine, or starts a desktop session.
 
+## Command-line delivery tool
+
+CMake builds `reaper-dak-kernel-image`, a bounded command-line frontend over
+the same artifact API. It reads DAK-marked ET_REL object files, validates the
+complete input set, links the image, and publishes the output through a
+temporary file followed by rename. Each input is limited to 64 MiB, the total
+input set to 512 MiB, and object count to 256.
+
+```sh
+reaper-dak-kernel-image build --entry _start --output build/dak/kernel.elf build/boot.o build/kernel.o
+reaper-dak-kernel-image verify build/dak/kernel.elf
+```
+
+The verify command reports the ELF entry and PT_LOAD count only after the DAK
+ABI note and loader plan have passed. It does not load the image into memory
+or execute it.
+
+
 ## Build and test
 
 ```sh
