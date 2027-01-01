@@ -24,10 +24,8 @@ typedef struct {
 } MockChannel;
 
 static void prepare_response(MockChannel *mock) {
-    static const char payload[] =
-        "{\\\"schema\\\":\\\"vhs.module-result.v1\\\",\\\"request_id\\\":\\\"req-1\\\",\\\"ok\\\":true,\\\"result\\\":42}";
-    static const char mismatched_payload[] =
-        "{\\\"schema\\\":\\\"vhs.module-result.v1\\\",\\\"request_id\\\":\\\"req-2\\\",\\\"ok\\\":true,\\\"result\\\":42}";
+    static const char payload[] = "{\"schema\":\"vhs.module-result.v1\",\"request_id\":\"req-1\",\"ok\":true,\"result\":42}";
+    static const char mismatched_payload[] = "{\"schema\":\"vhs.module-result.v1\",\"request_id\":\"req-2\",\"ok\":true,\"result\":42}";
     const char *selected_payload = mock->force_mismatched_response_id != 0
         ? mismatched_payload : payload;
     size_t selected_length = strlen(selected_payload);
@@ -48,7 +46,6 @@ static void prepare_response(MockChannel *mock) {
     memcpy(mock->response + 4U, selected_payload, selected_length);
     mock->response_size = 4U + selected_length;
 }
-
 static ReaperProviderIoStatus mock_write(
     void *context, const void *bytes, size_t byte_count, size_t *written
 ) {
