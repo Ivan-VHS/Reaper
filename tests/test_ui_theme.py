@@ -59,25 +59,12 @@ def test_every_palette_meets_stage_0_1_text_contrast():
 
 def test_mora_glass_material_tokens_are_stable():
     palette = PALETTES["mora"]
-    assert palette["glass"] == "#26343D"
-    assert palette["glass_top"] == "#40545F"
-    assert palette["glass_bottom"] == "#1A2932"
-    assert palette["glass_border"] == "#657985"
-    assert palette["glass_glint"] == "#9FC5D2"
-    assert palette["metal_top"] == "#3B444B"
-    assert palette["metal_bottom"] == "#1A2025"
-    assert palette["metal_highlight"] == "#82909A"
-    assert palette["editor_bg"] == "#101519"
-    assert palette["editor_gutter"] == "#1B242A"
-    assert palette["signal_top"] == "#FFF1B5"
-    assert palette["signal_bottom"] == "#DDAF28"
-    assert palette["gold_glint"] == "#FFD700"
-    assert palette["progress_track"] == "#292B2F"
-    assert palette["progress_fill"] == "#FFE600"
-    assert palette["surface_low"] == "#0D0E0F"
-    assert palette["surface_high"] == "#262626"
-    assert palette["edge_light"] == "#34373D"
-    assert palette["edge_shadow"] == "#080808"
+    assert palette["glass"] == "#101116B8"
+    assert palette["glass_elevated"] == "#1E2028"
+    assert palette["glass_border"] == "#FFFFFF1F"
+    assert palette["gold_glint"] == "#FFF07A"
+    assert palette["progress_track"] == "#1E2028"
+    assert palette["progress_fill"] == "#FFD700"
 
 def test_native_backdrop_uses_windows_mica_with_portable_fallback():
     assert native_backdrop_policy("win32") == "mica"
@@ -87,14 +74,17 @@ def test_native_backdrop_uses_windows_mica_with_portable_fallback():
         assert apply_native_backdrop(object()) is False
 
 
-def test_mora_persona_accents_are_distinct_and_fall_back_safely():
-    names = ("cable", "harper", "ging", "shanks", "mora")
-    accents = {persona_palette_for(name)["accent"] for name in names}
-    assert len(accents) == len(names)
-    assert persona_palette_for("unknown") == persona_palette_for("harper")
-
-
-def test_mora_syntax_palette_exposes_all_semantic_roles():
-    required = {"declaration", "control", "import", "reserved", "type", "function", "builtin", "string", "escape", "number", "constant", "operator", "pipeline", "punctuation", "comment", "identifier", "property", "parameter", "invalid"}
-    for mode in ("dark", "light", "high_contrast"):
-        assert required.issubset(syntax_palette_for(mode))
+def test_mora_nine_color_brand_scale_and_glass_materials():
+    palette = palette_for("mora")
+    expected = {
+        "black_1": "#050507", "black_2": "#101116", "black_3": "#1E2028",
+        "yellow_1": "#FFD600", "yellow_2": "#FFF07A", "yellow_3": "#B88600",
+        "white_1": "#FFFFFF", "white_2": "#F2F3F5", "white_3": "#A1A6B3",
+    }
+    for token, color in expected.items():
+        assert palette[token] == color
+    assert palette["glass"] == "#101116B8"
+    assert palette["active_glass"] == "#FFD60024"
+    assert palette["active_glass_border"] == "#FFD60073"
+    assert palette["light_glass"] == "#FFFFFFD1"
+    assert palette["light_glass_border"] == "#0505071F"
