@@ -47,7 +47,7 @@ export craft crown_four_square_name(square) {
     }
     make file := square % CROWN_FOUR_BOARD_SIDE
     make rank := 5 - (square - file) / CROWN_FOUR_BOARD_SIDE
-    yield "ABCDE"[file] + rank
+    yield ["ABCDE"[file], rank]
 }
 
 export craft crown_four_progress_valid(progress) {
