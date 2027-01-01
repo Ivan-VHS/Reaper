@@ -1,0 +1,13 @@
+# Reaper Unified Repository Kernel v1 conformance.
+import "../core/repository_kernel.rpr" as kernel
+
+make catalog := kernel["repository_catalog_v1"]()
+make manifest := kernel["repository_kernel_manifest_v1"]()
+assert(size(catalog) == 13, "the portfolio contains all 13 repositories")
+assert(kernel["repository_catalog_valid_v1"](), "repository ids are unique")
+assert(kernel["repository_find_v1"]("reaper")["repository"] == "Ivan-VHS/Reaper", "Reaper is the canonical entry point")
+assert(kernel["repository_find_v1"]("hope-you-rise")["repository"] == "Ivan-VHS/HopeYouRise", "HopeYouRise is a first-class engine provider")
+assert(manifest["native_entrypoint"] == "reaper_repository_call_v1", "the C17 kernel is the native dispatch entrypoint")
+assert(manifest["provider_registration"] == "reaper_repository_provider_register_v1", "providers use explicit registration")
+assert(manifest["catalog_valid"], "kernel manifest reflects a valid catalogue")
+emit "REAPER_UNIFIED_REPOSITORY_KERNEL_V1:PASS"
