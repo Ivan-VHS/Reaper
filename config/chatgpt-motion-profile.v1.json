@@ -1,0 +1,51 @@
+{
+  "schema": "ivhs.chatgpt-motion-profile.v1",
+  "profile_version": "1.0.0",
+  "repository": "Ivan-VHS/Reaper",
+  "product_role": "programming_language_and_toolchain_demo",
+  "purpose": "Create motion explainers for the Reaper language, typed FlowIR pipeline, CLI, Studio and verified lowering.",
+  "handoff": {
+    "generation_surface": "ChatGPT user interface",
+    "invocation": "manual_copy_paste_and_manual_download",
+    "direct_api_assumed": false,
+    "credentials": "never stored in repository"
+  },
+  "motion_outputs": {
+    "gif": "small IDE, diagnostics and CLI workflow loops (3–7 seconds)",
+    "video": "feature tours and source-to-artifact explainers (20–60 seconds)"
+  },
+  "visual_direction": {
+    "style": "precise code-editor cinematography, clean syntax color, pipeline diagrams, developer-workbench motion",
+    "palette": [
+      "graphite",
+      "white",
+      "signal yellow"
+    ],
+    "continuity_invariants": [
+      "Spell the language name exactly Reaper.",
+      "Show only syntax, commands, diagnostics and compiler stages grounded in current source or docs.",
+      "Do not invent runtime behavior, performance numbers, supported targets or passing test results."
+    ],
+    "exclusions": [
+      "RIPER spelling",
+      "invented language syntax",
+      "fake compiler output",
+      "fabricated benchmarks",
+      "fake CI results",
+      "unimplemented editor features"
+    ]
+  },
+  "quality_gates": [
+    "source_reference_attached",
+    "factual_claims_verified",
+    "text_and_numbers_legible",
+    "identity_and_layout_stable",
+    "no_flicker_or_unintended_motion",
+    "rights_and_provenance_recorded"
+  ],
+  "integration": {
+    "canonical_prompt_pack": "prompts/CHATGPT_GIF_VIDEO_PROMPTS.md",
+    "workflow_doc": "docs/CHATGPT_GIF_VIDEO_WORKFLOW.md",
+    "evidence_owner": "Reaper"
+  }
+}
