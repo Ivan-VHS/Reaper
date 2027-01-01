@@ -33,9 +33,10 @@
         "src/reaper/portfolio_gateway_v1.rpr",
         "src/reaper/tests/portfolio_gateway_v1_tests.rpr",
         ".portfolio/task.json",
-        ".gitmodules"
+        ".gitmodules",
+        ".github/workflows/zig-integration.yml"
       ],
-      "evidence": "The domain-specific reciprocal gateway, focused test and local portfolio task record are committed on feat/reaper-portfolio-federation-2027-01-01. Integration maturity is recorded as reference_runtime_contract; test execution remains pending and no peer-native action is claimed as executed by Reaper. A CI checkout failure caused by missing .gitmodules data for gitlink(s) was repaired on the peer task branch; rerun pending.",
+      "evidence": "The domain-specific reciprocal gateway, focused test and local portfolio task record are committed on feat/reaper-portfolio-federation-2027-01-01. Integration maturity is recorded as reference_runtime_contract; test execution remains pending and no peer-native action is claimed as executed by Reaper. A CI checkout failure caused by missing .gitmodules data for gitlink(s) was repaired on the peer task branch; rerun pending. CI/build infrastructure repairs were committed in .github/workflows/zig-integration.yml; workflow reruns pending.",
       "status": "implemented",
       "verification_status": "pending",
       "integration_maturity": "reference_runtime_contract"
@@ -73,7 +74,7 @@
         ".portfolio/task.json",
         ".gitmodules"
       ],
-      "evidence": "The domain-specific reciprocal gateway, focused test and local portfolio task record are committed on feat/reaper-portfolio-federation-2027-01-01. Integration maturity is recorded as reference_runtime_contract; test execution remains pending and no peer-native action is claimed as executed by Reaper. OPlague's failed checkout was traced to a missing .gitmodules entry for src/ecosystem/Reaper and repaired on the declared branch; rerun is pending. A CI checkout failure caused by missing .gitmodules data for gitlink(s) was repaired on the peer task branch; rerun pending.",
+      "evidence": "The domain-specific reciprocal gateway, focused test and local portfolio task record are committed on feat/reaper-portfolio-federation-2027-01-01. Integration maturity is recorded as reference_runtime_contract; test execution remains pending and no peer-native action is claimed as executed by Reaper. OPlague's failed checkout was traced to a missing .gitmodules entry for src/ecosystem/Reaper and repaired on the declared branch; rerun is pending. A CI checkout failure caused by missing .gitmodules data for gitlink(s) was repaired on the peer task branch; rerun pending. CI/build infrastructure repairs were committed in .gitmodules; workflow reruns pending.",
       "status": "implemented",
       "verification_status": "pending",
       "integration_maturity": "reference_runtime_contract"
@@ -88,9 +89,13 @@
         "src/reaper/portfolio_gateway_v1.rpr",
         "src/reaper/tests/portfolio_gateway_v1_tests.rpr",
         ".portfolio/task.json",
-        ".gitmodules"
+        ".gitmodules",
+        ".github/workflows/ventusample-native-desktop.yml",
+        ".github/workflows/native-validation.yml",
+        ".github/workflows/ivhs-polyglot-runtime-fabric.yml",
+        ".github/ivhs_polyglot_fabric.rpr"
       ],
-      "evidence": "The domain-specific reciprocal gateway, focused test and local portfolio task record are committed on feat/reaper-portfolio-federation-2027-01-01. Integration maturity is recorded as reference_runtime_contract; test execution remains pending and no peer-native action is claimed as executed by Reaper. A CI checkout failure caused by missing .gitmodules data for gitlink(s) was repaired on the peer task branch; rerun pending.",
+      "evidence": "The domain-specific reciprocal gateway, focused test and local portfolio task record are committed on feat/reaper-portfolio-federation-2027-01-01. Integration maturity is recorded as reference_runtime_contract; test execution remains pending and no peer-native action is claimed as executed by Reaper. A CI checkout failure caused by missing .gitmodules data for gitlink(s) was repaired on the peer task branch; rerun pending. CI/build infrastructure repairs were committed in .github/workflows/ventusample-native-desktop.yml, .github/workflows/native-validation.yml, .github/workflows/ivhs-polyglot-runtime-fabric.yml, .github/ivhs_polyglot_fabric.rpr; workflow reruns pending.",
       "status": "implemented",
       "verification_status": "pending",
       "integration_maturity": "reference_runtime_contract"
@@ -105,9 +110,10 @@
         "src/reaper/portfolio_gateway_v1.rpr",
         "src/reaper/tests/portfolio_gateway_v1_tests.rpr",
         ".portfolio/task.json",
-        ".gitmodules"
+        ".gitmodules",
+        ".github/workflows/os-readiness.yml"
       ],
-      "evidence": "The domain-specific reciprocal gateway, focused test and local portfolio task record are committed on feat/reaper-portfolio-federation-2027-01-01. Integration maturity is recorded as reference_runtime_contract; test execution remains pending and no peer-native action is claimed as executed by Reaper. A CI checkout failure caused by missing .gitmodules data for gitlink(s) was repaired on the peer task branch; rerun pending.",
+      "evidence": "The domain-specific reciprocal gateway, focused test and local portfolio task record are committed on feat/reaper-portfolio-federation-2027-01-01. Integration maturity is recorded as reference_runtime_contract; test execution remains pending and no peer-native action is claimed as executed by Reaper. A CI checkout failure caused by missing .gitmodules data for gitlink(s) was repaired on the peer task branch; rerun pending. CI/build infrastructure repairs were committed in .github/workflows/os-readiness.yml; workflow reruns pending.",
       "status": "implemented",
       "verification_status": "pending",
       "integration_maturity": "reference_runtime_contract"
@@ -122,9 +128,10 @@
         "src/reaper/portfolio_gateway_v1.rpr",
         "src/reaper/tests/portfolio_gateway_v1_tests.rpr",
         ".portfolio/task.json",
-        ".gitmodules"
+        ".gitmodules",
+        ".github/workflows/zig-integration.yml"
       ],
-      "evidence": "The domain-specific reciprocal gateway, focused test and local portfolio task record are committed on feat/reaper-portfolio-federation-2027-01-01. Integration maturity is recorded as reference_runtime_contract; test execution remains pending and no peer-native action is claimed as executed by Reaper. A CI checkout failure caused by missing .gitmodules data for gitlink(s) was repaired on the peer task branch; rerun pending.",
+      "evidence": "The domain-specific reciprocal gateway, focused test and local portfolio task record are committed on feat/reaper-portfolio-federation-2027-01-01. Integration maturity is recorded as reference_runtime_contract; test execution remains pending and no peer-native action is claimed as executed by Reaper. A CI checkout failure caused by missing .gitmodules data for gitlink(s) was repaired on the peer task branch; rerun pending. CI/build infrastructure repairs were committed in .github/workflows/zig-integration.yml; workflow reruns pending.",
       "status": "implemented",
       "verification_status": "pending",
       "integration_maturity": "reference_runtime_contract"
