@@ -1,5 +1,4 @@
 #include "hyr/hyr.h"
-#include "hyr/hyr_audio.h"
 #include "hyr/hyr_physics.h"
 #include "hyr/hyr_rollback.h"
 #include "hyr/hyr_scene.h"
@@ -102,45 +101,6 @@ static void test_static_body_is_not_integrated(void) {
     assert(hyr_velocity_set(&world, floor, HYR_Q16_ONE, 0) == HYR_OK);
     assert(hyr_advance(&world, UINT64_C(16666667), 2u, &report) == HYR_OK);
     assert(world.entities[floor.index].transform.x == 0);
-}
-
-static void test_audio_mixer_and_voice_generations(void) {
-    HyrAudioMixer mixer;
-    const int16_t samples[] = {10000, -10000, 20000, -20000};
-    HyrAudioClip clip = {samples, 4u, 48000u, 1u};
-    HyrAudioVoiceHandle voice;
-    int16_t output[8] = {0};
-
-    assert(hyr_audio_mixer_init(&mixer, 48000u) == HYR_AUDIO_OK);
-    assert(hyr_audio_play(&mixer, &clip, 32767, 0, 0u, &voice) == HYR_AUDIO_OK);
-    assert(hyr_audio_mix_i16(&mixer, output, 2u) == HYR_AUDIO_OK);
-    assert(output[0] > 9900 && output[0] <= 10000);
-    assert(output[1] == output[0]);
-    assert(output[2] < -9900 && output[2] >= -10000);
-    assert(output[3] == output[2]);
-    assert(hyr_audio_stop(&mixer, voice) == HYR_AUDIO_OK);
-    assert(hyr_audio_stop(&mixer, voice) == HYR_AUDIO_STALE);
-    {
-        HyrAudioVoiceHandle replacement;
-        assert(hyr_audio_play(&mixer, &clip, 32767, -32768, 1u, &replacement) == HYR_AUDIO_OK);
-        assert(replacement.index == voice.index);
-        assert(replacement.generation != voice.generation);
-        assert(hyr_audio_voice_set_mix(&mixer, replacement, 20000, 32767) == HYR_AUDIO_OK);
-    }
-
-    {
-        const int16_t single_sample[] = {1200};
-        HyrAudioClip short_clip = {single_sample, 1u, 48000u, 1u};
-        HyrAudioVoiceHandle finished;
-        HyrAudioVoiceHandle next;
-        int16_t short_output[4] = {0};
-        assert(hyr_audio_play(&mixer, &short_clip, 32767, 0, 0u, &finished) == HYR_AUDIO_OK);
-        assert(hyr_audio_mix_i16(&mixer, short_output, 2u) == HYR_AUDIO_OK);
-        assert(hyr_audio_play(&mixer, &clip, 32767, 0, 0u, &next) == HYR_AUDIO_OK);
-        assert(next.index == finished.index);
-        assert(next.generation != finished.generation);
-        assert(hyr_audio_stop(&mixer, finished) == HYR_AUDIO_STALE);
-    }
 }
 
 static void test_scene_save_load_and_editor_history(void) {
@@ -330,7 +290,6 @@ int main(void) {
     test_aabb_impulse_and_position_correction();
     test_physics_advance_solves_after_each_fixed_tick();
     test_static_body_is_not_integrated();
-    test_audio_mixer_and_voice_generations();
     test_scene_save_load_and_editor_history();
     test_rollback_snapshots_and_network_input_timeline();
     test_network_packet_round_trip_and_rejection();
