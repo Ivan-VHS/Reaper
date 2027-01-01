@@ -1,8 +1,25 @@
 package org.ivanvhs.bav;
 
+import com.sun.source.tree.BinaryTree;
+import com.sun.source.tree.CompilationUnitTree;
+import com.sun.source.tree.ExpressionTree;
+import com.sun.source.tree.ImportTree;
+import com.sun.source.tree.LiteralTree;
+import com.sun.source.tree.MemberSelectTree;
+import com.sun.source.tree.MethodInvocationTree;
+import com.sun.source.tree.MethodTree;
+import com.sun.source.tree.NewClassTree;
+import com.sun.source.tree.ReturnTree;
+import com.sun.source.tree.Tree;
+import com.sun.source.tree.VariableTree;
+import com.sun.source.util.JavacTask;
+import com.sun.source.util.SourcePositions;
+import com.sun.source.util.TreePathScanner;
+import com.sun.source.util.Trees;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
+import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
@@ -10,7 +27,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
-import java.nio.file.StandardOpenOption;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardOpenOption;
@@ -158,27 +174,6 @@ public final class Bav {
 
     private record Rule(String id, String severity, String enforcement, String remediation) {}
 
-    private static final Map<String, Rule> RULES = Map.ofEntries(
-            Map.entry("BAV-J-001", new Rule("BAV-J-001", "critical", "block",
-                    "Remove the credential, revoke or rotate it, and move secrets to a dedicated secret store.")),
-            Map.entry("BAV-J-002", new Rule("BAV-J-002", "high", "review",
-                    "Replace shell-like process construction with a narrowly scoped API and fixed argument vectors.")),
-            Map.entry("BAV-J-003", new Rule("BAV-J-003", "high", "review",
-                    "Avoid native Java object deserialization for untrusted data; use a bounded, schema-driven format.")),
-            Map.entry("BAV-J-004", new Rule("BAV-J-004", "high", "review",
-                    "Disable external entities and external DTD/schema access, enable secure processing, and fail closed.")),
-            Map.entry("BAV-J-005", new Rule("BAV-J-005", "high", "review",
-                    "Use normal certificate-chain and hostname verification; never accept every peer.")),
-            Map.entry("BAV-J-006", new Rule("BAV-J-006", "high", "review",
-                    "Use modern, explicitly configured cryptographic algorithms and authenticated modes.")),
-            Map.entry("BAV-J-007", new Rule("BAV-J-007", "high", "review",
-                    "Use PreparedStatement parameters; do not concatenate untrusted values into SQL.")),
-            Map.entry("BAV-J-008", new Rule("BAV-J-008", "high", "review",
-                    "Normalize archive entry paths and verify they remain inside the extraction root.")),
-            Map.entry("BAV-J-009", new Rule("BAV-J-009", "medium", "review",
-                    "Re-scan after the file is stable and keep oversized or changing inputs explicitly marked as incomplete."))
-    );
-
     public static Map<String, Object> scan(Path requestedRoot) throws IOException {
         Path root = requestedRoot.toRealPath();
         if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) {
@@ -188,11 +183,8 @@ public final class Bav {
         List<FileEntry> paths = new ArrayList<>();
         List<Finding> findings = new ArrayList<>();
         Map<String, String> normalizedPaths = new HashMap<>();
-        long totalBytes = 0L;
-        long scannedBytes = 0L;
-        int textFiles = 0;
-        int nonTextFiles = 0;
-        int oversizedTextFiles = 0;
+        long[] totalBytes = {0L};
+        int[] directoryCount = {0};
 
         Files.walkFileTree(root, new SimpleFileVisitor<>() {
             @Override
@@ -211,23 +203,28 @@ public final class Bav {
                 if (paths.size() >= MAX_FILES) {
                     throw new IOException("workspace exceeds the BAV Java file-count limit");
                 }
-                String relative = root.relativize(file).toString().replace('\\', '/');
-                paths.add(new FileEntry(file, relative, attrs.isSymbolicLink(),
-                        attrs.isRegularFile(), attrs.size()));
+                long size = Math.max(0L, attrs.size());
+                if (size > MAX_TOTAL_BYTES - totalBytes[0]) {
+                    throw new IOException("workspace exceeds the BAV Java total-byte limit");
+                }
+                totalBytes[0] += size;
+                paths.add(file);
                 return FileVisitResult.CONTINUE;
             }
         });
-        paths.sort(Comparator.comparing(FileEntry::relative));
 
-        List<FileEntry> textEntries = new ArrayList<>();
-        for (FileEntry entry : paths) {
-            String relative = entry.relative();
-            if (entry.symbolicLink()) {
+        paths.sort(Comparator.comparing(path -> root.relativize(path).toString().replace('\\', '/')));
+        long scannedBytes = 0L;
+        int textFiles = 0;
+
+        for (Path file : paths) {
+            String relative = root.relativize(file).toString().replace('\\', '/');
+            if (Files.isSymbolicLink(file)) {
                 add(findings, "BAV-J-008", relative, null,
-                        "symbolic link requires explicit trust-boundary review");
+                        "symbolic link is not followed; inspect its target and trust boundary explicitly");
                 continue;
             }
-            if (!entry.regularFile()) {
+            if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
                 continue;
             }
 
@@ -241,62 +238,45 @@ public final class Bav {
                 add(findings, "BAV-J-008", relative, null, "reserved Windows device name in path");
             }
 
-            long size = entry.size();
-            if (size < 0L || size > MAX_TOTAL_BYTES - totalBytes) {
-                throw new IOException("workspace exceeds the BAV Java total-byte limit");
-            }
-            totalBytes += size;
-
-            if (!isTextFile(entry.path())) {
-                nonTextFiles++;
+            if (!isTextFile(file)) {
                 continue;
             }
+            long size = Files.size(file);
             if (size > MAX_FILE_BYTES) {
-                oversizedTextFiles++;
-                add(findings, "BAV-J-009", relative, null,
-                        "text file exceeds the per-file inspection limit; content coverage is incomplete");
+                add(findings, "BAV-J-008", relative, null,
+                        "text file exceeds the per-file inspection limit; content was not inspected");
                 continue;
             }
-            textEntries.add(entry);
-        }
-
-        textEntries.sort(Comparator
-                .comparingInt((FileEntry entry) -> isPriorityPath(entry.relative()) ? 0 : 1)
-                .thenComparing(FileEntry::relative));
-        int priorityPaths = (int) textEntries.stream()
-                .filter(entry -> isPriorityPath(entry.relative())).count();
-        int workers = Math.min(maxWorkerCount(), Math.max(1, textEntries.size()));
-        int queueCapacity = Math.max(1, workers * 2);
-        ThreadPoolExecutor executor = new ThreadPoolExecutor(
-                workers, workers, 0L, TimeUnit.MILLISECONDS,
-                new ArrayBlockingQueue<>(queueCapacity),
-                new ThreadPoolExecutor.CallerRunsPolicy());
-        List<Future<FileResult>> tasks = new ArrayList<>(textEntries.size());
-
-        try {
-            for (FileEntry entry : textEntries) {
-                tasks.add(executor.submit(() -> inspectTextFile(entry)));
+            long remaining = MAX_TOTAL_BYTES - scannedBytes;
+            if (remaining <= 0) {
+                throw new IOException("BAV Java text inspection reached the total-byte limit");
             }
-            executor.shutdown();
 
-            for (Future<FileResult> task : tasks) {
-                FileResult result = task.get();
-                scannedBytes += result.bytesScanned();
-                textFiles += result.textFiles();
-                findings.addAll(result.findings());
+            byte[] raw;
+            try {
+                raw = readBounded(file, Math.min(MAX_FILE_BYTES, remaining));
+            } catch (IOException exception) {
+                add(findings, "BAV-J-008", relative, null,
+                        "file could not be read within the scanner's bounded, no-follow inspection path");
+                continue;
             }
-        } catch (InterruptedException exception) {
-            executor.shutdownNow();
-            Thread.currentThread().interrupt();
-            throw new IOException("BAV Java Guard scan was interrupted", exception);
-        } catch (ExecutionException exception) {
-            executor.shutdownNow();
-            Throwable cause = exception.getCause();
-            throw new IOException("BAV Java Guard could not inspect an input safely",
-                    cause == null ? exception : cause);
-        } finally {
-            if (!executor.isTerminated()) {
-                executor.shutdownNow();
+            scannedBytes += raw.length;
+
+            String source;
+            try {
+                source = StandardCharsets.UTF_8.newDecoder()
+                        .onMalformedInput(CodingErrorAction.REPORT)
+                        .onUnmappableCharacter(CodingErrorAction.REPORT)
+                        .decode(ByteBuffer.wrap(raw)).toString();
+            } catch (CharacterCodingException exception) {
+                add(findings, "BAV-J-008", relative, null, "text source is not valid UTF-8");
+                continue;
+            }
+
+            textFiles++;
+            inspectText(source, relative, findings);
+            if (relative.toLowerCase(Locale.ROOT).endsWith(".java")) {
+                inspectJava(source, relative, findings);
             }
         }
 
@@ -330,105 +310,25 @@ public final class Bav {
                 "read_only", true, "project_code_execution", false,
                 "java_analysis", "JDK compiler AST parse; no project classpath or annotation processing"));
         report.put("scan", Map.of("tracked_paths", paths.size(), "text_files_scanned", textFiles,
-                "bytes_scanned", scannedBytes, "total_workspace_bytes", totalBytes,
-                "non_text_files_skipped", nonTextFiles, "oversized_text_files", oversizedTextFiles));
-        report.put("sensors", Map.of(
-                "architecture", "compound-eye.v1",
-                "panoramic_paths", paths.size(),
-                "parallel_workers", workers,
-                "bounded_queue_capacity", queueCapacity,
-                "priority_control_plane_paths", priorityPaths,
-                "backpressure", "caller-runs",
-                "deterministic_findings_order", true,
-                "read_only", true));
+                "bytes_scanned", scannedBytes, "total_workspace_bytes", totalBytes[0]));
         return report;
     }
 
-    private static int maxWorkerCount() {
-        return Math.max(1, Math.min(8, Runtime.getRuntime().availableProcessors()));
-    }
-
-    private static boolean isPriorityPath(String relative) {
-        String path = relative.replace('\\', '/').toLowerCase(Locale.ROOT);
-        String name = path.substring(path.lastIndexOf('/') + 1);
-        return path.startsWith(".github/workflows/")
-                || path.startsWith(".gitlab/ci/")
-                || path.startsWith(".circleci/")
-                || path.startsWith("security/")
-                || path.startsWith("reaper/security/")
-                || Set.of("pyproject.toml", "setup.py", "setup.cfg", "requirements.txt",
-                        "pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle",
-                        "settings.gradle.kts", "package.json", "package-lock.json",
-                        "cargo.toml", "cargo.lock", "go.mod", "go.sum", "cmakelists.txt",
-                        "dockerfile", "makefile").contains(name)
-                || name.endsWith(".lock");
-    }
-
-    private static FileResult inspectTextFile(FileEntry entry) throws IOException {
-        List<Finding> findings = new ArrayList<>();
-        BasicFileAttributes before = Files.readAttributes(
-                entry.path(), BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-        if (before.isSymbolicLink() || !before.isRegularFile()) {
-            add(findings, "BAV-J-008", entry.relative(), null,
-                    "file type changed before inspection; input was not followed");
-            return new FileResult(0L, 0, List.copyOf(findings));
-        }
-        if (before.size() > MAX_FILE_BYTES) {
-            add(findings, "BAV-J-009", entry.relative(), null,
-                    "text file grew beyond the per-file inspection limit; content coverage is incomplete");
-            return new FileResult(0L, 0, List.copyOf(findings));
-        }
-
-        byte[] raw;
-        try (InputStream input = Files.newInputStream(
-                    entry.path(), StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS);
-             ByteArrayOutputStream output = new ByteArrayOutputStream(
-                    (int) Math.min(before.size(), 64L * 1024L))) {
+    private static byte[] readBounded(Path file, long limit) throws IOException {
+        try (var input = Files.newInputStream(file, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS);
+             var output = new ByteArrayOutputStream((int) Math.min(limit, 8192L))) {
             byte[] buffer = new byte[8192];
+            long total = 0L;
             int read;
             while ((read = input.read(buffer)) != -1) {
-                if (output.size() > MAX_FILE_BYTES - read) {
-                    add(findings, "BAV-J-009", entry.relative(), null,
-                            "text file grew beyond the per-file inspection limit; content coverage is incomplete");
-                    return new FileResult(output.size(), 0, List.copyOf(findings));
+                if (read > limit - total) {
+                    throw new IOException("file grew beyond the inspection limit");
                 }
                 output.write(buffer, 0, read);
+                total += read;
             }
-            raw = output.toByteArray();
+            return output.toByteArray();
         }
-
-        BasicFileAttributes after = Files.readAttributes(
-                entry.path(), BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-        Object beforeKey = before.fileKey();
-        Object afterKey = after.fileKey();
-        boolean identityChanged = beforeKey != null && afterKey != null && !beforeKey.equals(afterKey);
-        boolean changedDuringRead = after.isSymbolicLink() || !after.isRegularFile()
-                || identityChanged
-                || before.size() != after.size()
-                || !before.lastModifiedTime().equals(after.lastModifiedTime())
-                || raw.length != after.size();
-        if (changedDuringRead) {
-            add(findings, "BAV-J-009", entry.relative(), null,
-                    "file changed during inspection; result is incomplete and requires a stable rescan");
-            return new FileResult(raw.length, 0, List.copyOf(findings));
-        }
-
-        String source;
-        try {
-            source = StandardCharsets.UTF_8.newDecoder()
-                    .onMalformedInput(CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(CodingErrorAction.REPORT)
-                    .decode(ByteBuffer.wrap(raw)).toString();
-        } catch (CharacterCodingException exception) {
-            add(findings, "BAV-J-008", entry.relative(), null, "text source is not valid UTF-8");
-            return new FileResult(raw.length, 0, List.copyOf(findings));
-        }
-
-        inspectText(source, entry.relative(), findings);
-        if (entry.relative().toLowerCase(Locale.ROOT).endsWith(".java")) {
-            inspectJava(source, entry.relative(), findings);
-        }
-        return new FileResult(raw.length, 1, List.copyOf(findings));
     }
 
     private static void inspectText(String source, String path, List<Finding> findings) {
