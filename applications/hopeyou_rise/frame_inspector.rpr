@@ -1,0 +1,357 @@
+# HopeYouRise Frame Inspector — canonical Reaper UI and behavior source.
+# Browser/desktop hosts supply bounded image decode, canvas, clipboard and file-dialog services.
+import "../../dom/web/frontend.rpr" as web
+
+make MIN_ZOOM := 0.1
+make MAX_ZOOM := 8
+make MAX_FRAME_DIMENSION := 65535
+make MAX_FRAME_BYTES := 536870912
+make FRAME_INSPECTOR_SCHEMA := "hyr.frame-inspector.state.v1"
+make HOST_ACTION_SCHEMA := "reaper.web.host-action.v1"
+
+craft clamp_channel(value) {
+    when kind(value) != "number" or value != value { yield 0 }
+    when value < 0 { yield 0 }
+    when value > 255 { yield 255 }
+    yield (value + 0.5) // 1
+}
+
+export craft clamp_zoom(value) {
+    when kind(value) != "number" or value != value { yield 1 }
+    when value < MIN_ZOOM { yield MIN_ZOOM }
+    when value > MAX_ZOOM { yield MAX_ZOOM }
+    yield value
+}
+
+export craft pixel_coordinate(client_position, start, rendered_size, image_size) {
+    when kind(client_position) != "number" or kind(start) != "number" or
+         kind(rendered_size) != "number" or kind(image_size) != "number" {
+        yield nothing
+    }
+    when rendered_size <= 0 or image_size <= 0 or image_size % 1 != 0 {
+        yield nothing
+    }
+    make raw := ((client_position - start) * image_size) // rendered_size
+    when raw < 0 { yield 0 }
+    when raw >= image_size { yield image_size - 1 }
+    yield raw
+}
+
+craft hex_byte(value) {
+    make digits := ["0","1","2","3","4","5","6","7","8","9","A","B","C","D","E","F"]
+    make channel := clamp_channel(value)
+    make high := channel // 16
+    make low := channel % 16
+    yield digits[high] ++ digits[low]
+}
+
+export craft format_rgba(red, green, blue, alpha) {
+    make r := clamp_channel(red)
+    make g := clamp_channel(green)
+    make b := clamp_channel(blue)
+    make a := clamp_channel(alpha)
+    make rgb := "#" ++ hex_byte(r) ++ hex_byte(g) ++ hex_byte(b)
+    when a == 255 { yield rgb }
+    yield rgb ++ hex_byte(a)
+}
+
+export craft format_bytes(bytes) {
+    when kind(bytes) != "number" or bytes != bytes or bytes < 0 {
+        yield "—"
+    }
+    when bytes < 1024 {
+        yield text((bytes + 0.5) // 1) ++ " B"
+    }
+    make units := ["KB", "MB", "GB", "TB", "PB"]
+    vary scaled := bytes / 1024
+    vary unit_index := 0
+    loop while scaled >= 1024 and unit_index < 4 {
+        change scaled := scaled / 1024
+        change unit_index := unit_index + 1
+    }
+    make tenths := (scaled * 10 + 0.5) // 1
+    yield text(tenths // 10) ++ "." ++ text(tenths % 10) ++ " " ++ units[unit_index]
+}
+
+export craft valid_frame_dimensions(width, height) {
+    when kind(width) != "number" or kind(height) != "number" { yield false }
+    when width < 1 or height < 1 or width > MAX_FRAME_DIMENSION or height > MAX_FRAME_DIMENSION {
+        yield false
+    }
+    when width % 1 != 0 or height % 1 != 0 { yield false }
+    yield width * height * 4 <= MAX_FRAME_BYTES
+}
+
+export craft frame_metadata(file_name, width, height, file_format, file_size) {
+    when kind(file_name) != "text" or size(trim(file_name)) == 0 {
+        yield [false, [], "frame-name-required"]
+    }
+    when not valid_frame_dimensions(width, height) {
+        yield [false, [], "frame-dimensions-out-of-range"]
+    }
+    when kind(file_format) != "text" or size(trim(file_format)) == 0 {
+        yield [false, [], "frame-format-required"]
+    }
+    when kind(file_size) != "number" or file_size < 0 or file_size % 1 != 0 {
+        yield [false, [], "frame-size-invalid"]
+    }
+    yield [true, [
+        FRAME_INSPECTOR_SCHEMA,
+        file_name,
+        width,
+        height,
+        file_format,
+        file_size,
+        format_bytes(file_size)
+    ], "ok"]
+}
+
+export craft open_frame_file() {
+    yield [
+        HOST_ACTION_SCHEMA,
+        "hyr.frame.open",
+        "hyr.frame.import",
+        false,
+        "open_local_image_file_dialog"
+    ]
+}
+
+export craft export_frame_png() {
+    yield [
+        HOST_ACTION_SCHEMA,
+        "hyr.frame.export_png",
+        "hyr.frame.export",
+        false,
+        "encode_current_frame_as_png"
+    ]
+}
+
+export craft copy_pixel_color(hex_color) {
+    when kind(hex_color) != "text" or size(hex_color) != 7 and size(hex_color) != 9 {
+        yield [false, [], "pixel-color-invalid"]
+    }
+    yield [
+        HOST_ACTION_SCHEMA,
+        "hyr.frame.copy_color",
+        "system.clipboard.write",
+        false,
+        hex_color
+    ]
+}
+
+export craft zoom_in(current_zoom) {
+    yield clamp_zoom(current_zoom * 1.25)
+}
+
+export craft zoom_out(current_zoom) {
+    yield clamp_zoom(current_zoom / 1.25)
+}
+
+export craft zoom_fit(available_width, available_height, image_width, image_height) {
+    when not valid_frame_dimensions(image_width, image_height) { yield nothing }
+    when kind(available_width) != "number" or kind(available_height) != "number" {
+        yield nothing
+    }
+    when available_width <= 0 or available_height <= 0 { yield nothing }
+    make fit_width := available_width / image_width
+    make fit_height := available_height / image_height
+    make fit_scale := pick(fit_width < fit_height, fit_width, fit_height)
+    yield clamp_zoom(pick(fit_scale > 1, 1, fit_scale))
+}
+
+make canvas_style := web["style"]([
+    ["layout", "flex"], ["direction", "column"], ["gap", 12],
+    ["padding", 16], ["surface", "canvas"], ["ink", "text.primary"]
+])
+make panel_style := web["style"]([
+    ["layout", "flex"], ["direction", "column"], ["gap", 10],
+    ["padding", 14], ["surface", "panel"], ["corner", 12]
+])
+make header_style := web["style"]([
+    ["layout", "flex"], ["direction", "row"], ["align", "center"],
+    ["justify", "space_between"], ["gap", 12], ["padding", 12],
+    ["surface", "raised"], ["corner", 10]
+])
+make row_style := web["style"]([
+    ["layout", "flex"], ["direction", "row"], ["align", "center"], ["gap", 10]
+])
+make title_style := web["style"]([
+    ["font_scale", 1.5], ["font_weight", 750], ["ink", "text.primary"]
+])
+make section_style := web["style"]([
+    ["font_scale", 1.0], ["font_weight", 700], ["ink", "text.primary"]
+])
+make muted_style := web["style"]([
+    ["font_scale", 0.9], ["ink", "text.secondary"]
+])
+make primary_style := web["style"]([
+    ["surface", "action.primary"], ["ink", "text.on_action"],
+    ["corner", 8], ["padding", 10], ["font_weight", 700]
+])
+make secondary_style := web["style"]([
+    ["surface", "action.secondary"], ["ink", "text.primary"],
+    ["corner", 8], ["padding", 10], ["font_weight", 600]
+])
+
+make open_event := web["event"]("click", "open_frame_file")
+make export_event := web["event"]("click", "export_frame_png")
+make copy_event := web["event"]("click", "copy_pixel_color")
+make pixel_event := web["event"]("pointer_move", "probe_pixel")
+make grid_event := web["event"]("change", "toggle_pixel_grid")
+make checker_event := web["event"]("change", "toggle_checkerboard")
+make zoom_event := web["event"]("input", "set_zoom")
+make zoom_in_event := web["event"]("click", "zoom_in")
+make zoom_out_event := web["event"]("click", "zoom_out")
+make fit_event := web["event"]("click", "fit_frame")
+make actual_event := web["event"]("click", "actual_size")
+
+make brand := web["node"]("heading", "hyr-frame-brand",
+    [["text", "HOPE YOU RISE"], ["accessible_name", "HopeYouRise Frame Inspector"]],
+    title_style[1], [], [])
+make runtime_tag := web["text_node"]("hyr-frame-local-tag", "LOCAL · NO UPLOAD", muted_style[1])
+make open_button := web["node"]("button", "hyr-frame-open",
+    [
+        ["label", "Open frame"],
+        ["accessible_name", "Open a local rendered frame"],
+        ["action_id", "hyr.frame.open"],
+        ["action_kind", "host_request"],
+        ["capability", "hyr.frame.import"],
+        ["confirmation_required", false]
+    ],
+    secondary_style[1], [open_event[1]], [])
+make export_button := web["node"]("button", "hyr-frame-export",
+    [
+        ["label", "Export PNG"],
+        ["accessible_name", "Export inspected frame as PNG"],
+        ["disabled", true],
+        ["action_id", "hyr.frame.export_png"],
+        ["action_kind", "host_request"],
+        ["capability", "hyr.frame.export"],
+        ["confirmation_required", false]
+    ],
+    primary_style[1], [export_event[1]], [])
+make header := web["node"]("row", "hyr-frame-header",
+    [["accessible_name", "Frame inspector toolbar"]],
+    header_style[1], [], [brand[1], runtime_tag[1], open_button[1], export_button[1]])
+
+make frame_title := web["node"]("heading", "hyr-frame-details-title",
+    [["text", "Frame details"], ["accessible_name", "Frame details"]],
+    section_style[1], [], [])
+make drop_title := web["node"]("heading", "hyr-frame-drop-title",
+    [["text", "Drop a rendered frame"], ["accessible_name", "Drop a rendered frame"]],
+    section_style[1], [], [])
+make drop_copy := web["text_node"]("hyr-frame-drop-copy",
+    "Choose a local PNG, JPEG, WebP, BMP or GIF. Source files remain in this session.",
+    muted_style[1])
+make drop_panel := web["node"]("stack", "hyr-frame-drop-panel",
+    [["accessible_name", "Local frame import area"]],
+    panel_style[1], [open_event[1]], [drop_title[1], drop_copy[1]])
+
+make metadata_title := web["node"]("heading", "hyr-frame-metadata-title",
+    [["text", "Source metadata"], ["accessible_name", "Source metadata"]],
+    section_style[1], [], [])
+make metadata_copy := web["text_node"]("hyr-frame-metadata-copy",
+    "File name, image dimensions, format and byte size are populated by the local decoder host.",
+    muted_style[1])
+make metadata_panel := web["node"]("stack", "hyr-frame-metadata-panel",
+    [["accessible_name", "Frame source metadata"]],
+    panel_style[1], [], [metadata_title[1], metadata_copy[1]])
+
+make pixel_title := web["node"]("heading", "hyr-frame-pixel-title",
+    [["text", "Pixel probe"], ["accessible_name", "Pixel probe"]],
+    section_style[1], [], [])
+make pixel_copy := web["text_node"]("hyr-frame-pixel-copy",
+    "Move over the rendered frame to inspect image-space coordinates and RGBA values.",
+    muted_style[1])
+make pixel_copy_button := web["node"]("button", "hyr-frame-copy-color",
+    [["label", "Copy color"], ["accessible_name", "Copy sampled pixel color"], ["disabled", true]],
+    secondary_style[1], [copy_event[1]], [])
+make pixel_panel := web["node"]("stack", "hyr-frame-pixel-panel",
+    [["accessible_name", "Pixel color probe"]],
+    panel_style[1], [], [pixel_title[1], pixel_copy[1], pixel_copy_button[1]])
+
+make grid_signal := web["create_signal"]("hyr-frame-pixel-grid", false, [])
+make checker_signal := web["create_signal"]("hyr-frame-checkerboard", true, [])
+make zoom_signal := web["create_signal"]("hyr-frame-zoom", 1, [])
+
+make grid_input := web["node"]("input", "hyr-frame-pixel-grid",
+    [["input_type", "checkbox"], ["checked", false], ["accessible_name", "Pixel grid"]],
+    secondary_style[1], [grid_event[1]], [])
+make checker_input := web["node"]("input", "hyr-frame-checkerboard",
+    [["input_type", "checkbox"], ["checked", true], ["accessible_name", "Transparency checker"]],
+    secondary_style[1], [checker_event[1]], [])
+make zoom_input := web["node"]("input", "hyr-frame-zoom-range",
+    [
+        ["input_type", "range"], ["min", 10], ["max", 800], ["step", 5],
+        ["value", 100], ["disabled", true], ["accessible_name", "Frame zoom percentage"]
+    ],
+    secondary_style[1], [zoom_event[1]], [])
+make zoom_value := web["text_node"]("hyr-frame-zoom-value", "100%", muted_style[1])
+make zoom_out_button := web["node"]("button", "hyr-frame-zoom-out",
+    [["label", "−"], ["accessible_name", "Zoom out"], ["disabled", true]],
+    secondary_style[1], [zoom_out_event[1]], [])
+make fit_button := web["node"]("button", "hyr-frame-fit",
+    [["label", "Fit"], ["accessible_name", "Fit frame to available area"], ["disabled", true]],
+    secondary_style[1], [fit_event[1]], [])
+make zoom_in_button := web["node"]("button", "hyr-frame-zoom-in",
+    [["label", "+"], ["accessible_name", "Zoom in"], ["disabled", true]],
+    secondary_style[1], [zoom_in_event[1]], [])
+make actual_button := web["node"]("button", "hyr-frame-actual-size",
+    [["label", "1:1"], ["accessible_name", "Show frame at actual size"], ["disabled", true]],
+    secondary_style[1], [actual_event[1]], [])
+make zoom_controls := web["node"]("row", "hyr-frame-zoom-controls",
+    [["accessible_name", "Zoom controls"]],
+    row_style[1], [], [zoom_out_button[1], fit_button[1], zoom_in_button[1], actual_button[1]])
+make view_panel := web["node"]("stack", "hyr-frame-view-options",
+    [["accessible_name", "Frame view options"]],
+    panel_style[1], [], [
+        grid_input[1], checker_input[1], zoom_input[1], zoom_value[1], zoom_controls[1]
+    ])
+
+make sidebar := web["node"]("stack", "hyr-frame-sidebar",
+    [["accessible_name", "Frame inspection controls"]],
+    panel_style[1], [], [
+        frame_title[1], drop_panel[1], metadata_panel[1], pixel_panel[1], view_panel[1]
+    ])
+
+make canvas_title := web["node"]("heading", "hyr-frame-preview-title",
+    [["text", "Inspect the pixels, not a placeholder."], ["accessible_name", "Frame preview"]],
+    section_style[1], [], [])
+make canvas_copy := web["text_node"]("hyr-frame-preview-copy",
+    "Open an image exported by HopeYouRise. The host renders a local bitmap, preserves alpha and exposes pixel samples without transferring the source.",
+    muted_style[1])
+make canvas := web["node"]("canvas", "hyr-frame-canvas",
+    [["accessible_name", "Loaded frame preview canvas"], ["disabled", true]],
+    panel_style[1], [pixel_event[1]], [])
+make render_state := web["text_node"]("hyr-frame-render-state", "NO SOURCE", muted_style[1])
+make preview_panel := web["node"]("stack", "hyr-frame-preview-panel",
+    [["accessible_name", "Rendered frame preview"]],
+    panel_style[1], [], [canvas_title[1], canvas_copy[1], render_state[1], canvas[1]])
+
+make footer := web["node"]("row", "hyr-frame-footer",
+    [["accessible_name", "Frame inspector status"]],
+    header_style[1], [], [
+        web["text_node"]("hyr-frame-cursor-status", "X — · Y —", muted_style[1])[1],
+        web["text_node"]("hyr-frame-canvas-status", "No source loaded", muted_style[1])[1]
+    ])
+
+make root := web["node"]("screen", "hyr-frame-inspector",
+    [["role", "main"], ["accessible_name", "HopeYouRise Frame Inspector"]],
+    canvas_style[1], [], [header[1], sidebar[1], preview_panel[1], footer[1]])
+
+make grid_binding := web["binding"]("hyr-frame-pixel-grid", "hyr-frame-pixel-grid", "checked")
+make checker_binding := web["binding"]("hyr-frame-checkerboard", "hyr-frame-checkerboard", "checked")
+make zoom_binding := web["binding"]("hyr-frame-zoom", "hyr-frame-zoom-range", "value")
+make home_route := web["route"]("/", "hyr-frame-inspector")
+make app := web["application"](
+    "hopeyou_rise.frame-inspector",
+    root[1],
+    canvas_style[1][1],
+    [grid_signal[1], checker_signal[1], zoom_signal[1]],
+    [grid_binding[1], checker_binding[1], zoom_binding[1]],
+    [home_route[1]]
+)
+assert(app[0], "HopeYouRise frame inspector UI descriptor validates")
+export make compiled_plan := web["render_plan"](app[1])
+assert(compiled_plan[0], "HopeYouRise frame inspector compiles to a render plan")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "frame inspector plan schema is canonical")
