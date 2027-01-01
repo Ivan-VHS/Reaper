@@ -25,8 +25,10 @@
     "hyr/CMakeLists.txt",
     ".github/workflows/hope-you-rise-reaper.yml",
     ".github/workflows/hyr.yml",
-    "hyr/docs/REAPER_NATIVE_RUNTIME_V3.md"
+    "hyr/docs/REAPER_NATIVE_RUNTIME_V3.md",
+    ".portfolio/task.json",
+    "portfolio-work-order.json"
   ],
-  "evidence": "All 15 Reaper runtime modules, 215-line regression pack, adapter, CMake repair, native and reference/VM CI workflows and runtime-v3 documentation are committed. Canonical 13-repository work-order commit 3cbc97c60cae18bf577f293ae5103e7c4d6d0cdc; local task-record revision is aligned to task_id 2027-01-01-hyr-reaper-runtime-expansion-v2. GitHub Actions run state is pending/queued at last observation; no reference/VM or native C17/Zig green result is claimed.",
+  "evidence": "All 15 Reaper runtime modules, 215-line regression pack, adapter, CMake repair, native and reference/VM CI workflows and runtime-v3 documentation are committed. Canonical 13-repository work-order commit 3cbc97c60cae18bf577f293ae5103e7c4d6d0cdc; local task-record revision is aligned to task_id 2027-01-01-hyr-reaper-runtime-expansion-v2. GitHub Actions run state is pending/queued at last observation; no reference/VM or native C17/Zig green result is claimed. Local task record is synchronized with the canonical Reaper work-order deliverable list for the current HopeYouRise runtime-v2 task.",
   "status": "implemented"
 }
