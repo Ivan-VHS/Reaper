@@ -78,7 +78,10 @@ function(hyr_apply_sanitizers target)
        AND CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
         target_compile_options(${target} PRIVATE
             -fsanitize=address,undefined -fno-omit-frame-pointer)
-        target_link_options(${target} PRIVATE -fsanitize=address,undefined)
+        get_target_property(_hyr_target_type ${target} TYPE)
+        if(NOT _hyr_target_type STREQUAL "STATIC_LIBRARY")
+            target_link_options(${target} PRIVATE -fsanitize=address,undefined)
+        endif()
     endif()
 endfunction()
 
@@ -123,18 +126,18 @@ if(HYR_ENABLE_TESTS)
         add_test(NAME ${test_name} COMMAND ${target})
     endfunction()
 
-    hyr_add_test(hyr-tests tests/test_hyr.c hyr hyr-core)
-    hyr_add_test(hyr-audio-tests tests/test_audio.c hyr_audio hyr-audio)
-    hyr_add_test(hyr-render-plus-tests tests/test_render_plus.c hyr hyr-render-plus)
+    hyr_add_test(hyr-tests tests/test_hyr.c hyr-core hyr)
+    hyr_add_test(hyr-audio-tests tests/test_audio.c hyr-audio hyr_audio)
+    hyr_add_test(hyr-render-plus-tests tests/test_render_plus.c hyr-render-plus hyr)
 
     # These were already implemented test suites but were not part of CTest.
-    hyr_add_test(hyr-services-tests tests/test_hyr_services.c hyr hyr_audio hyr-services)
-    hyr_add_test(hyr-systems-tests tests/test_hyr_systems.c hyr hyr-systems)
-    hyr_add_test(hyr-texture-tests tests/test_hyr_texture.c hyr hyr-texture)
-    hyr_add_test(hyr-techniques-tests tests/test_techniques.c hyr hyr-techniques)
+    hyr_add_test(hyr-services-tests tests/test_hyr_services.c hyr-services hyr hyr_audio)
+    hyr_add_test(hyr-systems-tests tests/test_hyr_systems.c hyr-systems hyr)
+    hyr_add_test(hyr-texture-tests tests/test_hyr_texture.c hyr-texture hyr)
+    hyr_add_test(hyr-techniques-tests tests/test_techniques.c hyr-techniques hyr)
 
     if(HYR_ENABLE_IMAGE_CODECS)
-        hyr_add_test(hyr-codecs-tests tests/test_hyr_codecs.c hyr_codecs hyr-codecs)
+        hyr_add_test(hyr-codecs-tests tests/test_hyr_codecs.c hyr-codecs hyr_codecs)
     endif()
 endif()
 
