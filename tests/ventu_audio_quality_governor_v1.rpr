@@ -1,0 +1,126 @@
+import "../reaper/ventu/audio_quality_governor_v1.rpr" as governor
+
+make profile := [
+    "reaper.ventu-audio-quality-profile/v1",
+    -1.0,
+    0.005,
+    0.001,
+    -0.25,
+    75,
+    -12.0,
+    1.0,
+    true
+]
+make clean_report := [
+    "reaper.ventu-audio-quality-report/v1",
+    true,
+    true,
+    92,
+    -1.4,
+    0.001,
+    0.0,
+    0.85,
+    true,
+    -12.2,
+    48000
+]
+
+assert(governor["ventu_quality_profile_valid"](profile), "valid Ventu quality profile is accepted")
+assert(governor["ventu_quality_report_valid"](clean_report), "normalized Ventu report is accepted")
+assert(governor["ventu_quality_recommendation"](clean_report, profile)[0] == "accept",
+       "clean render should pass the quality governor")
+
+make clipped_report := [
+    "reaper.ventu-audio-quality-report/v1",
+    true, true, 91, -1.5, 0.001, 0.02, 0.80, true, -12.0, 48000
+]
+assert(governor["ventu_quality_recommendation"](clipped_report, profile)[1] == "reduce_saturation_or_input_drive",
+       "clipping should recommend reducing drive before another render")
+
+make hot_report := [
+    "reaper.ventu-audio-quality-report/v1",
+    true, true, 90, -0.4, 0.001, 0.0, 0.80, true, -12.0, 48000
+]
+assert(governor["ventu_quality_recommendation"](hot_report, profile)[1] == "lower_output_trim_or_mastering_ceiling",
+       "true-peak overshoot should recommend output reduction")
+
+make phase_report := [
+    "reaper.ventu-audio-quality-report/v1",
+    true, true, 88, -1.5, 0.001, 0.0, -0.70, true, -12.0, 48000
+]
+assert(governor["ventu_quality_recommendation"](phase_report, profile)[1] == "reduce_stereo_width_and_check_polarity",
+       "poor mono compatibility should narrow the stereo field")
+
+make short_report := [
+    "reaper.ventu-audio-quality-report/v1",
+    true, true, 94, -1.8, 0.001, 0.0, 0.95, false, -120.0, 2400
+]
+assert(governor["ventu_quality_recommendation"](short_report, profile)[0] == "defer",
+       "missing LUFS on a short one-shot must defer rather than invent a measurement")
+
+make malformed_report := ["wrong-schema", true, true, 99, -1.0, 0.0]
+assert(not governor["ventu_quality_report_valid"](malformed_report),
+       "truncated or unknown reports must fail closed")
+
+make local_ai_request := [
+    "reaper.ventu-local-ai-request/v1",
+    "local.model.audio-assist",
+    "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "offline_worker",
+    1337,
+    true,
+    false,
+    false
+]
+assert(governor["ventu_local_ai_request_valid"](local_ai_request),
+       "approved local inference request with a deterministic seed is valid")
+assert(governor["ventu_local_ai_admission"](local_ai_request)[0] == "admit_offline_assist_request",
+       "valid local model request may be handed to the offline host worker")
+
+make remote_ai_request := [
+    "reaper.ventu-local-ai-request/v1",
+    "cloud.model.audio-assist",
+    "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "offline_worker",
+    1337,
+    true,
+    true,
+    false
+]
+assert(governor["ventu_local_ai_admission"](remote_ai_request)[0] == "deny",
+       "network-enabled model requests must be denied")
+
+make vst3_ready := [
+    "reaper.ventu-vst3-admission/v1",
+    "vendor.effect",
+    true,
+    true,
+    true,
+    false
+]
+assert(governor["ventu_vst3_insert_admission"](vst3_ready)[0] == "admit_in_process_plugin_load",
+       "trusted VST3 module may be admitted after SDK and user approval")
+
+make vst3_untrusted := [
+    "reaper.ventu-vst3-admission/v1",
+    "unknown.effect",
+    true,
+    false,
+    true,
+    false
+]
+assert(governor["ventu_vst3_insert_admission"](vst3_untrusted)[0] == "deny",
+       "untrusted native plug-ins must not load")
+
+make vst3_sandbox_required := [
+    "reaper.ventu-vst3-admission/v1",
+    "vendor.effect",
+    true,
+    true,
+    true,
+    true
+]
+assert(governor["ventu_vst3_insert_admission"](vst3_sandbox_required)[0] == "deny",
+       "the host must not claim sandboxing it does not provide")
+
+emit "VENTU_AUDIO_QUALITY_GOVERNOR_V1:PASS"

@@ -1,0 +1,131 @@
+# Reaper owns policy and feedback; VentuSample remains the offline DSP renderer.
+# This module consumes a normalized, versioned Ventu quality report.
+# It never edits source audio or executes a DSP callback.
+
+export make VENTU_QUALITY_PROFILE_SCHEMA := "reaper.ventu-audio-quality-profile/v1"
+export make VENTU_QUALITY_REPORT_SCHEMA := "reaper.ventu-audio-quality-report/v1"
+export make VENTU_LOCAL_AI_REQUEST_SCHEMA := "reaper.ventu-local-ai-request/v1"
+export make VENTU_VST3_ADMISSION_SCHEMA := "reaper.ventu-vst3-admission/v1"
+
+export craft ventu_quality_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+export craft ventu_quality_number_between(value, minimum, maximum) {
+    when kind(value) != "number" { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+# Profile:
+# [schema, max_true_peak_dbtp, max_abs_dc, max_clipping_ratio,
+#  min_stereo_correlation, min_score, target_lufs, lufs_tolerance, require_lufs]
+export craft ventu_quality_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 9 { yield false }
+    when profile[0] != VENTU_QUALITY_PROFILE_SCHEMA { yield false }
+    when not ventu_quality_number_between(profile[1], -24.0, 6.0) or
+         not ventu_quality_number_between(profile[2], 0.0, 1.0) or
+         not ventu_quality_number_between(profile[3], 0.0, 1.0) or
+         not ventu_quality_number_between(profile[4], -1.0, 1.0) or
+         not ventu_quality_integer_between(profile[5], 0, 100) or
+         not ventu_quality_number_between(profile[6], -60.0, 0.0) or
+         not ventu_quality_number_between(profile[7], 0.0, 24.0) or
+         kind(profile[8]) != "bool" { yield false }
+    yield true
+}
+
+# Report:
+# [schema, valid, passed, technical_score, true_peak_dbtp, dc_offset,
+#  clipping_ratio, stereo_correlation, has_lufs, integrated_lufs, frames]
+export craft ventu_quality_report_valid(report) {
+    when kind(report) != "list" or size(report) != 11 { yield false }
+    when report[0] != VENTU_QUALITY_REPORT_SCHEMA { yield false }
+    when kind(report[1]) != "bool" or kind(report[2]) != "bool" or
+         not ventu_quality_integer_between(report[3], 0, 100) or
+         not ventu_quality_number_between(report[4], -120.0, 12.0) or
+         not ventu_quality_number_between(report[5], -1.0, 1.0) or
+         not ventu_quality_number_between(report[6], 0.0, 1.0) or
+         not ventu_quality_number_between(report[7], -1.0, 1.0) or
+         kind(report[8]) != "bool" or
+         not ventu_quality_number_between(report[9], -120.0, 24.0) or
+         not ventu_quality_integer_between(report[10], 1, 20000000) { yield false }
+    yield true
+}
+
+# Deterministic expert feedback. Suggestions are returned to the caller;
+# automatic parameter mutation and source-buffer writes remain outside this policy.
+export craft ventu_quality_recommendation(report, profile) {
+    when not ventu_quality_profile_valid(profile) {
+        yield ["reject", "invalid_quality_profile", "repair_profile_before_render"]
+    }
+    when not ventu_quality_report_valid(report) or report[1] != true {
+        yield ["reject", "invalid_or_incomplete_quality_report", "rerun_local_analysis"]
+    }
+    when report[6] > profile[3] {
+        yield ["adjust", "reduce_saturation_or_input_drive", "render_new_seeded_candidate"]
+    }
+    when report[4] > profile[1] {
+        yield ["adjust", "lower_output_trim_or_mastering_ceiling", "render_new_candidate"]
+    }
+    when report[5] < (0.0 - profile[2]) or report[5] > profile[2] {
+        yield ["adjust", "enable_dc_removal_or_recheck_source", "render_new_candidate"]
+    }
+    when report[7] < profile[4] {
+        yield ["adjust", "reduce_stereo_width_and_check_polarity", "rerun_mono_compatibility_check"]
+    }
+    when report[3] < profile[5] {
+        yield ["adjust", "review_transients_spectrum_and_source_quality", "generate_a_new_variation"]
+    }
+    when profile[8] == true and report[8] != true {
+        yield ["defer", "integrated_lufs_not_available_for_this_clip", "do_not_fabricate_short_sample_loudness"]
+    }
+    when report[8] == true and
+         (report[9] < (profile[6] - profile[7]) or
+          report[9] > (profile[6] + profile[7])) {
+        yield ["adjust", "match_integrated_loudness_with_peak_guard", "render_and_measure_again"]
+    }
+    when report[2] != true {
+        yield ["review", "ventu_quality_gate_reported_additional_issues", "inspect_structured_diagnostics"]
+    }
+    yield ["accept", "candidate_meets_quality_profile", "retain_as_generation_candidate"]
+}
+
+# Local neural-assist admission only. The trusted host must verify the model
+# digest and implement the worker; this policy does not perform inference.
+# [schema, model_id, model_digest, execution, seed, user_approved, network, realtime_callback]
+export craft ventu_local_ai_request_valid(request) {
+    when kind(request) != "list" or size(request) != 8 { yield false }
+    when request[0] != VENTU_LOCAL_AI_REQUEST_SCHEMA or
+         kind(request[1]) != "text" or request[1] == "" or
+         kind(request[2]) != "text" or request[2] == "" { yield false }
+    when request[3] != "offline_worker" or
+         not ventu_quality_integer_between(request[4], 0, 4294967295) or
+         kind(request[5]) != "bool" or kind(request[6]) != "bool" or
+         kind(request[7]) != "bool" { yield false }
+    when request[5] != true or request[6] != false or request[7] != false { yield false }
+    yield true
+}
+
+export craft ventu_local_ai_admission(request) {
+    when not ventu_local_ai_request_valid(request) {
+        yield ["deny", "local_model_user_approval_or_offline_worker_contract_required"]
+    }
+    yield ["admit_offline_assist_request", "host_must_verify_model_digest", "no_network", "no_audio_callback"]
+}
+
+# The current VST3 insert runs inside the host process; it is not a sandbox.
+# [schema, plugin_id, sdk_available, trust_approved, user_approved, sandbox_required]
+export craft ventu_vst3_insert_admission(request) {
+    when kind(request) != "list" or size(request) != 6 or
+         request[0] != VENTU_VST3_ADMISSION_SCHEMA or
+         kind(request[1]) != "text" or request[1] == "" { yield ["deny", "invalid_vst3_admission_request"] }
+    when kind(request[2]) != "bool" or kind(request[3]) != "bool" or
+         kind(request[4]) != "bool" or kind(request[5]) != "bool" {
+        yield ["deny", "vst3_admission_flags_must_be_boolean"]
+    }
+    when request[2] != true { yield ["defer", "external_steinberg_vst3_sdk_not_available"] }
+    when request[3] != true { yield ["deny", "plugin_has_no_explicit_local_trust_approval"] }
+    when request[4] != true { yield ["deny", "user_approval_required_before_native_plugin_load"] }
+    when request[5] == true { yield ["deny", "current_host_is_in_process_and_not_sandboxed"] }
+    yield ["admit_in_process_plugin_load", "trusted_plugin_and_user_approval_required", "not_sandboxed"]
+}
