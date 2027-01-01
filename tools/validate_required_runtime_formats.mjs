@@ -20,7 +20,10 @@ for (const extension of required) {
   const item = entries.get(extension);
   if (!item) { fail(`missing required format: ${extension}`); continue; }
   if (!item.adapter || !item.language || !item.semantic_owner) fail(`incomplete adapter identity: ${extension}`);
-  if (fabric.discovery?.extensions?.[extension] !== item.adapter) fail(`fabric extension route mismatch: ${extension}`);\n  const runtime = fabric.runtimes?.[item.adapter];\n  if (!Array.isArray(runtime?.command) || runtime.command.length === 0) fail(`missing required runtime command: ${extension}`);\n  if (JSON.stringify(runtime.command) !== JSON.stringify(item.check)) fail(`contract/runtime command mismatch: ${extension}`);
+  if (fabric.discovery?.extensions?.[extension] !== item.adapter) fail(`fabric extension route mismatch: ${extension}`);
+  const runtime = fabric.runtimes?.[item.adapter];
+  if (!Array.isArray(runtime?.command) || runtime.command.length === 0) fail(`missing required runtime command: ${extension}`);
+  if (JSON.stringify(runtime.command) !== JSON.stringify(item.check)) fail(`contract/runtime command mismatch: ${extension}`);
   if (!Array.isArray(item.check) || item.check.length === 0) fail(`missing check command: ${extension}`);
   if (item.check.some((part) => typeof part !== "string" || part.length === 0)) fail(`invalid argv entry: ${extension}`);
 }
