@@ -6,102 +6,76 @@
 
 # Reaper — Flow-First Programming Language
 
-**One semantic core. Typed FlowIR. Verified lowering. Predictable execution.**
+**One semantic core. Typed FlowIR. Verified lowering. Reaper-owned execution.**
 
 [English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
 <img src="https://img.shields.io/badge/Language-.rpr-161616?style=for-the-badge" alt="Reaper .rpr language" />
 <img src="https://img.shields.io/badge/Pipeline-typed_FlowIR-f0c94a?style=for-the-badge" alt="Typed FlowIR" />
-<img src="https://img.shields.io/badge/Tooling-CLI%20%7C%20Studio-161616?style=for-the-badge" alt="CLI and Studio tooling" />
-<img src="https://img.shields.io/badge/README-4_languages-f0c94a?style=for-the-badge" alt="Four languages" />
+<img src="https://img.shields.io/badge/Tooling-Reaper%20Only-161616?style=for-the-badge" alt="Reaper-only target architecture" />
 </div>
 
 ## About
 
-Reaper is a flow-first programming language and toolchain for `.rpr` source. Its central design is a staged pipeline from source text through typed intermediate representation and verified lowering to a runtime artifact. The repository also contains language tooling, native components, developer workbenches and explicit integration contracts.
+Reaper is a flow-first programming language and toolchain for .rpr source. Its canonical architecture has one Reaper-authored semantic and compiler pipeline. CLI, REPL, Studio, LSP, DAP, package tooling, tests and release tooling are clients of that shared core—not independent language implementations.
 
-## Core capabilities
+## Core architecture
 
-- Lexer, parser, syntax profiles and structured runtime for `.rpr` programs.
-- Typed FlowIR and a staged source → validation → lowering → artifact pipeline.
-- Reaper bytecode execution and semantic models are authored in `.rpr`; the native C17 backend executes a documented, bounded subset.
-- Static diagnostics, REPL, JSON output, execution limits and optional hash-chained audit records.
-- Modules with explicit imports, isolated scopes, cached exports and dependency-cycle diagnostics.
-- Developer surfaces including Clo Reaper Studio, the multi-document RPR File Editor, NEKO tools and SPIT framework utilities.
+- Reaper-authored lexer, parser, recovery and source mapping.
+- One typed FlowIR pipeline with semantic/effect checks, verification and optimization.
+- Reaper-owned bytecode, VM, native lowering, object writers and runtime services.
+- Versioned ABI contracts for operating-system boundaries; platform interfaces do not own Reaper language semantics.
+- Reaper-authored developer tools, conformance fixtures, package/build/release orchestration.
 
-## Compilation and execution flow
+Feature maturity is reported per implementation path. A parsed construct is not automatically supported by the VM or native backend; only tested end-to-end behavior is advertised as complete.
 
-``.rpr source` → lexer / parser → typed FlowIR → validation → verified lowering → VM or target artifact`
+## Canonical compilation flow
 
-## Technology
+~~~text
+.rpr source
+  -> lexer / parser
+  -> name, type, effect and ownership analysis
+  -> typed FlowIR
+  -> verification / optimization
+  -> native target lowering
+  -> object / executable writer
+  -> Reaper runtime
+~~~
 
-| Area | Details |
+## Technology decision
+
+| Area | Canonical implementation |
 |---|---|
-| Language sources | `.rpr` |
-| Runtime and tooling | Reaper (.rpr); native C17 backend (bounded) |
-| Native components | C17 / CMake |
-| Developer surfaces | CLI, REPL, Studio and editor tools |
-| Integration model | Versioned contracts and separately configured adapters |
+| Language and semantic core | Reaper (.rpr) |
+| Runtime and standard library | Reaper (.rpr) |
+| CLI, REPL, Studio, LSP and DAP | Reaper (.rpr) |
+| Tests, formatter and package tools | Reaper (.rpr) |
+| Build, install and release | Reaper (.rpr) |
+| Native code generation | Reaper compiler emitting target binary formats |
+| Host boundary | Explicit operating-system ABI contracts |
 
-## Quick start
+**Python, C/C++, CMake and external assemblers are not permitted as final implementation or build dependencies.** Native means code generated and serialized by the Reaper toolchain itself, not a foreign implementation behind a Reaper facade.
 
-**Start the REPL**
+## Reaper-only migration status
 
-```bash
-reaper --version
-reaper --repl
-```
+The target architecture is now encoded in an executable Reaper adoption profile and an inventory gate. The inspected repository baseline still contains 528 C source files, 247 C headers, four additional C++ family files and 23 CMake build definitions. It has no tracked Python source files, but Python metadata, workflow steps and translated .rpr modules with host-language escape markers remain. The repository is therefore **not yet Reaper-only**.
 
-**Check source without executing it**
+Migration is evidence-gated: replace implementation and tests first, prove parity and clean-room builds, then retire legacy sources. Existing C/C++ and compatibility files are not deleted until working Reaper replacements exist.
 
-```bash
-reaper --check path/to/program.rpr
-```
-
-**Run a source file**
-
-```bash
-reaper path/to/program.rpr
-```
-
-Optional native targets:
-
-```bash
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --parallel
-```
+- [Reaper-only architecture and adoption profile](docs/REAPER_FIRST_ARCHITECTURE_V1.md)
+- [Detailed Reaper-only migration contract](docs/REAPER_ONLY_MIGRATION_V1.md)
+- [Machine-readable cutover manifest](migration/reaper-only-cutover.v1.json)
+- [Reaper-authored inventory gate](selfhost/reaper_only_cutover.rpr)
+- [Inventory gate conformance tests](selfhost/reaper_only_cutover_tests.rpr)
 
 ## Project map
 
-- [Language runtime and tooling](reaper/)
+- [Language runtime and Reaper modules](reaper/)
+- [Self-host compiler and runtime](selfhost/)
+- [Standard library](stdlib/)
 - [Applications and developer workbenches](applications/)
-- [Integrations and adapters](integrations/)
-- [Tests and conformance checks](tests/)
-- [Native source and build configuration](CMakeLists.txt)
-
-## Engineering boundary
-
-Reaper `.rpr` is the canonical language and semantic source. The native C17 backend currently covers only its verified subset; the broader compatibility host and self-host bootstrap remain transitional work. CMake builds native targets, but the presence of native components does not mean every `.rpr` program is already a standalone native executable. Python-backed compatibility surfaces are not the target production architecture and may be retired only after native parity and Python-absent acceptance gates pass.
-
-## Documentation
-
-- [Language guide](LANGUAGE.md)
-- [Getting started](GETTING_STARTED.md)
-- [Architecture](ARCHITECTURE.md)
-- [Flow-First pipeline contract](PRODUCT_CORE_V1.md)
-- [Interactive module atlas](PROJECT_ATLAS.md)
-- [SPIT framework](docs/SPIT_V1.md)
-- [ImageForge local workflow](docs/IMAGEFORGE_V1.md)
-
-- [Licensing and collaboration](LICENSING_AND_COLLABORATION.md)
-- [Release history](https://github.com/Ivan-VHS/Reaper/releases)
-
-
-The native C17 backend and self-host bootstrap are not yet feature-complete. The broad compatibility host is transitional; no native/self-hosting claim is made until the Python-absent acceptance gates pass.
-
-## Reaper-first architecture
-
-Reaper (`.rpr`) is the canonical language for this repository's application logic, domain rules, workflow orchestration, validation, tests and developer tools. Native components are retained only for the documented platform, ABI, hardware, rendering, media or real-time boundaries. Python is not an accepted target dependency for shipped runtime or first-party tooling; remaining legacy paths are migration work and must be replaced behavior-first with parity evidence. See [Reaper-first architecture](docs/REAPER_FIRST_ARCHITECTURE_V1.md).
+- [Conformance corpus](conformance/)
+- [Documentation](docs/)
 
 ## Maintainer
 
