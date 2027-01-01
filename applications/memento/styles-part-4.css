@@ -65,3 +65,19 @@ html,body{background:var(--page);color:var(--ink)}
 .eyebrow,.focus-kicker,.metric-kicker{letter-spacing:.16em}
 button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #ffe600;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important}}
+
+ 
+/* Consistent accessible hit areas across desktop, tablet and mobile layouts. */
+@media (min-width: 721px) {
+  .nav-item { min-height: 44px; }
+  .icon-button, .avatar { width: 44px; height: 44px; }
+}
+.search-box, .search-box input, .create-button, .primary-button,
+.quiet-button, .card-action, .sort-button, .icon-button, .avatar {
+  min-height: 44px;
+}
+button:focus-visible, a:focus-visible, input:focus-visible,
+textarea:focus-visible, select:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
