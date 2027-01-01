@@ -36,19 +36,20 @@
       "task_id": "2027-01-01-portfolio-roadmap-auto-realization",
       "repository": "Ivan-VHS/Reaper",
       "role": "Canonical coordinator for portfolio planning, Reaper policy and global completion gate",
-      "contribution": "Implement the portfolio roadmap and step controller in Reaper source, define host adapter envelopes, exercise policy conformance and coordinate the 13-repository evidence matrix.",
+      "contribution": "Implement the portfolio roadmap and Reaper source controller, including typed dispatch-envelope generation, host adapter envelopes, conformance tests and the 13-repository evidence matrix.",
       "deliverables": [
         "docs/PORTFOLIO_ROADMAP_2027.md",
         "portfolio-roadmap.v1.json",
         "portfolio-roadmap.v1.schema.json",
         "automation/portfolio/roadmap_controller.rpr",
+        "automation/portfolio/step_executor.rpr",
         "automation/portfolio/host-adapter-contract.v1.json",
         "tests/portfolio_roadmap_controller.rpr",
         "docs/PORTFOLIO_AUTOMATIC_STEP_EXECUTION_V1.md",
         "portfolio-work-order.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Portfolio roadmap, controller, schema, adapter contract and operating guide are committed on the feature branch. RPR conformance and remote main/global gate remain pending.",
+      "evidence": "Portfolio roadmap, controller, step executor, tests, schema, adapter contract and operating guide are committed on the feature branch. RPR conformance and remote main/global gate remain pending.",
       "status": "implemented"
     },
     {
