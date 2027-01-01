@@ -1,18 +1,27 @@
 {
   "schema_version": 1,
-  "task_id": "2027-01-01-hyr-replay-zig-foundation",
+  "task_id": "2027-01-01-reaper-portfolio-federation-v1",
   "repository": "Ivan-VHS/Reaper",
-  "contribution": "Add Reaper-owned game/runtime/policy revision admission, replay-frame and checkpoint ordering validators, explicit replay module/flow ownership and tests, remove the stale HYR audio-runtime assignment, and coordinate the 13-repository work order.",
+  "branch": "feat/reaper-portfolio-federation-2027-01-01",
+  "contribution": "Create Reaper's canonical fail-closed ingress for all 13 accessible portfolio repositories: 40 operation contracts, stable lookup, capability and payload-budget admission, deterministic plan results, reciprocal peer contracts, design documentation and a branch-aware 13-repository evidence gate.",
   "deliverables": [
-    "applications/hope_you_rise/replay_policy.rpr",
-    "tests/hope_you_rise_replay_policy.rpr",
-    "docs/HYR_REPLAY_REAPER_POLICY_V1.md",
+    "backend/portfolio_gateway.v1.rpr",
+    "tests/portfolio_gateway.v1.rpr",
+    "docs/REAPER_PORTFOLIO_GATEWAY_V1.md",
+    "docs/superpowers/plans/2027-01-01-reaper-portfolio-gateway.md",
+    "tools/portfolio_work_order_gate.rpr",
     "portfolio-work-order.json",
-    ".portfolio/task.json",
-    "applications/hope_you_rise/manifest.v1.json",
-    "applications/hope_you_rise/architecture_policy.rpr",
-    "tests/hope_you_rise_architecture.rpr"
+    ".portfolio/task.json"
   ],
-  "evidence": "Reaper replay policy/test source and architecture/manifest integration are present on feat/hyr-replay-foundation-2027-01-01. The stale HYR audio-runtime assignment and audio output capability have been removed; the application manifest now points to Reaper replay policy, while audio implementation remains with VentuSample and file access remains with DAK. Reaper policy tests and global portfolio gate remain pending.",
-  "status": "implemented"
+  "evidence": "The Reaper ingress, tests, design/plan, branch-aware cross-repository work-order validator and all 12 peer gateway profiles/tests/task records are committed on feat/reaper-portfolio-federation-2027-01-01. The catalog deliberately marks documentation-only, contract-only, native-adapter-required and provider-owned routes; no peer execution or test pass is claimed. CI and runtime verification remain pending.",
+  "status": "implemented",
+  "verification": {
+    "status": "pending",
+    "tests": [
+      "tests/portfolio_gateway.v1.rpr",
+      "12 peer src/reaper/tests/portfolio_gateway_v1_tests.rpr fixtures"
+    ],
+    "ci_workflow": "portfolio-work-order.yml",
+    "note": "The connector can write and inspect GitHub content but does not execute Reaper; CI must supply the runtime result."
+  }
 }
