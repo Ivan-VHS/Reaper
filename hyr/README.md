@@ -11,7 +11,6 @@ HYR is a standalone, embeddable C17 game-runtime and software-rendering library.
 - deterministic CPU reference rendering for solid/textured sprites;
 - canonical field-by-field world hash schema v3;
 - caller-owned scene serialization, an edit-command/undo model, snapshot rollback ring and per-player input timeline;
-- fixed-capacity PCM16 voice mixer.
 
 - Caller-owned fixed-capacity world storage; no heap allocation in the core.
 - World-scoped, generation-checked entity handles; stale and cross-world handles fail closed.
@@ -31,7 +30,7 @@ The engine library itself is native C17. Reaper's `.rpr` modules define applicat
 cmake -S hyr -B build/hyr -DCMAKE_BUILD_TYPE=Release
 cmake --build build/hyr --parallel
 ctest --test-dir build/hyr --output-on-failure
-~~~
+```
 
 The same library is available as a subdirectory of the Reaper build. The public APIs are in `hyr/include/hyr/hyr.h` and `hyr/include/hyr/hyr_render_plus.h`.
 
@@ -39,9 +38,9 @@ The same library is available as a subdirectory of the Reaper build. The public 
 
 **HYR owns:** world state, entity lifecycle, fixed ticks, engine-level collision queries and CPU software rendering primitives.
 
-## Audio runtime
+## Audio ownership
 
-The C17 audio module provides 64 fixed voice slots, 8 buses, fractional sample-rate conversion, looping/one-shot playback, pitch and pan, gain ramps, bus mute/solo, low-pass filtering, soft saturation, bit-depth reduction and sample-rate character profiles. The callback allocates no memory and takes no blocking locks. See the Audio Engine v1 document under hyr/docs for the API, tests and qualification limits.
+HYR contains no PCM mixer, DSP callback or audio-device provider. Reaper owns deterministic gameplay cue policy; VentuSample owns the `ventusample.game-audio/v1` PCM voice provider; DAK or another trusted host owns physical device lifecycle and callback submission. Audio is presentation-only and cannot mutate simulation state.
 
 ## Current scope
 
