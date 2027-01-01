@@ -1,6 +1,6 @@
 # HYR — HopeYouRise Engine v3
 
-HYR (HopeYouRise Engine) is a standalone, embeddable C17 runtime library for deterministic simulation, scene transforms, collision queries, audio mixing and renderer-neutral presentation. It builds independently from the Reaper language toolchain and can be hosted by Reaper, Duck or another application without granting the engine operating-system privileges.
+HYR (HopeYouRise Engine) is a standalone, embeddable C17 runtime library for deterministic simulation, scene transforms, collision queries and renderer-neutral presentation. It builds independently from the Reaper language toolchain and can be hosted by Reaper, Duck or another application without granting the engine operating-system privileges.
 
 - generation-qualified world entities and texture handles;
 - Q16.16 fixed-step simulation with an all-or-nothing catch-up frame;
@@ -11,7 +11,6 @@ HYR (HopeYouRise Engine) is a standalone, embeddable C17 runtime library for det
 - deterministic CPU reference rendering for solid/textured sprites;
 - canonical field-by-field world hash schema v3;
 - caller-owned scene serialization, an edit-command/undo model, snapshot rollback ring and per-player input timeline;
-- fixed-capacity float32 voice engine with a bounded command queue, sample-rate conversion, gain ramps, bus controls and realtime-safe rendering;
 - generation-checked 3D scene graph with fixed-point matrix transforms, orthographic/perspective projections and all-or-nothing world-transform evaluation;
 - 3D AABB contact queries with deterministic minimum-penetration-axis selection;
 - optional SDL2 host adapter and optional JPEG/PNG/WebP decoder targets.
