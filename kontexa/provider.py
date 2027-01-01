@@ -1,4 +1,4 @@
-"""VHS Chat Completions provider adapter and local translation cache."""
+"""Chat Completions provider adapter and local translation cache."""
 from __future__ import annotations
 
 import json
@@ -25,10 +25,18 @@ class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
         return None
 
 
-class VHSChatCompletionsProvider:
-    """Small stdlib-only client for remote and local Chat Completions endpoints."""
+class ChatCompletionsProvider:
+    """Small stdlib-only adapter for hosted and local Chat Completions APIs."""
 
-    def __init__(self, *, base_url: str, model: str, api_key: str = "", timeout: int = 150, temperature: float = 0.15):
+    def __init__(
+        self,
+        *,
+        base_url: str,
+        model: str,
+        api_key: str = "",
+        timeout: int = 150,
+        temperature: float = 0.15,
+    ):
         self.base_url = base_url.rstrip("/")
         self.model = model.strip()
         self.api_key = api_key
@@ -86,7 +94,7 @@ class VHSChatCompletionsProvider:
             document = json.loads(raw.decode("utf-8"))
             content = document["choices"][0]["message"]["content"]
         except (UnicodeDecodeError, json.JSONDecodeError, KeyError, IndexError, TypeError) as error:
-            raise ProviderError("Provider response does not match the VHS Chat Completions response contract.") from error
+            raise ProviderError("Provider response does not match the Chat Completions schema.") from error
         if isinstance(content, list):
             # Some providers return text as typed content blocks.
             content = "".join(str(part.get("text", "")) for part in content if isinstance(part, dict))

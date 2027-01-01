@@ -1,6 +1,7 @@
 # RVoid — Hymn to the Silicon Void
 
-**Author and maintainer:** Ivan-VHS  
+**Author and maintainer:** Ivan-VHS
+
 **Project:** RVoid  
 **Language:** Reaper (.rpr)  
 **Initial milestone:** Control Plane + Transformer Contract + Learning Governance v1  
@@ -146,7 +147,9 @@ Song Decoder <----> Paean Tensor Core
         |
         +---- Serenade Adapter ABI
         |        +-- RVoid native model runtime
-        |        +-- explicitly configured compatibility adapters
+        |        +-- local Ollama / llama.cpp
+        |        +-- verified Chat Completions endpoint
+        |        +-- explicitly configured Gemini / Qwen endpoint
         |
         v
 Panegyric Evaluator
@@ -198,7 +201,7 @@ This is a real trainable local statistical language model, not a transformer dec
 | Streaming | Event protocol, cancellation and backpressure |
 | Reliability | Regression benchmarks, safety gates, fallbacks and rollback |
 
-Feature parity is a product target, not a claim that RVoid already matches the quality, scale or service maturity of other model services.
+Feature parity is a product target, not a claim that RVoid already matches the quality, scale or service maturity of other hosted assistant and model services.
 
 ## Non-negotiable boundaries
 
