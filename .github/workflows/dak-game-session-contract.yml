@@ -25,6 +25,8 @@ jobs:
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential cmake git ca-certificates
           rm -rf /var/lib/apt/lists/*
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
       - name: Build canonical Reaper C toolchain
         run: |
           cmake -S . -B build/reaper -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON -DCMAKE_DISABLE_FIND_PACKAGE_Python3=TRUE
