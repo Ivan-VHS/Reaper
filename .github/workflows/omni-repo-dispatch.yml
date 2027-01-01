@@ -1,0 +1,63 @@
+name: OmniRepo Task Dispatch
+
+on:
+  workflow_dispatch:
+    inputs:
+      task_id:
+        description: Stable lowercase task identifier
+        required: false
+        type: string
+      title:
+        description: Shared task title
+        required: true
+        type: string
+      summary:
+        description: Shared task brief
+        required: true
+        type: string
+      acceptance_criteria:
+        description: Acceptance criteria, one per line
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  dispatch:
+    name: Plan and fan out to all 13 repositories
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out Reaper planner
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Validate portfolio and generate complete task plan
+        env:
+          OMNI_TASK_ID: \${{ inputs.task_id }}
+          OMNI_TITLE: \${{ inputs.title }}
+          OMNI_SUMMARY: \${{ inputs.summary }}
+          OMNI_ACCEPTANCE: \${{ inputs.acceptance_criteria }}
+        run: |
+          args=()
+          if [ -n "$OMNI_TASK_ID" ]; then args+=(--task-id "$OMNI_TASK_ID"); fi
+          if [ -n "$OMNI_ACCEPTANCE" ]; then args+=(--acceptance "$OMNI_ACCEPTANCE"); fi
+          python tools/omni_repo.py validate
+          python tools/omni_repo.py plan --title "$OMNI_TITLE" --summary "$OMNI_SUMMARY" --output omni_repo_task_plan.json "\${args[@]}"
+      - name: Check out SAM GitHub dispatch actuator
+        uses: actions/checkout@v7
+        with:
+          repository: Ivan-VHS/SAM
+          ref: main
+          path: sam
+          token: \${{ secrets.OMNI_REPO_GH_TOKEN }}
+          persist-credentials: false
+      - name: Dispatch one issue to every portfolio repository
+        env:
+          OMNI_REPO_GH_TOKEN: \${{ secrets.OMNI_REPO_GH_TOKEN }}
+        run: python sam/tools/omni_repo_dispatch.py --plan omni_repo_task_plan.json --apply
