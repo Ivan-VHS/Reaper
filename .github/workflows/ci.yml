@@ -84,6 +84,39 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Validate unified 13-repository portfolio gateway and CLI
+        run: |
+          python -m reaper --check ecosystem/dak/platform.rpr
+          python -m reaper --check backend/portfolio_gateway.v1.rpr
+          python -m reaper --check tests/portfolio_gateway.v1.rpr
+          python -m reaper --check reaper/portfolio_cli.rpr
+          python -m reaper --check reaper/cli.rpr
+          python -m reaper --check tests/portfolio_cli.v1.rpr
+      - name: Execute portfolio gateway and CLI conformance
+        run: |
+          set -euo pipefail
+          python -m reaper tests/portfolio_gateway.v1.rpr | tee portfolio-gateway-v1.txt
+          grep -qx "REAPER_PORTFOLIO_GATEWAY_V1:PASS" portfolio-gateway-v1.txt
+          python -m reaper tests/portfolio_cli.v1.rpr | tee portfolio-cli-v1.txt
+          grep -qx "REAPER_PORTFOLIO_CLI_V1:PASS" portfolio-cli-v1.txt
+      - name: Exercise the public reaper portfolio entrypoint
+        run: |
+          set -euo pipefail
+          python -m reaper portfolio validate | tee portfolio-validation.json
+          python -m reaper portfolio repositories | tee portfolio-repositories.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          validation = json.loads(Path("portfolio-validation.json").read_text(encoding="utf-8"))
+          inventory = json.loads(Path("portfolio-repositories.json").read_text(encoding="utf-8"))
+          assert validation["ok"] is True, validation
+          assert validation["repository_count"] == 13, validation
+          assert validation["peer_count"] == 12, validation
+          assert validation["operation_count"] == 40, validation
+          assert len(inventory["repositories"]) == 13, inventory
+          print("REAPER_PORTFOLIO_PUBLIC_CLI_V1:PASS")
+          PY
       - name: Validate conformance requirement traceability
         run: node tools/validate_conformance_traceability.mjs
       - name: Test conformance traceability validator

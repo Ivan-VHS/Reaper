@@ -1,0 +1,89 @@
+# Reaper portfolio gateway v1 — fail-closed conformance tests.
+import "../backend/portfolio_gateway.v1.rpr" as gateway
+
+assert(gateway["repository_count_v1"]() == 13, "all 13 accessible repositories must be registered")
+assert(gateway["peer_count_v1"]() == 12, "Reaper plus 12 peer repositories")
+assert(gateway["operation_count_v1"]() == 40, "the initial operation catalogue must contain 40 named routes")
+assert(gateway["validate_portfolio_v1"]()[0], "portfolio catalogue and operation ownership must validate")
+assert(gateway["find_repository_v1"]("Ivan-VHS/HopeYouRise")[0] == "hope-you-rise", "HopeYouRise route must resolve by full name")
+assert(gateway["find_repository_v1"]("kaskad")[1] == "Ivan-VHS/Kaskad", "Kaskad route must resolve by stable ID")
+assert(gateway["find_repository_v1"]("unknown-repository") == nothing, "unknown repositories are not resolved")
+
+make read_plan := gateway["plan_operation_v1"]("oplague", "device.snapshot.validate", ["device.read"], 256, 1024)
+assert(read_plan[0] and read_plan[1] == "plan_only", "read-only evidence contract returns a plan, not execution")
+
+make audio_plan := gateway["plan_operation_v1"]("ventusample", "audio.dsp.render", ["audio.dsp.render"], 4096, 8192)
+assert(audio_plan[0] and audio_plan[1] == "plan_only", "DSP call requires a peer-owned adapter and remains plan-only")
+
+make denied := gateway["plan_operation_v1"]("dak", "kernel.operation.dispatch", [], 64, 1024)
+assert(not denied[0] and denied[1] == "PF-E0105", "privileged kernel request without a grant is denied")
+
+make too_large := gateway["plan_operation_v1"]("noi", "media.asset.validate", [], 2048, 1024)
+assert(not too_large[0] and too_large[1] == "PF-E0104", "payload larger than budget is rejected")
+
+make bad_budget := gateway["plan_operation_v1"]("builder-upt", "build.manifest.validate", [], -1, 1024)
+assert(not bad_budget[0] and bad_budget[1] == "PF-E0103", "negative payload length is rejected")
+
+make unknown_operation := gateway["plan_operation_v1"]("oplague", "driver.package.install", ["driver.install"], 64, 1024)
+assert(not unknown_operation[0] and unknown_operation[1] == "PF-E0102", "unregistered driver install cannot be routed")
+
+make github_action := gateway["plan_operation_v1"]("sam", "github.merge.request", ["github.merge.request"], 128, 1024)
+assert(github_action[0] and github_action[1] == "plan_only", "GitHub mutation remains a SAM-owned plan")
+
+make handbook := gateway["plan_operation_v1"]("kungen", "curriculum.lookup", ["handbook.read"], 128, 1024)
+assert(handbook[0] and handbook[2][2] == "documentation_only", "Kungen remains a content/documentation boundary")
+
+
+# Reaper calls existing pure reference adapters instead of stopping at catalog discovery.
+make processor_profile := ["pytyliki.profile.v1", 8, 32768, ["sse4.2", "avx2"], "x86_64"]
+make processor_check := gateway["reference_check_v1"]("pytyliki", "processor.profile.validate", processor_profile)
+assert(processor_check[0] and processor_check[2][0], "Pytyliki processor profile reaches its existing Reaper validator")
+
+make measurement_check := gateway["reference_check_v1"]("pytyliki", "benchmark.plan", [processor_profile, "cpu", 3])
+assert(measurement_check[0] and measurement_check[2][0], "Pytyliki benchmark planning calls the existing measurement planner")
+
+make device_snapshot := ["oplage.device-snapshot.v1", "local-readonly", [["temperature", 0.5], ["load", 0.25]], "sha256:sample"]
+make device_check := gateway["reference_check_v1"]("oplague", "device.snapshot.validate", device_snapshot)
+assert(device_check[0] and device_check[2], "OPlague snapshot validation uses the read-only reference adapter")
+
+make audio_session := ["ventusample.session.v1", 7, 147, 4, 2, 960]
+make audio_check := gateway["reference_check_v1"]("ventusample", "audio.session.validate", audio_session)
+assert(audio_check[0] and audio_check[2][0], "VentuSample session validation calls the existing reference adapter")
+
+make pack_manifest := ["ventusample.pack.v1", "demo-pack", 1, 48000, 2, 16, 0]
+make pack_check := gateway["reference_check_v1"]("ventusample", "sample_pack.manifest.validate", pack_manifest)
+assert(pack_check[0] and pack_check[2][0], "VentuSample pack validation calls the existing reference adapter")
+
+make system_request := ["proc.inspect", ["process.read"], ["process.read"], 4096, 1000]
+make service_check := gateway["reference_check_v1"]("dak", "service.contract.validate", system_request)
+assert(service_check[0] and service_check[2], "DAK system request validation calls the existing OS contract")
+
+make capability_request := ["dak.capability-request.v1", "process.read", "self", "reaper", "diagnostic inspection", 1024]
+make capability_check := gateway["reference_check_v1"]("dak", "capability.request.plan", capability_request)
+assert(capability_check[0] and capability_check[2][0], "DAK capability request remains a validated plan, not a grant")
+
+make claim := ["kaskad.claim.v1", "claim-001", "A bounded research claim", "open", []]
+make claim_check := gateway["reference_check_v1"]("kaskad", "research.claim.validate", claim)
+assert(claim_check[0] and claim_check[2][0], "Kaskad claim validation preserves explicit epistemic status")
+
+make exact_rational := gateway["reference_check_v1"]("kaskad", "rational.exact.validate", [3, 4])
+assert(exact_rational[0] and exact_rational[2], "Kaskad exact-rational adapter is reachable")
+
+make pull_request := ["sam.pull-request-gate.v1", "open", false, "main", "0123456789012345678901234567890123456789", "0123456789012345678901234567890123456789", true, [["ci", "success"]], "automerge", true, true, false]
+make merge_check := gateway["reference_check_v1"]("sam", "merge.eligibility.evaluate", pull_request)
+assert(merge_check[0] and merge_check[2][0], "SAM merge eligibility calls policy without mutating GitHub")
+
+make merge_plan := gateway["reference_check_v1"]("sam", "merge.queue.plan", pull_request)
+assert(merge_plan[0] and merge_plan[2][1] == "plan_only", "SAM returns a plan, not a GitHub mutation")
+
+make practice_session := ["kungen.practice-session.v1", "dojo", "reflection", 20, "notes", false, true, true]
+make learning_check := gateway["reference_check_v1"]("kungen", "learning.record.validate", practice_session)
+assert(learning_check[0] and learning_check[2][0], "Kungen learning record validation is reachable without inventing a runtime dependency")
+
+make not_available := gateway["reference_check_v1"]("hope-you-rise", "world.simulate", [])
+assert(not not_available[0] and not_available[1] == "PF-E0201", "HYR native simulation stays unavailable until its C17 adapter exists")
+
+make unknown_reference := gateway["reference_check_v1"]("unknown", "something", [])
+assert(not unknown_reference[0] and unknown_reference[1] == "PF-E0102", "reference adapter dispatch rejects unknown routes")
+
+emit "REAPER_PORTFOLIO_GATEWAY_V1:PASS"

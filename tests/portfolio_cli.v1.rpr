@@ -1,0 +1,34 @@
+# Reaper portfolio CLI entrypoint contract tests.
+import "../reaper/portfolio_cli.rpr" as cli
+
+make summary := cli["portfolio_summary_v1"]()
+assert(summary["schema"] == "reaper.portfolio-cli/v1", "stable CLI schema")
+assert(summary["repository_count"] == 13, "CLI exposes all repositories")
+assert(summary["peer_count"] == 12, "CLI exposes all peers")
+assert(summary["operation_count"] == 40, "CLI exposes all named operations")
+assert(size(summary["repositories"]) == 13, "repository list is complete")
+
+make all_operations := cli["operations_summary_v1"]("all")
+assert(all_operations["count"] == 40, "all operations are visible through the CLI surface")
+
+make hyr_operations := cli["operations_summary_v1"]("hope-you-rise")
+assert(hyr_operations["count"] == 3, "HopeYouRise operations resolve by stable ID")
+
+assert(cli["operations_summary_v1"]("not-a-repository") == nothing, "unknown repository is rejected")
+
+make validation := cli["validate_summary_v1"]()
+assert(validation["ok"], "CLI validation delegates to the canonical gateway")
+
+make denied_plan := cli["plan_summary_v1"]("dak", "kernel.operation.dispatch", "none", 64, 1024)
+assert(not denied_plan["ok"] and denied_plan["status"] == "PF-E0105", "CLI cannot escalate a DAK capability")
+
+make planned := cli["plan_summary_v1"]("ventusample", "audio.dsp.render", "audio.dsp.render", 512, 1024)
+assert(planned["ok"] and planned["status"] == "plan_only", "CLI cannot pretend a native DSP operation executed")
+
+make known_check := cli["check_summary_v1"]("kaskad", "rational.exact.validate", [3, 4])
+assert(known_check["ok"] and known_check["result"], "CLI check invokes the Kaskad exact-rational adapter")
+
+make unavailable := cli["check_summary_v1"]("hope-you-rise", "world.simulate", [])
+assert(not unavailable["ok"] and unavailable["status"] == "PF-E0201", "native HYR simulation stays gated")
+
+emit "REAPER_PORTFOLIO_CLI_V1:PASS"

@@ -1,0 +1,149 @@
+# Reaper portfolio command surface.
+# The command exposes the canonical gateway; it never bypasses peer ownership.
+# py-import: import json
+
+import "../backend/portfolio_gateway.v1.rpr" as gateway
+
+export make PORTFOLIO_CLI_SCHEMA := "reaper.portfolio-cli/v1"
+
+export craft portfolio_summary_v1() {
+    yield {
+        "schema": PORTFOLIO_CLI_SCHEMA,
+        "repository_count": gateway["repository_count_v1"](),
+        "peer_count": gateway["peer_count_v1"](),
+        "operation_count": gateway["operation_count_v1"](),
+        "repositories": gateway["repository_catalog_v1"]()
+    }
+}
+
+export craft operations_summary_v1(repository_id) {
+    make repository := gateway["find_repository_v1"](repository_id)
+    when repository_id != "all" and repository == nothing {
+        yield nothing
+    }
+    vary operations := []
+    each operation in gateway["operation_catalog_v1"]() {
+        when repository_id == "all" or operation[0] == repository[0] {
+            change operations := push(operations, operation)
+        }
+    }
+    yield {
+        "schema": PORTFOLIO_CLI_SCHEMA,
+        "repository": repository_id,
+        "count": size(operations),
+        "operations": operations
+    }
+}
+
+export craft validate_summary_v1() {
+    make result := gateway["validate_portfolio_v1"]()
+    yield {
+        "schema": PORTFOLIO_CLI_SCHEMA,
+        "ok": result[0],
+        "status": result[1],
+        "repository_count": gateway["repository_count_v1"](),
+        "peer_count": gateway["peer_count_v1"](),
+        "operation_count": gateway["operation_count_v1"]()
+    }
+}
+
+export craft plan_summary_v1(repository_id, operation_id, capability, payload_bytes, budget_bytes) {
+    make grants := []
+    when capability != "none" {
+        change grants := push(grants, capability)
+    }
+    make result := gateway["plan_operation_v1"](repository_id, operation_id, grants, payload_bytes, budget_bytes)
+    yield {
+        "schema": PORTFOLIO_CLI_SCHEMA,
+        "ok": result[0],
+        "status": result[1],
+        "plan": result[2]
+    }
+}
+
+export craft check_summary_v1(repository_id, operation_id, payload) {
+    make result := gateway["reference_check_v1"](repository_id, operation_id, payload)
+    yield {
+        "schema": PORTFOLIO_CLI_SCHEMA,
+        "ok": result[0],
+        "status": result[1],
+        "result": result[2]
+    }
+}
+
+export craft main(argv) {
+    when kind(argv) != "list" or size(argv) == 0 {
+        emit "Usage: reaper portfolio <repositories|operations|validate|plan|check>"
+        emit "Use 'reaper portfolio operations all' to list every operation."
+        yield 2
+    }
+
+    when argv[0] == "repositories" {
+        when size(argv) != 1 {
+            emit "Usage: reaper portfolio repositories"
+            yield 2
+        }
+        emit json["dumps"](portfolio_summary_v1(), false, true, 2)
+        yield 0
+    }
+
+    when argv[0] == "operations" {
+        when size(argv) > 2 {
+            emit "Usage: reaper portfolio operations [REPOSITORY_ID|all]"
+            yield 2
+        }
+        make repository_id := pick((size(argv) == 2), argv[1], "all")
+        make result := operations_summary_v1(repository_id)
+        when result == nothing {
+            emit json["dumps"]({"ok": false, "error": "PF-E0101", "repository": repository_id}, false, true, 2)
+            yield 1
+        }
+        emit json["dumps"](result, false, true, 2)
+        yield 0
+    }
+
+    when argv[0] == "validate" {
+        when size(argv) != 1 {
+            emit "Usage: reaper portfolio validate"
+            yield 2
+        }
+        make result := validate_summary_v1()
+        emit json["dumps"](result, false, true, 2)
+        yield pick(result["ok"], 0, 1)
+    }
+
+    when argv[0] == "plan" {
+        when size(argv) != 6 {
+            emit "Usage: reaper portfolio plan REPOSITORY_ID OPERATION_ID CAPABILITY|none PAYLOAD_BYTES BUDGET_BYTES"
+            yield 2
+        }
+        # py-try
+        make payload_bytes := int(argv[4])
+        make budget_bytes := int(argv[5])
+        # py-except (ValueError, TypeError)
+        emit json["dumps"]({"ok": false, "error": "PF-E0103", "message": "payload and budget must be whole numbers"}, false, true, 2)
+        yield 2
+        make result := plan_summary_v1(argv[1], argv[2], argv[3], payload_bytes, budget_bytes)
+        emit json["dumps"](result, false, true, 2)
+        yield pick(result["ok"], 0, 1)
+    }
+
+    when argv[0] == "check" {
+        when size(argv) != 4 {
+            emit "Usage: reaper portfolio check REPOSITORY_ID OPERATION_ID JSON_ARRAY_PAYLOAD"
+            yield 2
+        }
+        # py-try
+        make payload := json["loads"](argv[3])
+        # py-except (json.JSONDecodeError, TypeError, ValueError)
+        emit json["dumps"]({"ok": false, "error": "PF-E0202", "message": "payload must be valid JSON"}, false, true, 2)
+        yield 2
+        make result := check_summary_v1(argv[1], argv[2], payload)
+        emit json["dumps"](result, false, true, 2)
+        yield pick(result["ok"], 0, 1)
+    }
+
+    emit "Unknown Reaper portfolio command: " ++ text(argv[0])
+    emit "Usage: reaper portfolio <repositories|operations|validate|plan|check>"
+    yield 2
+}
