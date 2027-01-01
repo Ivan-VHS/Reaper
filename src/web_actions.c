@@ -30,7 +30,7 @@ static void set_error(
 }
 
 static int event_kind_valid(uint16_t kind) {
-    return kind >= REAPER_WEB_EVENT_CLICK && kind <= REAPER_WEB_EVENT_POINTER_UP;
+    return kind >= REAPER_WEB_EVENT_CLICK && kind <= REAPER_WEB_EVENT_POINTER_MOVE;
 }
 
 static int payload_kind_valid(uint16_t kind) {
