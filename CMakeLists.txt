@@ -1485,6 +1485,7 @@ if(REAPER_BUILD_TESTS)
     COMMAND ${CMAKE_COMMAND}
         -DARTIFACT_TEST=$<TARGET_FILE:reaper-dak-kernel-artifact-tests>
         -DCLI=$<TARGET_FILE:reaper-dak-kernel-image>
+        -DOSABI_MARKER=$<TARGET_FILE:reaper-dak-elf-mark-osabi>
         -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/dak-kernel-cli-smoke
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/dak_kernel_image_cli_smoke.cmake)
 
