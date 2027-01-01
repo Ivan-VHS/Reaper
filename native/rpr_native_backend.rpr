@@ -1,0 +1,31 @@
+# Reaper Native Backend Pipeline v1
+# Targets: x86_64, ELF64, DABI64
+# Host contract: pairs with C17 compiler backend until full stage2/stage3 parity is verified.
+
+make BACKEND_SCHEMA := "reaper.native-backend.v1"
+make SUPPORTED_TARGETS := ["x86_64", "elf64", "dak-dabi64-v1"]
+
+craft is_supported_target(target) {
+    each t in SUPPORTED_TARGETS {
+        if t == target {
+            yield true
+        }
+    }
+    yield false
+}
+
+craft plan_lowering(source_rpr, target) {
+    if (not is_supported_target(target)) {
+        emit "ERROR: unsupported native target: " ++ text(target)
+        yield {"ok": false, "target": target, "source": source_rpr}
+    }
+    yield {
+        "ok": true,
+        "schema": BACKEND_SCHEMA,
+        "source": source_rpr,
+        "target": target,
+        "stages": ["lex", "parse", "semantic", "ir", "verify", "emit_" ++ text(target)]
+    }
+}
+
+emit "Reaper Native Backend v1 loaded | targets=x86_64,elf64,dak-dabi64-v1"
