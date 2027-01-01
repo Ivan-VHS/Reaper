@@ -1,0 +1,63 @@
+# HopeYouRise VFX policy adapter for Reaper.
+# Reaper owns narrative/game policy. HYR owns only bounded particle simulation.
+
+export make HYR_VFX_POLICY_SCHEMA := "hope-you-rise.vfx-policy-event/v1"
+export make HYR_VFX_PROVIDER_ABI := 1
+export make HYR_VFX_MAX_PARTICLES := 1024
+export make HYR_VFX_MAX_EMITTERS := 16
+
+# Event: [schema, kind, tick, emitter_index, generation, count, color_argb].
+# UINT32_MAX index is reserved for global (non-emitter) receipts.
+export craft hyr_vfx_policy_event_valid(event) {
+    when kind(event) != "list" or size(event) != 7 or
+         event[0] != HYR_VFX_POLICY_SCHEMA or
+         not hyr_vfx_integer_between(event[2], 0, 9007199254740991) or
+         not hyr_vfx_integer_between(event[3], 0, 4294967295) or
+         not hyr_vfx_integer_between(event[4], 0, 4294967295) or
+         not hyr_vfx_integer_between(event[5], 0, HYR_VFX_MAX_PARTICLES) or
+         not hyr_vfx_integer_between(event[6], 0, 4294967295) {
+        yield false
+    }
+    when event[1] != "emitted" and event[1] != "expired" and event[1] != "dropped" {
+        yield false
+    }
+    when event[3] == 4294967295 and event[4] != 0 { yield false }
+    when event[3] < HYR_VFX_MAX_EMITTERS and event[4] == 0 { yield false }
+    when event[3] != 4294967295 and event[3] >= HYR_VFX_MAX_EMITTERS { yield false }
+    yield true
+}
+
+export craft hyr_vfx_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+# A story/combat system decides when a cue occurs. This adapter only converts
+# a validated receipt into a stable, data-only semantic cue.
+export craft hyr_vfx_semantic_cue(event) {
+    when not hyr_vfx_policy_event_valid(event) {
+        yield ["ERR", "HYR-VFX-POLICY-E0001"]
+    }
+    make cue := "vfx.particles." + event[1]
+    yield ["OK", [
+        "hope-you-rise.reaper-vfx-cue/v1",
+        cue,
+        event[2],
+        event[3],
+        event[4],
+        event[5],
+        event[6]
+    ]]
+}
+
+# A provider request is descriptive only. The runtime remains detached and
+# disabled until the native host explicitly attaches and enables it.
+export craft hyr_vfx_provider_policy(provider) {
+    when kind(provider) != "list" or size(provider) != 3 or
+         provider[0] != HYR_VFX_PROVIDER_ABI or
+         provider[1] != "draw-list-sink" or
+         provider[2] != false {
+        yield ["ERR", "HYR-VFX-POLICY-E0002"]
+    }
+    yield ["OK", ["passive", "detached", "disabled", "host-opt-in-required"]]
+}
