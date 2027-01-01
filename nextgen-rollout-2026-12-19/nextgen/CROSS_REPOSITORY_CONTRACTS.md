@@ -5,10 +5,10 @@
 | Repo | Канонический артефакт | Связь | Граница |
 |---|---|---|---|
 | Pytyliki | processor profile / measurement receipt | PytyRe with Reaper; read by OPlague | bounded, read-only |
-| Reaper | compiler diagnostic / app manifest / processor control | PytyRe; Duck/Mora consumes app manifests | explicit effects |
+| Reaper | compiler diagnostic / app manifest / processor control | PytyRe; DAK/Mora consumes app manifests | explicit effects |
 | OPlague | device inventory / package evidence | reads Pytyliki profile | read-only, no driver mutation |
 | VentuSample | audio render / sample pack | Mora launcher metadata only | audio/DSP stays here |
-| DAK | application manifest / Duck capability | consumes reviewed manifests and evidence | host preview is not kernel capability |
+| DAK | application manifest / DAK capability | consumes reviewed manifests and evidence | host preview is not kernel capability |
 | Kaskad | proof evidence | mathematical references only | finite computation is not proof |
 | Ynifed | decision record / federation manifest | imports versioned snapshots | no remote writes or execution |
 | MEMENTO | RIFT record | links Ynifed decision references | local-first lifecycle |
