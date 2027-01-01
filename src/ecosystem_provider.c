@@ -292,6 +292,153 @@ ReaperEcosystemStatus rpr_ecosystem_invoke_capability(
     );
 }
 
+static ReaperEcosystemStatus host_grant_effects(
+    const ReaperHostGatewayGrantV1 *grant,
+    const ReaperEcosystemRequestV1 *request,
+    const ReaperEcosystemResponseV1 *response,
+    uint64_t *mapped_effects
+) {
+    const uint64_t read_effects =
+        REAPER_HOST_EFFECT_FILESYSTEM_READ |
+        REAPER_HOST_EFFECT_RESOURCE_ACQUIRE;
+    const uint64_t write_effects =
+        REAPER_HOST_EFFECT_FILESYSTEM_WRITE |
+        REAPER_HOST_EFFECT_RESOURCE_ACQUIRE;
+    const uint64_t read_capabilities =
+        REAPER_HOST_CAP_FILESYSTEM_READ |
+        REAPER_HOST_CAP_FILESYSTEM_ROOTED |
+        REAPER_HOST_CAP_RESOURCE_ACQUIRE;
+    const uint64_t write_capabilities =
+        REAPER_HOST_CAP_FILESYSTEM_WRITE |
+        REAPER_HOST_CAP_FILESYSTEM_ROOTED |
+        REAPER_HOST_CAP_RESOURCE_ACQUIRE;
+    const uint64_t network_effects =
+        REAPER_HOST_EFFECT_NETWORK_CONNECT |
+        REAPER_HOST_EFFECT_NETWORK_SEND |
+        REAPER_HOST_EFFECT_NETWORK_RECEIVE;
+    const uint64_t network_capabilities =
+        REAPER_HOST_CAP_NETWORK_CONNECT |
+        REAPER_HOST_CAP_NETWORK_SEND |
+        REAPER_HOST_CAP_NETWORK_RECEIVE;
+    uint64_t required;
+
+    if (grant == NULL || request == NULL || response == NULL ||
+        mapped_effects == NULL) return REAPER_ECOSYSTEM_INVALID_ARGUMENT;
+    if (grant->abi_version != REAPER_HOST_GATEWAY_ABI_VERSION ||
+        grant->struct_size < (uint32_t)sizeof(*grant)) {
+        return REAPER_ECOSYSTEM_ABI_MISMATCH;
+    }
+    if (grant->grant_id == 0U || grant->max_timeout_ms == 0U ||
+        grant->max_payload_bytes == 0U || grant->allowed_profiles == 0U) {
+        return REAPER_ECOSYSTEM_INVALID_ARGUMENT;
+    }
+    if (grant->max_payload_bytes > REAPER_ECOSYSTEM_MAX_MESSAGE_BYTES ||
+        request->input_bytes > (size_t)grant->max_payload_bytes ||
+        response->output_capacity > (size_t)grant->max_payload_bytes) {
+        return REAPER_ECOSYSTEM_PAYLOAD_LIMIT;
+    }
+
+    required = request->required_effects;
+    if ((required & ~REAPER_ECOSYSTEM_EFFECT_ALL) != 0U) {
+        return REAPER_ECOSYSTEM_INVALID_ARGUMENT;
+    }
+
+    *mapped_effects = 0U;
+    if ((required & REAPER_ECOSYSTEM_EFFECT_FILESYSTEM_READ) != 0U) {
+        if ((grant->effects & read_effects) != read_effects ||
+            (grant->capabilities & read_capabilities) != read_capabilities ||
+            (grant->adapters & REAPER_HOST_ADAPTER_FILESYSTEM) == 0U) {
+            return REAPER_ECOSYSTEM_EFFECT_DENIED;
+        }
+        *mapped_effects |= REAPER_ECOSYSTEM_EFFECT_FILESYSTEM_READ;
+    }
+    if ((required & REAPER_ECOSYSTEM_EFFECT_FILESYSTEM_WRITE) != 0U) {
+        if ((grant->effects & write_effects) != write_effects ||
+            (grant->capabilities & write_capabilities) != write_capabilities ||
+            (grant->adapters & REAPER_HOST_ADAPTER_FILESYSTEM) == 0U) {
+            return REAPER_ECOSYSTEM_EFFECT_DENIED;
+        }
+        *mapped_effects |= REAPER_ECOSYSTEM_EFFECT_FILESYSTEM_WRITE;
+    }
+    if ((required & REAPER_ECOSYSTEM_EFFECT_NETWORK) != 0U) {
+        if ((grant->effects & network_effects) != network_effects ||
+            (grant->capabilities & network_capabilities) != network_capabilities ||
+            (grant->adapters & REAPER_HOST_ADAPTER_HTTPS) == 0U) {
+            return REAPER_ECOSYSTEM_EFFECT_DENIED;
+        }
+        *mapped_effects |= REAPER_ECOSYSTEM_EFFECT_NETWORK;
+    }
+
+    /* The current host gateway has no provider-level grants for these effects. */
+    if ((required & (REAPER_ECOSYSTEM_EFFECT_PROCESS |
+                     REAPER_ECOSYSTEM_EFFECT_DEVICE |
+                     REAPER_ECOSYSTEM_EFFECT_REALTIME)) != 0U) {
+        return REAPER_ECOSYSTEM_EFFECT_DENIED;
+    }
+    return REAPER_ECOSYSTEM_OK;
+}
+
+ReaperEcosystemStatus rpr_ecosystem_invoke_with_host_grant_v1(
+    const ReaperEcosystemRegistryV1 *registry,
+    const char *repository_id,
+    const ReaperEcosystemRequestV1 *request,
+    const ReaperHostGatewayGrantV1 *host_grant,
+    ReaperEcosystemResponseV1 *response
+) {
+    ReaperEcosystemStatus status;
+    uint64_t mapped_effects = 0U;
+
+    if (response == NULL) return REAPER_ECOSYSTEM_INVALID_ARGUMENT;
+    if (response->struct_size < (uint32_t)sizeof(*response)) {
+        return REAPER_ECOSYSTEM_ABI_MISMATCH;
+    }
+    if (request == NULL) {
+        response->status = REAPER_ECOSYSTEM_INVALID_ARGUMENT;
+        response->output_bytes = 0U;
+        return response->status;
+    }
+
+    status = host_grant_effects(host_grant, request, response, &mapped_effects);
+    if (status != REAPER_ECOSYSTEM_OK) {
+        response->status = status;
+        response->output_bytes = 0U;
+        return status;
+    }
+    return rpr_ecosystem_invoke(
+        registry, repository_id, request, mapped_effects, response
+    );
+}
+
+ReaperEcosystemStatus rpr_ecosystem_invoke_capability_with_host_grant_v1(
+    const ReaperEcosystemRegistryV1 *registry,
+    const ReaperEcosystemRequestV1 *request,
+    const ReaperHostGatewayGrantV1 *host_grant,
+    ReaperEcosystemResponseV1 *response
+) {
+    ReaperEcosystemStatus status;
+    uint64_t mapped_effects = 0U;
+
+    if (response == NULL) return REAPER_ECOSYSTEM_INVALID_ARGUMENT;
+    if (response->struct_size < (uint32_t)sizeof(*response)) {
+        return REAPER_ECOSYSTEM_ABI_MISMATCH;
+    }
+    if (request == NULL) {
+        response->status = REAPER_ECOSYSTEM_INVALID_ARGUMENT;
+        response->output_bytes = 0U;
+        return response->status;
+    }
+
+    status = host_grant_effects(host_grant, request, response, &mapped_effects);
+    if (status != REAPER_ECOSYSTEM_OK) {
+        response->status = status;
+        response->output_bytes = 0U;
+        return status;
+    }
+    return rpr_ecosystem_invoke_capability(
+        registry, request, mapped_effects, response
+    );
+}
+
 const char *rpr_ecosystem_status_name(ReaperEcosystemStatus status) {
     switch (status) {
         case REAPER_ECOSYSTEM_OK: return "ok";
