@@ -55,18 +55,18 @@
       ]
     },
     {
-      "id": "duck",
+      "id": "dak",
       "repository": "Ivan-VHS/DAK",
-      "role": "duck_platform_runtime",
-      "module": "ecosystem/duck.rpr",
+      "role": "dak_platform_runtime",
+      "module": "ecosystem/dak.rpr",
       "baseline_revision": "c4151c61760093f71040a6702823329ec35997dc",
       "integration_maturity": "host_and_policy_contract_partial",
       "systems": [
-        "DUCK-01",
-        "DUCK-02",
-        "DUCK-03",
-        "DUCK-04",
-        "DUCK-05"
+        "DAK-01",
+        "DAK-02",
+        "DAK-03",
+        "DAK-04",
+        "DAK-05"
       ]
     },
     {
@@ -148,7 +148,7 @@
   "ownership_rules": [
     "Reaper owns language semantics, reference-runtime behavior, canonical contracts and declarative integration plans.",
     "Each peer repository remains authoritative for its domain engine and native implementation.",
-    "The Duck platform repository owns kernel, package, device and privileged host execution.",
+    "The DAK platform repository owns kernel, package, device and privileged host execution.",
     "Pytyliki owns processor characterization and bounded native mechanisms.",
     "OPlague owns read-only device and driver-package inspection evidence.",
     "VentuSample owns offline audio generation, DSP, audio files and sample rendering.",
