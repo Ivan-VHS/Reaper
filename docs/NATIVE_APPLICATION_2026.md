@@ -44,7 +44,7 @@ The product follows a dependency direction of Domain → Platform adapters → P
 |---|---|---|
 | native ui | **PARTIAL** | Reaper Studio exists; the repository documents distinct runtime, editor and backend maturity boundaries. |
 | local first | **PARTIAL** | Source, workspace and configuration are local-first by default; no product cloud replication contract is evidenced. |
-| command palette | **PARTIAL** | A bounded native fuzzy-ranking core exists in src/command_palette.c; full IDE command execution and accessibility integration require separate verification. |
+| command palette | **PARTIAL** | Bounded C17 fuzzy ranking and exact-ID, capability-gated callback dispatch are implemented in `src/command_palette.c`; end-to-end Studio UI wiring and accessibility-tree integration remain unverified. See [Command Palette Execution v1](COMMAND_PALETTE_EXECUTION_V1.md). |
 | shell integration | **MISSING** | OS tray, file-manager context verbs, global overlay and URI handlers are not evidenced as shipped integrations. |
 | gpu materials | **PLANNED** | The UI design contract is defined here; a dedicated GPU renderer is not asserted by this profile. |
 | accessibility | **NOT_VERIFIED** | Keyboard and protocol support do not alone prove a complete native accessibility tree. |
