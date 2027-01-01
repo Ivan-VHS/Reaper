@@ -76,9 +76,13 @@ class FileFormatRegistryTests(unittest.TestCase):
             'emit file_is_generated("generated/client.pb.go")\n'
             'emit file_is_secret("release/signing.pem")\n'
             'emit file_is_test("tests/test_runtime.py")\n'
+            'emit file_format_registry() :: len()\n'
         )
         Interpreter(output=output.append).run(source)
-        self.assertEqual(output, ["native-c17", "data", "True", "True", "True"])
+        self.assertEqual(
+            output,
+            ["native-c17", "data", "True", "True", "True", str(len(file_format_registry()))],
+        )
 
 
 if __name__ == "__main__":
