@@ -1,0 +1,10 @@
+{
+  "schema": "reaper.github-linguist-source-signature.v1",
+  "extension": ".rpr",
+  "language": "Reaper",
+  "required_all": [
+    "^[ \\t]*(?:export[ \\t]+)?craft[ \\t]+[A-Za-z_][A-Za-z0-9_]*[ \\t]*\\(",
+    "^[ \\t]*yield\\b"
+  ],
+  "explanation": "Conservative candidate signature for collision review. It is not an assertion that Linguist currently applies this rule to .rpr."
+}
