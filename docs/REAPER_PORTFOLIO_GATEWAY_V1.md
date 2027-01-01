@@ -100,3 +100,18 @@ This prevents a one-way catalogue in Reaper and prevents generic wrappers from b
 6. Promote each operation independently only after positive, negative, malformed-input, boundary, cancellation, resource-limit and receipt-reconciliation tests pass.
 
 **Completion state:** this v1 establishes the shared ingress and reciprocal contract surface. It does not declare every peer capability fully executable; that promotion is per operation and evidence-gated.
+
+## Reaper command-line entrypoint
+
+The gateway is exposed through the normal Reaper command dispatcher, not as a disconnected library:
+
+```text
+reaper portfolio repositories
+reaper portfolio operations all
+reaper portfolio operations ventusample
+reaper portfolio validate
+reaper portfolio plan ventusample audio.dsp.render audio.dsp.render 512 1024
+reaper portfolio check kaskad rational.exact.validate "[3,4]"
+```
+
+The command surface is implemented in `reaper/portfolio_cli.rpr` and dispatched by `reaper/cli.rpr`. It supports discovery, operation lookup, registry validation, capability/budget admission plans and calls to the registered pure reference validators. `plan` returns `plan_only`; `check` returns a `reference_result` or a stable unavailable error. Neither path bypasses native/provider gates.
