@@ -1,0 +1,105 @@
+# HopeYouRise deterministic PRNG streams v2.
+# Park-Miller arithmetic is bounded below the exact integer limit; this is not cryptography.
+
+export make HYRNG_SCHEMA := "hope-you-rise.rng-stream/v2"
+export make HYRNG_MODULUS := 2147483647
+export make HYRNG_MULTIPLIER := 48271
+export make HYRNG_MAX_REJECTIONS := 16
+
+export craft hyrng_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+export craft hyrng_seed_valid(seed) {
+    yield hyrng_integer_between(seed, 1, HYRNG_MODULUS - 1)
+}
+
+export craft hyrng_next(seed) {
+    when not hyrng_seed_valid(seed) { yield ["ERR", "HYRNG-E0001"] }
+    make next_seed := (seed * HYRNG_MULTIPLIER) % HYRNG_MODULUS
+    when next_seed == 0 { yield ["ERR", "HYRNG-E0002"] }
+    yield ["OK", next_seed, next_seed - 1]
+}
+
+# Stream: [schema, seed, stream_id, draws].
+export craft hyrng_stream_valid(stream) {
+    when kind(stream) != "list" or size(stream) != 4 or
+         stream[0] != HYRNG_SCHEMA or
+         not hyrng_seed_valid(stream[1]) or
+         not hyrng_integer_between(stream[2], 1, 9007199254740991) or
+         not hyrng_integer_between(stream[3], 0, 9007199254740991) {
+        yield false
+    }
+    yield true
+}
+
+export craft hyrng_stream_create(seed, stream_id) {
+    when not hyrng_seed_valid(seed) or
+         not hyrng_integer_between(stream_id, 1, 9007199254740991) {
+        yield ["ERR", "HYRNG-E0003"]
+    }
+    yield ["OK", [HYRNG_SCHEMA, seed, stream_id, 0]]
+}
+
+export craft hyrng_stream_next(stream) {
+    when not hyrng_stream_valid(stream) or stream[3] >= 9007199254740991 {
+        yield ["ERR", "HYRNG-E0004"]
+    }
+    make next_value := hyrng_next(stream[1])
+    yield ["OK", [stream[0], next_value[1], stream[2], stream[3] + 1], next_value[2]]
+}
+
+# Derive an independent stream without consuming or mutating the parent stream.
+export craft hyrng_derive(seed, domain_id, entity_id, tick_index) {
+    when not hyrng_seed_valid(seed) or
+         not hyrng_integer_between(domain_id, 1, HYRNG_MODULUS - 1) or
+         not hyrng_integer_between(entity_id, 0, HYRNG_MODULUS - 1) or
+         not hyrng_integer_between(tick_index, 0, 9007199254740991) {
+        yield ["ERR", "HYRNG-E0005"]
+    }
+    make domain_seed := (seed + domain_id) % HYRNG_MODULUS
+    when domain_seed == 0 { change domain_seed := 1 }
+    make entity_seed := (domain_seed + entity_id) % HYRNG_MODULUS
+    when entity_seed == 0 { change entity_seed := 1 }
+    make folded_tick := tick_index % (HYRNG_MODULUS - 1)
+    make tick_seed := (entity_seed + folded_tick) % HYRNG_MODULUS
+    when tick_seed == 0 { change tick_seed := 1 }
+    make mixed := hyrng_next(tick_seed)
+    yield ["OK", mixed[1]]
+}
+
+# Uniform bounded integer using rejection sampling over [0, modulus-2].
+export craft hyrng_bounded(stream, bound) {
+    when not hyrng_stream_valid(stream) or
+         not hyrng_integer_between(bound, 1, HYRNG_MODULUS - 1) {
+        yield ["ERR", "HYRNG-E0006"]
+    }
+    make range := HYRNG_MODULUS - 1
+    make acceptance_limit := (range // bound) * bound
+    vary current := stream
+    vary attempt := 0
+    loop while attempt < HYRNG_MAX_REJECTIONS {
+        make draw := hyrng_stream_next(current)
+        when draw[0] != "OK" { yield draw }
+        change current := draw[1]
+        when draw[2] < acceptance_limit {
+            yield ["OK", current, draw[2] % bound]
+        }
+        change attempt := attempt + 1
+    }
+    yield ["ERR", "HYRNG-E0007"]
+}
+
+export craft hyrng_contract_valid() {
+    make stream := hyrng_stream_create(7, 11)
+    make first := hyrng_stream_next(stream[1])
+    make second := hyrng_stream_next(first[1])
+    make bounded := hyrng_bounded(stream[1], 10)
+    make left := hyrng_derive(7, 2, 4, 100)
+    make right := hyrng_derive(7, 2, 4, 100)
+    yield stream[0] == "OK" and first[0] == "OK" and
+        second[0] == "OK" and first[2] != second[2] and
+        bounded[0] == "OK" and bounded[2] >= 0 and bounded[2] < 10 and
+        left[1] == right[1]
+}
