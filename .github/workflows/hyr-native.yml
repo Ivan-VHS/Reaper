@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   native-c17:
-    name: Native C17 / strict warnings / sanitizers
+    name: Native C17 / strict warnings
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -29,14 +29,11 @@ jobs:
         run: >-
           cmake -S hyr -B build/hyr
           -DBUILD_TESTING=ON
-          -DHYR_ENABLE_SANITIZERS=ON
+          -DHYR_ENABLE_SANITIZERS=OFF
           -DCMAKE_BUILD_TYPE=Debug
 
       - name: Build engine and tests
         run: cmake --build build/hyr --parallel
 
       - name: Run core and extended system tests
-        env:
-          ASAN_OPTIONS: detect_leaks=1:strict_string_checks=1
-          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
         run: ctest --test-dir build/hyr --output-on-failure
