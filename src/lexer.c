@@ -869,78 +869,32 @@ static int reaper_lex_internal(
 
         const size_t operator_column = column;
 
-        /* Longer frontend operators win before catalog glyphs and pairs. */
-        {
-            static const char *const extended[] = {
-                "|>>", "|=>", "|->", "::#"
-            };
-            size_t operator_length = 0u;
-            for (size_t index = 0u;
-                 index < sizeof extended / sizeof extended[0];
-                 ++index) {
-                const size_t candidate_length = strlen(extended[index]);
-                if (strncmp(cursor, extended[index], candidate_length) == 0) {
-                    operator_length = candidate_length;
-                    break;
-                }
-            }
-            if (operator_length != 0u) {
-                if (!append_token(
-                        out, REAPER_TOK_OPERATOR, cursor, operator_length,
-                        (size_t)(cursor - source),
-                        (size_t)(cursor - source) + operator_length,
-                        line, operator_column,
-                        (size_t)(cursor - source),
-                        (size_t)(cursor - source) + operator_length,
-                        &token_limit_exceeded)) {
-                    goto out_of_memory;
-                }
-                cursor += operator_length;
-                column += operator_length;
-                continue;
-            }
+        /*
+         * Reject unsupported compound prefixes before pair/operator fallback.
+         * Splitting these spellings into smaller tokens changes their meaning
+         * and makes the native frontend disagree with the Python reference.
+         */
+        if (cursor[0] == '|' && cursor[1] == '>' &&
+            cursor[2] == '>') {
+            reaper_tokens_free(out);
+            return fail(error, line, operator_column,
+                        "unsupported operator sequence '|>>'");
         }
-        if (byte == '=' && (unsigned char)cursor[1] == 0x24u &&
-            cursor[2] == '=') {
-            if (!append_token(
-                    out,
-                    REAPER_TOK_OPERATOR,
-                    cursor,
-                    3u,
-                    (size_t)(cursor - source),
-                    (size_t)(cursor - source) + 3u,
-                    line,
-                    operator_column,
-                    (size_t)(cursor - source),
-                    (size_t)(cursor - source) + 3u,
-                    &token_limit_exceeded)) {
-                goto out_of_memory;
-            }
-            cursor += 3;
-            column += 3u;
-            continue;
+        if (cursor[0] == '|' && cursor[1] == '=' &&
+            cursor[2] == '>') {
+            reaper_tokens_free(out);
+            return fail(error, line, operator_column,
+                        "unsupported operator sequence '|=>'");
         }
-
-        if (expressive_v2 && cursor[0] == '.' && cursor[1] == '.') {
-            const size_t range_length =
-                cursor[2] == '<' || cursor[2] == '=' ? 3u : 2u;
-            if (!append_token(
-                    out,
-                    REAPER_TOK_OPERATOR,
-                    cursor,
-                    range_length,
-                    (size_t)(cursor - source),
-                    (size_t)(cursor - source) + range_length,
-                    line,
-                    operator_column,
-                    (size_t)(cursor - source),
-                    (size_t)(cursor - source) + range_length,
-                    &token_limit_exceeded)) {
-                goto out_of_memory;
-            }
-            cursor += range_length;
-            column += range_length;
-            continue;
+        if (cursor[0] == '|' && cursor[1] == '>') {
+            reaper_tokens_free(out);
+            return fail(error, line, operator_column,
+                        "'|>' is not supported; use '::' for data flow");
+        }
+        if (cursor[0] == '-' && cursor[1] == '+') {
+            reaper_tokens_free(out);
+            return fail(error, line, operator_column,
+                        "unsupported operator sequence '-+'; separate the operators with whitespace");
         }
 
         if (cursor[0] != '\0' &&
