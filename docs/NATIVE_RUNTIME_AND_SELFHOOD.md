@@ -45,7 +45,7 @@ The API uses stable status codes and does not grant filesystem, network, process
 
 ## Transitional compatibility host and self-hosting boundary
 
-The broad compatibility host still contains legacy Python-based implementation paths for the complete language surface, IDE services, debugger, extended runtime and tooling. Those paths are migration scaffolding, not Reaper's target runtime or a product architecture to extend. The C17 engine is independently executable for the documented integer-expression slice, but it is not yet a replacement for the complete Reaper runtime.
+The current `main` tree has no tracked `.py` implementation sources, but `pyproject.toml` and CI still refer to Python-based compatibility entry points and packaging. Those references are migration blockers, not Reaper's target runtime or a product architecture to extend. The C17 engine is independently executable for the documented bounded subset, but it is not yet a replacement for the complete Reaper runtime and toolchain.
 
 The Reaper-written lexer and Pratt parser in `selfhost/` remain bootstrap components. Their current conformance harness still runs through the transitional compatibility host. A full self-hosting claim requires the Reaper compiler to parse, compile and reproducibly rebuild the required Reaper compiler sources without any legacy interpreter dependency. That acceptance gate remains open.
 
