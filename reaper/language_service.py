@@ -8,7 +8,7 @@ from .errors import LexError, ReaperError
 from .source import SourceBuffer, SourceSpan
 from .diagnostics import diagnostic_from_error
 from .diagnostic_catalog import explain_diagnostic
-from .lexer import KEYWORD_ALIASES
+from .syntax_profiles import REAPER_KEYWORD_ALIASES as KEYWORD_ALIASES
 from .shellfish_taxonomy import SHELLFISH_FUNCTION_NAMES
 from .parser import parse
 from .syntax_profiles import keyword_spellings, resolve_syntax_profile
