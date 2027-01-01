@@ -55,6 +55,24 @@ The first gateway slice supports discovery, admission and deterministic plan con
 | Builder-UPT | Build planning and release orchestration | Build graph, toolchain and artifact evidence contracts | Process execution requires the reviewed OS adapter |
 | HopeYouRise | Reusable C17 game engine | Engine configuration and replay integration contracts | Deterministic simulation/rendering remain in HYR |
 
+## Executable reference checks through the central ingress
+
+The gateway exposes `reference_check_v1(repository_id, operation_id, payload)` for peer operations that already have a pure Reaper reference validator. This is a real function call through Reaper, not merely a route lookup, and it is deliberately limited to deterministic validation/planning functions with no host side effects.
+
+The v1 reference dispatch currently includes:
+
+| Peer | Operation IDs | Existing Reaper-owned validator |
+|---|---|---|
+| Pytyliki | `processor.profile.validate`, `benchmark.plan` | Processor profile and bounded measurement planner |
+| OPlague | `device.snapshot.validate` | Read-only device snapshot validator |
+| VentuSample | `audio.session.validate`, `sample_pack.manifest.validate` | Deterministic session and pack manifest validators |
+| DAK | `service.contract.validate`, `capability.request.plan` | OS system-request and capability-request contract validation |
+| Kaskad | `research.claim.validate`, `rational.exact.validate` | Research-claim and exact-rational validators |
+| SAM | `merge.eligibility.evaluate`, `merge.queue.plan` | PR gate and plan-only auto-merge preview |
+| Kungen | `learning.record.validate` | Practice-session record validation |
+
+The dispatch returns a `reference_result` envelope containing the peer validator's actual result. Unsupported/native/provider operations return `PF-E0201`; unknown operations return `PF-E0102`. A successful validation envelope does not imply that a benchmark ran on real hardware, a device was inspected, audio was rendered, a kernel action was executed, a theorem was proved, or a GitHub PR was changed. Those outcomes still require the relevant native or provider receipt.
+
 ## Reciprocal integration
 
 Every peer exposes a Reaper gateway profile and conformance test in its own repository. The profile declares local entry points, operation ownership, supported effects, denied effects and the central ingress contract. Reaper validates the profile against its portfolio registry. Peer code calls back into Reaper for shared policy and plan validation; Reaper delegates domain execution only to that peer's verified adapter.
