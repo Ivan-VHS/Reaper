@@ -85,7 +85,7 @@
     {
       "id": "pytyliki",
       "repository": "Ivan-VHS/Pytyliki",
-      "role": "native processor, memory and systems inspection workbench",
+      "role": "Native C11 processor, memory and systems inspection workbench",
       "adapter": "integrations/reaper/adapter.rpr",
       "participant": "integrations/reaper/participant.v1.json",
       "state": "contract-only",
@@ -144,16 +144,16 @@
         ],
         [
           "driver.package.inspect",
-          "Inspect INF/ZIP/UDRV packages with bounded parsing.",
-          "rust-native",
+          "Inspect INF, ZIP and UDRV packages with bounded parsing.",
+          "rust-windows",
           [
             "filesystem.read"
           ]
         ],
         [
           "device.compatibility.compare",
-          "Compare hardware IDs and package evidence.",
-          "reaper-policy",
+          "Compare hardware identifiers and package evidence.",
+          "rust-windows",
           [
             "filesystem.read"
           ]
@@ -161,7 +161,7 @@
         [
           "device.management.apply",
           "Apply an explicitly approved Windows device action.",
-          "windows-management",
+          "rust-windows",
           [
             "device.write",
             "operator.approval"
@@ -172,14 +172,14 @@
     {
       "id": "ventusample",
       "repository": "Ivan-VHS/VentuSample",
-      "role": "exclusive audio authoring, DSP, beat generation and sample-pack workstation",
+      "role": "Exclusive audio authoring, DSP, beat generation and sample-pack workstation",
       "adapter": "integrations/reaper/adapter.rpr",
       "participant": "integrations/reaper/participant.v1.json",
       "state": "contract-only",
       "capabilities": [
         [
           "audio.beat.generate",
-          "Generate a deterministic beat from a profile, tempo, key, groove and seed.",
+          "Generate a deterministic beat from profile, tempo, key, groove and seed.",
           "cpp20-dsp",
           [
             "audio.compute",
@@ -198,7 +198,7 @@
         [
           "audio.render.offline",
           "Render a bounded offline audio job.",
-          "cpp20-c11-dsp",
+          "cpp20-dsp",
           [
             "audio.compute",
             "filesystem.write"
@@ -218,7 +218,7 @@
     {
       "id": "dak",
       "repository": "Ivan-VHS/DAK",
-      "role": "operating-system kernel, services, DABI64 and Mora desktop platform",
+      "role": "Operating-system kernel, services, DABI64 and Mora desktop platform",
       "adapter": "integrations/reaper/adapter.rpr",
       "participant": "integrations/reaper/participant.v1.json",
       "state": "contract-only",
@@ -234,7 +234,7 @@
         [
           "os.package.plan",
           "Resolve and validate a package operation plan.",
-          "reaper-dak",
+          "dak-native",
           [
             "filesystem.read"
           ]
@@ -242,7 +242,7 @@
         [
           "os.service.manage",
           "Manage a service through the authorized DAK service manager.",
-          "dak-service-host",
+          "dak-native",
           [
             "service.control",
             "operator.approval"
@@ -251,7 +251,7 @@
         [
           "os.kernel.build",
           "Build a qualified DAK target and retain build evidence.",
-          "native-toolchain",
+          "dak-native",
           [
             "process.execute",
             "artifact.write"
@@ -259,8 +259,8 @@
         ],
         [
           "os.desktop.launch",
-          "Launch a desktop application through Mora/DAK host services.",
-          "dak-desktop-host",
+          "Launch an application through Mora/DAK host services.",
+          "dak-native",
           [
             "process.execute",
             "desktop.control"
@@ -307,7 +307,7 @@
     {
       "id": "sam",
       "repository": "Ivan-VHS/SAM",
-      "role": "repository fleet policy, pull-request gates, merge queues and GitHub reconciliation",
+      "role": "Repository fleet policy, pull-request gates, merge queues and GitHub reconciliation",
       "adapter": "integrations/reaper/adapter.rpr",
       "participant": "integrations/reaper/participant.v1.json",
       "state": "contract-only",
@@ -323,7 +323,7 @@
         [
           "github.pull_request.evaluate",
           "Evaluate exact-head reviews, checks and merge policy.",
-          "sam-policy",
+          "sam-host",
           [
             "github.read"
           ]
@@ -331,14 +331,14 @@
         [
           "github.merge.plan",
           "Create a deterministic merge-queue plan without mutation.",
-          "sam-policy",
+          "sam-host",
           [
             "github.read"
           ]
         ],
         [
           "github.merge.request",
-          "Request an eligible GitHub auto-merge and reconcile remote state.",
+          "Request eligible GitHub auto-merge and reconcile remote state.",
           "sam-host",
           [
             "github.read",
@@ -389,7 +389,7 @@
     {
       "id": "potreby",
       "repository": "Ivan-VHS/Potreby",
-      "role": "tactical fighting game, roster, combat rules, balance and match state",
+      "role": "Tactical fighting game, roster, combat rules, balance and match state",
       "adapter": "integrations/reaper/adapter.rpr",
       "participant": "integrations/reaper/participant.v1.json",
       "state": "contract-only",
@@ -397,7 +397,7 @@
         [
           "game.content.validate",
           "Validate fighter, arena, roster and asset manifests.",
-          "reaper-game",
+          "cpp20-game",
           [
             "filesystem.read"
           ]
@@ -413,7 +413,7 @@
         [
           "game.replay.validate",
           "Validate replay admission, event ordering and checkpoint consistency.",
-          "reaper-game",
+          "cpp20-game",
           [
             "filesystem.read"
           ]
@@ -421,7 +421,7 @@
         [
           "game.balance.analyze",
           "Analyze combat outcomes and balance evidence.",
-          "reaper-game",
+          "cpp20-game",
           [
             "game.simulate",
             "artifact.write"
@@ -432,7 +432,7 @@
     {
       "id": "dind",
       "repository": "Ivan-VHS/DIND",
-      "role": "video and animation production planning, shot graphs and delivery manifests",
+      "role": "Video and animation production planning, shot graphs and delivery manifests",
       "adapter": "integrations/reaper/adapter.rpr",
       "participant": "integrations/reaper/participant.v1.json",
       "state": "contract-only",
@@ -473,7 +473,7 @@
     {
       "id": "noi",
       "repository": "Ivan-VHS/Noi",
-      "role": "offline-first media playback, frame review, LUT and visual look development",
+      "role": "Offline-first media playback, frame review, LUT and visual look development",
       "adapter": "integrations/reaper/adapter.rpr",
       "participant": "integrations/reaper/participant.v1.json",
       "state": "contract-only",
@@ -489,8 +489,8 @@
         ],
         [
           "media.frame.inspect",
-          "Inspect a decoded frame and its source metadata.",
-          "cpp20-media",
+          "Inspect a decoded frame and source metadata.",
+          "cpp20-ffmpeg",
           [
             "filesystem.read",
             "media.decode"
@@ -499,7 +499,7 @@
         [
           "media.look.evaluate",
           "Evaluate a local visual-look or LUT selection.",
-          "cpp20-media",
+          "cpp20-ffmpeg",
           [
             "filesystem.read",
             "media.compute"
@@ -508,7 +508,7 @@
         [
           "media.lut.apply",
           "Apply a LUT to a local review/export copy.",
-          "cpp20-media",
+          "cpp20-ffmpeg",
           [
             "filesystem.read",
             "filesystem.write",
@@ -520,7 +520,7 @@
     {
       "id": "builder-upt",
       "repository": "Ivan-VHS/Builder-UPT",
-      "role": "local build planning, bounded toolchain execution, artifact verification and release packaging",
+      "role": "Build planning, bounded toolchain execution, artifact verification and release packaging",
       "adapter": "integrations/reaper/adapter.rpr",
       "participant": "integrations/reaper/participant.v1.json",
       "state": "contract-only",
@@ -543,8 +543,8 @@
         ],
         [
           "build.execute",
-          "Execute a reviewed build plan using fixed argv and bounded output.",
-          "native-process-host",
+          "Execute a reviewed build plan with fixed argv and bounded output.",
+          "builder-upt",
           [
             "process.execute",
             "filesystem.read",
@@ -575,7 +575,7 @@
     {
       "id": "hope-you-rise",
       "repository": "Ivan-VHS/HopeYouRise",
-      "role": "reusable C17 game engine runtime, deterministic simulation, renderer and engine primitives",
+      "role": "Reusable C17 game engine runtime, deterministic simulation, renderer and engine primitives",
       "adapter": "integrations/reaper/adapter.rpr",
       "participant": "integrations/reaper/participant.v1.json",
       "state": "contract-only",
@@ -591,8 +591,8 @@
         ],
         [
           "engine.replay.validate",
-          "Validate deterministic replay inputs, checkpoints and state hashes.",
-          "reaper-hyr",
+          "Validate replay inputs, checkpoints and state hashes.",
+          "c17-hyr",
           [
             "filesystem.read"
           ]
@@ -609,7 +609,7 @@
         [
           "engine.assets.validate",
           "Validate engine-facing asset and scene manifests.",
-          "reaper-hyr",
+          "c17-hyr",
           [
             "filesystem.read"
           ]
