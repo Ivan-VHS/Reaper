@@ -18,10 +18,10 @@
       "url": "https://github.com/search?q=extension%3Arpr+user%3AIvan-VHS&type=code"
     },
     "outside_primary_owner": {
-      "query": "extension:rpr -user:Ivan-VHS",
+      "query": "extension:rpr -is:fork -user:Ivan-VHS",
       "total_count": 109,
       "unique_repositories": 43,
-      "url": "https://github.com/search?q=extension%3Arpr+-user%3AIvan-VHS&type=code",
+      "url": "https://github.com/search?q=extension%3Arpr+-is%3Afork+-user%3AIvan-VHS&type=code",
       "top_repository_hits": [
         {
           "repository": "Ilwis/ilwis386",
@@ -50,14 +50,14 @@
       ]
     },
     "outside_owner_reaper_craft_probe": {
-      "query": "extension:rpr craft -user:Ivan-VHS",
+      "query": "extension:rpr craft -is:fork -user:Ivan-VHS",
       "total_count": 0,
-      "url": "https://github.com/search?q=extension%3Arpr+craft+-user%3AIvan-VHS&type=code"
+      "url": "https://github.com/search?q=extension%3Arpr+craft+-is%3Afork+-user%3AIvan-VHS&type=code"
     },
     "outside_owner_reaper_yield_probe": {
-      "query": "extension:rpr yield -user:Ivan-VHS",
+      "query": "extension:rpr yield -is:fork -user:Ivan-VHS",
       "total_count": 0,
-      "url": "https://github.com/search?q=extension%3Arpr+yield+-user%3AIvan-VHS&type=code"
+      "url": "https://github.com/search?q=extension%3Arpr+yield+-is%3Afork+-user%3AIvan-VHS&type=code"
     }
   },
   "repo_tree": {
@@ -85,6 +85,7 @@
     "The global non-fork result count is four below the 2,000 ordinary-extension threshold.",
     "The external results outside the primary owner are not verified Reaper source files.",
     "The two Reaper-specific source probes returned zero external matches.",
-    "The .rpr suffix is used by unrelated public formats; unqualified registration risks false classification."
+    "The .rpr suffix is used by unrelated public formats; unqualified registration risks false classification.",
+    "The 109 owner-excluded results were rechecked with forks also excluded; pagination returned 109 files across 43 repositories. These are extension matches, not verified Reaper-language adoption."
   ]
 }
