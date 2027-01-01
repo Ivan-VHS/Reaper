@@ -146,11 +146,25 @@ For every substantial code task:
 
 The canonical schema is schemas/reaper.language-society-journal.v1.schema.json; task results use schemas/reaper.task-result.v1.schema.json. The CLI implementation is reaper/task_evolution.py, with C17 trend assessment in include/reaper/evolution.h and src/evolution.c.
 
+## Standard-to-implementation closure (mandatory)
 
-## Mandatory maximalist visual direction
+Apply the [Continuity Doctrine v1](docs/CONTINUITY_DOCTRINE_V1.md) and maintain the [Continuity Evidence Ledger](docs/CONTINUITY_EVIDENCE_LEDGER_V1.json). All controls **C001–C100** are mandatory within this repository's own product, platform and ownership boundaries.
 
-For every user-facing visual change—application UI, desktop shell, web surface, illustrations, character art, diagrams, documentation visuals, screenshots and visual assets—follow [Maximalist Art Direction Standard](design-system/MAXIMALIST_ART_DIRECTION_V1.md). Maximalism is normative and overrides conflicting minimalist, flat-placeholder or schematic visual directions.
+For every control, connect the normative requirement to:
+- the real, domain-owned implementation or an executable guard proving the surface is intentionally absent;
+- positive, negative, boundary and failure-path tests appropriate to that control;
+- the exact command and CI workflow that execute those checks;
+- the latest verified revision and concrete remaining work.
 
-Do not substitute primitive vectors, stick figures, line-only silhouettes, flat planes or empty abstractions for complete human forms, spatial scenes, real materials and subject-specific imagery. Do not ship skeletal placeholder visuals as finished product work. Vector and SVG remain valid implementation formats when they deliver detailed, meaningful art or precise technical graphics; they must not be used to reduce expressive subjects to primitive geometry.
+Candidate file paths, documentation, manifests, screenshots and unexecuted commands are not implementation evidence. Keep a control `planned` or `blocked` until its executable path exists. Use `partial` only for a real bounded implementation with an assigned check and explicit limitation. Use `implemented` only when the implementation and its verification have actually passed for the recorded scope.
 
-Preserve the product's identity, task hierarchy, engineering boundaries and native platform conventions. Maximalism means purposeful richness, not random clutter. Keep text readable, status truthful, controls functional, accessibility intact, motion respectful of user preferences, and performance/resource budgets bounded. Preserve APIs, ABIs, serialized formats, deterministic behavior, security boundaries and test contracts. A policy or documentation update alone does not count as a runtime visual migration; update source assets, generated adapters, regression checks and visual evidence together.
+The continuity audit validates ledger structure and evidence references; its passing result does **not** certify all 100 controls. Do not promote statuses to make the report look complete.
+
+Run locally:
+
+```sh
+node --check tools/validate_continuity_doctrine.mjs
+node tools/validate_continuity_doctrine.mjs --self-test
+node tools/validate_continuity_doctrine.mjs
+```
+

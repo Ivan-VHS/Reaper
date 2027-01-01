@@ -1,0 +1,36 @@
+name: Repository Completeness
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repository-completeness-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Validate repository profile, paths and documentation links
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile the profile verifier
+        run: python -m py_compile tools/verify_repository_completeness.py
+      - name: Verify declared repository completeness profile
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python tools/verify_repository_completeness.py

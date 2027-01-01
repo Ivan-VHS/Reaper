@@ -90,27 +90,15 @@ Keep schemas, fixtures, ADRs, reference data, diagrams and templates beside thei
 
 Small tools belong in the existing `tools/` or `scripts/` areas. Each tool must have a bounded responsibility, deterministic output where practical, explicit read/write behavior, useful exit codes and a documented invocation. Avoid adding a dependency-heavy tool for a check that can be done with the standard library or an existing project tool.
 
-## Existing automated gates
+## Verified automated gates
 
-The following workflows are the current project-owned checks. Their presence is structurally verified; their latest run result must be checked in GitHub Actions for the branch or commit being accepted.
+The following repository-local gates are part of this profile:
 
-### Verification
-- [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)
-- [`.github/workflows/repository-quality.yml`](../.github/workflows/repository-quality.yml)
-- [`.github/workflows/repository-structure.yml`](../.github/workflows/repository-structure.yml)
-- [`.github/workflows/completeness-check.yml`](../.github/workflows/completeness-check.yml)
-- [`.github/workflows/workflow-static-analysis.yml`](../.github/workflows/workflow-static-analysis.yml)
-- [`.github/workflows/codeql.yml`](../.github/workflows/codeql.yml)
-- [`.github/workflows/native-c17-evidence.yml`](../.github/workflows/native-c17-evidence.yml)
+- [Continuity Doctrine audit](../.github/workflows/continuity-doctrine.yml) — checks the 100-control ledger structure and safe evidence references.
+- [Repository completeness audit](../.github/workflows/repository-completeness.yml) — checks this profile's declared files, directories, workflows and local handbook links.
+- [Shared style contract](../.github/workflows/ivan-vhs-style-contract.yml) — checks deployment of the portfolio-wide style contract.
 
-### Publication and releases
-- [`.github/workflows/desktop-build.yml`](../.github/workflows/desktop-build.yml)
-- [`.github/workflows/publish-delivery.yml`](../.github/workflows/publish-delivery.yml)
-
-### Governance and merge control
-- [`.github/workflows/merge-conveyor.yml`](../.github/workflows/merge-conveyor.yml)
-- [`.github/workflows/independent-review-gate.yml`](../.github/workflows/independent-review-gate.yml)
-- [`.github/workflows/verified-auto-merge.yml`](../.github/workflows/verified-auto-merge.yml)
+These structural checks complement, but do not replace, the project's domain-native build, unit, integration, security, performance and release qualification. Their latest run result must be checked for the exact PR head or commit before it is treated as evidence.
 
 ## Acceptance procedure
 
