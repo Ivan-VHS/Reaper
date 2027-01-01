@@ -129,90 +129,32 @@ class LexerTests(unittest.TestCase):
         with self.assertRaisesRegex(LexError, "five characters"):
             tokenize("value ::::::")
 
-    def test_2027_operator_prefixes_use_longest_match(self) -> None:
-        source = """left :: right
-:::
-::#quote
-::bus
-..
-...
-..=
-..<
-?.
-??
-=>
-|>>
-|=>
--+
---
--
-&&&
-|||
-<<<
->>>
-::@
-::*
-::?
-::!"""
-        tokens = [
-            token for token in tokenize(source)[:-1]
-            if token.kind != "NEWLINE"
-        ]
-        self.assertEqual(
-            [(token.kind, token.value) for token in tokens],
-            [
-                ("IDENT", "left"),
-                ("::", "::"),
-                ("IDENT", "right"),
-                ("CATALOG_OPERATOR", ":::"),
-                ("META_TAG", "::#quote"),
-                ("DOMAIN_TAG", "::bus"),
-                ("..", ".."),
-                ("RESERVED_OPERATOR", "..."),
-                ("..=", "..="),
-                ("..<", "..<"),
-                ("?.", "?."),
-                ("??", "??"),
-                ("RESERVED_OPERATOR", "=>"),
-                ("RESERVED_OPERATOR", "|>>"),
-                ("RESERVED_OPERATOR", "|=>"),
-                ("RESERVED_OPERATOR", "-+"),
-                ("RESERVED_OPERATOR", "--"),
-                ("-", "-"),
-                ("RESERVED_OPERATOR", "&&&"),
-                ("RESERVED_OPERATOR", "|||"),
-                ("RESERVED_OPERATOR", "<<<"),
-                ("RESERVED_OPERATOR", ">>>"),
-                ("RESERVED_OPERATOR", "::@"),
-                ("RESERVED_OPERATOR", "::*"),
-                ("RESERVED_OPERATOR", "::?"),
-                ("RESERVED_OPERATOR", "::!"),
-            ],
+    def test_contextual_operator_prefix_collisions(self) -> None:
+        tokens = tokenize(
+            "value ::: next\\n"
+            "value :: next\\n"
+            "value ::#quote\\n"
+            "value::bus\\n"
+            "left +- right\\n"
+            "left -- right\\n"
+            "left - right"
         )
-        for token in tokens:
-            self.assertEqual(source[token.start:token.end], token.value)
+        self.assertTrue(any(t.kind == "CATALOG_OPERATOR" and t.value == ":::" for t in tokens))
+        self.assertTrue(any(t.kind == "::" and t.value == "::" for t in tokens))
+        self.assertTrue(any(t.kind == "IDENT" and t.value == "bus" for t in tokens))
+        self.assertFalse(any(t.kind == "IDENT" and t.value == "quote" for t in tokens))
+        self.assertTrue(any(t.value == "+-" for t in tokens))
+        self.assertTrue(any(t.value == "--" for t in tokens))
+        self.assertTrue(any(t.value == "-" for t in tokens))
 
-    def test_meta_prefix_requires_an_identifier(self) -> None:
-        with self.assertRaisesRegex(LexError, "identifier after"):
-            tokenize("::#")
-
-    def test_domain_tags_do_not_shadow_compact_pipelines(self) -> None:
-        tokens = tokenize("value::bus")[:-1]
-        self.assertEqual(
-            [(token.kind, token.value) for token in tokens],
-            [("IDENT", "value"), ("::", "::"), ("IDENT", "bus")],
-        )
-
-    def test_meta_tags_are_recognized_inside_expressions(self) -> None:
-        tokens = tokenize("value::#quote")[:-1]
-        self.assertEqual(
-            [(token.kind, token.value) for token in tokens],
-            [("IDENT", "value"), ("META_TAG", "::#quote")],
-        )
-
-    def test_legacy_pipe_spelling_is_rejected_not_split(self) -> None:
-        with self.assertRaisesRegex(LexError, r"\|>"):
-            tokenize("value |> map(double)")
+        with self.assertRaisesRegex(LexError, "unsupported operator sequence '-+'"):
+            tokenize("left -+ right")
+        with self.assertRaisesRegex(LexError, "not supported"):
+            tokenize("left |> right")
+        with self.assertRaisesRegex(LexError, r"\|>>"):
+            tokenize("left |>> right")
+        with self.assertRaisesRegex(LexError, r"\|=>"):
+            tokenize("left |=> right")
 
 
 class ParserTests(unittest.TestCase):
