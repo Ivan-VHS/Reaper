@@ -1,0 +1,65 @@
+# Positive and negative conformance for the Reaper-only migration gate.
+import "reaper_only_cutover.rpr" as cutover
+
+make import_marker := "# py-" ++ "import:"
+assert(cutover["cutover_has_suffix"]("src/compiler.c", ".c"),
+    "C source suffix must be recognized")
+assert(not cutover["cutover_has_suffix"]("src/compiler.c", ".h"),
+    "suffix matching must reject a different extension")
+assert(cutover["cutover_contains"]("craft run() { " ++ import_marker ++ " os }", import_marker),
+    "translated-host marker detection must be deterministic")
+
+assert(cutover["cutover_classify"]("src/runtime.c", "int main(void) {}") == "FORBIDDEN_C_FAMILY",
+    "C source must be a migration blocker")
+assert(cutover["cutover_classify"]("include/runtime.h", "header") == "FORBIDDEN_C_FAMILY",
+    "C header must be a migration blocker")
+assert(cutover["cutover_classify"]("reaper/legacy.py", "import os") == "FORBIDDEN_PYTHON",
+    "Python source must be a migration blocker")
+assert(cutover["cutover_classify"]("pyproject.toml", "[project]") == "FORBIDDEN_PYTHON",
+    "Python package metadata must be a migration blocker")
+assert(cutover["cutover_classify"]("CMakeLists.txt", "project(Reaper)") == "FOREIGN_BUILD_SYSTEM",
+    "CMake root build must be a migration blocker")
+assert(cutover["cutover_classify"]("tools/translated.rpr", import_marker ++ " os") == "REAPER_TRANSLATION_DEBT",
+    "translated Reaper modules must remain migration debt")
+assert(cutover["cutover_classify"]("selfhost/compiler.rpr", "export craft compile(source) { yield source }") == "REAPER_SOURCE",
+    "idiomatic Reaper source must pass source classification")
+assert(cutover["cutover_classify"]("docs/design.md", "# Reaper") == "DATA_OR_ASSET",
+    "documentation must not be treated as executable foreign code")
+
+make mixed_tree := [
+    ["selfhost/compiler.rpr", "export craft compile(source) { yield source }"],
+    ["src/runtime.c", "int runtime(void) { return 0; }"],
+    ["reaper/legacy.py", "import os"],
+    ["CMakeLists.txt", "project(Reaper)"],
+    ["tools/translated.rpr", import_marker ++ " pathlib"],
+    ["docs/architecture.md", "# Reaper"]
+]
+make mixed_report := cutover["cutover_inventory"](mixed_tree)
+assert(mixed_report[0] == "reaper.only-cutover-report.v1",
+    "inventory must return its versioned report")
+assert(mixed_report[1] == 6,
+    "inventory total must include every entry")
+assert(mixed_report[2] == 2,
+    "inventory must count canonical and translated Reaper modules")
+assert(mixed_report[3] == 3,
+    "C, Python and CMake must block Reaper-only status")
+assert(mixed_report[4] == 1,
+    "translated Reaper source must be reported separately")
+make mixed_gate := cutover["cutover_gate"](mixed_report)
+assert(mixed_gate[0] == "ERR" and mixed_gate[1] == "RPR-CUTOVER-E003",
+    "mixed-language tree must fail closed")
+
+make clean_tree := [
+    ["selfhost/compiler.rpr", "export craft compile(source) { yield source }"],
+    ["selfhost/runtime.rpr", "export craft run(program) { yield program }"],
+    ["docs/architecture.md", "# Reaper"],
+    ["contracts/runtime.v1.json", "{}"]
+]
+make clean_report := cutover["cutover_inventory"](clean_tree)
+make clean_gate := cutover["cutover_gate"](clean_report)
+assert(clean_gate[0] == "OK" and clean_gate[1] == "REAPER_ONLY",
+    "Reaper-only tree must pass the inventory gate")
+assert(size(cutover["cutover_phase_order"]()) == 6,
+    "migration must expose all ordered cutover phases")
+
+emit "REAPER_ONLY_CUTOVER_CONFORMANCE_OK"
