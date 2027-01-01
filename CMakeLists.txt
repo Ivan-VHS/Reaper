@@ -1238,6 +1238,8 @@ target_link_libraries(reaper_rpr_core PUBLIC
     reaper_compiler_runtime
     reaper_facade
     reaper_native_backend
+    reaper_ecosystem_provider
+    reaper_ecosystem_module_host
 )
 add_library(librpr_core ALIAS reaper_rpr_core)
 if(MSVC)
