@@ -1,0 +1,44 @@
+name: HYR standalone C17 engine
+
+on:
+  pull_request:
+    paths:
+      - "hyr/**"
+      - ".github/workflows/hyr-engine.yml"
+  push:
+    branches: [main]
+    paths:
+      - "hyr/**"
+      - ".github/workflows/hyr-engine.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hyr-engine-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  standalone:
+    name: HYR C17 · ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - name: Check out Reaper
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Configure standalone engine and tests
+        run: cmake -S hyr -B build/hyr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+
+      - name: Build engine and test executables
+        run: cmake --build build/hyr --config Release --parallel 2
+
+      - name: Run engine conformance tests
+        run: ctest --test-dir build/hyr --config Release --output-on-failure
