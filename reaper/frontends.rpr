@@ -41,6 +41,7 @@ craft SyntaxRouter____init__(self) {
     make _ := self["register"](SyntaxProfile("reaper-flow", [".rflow"], "reaper.parser.Parser", "reaper.ir.lower", true), ["flow", "flow-first"])
     make _ := self["register"](SyntaxProfile("most-ru", [".most"], "reaper.parser.Parser", "reaper.ir.lower", true), ["most", "localized"])
     make _ := self["register"](SyntaxProfile("ka", [".ka"], "reaper.parser.Parser", "reaper.ir.lower", true), ["ka", "ukrainian"])
+    make _ := self["register"](SyntaxProfile("most-uk", [".most-uk"], "reaper.parser.Parser", "reaper.ir.lower", true), ["most-uk", "ukrainian-most"])
     make _ := self["register"](SyntaxProfile("embedded-dsl", [".rdsl"], "adapter:unregistered", "reaper.ir.lower", false), ["dsl", "embedded"])
 }
 
@@ -89,6 +90,15 @@ craft SyntaxRouter__route(self, source, filename, syntax_mode) {
         if directive {
             change selected := directive["group"](1)
         }
+    }
+    make extension_profile := self["_extensions"]["get"](extension)
+    if ((extension_profile != nothing) and (selected != nothing)) {
+        make selected_key := selected["casefold"]()["replace"]("_", "-")
+        make selected_profile := self["_profiles"]["get"](selected_key)
+        if ((selected_profile == nothing) or (selected_profile["mode_id"] != extension_profile)) {
+            # py-stmt: raise SyntaxSelectionError(f"syntax override '{selected}' conflicts with the mandatory {extension} profile '{extension_profile}'")
+        }
+        change selected := extension_profile
     }
     if (selected == nothing) {
         change selected := self["_extensions"]["get"](extension, "reaper-classic")
