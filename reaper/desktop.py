@@ -38,9 +38,9 @@ from reaper.codex66_ui import Codex66Window
 from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences, fade_in_window
 from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, set_persona_accent, syntax_palette_for, toggle_theme
 
-APP_TITLE = "Reaper Studio 2027 · Ivan-VHS"
+APP_TITLE = "Reaper Studio · Ivan-VHS"
 EDITOR_FONT_MIN = 10
-EDITOR_FONT_MAX = 22
+EDITOR_FONT_MAX = 28
 
 
 def bounded_editor_font_size(current: int, delta: int) -> int:
@@ -99,25 +99,8 @@ class ReaperStudio(tk.Tk):
         self.minsize(640, 360)
         _fit_window_16_9(self)
         self._theme_name = apply_theme(self, "reaper-studio")
-        self._studio_palette = apply_studio_surface(self, self._theme_name)
-        fit_studio_window(
-            self,
-            preferred_width=preferred_width,
-            preferred_height=preferred_height,
-            min_width=800,
-            min_height=450,
-            aspect_ratio=16 / 9,
-        )
-        self.language_service = LanguageService(workers=1)
-        self._language_uri = "reaper-studio://active-buffer.rpr"
-        self._language_version = 0
-        self._completion_window: tk.Toplevel | None = None
-        self._completion_items: list[dict[str, str]] = []
-        self._completion_job: str | None = None
-        self._debug_line: int | None = None
         self._editor_font_size = 14
-        mono_family = getattr(self, "_studio_fonts", {}).get("mono", "TkFixedFont")
-        self._editor_font = tkfont.Font(self, family=mono_family, size=self._editor_font_size)
+        self._editor_font = tkfont.Font(self, family="Cascadia Code", size=self._editor_font_size)
         self.plugin_manager = PluginManager()
         self._theme_mode = tk.StringVar(value=self._theme_name)
         self._mora_persona_mode = tk.StringVar(value=getattr(self, "_mora_persona_name", "harper"))
@@ -203,6 +186,7 @@ class ReaperStudio(tk.Tk):
             "PaneTitle.TLabel", font=(heading_font, 24),
             foreground=palette.get("persona_accent", palette.get("heading", "#A78BFA")),
         )
+        style.configure("PaneTitle.TLabel", font=(heading_font, 16))
         style.configure("Toolbar.TButton", padding=(12, 9), focusthickness=3)
 
         palette = getattr(self, "_dak_palette", {})
@@ -1138,14 +1122,12 @@ class ReaperStudio(tk.Tk):
             highlightthickness=0,
         )
         self.editor.pack(side="left", fill="both", expand=True)
-        self.editor.configure(takefocus=True, insertwidth=2)
-        self.editor.tag_configure("keyword", foreground=palette.get("syntax_keyword", "#D7C17A"))
-        self.editor.tag_configure("string", foreground=palette.get("syntax_string", "#9FBEA4"))
-        self.editor.tag_configure("number", foreground=palette.get("syntax_number", "#D2A27A"))
-        self.editor.tag_configure(
-            "comment", foreground=palette.get("syntax_comment", "#81908F"),
-            font=("Cascadia Code", 10, "italic"),
-        )
+        self.editor.configure(takefocus=True, highlightthickness=2, highlightbackground="#3A3A3A",
+                              highlightcolor="#FFE45C", insertwidth=2)
+        self.editor.tag_configure("keyword", foreground="#7c3aed")
+        self.editor.tag_configure("string", foreground="#0f766e")
+        self.editor.tag_configure("number", foreground="#b45309")
+        self.editor.tag_configure("comment", foreground="#64748b", font=("Cascadia Code", 13, "italic"))
         self.editor.bind("<<Modified>>", self._on_modified)
         self.editor.bind("<KeyRelease>", self._on_editor_key)
         self.editor.bind("<MouseWheel>", self._redraw_line_numbers)
@@ -1178,7 +1160,7 @@ class ReaperStudio(tk.Tk):
         tabs.add(stack_page, text="Стек вызовов")
         tabs.add(types_page, text="Типы / Диагностика")
         self.output_tabs = tabs
-        self.output = ScrolledText(output_page, height=9, wrap="word", font=("Cascadia Code", 10), state="disabled")
+        self.output = ScrolledText(output_page, height=9, wrap="word", font=("Cascadia Code", 12), state="disabled")
         self.output.pack(fill="both", expand=True)
         self.type_view = ttk.Treeview(
             types_page,
@@ -1199,136 +1181,13 @@ class ReaperStudio(tk.Tk):
         self.type_view.pack(fill="both", expand=True, padx=5, pady=5)
         self.type_view.bind("<Double-1>", self._open_type_diagnostic)
         self.variables_view = ttk.Treeview(variables_page, columns=("value",), show="tree headings")
-        self.variables_view.heading("#0", text="Name")
-        self.variables_view.heading("value", text="Value")
-        self.variables_view.column("#0", width=105, stretch=False)
-        self.variables_view.column("value", width=150, stretch=True)
-        self.variables_view.pack(fill="both", expand=True, padx=5, pady=5)
-        self.stack_view = tk.Listbox(stack_page, font=(mono_family, 9), relief="flat",
-                                     borderwidth=0, activestyle="none", highlightthickness=0)
-        self.stack_view.pack(fill="both", expand=True, padx=5, pady=5)
-        self.breakpoints_view = ttk.Treeview(breakpoints_page, columns=("line", "file"),
-                                             show="headings", selectmode="browse")
-        self.breakpoints_view.heading("line", text="Line")
-        self.breakpoints_view.heading("file", text="Source")
-        self.breakpoints_view.column("line", width=50, stretch=False, anchor="center")
-        self.breakpoints_view.column("file", width=160, stretch=True)
-        self.breakpoints_view.pack(fill="both", expand=True, padx=5, pady=5)
-        self.breakpoints_view.bind("<Double-1>", self._open_breakpoint_selection)
-        self._update_breakpoints_view()
-
-    def _queue_workspace_layout(self, event: tk.Event | None = None) -> None:
-        """Debounce responsive pane sizing while a window is being resized."""
-        if event is not None and getattr(event, "widget", None) is not self:
-            return
-        if self._workspace_layout_job is not None:
-            try:
-                self.after_cancel(self._workspace_layout_job)
-            except tk.TclError:
-                pass
-        self._workspace_layout_job = self.after(90, self._apply_workspace_layout)
-
-    def _apply_workspace_layout(self) -> None:
-        """Rebalance side panes before the editor becomes cramped."""
-        self._workspace_layout_job = None
-        if not hasattr(self, "workspace_layout"):
-            return
-        width = self.workspace_layout.winfo_width()
-        height = self.workspace_layout.winfo_height()
-        if width < 240 or height < 200:
-            return
-
-        mode = studio_layout_for_viewport(width, height)
-        compact = mode == "compact"
-        if mode == self._workspace_layout_mode:
-            return
-        self._workspace_layout_mode = mode
-
-        if mode == "compact":
-            project_width, inspector_width = 190, 190
-        elif mode == "balanced":
-            project_width, inspector_width = 238, 240
-        elif mode == "ultra":
-            project_width, inspector_width = 340, 360
-        else:
-            project_width, inspector_width = 276, 300
-
-        project_width = min(project_width, max(150, int(width * 0.28)))
-        inspector_width = min(inspector_width, max(160, int(width * 0.30)))
-        try:
-            self.workspace_layout.sashpos(0, project_width)
-            self.workspace_layout.sashpos(
-                1,
-                max(project_width + 360, width - inspector_width),
-            )
-            if hasattr(self, "center_panes"):
-                output_height = 118 if compact else 160 if mode == "balanced" else 190 if mode == "wide" else 230
-                self.center_panes.sashpos(0, max(220, height - output_height))
-        except tk.TclError:
-            pass
-
-        for button in getattr(self, "_compact_toolbar_controls", ()):
-            try:
-                if compact and button.winfo_manager():
-                    button.pack_forget()
-                elif not compact and not button.winfo_manager():
-                    button.pack(side="left", padx=4, before=self.run_button)
-            except tk.TclError:
-                continue
-
-    def _focus_project_tree(self) -> None:
-        self.project_tree.focus_set()
-
-        source_card = ttk.LabelFrame(inspector, text="ACTIVE DOCUMENT")
-        source_card.pack(fill="x", padx=8, pady=(8, 5))
-        self.document_status = tk.StringVar(value="Untitled.rpr")
-        ttk.Label(
-            source_card, textvariable=self.document_status, justify="left",
-            wraplength=265, padding=(5, 3),
-        ).pack(fill="x", padx=4, pady=4)
-
-        ast_card = ttk.LabelFrame(inspector, text="SOURCE STRUCTURE  /  AST")
-        ast_card.pack(fill="both", expand=True, padx=8, pady=5)
-        self.architecture_tree = ttk.Treeview(
-            ast_card, columns=("value",), show="tree headings", height=16,
-        )
-        self.architecture_tree.heading("#0", text="Node")
-        self.architecture_tree.heading("value", text="Value / Shape")
-        self.architecture_tree.column("#0", width=142, stretch=True)
-        self.architecture_tree.column("value", width=135, stretch=True)
-        self.architecture_tree.pack(fill="both", expand=True, padx=4, pady=4)
-        self.architecture_tree.bind(
-            "<Double-1>", lambda _event: self.refresh_architecture_inspector()
-        )
-        ttk.Button(
-            ast_card, text="Refresh from source", command=self.refresh_architecture_inspector,
-            style="Toolbar.TButton",
-        ).pack(anchor="e", padx=6, pady=(0, 6))
-
-        session_card = ttk.LabelFrame(inspector, text="RUNTIME SESSION")
-        session_card.pack(fill="x", padx=8, pady=5)
-        self.runtime_status = tk.StringVar(value="IDLE  /  REFERENCE RUNTIME")
-        ttk.Label(
-            session_card, textvariable=self.runtime_status, justify="left",
-            wraplength=265, padding=(5, 3),
-        ).pack(fill="x", padx=4, pady=3)
-
-        telemetry_card = ttk.LabelFrame(inspector, text="PERFORMANCE  /  MEMORY")
-        telemetry_card.pack(fill="x", padx=8, pady=5)
-        self.memory_status = tk.StringVar(value="Memory footprint  ·  Not measured")
-        self.profiler_status = tk.StringVar(value="CPU / latency  ·  Not measured")
-        ttk.Label(telemetry_card, textvariable=self.memory_status, padding=(5, 3)).pack(fill="x")
-        ttk.Label(telemetry_card, textvariable=self.profiler_status, padding=(5, 3)).pack(fill="x")
-
-        ttk.Label(
-            inspector, text="Evidence is read from Reaper services. Unsupported host data stays unavailable.",
-            wraplength=286, justify="left", style="Muted.TLabel",
-        ).pack(fill="x", padx=12, pady=(3, 10))
-
-        outer.add(activity, weight=0)
-        outer.add(project, weight=1)
-        outer.add(main, weight=6)
-        outer.add(inspector, weight=2)
+        self.variables_view.heading("#0", text="Имя")
+        self.variables_view.heading("value", text="Значение")
+        self.variables_view.column("#0", width=220, stretch=True)
+        self.variables_view.column("value", width=520, stretch=True)
+        self.variables_view.pack(fill="both", expand=True)
+        self.stack_view = tk.Listbox(stack_page, font=("Cascadia Code", 12))
+        self.stack_view.pack(fill="both", expand=True)
 
     def _build_statusbar(self) -> None:
         self.status = tk.StringVar(value="Готово · Reaper Studio")
