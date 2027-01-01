@@ -136,7 +136,7 @@ class HopeYouRiseProductContractTests(unittest.TestCase):
             with self.subTest(dependency=dependency):
                 self.assertRegex(
                     self.root_cmake,
-                    rf"HopeYouRise::Runtime ALIAS hope_you_rise_runtime.*?{dependency}",
+                    rf"(?s)HopeYouRise::Runtime ALIAS hope_you_rise_runtime.*?{dependency}",
                 )
         self.assertEqual(self.contract["native_product_target"], "HopeYouRise::Runtime")
 
