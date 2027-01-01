@@ -13,36 +13,39 @@ export craft portfolio_dispatch_envelope(task_id, step_id, repository,
     duplicate_receipt_present, attempts, retry_limit,
     timeout_seconds, max_output_bytes) {
 
-    when kind(task_id) != "string" or size(task_id) < 8 or
-         kind(step_id) != "string" or size(step_id) < 3 or
-         kind(repository) != "string" or size(repository) < 12 {
+    when kind(task_id) != "text" or size(task_id) < 8 or
+         kind(step_id) != "text" or size(step_id) < 3 or
+         kind(repository) != "text" or size(repository) < 12 {
         yield []
     }
-    when kind(target_branch) != "string" or target_branch == "main" {
+    when kind(target_branch) != "text" or
+         not target_branch["startswith"]("feat/") {
         yield []
     }
-    when kind(base_sha) != "string" or size(base_sha) != 40 {
+    when kind(base_sha) != "text" or size(base_sha) != 40 {
         yield []
     }
-    when kind(idempotency_key) != "string" or size(idempotency_key) < 16 {
+    when kind(idempotency_key) != "text" or size(idempotency_key) < 16 {
         yield []
     }
     when kind(expected_paths) != "list" or size(expected_paths) < 1 {
         yield []
     }
     each path in expected_paths {
-        when kind(path) != "string" or size(path) < 1 or
-             path[0] == "/" or ".." in path {
+        when kind(path) != "text" or size(path) < 1 or
+             path["startswith"]("/") or path["startswith"]("\\") or
+             ".." in path or ":" in path {
             yield []
         }
     }
     when (effect_class == "branch_write" or
           effect_class == "artifact_write" or
           effect_class == "open_pull_request") and
-         (kind(approval_reference) != "string" or size(approval_reference) < 8) {
+         (kind(approval_reference) != "text" or size(approval_reference) < 8) {
         yield []
     }
-    when kind(timeout_seconds) != "number" or
+    when kind(root_step) != "boolean" or
+         kind(timeout_seconds) != "number" or
          kind(max_output_bytes) != "number" or
          timeout_seconds % 1 != 0 or max_output_bytes % 1 != 0 or
          timeout_seconds < 1 or timeout_seconds > 1800 or
