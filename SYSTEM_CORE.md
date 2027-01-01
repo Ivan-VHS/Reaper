@@ -4,6 +4,8 @@
 **Schema:** `.architecture/system-core.v1.schema.json`  
 **Validation:** `python tools/validate_system_core.py`
 
+The manifest contains the migrated 100-item architecture register as ten subsystem-owned requirement groups. Original acceptance, status and evidence data remain attached to their owning modules; this is traceability, not a completion score.
+
 This repository is organized as a domain-owned modular monolith. The composition root coordinates the subsystems below; it does not reimplement their algorithms or absorb responsibilities owned by another project.
 
 ## Composition root
