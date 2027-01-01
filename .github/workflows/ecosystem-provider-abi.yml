@@ -1,0 +1,49 @@
+name: Reaper Portfolio Provider ABI
+
+on:
+  pull_request:
+    paths:
+      - "include/reaper/ecosystem_provider.h"
+      - "src/ecosystem_provider.c"
+      - "tests/test_ecosystem_provider.c"
+      - "tests/ecosystem-portfolio-provider-manifest.test.mjs"
+      - "ecosystem/portfolio-providers.v1.json"
+      - "ecosystem/catalog.v1.json"
+      - "addons/ecosystem/**"
+      - "core/ecosystem_core.v1.json"
+      - "core/reaper_ecosystem_core.rpr"
+      - "CMakeLists.txt"
+      - ".github/workflows/ecosystem-provider-abi.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reaper-portfolio-provider-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  provider-abi:
+    name: Compile and test provider ABI v1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Compile native provider core and C conformance tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror \
+            -I include \
+            src/ecosystem_provider.c tests/test_ecosystem_provider.c \
+            -o "$RUNNER_TEMP/reaper-ecosystem-provider-tests"
+      - name: Run native provider ABI tests
+        run: "$RUNNER_TEMP/reaper-ecosystem-provider-tests"
+      - name: Validate portfolio and addon registry parity
+        run: node --test tests/ecosystem-portfolio-provider-manifest.test.mjs
