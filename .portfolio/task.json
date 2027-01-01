@@ -32,6 +32,6 @@
     "hyr/README.md",
     ".github/workflows/portfolio-work-order.yml"
   ],
-  "evidence": "Validation PR exercises the live portfolio work-order gate, including remote main-branch task records and all declared deliverable paths; final workflow result is recorded by GitHub Actions.",
+  "evidence": "This task's pull request triggers tools/portfolio_work_order_gate.py, which verifies the full 13-repository inventory, matching task IDs and remote deliverable paths. The actual workflow conclusion remains the verification authority.",
   "status": "implemented"
 }
