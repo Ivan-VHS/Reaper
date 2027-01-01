@@ -9,6 +9,8 @@ on:
   pull_request:
     paths:
       - 'hyr/**'
+      - 'applications/hope_you_rise/**'
+      - 'tests/test_hope_you_rise_product_contract.py'
       - '.github/workflows/hyr.yml'
 jobs:
   build-test:
