@@ -88,7 +88,16 @@ For every task, follow this sequence:
 - Reaper is the canonical owner of the portfolio work order and global gate. SAM may provide guarded GitHub delivery/merge operations; GitHub branch protection remains authoritative.
 - Keep a repository's local architecture, API/ABI, safety, license and test contracts authoritative for its own code.
 - Audio production remains exclusively owned by VentuSample.
-- The operating-system product is named **Duck**; `DAK` is its repository slug. The programming language is named **Reaper**.
+- The operating-system product and repository are named **DAK**; use that exact name in product, source and user-facing references. The programming language is named **Reaper**.
 - Never claim a repository change or a check that was not actually performed.
 
 **Acceptance condition:** all 13 repositories contain their task record, a substantive local deliverable, and verifiable evidence; the central work order contains all 13 rows; both local and portfolio gates pass.
+
+
+## 8. Unified Reaper repository kernel
+
+Reaper is the single language-level entry point and native dispatch coordinator for the 13-repository portfolio. Use the versioned C17 boundary `ReaperRepositoryProviderV1` and the native dispatch entry point `reaper_repository_call_v1`. The per-repository `integrations/reaper/provider.v1.json` and Reaper source contract describe owner operations; they do not register or execute a native provider by themselves.
+
+A peer counts as runtime-integrated only after its owner-side native callback is linked, explicitly registered, granted only the required effects, bounded by request/response limits, and verified by repository-specific conformance and runtime smoke tests. Until then the correct runtime result is `provider-unavailable`. Reaper must not copy domain engines, bypass owner approval, auto-execute imported source, or report full federation from registry metadata alone.
+
+Canonical kernel: `core/repository_kernel.v1.json` and `core/repository_kernel.rpr`. Reaper core documentation: `docs/REAPER_ECOSYSTEM_CORE.md`.
