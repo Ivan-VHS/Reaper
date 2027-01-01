@@ -21,8 +21,8 @@
     "deterministic combat event stream",
     "bounded ARGB8888 sprite-atlas rendering with nearest-neighbour sampling",
     "deterministic tick-driven animation clips and atomic frame-event delivery",
-    "32-slot F32 stereo game-audio mixer with four buses and bounded real-time command admission",
-    "decoded PCM resampling, per-voice low-pass/saturation/bit-depth effects and platform output profiles"
+    "64-slot float32 stereo game-audio engine with eight buses and bounded SPSC command admission",
+    "decoded float32 PCM resampling, fractional pitch, looping, pan and gain ramps with master low-pass/saturation/bit-depth profiles"
   ],
   "native_implementation": {
     "language": "C17",
@@ -39,12 +39,12 @@
     "default_mode": "deterministic-local-simulation"
   },
   "pending": [
-    "native GPU/device backend and window presentation",
+    "qualified cross-platform GPU backend beyond the optional SDL2 accelerated 2D presenter",
     "full animation graph, skeletal deformation and authored motion capture",
-    "asset decoding, package streaming and resource residency",
-    "persistent combat replay and versioned snapshots",
+    "asset package streaming, resource residency and signed content pipeline; bounded PNG/JPEG/WebP memory decoding is implemented",
+    "persistent game-level combat replay and versioned save/snapshot format",
     "native Reaper source conformance and cross-target numeric qualification",
-    "platform-qualified DAK PCM provider, loopback, xrun/underrun and latency qualification"
+    "platform-qualified Duck PCM device provider, loopback, xrun/underrun and latency qualification"
   ],
   "presentation_implementation": {
     "language": "C17",
@@ -59,10 +59,14 @@
   },
   "native_audio_implementation": {
     "language": "C17",
+    "library": "hyr_audio",
     "header": "../../hyr/include/hyr/audio.h",
     "source": "../../hyr/src/audio.c",
     "test": "../../hyr/tests/test_audio.c",
     "output_format": "interleaved-f32-stereo",
-    "real_time_contract": "single-producer-single-consumer; no callback allocation or locks"
+    "maximum_voices": 64,
+    "buses": 8,
+    "callback": "hyr_audio_render_f32",
+    "real_time_contract": "single-producer-single-consumer; no callback allocation, I/O or blocking locks"
   }
 }
