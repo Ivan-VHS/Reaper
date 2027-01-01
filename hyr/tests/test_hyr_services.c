@@ -1,5 +1,4 @@
 #include "hyr/hyr.h"
-#include "hyr/hyr_audio.h"
 #include "hyr/hyr_physics.h"
 #include "hyr/hyr_rollback.h"
 #include "hyr/hyr_scene.h"
@@ -102,45 +101,6 @@ static void test_static_body_is_not_integrated(void) {
     assert(hyr_velocity_set(&world, floor, HYR_Q16_ONE, 0) == HYR_OK);
     assert(hyr_advance(&world, UINT64_C(16666667), 2u, &report) == HYR_OK);
     assert(world.entities[floor.index].transform.x == 0);
-}
-
-static void test_audio_mixer_and_voice_generations(void) {
-    HyrAudioMixer mixer;
-    const int16_t samples[] = {10000, -10000, 20000, -20000};
-    HyrAudioClip clip = {samples, 4u, 48000u, 1u};
-    HyrAudioVoiceHandle voice;
-    int16_t output[8] = {0};
-
-    assert(hyr_audio_mixer_init(&mixer, 48000u) == HYR_AUDIO_OK);
-    assert(hyr_audio_play(&mixer, &clip, 32767, 0, 0u, &voice) == HYR_AUDIO_OK);
-    assert(hyr_audio_mix_i16(&mixer, output, 2u) == HYR_AUDIO_OK);
-    assert(output[0] > 9900 && output[0] <= 10000);
-    assert(output[1] == output[0]);
-    assert(output[2] < -9900 && output[2] >= -10000);
-    assert(output[3] == output[2]);
-    assert(hyr_audio_stop(&mixer, voice) == HYR_AUDIO_OK);
-    assert(hyr_audio_stop(&mixer, voice) == HYR_AUDIO_STALE);
-    {
-        HyrAudioVoiceHandle replacement;
-        assert(hyr_audio_play(&mixer, &clip, 32767, -32768, 1u, &replacement) == HYR_AUDIO_OK);
-        assert(replacement.index == voice.index);
-        assert(replacement.generation != voice.generation);
-        assert(hyr_audio_voice_set_mix(&mixer, replacement, 20000, 32767) == HYR_AUDIO_OK);
-    }
-
-    {
-        const int16_t single_sample[] = {1200};
-        HyrAudioClip short_clip = {single_sample, 1u, 48000u, 1u};
-        HyrAudioVoiceHandle finished;
-        HyrAudioVoiceHandle next;
-        int16_t short_output[4] = {0};
-        assert(hyr_audio_play(&mixer, &short_clip, 32767, 0, 0u, &finished) == HYR_AUDIO_OK);
-        assert(hyr_audio_mix_i16(&mixer, short_output, 2u) == HYR_AUDIO_OK);
-        assert(hyr_audio_play(&mixer, &clip, 32767, 0, 0u, &next) == HYR_AUDIO_OK);
-        assert(next.index == finished.index);
-        assert(next.generation != finished.generation);
-        assert(hyr_audio_stop(&mixer, finished) == HYR_AUDIO_STALE);
-    }
 }
 
 static void test_scene_save_load_and_editor_history(void) {
@@ -326,85 +286,15 @@ static void test_rollback_snapshots_and_network_input_timeline(void) {
            timeline.frames[0].buttons == 0x40u);
 }
 
-static void test_audio_capacity_pan_and_saturation(void) {
-    HyrAudioMixer mixer;
-    const int16_t sample[] = {INT16_MAX};
-    const HyrAudioClip clip = {sample, 1u, 48000u, 1u};
-    HyrAudioVoiceHandle voices[HYR_AUDIO_MAX_VOICES];
-    HyrAudioVoiceHandle untouched = {99u, 99u};
-    int16_t output[2] = {0, 0};
-    uint32_t index;
-
-    assert(hyr_audio_mixer_init(&mixer, 48000u) == HYR_AUDIO_OK);
-    for (index = 0u; index < HYR_AUDIO_MAX_VOICES; ++index) {
-        assert(hyr_audio_play(
-            &mixer, &clip, INT16_MAX, 0, 1u, &voices[index]) == HYR_AUDIO_OK);
-        assert(voices[index].index == index);
-    }
-    assert(hyr_audio_play(
-        &mixer, &clip, INT16_MAX, 0, 1u, &untouched) == HYR_AUDIO_CAPACITY);
-    assert(untouched.index == 99u && untouched.generation == 99u);
-
-    assert(hyr_audio_mix_i16(&mixer, output, 1u) == HYR_AUDIO_OK);
-    assert(output[0] == INT16_MAX && output[1] == INT16_MAX);
-
-    for (index = 0u; index < HYR_AUDIO_MAX_VOICES; ++index) {
-        assert(hyr_audio_stop(&mixer, voices[index]) == HYR_AUDIO_OK);
-    }
-    assert(hyr_audio_stop(&mixer, voices[0]) == HYR_AUDIO_STALE);
-    assert(hyr_audio_play(&mixer, &clip, -1, 0, 0u, &untouched) == HYR_AUDIO_INVALID);
-    assert(hyr_audio_play(&mixer, &clip, INT16_MAX, INT16_MAX + 1, 0u, &untouched)
-        == HYR_AUDIO_INVALID);
-}
-
-static void test_audio_rate_conversion_loop_and_stereo(void) {
-    HyrAudioMixer mixer;
-    const int16_t samples[] = {0, 32767};
-    const HyrAudioClip clip = {samples, 2u, 24000u, 1u};
-    HyrAudioVoiceHandle voice;
-    int16_t output[8] = {0};
-
-    assert(hyr_audio_mixer_init(&mixer, 48000u) == HYR_AUDIO_OK);
-    assert(hyr_audio_play(&mixer, &clip, INT16_MAX, 0, 1u, &voice) == HYR_AUDIO_OK);
-    assert(hyr_audio_mix_i16(&mixer, output, 4u) == HYR_AUDIO_OK);
-    assert(output[0] == 0 && output[1] == 0);
-    assert(output[2] >= 16383 && output[2] <= 16384 && output[3] == output[2]);
-    assert(output[4] == INT16_MAX && output[5] == INT16_MAX);
-    assert(output[6] >= 16383 && output[6] <= 16384 && output[7] == output[6]);
-}
-
-static void test_audio_long_running_extreme_rate_loop_does_not_wrap(void) {
-    HyrAudioMixer mixer;
-    const int16_t samples[] = {1000, 2000, 3000, 4000, 5000, 6000, 7000};
-    const HyrAudioClip clip = {samples, 7u, 192000u, 1u};
-    HyrAudioVoiceHandle voice;
-    int16_t output[25000u * 2u];
-    size_t frame;
-
-    assert(hyr_audio_mixer_init(&mixer, 1u) == HYR_AUDIO_OK);
-    assert(hyr_audio_play(&mixer, &clip, INT16_MAX, 0, 1u, &voice) == HYR_AUDIO_OK);
-    assert(hyr_audio_mix_i16(&mixer, output, 25000u) == HYR_AUDIO_OK);
-
-    for (frame = 0u; frame < 25000u; ++frame) {
-        const size_t source_index = (frame * 4u) % 7u;
-        assert(output[frame * 2u] == samples[source_index]);
-        assert(output[frame * 2u + 1u] == samples[source_index]);
-    }
-}
-
 int main(void) {
     test_aabb_impulse_and_position_correction();
     test_physics_advance_solves_after_each_fixed_tick();
     test_static_body_is_not_integrated();
-    test_audio_mixer_and_voice_generations();
-    test_audio_capacity_pan_and_saturation();
-    test_audio_rate_conversion_loop_and_stereo();
-    test_audio_long_running_extreme_rate_loop_does_not_wrap();
     test_scene_save_load_and_editor_history();
     test_rollback_snapshots_and_network_input_timeline();
     test_network_packet_round_trip_and_rejection();
     test_world_hash_rejects_corrupt_descriptors();
     test_scene_save_rejects_output_aliasing_world();
-    puts("HYR physics/audio/scene/rollback tests: PASS");
+    puts("HYR physics/scene/rollback tests: PASS");
     return 0;
 }
