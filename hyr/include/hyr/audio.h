@@ -4,10 +4,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#if defined(_MSC_VER) && !defined(__cplusplus)
+#if defined(_MSC_VER)
 /* MSVC's C frontend does not ship C11 <stdatomic.h>. Interlocked primitives
    provide full-barrier operations for the single-producer/single-consumer
-   queue without introducing locks or heap allocation. */
+   queue without introducing locks or heap allocation. The same storage types
+   are used by C and C++ so the public engine structure has one Windows ABI. */
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -53,6 +54,9 @@ static inline void hyr_atomic_u64_store_release(HyrAtomicUint64 *value, uint64_t
 static inline uint64_t hyr_atomic_u64_fetch_add_relaxed(HyrAtomicUint64 *value, uint64_t amount) {
     return (uint64_t)InterlockedExchangeAdd64(value, (LONG64)amount);
 }
+#ifdef __cplusplus
+extern "C" {
+#endif
 #elif defined(__cplusplus)
 #include <atomic>
 typedef std::atomic<uint_least32_t> HyrAtomicUint32;
