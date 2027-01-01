@@ -1,0 +1,35 @@
+# Master Reaper Ecosystem Addons Index v1
+# Embeds all 11 sibling repositories as Reaper language, backend, and native extensions.
+
+import "dak/addon.rpr" as addon_dak
+import "dind/addon.rpr" as addon_dind
+import "builder_upt/addon.rpr" as addon_builder_upt
+import "noi/addon.rpr" as addon_noi
+import "kungen/addon.rpr" as addon_kungen
+import "sam/addon.rpr" as addon_sam
+import "kaskad/addon.rpr" as addon_kaskad
+import "ventusample/addon.rpr" as addon_ventusample
+import "pytyliki/addon.rpr" as addon_pytyliki
+import "oplague/addon.rpr" as addon_oplague
+import "potreby/addon.rpr" as addon_potreby
+
+make ECOSYSTEM_ADDONS_SCHEMA := "reaper.ecosystem-addons-index.v1"
+make EMBEDDED_ADDON_COUNT := 11
+
+craft list_registered_extensions() {
+    yield [
+        addon_dak["register_backend_extension"](),
+        addon_dind["register_backend_extension"](),
+        addon_builder_upt["register_backend_extension"](),
+        addon_noi["register_backend_extension"](),
+        addon_kungen["register_backend_extension"](),
+        addon_sam["register_backend_extension"](),
+        addon_kaskad["register_backend_extension"](),
+        addon_ventusample["register_backend_extension"](),
+        addon_pytyliki["register_backend_extension"](),
+        addon_oplague["register_backend_extension"](),
+        addon_potreby["register_backend_extension"]()
+    ]
+}
+
+emit "Reaper Ecosystem Addons loaded: " ++ text(EMBEDDED_ADDON_COUNT)
