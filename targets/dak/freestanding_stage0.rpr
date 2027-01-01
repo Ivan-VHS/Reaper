@@ -7,7 +7,3 @@
 craft reaper_kernel_stage0() {
     yield 0
 }
-
-# The module entry invokes the named policy function; this is not an empty
-# top-level dak_program stub.
-make reaper_stage0_result := reaper_kernel_stage0()
