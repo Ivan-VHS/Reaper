@@ -34,22 +34,46 @@ silently overwritten.
 
 ## Runtime calls and execution
 
-The runtime call table currently exposes:
+The runtime call table exposes:
 
 - array.new, array.push, array.get, array.length;
 - iterator.begin, iterator.next;
 - string.concat, string.length;
+- file.open, file.read, file.write, file.close;
 - emit.
 
 emit supports unit, i64, boolean and string values. It writes through the
 host's write callback to descriptor 1, retries partial writes, and rejects
 failed, zero-progress or over-reported writes.
 
+File I/O is bridged through the host's open/read/write/close callbacks and a
+bounded table of 128 descriptors. The table is allocated lazily on first open,
+so runtimes that do not use files consume no descriptor-table budget. Guest code receives an opaque `REAPER_DABI_TAG_FILE`
+value, never a raw host descriptor. Copies retain the same runtime-owned
+handle; explicit close invalidates it for every copy. Dropping the final handle
+attempts an automatic close. If the host rejects that close, the descriptor
+remains in the runtime table and `reaper_dabi_runtime_destroy` retries it; a
+failed cleanup leaves the runtime initialized so the caller can retry.
+
+`file.open(path, flags)` requires an owned string path and returns an opaque
+file value. `file.read(handle, capacity)` returns an owned byte string, with
+an empty string representing EOF. Read capacities must be non-zero; individual
+reads are capped at 64 KiB and
+host-reported byte counts larger than the requested capacity are rejected.
+`file.write(handle, bytes)` writes an owned byte string to the host descriptor,
+retries partial writes, and returns the completed byte count. A host error,
+zero-progress write or over-reported byte count fails with an I/O error.
+`file.close(handle)` only invalidates the handle after the host confirms the
+close. Path policy and flag interpretation remain host responsibilities.
+
 include/reaper/dabi64_program.h and src/dabi64_program.c define a verified,
 step-limited runtime-program executor. It supports checked i64 arithmetic,
 string constants, runtime calls, jumps, boolean conditional branches and
-return. All value slots are held in one cleanup frame and released on every
-exit path. The tests include an iterator loop over strings with host output.
+return. File calls are available to verified `CALL` instructions using the
+same descriptor table as direct host dispatch. All value slots are held in one
+cleanup frame and released on every exit path. The tests include an iterator
+loop over strings with host output and a verified file open/read/write/close
+program over mock host callbacks.
 
 The command-line option
 reaper-c --run-dabi64 examples/native_expression.rpr lowers the currently
@@ -62,7 +86,8 @@ source-to-runtime compiler for all Reaper statements.
 The CMake target reaper_dabi64_runtime builds the runtime and program
 executor. The native test suite registers:
 
-- runtime ownership, strings, arrays, iterators, cycle rejection and bounds;
+- runtime ownership, strings, arrays, iterators, opaque file handles, descriptor
+  cleanup/retry, cycle rejection and bounds;
 - runtime-program execution and iterator/emit behavior;
 - CLI lowering and execution through --run-dabi64;
 - the separate versioned module ABI tests.
@@ -100,8 +125,8 @@ lowering between those layers remains unfinished.
 2. Lower HIR/MIR/LIR runtime calls into verified DABI64 runtime instructions.
 3. Insert owned-value drops on normal, return, break, continue and error edges.
 4. Connect each lowering to iterator begin/next and per-item lifetime rules.
-5. Add host descriptor ownership and open/read/close dispatch; those callbacks
-   are declared in the host structure but are not yet exposed as runtime calls.
+5. Add source-level file capability typing and lowering into the implemented
+   DABI64 file.open/file.read/file.close runtime calls.
 6. Define UTF-8 validation and Unicode string indexing semantics.
 7. Add differential and end-to-end tests against the Python reference runtime,
    and validate native execution under sanitizers and all supported toolchains.

@@ -1,9 +1,10 @@
 # Conservative Reaper-native constant folding for canonical IR v1.
 #
-# This pass folds only operations whose semantics are unambiguous in the
-# current typed subset: boolean not/and/or/equality and string concatenation.
-# It does not parse numeric text, assume purity, reorder instructions or remove
-# code. Numeric folding waits for the language's checked literal conversion.
+# This pass folds checked i64/u64 arithmetic, i64 negation, boolean logic and
+# string concatenation. It does not assume purity, reorder instructions or
+# remove code. Integer parsing is shared with the source compiler.
+
+import "integer_literal_core.rpr" as integer_literals
 
 craft optimizer_type_is_valid(type_name) {
     yield type_name == "i64" or type_name == "u64" or type_name == "f64" or type_name == "bool" or type_name == "string" or type_name == "unit"
@@ -37,11 +38,130 @@ craft optimizer_resolve_operand(operand, constants) {
     yield ["NO_CONSTANT"]
 }
 
+craft optimizer_parse_integer(type_name, value) {
+    when type_name == "i64" {
+        yield integer_literals["integer_parse_i64_text"](value)
+    }
+    when type_name == "u64" {
+        yield integer_literals["integer_parse_u64"](value)
+    }
+    yield ["NO_PARSE"]
+}
+
+craft optimizer_fold_i64(op, left_text, right_text) {
+    make parsed_left := integer_literals["integer_parse_i64_text"](left_text)
+    make parsed_right := integer_literals["integer_parse_i64_text"](right_text)
+    when parsed_left[0] != "OK" { yield ["ERROR", parsed_left[1]] }
+    when parsed_right[0] != "OK" { yield ["ERROR", parsed_right[1]] }
+    make left_value := parsed_left[1]
+    make right_value := parsed_right[1]
+    vary value := 0
+
+    when op == "+" {
+        change value := left_value + right_value
+        when value < -9223372036854775808 or value > 9223372036854775807 {
+            yield ["ERROR", "constant i64 addition overflows"]
+        }
+        yield ["OK", "i64", text(value)]
+    }
+    when op == "-" {
+        change value := left_value - right_value
+        when value < -9223372036854775808 or value > 9223372036854775807 {
+            yield ["ERROR", "constant i64 subtraction overflows"]
+        }
+        yield ["OK", "i64", text(value)]
+    }
+    when op == "*" {
+        change value := left_value * right_value
+        when value < -9223372036854775808 or value > 9223372036854775807 {
+            yield ["ERROR", "constant i64 multiplication overflows"]
+        }
+        yield ["OK", "i64", text(value)]
+    }
+    when op == "/" or op == "//" {
+        when right_value == 0 { yield ["ERROR", "constant i64 division by zero"] }
+        change value := left_value // right_value
+        when value < -9223372036854775808 or value > 9223372036854775807 {
+            yield ["ERROR", "constant i64 division overflows"]
+        }
+        yield ["OK", "i64", text(value)]
+    }
+    when op == "%" {
+        when right_value == 0 { yield ["ERROR", "constant i64 remainder by zero"] }
+        change value := left_value % right_value
+        yield ["OK", "i64", text(value)]
+    }
+    when op == "==" { yield ["OK", "bool", text(left_value == right_value)] }
+    when op == "!=" { yield ["OK", "bool", text(left_value != right_value)] }
+    when op == "<" { yield ["OK", "bool", text(left_value < right_value)] }
+    when op == "<=" { yield ["OK", "bool", text(left_value <= right_value)] }
+    when op == ">" { yield ["OK", "bool", text(left_value > right_value)] }
+    when op == ">=" { yield ["OK", "bool", text(left_value >= right_value)] }
+    yield ["NO_FOLD"]
+}
+
+craft optimizer_fold_u64(op, left_text, right_text) {
+    make parsed_left := integer_literals["integer_parse_u64"](left_text)
+    make parsed_right := integer_literals["integer_parse_u64"](right_text)
+    when parsed_left[0] != "OK" { yield ["ERROR", parsed_left[1]] }
+    when parsed_right[0] != "OK" { yield ["ERROR", parsed_right[1]] }
+    make left_value := parsed_left[1]
+    make right_value := parsed_right[1]
+    vary value := 0
+
+    when op == "+" {
+        change value := left_value + right_value
+        when value > 18446744073709551615 {
+            yield ["ERROR", "constant u64 addition overflows"]
+        }
+        yield ["OK", "u64", text(value)]
+    }
+    when op == "-" {
+        when left_value < right_value {
+            yield ["ERROR", "constant u64 subtraction underflows"]
+        }
+        change value := left_value - right_value
+        yield ["OK", "u64", text(value)]
+    }
+    when op == "*" {
+        change value := left_value * right_value
+        when value > 18446744073709551615 {
+            yield ["ERROR", "constant u64 multiplication overflows"]
+        }
+        yield ["OK", "u64", text(value)]
+    }
+    when op == "/" or op == "//" {
+        when right_value == 0 { yield ["ERROR", "constant u64 division by zero"] }
+        change value := left_value // right_value
+        yield ["OK", "u64", text(value)]
+    }
+    when op == "%" {
+        when right_value == 0 { yield ["ERROR", "constant u64 remainder by zero"] }
+        change value := left_value % right_value
+        yield ["OK", "u64", text(value)]
+    }
+    when op == "==" { yield ["OK", "bool", text(left_value == right_value)] }
+    when op == "!=" { yield ["OK", "bool", text(left_value != right_value)] }
+    when op == "<" { yield ["OK", "bool", text(left_value < right_value)] }
+    when op == "<=" { yield ["OK", "bool", text(left_value <= right_value)] }
+    when op == ">" { yield ["OK", "bool", text(left_value > right_value)] }
+    when op == ">=" { yield ["OK", "bool", text(left_value >= right_value)] }
+    yield ["NO_FOLD"]
+}
+
 craft optimizer_fold_unary(op, operand) {
     when operand[0] != "OK" { yield ["NO_FOLD"] }
     when operand[1] == "bool" and (op == "not" or op == "!") {
         when operand[2] == "true" { yield ["OK", "bool", "false"] }
         when operand[2] == "false" { yield ["OK", "bool", "true"] }
+    }
+    when operand[1] == "i64" and (op == "-" or op == "neg") {
+        make parsed := integer_literals["integer_parse_i64_text"](operand[2])
+        when parsed[0] != "OK" { yield ["ERROR", parsed[1]] }
+        when parsed[1] == -9223372036854775808 {
+            yield ["ERROR", "constant i64 negation overflows"]
+        }
+        yield ["OK", "i64", text(0 - parsed[1])]
     }
     yield ["NO_FOLD"]
 }
@@ -49,6 +169,13 @@ craft optimizer_fold_unary(op, operand) {
 craft optimizer_fold_binary(op, left, right) {
     when left[0] != "OK" or right[0] != "OK" { yield ["NO_FOLD"] }
     when left[1] != right[1] { yield ["NO_FOLD"] }
+
+    when left[1] == "i64" {
+        yield optimizer_fold_i64(op, left[2], right[2])
+    }
+    when left[1] == "u64" {
+        yield optimizer_fold_u64(op, left[2], right[2])
+    }
 
     when left[1] == "bool" {
         when (left[2] != "true" and left[2] != "false") or (right[2] != "true" and right[2] != "false") {
@@ -102,6 +229,10 @@ craft optimizer_run(instructions) {
             when size(instruction) != 4 or not optimizer_type_is_valid(instruction[2]) {
                 yield ["ERROR", "optimizer received a malformed CONST"]
             }
+            make checked_constant := optimizer_parse_integer(instruction[2], instruction[3])
+            when checked_constant[0] == "ERR" {
+                yield ["ERROR", checked_constant[1], index]
+            }
             change constants := optimizer_record_constant(constants, instruction[1], instruction[2], instruction[3])
             change optimized := push(optimized, instruction)
         } otherwise {
@@ -125,12 +256,20 @@ craft optimizer_run(instructions) {
                     }
                     make operand := optimizer_resolve_operand(instruction[3], constants)
                     make folded := optimizer_fold_unary(instruction[2], operand)
-                    when folded[0] == "OK" {
-                        change constants := optimizer_record_constant(constants, instruction[1], folded[1], folded[2])
-                        change optimized := push(optimized, ["CONST", instruction[1], folded[1], folded[2]])
-                        change folded_count := folded_count + 1
+                    when folded[0] == "ERROR" {
+                        yield ["ERROR", folded[1], index]
                     } otherwise {
-                        change optimized := push(optimized, instruction)
+                        when folded[0] == "ERROR" {
+                            yield ["ERROR", folded[1], index]
+                        } otherwise {
+                            when folded[0] == "OK" {
+                                change constants := optimizer_record_constant(constants, instruction[1], folded[1], folded[2])
+                                change optimized := push(optimized, ["CONST", instruction[1], folded[1], folded[2]])
+                                change folded_count := folded_count + 1
+                            } otherwise {
+                                change optimized := push(optimized, instruction)
+                            }
+                        }
                     }
                 } otherwise {
                     when instruction[0] == "BINARY" {
@@ -166,6 +305,15 @@ craft optimizer_run(instructions) {
     yield ["OK", optimized, folded_count]
 }
 
+
+make malformed_integer_program := [
+    ["CONST", 70, "i64", "9223372036854775808"],
+    ["RETURN", ["REG", 70]]
+]
+make malformed_integer_optimized := optimizer_run(malformed_integer_program)
+assert(malformed_integer_optimized[0] == "ERROR",
+    "out-of-range integer constants must be rejected by shared checked parsing")
+
 make boolean_program := [
     ["CONST", 0, "bool", "true"],
     ["CONST", 1, "bool", "false"],
@@ -189,13 +337,70 @@ make string_optimized := optimizer_run(string_program)
 assert(string_optimized[0] == "OK", "string constant-folding pass failed")
 assert(string_optimized[1][2] == ["CONST", 6, "string", "Reaper"], "string concatenation was not folded")
 
-make unknown_program := [
-    ["CONST", 7, "i64", "2"],
-    ["BINARY", 8, "+", ["REG", 7], ["IMM", "i64", "3"]],
-    ["RETURN", ["REG", 8]]
+make integer_program := [
+    ["CONST", 10, "i64", "7"],
+    ["CONST", 11, "i64", "8"],
+    ["BINARY", 12, "*", ["REG", 10], ["REG", 11]],
+    ["CONST", 13, "i64", "3"],
+    ["BINARY", 14, "//", ["REG", 12], ["REG", 13]],
+    ["RETURN", ["REG", 14]]
 ]
-make unknown_optimized := optimizer_run(unknown_program)
-assert(unknown_optimized[0] == "OK", "unsupported numeric fold must remain a valid pass-through")
-assert(unknown_optimized[2] == 0, "numeric folding must not be claimed before checked literal conversion")
+make integer_optimized := optimizer_run(integer_program)
+assert(integer_optimized[0] == "OK", "checked i64 optimizer pass failed")
+assert(integer_optimized[2] == 2, "i64 arithmetic fold count mismatch")
+assert(integer_optimized[1][4] == ["CONST", 14, "i64", "18"], "i64 multiplication/division result mismatch")
+
+make negative_division_program := [
+    ["CONST", 20, "i64", "7"],
+    ["UNARY", 21, "-", ["REG", 20]],
+    ["CONST", 22, "i64", "3"],
+    ["BINARY", 23, "//", ["REG", 21], ["REG", 22]],
+    ["BINARY", 24, "%", ["REG", 21], ["REG", 22]],
+    ["RETURN", ["REG", 24]]
+]
+make negative_division_optimized := optimizer_run(negative_division_program)
+assert(negative_division_optimized[0] == "OK", "negative i64 division pass failed")
+assert(negative_division_optimized[1][1] == ["CONST", 21, "i64", "-7"], "i64 negation fold mismatch")
+assert(negative_division_optimized[1][3] == ["CONST", 23, "i64", "-3"], "floor division semantics mismatch")
+assert(negative_division_optimized[1][4] == ["CONST", 24, "i64", "2"], "floor modulo semantics mismatch")
+
+make u64_program := [
+    ["CONST", 30, "u64", "18446744073709551610"],
+    ["CONST", 31, "u64", "5"],
+    ["BINARY", 32, "+", ["REG", 30], ["REG", 31]],
+    ["RETURN", ["REG", 32]]
+]
+make u64_optimized := optimizer_run(u64_program)
+assert(u64_optimized[0] == "OK", "checked u64 optimizer pass failed")
+assert(u64_optimized[1][2] == ["CONST", 32, "u64", "18446744073709551615"], "u64 boundary fold mismatch")
+
+make overflow_program := [
+    ["CONST", 40, "i64", "9223372036854775807"],
+    ["CONST", 41, "i64", "1"],
+    ["BINARY", 42, "+", ["REG", 40], ["REG", 41]],
+    ["RETURN", ["REG", 42]]
+]
+make overflow_optimized := optimizer_run(overflow_program)
+assert(overflow_optimized[0] == "ERROR" and overflow_optimized[1] == "constant i64 addition overflows",
+    "i64 overflow must stop optimization with a diagnostic")
+
+make minimum_negation_program := [
+    ["CONST", 50, "i64", "-9223372036854775808"],
+    ["UNARY", 51, "-", ["REG", 50]],
+    ["RETURN", ["REG", 51]]
+]
+make minimum_negation_optimized := optimizer_run(minimum_negation_program)
+assert(minimum_negation_optimized[0] == "ERROR" and minimum_negation_optimized[1] == "constant i64 negation overflows",
+    "negating INT64_MIN must be rejected")
+
+make u64_overflow_program := [
+    ["CONST", 60, "u64", "18446744073709551615"],
+    ["CONST", 61, "u64", "1"],
+    ["BINARY", 62, "+", ["REG", 60], ["REG", 61]],
+    ["RETURN", ["REG", 62]]
+]
+make u64_overflow_optimized := optimizer_run(u64_overflow_program)
+assert(u64_overflow_optimized[0] == "ERROR" and u64_overflow_optimized[1] == "constant u64 addition overflows",
+    "u64 overflow must stop optimization with a diagnostic")
 
 emit "SELFHOST_OPTIMIZER_OK"

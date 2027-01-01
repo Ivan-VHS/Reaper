@@ -11,6 +11,8 @@ extern "C" {
 #define REAPER_DABI64_VERSION 1u
 #define REAPER_DABI64_NO_SLOT UINT64_MAX
 #define REAPER_DABI64_RUNTIME_MAX_DEPTH 128u
+#define REAPER_DABI_RUNTIME_MAX_OPEN_FILES 128u
+#define REAPER_DABI_RUNTIME_MAX_FILE_READ_BYTES (64u * 1024u)
 
 typedef enum ReaperDabiStatus {
     REAPER_DABI_OK = 0,
@@ -32,10 +34,12 @@ typedef enum ReaperDabiTag {
     REAPER_DABI_TAG_BOOL,
     REAPER_DABI_TAG_STRING,
     REAPER_DABI_TAG_ARRAY,
-    REAPER_DABI_TAG_ITERATOR
+    REAPER_DABI_TAG_ITERATOR,
+    REAPER_DABI_TAG_FILE
 } ReaperDabiTag;
 
 typedef struct ReaperDabiObject ReaperDabiObject;
+typedef struct ReaperDabiFileSlot ReaperDabiFileSlot;
 
 typedef struct ReaperDabiValue {
     uint32_t tag;
@@ -87,6 +91,9 @@ typedef struct ReaperDabiRuntime {
     uint64_t live_objects;
     uint64_t live_frames;
     uint64_t allocated_bytes;
+    ReaperDabiFileSlot *file_slots;
+    uint64_t open_file_count;
+    uint64_t next_file_token;
     uint32_t initialized;
 } ReaperDabiRuntime;
 
@@ -106,7 +113,11 @@ typedef enum ReaperDabiCallId {
     REAPER_DABI_CALL_ITER_NEXT,
     REAPER_DABI_CALL_STRING_CONCAT,
     REAPER_DABI_CALL_STRING_LENGTH,
-    REAPER_DABI_CALL_EMIT
+    REAPER_DABI_CALL_EMIT,
+    REAPER_DABI_CALL_FILE_OPEN,
+    REAPER_DABI_CALL_FILE_READ,
+    REAPER_DABI_CALL_FILE_CLOSE,
+    REAPER_DABI_CALL_FILE_WRITE
 } ReaperDabiCallId;
 
 typedef struct ReaperDabiCallDescriptor {
@@ -192,6 +203,35 @@ ReaperDabiStatus reaper_dabi_emit(
     ReaperDabiRuntime *runtime,
     const ReaperDabiValue *value
 );
+
+/*
+ * File handles are opaque runtime-owned values, never raw host descriptors.
+ * Copies share one handle; the final drop attempts close. read returns an
+ * owned string (empty at EOF), and explicit close affects all handle copies.
+ */
+ReaperDabiStatus reaper_dabi_file_open(
+    ReaperDabiRuntime *runtime,
+    const ReaperDabiValue *path,
+    uint32_t flags,
+    ReaperDabiValue *handle
+);
+ReaperDabiStatus reaper_dabi_file_read(
+    ReaperDabiRuntime *runtime,
+    const ReaperDabiValue *handle,
+    uint64_t capacity,
+    ReaperDabiValue *output
+);
+ReaperDabiStatus reaper_dabi_file_write(
+    ReaperDabiRuntime *runtime,
+    const ReaperDabiValue *handle,
+    const ReaperDabiValue *bytes,
+    uint64_t *written
+);
+ReaperDabiStatus reaper_dabi_file_close(
+    ReaperDabiRuntime *runtime,
+    const ReaperDabiValue *handle
+);
+
 
 ReaperDabiStatus reaper_dabi_dispatch(
     ReaperDabiRuntime *runtime,

@@ -140,6 +140,23 @@ static int mul_i64_checked(int64_t left, int64_t right, int64_t *out) {
     return 1;
 }
 
+int reaper_ir_floor_div_i64_checked(int64_t left, int64_t right, int64_t *out) {
+    int64_t quotient;
+    int64_t remainder;
+
+    if (out == NULL || right == 0 ||
+        (left == INT64_MIN && right == -1))
+        return 0;
+
+    quotient = left / right;
+    remainder = left % right;
+    if (remainder != 0 && ((remainder < 0) != (right < 0)))
+        --quotient;
+
+    *out = quotient;
+    return 1;
+}
+
 int reaper_ir_execute_i64(const ReaperIrModule *module, int64_t *values,
                           size_t value_capacity, int64_t *result,
                           ReaperIrError *error) {
@@ -188,7 +205,9 @@ int reaper_ir_execute_i64(const ReaperIrModule *module, int64_t *values,
                 return execute_error(error, i, "integer division by zero");
             if (values[node->lhs] == INT64_MIN && values[node->rhs] == -1)
                 return execute_error(error, i, "signed i64 division overflow");
-            value = values[node->lhs] / values[node->rhs];
+            if (!reaper_ir_floor_div_i64_checked(values[node->lhs],
+                    values[node->rhs], &value))
+                return execute_error(error, i, "signed i64 floor division failed");
             break;
         case REAPER_IR_OP_BIT_NOT_I64: {
             uint64_t bits = 0u;

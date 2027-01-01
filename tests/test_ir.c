@@ -1,6 +1,7 @@
 #include "reaper/ir.h"
 
 #include <assert.h>
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -118,6 +119,20 @@ static void test_deterministic_execution(void) {
     assert(execute_binary(REAPER_IR_OP_SUB_I64, 50, 8, &result, &error) && result == 42);
     assert(execute_binary(REAPER_IR_OP_MUL_I64, 6, 7, &result, &error) && result == 42);
     assert(execute_binary(REAPER_IR_OP_DIV_I64, 84, 2, &result, &error) && result == 42);
+}
+
+static void test_floor_division_uses_language_semantics(void) {
+    ReaperIrError error;
+    int64_t result = 0;
+
+    assert(execute_binary(REAPER_IR_OP_DIV_I64, -7, 3, &result, &error) &&
+        result == -3);
+    assert(execute_binary(REAPER_IR_OP_DIV_I64, 7, -3, &result, &error) &&
+        result == -3);
+    assert(execute_binary(REAPER_IR_OP_DIV_I64, -7, -3, &result, &error) &&
+        result == 2);
+    assert(execute_binary(REAPER_IR_OP_DIV_I64, INT64_MIN, 3, &result, &error) &&
+        result == INT64_C(-3074457345618258603));
 }
 
 static void test_arithmetic_failures_are_explicit(void) {
@@ -263,8 +278,9 @@ int main(void) {
     test_null_module_rejected();
     test_source_byte_spans_are_bounded();
     test_deterministic_execution();
+    test_floor_division_uses_language_semantics();
     test_arithmetic_failures_are_explicit();
     test_execution_contract();
-    puts("native IR tests: 8 groups passed");
+    puts("native IR tests: 9 groups passed");
     return 0;
 }

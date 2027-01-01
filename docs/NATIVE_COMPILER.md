@@ -133,7 +133,7 @@ The next compiler milestones are typed collection lowering, explicit runtime-cal
 
 ## Native IR scalar extension — checked u32
 
-The C17 IR verifier/executor now has a distinct u32 subset: bounded constants, typed add/subtract/multiply/divide, and explicit failure for overflow, underflow and division by zero. This is a lower-level IR primitive, not a new source-language feature.
+The C17 IR verifier, executor and optimizer now share a distinct u32 subset: bounded constants, typed add/subtract/multiply/divide, and explicit failure for overflow, underflow and division by zero. Native signed `div.i64` also uses the language's floor-based sign convention, including negative operands, through one shared checked helper. The optimizer also folds checked `neg.i64` and the complete checked u32 arithmetic subset; invalid constant operations remain diagnostics rather than wrapped values. This is a lower-level IR primitive, not a new source-language feature.
 
 The current .rpr parser, Python Canonical IR/VM and C17 AOT lowering do not yet emit or execute source-level u32 operations. The AOT compiler remains the limited scalar subset documented above; no direct ELF writer, DABI64 backend or freestanding runtime is implied. The next gate is to connect the type through the source AST, canonical IR and AOT lowering with differential boundary tests.
 

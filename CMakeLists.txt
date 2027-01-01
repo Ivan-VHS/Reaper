@@ -751,6 +751,25 @@ set_target_properties(
     PROPERTIES POSITION_INDEPENDENT_CODE ON
 )
 
+# Bounded DABI64 value/runtime-call and verified program executor.
+# Keep this as a reusable leaf over the canonical IR; native backends and hosts
+# consume it instead of embedding independent runtime implementations.
+add_library(reaper_dabi64_runtime STATIC
+    src/dabi64_runtime.c
+    src/dabi64_program.c
+)
+target_include_directories(reaper_dabi64_runtime PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+target_link_libraries(reaper_dabi64_runtime PUBLIC reaper_core)
+if(MSVC)
+    target_compile_options(reaper_dabi64_runtime PRIVATE /W4)
+else()
+    target_compile_options(reaper_dabi64_runtime PRIVATE
+        -Wall -Wextra -Wpedantic -Wconversion -Wshadow
+    )
+endif()
+
 # Complete-source frontend and target-independent HIR/MIR/LIR pipeline.
 add_library(reaper_native_backend STATIC
     src/parser_recovery.c
@@ -1081,6 +1100,7 @@ add_library(reaper_bua INTERFACE)
 target_link_libraries(reaper_bua INTERFACE
     reaper_core
     reaper_system
+    reaper_dabi64_runtime
     reaper_dabi64_desktop
     reaper_dabi64_process
     reaper_ffi
@@ -1586,6 +1606,16 @@ if(REAPER_BUILD_TESTS)
  reaper_enable_native_test_assertions(reaper-dabi64-desktop-tests)
  add_test(NAME native-dabi64-desktop-abi COMMAND reaper-dabi64-desktop-tests)
 
+ add_executable(reaper-dabi64-runtime-tests tests/test_dabi64_runtime.c)
+ target_link_libraries(reaper-dabi64-runtime-tests PRIVATE reaper_dabi64_runtime)
+ reaper_enable_native_test_assertions(reaper-dabi64-runtime-tests)
+ add_test(NAME native-dabi64-runtime COMMAND reaper-dabi64-runtime-tests)
+
+ add_executable(reaper-dabi64-program-tests tests/test_dabi64_program.c)
+ target_link_libraries(reaper-dabi64-program-tests PRIVATE reaper_dabi64_runtime)
+ reaper_enable_native_test_assertions(reaper-dabi64-program-tests)
+ add_test(NAME native-dabi64-program COMMAND reaper-dabi64-program-tests)
+
  add_executable(reaper-dabi64-process-tests tests/test_dabi64_process.c)
  target_link_libraries(reaper-dabi64-process-tests PRIVATE reaper_dabi64_process)
  add_test(NAME native-dabi64-process-abi COMMAND reaper-dabi64-process-tests)
@@ -1905,6 +1935,12 @@ install(TARGETS reaper_hope_you_rise_combat ARCHIVE DESTINATION lib)
 install(FILES include/reaper/hope_you_rise_combat.h DESTINATION include/reaper)
 install(TARGETS reaper_hope_you_rise_presentation ARCHIVE DESTINATION lib)
 install(FILES include/reaper/hope_you_rise_presentation.h DESTINATION include/reaper)
+install(TARGETS reaper_hope_you_rise_architecture ARCHIVE DESTINATION lib)
+install(FILES include/reaper/hope_you_rise_architecture.h DESTINATION include/reaper)
+install(TARGETS reaper_dabi64_runtime ARCHIVE DESTINATION lib)
+install(FILES include/reaper/dabi64_runtime.h include/reaper/dabi64_program.h
+    DESTINATION include/reaper
+)
 install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_toolforge ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)

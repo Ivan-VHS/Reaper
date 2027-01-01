@@ -65,6 +65,18 @@ static int fold_constants_verified(
         const ReaperIrNode original = input->nodes[i];
         ReaperIrNode node = original;
 
+        if (node.opcode == REAPER_IR_OP_NEG_I64) {
+            const ReaperIrNode *operand = &output[node.lhs];
+            if (operand->opcode == REAPER_IR_OP_CONST_I64) {
+                if (operand->immediate == INT64_MIN)
+                    return fail(error, i, "constant negation overflows signed i64");
+                node.opcode = REAPER_IR_OP_CONST_I64;
+                node.lhs = REAPER_IR_NO_VALUE;
+                node.rhs = REAPER_IR_NO_VALUE;
+                node.immediate = -operand->immediate;
+            }
+        }
+
         if (node.opcode == REAPER_IR_OP_BIT_NOT_I64) {
             const ReaperIrNode *operand = &output[node.lhs];
             if (operand->opcode == REAPER_IR_OP_CONST_I64) {
@@ -117,7 +129,9 @@ static int fold_constants_verified(
                         return fail(error, i, "constant division by zero");
                     if (lhs->immediate == INT64_MIN && rhs->immediate == -1)
                         return fail(error, i, "constant division overflows signed i64");
-                    value = lhs->immediate / rhs->immediate;
+                    if (!reaper_ir_floor_div_i64_checked(lhs->immediate,
+                            rhs->immediate, &value))
+                        return fail(error, i, "constant signed i64 floor division failed");
                     break;
                 case REAPER_IR_OP_BIT_AND_I64:
                 case REAPER_IR_OP_BIT_OR_I64:
@@ -153,6 +167,51 @@ static int fold_constants_verified(
                 node.lhs = REAPER_IR_NO_VALUE;
                 node.rhs = REAPER_IR_NO_VALUE;
                 node.immediate = value;
+            }
+        }
+
+        if (node.opcode == REAPER_IR_OP_ADD_U32 ||
+            node.opcode == REAPER_IR_OP_SUB_U32 ||
+            node.opcode == REAPER_IR_OP_MUL_U32 ||
+            node.opcode == REAPER_IR_OP_DIV_U32) {
+            const ReaperIrNode *lhs = &output[node.lhs];
+            const ReaperIrNode *rhs = &output[node.rhs];
+
+            if (lhs->opcode == REAPER_IR_OP_CONST_U32 &&
+                rhs->opcode == REAPER_IR_OP_CONST_U32) {
+                const uint32_t left = (uint32_t)lhs->immediate;
+                const uint32_t right = (uint32_t)rhs->immediate;
+                uint32_t value = 0U;
+
+                switch (node.opcode) {
+                case REAPER_IR_OP_ADD_U32:
+                    if (left > UINT32_MAX - right)
+                        return fail(error, i, "constant addition overflows unsigned u32");
+                    value = left + right;
+                    break;
+                case REAPER_IR_OP_SUB_U32:
+                    if (left < right)
+                        return fail(error, i, "constant subtraction underflows unsigned u32");
+                    value = left - right;
+                    break;
+                case REAPER_IR_OP_MUL_U32:
+                    if (right != 0U && left > UINT32_MAX / right)
+                        return fail(error, i, "constant multiplication overflows unsigned u32");
+                    value = left * right;
+                    break;
+                case REAPER_IR_OP_DIV_U32:
+                    if (right == 0U)
+                        return fail(error, i, "constant unsigned division by zero");
+                    value = left / right;
+                    break;
+                default:
+                    return fail(error, i, "unsupported unsigned arithmetic opcode");
+                }
+
+                node.opcode = REAPER_IR_OP_CONST_U32;
+                node.lhs = REAPER_IR_NO_VALUE;
+                node.rhs = REAPER_IR_NO_VALUE;
+                node.immediate = (int64_t)value;
             }
         }
 
