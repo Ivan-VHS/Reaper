@@ -93,6 +93,12 @@ craft valid_property_value(name, value) {
     ], name) {
         yield valid_boolean(value)
     }
+    when name == "input_type" {
+        yield includes([
+            "text", "search", "email", "password", "number", "tel", "url",
+            "checkbox", "radio", "date", "time", "range", "submit", "reset", "button"
+        ], value)
+    }
     when includes(["min", "max", "step", "tab_index"], name) {
         when kind(value) != "number" { yield false }
         when name == "step" and value <= 0 { yield false }
