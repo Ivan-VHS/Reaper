@@ -1,0 +1,22 @@
+# Declarative Reaper build specification mirroring CMakeLists.txt
+# Does NOT delete or replace CMakeLists.txt until native builder parity is verified.
+
+make BUILD_SCHEMA := "reaper.build.v1"
+make REPOSITORY := "Ivan-VHS/Reaper"
+make C_STANDARD := "c17"
+
+make TARGETS := [
+    {"name": "reaper-c", "kind": "executable", "role": "native-compiler"},
+    {"name": "reaper_stdlib_host", "kind": "static-lib", "sources": ["src/stdlib_host.c"]},
+    {"name": "reaper_self_exec", "kind": "static-lib", "sources": ["src/self_exec.c"]},
+    {"name": "reaper-exec", "kind": "executable", "sources": ["src/self_exec_cli.c"]},
+    {"name": "reaper-stdlib-host-tests", "kind": "test", "sources": ["tests/test_stdlib_host.c"]},
+    {"name": "reaper-self-exec-tests", "kind": "test", "sources": ["tests/test_self_exec.c"]},
+    {"name": "reaper-bootstrap-evidence", "kind": "executable", "role": "sha256-evidence"}
+]
+
+craft target_count() {
+    yield TARGETS
+}
+
+emit "reaper.build.rpr ready | repo=" ++ REPOSITORY ++ " | schema=" ++ BUILD_SCHEMA
