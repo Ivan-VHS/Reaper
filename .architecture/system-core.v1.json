@@ -1,0 +1,164 @@
+{
+  "schema": "ivhs.system-core.v1",
+  "version": "1.0.0",
+  "repository": "Ivan-VHS/Reaper",
+  "product": "Reaper",
+  "domain": "language semantics, compiler pipeline, runtime execution, diagnostics and developer tooling",
+  "runtime": "Python reference runtime, bytecode VM and partial native C17/AOT tracks",
+  "architecture": {
+    "entrypoint": "composition",
+    "modules": [
+      {
+        "id": "semantic-core",
+        "kind": "language-contract",
+        "maturity": "implemented",
+        "sources": [
+          "language/semantic_core.v1.json",
+          "docs/REAPER_SEMANTIC_CORE_V1.md"
+        ],
+        "tests": [
+          "tests/game_engine_roadmap_100.rpr"
+        ],
+        "depends": [],
+        "owns": "Canonical syntax/semantic rules and compatibility versioning."
+      },
+      {
+        "id": "compiler-pipeline",
+        "kind": "compiler",
+        "maturity": "partial",
+        "sources": [
+          "backend/foundations.rpr",
+          "backend/game_engine_roadmap_100.rpr"
+        ],
+        "tests": [
+          "tests/game_engine_roadmap_100.rpr"
+        ],
+        "depends": [
+          "semantic-core"
+        ],
+        "owns": "Typed intermediate representations, verification and lowering boundaries."
+      },
+      {
+        "id": "runtime-execution",
+        "kind": "runtime",
+        "maturity": "partial",
+        "sources": [
+          "applications/reaper/application_core.rpr",
+          "applications/shells/core.rpr"
+        ],
+        "tests": [
+          "applications/vhs_agent_code_helper/tests/conformance.rpr"
+        ],
+        "depends": [
+          "semantic-core",
+          "compiler-pipeline"
+        ],
+        "owns": "Execution lifecycle, resource budgets and explicit host effects."
+      },
+      {
+        "id": "developer-services",
+        "kind": "tooling",
+        "maturity": "partial",
+        "sources": [
+          "applications/vhs_agent_code_helper/src/core/session.rpr",
+          "applications/vhs_agent_code_helper/src/core/source_policy.rpr"
+        ],
+        "tests": [
+          "applications/vhs_agent_code_helper/tests/native_runtime_contract.rpr"
+        ],
+        "depends": [
+          "semantic-core",
+          "runtime-execution"
+        ],
+        "owns": "CLI/Studio/LSP/DAP policy and safe project-facing tooling."
+      },
+      {
+        "id": "composition",
+        "kind": "composition",
+        "maturity": "implemented",
+        "sources": [
+          "repository_kernel.rpr",
+          "applications/reaper/application_core.rpr"
+        ],
+        "tests": [
+          "applications/vhs_agent_code_helper/tests/conformance.rpr"
+        ],
+        "depends": [
+          "compiler-pipeline",
+          "runtime-execution",
+          "developer-services"
+        ],
+        "owns": "One Reaper language and toolchain composition root."
+      }
+    ],
+    "lifecycle": {
+      "initial": "cold",
+      "states": [
+        "cold",
+        "validating",
+        "ready",
+        "degraded",
+        "stopping",
+        "stopped",
+        "failed"
+      ],
+      "transitions": {
+        "cold": [
+          "validating",
+          "failed"
+        ],
+        "validating": [
+          "ready",
+          "degraded",
+          "failed"
+        ],
+        "ready": [
+          "degraded",
+          "stopping",
+          "failed"
+        ],
+        "degraded": [
+          "ready",
+          "stopping",
+          "failed"
+        ],
+        "failed": [
+          "validating",
+          "stopping"
+        ],
+        "stopping": [
+          "stopped"
+        ],
+        "stopped": []
+      },
+      "readiness_rule": "ready is emitted only after every required dependency has completed its own initialization and verification"
+    }
+  },
+  "invariants": [
+    "The versioned semantic contract is authoritative over incidental behavior of any one runtime.",
+    "Reference, bytecode and native backends advertise independent feature maturity and pass the same applicable conformance fixtures.",
+    "Host effects require explicit versioned capabilities; language source does not grant filesystem, process, device or network privilege.",
+    "Diagnostics, source spans and resource outcomes are stable interfaces, not unstructured log text."
+  ],
+  "boundaries": [
+    "The composition root orchestrates owned modules; it does not duplicate their domain algorithms.",
+    "Cross-repository capabilities are consumed through versioned contracts and explicit adapters, never shared mutable state.",
+    "A declared capability is not evidence of execution, hardware access, safety, or production readiness."
+  ],
+  "migration": {
+    "supersedes": [
+      "docs/ARCHITECTURAL_CONSOLIDATION_100_V1.md",
+      ".vhs/architecture-consolidation-100.v1.json",
+      "docs/REAPER_ARCHITECTURE_FOUNDATION_66.md",
+      "docs/REAPER_BACKEND_66_IMPLEMENTATION.md",
+      "docs/REAPER_GAME_ENGINE_ROADMAP_100_V1.md",
+      "backend/game_engine_roadmap_100.rpr"
+    ],
+    "policy": "The architecture graph is the active source of subsystem ownership and dependency truth. Legacy numeric registers remain historical evidence only; they are not runtime backlogs, completion scores, or independent authorities."
+  },
+  "verification": {
+    "validator": "tools/validate_system_core.py",
+    "command": "python tools/validate_system_core.py",
+    "ci_status": "pending"
+  }
+}
