@@ -14,6 +14,17 @@ from typing import Any, Callable
 
 from . import algebra
 from . import embedded
+from .file_formats import (
+    file_backend,
+    file_format,
+    file_format_registry,
+    file_is_artifact,
+    file_is_generated,
+    file_is_secret,
+    file_is_test,
+    file_is_text,
+    file_kind,
+)
 
 from .errors import FAILURE_KINDS, ExecutionLimitError, FailureContext, ReaperRuntimeError
 from .fixed_width import fixed_integer_bounds, fixed_integer_fits, is_fixed_integer_type
