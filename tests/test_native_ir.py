@@ -106,7 +106,19 @@ class NativeTypedIRTests(unittest.TestCase):
                     NativeIRValue(2, "BINARY", native_type, (0, 1)),
                 ), "fixed-width.rpr"))
 
-    def test_verifier_checks_ssa_order_and_runtime_signatures(self) -> None:
+    def test_verifier_accepts_fixed_width_scalar_values(self) -> None:
+        for native_type in (
+            NativeType.I8, NativeType.U8, NativeType.I16, NativeType.U16,
+            NativeType.I32, NativeType.U32, NativeType.U64,
+        ):
+            with self.subTest(native_type=native_type):
+                verify_native_ir(NativeIRModule((
+                    NativeIRValue(0, "CONST", native_type, symbol="1"),
+                    NativeIRValue(1, "CONST", native_type, symbol="2"),
+                    NativeIRValue(2, "BINARY", native_type, (0, 1)),
+                ), "fixed-width.rpr"))
+
+    def test_verifier_checks_ssa_order_and_runtime_signatures(self) -> None
         values = (
             NativeIRValue(0, "CONST", NativeType.I64, symbol="20"),
             NativeIRValue(1, "CONST", NativeType.I64, symbol="22"),

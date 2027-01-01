@@ -240,7 +240,7 @@ emit byte or unsigned_one
                 [str(executable)], capture_output=True, text=True, check=False
             )
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, "5\n7\n0\n1\n")
+        self.assertEqual(result.stdout, "5\\n7\\n0\\n1\\n")
         self.assertEqual(result.stderr, "")
 
     def test_native_unsigned_and_signed_overflow_fail_at_runtime(self) -> None:

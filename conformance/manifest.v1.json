@@ -1,7 +1,7 @@
 {
   "schema": "reaper.conformance/v1",
   "semantic_core": "reaper.semantic-core/v1",
-  "suite_version": "1.1.0",
+  "suite_version": "1.0.0",
   "description": "Seed corpus with native C17 operand-valued short-circuit, loop-condition and fixed-width conformance; this is not a complete language coverage claim.",
   "cases": [
     {
