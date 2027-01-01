@@ -103,7 +103,7 @@ Each product stays recognizable through its workflow, icon, layout metaphor and 
 | **Pytyliki** | Silicon Workbench | Instrument panels, hardware evidence, diagnostic tables and compact technical readings |
 | **OPlague** | Evidence Inspection Bench | Device topology, driver inventory, provenance and explicit inspection/approval boundaries |
 | **VentuSample** | Signal Atelier | Track lanes, timeline, mixer, transport and sample-generation workflow; preserve all audio-domain colors |
-| **DAK / Mora** | Quiet System Shell | Desktop surfaces, window geometry, launcher, dock and clear system state; the OS name is **DAK** |
+| **Duck / Mora** | Quiet System Shell | Desktop surfaces, window geometry, launcher, dock and clear system state; the OS name is **Duck** |
 | **Kaskad** | Research Atlas | Paper-like reading canvas, formal notation, proof/claim hierarchy and reproducible evidence |
 | **SAM** | Queue Control | Pull-request flow, eligibility gates, dependency graph and reviewable queue state |
 | **Kungen** | Dojo Study | Editorial lessons, technique diagrams, progression and clear separation of curriculum from supplementary material |
