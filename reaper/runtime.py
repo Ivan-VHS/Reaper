@@ -289,6 +289,8 @@ class Interpreter:
         max_capsule_bytes: int = 8 * 1024 * 1024,
         max_capsule_snapshots: int = 16,
         override_authority: OverrideAuthority | None = None,
+        pipeline_observer: Callable[[str, str, Any, Any, Any, tuple[str, ...]], None] | None = None,
+        program_arguments: list[str] | None = None,
     ) -> None:
         if (
             max_steps < 1
@@ -2004,101 +2006,9 @@ class Interpreter:
             except json.JSONDecodeError as error:
                 raise ValueError(f"invalid JSON text: {error}") from error
 
-        def bounded_crypto_text(value: Any, label: str) -> str:
-            source = self._require_text(value)
-            if len(source) > self.max_text_length:
-                raise ValueError(f"{label} exceeds the configured text limit")
-            return source
-
-        def sha256_text(value: Any) -> str:
-            source = bounded_crypto_text(value, "SHA-256 input")
-            return hashlib.sha256(source.encode("utf-8")).hexdigest()
-
-        def hmac_sha256_text(key: Any, value: Any) -> str:
-            key_bytes = bounded_crypto_text(key, "HMAC key").encode("utf-8")
-            value_bytes = bounded_crypto_text(value, "HMAC input").encode("utf-8")
-            return hmac.new(key_bytes, value_bytes, hashlib.sha256).hexdigest()
-
-        def constant_time_text_equal(left: Any, right: Any) -> bool:
-            left_bytes = bounded_crypto_text(left, "comparison input").encode("utf-8")
-            right_bytes = bounded_crypto_text(right, "comparison input").encode("utf-8")
-            return hmac.compare_digest(left_bytes, right_bytes)
-
-        def secure_random_hex(byte_count: Any) -> str:
-            if isinstance(byte_count, bool) or not isinstance(byte_count, int):
-                raise TypeError("secure_random_hex byte count must be a whole integer")
-            byte_count = int(byte_count)
-            if not 1 <= byte_count <= 4096:
-                raise ValueError("secure_random_hex byte count must be in 1..4096")
-            if byte_count * 2 > self.max_text_length:
-                raise ValueError("secure random output exceeds the configured text limit")
-            return secrets.token_hex(byte_count)
-
-        def secure_random_int(lower: Any, upper: Any) -> int:
-            if (
-                isinstance(lower, bool) or not isinstance(lower, int)
-                or isinstance(upper, bool) or not isinstance(upper, int)
-            ):
-                raise TypeError("secure_random_int bounds must be whole integers")
-            lower = int(lower)
-            upper = int(upper)
-            width = upper - lower
-            if width < 1 or width > (1 << 63):
-                raise ValueError("secure_random_int requires an exclusive upper bound and a range no larger than 2^63")
-            return lower + secrets.randbelow(width)
-
-        def secure_random_token(byte_count: Any = 32) -> str:
-            if isinstance(byte_count, bool) or not isinstance(byte_count, int):
-                raise TypeError("secure_random_token byte count must be a whole integer")
-            byte_count = int(byte_count)
-            if not 1 <= byte_count <= 4096:
-                raise ValueError("secure_random_token byte count must be in 1..4096")
-            token = secrets.token_urlsafe(byte_count)
-            if len(token) > self.max_text_length:
-                raise ValueError("secure random token exceeds the configured text limit")
-            return token
-
-        def unix_time_ns() -> int:
-            return time.time_ns()
-
-        def monotonic_time_ns() -> int:
-            return time.monotonic_ns()
-
-        def sleep_ms(milliseconds: Any) -> None:
-            if (
-                isinstance(milliseconds, bool)
-                or not isinstance(milliseconds, int)
-                or not 0 <= int(milliseconds) <= 60_000
-            ):
-                raise ValueError("sleep_ms accepts an integer duration in 0..60000 milliseconds")
-            time.sleep(int(milliseconds) / 1000)
-
-        def utc_now_rfc3339() -> str:
-            return datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
-
-        register("sha256_text", sha256_text, 1, 1)
-        register("hmac_sha256_text", hmac_sha256_text, 2, 2)
-        register("constant_time_text_equal", constant_time_text_equal, 2, 2)
-        register("secure_random_hex", secure_random_hex, 1, 1)
-        register("secure_random_int", secure_random_int, 2, 2)
-        register("secure_random_token", secure_random_token, 0, 1)
-        register("unix_time_ns", unix_time_ns, 0, 0)
-        register("monotonic_time_ns", monotonic_time_ns, 0, 0)
-        register("sleep_ms", sleep_ms, 1, 1)
-        register("utc_now_rfc3339", utc_now_rfc3339, 0, 0)
-
         register("program_args", lambda: list(self.program_arguments), 0, 0)
-        register("args", lambda: list(self.program_arguments), 0, 0)
         register("json_encode", json_encode, 1, 1)
         register("json_decode", json_decode, 1, 1)
-        # Stable 0.1 spellings remain aliases of the bounded 0.2 implementations.
-        register("json_text", json_encode, 1, 1)
-        register("json_parse", json_decode, 1, 1)
-        register("min", lambda values: compatibility_extreme(values, "min", False), 1, 1)
-        register("max", lambda values: compatibility_extreme(values, "max", True), 1, 1)
-        register("abs", lambda value: abs(compatibility_number("abs", value)), 1, 1)
-        register("floor", lambda value: math.floor(compatibility_number("floor", value)), 1, 1)
-        register("sqrt", lambda value: math.sqrt(compatibility_number("sqrt", value)), 1, 1)
         register("say", lambda *values: self.output(" ".join(self._display(v) for v in values)), 1, None)
         register("ask", lambda prompt: input(self._display(prompt)), 1, 1)
         register("assert", self._assert, 1, 2)
