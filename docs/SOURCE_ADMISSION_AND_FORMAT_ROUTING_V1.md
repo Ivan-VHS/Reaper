@@ -2,6 +2,7 @@
 
 **Contract:** `language/source-admission.v1.json`  
 **Schema:** `schemas/source-admission.v1.schema.json`  
+**Repository profile schema:** `schemas/repository-source-admission.v1.schema.json`  
 **Native API:** `include/reaper/source_admission.h` / `src/source_admission.c`  
 **Status:** routing contract and native filename gate implemented; foreign semantic adapters remain domain-owned.
 
@@ -21,7 +22,7 @@ Unknown and unregistered extensions fail closed. Reaper must not silently send a
 | `.gdr` | GodRa mathematical notation; Reaper owns the grammar and native frontend. | `static-validator` | `reaper-godra` performs bounded syntax validation. `check`/`⊢` statements are proof obligations, not proven theorems. No evaluator or theorem-proving claim is made. |
 | `.most` | Russian-language surface of Reaper, not an independent language. | `reaper-profile` | Exact registered aliases feed the same canonical Reaper parser/AST/IR/runtime. No morphology, stemming, transliteration or synonym guessing. |
 
-The contract also records `.gdx` as the GodRa GDX/1 interchange envelope and preserves existing Reaper-owned profiles (`.rflow`, `.rpru`, `.rclass`, `.rpr2`, `.most-uk`).
+The contract also records `.gdx` as the GodRa GDX/1 interchange envelope and preserves existing Reaper-owned profiles (`.rflow`, `.rpru`, `.rclass`, `.rpr2`). Each consumer repository carries a profile validated by `schemas/repository-source-admission.v1.schema.json`; it declares its role, the domain owners, the input extensions scanned, and the fail-closed policy.
 
 ## 3. IDE and editor boundary
 
