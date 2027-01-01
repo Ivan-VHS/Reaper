@@ -9,10 +9,61 @@ export make HYR_SUPPORTED_MODULES := [
     "physics.aabb_pairs", "render.software_argb8888"
 ]
 
+export make HYR_FRAMEWORK_SCHEMA := "hope-you-rise.framework-suite/v1"
+export make HYR_FRAMEWORK_IDS := [
+    "ope-n.pipeline.v1",
+    "j-callback.events.v1",
+    "j-novell.branching.v1",
+    "klini.interaction.v1",
+    "next-gen-actual.evidence.v1",
+    "new-modern-beast.budgets.v1",
+    "codehh.diagnostics.v1",
+    "uuux.accessibility.v1",
+    "passife-open.extensions.v1"
+]
+export make HYR_REQUIRED_HOST_CAPABILITIES := [
+    "clock.monotonic.v1",
+    "input.normalized.v1",
+    "surface.present.v1",
+    "resource.measurement.v1"
+]
+
+export craft hyr_framework_id_valid(framework_id) {
+    yield kind(framework_id) == "text" and contains(HYR_FRAMEWORK_IDS, framework_id)
+}
+
+export craft hyr_framework_catalog_valid() {
+    yield HYR_FRAMEWORK_SCHEMA == "hope-you-rise.framework-suite/v1" and
+        size(HYR_FRAMEWORK_IDS) == 9 and
+        hyr_framework_id_valid("ope-n.pipeline.v1") and
+        hyr_framework_id_valid("j-callback.events.v1") and
+        hyr_framework_id_valid("j-novell.branching.v1") and
+        hyr_framework_id_valid("klini.interaction.v1") and
+        hyr_framework_id_valid("next-gen-actual.evidence.v1") and
+        hyr_framework_id_valid("new-modern-beast.budgets.v1") and
+        hyr_framework_id_valid("codehh.diagnostics.v1") and
+        hyr_framework_id_valid("uuux.accessibility.v1") and
+        hyr_framework_id_valid("passife-open.extensions.v1")
+}
+
+export craft hyr_host_capability_required(capability_id) {
+    yield kind(capability_id) == "text" and contains(HYR_REQUIRED_HOST_CAPABILITIES, capability_id)
+}
+
+export craft hyr_host_contract_valid() {
+    yield size(HYR_REQUIRED_HOST_CAPABILITIES) == 4 and
+        hyr_host_capability_required("clock.monotonic.v1") and
+        hyr_host_capability_required("input.normalized.v1") and
+        hyr_host_capability_required("surface.present.v1") and
+        hyr_host_capability_required("resource.measurement.v1")
+}
+
 export craft hyr_contract_valid() {
     yield game_forge["game_forge_validate"]() and
         size(game_forge["game_forge_catalog"]()) == 24 and
-        size(HYR_SUPPORTED_MODULES) == 5
+        size(HYR_SUPPORTED_MODULES) == 5 and
+        hyr_framework_catalog_valid() and
+        hyr_host_contract_valid()
 }
 
 export craft hyr_profile_valid(tick_rate_hz, max_substeps, max_backlog_ticks, max_frame_delta_ns) {

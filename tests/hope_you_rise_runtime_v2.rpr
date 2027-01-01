@@ -25,6 +25,11 @@ assert(particles["hyrpt_contract_valid"](), "fixed-step particle emission and ex
 assert(frame_graph["hyrfg_contract_valid"](), "render frame graph dependencies and hazards must pass")
 assert(ai["hyrai_contract_valid"](), "bounded deterministic utility AI must pass")
 assert(engine["hyr_policy_runtime_valid"](), "the engine adapter must expose all Reaper modules")
+assert(engine["hyr_framework_catalog_valid"](), "all nine framework contracts are versioned and admitted")
+assert(engine["hyr_framework_id_valid"]("ope-n.pipeline.v1"), "known framework IDs are admitted")
+assert(not engine["hyr_framework_id_valid"]("invented.framework.v1"), "unknown framework IDs fail closed")
+assert(engine["hyr_host_contract_valid"](), "clock, input, surface and resource-measurement host capabilities are explicit")
+assert(not engine["hyr_host_capability_required"]("network.socket.v1"), "undeclared host capabilities are not inferred")
 
 assert(input_router["hyrin_contract_valid"](), "input normalization and bounded history must pass")
 assert(rng["hyrng_contract_valid"](), "independent deterministic random streams must pass")
@@ -211,4 +216,4 @@ make ai_result := ai["hyrai_choose_action"](ai_agent, ai_target, ai_actions, ai_
 assert(ai_result[0] == "OK" and ai_result[1] == "strike", "AI selects the highest eligible deterministic score")
 assert(ai_result[4] == 3, "AI decision work is explicitly counted")
 
-emit "HOPE_YOU_RISE_REAPER_RUNTIME_V2:PASS"
+emit "HOPE_YOU_RISE_REAPER_RUNTIME_V3:PASS"

@@ -1,4 +1,4 @@
-name: HopeYouRise Reaper runtime v2
+name: HopeYouRise Reaper runtime v3
 
 on:
   push:
@@ -41,11 +41,11 @@ jobs:
         run: |
           set -o pipefail
           python -m reaper tests/hope_you_rise_runtime_v2.rpr | tee hyr-reaper-reference.txt
-          grep -qx "HOPE_YOU_RISE_REAPER_RUNTIME_V2:PASS" hyr-reaper-reference.txt
+          grep -qx "HOPE_YOU_RISE_REAPER_RUNTIME_V3:PASS" hyr-reaper-reference.txt
 
       - name: Run VM conformance
         shell: bash
         run: |
           set -o pipefail
           python -m reaper --engine vm tests/hope_you_rise_runtime_v2.rpr | tee hyr-reaper-vm.txt
-          grep -qx "HOPE_YOU_RISE_REAPER_RUNTIME_V2:PASS" hyr-reaper-vm.txt
+          grep -qx "HOPE_YOU_RISE_REAPER_RUNTIME_V3:PASS" hyr-reaper-vm.txt

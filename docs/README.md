@@ -234,3 +234,5 @@ The Python reference runtime is the current behavioral baseline. Canonical IR an
 - [Audio-domain ownership boundary](AUDIO_DOMAIN_OWNERSHIP.md) — VentuSample is the only repository-level owner of audio authoring and runtime modules.
 
 - [HYR ecosystem adapters v1](HYR_ECOSYSTEM_ADAPTERS_V1.md) — integration boundaries for DAK, Pytyliki, OPlague, Kaskad, MEMENTO, Ynifed, VentuSample and SAM.
+
+- [HopeYouRise nine-framework Reaper contract v1](HYR_FRAMEWORK_SUITE_INTEGRATION_V1.md) — nine versioned framework IDs, required host capabilities and policy/native ownership boundaries.
