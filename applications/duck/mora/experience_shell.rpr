@@ -53,6 +53,24 @@ export craft normalize_ui_state(state) {
     ]
 }
 
+export craft focus_deadline(now_epoch, minutes) {
+    when kind(now_epoch) != "number" or now_epoch < 0 or now_epoch % 1 != 0 {
+        yield [false, 0, "invalid-current-time"]
+    }
+    when kind(minutes) != "number" or minutes < 1 or minutes > 240 or minutes % 1 != 0 {
+        yield [false, 0, "focus-duration-out-of-range"]
+    }
+    yield [true, now_epoch + minutes * 60, "ok"]
+}
+
+export craft apply_focus_mode(state, now_epoch, minutes) {
+    make deadline := focus_deadline(now_epoch, minutes)
+    when not deadline[0] { yield [false, normalize_ui_state(state), deadline[2]] }
+    make current := normalize_ui_state(state)
+    make updated := options["put"](current, "focusUntil", deadline[1])
+    yield [true, normalize_ui_state(updated), "focus-enabled"]
+}
+
 export craft create_semantic_snapshot(state, owner_id, workspace_id, captured_at) {
     when kind(owner_id) != "text" or size(trim(owner_id)) < 1 or size(owner_id) > 128 {
         yield [false, [], "owner-id-required"]
@@ -222,17 +240,23 @@ export craft build_intent_plan(query, state, revision) {
                     change description := "Переключить локальную светлую/тёмную тему."
                     change action := ["preference.theme.toggle", nothing, "low", []]
                 } otherwise {
-                    when normalized_query == "открой настройки" or normalized_query == "открой файлы" or
-                         normalized_query == "открой систему" or normalized_query == "открой приложения" {
-                        make target := "Настройки"
-                        when normalized_query == "открой файлы" { change target := "Файлы" }
-                        when normalized_query == "открой систему" { change target := "Система" }
-                        when normalized_query == "открой приложения" { change target := "Приложения" }
-                        change title := "Открыть раздел оболочки"
-                        change description := "Перейти в выбранный локальный раздел."
-                        change action := ["navigation.open", target, "low", []]
+                    when contains(["включи фокус на 30 минут", "фокус на 30 минут", "focus 30"], normalized_query) {
+                        change title := "Включить режим фокуса на 30 минут"
+                        change description := "Временно уменьшить отвлекающие элементы в пределах текущей локальной сессии."
+                        change action := ["preference.focus", 30, "low", []]
                     } otherwise {
-                        yield [false, [], "unsupported-intent"]
+                        when normalized_query == "открой настройки" or normalized_query == "открой файлы" or
+                             normalized_query == "открой систему" or normalized_query == "открой приложения" {
+                            make target := "Настройки"
+                            when normalized_query == "открой файлы" { change target := "Файлы" }
+                            when normalized_query == "открой систему" { change target := "Система" }
+                            when normalized_query == "открой приложения" { change target := "Приложения" }
+                            change title := "Открыть раздел оболочки"
+                            change description := "Перейти в выбранный локальный раздел."
+                            change action := ["navigation.open", target, "low", []]
+                        } otherwise {
+                            yield [false, [], "unsupported-intent"]
+                        }
                     }
                 }
             }
