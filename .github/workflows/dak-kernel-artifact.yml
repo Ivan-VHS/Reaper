@@ -10,6 +10,9 @@ on:
       - "tools/dak_kernel_image.c"
       - "src/elf64.c"
       - "src/elf64_link.c"
+      - "src/elf64_limine_link.c"
+      - "include/reaper/elf64_link.h"
+      - "tests/test_elf64_limine_link.c"
       - "tests/test_elf64_link.c"
       - "src/elf64_loader.c"
       - "src/codegen_dak_dabi64.c"
@@ -50,6 +53,6 @@ jobs:
       - name: Configure native Reaper tests
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DREAPER_BUILD_TESTS=ON
       - name: Build the compiler, ELF64 linker and DAK artifact pipeline
-        run: cmake --build build --target reaper-c reaper-elf64-linker-tests reaper-dak-kernel-artifact-tests reaper-dak-kernel-image --parallel 2
+        run: cmake --build build --target reaper-c reaper-elf64-linker-tests reaper-elf64-limine-linker-tests reaper-dak-kernel-artifact-tests reaper-dak-kernel-image --parallel 2
       - name: Verify DAK object-to-image and CLI contracts
-        run: ctest --test-dir build --output-on-failure -R "^(native-elf64-linker|native-reaper-freestanding-backend|native-dak-kernel-(artifact|image-help|image-roundtrip))$"
+        run: ctest --test-dir build --output-on-failure -R "^(native-elf64-linker|native-elf64-limine-linker|native-reaper-freestanding-backend|native-dak-kernel-(artifact|image-help|image-roundtrip))$"
