@@ -1,104 +1,63 @@
-# Clo Reaper Studio Portfolio Workspace v1
+# Reaper Studio Portfolio Workspace v2 — 13-repository gateway
 
-**Schema:** `reaper.studio-portfolio.v1`  
-**Semantic registry:** `frameworks/studio_portfolio.rpr`  
-**Native host adapter:** `reaper/studio_portfolio.py`  
-**Studio entry point:** `reaper/desktop.py`  
-**Contract check:** `applications/studio_experience/portfolio_checks.rpr`  
-**Maturity:** native portfolio shell implemented on the existing Tk/ttk desktop host; product-specific integrations remain independently gated.
+**Canonical catalogue:** `frameworks/studio_portfolio.rpr`  
+**Gateway contract:** `ecosystem/portfolio_gateway.v1.rpr`  
+**Single Reaper entrypoint:** `applications/portfolio_gateway/main.rpr`  
+**Machine-readable schema:** `schemas/portfolio-gateway.v1.schema.json`  
+**Conformance:** `tests/ecosystem/portfolio_gateway_v1_tests.rpr` and `applications/studio_experience/portfolio_checks.rpr`
 
 ## Purpose
 
-The Portfolio Workspace is a single native control surface inside Clo Reaper Studio for the linked Ivan-VHS repositories. It presents project identity, capability inventory, source maturity, local repository location, and the commands that can be resolved against the current host.
+The Portfolio Workspace and gateway expose one Reaper-owned index for the 13 repositories visible through the connected GitHub account. Reaper owns cross-project discovery, capability navigation, command policy and orchestration. Each repository remains the canonical owner of its own data, native engine, device access and domain behavior; the gateway calls documented entrypoints rather than copying those implementations into Reaper.
 
-It is an orchestration surface, not a second runtime for the products. Reaper owns the catalogue, navigation, maturity labels, action allow-list, and host interaction. Each repository remains authoritative for its own data model, processing engine, device access, and domain behavior.
+## Current repository roster
 
-## Workspace layout
-
-The window uses a native three-column workbench:
-
-- **Repository rail:** the nine current project checkouts.
-- **Primary surface:** feature inventory, maturity state, action bar and command output.
-- **Inspector:** repository location, product boundary, selected feature detail and trust notes.
-- **Activity output:** bounded command result text and exit status.
-
-The window is reachable from **Tools → Portfolio Workspace**, the Studio command palette, or `Ctrl+Shift+P`. It is a separate Toplevel window so the existing editor, debugger, output tabs, and F5 / Shift+F5 / F9 contracts remain unchanged.
-
-## Registered repositories
-
-| Project | Workspace role | Source-backed capability boundary |
+| Repository | Domain available through the catalogue | Execution boundary |
 |---|---|---|
-| Reaper | Language IDE and Studio | Editor, reference runtime, diagnostics and debugger; C17 parity remains partial |
-| DAK | OS and Mora desktop ecosystem | Kernel/native desktop integration is in progress; app maturity varies by app |
-| Pytyliki | CPU diagnostics and benchmarks | Read-only host profile and bounded measurement/report workflows |
-| OPlague | Device and driver inspection | Read-only inventory, bounded package metadata and evidence review |
-| VentuSample | Sample/beat production | Deterministic offline generation, DSP and PCM16 export; not a live DAW |
-| Kaskad | Mathematical research | Exact finite K3 arithmetic and research records; computation is not proof |
-| Ynifed | Decision archive and graph tooling | Local archive, read-only YNI graph tracer and alpha proof prototype |
-| MEMENTO | Local-first tasks and memos | RIFT records, deterministic projections and local Capsules; no cloud push |
-| SAM | Safe Auto-Merge | Explicit allow-list, fail-closed eligibility and dry-run/host adapter boundaries |
+| Reaper | Language, compiler, modules, developer tools and portfolio | Reference runtime; native C17/self-hosting partial |
+| DAK | Boot, kernel, DABI64, services, Mora and system policy | C11 kernel, C++20/Qt desktop and privileged capability gates |
+| HopeYouRise | Reusable deterministic game engine, renderer, collision, animation and replay foundations | C17 engine runtime; C# editor and optional Zig |
+| Potreby | Fighter/arena data, tactical round planning, combat and replay | C++20 game runtime; Reaper validation and policy |
+| VentuSample | Beat/sample generation, chopping, groove, DSP, arrangement and export | Native C++20/C11 audio engine; offline workflow |
+| Pytyliki | Processor discovery, benchmarks, memory primitives, diagnostics and C ABI | Native C11 mechanisms; read-only and bounded |
+| OPlague | Device inventory, package/signature inspection, hardware matching and evidence | Rust/Slint and Windows device APIs; privileged operations gated |
+| SAM | Fleet, merge eligibility, queue, GitHub actuator, reconciliation and audit | SAM-owned remote transport; GitHub rules remain authoritative |
+| Kaskad | K3 notation, exact arithmetic, claims, proof obligations and finite experiments | Research corpus; finite computation is not a proof |
+| Kungen | Handbook, curriculum, practice, teaching and safeguarding | Canonical Markdown; Reaper reader and host filesystem/presentation |
+| DIND | Brief, timeline, assets, motion, render plans and delivery evidence | Reaper planning; media providers execute renders |
+| Noi | Offline playback, image review, LUTs, lens profiles and motion review | C++20 media kernel and FFmpeg/FFplay |
+| Builder-UPT | Project discovery, toolchains, build plans, execution receipts and packaging | Native process adapter and external toolchains |
 
-The full feature inventory and its maturity labels are stored in the Reaper-native registry. A feature marked `specified`, `partial`, `alpha`, `evidence-dependent`, or `not supported` is not presented as a completed service.
+The previous nine-repository catalogue is superseded. Ynifed and MEMENTO are not in the current connected GitHub roster snapshot; their older registry records must not be silently treated as live checkout targets.
 
-## Local workspace configuration
+## Single entrypoint
 
-By default the host expects sibling checkouts beneath the workspace root inferred from the Reaper source tree:
+Run commands from an environment with the Reaper CLI and a common parent directory containing the peer checkouts:
 
-```text
-workspace/
-  Reaper/
-  DAK/
-  Pytyliki/
-  OPlague/
-  VentuSample/
-  Kaskad/
-  Ynifed/
-  MEMENTO/
-  SAM/
+```sh
+reaper applications/portfolio_gateway/main.rpr --program-args-json '["list"]'
+reaper applications/portfolio_gateway/main.rpr --program-args-json '["inspect","potreby"]'
+reaper applications/portfolio_gateway/main.rpr --program-args-json '["plan","pytyliki","test","/workspace"]'
 ```
 
-Set `REAPER_WORKSPACE_ROOT` to override the common parent. A single checkout can be redirected with `REAPER_REPO_DAK`, `REAPER_REPO_PYTYLIKI`, `REAPER_REPO_OPLAGUE`, `REAPER_REPO_VENTUSAMPLE`, `REAPER_REPO_KASKAD`, `REAPER_REPO_YNIFED`, `REAPER_REPO_MEMENTO`, `REAPER_REPO_SAM`, or `REAPER_REPO_REAPER`.
+The `plan` operation resolves a repository ID and documented action (`check`, `test`, or `run`) to a fixed checkout path and ordered `argv` steps. The action catalogue is explicit: unsupported actions return `action_not_available`; unknown repositories and malformed requests fail closed.
 
-The resolver never changes the process working directory. An absent checkout or unverified executable is reported as unavailable.
+## Execution contract and current limitation
 
-## Enabled host actions
+Gateway v1 emits invocation plans only. It does not claim that a command was launched, that tests passed, or that a native application is running. Every plan records the checkout directory, an argv array per step, timeout, effects, required confirmation, output limit and executor ABI. Shell strings, implicit shell interpolation and arbitrary commands are not accepted.
 
-The first adapter set is intentionally narrow and source-backed:
+This restriction is deliberate. Reaper's current `rpr_proc_run_capture` host call invokes a system shell; it is not an acceptable universal executor for user-selected repository paths or portfolio actions. Full in-process execution requires a versioned native `reaper.native.argv.v1` host adapter with argument-vector process creation, explicit working directory, timeout/cancellation, bounded stdout/stderr, exit status and capability admission. Until that adapter is implemented and tested on the supported host platforms, the gateway reports `execution_performed: false`.
 
-| Project | Action | Resolver behavior |
-|---|---|---|
-| Any registered project | Open repository | Opens the selected local checkout folder |
-| Pytyliki | CPU profile | Runs `pytyliki-workbench-cli --profile --json` when the documented build target exists |
-| Pytyliki | Benchmark | Runs the bounded suite with three repeats and JSON output |
-| OPlague | Inspect package | Runs `tools/udrv_inspector.py <selected-file> --json` for an existing local input |
-| Pytyliki, OPlague, Kaskad, Ynifed | Launch workbench | Starts the verified Python desktop entrypoint, if present |
-| VentuSample, MEMENTO | Launch native desktop | Starts the named CMake desktop target only when the built executable exists |
-| SAM | Fleet dry-run | Runs the repository script with `DRY_RUN=1` and its explicit federation configuration |
-
-All subprocess calls use argv arrays, `shell=False`, a fixed repository working directory, timeouts, captured output, and bounded display buffers. Package inspection requires an existing file within the configured workspace root. The SAM action is explicitly a dry-run; it does not request a merge.
-
-Other repositories appear in the same workspace with their feature inventory and maturity. A desktop launch command is not guessed when the exact entrypoint or packaged binary is not verified in the checkout. These controls become available only when a versioned product adapter is added and tested.
-
-## Trust and product boundaries
-
-- OPlague remains read-only: no driver install, load, enable/disable, firmware write, or package execution.
-- Pytyliki measures and reports; it does not tune clocks, voltage, firmware, scheduling, affinity, or devices.
-- VentuSample remains an offline render engine; the Portfolio Workspace does not turn it into a live audio engine or plug-in host.
-- Kaskad distinguishes finite computation, claims, assumptions, counterexamples, and proof records.
-- Ynifed's graph tracer does not fetch or mutate remote repositories.
-- MEMENTO remains local-first; the shell does not invent cloud synchronization or push delivery.
-- SAM's control plane remains fail-closed. GitHub retains the final merge decision; the workspace exposes no force-push or protection bypass.
-- DAK concepts are labelled by their actual implementation stage. The presence of a catalogue entry does not prove kernel, compositor, IPC, driver, or app-service integration.
+No command plan bypasses the owning repository's security model. OPlague device operations remain capability-gated, DAK privileged system actions remain native DAK authority, VentuSample owns audio implementation, SAM owns remote GitHub actuation, and rendering/building are not represented as complete until their providers return evidence.
 
 ## Verification
 
-The Python adapter tests cover the nine-project registry, maturity completeness, repository path overrides, documented CLI argv, SAM dry-run environment, package input confinement, unknown-action rejection, and immutable catalogue snapshots.
-
-The Reaper-native contract check validates all nine records, non-empty feature lists, unique product/feature IDs, and unknown-product behavior:
+With Reaper installed:
 
 ```sh
-pytest -q tests/test_studio_portfolio.py tests/test_studio_portfolio_entrypoint.py
-pytest -q tests/test_studio_portfolio_contract.py
+reaper applications/studio_experience/portfolio_checks.rpr
+reaper tests/ecosystem/portfolio_gateway_v1_tests.rpr
+reaper tests/ecosystem/test_github_fleet.rpr
 ```
 
-The full Studio Experience check also asserts that the legacy six-profile Studio view-model remains intact while the separate portfolio registry contains nine repositories.
+These tests validate the 13-entry inventory, capability discovery, route coverage, deterministic checkout mapping, argv-only plans, and fail-closed handling. They do not replace each repository's native build, product tests or runtime parity suite.
