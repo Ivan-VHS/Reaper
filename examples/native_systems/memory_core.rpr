@@ -1,0 +1,206 @@
+# Reaper systems-memory primitives v1.
+# Pure checked arithmetic for logical addresses, ranges and page geometry.
+# All inputs are signed i64 values. Addresses and sizes must be non-negative.
+# Return convention: 1/0 for predicates and -1 for invalid/overflow results.
+
+craft rpr_is_power_of_two(value) {
+    when value <= 0 {
+        yield 0
+    }
+
+    vary remaining := value
+    loop while remaining % 2 == 0 {
+        change remaining := remaining // 2
+    }
+
+    when remaining == 1 {
+        yield 1
+    }
+    yield 0
+}
+
+craft rpr_align_up(value, alignment) {
+    when value < 0 {
+        yield -1
+    }
+    when rpr_is_power_of_two(alignment) == 0 {
+        yield -1
+    }
+
+    make remainder := value % alignment
+    when remainder == 0 {
+        yield value
+    }
+
+    make padding := alignment - remainder
+    when value > 9223372036854775807 - padding {
+        yield -1
+    }
+    yield value + padding
+}
+
+craft rpr_align_down(value, alignment) {
+    when value < 0 {
+        yield -1
+    }
+    when rpr_is_power_of_two(alignment) == 0 {
+        yield -1
+    }
+    yield value - (value % alignment)
+}
+
+# A valid range is half-open: [base, base + length).
+# Zero-length ranges are rejected to avoid ambiguous ownership and overlap.
+craft rpr_range_valid(base, length) {
+    when base < 0 {
+        yield 0
+    }
+    when length <= 0 {
+        yield 0
+    }
+    when base > 9223372036854775807 - length {
+        yield 0
+    }
+    yield 1
+}
+
+craft rpr_range_contains(region_base, region_length, address, access_length) {
+    when rpr_range_valid(region_base, region_length) == 0 {
+        yield 0
+    }
+    when access_length <= 0 {
+        yield 0
+    }
+    when address < region_base {
+        yield 0
+    }
+
+    make region_end := region_base + region_length
+    when address >= region_end {
+        yield 0
+    }
+    when access_length > region_end - address {
+        yield 0
+    }
+    yield 1
+}
+
+craft rpr_ranges_overlap(left_base, left_length, right_base, right_length) {
+    when rpr_range_valid(left_base, left_length) == 0 {
+        yield 0
+    }
+    when rpr_range_valid(right_base, right_length) == 0 {
+        yield 0
+    }
+
+    make left_end := left_base + left_length
+    make right_end := right_base + right_length
+    when left_base < right_end {
+        when right_base < left_end {
+            yield 1
+        }
+    }
+    yield 0
+}
+
+# The arena base itself must already satisfy the requested alignment.
+# The returned value is an offset from that base; -1 means no reservation.
+craft rpr_arena_reserve(capacity, used, request_size, alignment) {
+    when capacity < 0 {
+        yield -1
+    }
+    when used < 0 {
+        yield -1
+    }
+    when request_size <= 0 {
+        yield -1
+    }
+    when used > capacity {
+        yield -1
+    }
+    when rpr_is_power_of_two(alignment) == 0 {
+        yield -1
+    }
+
+    make remainder := used % alignment
+    vary padding := 0
+    when remainder != 0 {
+        change padding := alignment - remainder
+    }
+
+    when padding > capacity - used {
+        yield -1
+    }
+    make offset := used + padding
+    when request_size > capacity - offset {
+        yield -1
+    }
+    yield offset
+}
+
+craft rpr_page_index(address, page_size) {
+    when address < 0 {
+        yield -1
+    }
+    when rpr_is_power_of_two(page_size) == 0 {
+        yield -1
+    }
+    yield address // page_size
+}
+
+craft rpr_page_offset(address, page_size) {
+    when address < 0 {
+        yield -1
+    }
+    when rpr_is_power_of_two(page_size) == 0 {
+        yield -1
+    }
+    yield address % page_size
+}
+
+# Number of pages touched by [start, start + length), including both edges.
+craft rpr_page_span_count(start, length, page_size) {
+    when rpr_range_valid(start, length) == 0 {
+        yield -1
+    }
+    when rpr_is_power_of_two(page_size) == 0 {
+        yield -1
+    }
+
+    make first_page_offset := start % page_size
+    when length > 9223372036854775807 - first_page_offset {
+        yield -1
+    }
+
+    make covered_bytes := first_page_offset + length
+    vary page_count := covered_bytes // page_size
+    when covered_bytes % page_size != 0 {
+        change page_count := page_count + 1
+    }
+    yield page_count
+}
+
+# Native conformance driver. Each line is one expected scalar result.
+emit rpr_is_power_of_two(4096)
+emit rpr_is_power_of_two(4095)
+emit rpr_is_power_of_two(0)
+emit rpr_align_up(4097, 4096)
+emit rpr_align_up(4096, 4096)
+emit rpr_align_up(9223372036854775805, 8)
+emit rpr_range_valid(4096, 8192)
+emit rpr_range_valid(9223372036854775807, 1)
+emit rpr_range_contains(4096, 8192, 8191, 2)
+emit rpr_range_contains(4096, 8192, 12287, 2)
+emit rpr_range_contains(4096, 8192, 2048, 1)
+emit rpr_ranges_overlap(4096, 8192, 12287, 4096)
+emit rpr_ranges_overlap(4096, 8192, 12288, 4096)
+emit rpr_arena_reserve(1024, 17, 64, 16)
+emit rpr_arena_reserve(128, 120, 16, 16)
+emit rpr_arena_reserve(128, 129, 1, 16)
+emit rpr_page_index(74565, 4096)
+emit rpr_page_offset(74565, 4096)
+emit rpr_page_span_count(8176, 32, 4096)
+emit rpr_page_span_count(4096, 8192, 4096)
+emit rpr_page_span_count(9223372036854775807, 2, 4096)
+emit rpr_align_down(4097, 4096)
+emit rpr_align_down(4097, 0)
