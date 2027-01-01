@@ -1,7 +1,7 @@
 {
   "schema": "reaper.ecosystem-addons-registry.v1",
   "host_repository": "Ivan-VHS/Reaper",
-  "addon_count": 11,
+  "addon_count": 12,
   "legacy_policy": "preserved_until_parity_pass",
   "addons": [
     {
@@ -149,6 +149,23 @@
         "sim-tick"
       ],
       "role": "Native game loop contracts, asset integrity verification, and deterministic simulation timing"
+    },
+    {
+      "id": "reaper.addon.hope_you_rise",
+      "source_repo": "Ivan-VHS/HopeYouRise",
+      "layer": "deterministic-game-engine",
+      "native_target": "x86_64",
+      "addon_path": "addons/ecosystem/hope_you_rise/addon.rpr",
+      "capabilities": [
+        "deterministic-simulation",
+        "entity-runtime",
+        "cpu-renderer",
+        "collision-queries",
+        "rollback-replay",
+        "input-runtime"
+      ],
+      "role": "Reusable C17 game engine with deterministic simulation, entity management, CPU reference rendering, collision queries, input runtime and rollback primitives.",
+      "maturity": "contract-only"
     }
   ]
 }
