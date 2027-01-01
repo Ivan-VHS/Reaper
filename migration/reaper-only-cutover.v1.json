@@ -1,0 +1,161 @@
+{
+  "schema": "reaper.only-cutover.v1",
+  "version": 1,
+  "captured_on": "2027-01-01",
+  "coordinator": "Ivan-VHS/Reaper",
+  "status": "MIGRATION_IN_PROGRESS",
+  "canonical_implementation_language": "Reaper",
+  "canonical_source_extension": ".rpr",
+  "implementation_policy": {
+    "runtime": "Reaper only",
+    "compiler_and_codegen": "Reaper only; direct target-instruction and binary-object emission",
+    "standard_library": "Reaper only",
+    "developer_tooling_and_tests": "Reaper only",
+    "build_package_install_release": "Reaper only",
+    "python": "FORBIDDEN_IN_ALL_TARGET_PATHS",
+    "c_cpp": "FORBIDDEN_IN_ALL_TARGET_PATHS",
+    "other_foreign_languages": "FORBIDDEN_AS_IMPLEMENTATION_OR_TOOLING",
+    "cmake": "FORBIDDEN_AS_BUILD_TEST_PACKAGE_OR_RELEASE_SYSTEM",
+    "native_boundary": "Versioned OS, CPU ISA, executable-format, firmware and device binary/protocol contracts only"
+  },
+  "allowed_platform_contracts": [
+    "CPU instruction sets and calling conventions",
+    "Operating-system process, syscall, filesystem, memory, window and device ABIs",
+    "ELF, PE/COFF and Mach-O binary/executable format specifications",
+    "Firmware handoff and device-register interfaces",
+    "External service wire protocols and documented data interchange specifications"
+  ],
+  "cutover_phases": [
+    {
+      "id": "R0_INVENTORY",
+      "goal": "Enumerate every tracked implementation, test, build, workflow, packaging and release path in the 13-repository portfolio."
+    },
+    {
+      "id": "R1_CANONICAL_REAPER_RUNTIME",
+      "goal": "Consolidate language semantics, runtime, VM, standard library and diagnostics in idiomatic Reaper; eliminate translation markers."
+    },
+    {
+      "id": "R2_REAPER_NATIVE_TOOLCHAIN",
+      "goal": "Complete direct target machine-code/object/executable emission, linking/loading, ABI adapters and runtime services in Reaper."
+    },
+    {
+      "id": "R3_REAPER_DEVELOPER_DELIVERY",
+      "goal": "Replace CLI, Studio, LSP/DAP, build graph, tests, generators, packages, installers and release tools with Reaper."
+    },
+    {
+      "id": "R4_VERIFIED_BOOTSTRAP",
+      "goal": "Prove signed stage-0 provenance, deterministic stage-1/stage-2 builds and clean-room tests without foreign toolchains."
+    },
+    {
+      "id": "R5_LEGACY_RETIREMENT",
+      "goal": "Remove foreign implementations only after parity, rollback, packaging and clean-room evidence passes."
+    }
+  ],
+  "compiler_authority": {
+    "public_facade": "selfhost/compiler_authority.rpr",
+    "public_result": "reaper.verified-ir-artifact.v1",
+    "canonical_ir": "reaper.ir.v1",
+    "status": "PARTIAL",
+    "qualification": "The public facade no longer exposes C17 source emission; compiler.rpr still contains a C17 backend path, which must be replaced before Reaper-only completion."
+  },
+  "inventory_gate": {
+    "source": "selfhost/reaper_only_cutover.rpr",
+    "tests": "selfhost/reaper_only_cutover_tests.rpr",
+    "report_schema": "reaper.only-cutover-report.v1",
+    "current_scope": "Classifies supplied tracked path/content records and has positive/negative classification tests. A Reaper-native Git-tree enumerator and clean-room invocation remain outstanding.",
+    "pass_conditions": [
+      "foreign_implementation_count == 0",
+      "host_translation_debt_count == 0",
+      "foreign_build_system_count == 0"
+    ]
+  },
+  "tracked_tree_baseline": {
+    "source": "main branch trees inspected 2027-01-01; counts are filename-extension inventories, not semantic-completeness evidence",
+    "repositories": [
+      {
+        "name": "Pytyliki",
+        "rpr_files": 364,
+        "python_files": 0
+      },
+      {
+        "name": "Reaper",
+        "rpr_files": 3188,
+        "python_files": 0
+      },
+      {
+        "name": "OPlague",
+        "rpr_files": 471,
+        "python_files": 0
+      },
+      {
+        "name": "VentuSample",
+        "rpr_files": 346,
+        "python_files": 0
+      },
+      {
+        "name": "DAK",
+        "rpr_files": 6258,
+        "python_files": 0
+      },
+      {
+        "name": "Kaskad",
+        "rpr_files": 295,
+        "python_files": 0
+      },
+      {
+        "name": "SAM",
+        "rpr_files": 302,
+        "python_files": 0
+      },
+      {
+        "name": "Kungen",
+        "rpr_files": 201,
+        "python_files": 0
+      },
+      {
+        "name": "Potreby",
+        "rpr_files": 4066,
+        "python_files": 0
+      },
+      {
+        "name": "DIND",
+        "rpr_files": 402,
+        "python_files": 0
+      },
+      {
+        "name": "Noi",
+        "rpr_files": 97,
+        "python_files": 0
+      },
+      {
+        "name": "Builder-UPT",
+        "rpr_files": 63,
+        "python_files": 0
+      },
+      {
+        "name": "HopeYouRise",
+        "rpr_files": 53,
+        "python_files": 12
+      }
+    ],
+    "qualifications": [
+      "Counts do not prove idiomatic Reaper or executable coverage.",
+      "Potreby reports 1,613 Python sources AST-transpiled to .rpr in commit 7b6cbdd; semantic/runtime parity remains unqualified.",
+      "HopeYouRise remains the reusable engine; Potreby remains a separate consuming game.",
+      "HopeYouRise must not duplicate VentuSample audio authoring, DSP or playback.",
+      "Reaper still contains C/C++, CMake and an incomplete self-hosted toolchain."
+    ]
+  },
+  "acceptance_gates": [
+    "Every product and compiler behavior has a canonical Reaper source module.",
+    "No C/C++, Python or other foreign-language implementation remains in target paths.",
+    "No CMake, foreign runtime, compiler, assembler or linker is needed by the target build/delivery graph.",
+    "Every platform boundary is a versioned binary/protocol contract with a Reaper-authored adapter.",
+    "Golden fixtures prove reference VM/native runtime and replacement/legacy observable parity.",
+    "Reaper-native build, test, package, install, rollback and release work on a clean host.",
+    "Signed stage-0 provenance and deterministic stage-1/stage-2 rebuild are verified.",
+    "The Reaper-authored tracked-tree scan reports zero foreign implementations and translated-host markers.",
+    "Legacy files are retired only after parity, failure recovery and rollback evidence is recorded."
+  ],
+  "retirement_rule": "No Python, C/C++, foreign-language source/runtime/tooling, CMake build dependency, or external source compiler/assembler/linker may remain in the final Reaper implementation. CPU/OS/firmware/device ABIs and data formats remain contracts, not implementation languages."
+}
