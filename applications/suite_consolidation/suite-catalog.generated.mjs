@@ -5274,3 +5274,1513 @@ export const SUITE_MODULES = [
     ]
   }
 ];
+export const SUITE_LEGACY_ALIASES = [
+  {
+    "legacy_id": "dak.settings",
+    "suite_id": "dak-system",
+    "module_id": "dak.settings",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "dak.settings",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "dak.files",
+    "suite_id": "dak-files",
+    "module_id": "dak.files",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "dak.files",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "dak.calendar",
+    "suite_id": "mora-office",
+    "module_id": "dak.calendar",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "dak.calendar",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "dak.clock",
+    "suite_id": "dak-system",
+    "module_id": "dak.clock",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "dak.clock",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "dak.notes",
+    "suite_id": "mora-office",
+    "module_id": "dak.notes",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "dak.notes",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "dak.tasks",
+    "suite_id": "mora-office",
+    "module_id": "dak.tasks",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "dak.tasks",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "dak.calculator",
+    "suite_id": "dak-system",
+    "module_id": "dak.calculator",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "dak.calculator",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "dak.browser",
+    "suite_id": "dak-connect",
+    "module_id": "dak.browser",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "dak.browser",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "dak.mail",
+    "suite_id": "dak-connect",
+    "module_id": "dak.mail",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "dak.mail",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "dak.contacts",
+    "suite_id": "mora-office",
+    "module_id": "dak.contacts",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "dak.contacts",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "dak.gallery",
+    "suite_id": "kavun-media",
+    "module_id": "dak.gallery",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "dak.gallery",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "dak.media",
+    "suite_id": "ventusample-workstation",
+    "module_id": "dak.media",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "dak.media",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/VentuSample",
+    "domain_owner_note": "VentuSample is the sole audio/DSP source owner."
+  },
+  {
+    "legacy_id": "dak.editor",
+    "suite_id": "mora-office",
+    "module_id": "dak.editor",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "dak.editor",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "dak.system-tools",
+    "suite_id": "dak-system",
+    "module_id": "dak.system-tools",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "dak.system-tools",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "dak.software-center",
+    "suite_id": "dak-system",
+    "module_id": "dak.software-center",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "dak.software-center",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "cockos",
+    "suite_id": "ventusample-workstation",
+    "module_id": "cockos",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "cockos",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/VentuSample",
+    "domain_owner_note": "VentuSample is the sole audio/DSP source owner."
+  },
+  {
+    "legacy_id": "kavun",
+    "suite_id": "kavun-media",
+    "module_id": "kavun",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "kavun",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "kabon",
+    "suite_id": "kabon-finance",
+    "module_id": "kabon",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "kabon",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "gloverty",
+    "suite_id": "dak-connect",
+    "module_id": "gloverty",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "gloverty",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "po",
+    "suite_id": "mora-navigator",
+    "module_id": "po",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "po",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "illidia",
+    "suite_id": "dak-play",
+    "module_id": "illidia",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "illidia",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "unify",
+    "suite_id": "dak-connect",
+    "module_id": "unify",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "unify",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "sestem",
+    "suite_id": "dak-system",
+    "module_id": "sestem",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "sestem",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "setupup",
+    "suite_id": "dak-system",
+    "module_id": "setupup",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "setupup",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "orriganize",
+    "suite_id": "mora-office",
+    "module_id": "orriganize",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "orriganize",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "abriganza",
+    "suite_id": "dak-files",
+    "module_id": "abriganza",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "abriganza",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "olaab",
+    "suite_id": "kavun-media",
+    "module_id": "olaab",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "olaab",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "concrete-thump",
+    "suite_id": "ventusample-workstation",
+    "module_id": "concrete-thump",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "concrete-thump",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/VentuSample",
+    "domain_owner_note": "VentuSample is the sole audio/DSP source owner."
+  },
+  {
+    "legacy_id": "seu-beu",
+    "suite_id": "dak-connect",
+    "module_id": "seu-beu",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "seu-beu",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "love-il",
+    "suite_id": "mora-office",
+    "module_id": "love-il",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "love-il",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "poi",
+    "suite_id": "mora-office",
+    "module_id": "poi",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "poi",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "poi-2",
+    "suite_id": "mora-office",
+    "module_id": "poi-2",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "poi-2",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "po-2",
+    "suite_id": "mora-navigator",
+    "module_id": "po-2",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "po-2",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "gamecharager",
+    "suite_id": "dak-play",
+    "module_id": "gamecharager",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "gamecharager",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "exedotexe",
+    "suite_id": "dak-files",
+    "module_id": "exedotexe",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "exedotexe",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "red-sparrow",
+    "suite_id": "mora-creative",
+    "module_id": "red-sparrow",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "red-sparrow",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "mora-ai",
+    "suite_id": "mora-ai-studio",
+    "module_id": "mora-ai",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "mora-ai",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "security",
+    "suite_id": "dak-security",
+    "module_id": "security",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "security",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "updates",
+    "suite_id": "dak-system",
+    "module_id": "updates",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "updates",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "runtime",
+    "suite_id": "dak-system",
+    "module_id": "runtime",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "runtime",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "workspace",
+    "suite_id": "dak-system",
+    "module_id": "workspace",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "workspace",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "provenance",
+    "suite_id": "dak-system",
+    "module_id": "provenance",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "provenance",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "mora-boost",
+    "suite_id": "dak-play",
+    "module_id": "mora-boost",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "mora-boost",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "desktop",
+    "suite_id": "dak-system",
+    "module_id": "desktop",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "desktop",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "mora-commons",
+    "suite_id": "dak-system",
+    "module_id": "mora-commons",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "mora-commons",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "dak.news",
+    "suite_id": "dak-connect",
+    "module_id": "dak.news",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "dak.news",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "seamvault",
+    "suite_id": "mora-office",
+    "module_id": "seamvault",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "seamvault",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "beelzebub-av",
+    "suite_id": "dak-security",
+    "module_id": "beelzebub-av",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "beelzebub-av",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "jora",
+    "suite_id": "mora-ai-studio",
+    "module_id": "jora",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "jora",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "potreby",
+    "suite_id": "dak-play",
+    "module_id": "potreby",
+    "kind": "canonical-application",
+    "source": "config/catalogs/duck-applications.v1.json",
+    "preserve_storage_key": "potreby",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "media-studio",
+    "suite_id": "kavun-media",
+    "module_id": "media-studio",
+    "kind": "mora-legacy-application",
+    "source": "src/mora/apps.json#built_in_apps",
+    "preserve_storage_key": "media-studio",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "moi",
+    "suite_id": "mora-belle",
+    "module_id": "moi",
+    "kind": "mora-legacy-application",
+    "source": "src/mora/apps.json#built_in_apps",
+    "preserve_storage_key": "moi",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "settings",
+    "suite_id": "dak-system",
+    "module_id": "settings",
+    "kind": "mora-legacy-application",
+    "source": "src/mora/apps.json#built_in_apps",
+    "preserve_storage_key": "settings",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "system-tools",
+    "suite_id": "dak-system",
+    "module_id": "dak.system-tools",
+    "kind": "mora-legacy-application",
+    "source": "src/mora/apps.json#built_in_apps",
+    "preserve_storage_key": "system-tools",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "belle:wardrobe",
+    "suite_id": "mora-belle",
+    "module_id": "belle:wardrobe",
+    "kind": "mora-belle-module",
+    "source": "config/catalogs/mora-belle-applications.v1.json",
+    "preserve_storage_key": "wardrobe",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "belle:beauty",
+    "suite_id": "mora-belle",
+    "module_id": "belle:beauty",
+    "kind": "mora-belle-module",
+    "source": "config/catalogs/mora-belle-applications.v1.json",
+    "preserve_storage_key": "beauty",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "belle:fit",
+    "suite_id": "mora-belle",
+    "module_id": "belle:fit",
+    "kind": "mora-belle-module",
+    "source": "config/catalogs/mora-belle-applications.v1.json",
+    "preserve_storage_key": "fit",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "belle:shopping",
+    "suite_id": "mora-belle",
+    "module_id": "belle:shopping",
+    "kind": "mora-belle-module",
+    "source": "config/catalogs/mora-belle-applications.v1.json",
+    "preserve_storage_key": "shopping",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "belle:routine",
+    "suite_id": "mora-belle",
+    "module_id": "belle:routine",
+    "kind": "mora-belle-module",
+    "source": "config/catalogs/mora-belle-applications.v1.json",
+    "preserve_storage_key": "routine",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "belle:cycle",
+    "suite_id": "mora-belle",
+    "module_id": "belle:cycle",
+    "kind": "mora-belle-module",
+    "source": "config/catalogs/mora-belle-applications.v1.json",
+    "preserve_storage_key": "cycle",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "belle:reset",
+    "suite_id": "mora-belle",
+    "module_id": "belle:reset",
+    "kind": "mora-belle-module",
+    "source": "config/catalogs/mora-belle-applications.v1.json",
+    "preserve_storage_key": "reset",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "belle:move",
+    "suite_id": "mora-belle",
+    "module_id": "belle:move",
+    "kind": "mora-belle-module",
+    "source": "config/catalogs/mora-belle-applications.v1.json",
+    "preserve_storage_key": "move",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "belle:checkups",
+    "suite_id": "mora-belle",
+    "module_id": "belle:checkups",
+    "kind": "mora-belle-module",
+    "source": "config/catalogs/mora-belle-applications.v1.json",
+    "preserve_storage_key": "checkups",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "belle:chores",
+    "suite_id": "mora-belle",
+    "module_id": "belle:chores",
+    "kind": "mora-belle-module",
+    "source": "config/catalogs/mora-belle-applications.v1.json",
+    "preserve_storage_key": "chores",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "belle:packing",
+    "suite_id": "mora-belle",
+    "module_id": "belle:packing",
+    "kind": "mora-belle-module",
+    "source": "config/catalogs/mora-belle-applications.v1.json",
+    "preserve_storage_key": "packing",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "belle:places",
+    "suite_id": "mora-belle",
+    "module_id": "belle:places",
+    "kind": "mora-belle-module",
+    "source": "config/catalogs/mora-belle-applications.v1.json",
+    "preserve_storage_key": "places",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "belle:circles",
+    "suite_id": "mora-belle",
+    "module_id": "belle:circles",
+    "kind": "mora-belle-module",
+    "source": "config/catalogs/mora-belle-applications.v1.json",
+    "preserve_storage_key": "circles",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "belle:career",
+    "suite_id": "mora-belle",
+    "module_id": "belle:career",
+    "kind": "mora-belle-module",
+    "source": "config/catalogs/mora-belle-applications.v1.json",
+    "preserve_storage_key": "career",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "belle:projects",
+    "suite_id": "mora-belle",
+    "module_id": "belle:projects",
+    "kind": "mora-belle-module",
+    "source": "config/catalogs/mora-belle-applications.v1.json",
+    "preserve_storage_key": "projects",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "reaper:telemetry_guard",
+    "suite_id": "reaper-studio",
+    "module_id": "reaper:telemetry_guard",
+    "kind": "reaper-tool",
+    "source": "Ivan-VHS/Reaper/reaper/apps/manifest.json",
+    "preserve_storage_key": "reaper:telemetry_guard",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "reaper:log_sieve",
+    "suite_id": "reaper-studio",
+    "module_id": "reaper:log_sieve",
+    "kind": "reaper-tool",
+    "source": "Ivan-VHS/Reaper/reaper/apps/manifest.json",
+    "preserve_storage_key": "reaper:log_sieve",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "reaper:game_tuner",
+    "suite_id": "reaper-studio",
+    "module_id": "reaper:game_tuner",
+    "kind": "reaper-tool",
+    "source": "Ivan-VHS/Reaper/reaper/apps/manifest.json",
+    "preserve_storage_key": "reaper:game_tuner",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "reaper:table_cleaner",
+    "suite_id": "reaper-studio",
+    "module_id": "reaper:table_cleaner",
+    "kind": "reaper-tool",
+    "source": "Ivan-VHS/Reaper/reaper/apps/manifest.json",
+    "preserve_storage_key": "reaper:table_cleaner",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "reaper:api_gateway",
+    "suite_id": "reaper-studio",
+    "module_id": "reaper:api_gateway",
+    "kind": "reaper-tool",
+    "source": "Ivan-VHS/Reaper/reaper/apps/manifest.json",
+    "preserve_storage_key": "reaper:api_gateway",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "reaper:secret_patrol",
+    "suite_id": "reaper-studio",
+    "module_id": "reaper:secret_patrol",
+    "kind": "reaper-tool",
+    "source": "Ivan-VHS/Reaper/reaper/apps/manifest.json",
+    "preserve_storage_key": "reaper:secret_patrol",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "reaper:latency_probe",
+    "suite_id": "reaper-studio",
+    "module_id": "reaper:latency_probe",
+    "kind": "reaper-tool",
+    "source": "Ivan-VHS/Reaper/reaper/apps/manifest.json",
+    "preserve_storage_key": "reaper:latency_probe",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "reaper:dag_runner",
+    "suite_id": "reaper-studio",
+    "module_id": "reaper:dag_runner",
+    "kind": "reaper-tool",
+    "source": "Ivan-VHS/Reaper/reaper/apps/manifest.json",
+    "preserve_storage_key": "reaper:dag_runner",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "reaper:span_indexer",
+    "suite_id": "reaper-studio",
+    "module_id": "reaper:span_indexer",
+    "kind": "reaper-tool",
+    "source": "Ivan-VHS/Reaper/reaper/apps/manifest.json",
+    "preserve_storage_key": "reaper:span_indexer",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "reaper:ledger_reconcile",
+    "suite_id": "reaper-studio",
+    "module_id": "reaper:ledger_reconcile",
+    "kind": "reaper-tool",
+    "source": "Ivan-VHS/Reaper/reaper/apps/manifest.json",
+    "preserve_storage_key": "reaper:ledger_reconcile",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "reaper:driver_manifest",
+    "suite_id": "reaper-studio",
+    "module_id": "reaper:driver_manifest",
+    "kind": "reaper-tool",
+    "source": "Ivan-VHS/Reaper/reaper/apps/manifest.json",
+    "preserve_storage_key": "reaper:driver_manifest",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "reaper:most_build",
+    "suite_id": "reaper-studio",
+    "module_id": "reaper:most_build",
+    "kind": "reaper-tool",
+    "source": "Ivan-VHS/Reaper/reaper/apps/manifest.json",
+    "preserve_storage_key": "reaper:most_build",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "reaper:text_shield",
+    "suite_id": "reaper-studio",
+    "module_id": "reaper:text_shield",
+    "kind": "reaper-tool",
+    "source": "Ivan-VHS/Reaper/reaper/apps/manifest.json",
+    "preserve_storage_key": "reaper:text_shield",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "reaper:physics_bench",
+    "suite_id": "reaper-studio",
+    "module_id": "reaper:physics_bench",
+    "kind": "reaper-tool",
+    "source": "Ivan-VHS/Reaper/reaper/apps/manifest.json",
+    "preserve_storage_key": "reaper:physics_bench",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "reaper:bf_vm",
+    "suite_id": "reaper-studio",
+    "module_id": "reaper:bf_vm",
+    "kind": "reaper-tool",
+    "source": "Ivan-VHS/Reaper/reaper/apps/manifest.json",
+    "preserve_storage_key": "reaper:bf_vm",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "reaper:content_foundry",
+    "suite_id": "reaper-studio",
+    "module_id": "reaper:content_foundry",
+    "kind": "reaper-tool",
+    "source": "Ivan-VHS/Reaper/reaper/apps/manifest.json",
+    "preserve_storage_key": "reaper:content_foundry",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "reaper:application_forge",
+    "suite_id": "reaper-studio",
+    "module_id": "reaper:application_forge",
+    "kind": "reaper-tool",
+    "source": "Ivan-VHS/Reaper/reaper/apps/manifest.json",
+    "preserve_storage_key": "reaper:application_forge",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "reaper:workspace_apply",
+    "suite_id": "reaper-studio",
+    "module_id": "reaper:workspace_apply",
+    "kind": "reaper-tool",
+    "source": "Ivan-VHS/Reaper/reaper/apps/manifest.json",
+    "preserve_storage_key": "reaper:workspace_apply",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "reaper:workspace_verify",
+    "suite_id": "reaper-studio",
+    "module_id": "reaper:workspace_verify",
+    "kind": "reaper-tool",
+    "source": "Ivan-VHS/Reaper/reaper/apps/manifest.json",
+    "preserve_storage_key": "reaper:workspace_verify",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "reaper:motion_studio",
+    "suite_id": "reaper-studio",
+    "module_id": "reaper:motion_studio",
+    "kind": "reaper-tool",
+    "source": "Ivan-VHS/Reaper/reaper/apps/manifest.json",
+    "preserve_storage_key": "reaper:motion_studio",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "repo:pytyliki",
+    "suite_id": "pytyliki-workbench",
+    "module_id": "repo:pytyliki",
+    "kind": "repository-workbench",
+    "source": "Ivan-VHS/Pytyliki",
+    "preserve_storage_key": "repo:pytyliki",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "repo:reaper",
+    "suite_id": "reaper-studio",
+    "module_id": "repo:reaper",
+    "kind": "repository-workbench",
+    "source": "Ivan-VHS/Reaper",
+    "preserve_storage_key": "repo:reaper",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "repo:oplague",
+    "suite_id": "oplague-workbench",
+    "module_id": "repo:oplague",
+    "kind": "repository-workbench",
+    "source": "Ivan-VHS/OPlague",
+    "preserve_storage_key": "repo:oplague",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "repo:ventusample",
+    "suite_id": "ventusample-workstation",
+    "module_id": "repo:ventusample",
+    "kind": "repository-workbench",
+    "source": "Ivan-VHS/VentuSample",
+    "preserve_storage_key": "repo:ventusample",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "repo:kaskad",
+    "suite_id": "kaskad-workbench",
+    "module_id": "repo:kaskad",
+    "kind": "repository-workbench",
+    "source": "Ivan-VHS/Kaskad",
+    "preserve_storage_key": "repo:kaskad",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "repo:sam",
+    "suite_id": "sam-gatehouse",
+    "module_id": "repo:sam",
+    "kind": "repository-workbench",
+    "source": "Ivan-VHS/SAM",
+    "preserve_storage_key": "repo:sam",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "repo:potreby",
+    "suite_id": "dak-play",
+    "module_id": "repo:potreby",
+    "kind": "repository-workbench",
+    "source": "Ivan-VHS/Potreby",
+    "preserve_storage_key": "repo:potreby",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "repo:dind",
+    "suite_id": "mora-creative",
+    "module_id": "repo:dind",
+    "kind": "repository-workbench",
+    "source": "Ivan-VHS/DIND",
+    "preserve_storage_key": "repo:dind",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "repo:noi",
+    "suite_id": "mora-creative",
+    "module_id": "repo:noi",
+    "kind": "repository-workbench",
+    "source": "Ivan-VHS/Noi",
+    "preserve_storage_key": "repo:noi",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "repo:kungen",
+    "suite_id": "kungen-handbook",
+    "module_id": "repo:kungen",
+    "kind": "repository-workbench",
+    "source": "Ivan-VHS/Kungen",
+    "preserve_storage_key": "repo:kungen",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "repo:builder-upt",
+    "suite_id": "builder-upt-workbench",
+    "module_id": "repo:builder-upt",
+    "kind": "repository-workbench",
+    "source": "Ivan-VHS/Builder-UPT",
+    "preserve_storage_key": "repo:builder-upt",
+    "launchable_alias": true
+  },
+  {
+    "legacy_id": "repo:dak",
+    "suite_id": "dak-system",
+    "module_id": "repo:dak",
+    "kind": "repository-workbench",
+    "source": "Ivan-VHS/DAK",
+    "source_revision": "dadc4d0411353619b3a8781ffff28a0014d485d9",
+    "preserve_storage_key": "repo:dak",
+    "launchable_alias": false,
+    "owner_repository": "Ivan-VHS/DAK"
+  },
+  {
+    "legacy_id": "repo:hope-you-rise",
+    "suite_id": "dak-play",
+    "module_id": "repo:hope-you-rise",
+    "kind": "repository-workbench",
+    "source": "Ivan-VHS/HopeYouRise",
+    "source_revision": "3a66ce6fe97b7a393c1bc4d063dd30db9b7eb17caa0ca326ea5c68cd053174c0",
+    "preserve_storage_key": "repo:hope-you-rise",
+    "launchable_alias": false,
+    "owner_repository": "Ivan-VHS/HopeYouRise"
+  },
+  {
+    "legacy_id": "internal:entropy-relay",
+    "suite_id": "dak-play",
+    "module_id": "internal:entropy-relay",
+    "kind": "internal-game",
+    "source": "Ivan-VHS/DAK/projects/entropy-relay/",
+    "preserve_storage_key": "entropy-relay",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/DAK"
+  },
+  {
+    "legacy_id": "reaper-app:china_developer_experience",
+    "suite_id": "reaper-studio",
+    "module_id": "reaper-app:china_developer_experience",
+    "kind": "reaper-project-application",
+    "source": "Ivan-VHS/Reaper/applications/china_developer_experience",
+    "preserve_storage_key": "reaper-app:china_developer_experience",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/Reaper"
+  },
+  {
+    "legacy_id": "reaper-app:chrono_synapse",
+    "suite_id": "dak-system",
+    "module_id": "reaper-app:chrono_synapse",
+    "kind": "reaper-project-application",
+    "source": "Ivan-VHS/Reaper/applications/chrono_synapse",
+    "preserve_storage_key": "reaper-app:chrono_synapse",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/Reaper"
+  },
+  {
+    "legacy_id": "reaper-app:document_forge",
+    "suite_id": "mora-office",
+    "module_id": "reaper-app:document_forge",
+    "kind": "reaper-project-application",
+    "source": "Ivan-VHS/Reaper/applications/document_forge",
+    "preserve_storage_key": "reaper-app:document_forge",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/Reaper"
+  },
+  {
+    "legacy_id": "reaper-app:duck",
+    "suite_id": "dak-system",
+    "module_id": "reaper-app:duck",
+    "kind": "reaper-project-application",
+    "source": "Ivan-VHS/Reaper/applications/duck",
+    "preserve_storage_key": "reaper-app:duck",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/Reaper"
+  },
+  {
+    "legacy_id": "reaper-app:ecosystem_delivery",
+    "suite_id": "sam-gatehouse",
+    "module_id": "reaper-app:ecosystem_delivery",
+    "kind": "reaper-project-application",
+    "source": "Ivan-VHS/Reaper/applications/ecosystem_delivery",
+    "preserve_storage_key": "reaper-app:ecosystem_delivery",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/Reaper"
+  },
+  {
+    "legacy_id": "reaper-app:frameforge",
+    "suite_id": "mora-creative",
+    "module_id": "frameforge-studio",
+    "kind": "reaper-project-application",
+    "source": "Ivan-VHS/Reaper/applications/frameforge",
+    "preserve_storage_key": "frameforge-studio",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/Reaper"
+  },
+  {
+    "legacy_id": "reaper-app:generative",
+    "suite_id": "mora-ai-studio",
+    "module_id": "reaper-app:generative",
+    "kind": "reaper-project-application",
+    "source": "Ivan-VHS/Reaper/applications/generative",
+    "preserve_storage_key": "reaper-app:generative",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/Reaper"
+  },
+  {
+    "legacy_id": "reaper-app:global_native_builder_neuro",
+    "suite_id": "reaper-studio",
+    "module_id": "reaper-app:global_native_builder_neuro",
+    "kind": "reaper-project-application",
+    "source": "Ivan-VHS/Reaper/applications/global_native_builder_neuro",
+    "preserve_storage_key": "reaper-app:global_native_builder_neuro",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/Reaper"
+  },
+  {
+    "legacy_id": "reaper-app:hyper_kinetic_charge",
+    "suite_id": "dak-play",
+    "module_id": "reaper-app:hyper_kinetic_charge",
+    "kind": "reaper-project-application",
+    "source": "Ivan-VHS/Reaper/applications/hyper_kinetic_charge",
+    "preserve_storage_key": "reaper-app:hyper_kinetic_charge",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/Reaper"
+  },
+  {
+    "legacy_id": "reaper-app:judo",
+    "suite_id": "dak-security",
+    "module_id": "reaper-app:judo",
+    "kind": "reaper-project-application",
+    "source": "Ivan-VHS/Reaper/applications/judo",
+    "preserve_storage_key": "reaper-app:judo",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/Reaper"
+  },
+  {
+    "legacy_id": "reaper-app:lolo",
+    "suite_id": "dak-connect",
+    "module_id": "reaper-app:lolo",
+    "kind": "reaper-project-application",
+    "source": "Ivan-VHS/Reaper/applications/lolo",
+    "preserve_storage_key": "reaper-app:lolo",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/Reaper"
+  },
+  {
+    "legacy_id": "reaper-app:memento",
+    "suite_id": "mora-office",
+    "module_id": "memento",
+    "kind": "reaper-project-application",
+    "source": "Ivan-VHS/Reaper/applications/memento",
+    "preserve_storage_key": "memento",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/Reaper"
+  },
+  {
+    "legacy_id": "reaper-app:native_ui_cutover",
+    "suite_id": "dak-system",
+    "module_id": "reaper-app:native_ui_cutover",
+    "kind": "reaper-project-application",
+    "source": "Ivan-VHS/Reaper/applications/native_ui_cutover",
+    "preserve_storage_key": "reaper-app:native_ui_cutover",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/Reaper"
+  },
+  {
+    "legacy_id": "reaper-app:omni",
+    "suite_id": "dak-system",
+    "module_id": "omni",
+    "kind": "reaper-project-application",
+    "source": "Ivan-VHS/Reaper/applications/omni",
+    "preserve_storage_key": "omni",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/Reaper"
+  },
+  {
+    "legacy_id": "reaper-app:pepe",
+    "suite_id": "dak-files",
+    "module_id": "pepe",
+    "kind": "reaper-project-application",
+    "source": "Ivan-VHS/Reaper/applications/pepe",
+    "preserve_storage_key": "pepe",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/Reaper"
+  },
+  {
+    "legacy_id": "reaper-app:pomni",
+    "suite_id": "mora-office",
+    "module_id": "pomni",
+    "kind": "reaper-project-application",
+    "source": "Ivan-VHS/Reaper/applications/pomni",
+    "preserve_storage_key": "pomni",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/Reaper"
+  },
+  {
+    "legacy_id": "reaper-app:reaper",
+    "suite_id": "reaper-studio",
+    "module_id": "reaper-workbench",
+    "kind": "reaper-project-application",
+    "source": "Ivan-VHS/Reaper/applications/reaper",
+    "preserve_storage_key": "reaper-workbench",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/Reaper"
+  },
+  {
+    "legacy_id": "reaper-app:repo_forge",
+    "suite_id": "reaper-studio",
+    "module_id": "reaper-app:repo_forge",
+    "kind": "reaper-project-application",
+    "source": "Ivan-VHS/Reaper/applications/repo_forge",
+    "preserve_storage_key": "reaper-app:repo_forge",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/Reaper"
+  },
+  {
+    "legacy_id": "reaper-app:repository_gui_shell",
+    "suite_id": "reaper-studio",
+    "module_id": "reaper-app:repository_gui_shell",
+    "kind": "reaper-project-application",
+    "source": "Ivan-VHS/Reaper/applications/repository_gui_shell",
+    "preserve_storage_key": "reaper-app:repository_gui_shell",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/Reaper"
+  },
+  {
+    "legacy_id": "reaper-app:shells",
+    "suite_id": "reaper-studio",
+    "module_id": "reaper-app:shells",
+    "kind": "reaper-project-application",
+    "source": "Ivan-VHS/Reaper/applications/shells",
+    "preserve_storage_key": "reaper-app:shells",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/Reaper"
+  },
+  {
+    "legacy_id": "reaper-app:studio_experience",
+    "suite_id": "reaper-studio",
+    "module_id": "reaper-app:studio_experience",
+    "kind": "reaper-project-application",
+    "source": "Ivan-VHS/Reaper/applications/studio_experience",
+    "preserve_storage_key": "reaper-app:studio_experience",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/Reaper"
+  },
+  {
+    "legacy_id": "reaper-app:toolforge",
+    "suite_id": "builder-upt-workbench",
+    "module_id": "reaper-app:toolforge",
+    "kind": "reaper-project-application",
+    "source": "Ivan-VHS/Reaper/applications/toolforge",
+    "preserve_storage_key": "reaper-app:toolforge",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/Reaper"
+  },
+  {
+    "legacy_id": "reaper-app:ui_ux_builder",
+    "suite_id": "reaper-studio",
+    "module_id": "reaper-app:ui_ux_builder",
+    "kind": "reaper-project-application",
+    "source": "Ivan-VHS/Reaper/applications/ui_ux_builder",
+    "preserve_storage_key": "reaper-app:ui_ux_builder",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/Reaper"
+  },
+  {
+    "legacy_id": "reaper-app:ventu_audio_assist",
+    "suite_id": "ventusample-workstation",
+    "module_id": "reaper-app:ventu_audio_assist",
+    "kind": "reaper-project-application",
+    "source": "Ivan-VHS/Reaper/applications/ventu_audio_assist",
+    "preserve_storage_key": "reaper-app:ventu_audio_assist",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/Reaper"
+  },
+  {
+    "legacy_id": "reaper-app:vhs_agent_code_helper",
+    "suite_id": "reaper-studio",
+    "module_id": "reaper-app:vhs_agent_code_helper",
+    "kind": "reaper-project-application",
+    "source": "Ivan-VHS/Reaper/applications/vhs_agent_code_helper",
+    "preserve_storage_key": "reaper-app:vhs_agent_code_helper",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/Reaper"
+  },
+  {
+    "legacy_id": "reaper-app:vhs_foundry",
+    "suite_id": "reaper-studio",
+    "module_id": "reaper-app:vhs_foundry",
+    "kind": "reaper-project-application",
+    "source": "Ivan-VHS/Reaper/applications/vhs_foundry",
+    "preserve_storage_key": "reaper-app:vhs_foundry",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/Reaper"
+  },
+  {
+    "legacy_id": "reaper-app:web_surface_migration",
+    "suite_id": "reaper-studio",
+    "module_id": "reaper-app:web_surface_migration",
+    "kind": "reaper-project-application",
+    "source": "Ivan-VHS/Reaper/applications/web_surface_migration",
+    "preserve_storage_key": "reaper-app:web_surface_migration",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/Reaper"
+  },
+  {
+    "legacy_id": "host-app:hardware-monitor",
+    "suite_id": "pytyliki-workbench",
+    "module_id": "hardware-monitor",
+    "kind": "mora-native-host-app",
+    "source": "src/mora/apps.json#native_host_apps",
+    "preserve_storage_key": "hardware-monitor",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/DAK"
+  },
+  {
+    "legacy_id": "host-app:driver-manager",
+    "suite_id": "oplague-workbench",
+    "module_id": "driver-manager",
+    "kind": "mora-native-host-app",
+    "source": "src/mora/apps.json#native_host_apps",
+    "preserve_storage_key": "driver-manager",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/DAK"
+  },
+  {
+    "legacy_id": "host-app:gamepad-hardware",
+    "suite_id": "dak-play",
+    "module_id": "gamepad-hardware",
+    "kind": "mora-native-host-app",
+    "source": "src/mora/apps.json#native_host_apps",
+    "preserve_storage_key": "gamepad-hardware",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/DAK"
+  },
+  {
+    "legacy_id": "host-app:audio-routing",
+    "suite_id": "ventusample-workstation",
+    "module_id": "audio-routing",
+    "kind": "mora-native-host-app",
+    "source": "src/mora/apps.json#native_host_apps",
+    "preserve_storage_key": "audio-routing",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/DAK"
+  },
+  {
+    "legacy_id": "host-app:ai-inference",
+    "suite_id": "mora-ai-studio",
+    "module_id": "ai-inference",
+    "kind": "mora-native-host-app",
+    "source": "src/mora/apps.json#native_host_apps",
+    "preserve_storage_key": "ai-inference",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/DAK"
+  },
+  {
+    "legacy_id": "host-app:vm-center",
+    "suite_id": "dak-system",
+    "module_id": "vm-center",
+    "kind": "mora-native-host-app",
+    "source": "src/mora/apps.json#native_host_apps",
+    "preserve_storage_key": "vm-center",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/DAK"
+  },
+  {
+    "legacy_id": "host-app:frameforge-studio",
+    "suite_id": "mora-creative",
+    "module_id": "frameforge-studio",
+    "kind": "mora-native-host-app",
+    "source": "src/mora/apps.json#native_host_apps",
+    "preserve_storage_key": "frameforge-studio",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/DAK"
+  },
+  {
+    "legacy_id": "service:intent-planner",
+    "suite_id": "dak-connect",
+    "module_id": "service:intent-planner",
+    "kind": "mora-system-service",
+    "source": "src/mora/apps.json#system_services",
+    "preserve_storage_key": "intent-planner",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/DAK"
+  },
+  {
+    "legacy_id": "service:capability-broker",
+    "suite_id": "dak-system",
+    "module_id": "service:capability-broker",
+    "kind": "mora-system-service",
+    "source": "src/mora/apps.json#system_services",
+    "preserve_storage_key": "capability-broker",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/DAK"
+  },
+  {
+    "legacy_id": "service:atomic-updater",
+    "suite_id": "dak-system",
+    "module_id": "service:atomic-updater",
+    "kind": "mora-system-service",
+    "source": "src/mora/apps.json#system_services",
+    "preserve_storage_key": "atomic-updater",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/DAK"
+  },
+  {
+    "legacy_id": "service:compat-runtime",
+    "suite_id": "dak-files",
+    "module_id": "service:compat-runtime",
+    "kind": "mora-system-service",
+    "source": "src/mora/apps.json#system_services",
+    "preserve_storage_key": "compat-runtime",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/DAK"
+  },
+  {
+    "legacy_id": "service:provenance-verifier",
+    "suite_id": "dak-files",
+    "module_id": "service:provenance-verifier",
+    "kind": "mora-system-service",
+    "source": "src/mora/apps.json#system_services",
+    "preserve_storage_key": "provenance-verifier",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/DAK"
+  },
+  {
+    "legacy_id": "service:resource-scheduler",
+    "suite_id": "dak-system",
+    "module_id": "service:resource-scheduler",
+    "kind": "mora-system-service",
+    "source": "src/mora/apps.json#system_services",
+    "preserve_storage_key": "resource-scheduler",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/DAK"
+  },
+  {
+    "legacy_id": "service:pwa-shell",
+    "suite_id": "dak-system",
+    "module_id": "service:pwa-shell",
+    "kind": "mora-system-service",
+    "source": "src/mora/apps.json#system_services",
+    "preserve_storage_key": "pwa-shell",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/DAK"
+  },
+  {
+    "legacy_id": "service:theme-adapter",
+    "suite_id": "dak-system",
+    "module_id": "service:theme-adapter",
+    "kind": "mora-system-service",
+    "source": "src/mora/apps.json#system_services",
+    "preserve_storage_key": "theme-adapter",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/DAK"
+  },
+  {
+    "legacy_id": "service:extension-local-store",
+    "suite_id": "mora-office",
+    "module_id": "service:extension-local-store",
+    "kind": "mora-system-service",
+    "source": "src/mora/apps.json#system_services",
+    "preserve_storage_key": "extension-local-store",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/DAK"
+  },
+  {
+    "legacy_id": "service:browser-file-inspector",
+    "suite_id": "dak-files",
+    "module_id": "service:browser-file-inspector",
+    "kind": "mora-system-service",
+    "source": "src/mora/apps.json#system_services",
+    "preserve_storage_key": "browser-file-inspector",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/DAK"
+  },
+  {
+    "legacy_id": "service:rhythm-profile-store",
+    "suite_id": "ventusample-workstation",
+    "module_id": "service:rhythm-profile-store",
+    "kind": "mora-system-service",
+    "source": "src/mora/apps.json#system_services",
+    "preserve_storage_key": "rhythm-profile-store",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/DAK"
+  },
+  {
+    "legacy_id": "service:setup-preferences",
+    "suite_id": "dak-system",
+    "module_id": "service:setup-preferences",
+    "kind": "mora-system-service",
+    "source": "src/mora/apps.json#system_services",
+    "preserve_storage_key": "setup-preferences",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/DAK"
+  },
+  {
+    "legacy_id": "service:desktop-optimizer",
+    "suite_id": "dak-system",
+    "module_id": "service:desktop-optimizer",
+    "kind": "mora-system-service",
+    "source": "src/mora/apps.json#system_services",
+    "preserve_storage_key": "desktop-optimizer",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/DAK"
+  },
+  {
+    "legacy_id": "service:lco-digital-necropolis-api",
+    "suite_id": "dak-connect",
+    "module_id": "service:lco-digital-necropolis-api",
+    "kind": "mora-system-service",
+    "source": "src/mora/apps.json#system_services",
+    "preserve_storage_key": "lco-digital-necropolis-api",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/DAK"
+  },
+  {
+    "legacy_id": "service:settings-center",
+    "suite_id": "dak-system",
+    "module_id": "service:settings-center",
+    "kind": "mora-system-service",
+    "source": "src/mora/apps.json#system_services",
+    "preserve_storage_key": "settings-center",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/DAK"
+  },
+  {
+    "legacy_id": "provider:gpu-npu-observability",
+    "suite_id": "pytyliki-workbench",
+    "module_id": "provider:gpu-npu-observability",
+    "kind": "native-host-provider",
+    "source": "src/mora/apps.json#native_host_services",
+    "preserve_storage_key": "gpu-npu-observability",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/DAK"
+  },
+  {
+    "legacy_id": "provider:driver-device-control",
+    "suite_id": "oplague-workbench",
+    "module_id": "provider:driver-device-control",
+    "kind": "native-host-provider",
+    "source": "src/mora/apps.json#native_host_services",
+    "preserve_storage_key": "driver-device-control",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/DAK"
+  },
+  {
+    "legacy_id": "provider:gamepad-provider",
+    "suite_id": "dak-play",
+    "module_id": "provider:gamepad-provider",
+    "kind": "native-host-provider",
+    "source": "src/mora/apps.json#native_host_services",
+    "preserve_storage_key": "gamepad-provider",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/DAK"
+  },
+  {
+    "legacy_id": "provider:audio-endpoint-routing",
+    "suite_id": "ventusample-workstation",
+    "module_id": "provider:audio-endpoint-routing",
+    "kind": "native-host-provider",
+    "source": "src/mora/apps.json#native_host_services",
+    "preserve_storage_key": "audio-endpoint-routing",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/DAK"
+  },
+  {
+    "legacy_id": "provider:local-ai-inference",
+    "suite_id": "mora-ai-studio",
+    "module_id": "provider:local-ai-inference",
+    "kind": "native-host-provider",
+    "source": "src/mora/apps.json#native_host_services",
+    "preserve_storage_key": "local-ai-inference",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/DAK"
+  },
+  {
+    "legacy_id": "widget:kabon.expenses_today",
+    "suite_id": "kabon-finance",
+    "module_id": "widget:kabon.expenses_today",
+    "kind": "mora-widget",
+    "source": "src/mora/apps.json#widgets",
+    "preserve_storage_key": "kabon.expenses_today",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/DAK"
+  },
+  {
+    "legacy_id": "widget:unify.device_status",
+    "suite_id": "dak-connect",
+    "module_id": "widget:unify.device_status",
+    "kind": "mora-widget",
+    "source": "src/mora/apps.json#widgets",
+    "preserve_storage_key": "unify.device_status",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/DAK"
+  },
+  {
+    "legacy_id": "kontexa",
+    "suite_id": "mora-ai-studio",
+    "module_id": "kontexa",
+    "kind": "mora-ai-application",
+    "source": "src/mora/apps/kontexa/kontexa",
+    "preserve_storage_key": "kontexa",
+    "launchable_alias": true,
+    "owner_repository": "Ivan-VHS/DAK"
+  }
+];
