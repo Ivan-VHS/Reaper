@@ -10,7 +10,7 @@ Every shipped UI surface must feel intentionally designed, visually current, coh
 
 The standard unifies visual grammar, not product identity. Each application keeps its own workflow, information architecture, density and signature accent treatment while inheriting shared tokens, typography, spacing, controls, focus behavior and quality gates.
 
-For the operating-system product, always use the product name **Duck**. Mora is the desktop shell and windowing experience.
+For the operating-system product, always use the canonical product name **DAK**. Mora is the desktop shell and windowing experience.
 
 ## 2. Existing identity and composition
 
