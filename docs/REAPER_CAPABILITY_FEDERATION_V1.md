@@ -36,7 +36,7 @@ A row's maturity is intentionally conservative. In particular, a renderer that p
 - HYR has a standalone C17 world/runtime foundation, CPU rectangle renderer, fixed-point scene/projection, AABB collision/contact selection and animation timeline.
 - Those exact slices are recorded separately, so a passing test for one does not imply a universal 2D/2.5D/3D engine.
 - Full physics response, continuous collision, navigation, asset decoding/cooking, GPU resource upload, production editor, saves, network/rollback and mod execution remain gated by native implementations and tests.
-- Window/input/session/presentation belong to the Duck user-space host provider, not to the Reaper language runtime.
+- Window/input/session/presentation belong to the DAK user-space host provider, not to the Reaper language runtime.
 
 ### Audio
 
@@ -48,7 +48,7 @@ A row's maturity is intentionally conservative. In particular, a renderer that p
 ### Interoperability
 
 - The repository federation contains nine peer entries and 774 Reaper reference-runtime contract records. That is a contract federation, not 774 live native integrations.
-- Pytyliki, Duck and Framework Federation have explicit partial boundaries. Framework Federation v2 has a native C17 registry/callback bridge, but its own documentation records zero Reaper source-to-C ABI bindings and zero native domain handlers.
+- Pytyliki, DAK and Framework Federation have explicit partial boundaries. Framework Federation v2 has a native C17 registry/callback bridge, but its own documentation records zero Reaper source-to-C ABI bindings and zero native domain handlers.
 - Native calls remain behind versioned ABIs, trusted host callbacks, capability checks, explicit buffer ownership and bounded payloads.
 
 ### Controlled self-improvement
