@@ -2073,6 +2073,35 @@ if(REAPER_BUILD_TESTS)
     endif()
 endif()
 install(TARGETS reaper_stdlib_host ARCHIVE DESTINATION lib)
+
+# Standalone Reaper self-execution bridge and reaper-exec CLI launcher.
+add_library(reaper_self_exec STATIC src/self_exec.c)
+target_include_directories(reaper_self_exec PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_self_exec PUBLIC reaper_stdlib_host)
+if(MSVC)
+    target_compile_options(reaper_self_exec PRIVATE /W4)
+else()
+    target_compile_options(reaper_self_exec PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+add_executable(reaper-exec src/self_exec_cli.c)
+target_link_libraries(reaper-exec PRIVATE reaper_self_exec reaper_stdlib_host)
+if(MSVC)
+    target_compile_options(reaper-exec PRIVATE /W4)
+else()
+    target_compile_options(reaper-exec PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+if(REAPER_BUILD_TESTS)
+    reaper_add_native_test(
+        reaper-self-exec-tests
+        native-self-exec-v1
+        tests/test_self_exec.c
+        LINK_LIBRARIES reaper_self_exec reaper_stdlib_host
+    )
+endif()
+install(TARGETS reaper_self_exec ARCHIVE DESTINATION lib)
+install(TARGETS reaper-exec RUNTIME DESTINATION bin)
+install(FILES include/reaper/self_exec.h DESTINATION include/reaper)
+
 install(FILES include/reaper/stdlib_host.h DESTINATION include/reaper)
 install(TARGETS reaper_strict_types_v1 ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi ARCHIVE DESTINATION lib)
