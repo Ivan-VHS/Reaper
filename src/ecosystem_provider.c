@@ -236,7 +236,9 @@ ReaperEcosystemStatus rpr_ecosystem_invoke(
         response->status = REAPER_ECOSYSTEM_PROVIDER_FAILURE;
         return response->status;
     }
-    if (provider_response.output != response->output ||
+    if (provider_response.abi_version != REAPER_ECOSYSTEM_PROVIDER_ABI_VERSION ||
+        provider_response.struct_size < (uint32_t)sizeof(provider_response) ||
+        provider_response.output != response->output ||
         provider_response.output_capacity >
             (response->output_capacity < provider->max_response_bytes
                 ? response->output_capacity : provider->max_response_bytes) ||
