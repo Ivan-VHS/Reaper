@@ -130,7 +130,7 @@
     },
     {
       "name": "HopeYouRise",
-      "rpr_files": 51,
+      "rpr_files": 53,
       "python_files": 12,
       "native_boundary": [
         "C17 game runtime",
@@ -138,7 +138,7 @@
         "optional Zig kernels"
       ],
       "domain": "reusable game engine policy and integration",
-      "migration_note": "Tracked Python compatibility/tool files remain migration targets; keep the C17 engine as the real-time runtime boundary."
+      "migration_note": "The current tree has 53 Reaper source files and 12 tracked legacy Python support/test files. Native Reaper fixture aggregation has been added; retire Python harnesses only after execution and parity gates pass."
     }
   ],
   "acceptance_gates": [
