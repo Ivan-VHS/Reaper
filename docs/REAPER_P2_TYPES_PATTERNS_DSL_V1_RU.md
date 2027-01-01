@@ -9,11 +9,11 @@
 - runtime варианты `Ok`, `Err`, `Some` и `nothing`;
 - helpers `ok/err`, map/zip operations для Result и bounded stream APIs;
 - `ResultValue` / `OptionValue` и Result helper APIs в reference runtime с тестами;
-- helper-метод `_match_statement` и разбор patterns в parser.py существуют, но `MATCH` не подключён в `_statement`; исполняемый путь pattern matching не подтверждён;
+- `match` / `case` / `if` подключены к lexer и parser; tree-walk runtime исполняет literal, binding, wildcard, list, map и встроенные `Some` / `None` / `Ok` / `Err` patterns; type checker проверяет bindings, guards и ограниченную exhaustiveness для Bool / Option / Result;
 - parser частично сохраняет generic parameters/bounds в метаданных, а `selfhost/generics.rpr` содержит отдельные unification helpers; общего source-to-IR generic pipeline пока нет;
 - syntax-profile registry, canonical parser и shared AST path.
 
-Это не означает, что все конструкции входят в frozen Grammar v1 или проверяются полным compile-time type system. В частности, старую строку `Pattern matching — Implemented` в карте выразительных конструкций исправлено: разбор patterns имеет заготовку, но основной parser dispatcher её не вызывает. Смотри `docs/EXPRESSIVE_CONSTRUCTS_66.md`, `docs/STREAMING_RUNTIME.md` и `docs/REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md`.
+Это не означает, что все конструкции входят в frozen Grammar v1 или проверяются полным compile-time type system. Pattern matching поставлен отдельным additive extension `reaper.pattern-matching/v1`; VM и native C17 lowering пока не заявлены. Поведение и ограничения зафиксированы в `docs/REAPER_PATTERN_MATCHING_V1.md` и `language/pattern_matching.v1.json`.
 
 ## 2. Hollow — объяснимое отсутствие
 
