@@ -1,4 +1,5 @@
 #include "reaper/godra.h"
+#include "reaper/source_admission.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -60,6 +61,12 @@ int main(int argc, char **argv)
     }
 
     if (argc == 3 && strcmp(argv[1], "--check-exchange") == 0) {
+        ReaperSourceAdmissionInfo admission;
+        if (reaper_source_admission_resolve(argv[2], &admission) != REAPER_SOURCE_ADMISSION_OK ||
+            strcmp(admission.format_id, "god-ra-exchange") != 0) {
+            fprintf(stderr, "reaper-godra: source admission requires a .gdx exchange file\\n");
+            return 2;
+        }
         bytes = read_bytes(argv[2],
                            GODRA_MAX_SOURCE_BYTES + GODRA_EXCHANGE_HEADER_BYTES,
                            &length);
@@ -80,6 +87,15 @@ int main(int argc, char **argv)
     if (argc != 2) {
         fputs("Usage: reaper-godra FILE.gdr | --check-exchange FILE.gdx | --version\n", stderr);
         return 2;
+    }
+
+    {
+        ReaperSourceAdmissionInfo admission;
+        if (reaper_source_admission_resolve(argv[1], &admission) != REAPER_SOURCE_ADMISSION_OK ||
+            strcmp(admission.format_id, "god-ra-source") != 0) {
+            fprintf(stderr, "reaper-godra: source admission requires a .gdr source file\\n");
+            return 2;
+        }
     }
 
     bytes = read_bytes(argv[1], GODRA_MAX_SOURCE_BYTES, &length);
