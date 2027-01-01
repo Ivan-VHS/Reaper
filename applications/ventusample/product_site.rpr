@@ -1,0 +1,32 @@
+# VentuSample — Reaper product-site semantic source.
+import "../../stdlib/ivhs_product_site.rpr" as site
+
+export make compiled_plan := site["build_product_site"](
+    "ventusample.product-site",
+    "VentuSample",
+    "VentuSample — Hip-Hop Sample Creator & Audio Workstation",
+    "From first chop to finished beat.",
+    "Built around a specific job. Clear about the boundaries.",
+    "VentuSample connects deterministic sample creation with a native audio workflow for beatmakers. Shape a sound, import and chop source material, arrange tracks, record a take and print a mix—without turning a focused creator tool into a DAW feature checklist.",
+    "https://github.com/Ivan-VHS/VentuSample",
+    "https://github.com/Ivan-VHS/VentuSample/blob/main/README.md",
+    [
+        ["creation", "Seeded sample creation", "Build repeatable patterns and compare renders under documented settings."],
+        ["chopping", "Source chopping", "Import supported WAV formats, choose cut divisions and reshape pitch for new source material."],
+        ["multitrack", "Multitrack workflow", "Arrange clips, alternate takes, buses and basic channel controls in the native workstation."],
+        ["printing", "Print and effects", "Export PCM16 WAV mixes and use optional VST3 effects when the official host is configured."]
+    ],
+    [
+        ["01", "Shape", "Choose a sound profile, tempo, key, groove and reproducible seed."],
+        ["02", "Chop", "Import source audio, choose divisions and refine the pitch and slice boundaries."],
+        ["03", "Arrange", "Organize clips, takes and buses in the native workstation."],
+        ["04", "Print", "Render the mix and preserve the settings needed to reproduce it."]
+    ],
+    [
+        ["local", "Local source audio", "Source material remains local and is not silently uploaded or overwritten."],
+        ["native", "Native DSP ownership", "Audio generation, real-time processing and device callbacks remain in VentuSample's native engine."],
+        ["scope", "Focused creator workflow", "The product does not claim complete parity with every feature of a general-purpose DAW."]
+    ]
+)
+assert(compiled_plan[0], "VentuSample product-site compiles from Reaper source")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "VentuSample product-site uses canonical render-plan schema")

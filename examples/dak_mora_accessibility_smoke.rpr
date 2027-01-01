@@ -1,0 +1,65 @@
+# DAK Mora Reaper accessibility conformance.
+import "../applications/duck/mora/accessibility.rpr" as a11y
+
+make elements := [
+    ["first", true, false, false, 0, true, "button"],
+    ["hidden", false, false, false, 0, true, "button"],
+    ["aria-hidden", true, true, false, 0, true, "button"],
+    ["aria-disabled", true, false, true, 0, true, "button"],
+    ["tab-excluded", true, false, false, -1, true, "link"],
+    ["disabled", true, false, false, 0, false, "input"],
+    ["middle", true, false, false, 0, true, "input"],
+    ["last", true, false, false, 0, true, "link"]
+]
+make ids := a11y["focusable_element_ids"](elements)
+assert(ids[0], "valid focus target list is accepted")
+assert(ids[1] == ["first", "middle", "last"], "hidden, disabled and aria-hidden nodes are excluded")
+
+make tab_order := a11y["focusable_element_ids"]([
+    ["normal-first", true, false, false, 0, true, "button"],
+    ["priority-two", true, false, false, 2, true, "button"],
+    ["negative-two", true, false, false, -2, true, "button"],
+    ["priority-one", true, false, false, 1, true, "button"],
+    ["normal-last", true, false, false, 0, true, "link"]
+])
+assert(tab_order[0], "positive and zero tabindex values are accepted")
+assert(tab_order[1] == ["priority-one", "priority-two", "normal-first", "normal-last"], "positive tabindex values sort first and zero values retain source order")
+assert(not a11y["focusable_element_ids"]([
+    ["duplicate", true, false, false, 0, true, "button"],
+    ["duplicate", true, false, false, 0, true, "link"]
+])[0], "duplicate focus identifiers are rejected")
+
+make wrap_last := a11y["trap_tab"](elements, "first", true, "dialog")
+assert(wrap_last[0] and wrap_last[1] == "last" and wrap_last[2], "Shift+Tab from first wraps to last")
+make wrap_first := a11y["trap_tab"](elements, "last", false, "dialog")
+assert(wrap_first[0] and wrap_first[1] == "first" and wrap_first[2], "Tab from last wraps to first")
+make active_inside := a11y["trap_tab"](elements, "middle", false, "dialog")
+assert(active_inside[0] and active_inside[1] == nothing and not active_inside[2], "native tab order is retained inside the focus cycle")
+make active_outside := a11y["trap_tab"](elements, "outside", false, "dialog")
+assert(active_outside[0] and active_outside[1] == "first" and active_outside[2], "focus entering from outside is redirected to first")
+make no_targets := a11y["trap_tab"]([], "outside", false, "dialog")
+assert(no_targets[0] and no_targets[1] == "dialog" and no_targets[2], "empty dialog focuses its own container")
+
+make escape := a11y["modal_key_action"]("Escape", true)
+assert(escape[0] and escape[1] == "close-modal", "Escape dismisses the active modal")
+make tab := a11y["modal_key_action"]("Tab", true)
+assert(tab[0] and tab[1] == "trap-tab", "Tab activates the focus cycle")
+make closed := a11y["modal_key_action"]("Escape", false)
+assert(closed[0] and closed[1] == "none", "Escape has no modal effect when no modal is open")
+
+make backdrop := a11y["backdrop_action"](true, true)
+assert(backdrop[0] and backdrop[1] == "close-modal", "backdrop click dismisses only the modal")
+make panel_click := a11y["backdrop_action"](false, true)
+assert(panel_click[0] and panel_click[1] == "none", "clicks inside the panel do not dismiss it")
+
+make restored := a11y["restore_focus"]("previous-trigger", true, true)
+assert(restored[0] and restored[1] == "previous-trigger", "connected trigger regains focus")
+make stale := a11y["restore_focus"]("removed-trigger", false, true)
+assert(stale[0] and stale[1] == nothing, "removed trigger is not focused")
+make disabled := a11y["restore_focus"]("disabled-trigger", true, false)
+assert(disabled[0] and disabled[1] == nothing, "disabled trigger is not focused")
+
+make dialog := a11y["dialog_accessibility_contract"]("settings-dialog", "settings-title", "theme-toggle")
+assert(dialog[0] and dialog[1][2] == "dialog", "dialog exposes a labelled modal accessibility contract")
+
+emit "DAK Mora Reaper accessibility checks passed"

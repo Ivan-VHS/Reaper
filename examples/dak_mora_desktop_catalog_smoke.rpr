@@ -1,0 +1,49 @@
+# DAK Mora full desktop catalogue Reaper conformance.
+import "../applications/duck/mora/desktop_catalog.rpr" as catalog
+import "../applications/duck/mora/desktop_catalog_ui.rpr" as ui
+
+make counts := catalog["catalog_counts"]()
+assert(counts[0] == 33, "all 33 application panels are retained")
+assert(counts[1] == 5, "all five native service adapters are retained")
+assert(counts[2] == 5, "all five ecosystem workbenches are retained")
+
+make all_entries := catalog["all_entries"]()
+assert(size(all_entries) == 43, "the full desktop catalog has 43 entries")
+make cockos := catalog["entry_by_id"]("cockos")
+assert(cockos[0] and cockos[1][1] == "Cockos", "Cockos application record resolves")
+make hardware := catalog["entry_by_id"]("hardware-monitor")
+assert(hardware[0] and hardware[1][6] == "service", "hardware monitor is typed as a native service")
+make reaper := catalog["entry_by_id"]("reaper-workbench")
+assert(reaper[0] and reaper[1][6] == "workbench", "Reaper Studio is typed as a workbench")
+
+make audio := catalog["search_entries"]("audio", "all")
+assert(audio[0] and size(audio[1]) > 0, "catalogue search finds audio entries")
+make apps_only := catalog["search_entries"]("", "app")
+assert(apps_only[0] and size(apps_only[1]) == 33, "application filter preserves all apps")
+make services_only := catalog["search_entries"]("", "service")
+assert(services_only[0] and size(services_only[1]) == 5, "service filter preserves all services")
+assert(not catalog["search_entries"]("mora", "invalid")[0], "unknown catalogue filters are rejected")
+
+make app_request := catalog["open_request"]("cockos", "tracks", false, false)
+assert(app_request[0] and app_request[1][4] == "internal-panel", "app routes open as internal panels")
+make service_request := catalog["open_request"]("hardware-monitor", "cpu", false, false)
+assert(service_request[0] and service_request[1][4] == "native-read-only", "native services remain read-only")
+make bad_service_page := catalog["open_request"]("hardware-monitor", "write-driver", false, true)
+assert(not bad_service_page[0], "unlisted service routes are rejected")
+assert(not catalog["open_request"]("reaper-workbench", "overview", false, true)[0], "workbench handoff requires an allowlisted native host")
+assert(not catalog["open_request"]("reaper-workbench", "overview", true, false)[0], "workbench handoff requires explicit approval")
+make workbench_request := catalog["open_request"]("reaper-workbench", "overview", true, true)
+assert(workbench_request[0] and workbench_request[1][4] == "native-workbench-handoff", "approved workbench handoff is typed")
+
+make plan := ui["compiled_plan"]
+assert(plan[0], "full Mora desktop catalogue compiles from Reaper")
+assert(plan[1][0] == "reaper.web.render-plan.v1", "catalogue UI uses the canonical render plan")
+vary action_count := 0
+each instruction in plan[1][2] {
+    when instruction[0] == "set_property" and instruction[2] == "action_id" {
+        change action_count := action_count + 1
+    }
+}
+assert(action_count == 43, "all 43 catalogue entries declare a host request")
+
+emit "DAK Mora desktop catalog Reaper checks passed"

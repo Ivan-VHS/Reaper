@@ -13,7 +13,8 @@
      REAPER_WEB_ACTION_EVENT_BIT(REAPER_WEB_EVENT_KEY_DOWN) | \
      REAPER_WEB_ACTION_EVENT_BIT(REAPER_WEB_EVENT_KEY_UP) | \
      REAPER_WEB_ACTION_EVENT_BIT(REAPER_WEB_EVENT_POINTER_DOWN) | \
-     REAPER_WEB_ACTION_EVENT_BIT(REAPER_WEB_EVENT_POINTER_UP))
+     REAPER_WEB_ACTION_EVENT_BIT(REAPER_WEB_EVENT_POINTER_UP) | \
+     REAPER_WEB_ACTION_EVENT_BIT(REAPER_WEB_EVENT_POINTER_MOVE))
 
 static void set_error(
     ReaperWebActionError *error_out,
@@ -29,7 +30,7 @@ static void set_error(
 }
 
 static int event_kind_valid(uint16_t kind) {
-    return kind >= REAPER_WEB_EVENT_CLICK && kind <= REAPER_WEB_EVENT_POINTER_UP;
+    return kind >= REAPER_WEB_EVENT_CLICK && kind <= REAPER_WEB_EVENT_POINTER_MOVE;
 }
 
 static int payload_kind_valid(uint16_t kind) {

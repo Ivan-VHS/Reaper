@@ -256,6 +256,7 @@ endif()
 add_library(reaper_web_frontend STATIC
     src/web_frontend.c
     src/web_render_plan.c
+    src/web_actions.c
 )
 target_include_directories(reaper_web_frontend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 set_target_properties(reaper_web_frontend PROPERTIES
@@ -1928,6 +1929,11 @@ if(REAPER_BUILD_TESTS)
     target_link_libraries(reaper-web-frontend-tests PRIVATE reaper_web_frontend)
     reaper_enable_native_test_assertions(reaper-web-frontend-tests)
     add_test(NAME native-web-frontend-event-queue COMMAND reaper-web-frontend-tests)
+
+    add_executable(reaper-web-actions-tests tests/test_web_actions.c)
+    target_link_libraries(reaper-web-actions-tests PRIVATE reaper_web_frontend)
+    reaper_enable_native_test_assertions(reaper-web-actions-tests)
+    add_test(NAME native-web-action-dispatch COMMAND reaper-web-actions-tests)
 
     add_executable(reaper-web-render-plan-tests tests/test_web_plan.c)
     target_link_libraries(reaper-web-render-plan-tests PRIVATE reaper_web_frontend)

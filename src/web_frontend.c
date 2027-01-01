@@ -4,7 +4,7 @@
 #include <string.h>
 
 static int event_kind_valid(uint16_t kind) {
-    return kind >= REAPER_WEB_EVENT_CLICK && kind <= REAPER_WEB_EVENT_POINTER_UP;
+    return kind >= REAPER_WEB_EVENT_CLICK && kind <= REAPER_WEB_EVENT_POINTER_MOVE;
 }
 
 static int queue_valid(const ReaperWebEventQueue *queue) {

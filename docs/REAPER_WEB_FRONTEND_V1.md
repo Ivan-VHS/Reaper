@@ -258,3 +258,10 @@ This remains a metadata bridge, not a claim that a Reaper runtime dispatcher is
 already embedded in the browser package. The generated bootstrap forwards the
 event to `ReaperEventHost.dispatch` when an application host provides it, or
 raises the documented `reaper:action` event for a native/container host.
+
+
+## Extended controls and pointer semantics
+
+The v1 semantic event vocabulary now includes `pointer_move`, mapped by the generated host to the browser's `pointermove` event and appended as event kind 11 in the C17 queue ABI. Existing event-kind numeric values are unchanged. The semantic input type set now includes `range` for bounded controls such as zoom. These additions do not grant file, clipboard, network or media access; those operations remain explicit host actions guarded by capability admission.
+
+The HopeYouRise Frame Inspector is the first consumer of this expanded surface. Its Reaper source covers the control tree, zoom signal/binding, pointer sampling event, local-import/export requests and deterministic numeric helpers. Its C17/browser host services still need to execute image decoding, pixel-buffer access, canvas rendering, PNG encoding and clipboard writing.

@@ -1,0 +1,143 @@
+# DAK Mora Desktop Catalog — Reaper-native data and route policy.
+# Converted from desktop/mora-catalog.js. Original JS remains until visual/interaction parity.
+import "../../../reaper/stdlib/text.rpr" as text_tools
+
+export make MORA_CATALOG_SCHEMA := "dak.mora.desktop-catalog.v1"
+export make MAX_SEARCH_RESULTS := 50
+
+export make APP_RECORDS := [
+    ["cockos", "Cockos", "Аудио", "◒", "Аудиопроекты, треки, микшер, маршрутизация, эффекты и экспорт.", ["tracks", "arrangement", "mixer", "routing", "effects", "samples", "exports", "settings"], "app"],
+    ["kavun", "Kavun", "Медиа", "▧", "Фотобиблиотека, альбомы, таймлайн, редактор и метаданные.", ["albums", "timeline", "editor", "metadata", "search", "export", "settings"], "app"],
+    ["kabon", "Ka-bon", "Финансы", "₴", "Счета, транзакции, бюджеты, категории и отчёты.", ["accounts", "transactions", "budgets", "categories", "reports", "settings"], "app"],
+    ["gloverty", "Gloverty", "Автоматизация", "⌘", "Потоки, жесты, триггеры, разрешённые действия и история.", ["gestures", "triggers", "actions", "history", "permissions", "settings"], "app"],
+    ["po", "Po", "Навигация", "⌖", "Места, маршруты, закладки, компас и поиск.", ["places", "routes", "bookmarks", "compass", "search", "settings"], "app"],
+    ["illidia", "Illidia", "Игры", "▣", "Игровая библиотека, совместимость, контроллеры и профили запуска.", ["compatibility", "launch-options", "controllers", "sessions", "benchmarks", "settings"], "app"],
+    ["unify", "Unify", "Система", "⛓", "Устройства, сопряжение, профили, соединения и диагностика.", ["pairing", "profiles", "connections", "permissions", "diagnostics", "settings"], "app"],
+    ["sestem", "Sestem", "Система", "◈", "Процессы, службы, автозапуск, ресурсы и события.", ["processes", "services", "startup", "resources", "devices", "events", "settings"], "app"],
+    ["setupup", "SetupUP", "Система", "⚙", "Оформление, дисплей, аудио, сеть, ввод и доступность.", ["appearance", "display", "audio", "network", "input", "accessibility", "settings"], "app"],
+    ["orriganize", "Orriganize", "Продуктивность", "▦", "Проекты, задачи, календарь, коллекции и отчёты.", ["tasks", "calendar", "collections", "reports", "settings"], "app"],
+    ["abriganza", "Abriganza", "Медиа", "▤", "Библиотека ассетов, папки, теги, поиск и план переименования.", ["folders", "tags", "search", "preview", "rename-plan", "settings"], "app"],
+    ["olaab", "Olaab", "Медиа", "♫", "Медиатека, аудио, видео, плейлисты и экспорт.", ["audio", "video", "playlists", "metadata", "export", "settings"], "app"],
+    ["concrete-thump", "Concrete Thump", "Аудио", "▥", "Сэмпл-паки, чопы, паттерны, аранжировка и экспорт.", ["packs", "samples", "chops", "patterns", "arrangement", "export", "settings"], "app"],
+    ["seu-beu", "Seu-Beu", "Безопасность", "⬡", "Разрешения, privacy score, аудит и политики.", ["permissions", "privacy-score", "audit", "policies", "settings"], "app"],
+    ["love-il", "Love-IL", "Заметки", "♡", "Личная временная шкала, записи, вложения, поиск и экспорт.", ["entries", "prompts", "attachments", "search", "export", "settings"], "app"],
+    ["poi", "Poi", "Заметки", "✎", "Входящие, заметки, коллекции, теги и поиск.", ["notes", "search", "collections", "tags", "settings"], "app"],
+    ["poi-2", "Poi-2", "Знания", "⌘", "Граф знаний, источники, коллекции и цитирования.", ["sources", "collections", "search", "citations", "settings"], "app"],
+    ["po-2", "Po-2", "Навигация", "➤", "Маршруты, места, закладки и навигационные настройки.", ["places", "routes", "bookmarks", "compass", "search", "settings"], "app"],
+    ["gamecharager", "GameCharager", "Игры", "⚑", "Игровая библиотека, совместимость, профили и бенчмарки.", ["compatibility", "launch-options", "controllers", "sessions", "benchmarks", "settings"], "app"],
+    ["exedotexe", "EXEdotEXE", "Совместимость", ".EXE", "Инспекция Windows-приложений, runtime и планов запуска.", ["runtimes", "prefixes", "compatibility", "logs", "launch-plan", "settings"], "app"],
+    ["red-sparrow", "Red Sparrow", "Творчество", "✳", "Проекты, canvas, ассеты, палитра, таймлайн и экспорт.", ["canvas", "assets", "palette", "timeline", "export", "settings"], "app"],
+    ["mora-ai", "Mora AI", "ИИ", "✧", "Локальные модели, сессии, контекст, приватность и бюджеты.", ["sessions", "context", "privacy", "capabilities", "history", "settings"], "app"],
+    ["security", "Security", "Безопасность", "⬢", "Защита, сканирования, события и карантинные сценарии.", ["scans", "quarantine", "allowlist", "events", "protection", "settings"], "app"],
+    ["updates", "Updates", "Система", "↻", "Обновления, история, откат и восстановление.", ["available", "history", "rollback-plan", "recovery", "settings"], "app"],
+    ["runtime", "Runtime", "Совместимость", "⌁", "Runtime, префиксы, совместимость, логи и launch-plan.", ["runtimes", "prefixes", "compatibility", "logs", "launch-plan", "settings"], "app"],
+    ["workspace", "Workspace", "Рабочее место", "▣", "Рабочие пространства, раскладки, сочетания и предпочтения.", ["layout", "workspaces", "shortcuts", "preferences", "settings"], "app"],
+    ["provenance", "Provenance", "Доверие", "⌑", "Источники, артефакты, хэши и проверка происхождения.", ["artifacts", "hashes", "sources", "verification", "reports", "settings"], "app"],
+    ["continuity", "Continuity", "Система", "◷", "Службы, события, состояние и история непрерывности.", ["events", "services", "health", "history", "reports", "settings"], "app"],
+    ["mora-boost", "Mora Boost", "Игры", "⚡", "Профили производительности и игровые бенчмарки.", ["compatibility", "launch-options", "controllers", "sessions", "benchmarks", "settings"], "app"],
+    ["desktop", "Desktop", "Рабочее место", "▦", "Taskbar, dock, системный трей, snap, виджеты и виртуальные столы.", ["taskbar", "dock", "menu-bar", "system-tray", "quick-settings", "notifications", "virtual-desktops", "window-management", "widgets", "search", "accessibility", "settings"], "app"],
+    ["mora-commons", "Mora Commons", "Рабочее место", "▤", "Каталог, категории, workbench-модули и зрелость интеграций.", ["categories", "workbenches", "maturity", "search", "settings"], "app"],
+    ["jora", "Jora", "Автоматизация", "⟲", "Проекты, workflow, шаблоны, runbooks и диагностика.", ["workflows", "templates", "runbooks", "diagnostics", "settings"], "app"],
+    ["beelzebub-av", "Beelzebub AV", "Безопасность", "◉", "Сканирование, карантин, allowlist, события и защита.", ["scans", "quarantine", "allowlist", "events", "protection", "settings"], "app"]
+]
+export make SERVICE_RECORDS := [
+    ["hardware-monitor", "Монитор оборудования", "Нативные службы", "◉", "CPU, память, температура, батарея, вентиляторы и история.", ["cpu", "memory", "thermal", "battery", "fans", "history", "settings"], "service"],
+    ["driver-manager", "Инспектор драйверов", "Нативные службы", "⌑", "Инвентаризация устройств, драйверы, подписи и диагностика. Только чтение.", ["devices", "drivers", "signatures", "updates", "diagnostics", "settings"], "service"],
+    ["gamepad-hardware", "Контроллеры", "Нативные службы", "⌁", "Контроллеры, кнопки, оси, калибровочные профили. Изменения требуют хоста.", ["controllers", "buttons", "axes", "calibration", "profiles", "settings"], "service"],
+    ["audio-routing", "Маршрутизация аудио", "Нативные службы", "♫", "Входы, выходы, маршруты, уровни, задержка и устройства.", ["inputs", "outputs", "routes", "levels", "latency", "devices", "settings"], "service"],
+    ["ai-inference", "AI inference", "Нативные службы", "✧", "Модели, провайдеры, сессии, память, приватность и бюджеты.", ["models", "providers", "sessions", "memory", "privacy", "budgets", "settings"], "service"]
+]
+export make WORKBENCH_RECORDS := [
+    ["reaper-workbench", "Reaper Studio", "Экосистема", "R", "Язык, компилятор, reference runtime, графический builder и инструменты разработки.", ["overview", "open-confirmation"], "workbench"],
+    ["pytyliki-workbench", "Pytyliki Workbench", "Экосистема", "P", "Процессорная лаборатория: CPU, память, ISA, ABI, telemetry и диагностика.", ["overview", "open-confirmation"], "workbench"],
+    ["oplague-workbench", "OPlague Inspector", "Экосистема", "O", "Read-only инспекция устройств, доказательства состояния и сведения о драйверах.", ["overview", "open-confirmation"], "workbench"],
+    ["ventusample-workbench", "VentuSample Studio", "Экосистема", "V", "Аудиопроекты, сэмплы, паки, аранжировка и офлайн-рендер.", ["overview", "open-confirmation"], "workbench"],
+    ["kaskad-k3-workbench", "Kaskad K3", "Экосистема", "K", "Общий workbench для гармонии, цветовых связей и интеграционных профилей.", ["overview", "open-confirmation"], "workbench"]
+]
+
+export craft all_entries() {
+    yield APP_RECORDS ++ SERVICE_RECORDS ++ WORKBENCH_RECORDS
+}
+
+export craft entry_by_id(entry_id) {
+    each entry in all_entries() {
+        when entry[0] == entry_id { yield [true, entry] }
+    }
+    yield [false, []]
+}
+
+export craft entries_by_type(entry_type) {
+    when entry_type == "app" { yield APP_RECORDS }
+    when entry_type == "service" { yield SERVICE_RECORDS }
+    when entry_type == "workbench" { yield WORKBENCH_RECORDS }
+    when entry_type == "all" { yield all_entries() }
+    yield []
+}
+
+export craft search_entries(query, entry_type) {
+    when kind(query) != "text" or size(query) > 160 {
+        yield [false, [], "query-length"]
+    }
+    when not contains(["all", "app", "service", "workbench"], entry_type) {
+        yield [false, [], "invalid-filter"]
+    }
+    make normalized := text_tools["lowercase"](text_tools["trim_text"](query))
+    vary results := []
+    each entry in entries_by_type(entry_type) {
+        make haystack := text_tools["lowercase"](
+            entry[0] ++ " " ++ entry[1] ++ " " ++ entry[2] ++ " " ++
+            entry[4] ++ " " ++ text_tools["join_text"](" ", entry[5])
+        )
+        when size(normalized) == 0 or text_tools["contains_text"](haystack, normalized) {
+            when size(results) < MAX_SEARCH_RESULTS {
+                change results := push(results, entry)
+            }
+        }
+    }
+    yield [true, results, "ok"]
+}
+
+export craft route_policy(entry) {
+    when kind(entry) != "list" or size(entry) != 7 { yield [false, [], "entry-shape"] }
+    when entry[6] == "app" {
+        yield [true, ["internal-panel", "dak.mora.catalog.open-panel", false, false], "ok"]
+    }
+    when entry[6] == "service" {
+        yield [true, ["native-read-only", "dak.mora.catalog.inspect-service", false, false], "ok"]
+    }
+    when entry[6] == "workbench" {
+        yield [true, ["native-workbench-handoff", "dak.mora.catalog.open-workbench", true, true], "ok"]
+    }
+    yield [false, [], "unsupported-entry-type"]
+}
+
+export craft open_request(entry_id, page_id, host_allowlisted, user_approved) {
+    make resolved := entry_by_id(entry_id)
+    when not resolved[0] { yield [false, [], "unknown-catalog-entry"] }
+    make entry := resolved[1]
+    when kind(page_id) != "text" or not contains(entry[5], page_id) {
+        yield [false, [], "unknown-entry-page"]
+    }
+    make policy := route_policy(entry)
+    when not policy[0] { yield [false, [], policy[2]] }
+    when policy[1][3] and host_allowlisted != true {
+        yield [false, [], "workbench-host-not-allowlisted"]
+    }
+    when policy[1][2] and user_approved != true {
+        yield [false, [], "workbench-user-approval-required"]
+    }
+    yield [true, [
+        "dak.mora.catalog-action.v1",
+        entry[0],
+        page_id,
+        entry[6],
+        policy[1][0],
+        policy[1][1],
+        policy[1][2],
+        "host-revalidates-capability-at-dispatch"
+    ], "ok"]
+}
+
+export craft catalog_counts() {
+    yield [size(APP_RECORDS), size(SERVICE_RECORDS), size(WORKBENCH_RECORDS)]
+}

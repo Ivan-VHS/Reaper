@@ -1,0 +1,147 @@
+# DAK Mora Accessibility — Reaper-owned focus and modal interaction policy.
+# The host performs actual focus() calls only after validating these decisions.
+
+export make ACCESSIBILITY_SCHEMA := "dak.mora.accessibility.v1"
+export make MAX_FOCUSABLE_ELEMENTS := 256
+
+craft valid_focus_element(element) {
+    when kind(element) != "list" or size(element) != 7 { yield false }
+    when kind(element[0]) != "text" or size(trim(element[0])) == 0 { yield false }
+    when (element[1] != true and element[1] != false) or
+         (element[2] != true and element[2] != false) or
+         (element[3] != true and element[3] != false) or
+         kind(element[4]) != "number" or element[4] % 1 != 0 or
+         element[4] < -32768 or element[4] > 32767 or
+         (element[5] != true and element[5] != false) or
+         kind(element[6]) != "text" {
+        yield false
+    }
+    yield true
+}
+
+craft insert_focus_order(ordered, item) {
+    vary result := []
+    vary inserted := false
+    each existing in ordered {
+        when not inserted and item[0] < existing[0] {
+            change result := push(result, item)
+            change inserted := true
+        }
+        change result := push(result, existing)
+    }
+    when not inserted { change result := push(result, item) }
+    yield result
+}
+
+export craft focusable_element_ids(elements) {
+    when kind(elements) != "list" or size(elements) > MAX_FOCUSABLE_ELEMENTS {
+        yield [false, [], "focus-list-limit"]
+    }
+    vary ordered := []
+    vary ids_seen := []
+    vary source_index := 0
+    each element in elements {
+        when not valid_focus_element(element) {
+            yield [false, [], "focus-element-invalid"]
+        }
+        # [id, visible, aria_hidden, aria_disabled, tab_index, enabled, role]
+        when element[1] == true and element[2] == false and
+             element[3] == false and element[4] >= 0 and element[5] == true {
+            when contains(ids_seen, element[0]) {
+                yield [false, [], "duplicate-focus-target"]
+            }
+            change ids_seen := push(ids_seen, element[0])
+            # Positive tabindex sorts first; zero retains source order.
+            make sort_key := pick(
+                element[4] > 0,
+                element[4],
+                1000000 + source_index
+            )
+            change ordered := insert_focus_order(ordered, [sort_key, element[0]])
+        }
+        change source_index := source_index + 1
+    }
+    vary ids := []
+    each item in ordered {
+        change ids := push(ids, item[1])
+    }
+    yield [true, ids, "ok"]
+}
+
+export craft trap_tab(elements, active_id, shift_pressed, container_id) {
+    when kind(active_id) != "text" or kind(container_id) != "text" {
+        yield [false, nothing, false, "invalid-focus-context"]
+    }
+    when shift_pressed != true and shift_pressed != false {
+        yield [false, nothing, false, "invalid-shift-state"]
+    }
+    make ids := focusable_element_ids(elements)
+    when not ids[0] { yield [false, nothing, false, ids[2]] }
+    when size(ids[1]) == 0 {
+        yield [true, container_id, true, "focus-container"]
+    }
+    make first_id := ids[1][0]
+    make last_id := ids[1][size(ids[1]) - 1]
+    make active_in_list := contains(ids[1], active_id)
+    when shift_pressed and (active_id == first_id or not active_in_list) {
+        yield [true, last_id, true, "wrap-to-last"]
+    }
+    when not shift_pressed and (active_id == last_id or not active_in_list) {
+        yield [true, first_id, true, "wrap-to-first"]
+    }
+    yield [true, nothing, false, "allow-native-tab"]
+}
+
+export craft modal_key_action(key, modal_active) {
+    when modal_active != true and modal_active != false {
+        yield [false, "none", "modal-state-invalid"]
+    }
+    when modal_active == false { yield [true, "none", "no-modal"] }
+    when key == "Escape" { yield [true, "close-modal", "escape-dismiss"] }
+    when key == "Tab" { yield [true, "trap-tab", "focus-cycle"] }
+    yield [true, "none", "unhandled-key"]
+}
+
+export craft backdrop_action(target_is_backdrop, modal_active) {
+    when (target_is_backdrop != true and target_is_backdrop != false) or
+         (modal_active != true and modal_active != false) {
+        yield [false, "none", "invalid-backdrop-state"]
+    }
+    when modal_active and target_is_backdrop {
+        yield [true, "close-modal", "backdrop-dismiss"]
+    }
+    yield [true, "none", "preserve-modal"]
+}
+
+export craft restore_focus(saved_id, still_connected, focus_allowed) {
+    when kind(saved_id) != "text" or size(trim(saved_id)) == 0 {
+        yield [false, nothing, "restore-target-missing"]
+    }
+    when (still_connected != true and still_connected != false) or
+         (focus_allowed != true and focus_allowed != false) {
+        yield [false, nothing, "restore-state-invalid"]
+    }
+    when not still_connected or not focus_allowed {
+        yield [true, nothing, "skip-stale-or-disabled-target"]
+    }
+    yield [true, saved_id, "restore-previous-focus"]
+}
+
+export craft dialog_accessibility_contract(dialog_id, label_id, initial_focus_id) {
+    when kind(dialog_id) != "text" or size(trim(dialog_id)) == 0 or
+         kind(label_id) != "text" or size(trim(label_id)) == 0 or
+         kind(initial_focus_id) != "text" or size(trim(initial_focus_id)) == 0 {
+        yield [false, [], "dialog-accessibility-fields"]
+    }
+    yield [true, [
+        ACCESSIBILITY_SCHEMA,
+        dialog_id,
+        "dialog",
+        true,
+        label_id,
+        initial_focus_id,
+        "trap-tab-and-shift-tab",
+        "escape-closes",
+        "restore-previous-focus"
+    ], "ok"]
+}

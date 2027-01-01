@@ -75,6 +75,22 @@ make visibility_property := web["properties"]([["visible", true]])
 assert(visibility_property[0], "visibility is a typed boolean property")
 make raw_script := web["properties"]([["on_click", "alert(1)"]])
 assert(not raw_script[0], "JavaScript event attributes are not accepted")
+make range_input := web["node"](
+    "input", "zoom-range",
+    [["input_type", "range"], ["min", 10], ["max", 800], ["step", 5], ["value", 100]],
+    empty_style[1], [], []
+)
+assert(range_input[0], "semantic range inputs are accepted")
+make unsupported_input := web["node"](
+    "input", "unsupported-input",
+    [["input_type", "file-picker-from-untrusted-host"]],
+    empty_style[1], [], []
+)
+assert(not unsupported_input[0], "unsupported browser input types are rejected")
+
+make pointer_handler := web["event"]("pointer_move", "probe_pixel")
+assert(pointer_handler[0], "pointer-move events are accepted")
+
 make script_handler := web["event"]("click", "alert(1)")
 assert(not script_handler[0], "inline JavaScript is not a Reaper handler symbol")
 

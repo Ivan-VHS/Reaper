@@ -1,0 +1,32 @@
+# Pytyliki — Reaper product-site semantic source.
+import "../../stdlib/ivhs_product_site.rpr" as site
+
+export make compiled_plan := site["build_product_site"](
+    "pytyliki.product-site",
+    "Pytyliki",
+    "Pytyliki — Processor Diagnostics & Hardware Evidence",
+    "Turn machine facts into reproducible evidence.",
+    "Built around a specific job. Clear about the boundaries.",
+    "Pytyliki helps systems and embedded teams inspect processor capabilities, run bounded CPU and memory workloads, and preserve the conditions behind each result. Read the host first. Measure with limits. Share evidence that another engineer can reproduce.",
+    "https://github.com/Ivan-VHS/Pytyliki",
+    "https://github.com/Ivan-VHS/Pytyliki/blob/main/README.md",
+    [
+        ["discovery", "Read-only discovery", "Inspect processor identity, reported instruction-set capabilities and host memory without changing machine configuration."],
+        ["measurement", "Bounded measurement", "Run CPU, memory and numerical workloads with explicit limits and repeat counts."],
+        ["reports", "Evidence-led reports", "Keep host facts, workload parameters and results together so a report can be reviewed and reproduced."],
+        ["integration", "Native integration", "Use the versioned C ABI for explicitly configured integrations; system changes remain outside the diagnostic tool."]
+    ],
+    [
+        ["01", "Discover", "Read the processor, memory and instruction-set facts reported by the host."],
+        ["02", "Configure", "Choose a bounded workload, limits and repeat count before measurement."],
+        ["03", "Measure", "Run the workload and preserve the environment and execution conditions."],
+        ["04", "Export", "Produce a reviewable report that another engineer can reproduce."]
+    ],
+    [
+        ["read-only", "Read-only host inspection", "Discovery does not change processor, memory or operating-system configuration."],
+        ["bounded", "Bounded workloads", "Measurements are constrained; they are not an unlimited stress-testing or always-on monitoring service."],
+        ["evidence", "Evidence, not guarantees", "Reported capabilities are observations and do not prove every instruction path is usable."]
+    ]
+)
+assert(compiled_plan[0], "Pytyliki product-site compiles from Reaper source")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "Pytyliki product-site uses canonical render-plan schema")

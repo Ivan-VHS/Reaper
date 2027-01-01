@@ -1,0 +1,41 @@
+# Reaper web migration product-source conformance.
+# Every repository-facing control center is composed through the shared semantic builder.
+
+import "../applications/duck/control_center.rpr" as dak
+import "../applications/pytyliki/control_center.rpr" as pytyliki
+import "../applications/oplague/control_center.rpr" as oplague
+import "../applications/ventusample/control_center.rpr" as ventusample
+import "../applications/kaskad/control_center.rpr" as kaskad
+import "../applications/potreby/control_center.rpr" as potreby
+import "../applications/sam/control_center.rpr" as sam
+import "../applications/kungen/control_center.rpr" as kungen
+import "../applications/reaper/control_center.rpr" as reaper
+import "../applications/dind/control_center.rpr" as dind
+import "../applications/noi/control_center.rpr" as noi
+import "../applications/builder_upt/control_center.rpr" as builder_upt
+import "../applications/hopeyou_rise/control_center.rpr" as hopeyou_rise
+import "../applications/duck/mora/desktop.rpr" as mora
+
+make plans := [
+    dak["compiled_plan"],
+    pytyliki["compiled_plan"],
+    oplague["compiled_plan"],
+    ventusample["compiled_plan"],
+    kaskad["compiled_plan"],
+    potreby["compiled_plan"],
+    sam["compiled_plan"],
+    kungen["compiled_plan"],
+    reaper["compiled_plan"],
+    dind["compiled_plan"],
+    noi["compiled_plan"],
+    builder_upt["compiled_plan"],
+    hopeyou_rise["compiled_plan"],
+    mora["compiled_plan"]
+]
+
+each plan in plans {
+    assert(plan[0], "every product UI source produces a valid render plan")
+    assert(plan[1][0] == "reaper.web.render-plan.v1", "every product uses the canonical render-plan schema")
+}
+
+emit "Reaper product UI source conformance passed"

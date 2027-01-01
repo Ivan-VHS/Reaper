@@ -1,0 +1,325 @@
+# Potreby Arcade Visual Showcase — Reaper semantic source.
+# Presentation-only surface. Native Potreby owns combat and deterministic simulation.
+import "../../dom/web/frontend.rpr" as web
+
+export make POTREBY_PREVIEW_SCHEMA := "potreby.visual-showcase.v2"
+
+export craft mode_descriptor(mode) {
+    when mode == "arcade" {
+        yield [
+            true,
+            "STORY ROUTE / NINE STAGES / ONE DESTINY",
+            "Arcade layout selected. This showcase does not launch or advance a match."
+        ]
+    }
+    when mode == "versus" {
+        yield [
+            true,
+            "LOCAL DUEL / TWO SIDES / ONE SHARED SCREEN",
+            "Versus layout selected. Player input is not connected in this visual preview."
+        ]
+    }
+    when mode == "dojo" {
+        yield [
+            true,
+            "TRAINING STUDY / READ THE SHAPE / STUDY THE IMPACT",
+            "Dojo layout selected. Frame data and hitboxes are not simulated here."
+        ]
+    }
+    yield [false, "", "Unknown showcase mode."]
+}
+
+export craft impact_preview_status() {
+    yield "Impact flash previewed. No combat state, health or simulation data was changed."
+}
+
+export craft mode_transition(mode) {
+    make next := mode_descriptor(mode)
+    when not next[0] { yield [false, [], next[2]] }
+    yield [true, [
+        mode,
+        next[1],
+        next[2],
+        mode == "arcade",
+        mode == "versus",
+        mode == "dojo"
+    ], "preview-state-only"]
+}
+
+export craft select_arcade() { yield mode_transition("arcade") }
+export craft select_versus() { yield mode_transition("versus") }
+export craft select_dojo() { yield mode_transition("dojo") }
+
+export craft preview_impact() {
+    yield [true, impact_preview_status(), "visual-only-no-combat-state-change"]
+}
+
+export craft fighter_record(id, label, type_name, stance, description, integrity) {
+    when kind(id) != "text" or kind(label) != "text" or
+         kind(type_name) != "text" or kind(stance) != "text" or
+         kind(description) != "text" {
+        yield [false, [], "fighter-field-type"]
+    }
+    when kind(integrity) != "number" or integrity < 0 or integrity > 100 {
+        yield [false, [], "fighter-integrity-range"]
+    }
+    yield [true, [
+        id, label, type_name, stance, description,
+        (integrity + 0.5) // 1
+    ], "ok"]
+}
+
+make canvas_style := web["style"]([
+    ["layout", "flex"], ["direction", "column"], ["gap", 20],
+    ["padding", 24], ["surface", "canvas"], ["ink", "text.primary"]
+])
+make header_style := web["style"]([
+    ["layout", "flex"], ["direction", "row"], ["align", "center"],
+    ["justify", "space_between"], ["gap", 12], ["padding", 12],
+    ["surface", "raised"], ["corner", 12]
+])
+make row_style := web["style"]([
+    ["layout", "flex"], ["direction", "row"], ["align", "center"], ["gap", 12]
+])
+make hero_style := web["style"]([
+    ["layout", "flex"], ["direction", "row"], ["align", "center"],
+    ["justify", "space_between"], ["gap", 20], ["padding", 22],
+    ["surface", "panel"], ["corner", 14]
+])
+make stage_style := web["style"]([
+    ["layout", "flex"], ["direction", "column"], ["gap", 14],
+    ["padding", 18], ["surface", "raised"], ["corner", 14]
+])
+make card_style := web["style"]([
+    ["layout", "flex"], ["direction", "column"], ["gap", 10],
+    ["padding", 16], ["surface", "panel"], ["corner", 12]
+])
+make grid_style := web["style"]([
+    ["layout", "grid"], ["grid_columns", 2], ["grid_rows", 1], ["gap", 12]
+])
+make title_style := web["style"]([
+    ["font_scale", 2.5], ["font_weight", 850], ["ink", "text.primary"]
+])
+make heading_style := web["style"]([
+    ["font_scale", 1.35], ["font_weight", 760], ["ink", "text.primary"]
+])
+make body_style := web["style"]([
+    ["font_scale", 0.95], ["ink", "text.secondary"]
+])
+make eyebrow_style := web["style"]([
+    ["font_scale", 0.76], ["font_weight", 700], ["ink", "text.muted"]
+])
+make amber_style := web["style"]([
+    ["font_scale", 0.92], ["font_weight", 750], ["ink", "text.warning"]
+])
+make violet_style := web["style"]([
+    ["font_scale", 0.92], ["font_weight", 750], ["ink", "text.identity"]
+])
+make action_style := web["style"]([
+    ["surface", "action.primary"], ["ink", "text.on_action"],
+    ["corner", 7], ["padding", 11], ["font_weight", 800]
+])
+make quiet_style := web["style"]([
+    ["surface", "action.secondary"], ["ink", "text.primary"],
+    ["corner", 7], ["padding", 10], ["font_weight", 650]
+])
+make impact_style := web["style"]([
+    ["surface", "action.secondary"], ["ink", "text.warning"],
+    ["corner", 7], ["padding", 10], ["font_weight", 800]
+])
+
+make arcade_event := web["event"]("click", "select_arcade")
+make versus_event := web["event"]("click", "select_versus")
+make dojo_event := web["event"]("click", "select_dojo")
+make impact_event := web["event"]("click", "preview_impact")
+
+make axis := fighter_record(
+    "AXIS-7", "AXIS-7", "MINERAL TYPE", "OBELISK",
+    "Five asymmetric plates. One displaced axis. A defense that closes like a rotating fortress.",
+    100
+)
+make loom := fighter_record(
+    "LOOM-3", "LOOM-3", "REFRACTION TYPE", "TIDAL",
+    "A continuous opaline torus-knot ribbon and three orbiting prisms. A form built around flow and inversion.",
+    100
+)
+assert(axis[0] and loom[0], "Potreby fighter showcase records validate")
+
+make brand := web["node"]("heading", "potreby-brand",
+    [["text", "POTREBY"], ["accessible_name", "Potreby fighting systems visual showcase"]],
+    heading_style[1], [], [])
+make edition := web["text_node"]("potreby-edition", "FIGHTING SYSTEMS / VISUAL SHOWCASE V2", eyebrow_style[1])
+make header := web["node"]("row", "potreby-header",
+    [["accessible_name", "Potreby visual showcase header"]],
+    header_style[1], [], [brand[1], edition[1]])
+
+make hero_eyebrow := web["text_node"]("potreby-hero-eyebrow", "01 / THE ART OF THE FIGHT", eyebrow_style[1])
+make hero_title := web["node"]("heading", "potreby-hero-title",
+    [["text", "CONTROL THE MOMENT."], ["accessible_name", "Control the moment"]],
+    title_style[1], [], [])
+make hero_copy := web["text_node"]("potreby-hero-copy",
+    "A sharper, more deliberate arcade identity. Two impossible forms. One arena. Every move has a read.",
+    body_style[1])
+make directive := web["node"]("heading", "potreby-directive-title",
+    [["text", "NEO ARCADE."], ["accessible_name", "Neo Arcade design directive"]],
+    heading_style[1], [], [])
+make spec_60 := web["text_node"]("potreby-spec-60hz", "LOGIC TARGET / 60 HZ", amber_style[1])
+make spec_canvas := web["text_node"]("potreby-spec-canvas", "CANVAS / 480 × 270", body_style[1])
+make spec_roster := web["text_node"]("potreby-spec-roster", "ROSTER / 02 FORMS", violet_style[1])
+make directive_card := web["node"]("stack", "potreby-directive-card",
+    [["accessible_name", "Showcase design directive and technical targets"]],
+    card_style[1], [], [directive[1], spec_60[1], spec_canvas[1], spec_roster[1]])
+make hero := web["node"]("row", "potreby-hero",
+    [["accessible_name", "Potreby arcade showcase introduction"]],
+    hero_style[1], [], [hero_eyebrow[1], hero_title[1], hero_copy[1], directive_card[1]])
+
+make stage_eyebrow := web["text_node"]("potreby-stage-eyebrow", "02 / LIVE STAGE STUDY", eyebrow_style[1])
+make stage_title := web["node"]("heading", "potreby-stage-title",
+    [["text", "THE AFTERLIGHT DOJO"], ["accessible_name", "The Afterlight Dojo stage"]],
+    title_style[1], [], [])
+make stage_index := web["text_node"]("potreby-stage-index", "STAGE 09 / NOCTURNE DISTRICT", amber_style[1])
+
+make axis_name := web["node"]("heading", "potreby-axis-name",
+    [["text", axis[1][1]], ["accessible_name", "Player one AXIS-7"]],
+    heading_style[1], [], [])
+make axis_type := web["text_node"]("potreby-axis-type",
+    axis[1][2] ++ " / STANCE " ++ axis[1][3], amber_style[1])
+make axis_health := web["text_node"]("potreby-axis-health", "INTEGRITY 100%", body_style[1])
+make axis_art := web["node"]("canvas", "potreby-axis-art",
+    [["accessible_name", "Abstract AXIS-7 basalt plate artwork"], ["component", "potreby.fighter.axis7"]],
+    card_style[1], [], [])
+make axis_description := web["text_node"]("potreby-axis-description", axis[1][4], body_style[1])
+make axis_card := web["node"]("stack", "potreby-axis-card",
+    [["accessible_name", "AXIS-7 fighter identity card"]],
+    card_style[1], [], [axis_art[1], axis_name[1], axis_type[1], axis_health[1], axis_description[1]])
+
+make loom_name := web["node"]("heading", "potreby-loom-name",
+    [["text", loom[1][1]], ["accessible_name", "Player two LOOM-3"]],
+    heading_style[1], [], [])
+make loom_type := web["text_node"]("potreby-loom-type",
+    loom[1][2] ++ " / STANCE " ++ loom[1][3], violet_style[1])
+make loom_health := web["text_node"]("potreby-loom-health", "INTEGRITY 100%", body_style[1])
+make loom_art := web["node"]("canvas", "potreby-loom-art",
+    [["accessible_name", "Abstract LOOM-3 opaline ribbon artwork"], ["component", "potreby.fighter.loom3"]],
+    card_style[1], [], [])
+make loom_description := web["text_node"]("potreby-loom-description", loom[1][4], body_style[1])
+make loom_card := web["node"]("stack", "potreby-loom-card",
+    [["accessible_name", "LOOM-3 fighter identity card"]],
+    card_style[1], [], [loom_art[1], loom_name[1], loom_type[1], loom_health[1], loom_description[1]])
+make fighters := web["node"]("grid", "potreby-fighter-grid",
+    [["accessible_name", "Canonical fighter roster preview"]],
+    grid_style[1], [], [axis_card[1], loom_card[1]])
+
+make round_label := web["text_node"]("potreby-round-label", "ROUND", eyebrow_style[1])
+make round_number := web["node"]("heading", "potreby-round-number",
+    [["text", "01"], ["accessible_name", "Round one"]],
+    title_style[1], [], [])
+make round_state := web["text_node"]("potreby-round-state", "READY / VISUAL ONLY", amber_style[1])
+make round_panel := web["node"]("stack", "potreby-round-panel",
+    [["accessible_name", "Round state"]],
+    card_style[1], [], [round_label[1], round_number[1], round_state[1]])
+
+make mode_title := web["node"]("heading", "potreby-mode-title",
+    [["text", "SHOWCASE MODE"], ["accessible_name", "Showcase mode selector"]],
+    heading_style[1], [], [])
+make arcade_button := web["node"]("button", "potreby-mode-arcade",
+    [["label", "ARCADE 01"], ["accessible_name", "Select arcade showcase mode"], ["selected", true]],
+    action_style[1], [arcade_event[1]], [])
+make versus_button := web["node"]("button", "potreby-mode-versus",
+    [["label", "VERSUS 02"], ["accessible_name", "Select versus showcase mode"], ["selected", false]],
+    quiet_style[1], [versus_event[1]], [])
+make dojo_button := web["node"]("button", "potreby-mode-dojo",
+    [["label", "DOJO 03"], ["accessible_name", "Select dojo showcase mode"], ["selected", false]],
+    quiet_style[1], [dojo_event[1]], [])
+make mode_buttons := web["node"]("row", "potreby-mode-buttons",
+    [["accessible_name", "Arcade, versus and dojo showcase modes"]],
+    row_style[1], [], [arcade_button[1], versus_button[1], dojo_button[1]])
+
+make initial_mode := mode_descriptor("arcade")
+make mode_description_signal := web["create_signal"](
+    "potreby-mode-description", initial_mode[1], []
+)
+make status_signal := web["create_signal"](
+    "potreby-showcase-status",
+    "Visual effect preview only — combat simulation remains unchanged.",
+    []
+)
+make arcade_selected_signal := web["create_signal"]("potreby-arcade-selected", true, [])
+make versus_selected_signal := web["create_signal"]("potreby-versus-selected", false, [])
+make dojo_selected_signal := web["create_signal"]("potreby-dojo-selected", false, [])
+
+make mode_description := web["text_node"](
+    "potreby-mode-description", initial_mode[1], body_style[1]
+)
+make impact_button := web["node"]("button", "potreby-impact-preview",
+    [
+        ["label", "PREVIEW IMPACT"],
+        ["accessible_name", "Preview visual impact flash without changing combat state"],
+        ["action_id", "potreby.preview.impact"],
+        ["action_kind", "host_request"],
+        ["capability", "potreby.preview.animation"],
+        ["confirmation_required", false]
+    ],
+    impact_style[1], [impact_event[1]], [])
+make status_note := web["text_node"](
+    "potreby-status-note",
+    "Visual effect preview only — combat simulation remains unchanged.",
+    body_style[1]
+)
+make stage_panel := web["node"]("stack", "potreby-stage-panel",
+    [["accessible_name", "Afterlight Dojo visual stage preview"]],
+    stage_style[1], [], [
+        stage_eyebrow[1], stage_title[1], stage_index[1],
+        round_panel[1], fighters[1], mode_title[1],
+        mode_buttons[1], mode_description[1], impact_button[1], status_note[1]
+    ])
+
+make specification_title := web["node"]("heading", "potreby-specification-title",
+    [["text", "RENDERING SPECIFICATION"], ["accessible_name", "Potreby rendering specification"]],
+    heading_style[1], [], [])
+make scale_spec := web["text_node"]("potreby-spec-scale", "INTEGER SCALE / 3× / CRISP RENDERING", body_style[1])
+make frame_spec := web["text_node"]("potreby-spec-frame", "FRAME LOGIC / 60 HZ / DETERMINISTIC TARGET", body_style[1])
+make color_spec := web["text_node"]("potreby-spec-colors", "ART DIRECTION / 24 COLORS PER FIGHTER BUDGET", body_style[1])
+make simulation_boundary := web["text_node"](
+    "potreby-simulation-boundary",
+    "VISUAL CONCEPT V2.0 / NOT A GAMEPLAY BUILD. Combat rules, input timing and frame resolution remain in the native Potreby runtime.",
+    amber_style[1]
+)
+make specification_panel := web["node"]("stack", "potreby-specification-panel",
+    [["accessible_name", "Showcase rendering and simulation boundary"]],
+    card_style[1], [], [
+        specification_title[1], scale_spec[1], frame_spec[1], color_spec[1], simulation_boundary[1]
+    ])
+
+make root := web["node"]("screen", "potreby-visual-showcase",
+    [["role", "main"], ["accessible_name", "Potreby visual showcase"]],
+    canvas_style[1], [], [header[1], hero[1], stage_panel[1], specification_panel[1]])
+
+make description_binding := web["binding"]("potreby-mode-description", "potreby-mode-description", "text")
+make status_binding := web["binding"]("potreby-showcase-status", "potreby-status-note", "text")
+make arcade_binding := web["binding"]("potreby-arcade-selected", "potreby-mode-arcade", "selected")
+make versus_binding := web["binding"]("potreby-versus-selected", "potreby-mode-versus", "selected")
+make dojo_binding := web["binding"]("potreby-dojo-selected", "potreby-mode-dojo", "selected")
+assert(description_binding[0] and status_binding[0], "Potreby mode/status bindings validate")
+assert(arcade_binding[0] and versus_binding[0] and dojo_binding[0], "Potreby mode selection bindings validate")
+
+make home_route := web["route"]("/", "potreby-visual-showcase")
+make arena_route := web["route"]("/arena", "potreby-stage-panel")
+make app := web["application"](
+    "potreby.visual-showcase",
+    root[1],
+    canvas_style[1][1],
+    [
+        mode_description_signal[1], status_signal[1],
+        arcade_selected_signal[1], versus_selected_signal[1], dojo_selected_signal[1]
+    ],
+    [
+        description_binding[1], status_binding[1],
+        arcade_binding[1], versus_binding[1], dojo_binding[1]
+    ],
+    [home_route[1], arena_route[1]]
+)
+assert(app[0], "Potreby visual showcase application validates")
+export make compiled_plan := web["render_plan"](app[1])
+assert(compiled_plan[0], "Potreby visual showcase compiles to Reaper render plan")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "Potreby uses the canonical render-plan schema")

@@ -6,7 +6,7 @@
   const EVENT_NAMES = Object.freeze({
     click: "click", input: "input", change: "change", submit: "submit",
     focus: "focus", blur: "blur", key_down: "keydown", key_up: "keyup",
-    pointer_down: "pointerdown", pointer_up: "pointerup"
+    pointer_down: "pointerdown", pointer_up: "pointerup", pointer_move: "pointermove"
   });
   const TAGS = Object.freeze({
     screen: "section", stack: "div", row: "div", grid: "div",
@@ -44,7 +44,13 @@
     "text.secondary": "var(--rpr-color-text-secondary)",
     "text.muted": "var(--rpr-color-text-muted)",
     "text.inverse": "var(--rpr-color-text-inverse)",
-    "text.on_action": "var(--rpr-color-text-on-action)"
+    "text.on_action": "var(--rpr-color-text-on-action)",
+    "text.warning": "var(--rpr-color-text-warning)",
+    "text.success": "var(--rpr-color-text-success)",
+    "text.danger": "var(--rpr-color-text-danger)",
+    "text.info": "var(--rpr-color-text-info)",
+    "text.identity": "var(--rpr-color-text-identity)",
+    "text.brand_signal": "var(--rpr-color-text-brand-signal)"
   });
   const TOKEN_VALUES = Object.freeze({
     layout: new Set(["flow", "block", "flex", "grid"]),
@@ -144,7 +150,7 @@
       case "input_type":
         if (role !== "input" || ![
           "text", "search", "email", "password", "number", "tel", "url",
-          "checkbox", "radio", "date", "time", "submit", "reset", "button"
+          "checkbox", "radio", "date", "time", "range", "submit", "reset", "button"
         ].includes(value)) fail("unsupported input type");
         break;
       case "disabled":
@@ -158,6 +164,9 @@
       case "pressed":
       case "confirmation_required":
         if (typeof value !== "boolean") fail("property " + key + " must be boolean");
+        break;
+      case "theme":
+        if (value !== "dark" && value !== "light") fail("unsupported theme value");
         break;
       case "value":
         if (!(typeof value === "string" && value.length <= 65535) &&

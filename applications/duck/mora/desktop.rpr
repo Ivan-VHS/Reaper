@@ -2,6 +2,9 @@
 # The generated browser package is a reference preview; the native compositor remains a separate host.
 
 import "../../../dom/web/frontend.rpr" as web
+import "./experience_shell.rpr" as shell_behavior
+import "./preferences.rpr" as preference_contract
+import "./theme.rpr" as theme_resolver
 
 make canvas_style := web["style"]([
     ["layout", "flex"], ["direction", "column"], ["gap", 16],
@@ -57,6 +60,15 @@ make workspaces_event := web["event"]("click", "switch_workspace")
 make reaper_event := web["event"]("click", "open_reaper_studio")
 make kaskad_event := web["event"]("click", "open_kaskad")
 make notification_event := web["event"]("click", "open_notifications")
+make theme_event := web["event"]("click", "toggle_theme")
+make motion_event := web["event"]("change", "set_reduced_motion")
+make contrast_event := web["event"]("change", "set_high_contrast")
+make dock_event := web["event"]("change", "set_dock_autohide")
+make zoom_event := web["event"]("input", "set_desktop_zoom")
+make snapshot_event := web["event"]("click", "save_semantic_snapshot")
+make undo_event := web["event"]("click", "undo_last_change")
+make redo_event := web["event"]("click", "redo_last_change")
+make eco_event := web["event"]("change", "set_economy_mode")
 
 make brand := web["node"]("heading", "duck-brand",
     [["text", "DAK"], ["accessible_name", "DAK operating system"]],
@@ -168,9 +180,74 @@ make settings_title := web["node"]("heading", "settings-title",
 make settings_copy := web["text_node"]("settings-copy",
     "Theme, desktop layout, accessibility and connected system services.",
     muted_style[1])
+
+make theme_signal := web["create_signal"]("mora-theme", "dark", [])
+make motion_signal := web["create_signal"]("mora-reduced-motion", false, [])
+make contrast_signal := web["create_signal"]("mora-high-contrast", false, [])
+make dock_signal := web["create_signal"]("mora-dock-autohide", false, [])
+make zoom_signal := web["create_signal"]("mora-desktop-zoom", 100, [])
+make eco_signal := web["create_signal"]("mora-economy-mode", false, [])
+
+make theme_button := web["node"]("button", "mora-theme-toggle",
+    [
+        ["label", "Toggle light / dark theme"],
+        ["accessible_name", "Switch between light and dark themes"],
+        ["value", "dark"],
+        ["action_id", "dak.mora.preference.theme.toggle"],
+        ["action_kind", "local_state_change"],
+        ["capability", "dak.mora.preference.write"]
+    ],
+    quiet_button_style[1], [theme_event[1]], [])
+make motion_input := web["node"]("input", "mora-reduced-motion",
+    [["input_type", "checkbox"], ["checked", false], ["accessible_name", "Reduce motion"]],
+    quiet_button_style[1], [motion_event[1]], [])
+make contrast_input := web["node"]("input", "mora-high-contrast",
+    [["input_type", "checkbox"], ["checked", false], ["accessible_name", "High contrast"]],
+    quiet_button_style[1], [contrast_event[1]], [])
+make dock_input := web["node"]("input", "mora-dock-autohide",
+    [["input_type", "checkbox"], ["checked", false], ["accessible_name", "Automatically hide dock"]],
+    quiet_button_style[1], [dock_event[1]], [])
+make zoom_input := web["node"]("input", "mora-desktop-zoom",
+    [
+        ["input_type", "range"], ["min", 80], ["max", 140], ["step", 5],
+        ["value", 100], ["accessible_name", "Desktop zoom percentage"]
+    ],
+    quiet_button_style[1], [zoom_event[1]], [])
+make eco_input := web["node"]("input", "mora-economy-mode",
+    [["input_type", "checkbox"], ["checked", false], ["accessible_name", "Economy mode"]],
+    quiet_button_style[1], [eco_event[1]], [])
+
+make snapshot_button := web["node"]("button", "mora-save-snapshot",
+    [
+        ["label", "Save local snapshot"],
+        ["accessible_name", "Save local workspace settings snapshot"],
+        ["action_id", "dak.mora.snapshot.create"],
+        ["action_kind", "host_request"],
+        ["capability", "dak.mora.snapshot.local"],
+        ["confirmation_required", false]
+    ],
+    action_style[1], [snapshot_event[1]], [])
+make undo_button := web["node"]("button", "mora-undo",
+    [["label", "Undo"], ["accessible_name", "Undo last local presentation change"], ["disabled", true]],
+    quiet_button_style[1], [undo_event[1]], [])
+make redo_button := web["node"]("button", "mora-redo",
+    [["label", "Redo"], ["accessible_name", "Redo last local presentation change"], ["disabled", true]],
+    quiet_button_style[1], [redo_event[1]], [])
+make settings_row_one := web["node"]("row", "mora-settings-row-one",
+    [["accessible_name", "Theme and accessibility settings"]],
+    workspace_style[1], [], [theme_button[1], motion_input[1], contrast_input[1]])
+make settings_row_two := web["node"]("row", "mora-settings-row-two",
+    [["accessible_name", "Layout and energy settings"]],
+    workspace_style[1], [], [dock_input[1], zoom_input[1], eco_input[1]])
+make journal_row := web["node"]("row", "mora-journal-controls",
+    [["accessible_name", "Reversible change history"]],
+    workspace_style[1], [], [undo_button[1], redo_button[1], snapshot_button[1]])
 make settings_screen := web["node"]("screen", "settings-screen",
     [["role", "main"], ["accessible_name", "Mora settings screen"]],
-    canvas_style[1], [], [settings_title[1], settings_copy[1]])
+    canvas_style[1], [], [
+        settings_title[1], settings_copy[1],
+        settings_row_one[1], settings_row_two[1], journal_row[1]
+    ])
 
 make dock_files := web["node"]("button", "dock-files",
     [["label", "Files"], ["accessible_name", "Dock: Files"]],
@@ -194,17 +271,37 @@ make root := web["node"]("screen", "duck-mora-app",
 
 make search_signal := web["create_signal"]("search_query", "", [])
 make search_binding := web["binding"]("search_query", "desktop-search", "value")
+make theme_tokens := theme_resolver["semantic_theme"]("dark")
+assert(theme_tokens[0], "DAK Mora dark semantic theme resolves from Reaper token contract")
+make theme_root_binding := web["binding"]("mora-theme", "duck-mora-app", "theme")
+assert(theme_root_binding[0], "DAK Mora root theme signal binding validates")
+
 make home_route := web["route"]("/", "home-screen")
 make settings_route := web["route"]("/settings", "settings-screen")
 assert(search_signal[0] and search_binding[0], "DAK desktop search state is valid")
 assert(home_route[0] and settings_route[0], "DAK desktop routes are valid")
 
+make theme_binding := web["binding"]("mora-theme", "mora-theme-toggle", "value")
+make motion_binding := web["binding"]("mora-reduced-motion", "mora-reduced-motion", "checked")
+make contrast_binding := web["binding"]("mora-high-contrast", "mora-high-contrast", "checked")
+make dock_binding := web["binding"]("mora-dock-autohide", "mora-dock-autohide", "checked")
+make zoom_binding := web["binding"]("mora-desktop-zoom", "mora-desktop-zoom", "value")
+make eco_binding := web["binding"]("mora-economy-mode", "mora-economy-mode", "checked")
+assert(theme_binding[0] and motion_binding[0] and contrast_binding[0], "Mora theme and accessibility bindings validate")
+assert(dock_binding[0] and zoom_binding[0] and eco_binding[0], "Mora layout and energy bindings validate")
+
 make app := web["application"](
     "duck.mora.desktop",
     root[1],
     canvas_style[1][1],
-    [search_signal[1]],
-    [search_binding[1]],
+    [
+        search_signal[1], theme_signal[1], motion_signal[1],
+        contrast_signal[1], dock_signal[1], zoom_signal[1], eco_signal[1]
+    ],
+    [
+        search_binding[1], theme_root_binding[1], motion_binding[1],
+        contrast_binding[1], dock_binding[1], zoom_binding[1], eco_binding[1]
+    ],
     [home_route[1], settings_route[1]]
 )
 assert(app[0], "DAK Mora application validates")

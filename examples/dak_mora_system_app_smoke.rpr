@@ -1,0 +1,93 @@
+# DAK Mora system app and command contract conformance.
+import "../applications/duck/mora/system_app_contract.rpr" as system_apps
+
+assert(size(system_apps["system_app_ids"]()) == 10, "Mora system app catalogue contains ten declared IDs")
+make by_id := system_apps["system_app_by_id"]("dak-store")
+assert(by_id[0] and by_id[1][1] == "DAK Store", "system app ID lookup returns its record")
+assert(not system_apps["system_app_by_id"]("unknown-app")[0], "unknown system app IDs are rejected")
+make alias := system_apps["resolve_system_app_alias"]("Settings")
+assert(alias[0] and alias[1][0] == "setupup", "localized app aliases resolve to the stable app ID")
+
+make manifest_entries := []
+each app in system_apps["SYSTEM_APPS"] {
+    change manifest_entries := push(manifest_entries, [
+        app[0], app[1], app[3], app[4], app[5],
+        "desktop/system-apps.js#" ++ app[0]
+    ])
+}
+make manifest := system_apps["validate_system_app_manifest"]([
+    "dak.mora.system-apps.v1",
+    manifest_entries
+])
+assert(manifest[0] and size(manifest[1]) == 10, "complete system app manifest validates")
+make unsafe_manifest := system_apps["validate_system_app_manifest"]([
+    "dak.mora.system-apps.v1",
+    [["dak-store", "DAK Store", "Каталог", "▦", "Store", "https://evil.example/"]]
+])
+assert(not unsafe_manifest[0], "untrusted external routes are rejected")
+
+make help := system_apps["parse_terminal_command"]("help")
+assert(help[0] and help[1] == "help", "help command is admitted")
+make status := system_apps["parse_terminal_command"]("status")
+assert(status[0] and status[1] == "status", "status command is admitted")
+make apps := system_apps["parse_terminal_command"]("apps")
+assert(apps[0] and apps[1] == "apps", "apps command is admitted")
+make clear := system_apps["parse_terminal_command"]("clear")
+assert(clear[0] and clear[1] == "clear", "clear command is admitted")
+make open := system_apps["parse_terminal_command"]("open dak-store")
+assert(open[0] and open[1] == "open" and open[2] == "dak-store", "opening a known system panel is admitted")
+make unknown_open := system_apps["parse_terminal_command"]("open administrator-shell")
+assert(not unknown_open[0], "unknown panel IDs are rejected")
+make arbitrary := system_apps["parse_terminal_command"]("rm -rf /")
+assert(not arbitrary[0] and arbitrary[1] == "reject", "arbitrary shell commands are rejected")
+make trailing := system_apps["parse_terminal_command"]("status extra")
+assert(not trailing[0], "commands with extra arguments are rejected")
+
+assert(system_apps["valid_iso_timestamp"]("2027-01-01T13:00:00.000Z"), "ISO UTC timestamps with milliseconds are accepted")
+assert(system_apps["valid_iso_timestamp"]("2027-01-01T13:00:00Z"), "ISO UTC timestamps without milliseconds are accepted")
+assert(system_apps["valid_iso_timestamp"]("2024-02-29T13:00:00.000Z"), "leap-day timestamps are accepted")
+assert(not system_apps["valid_iso_timestamp"]("2027-19-99T29:90:90Z"), "out-of-range timestamp fields are rejected")
+assert(not system_apps["valid_iso_timestamp"]("2027-02-29T13:00:00.000Z"), "non-leap February 29 is rejected")
+assert(not system_apps["valid_iso_timestamp"]("2027-04-31T13:00:00.000Z"), "invalid month day counts are rejected")
+assert(not system_apps["valid_iso_timestamp"]("2027-01-01T13:00:00+02:00"), "non-UTC offsets are not admitted in this local snapshot contract")
+
+make workspace_state := system_apps["validate_workspace_state"]([
+    1,
+    "ws-main",
+    [["ws-main", "Основное", "2027-01-01T13:00:00.000Z"]]
+])
+assert(workspace_state[0], "valid workspace state is normalized")
+assert(not system_apps["validate_workspace_state"]([
+    1,
+    "ws-missing",
+    [["ws-main", "Основное", "2027-01-01T13:00:00.000Z"]]
+])[0], "active workspace must exist")
+assert(not system_apps["validate_workspace_state"]([
+    1,
+    "ws-main",
+    [
+        ["ws-main", "Основное", "2027-01-01T13:00:00.000Z"],
+        ["ws-main", "Дубликат", "2027-01-01T13:00:00.000Z"]
+    ]
+])[0], "duplicate workspace IDs are rejected")
+
+make backup := system_apps["validate_backup_snapshot"]([
+    "dak.mora.snapshot.v1",
+    1,
+    "2027-01-01T13:00:00.000Z",
+    workspace_state[1],
+    [false, true, 1.1],
+    ["dak-store", "kavun", "dak-store"]
+])
+assert(backup[0], "valid local backup snapshot is admitted")
+assert(size(backup[1][5]) == 2, "snapshot request IDs are deduplicated")
+assert(not system_apps["validate_backup_snapshot"]([
+    "dak.mora.snapshot.v1",
+    1,
+    "2027-01-01T13:00:00.000Z",
+    workspace_state[1],
+    [false, true, 2.0],
+    []
+])[0], "backup scale is bounded")
+
+emit "DAK Mora system app Reaper checks passed"

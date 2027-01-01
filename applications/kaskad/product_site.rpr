@@ -1,0 +1,32 @@
+# Kaskad — Reaper product-site semantic source.
+import "../../stdlib/ivhs_product_site.rpr" as site
+
+export make compiled_plan := site["build_product_site"](
+    "kaskad.product-site",
+    "Kaskad",
+    "Kaskad — K3 Base-1000 Mathematics & Research Corpus",
+    "Exact arithmetic for a clearly defined system.",
+    "Built around a specific job. Clear about the boundaries.",
+    "Kaskad documents the Vyunenko Theory K3 and provides an exact reference implementation for finite base-1000 positional values. Definitions, assumptions, proof obligations and computational evidence remain visible and reviewable.",
+    "https://github.com/Ivan-VHS/Kaskad",
+    "https://github.com/Ivan-VHS/Kaskad/blob/main/README.md",
+    [
+        ["definitions", "Formal definitions", "Read the K3 representation, notation and stated assumptions."],
+        ["arithmetic", "Exact finite arithmetic", "Use the reference implementation for operations within the defined finite system."],
+        ["research", "Research extensions", "Explore algebraic, number-theoretic, combinatorial, probabilistic and topological directions."],
+        ["experiments", "Reproducible experiments", "Run tests and examples while distinguishing finite evidence from unrestricted proof."]
+    ],
+    [
+        ["01", "Read", "Study the representation, notation, definitions and declared assumptions."],
+        ["02", "Calculate", "Use the exact reference implementation for supported finite operations."],
+        ["03", "Inspect", "Review examples, tests, invariants and research extensions."],
+        ["04", "Cite", "Keep claims connected to definitions, proof obligations and computational evidence."]
+    ],
+    [
+        ["finite", "Finite implementation scope", "Implemented arithmetic does not prove arbitrary conjectures or unrestricted mathematical identities."],
+        ["evidence", "Evidence discipline", "A passing computational test is not a substitute for a mathematical proof."],
+        ["research", "Research corpus", "Kaskad is a specialized mathematical project, not a replacement for general-purpose computer algebra systems."]
+    ]
+)
+assert(compiled_plan[0], "Kaskad product-site compiles from Reaper source")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "Kaskad product-site uses canonical render-plan schema")

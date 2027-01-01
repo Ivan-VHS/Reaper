@@ -1,0 +1,144 @@
+# DAK Mora System Applications — Reaper-authored registry surface.
+# Reaper owns view composition and safe app selection intents; DAK host owns app opening.
+import "../../../dom/web/frontend.rpr" as web
+import "./system_app_contract.rpr" as catalog
+
+make root_style := web["style"]([
+    ["layout", "flex"], ["direction", "column"], ["gap", 18],
+    ["padding", 20], ["surface", "canvas"], ["ink", "text.primary"]
+])
+make header_style := web["style"]([
+    ["layout", "flex"], ["direction", "row"], ["align", "center"],
+    ["justify", "space_between"], ["gap", 12], ["padding", 14],
+    ["surface", "raised"], ["corner", 12]
+])
+make stack_style := web["style"]([
+    ["layout", "flex"], ["direction", "column"], ["gap", 10],
+    ["padding", 12], ["surface", "panel"], ["corner", 10]
+])
+make grid_style := web["style"]([
+    ["layout", "grid"], ["grid_columns", 2], ["grid_rows", 1], ["gap", 12]
+])
+make title_style := web["style"]([
+    ["font_scale", 1.6], ["font_weight", 800], ["ink", "text.primary"]
+])
+make item_title_style := web["style"]([
+    ["font_scale", 1.05], ["font_weight", 750], ["ink", "text.primary"]
+])
+make body_style := web["style"]([
+    ["font_scale", 0.9], ["ink", "text.secondary"]
+])
+make category_style := web["style"]([
+    ["font_scale", 0.75], ["font_weight", 700], ["ink", "text.warning"]
+])
+make action_style := web["style"]([
+    ["surface", "action.secondary"], ["ink", "text.primary"],
+    ["corner", 7], ["padding", 9], ["font_weight", 650]
+])
+
+make search_changed := web["event"]("input", "search_changed")
+make open_app := web["event"]("click", "open_system_app")
+make search_signal := web["create_signal"]("dak-mora-system-app-search", "", [])
+make selected_signal := web["create_signal"]("dak-mora-selected-system-app", "dak-store", [])
+
+make page_title := web["node"]("heading", "dak-system-apps-title",
+    [["text", "System Applications"], ["accessible_name", "Mora system applications"]],
+    title_style[1], [], [])
+make page_copy := web["text_node"](
+    "dak-system-apps-copy",
+    "Local application panels. Opening a panel requests a host route; this catalogue does not grant kernel or device authority.",
+    body_style[1]
+)
+make search_input := web["node"]("input", "dak-system-apps-search",
+    [
+        ["input_type", "search"],
+        ["placeholder", "Search system applications"],
+        ["accessible_name", "Search system applications"]
+    ],
+    action_style[1], [search_changed[1]], []
+)
+make search_binding := web["binding"](
+    "dak-mora-system-app-search", "dak-system-apps-search", "value"
+)
+make header := web["node"]("stack", "dak-system-apps-header",
+    [["accessible_name", "System applications header"]],
+    stack_style[1], [], [page_title[1], page_copy[1], search_input[1]])
+
+vary app_cards := []
+each app in catalog["SYSTEM_APPS"] {
+    make app_id := app[0]
+    make app_name := app[1]
+    make app_category := app[3]
+    make app_icon := app[4]
+    make app_description := app[5]
+    make icon_node := web["text_node"](
+        "dak-system-app-icon-" ++ app_id,
+        app_icon,
+        category_style[1]
+    )
+    make name_node := web["node"](
+        "heading",
+        "dak-system-app-title-" ++ app_id,
+        [["text", app_name], ["accessible_name", app_name]],
+        item_title_style[1], [], []
+    )
+    make category_node := web["text_node"](
+        "dak-system-app-category-" ++ app_id,
+        app_category,
+        category_style[1]
+    )
+    make description_node := web["text_node"](
+        "dak-system-app-description-" ++ app_id,
+        app_description,
+        body_style[1]
+    )
+    make open_button := web["node"](
+        "button",
+        "dak-system-app-open-" ++ app_id,
+        [
+            ["label", "Open panel"],
+            ["accessible_name", "Open " ++ app_name],
+            ["action_id", "dak.mora.system-app.open." ++ app_id],
+            ["action_kind", "host_request"],
+            ["capability", "dak.mora.system-app.open"],
+            ["confirmation_required", false],
+            ["action_target", app_id]
+        ],
+        action_style[1], [open_app[1]], []
+    )
+    make card := web["node"](
+        "stack",
+        "dak-system-app-card-" ++ app_id,
+        [["accessible_name", app_name ++ " system application"]],
+        stack_style[1], [], [
+            icon_node[1], name_node[1], category_node[1],
+            description_node[1], open_button[1]
+        ]
+    )
+    assert(card[0], "system application card validates")
+    change app_cards := push(app_cards, card[1])
+}
+
+make app_grid := web["node"](
+    "grid", "dak-system-app-grid",
+    [["accessible_name", "Ten system application panels"]],
+    grid_style[1], [], app_cards
+)
+make root := web["node"](
+    "screen", "dak-system-applications",
+    [["role", "main"], ["accessible_name", "DAK Mora system application catalogue"]],
+    root_style[1], [], [header[1], app_grid[1]]
+)
+make home_route := web["route"]("/system-apps", "dak-system-applications")
+make app := web["application"](
+    "dak.mora.system-applications",
+    root[1],
+    root_style[1][1],
+    [search_signal[1], selected_signal[1]],
+    [search_binding[1]],
+    [home_route[1]]
+)
+assert(app[0], "system application catalogue validates")
+export make compiled_plan := web["render_plan"](app[1])
+assert(compiled_plan[0], "system application catalogue compiles")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "catalogue uses canonical render plan")

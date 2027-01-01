@@ -1,0 +1,32 @@
+# DAK — Reaper product-site semantic source.
+import "../../stdlib/ivhs_product_site.rpr" as site
+
+export make compiled_plan := site["build_product_site"](
+    "dak.product-site",
+    "DAK",
+    "DAK — Experimental x86_64 Operating System",
+    "A native platform with clear boundaries.",
+    "Built around a specific job. Clear about the boundaries.",
+    "DAK is an experimental operating-system project that connects a native x86_64 foundation, versioned system contracts and the Mora desktop experience. Its architecture is built to make ownership, trust boundaries and implementation maturity visible.",
+    "https://github.com/Ivan-VHS/DAK",
+    "https://github.com/Ivan-VHS/DAK/blob/main/README.md",
+    [
+        ["kernel", "Boot and kernel foundation", "Explore the Limine handoff, early memory foundations and native diagnostics."],
+        ["abi", "DABI64 contracts", "Inspect versioned ABI, driver, service and application interfaces."],
+        ["architecture", "System architecture", "Follow subsystem ownership, authority boundaries, service interfaces and recovery contracts."],
+        ["mora", "Mora desktop", "Explore the unified host-native desktop shell and its application surfaces without mistaking it for a kernel-owned session."]
+    ],
+    [
+        ["01", "Inspect", "Review the boot path, source tree and current subsystem maturity."],
+        ["02", "Build", "Compile the native foundation and its explicitly supported targets."],
+        ["03", "Verify", "Check ABI layouts, invariants, diagnostics and integration evidence."],
+        ["04", "Contribute", "Extend a subsystem behind its declared interfaces and ownership boundaries."]
+    ],
+    [
+        ["experimental", "Experimental OS", "DAK is not presented as a finished daily-use desktop operating system."],
+        ["privilege", "Explicit authority", "User interfaces and application descriptors do not grant kernel or device privileges."],
+        ["host", "Host and kernel distinction", "Mora preview surfaces remain distinct from the future native compositor and kernel session."]
+    ]
+)
+assert(compiled_plan[0], "DAK product-site compiles from Reaper source")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "DAK product-site uses canonical render-plan schema")

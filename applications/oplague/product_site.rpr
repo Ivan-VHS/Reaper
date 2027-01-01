@@ -1,0 +1,32 @@
+# OPlague — Reaper product-site semantic source.
+import "../../stdlib/ivhs_product_site.rpr" as site
+
+export make compiled_plan := site["build_product_site"](
+    "oplague.product-site",
+    "OPlague",
+    "OPlague — Windows Device & Driver Evidence Workbench",
+    "Know the device. Verify the driver. Control the change.",
+    "Built around a specific job. Clear about the boundaries.",
+    "OPlague gives Windows technicians a clear path from device inventory to package evidence and a reviewed change plan. Inspect first, match exact hardware identity, and keep each privileged operation separate from read-only analysis.",
+    "https://github.com/Ivan-VHS/OPlague",
+    "https://github.com/Ivan-VHS/OPlague/blob/main/README.md",
+    [
+        ["inventory", "Device inventory", "Collect Windows Plug and Play identity, status and manufacturer metadata."],
+        ["packages", "Package inspection", "Inspect INF and archive structure with bounded resource and path handling."],
+        ["integrity", "Signature and integrity evidence", "Review signature metadata, hashes, declared sizes and package contents without executing payloads."],
+        ["lifecycle", "Controlled lifecycle", "Prepare and review device/driver changes with explicit approval and post-change verification boundaries."]
+    ],
+    [
+        ["01", "Inventory", "Collect device identity and status before considering any package."],
+        ["02", "Inspect", "Read package files, manifests, sizes, hashes and signature metadata."],
+        ["03", "Match", "Compare normalized hardware IDs against declared package support."],
+        ["04", "Review", "Present a change plan for explicit human approval and post-change verification."]
+    ],
+    [
+        ["inspection", "Inspection first", "Read-only package analysis does not execute installers or silently change device state."],
+        ["approval", "Explicit authority", "Device, driver and firmware operations require a separate approved host operation."],
+        ["scope", "No fleet-management claim", "The workbench complements endpoint tools; it does not claim autonomous remediation or full fleet policy."]
+    ]
+)
+assert(compiled_plan[0], "OPlague product-site compiles from Reaper source")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "OPlague product-site uses canonical render-plan schema")

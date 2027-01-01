@@ -1,0 +1,299 @@
+# DAK / Mora Experience Shell — canonical Reaper behavior source.
+# Values are explicit key/value pairs so the contract is portable across hosts.
+import "../../../frameworks/stacked_options.rpr" as options
+import "../../../reaper/stdlib/text.rpr" as text_tools
+
+export make EXPERIENCE_SHELL_VERSION := 1
+export make MAX_JOURNAL_ENTRIES := 64
+export make MAX_INTENT_STEPS := 8
+export make SNAPSHOT_SCHEMA := "dak.semantic-workspace-snapshot.v1"
+
+make THEMES := ["dark", "light"]
+make APP_NAMES := [
+    "Обзор", "Файлы", "Новости", "Приложения", "Система", "Настройки",
+    "Pytyliki", "Reaper", "OPlague", "VentuSample", "Kaskad",
+    "Cockos", "Kavun", "Ka-bon", "Gloverty", "Po", "Illidia", "Unify"
+]
+
+craft state_value(state, key, fallback) {
+    make found := options["lookup"](state, key)
+    yield pick(found[0], found[1], fallback)
+}
+
+export craft normalize_ui_state(state) {
+    when kind(state) != "list" { yield [
+        ["theme", "dark"], ["reducedMotion", false], ["ecoMode", false],
+        ["brightness", 100], ["activeApp", "Обзор"]
+    ] }
+    make checked := options["validate_shape"](state)
+    when not checked[0] { yield [
+        ["theme", "dark"], ["reducedMotion", false], ["ecoMode", false],
+        ["brightness", 100], ["activeApp", "Обзор"]
+    ] }
+
+    make requested_theme := state_value(state, "theme", "dark")
+    make theme := pick(contains(THEMES, requested_theme), requested_theme, "dark")
+    make requested_brightness := state_value(state, "brightness", 100)
+    make brightness := 100
+    when kind(requested_brightness) == "number" and requested_brightness == requested_brightness {
+        change brightness := (min(100, max(20, requested_brightness)) + 0.5) // 1
+    }
+    make requested_app := state_value(state, "activeApp", "Обзор")
+    make active_app := pick(
+        kind(requested_app) == "text" and size(requested_app) <= 80 and contains(APP_NAMES, requested_app),
+        requested_app,
+        "Обзор"
+    )
+    yield [
+        ["theme", theme],
+        ["reducedMotion", state_value(state, "reducedMotion", false) == true],
+        ["ecoMode", state_value(state, "ecoMode", false) == true],
+        ["brightness", brightness],
+        ["activeApp", active_app]
+    ]
+}
+
+export craft focus_deadline(now_epoch, minutes) {
+    when kind(now_epoch) != "number" or now_epoch < 0 or now_epoch % 1 != 0 {
+        yield [false, 0, "invalid-current-time"]
+    }
+    when kind(minutes) != "number" or minutes < 1 or minutes > 240 or minutes % 1 != 0 {
+        yield [false, 0, "focus-duration-out-of-range"]
+    }
+    yield [true, now_epoch + minutes * 60, "ok"]
+}
+
+export craft apply_focus_mode(state, now_epoch, minutes) {
+    make deadline := focus_deadline(now_epoch, minutes)
+    when not deadline[0] { yield [false, normalize_ui_state(state), deadline[2]] }
+    make current := normalize_ui_state(state)
+    make updated := options["put"](current, "focusUntil", deadline[1])
+    yield [true, normalize_ui_state(updated), "focus-enabled"]
+}
+
+export craft create_semantic_snapshot(state, owner_id, workspace_id, captured_at) {
+    when kind(owner_id) != "text" or size(trim(owner_id)) < 1 or size(owner_id) > 128 {
+        yield [false, [], "owner-id-required"]
+    }
+    when kind(workspace_id) != "text" or size(workspace_id) < 1 or size(workspace_id) > 48 {
+        yield [false, [], "workspace-id-invalid"]
+    }
+    when not is_safe_workspace_id(workspace_id) {
+        yield [false, [], "workspace-id-invalid"]
+    }
+    when kind(captured_at) != "number" or captured_at < 0 or captured_at % 1 != 0 {
+        yield [false, [], "captured-at-invalid"]
+    }
+    yield [true, [
+        SNAPSHOT_SCHEMA,
+        EXPERIENCE_SHELL_VERSION,
+        owner_id,
+        workspace_id,
+        captured_at,
+        normalize_ui_state(state),
+        "local-ui-state-only",
+        false,
+        false
+    ], "ok"]
+}
+
+craft is_safe_workspace_id(value) {
+    when kind(value) != "text" or size(value) < 1 or size(value) > 48 { yield false }
+    vary index := 0
+    loop while index < size(value) {
+        make character := value[index]
+        make safe := (character >= "a" and character <= "z") or
+            (character >= "A" and character <= "Z") or
+            (character >= "0" and character <= "9") or
+            character == "_" or character == "-"
+        when not safe { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft validate_semantic_snapshot(snapshot, expected_owner_id) {
+    when kind(snapshot) != "list" or size(snapshot) != 9 { yield false }
+    when snapshot[0] != SNAPSHOT_SCHEMA or snapshot[1] != EXPERIENCE_SHELL_VERSION {
+        yield false
+    }
+    when kind(expected_owner_id) != "text" or snapshot[2] != expected_owner_id {
+        yield false
+    }
+    when not is_safe_workspace_id(snapshot[3]) { yield false }
+    when kind(snapshot[4]) != "number" or snapshot[4] < 0 or snapshot[4] % 1 != 0 {
+        yield false
+    }
+    when snapshot[6] != "local-ui-state-only" or snapshot[7] != false or snapshot[8] != false {
+        yield false
+    }
+    make normalized := normalize_ui_state(snapshot[5])
+    yield normalized == snapshot[5]
+}
+
+export craft new_undo_journal(limit) {
+    make capacity := pick(
+        kind(limit) == "number" and limit >= 1 and limit <= MAX_JOURNAL_ENTRIES and limit % 1 == 0,
+        limit,
+        MAX_JOURNAL_ENTRIES
+    )
+    yield [[], [], capacity]
+}
+
+export craft journal_status(journal) {
+    when kind(journal) != "list" or size(journal) != 3 { yield [false, false, 0, 0] }
+    yield [
+        size(journal[0]) > 0,
+        size(journal[1]) > 0,
+        size(journal[0]),
+        size(journal[1])
+    ]
+}
+
+export craft journal_record(journal, label, before_state, after_state) {
+    when kind(journal) != "list" or size(journal) != 3 { yield [false, journal, "invalid-journal"] }
+    when kind(label) != "text" { yield [false, journal, "invalid-label"] }
+    vary undo_stack := push(journal[0], [
+        text_tools["replace_text"](text_tools["trim_text"](label), "\n", " "),
+        before_state,
+        after_state
+    ])
+    when size(undo_stack) > journal[2] {
+        vary bounded := []
+        vary index := size(undo_stack) - journal[2]
+        loop while index < size(undo_stack) {
+            change bounded := push(bounded, undo_stack[index])
+            change index := index + 1
+        }
+        change undo_stack := bounded
+    }
+    yield [true, [undo_stack, [], journal[2]], "recorded"]
+}
+
+export craft journal_undo(journal, current_state) {
+    when kind(journal) != "list" or size(journal) != 3 { yield [false, journal, current_state, "invalid-journal"] }
+    make undo_stack := journal[0]
+    when size(undo_stack) == 0 { yield [false, journal, current_state, "empty"] }
+    make entry := undo_stack[size(undo_stack) - 1]
+    vary remaining := []
+    vary index := 0
+    loop while index < size(undo_stack) - 1 {
+        change remaining := push(remaining, undo_stack[index])
+        change index := index + 1
+    }
+    make redo_stack := push(journal[1], entry)
+    yield [true, [remaining, redo_stack, journal[2]], entry[1], entry[0]]
+}
+
+export craft journal_redo(journal, current_state) {
+    when kind(journal) != "list" or size(journal) != 3 { yield [false, journal, current_state, "invalid-journal"] }
+    make redo_stack := journal[1]
+    when size(redo_stack) == 0 { yield [false, journal, current_state, "empty"] }
+    make entry := redo_stack[size(redo_stack) - 1]
+    vary remaining := []
+    vary index := 0
+    loop while index < size(redo_stack) - 1 {
+        change remaining := push(remaining, redo_stack[index])
+        change index := index + 1
+    }
+    make undo_stack := push(journal[0], entry)
+    when size(undo_stack) > journal[2] {
+        vary bounded := []
+        vary start := size(undo_stack) - journal[2]
+        loop while start < size(undo_stack) {
+            change bounded := push(bounded, undo_stack[start])
+            change start := start + 1
+        }
+        change undo_stack := bounded
+    }
+    yield [true, [undo_stack, remaining, journal[2]], entry[2], entry[0]]
+}
+
+export craft build_intent_plan(query, state, revision) {
+    when kind(query) != "text" or size(trim(query)) == 0 or size(query) > 160 {
+        yield [false, [], "query-length"]
+    }
+    when kind(revision) != "number" or revision < 0 or revision % 1 != 0 {
+        yield [false, [], "invalid-revision"]
+    }
+    make normalized_query := text_tools["lowercase"](trim(query))
+    make title := ""
+    make description := ""
+    make action := []
+    when contains(["сохрани снимок", "создай снимок", "сохрани состояние"], normalized_query) {
+        change title := "Сохранить локальный снимок"
+        change description := "Сохранить только тему, параметры доступности и текущий раздел оболочки."
+        change action := ["snapshot.create", false, "low", []]
+    } otherwise {
+        when contains(["включи экономичный режим", "активируй экономичный режим", "включи эко-режим"], normalized_query) {
+            change title := "Включить экономичный режим"
+            change description := "Отключить декоративные эффекты и ограничить необязательные обновления."
+            change action := ["preference.ecoMode", true, "low", []]
+        } otherwise {
+            when contains(["выключи анимации", "отключи анимации", "уменьши движение"], normalized_query) {
+                change title := "Уменьшить движение"
+                change description := "Отключить необязательные переходы и уважать системное ограничение движения."
+                change action := ["preference.reducedMotion", true, "low", []]
+            } otherwise {
+                when normalized_query == "переключи тему" {
+                    change title := "Переключить тему"
+                    change description := "Переключить локальную светлую/тёмную тему."
+                    change action := ["preference.theme.toggle", nothing, "low", []]
+                } otherwise {
+                    when contains(["включи фокус на 30 минут", "фокус на 30 минут", "focus 30"], normalized_query) {
+                        change title := "Включить режим фокуса на 30 минут"
+                        change description := "Временно уменьшить отвлекающие элементы в пределах текущей локальной сессии."
+                        change action := ["preference.focus", 30, "low", []]
+                    } otherwise {
+                        when normalized_query == "открой настройки" or normalized_query == "открой файлы" or
+                             normalized_query == "открой систему" or normalized_query == "открой приложения" {
+                            make target := "Настройки"
+                            when normalized_query == "открой файлы" { change target := "Файлы" }
+                            when normalized_query == "открой систему" { change target := "Система" }
+                            when normalized_query == "открой приложения" { change target := "Приложения" }
+                            change title := "Открыть раздел оболочки"
+                            change description := "Перейти в выбранный локальный раздел."
+                            change action := ["navigation.open", target, "low", []]
+                        } otherwise {
+                            yield [false, [], "unsupported-intent"]
+                        }
+                    }
+                }
+            }
+        }
+    }
+    yield [true, [
+        "dak.intent-plan.v1",
+        title,
+        description,
+        revision,
+        true,
+        true,
+        "preview-then-explicit-approval",
+        [1, action[0], action[1], action[2], action[3]],
+        normalize_ui_state(state),
+        "awaiting-approval"
+    ], "ok"]
+}
+
+export craft intent_execution_decision(plan, approved, current_revision, same_local_session) {
+    when kind(plan) != "list" or size(plan) != 10 or plan[0] != "dak.intent-plan.v1" {
+        yield "deny-invalid-plan"
+    }
+    when kind(plan[7]) != "list" or size(plan[7]) != 5 { yield "deny-step-shape" }
+    when plan[4] != true or plan[5] != true { yield "deny-nonlocal-plan" }
+    when same_local_session != true { yield "deny-session-mismatch" }
+    when plan[3] != current_revision { yield "deny-stale-preview" }
+    when approved != true { yield "deny-user-approval" }
+    yield "dispatch-approved-local-action"
+}
+
+export craft adaptive_render_profile(reduced_motion, eco_mode) {
+    make constrained := reduced_motion == true or eco_mode == true
+    yield [
+        ["animation", pick(reduced_motion == true, "disabled", pick(eco_mode == true, "essential-only", "contextual"))],
+        ["optional_frames_per_second", pick(constrained, 15, 60)],
+        ["blur", pick(constrained, "minimal", "contextual")],
+        ["glass_fallback", "opaque-readable-surface"]
+    ]
+}

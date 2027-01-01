@@ -1,0 +1,29 @@
+# DAK Mora system apps Reaper UI and registry conformance.
+import "../applications/duck/mora/system_app_contract.rpr" as contract
+import "../applications/duck/mora/system_apps.rpr" as catalogue
+
+make ids := contract["system_app_ids"]()
+assert(size(ids) == 10, "the stable system app registry has ten entries")
+
+make plan := catalogue["compiled_plan"]
+assert(plan[0], "system apps UI compiles from Reaper")
+assert(plan[1][0] == "reaper.web.render-plan.v1", "system apps use the canonical Reaper render plan")
+assert(plan[1][1] == "dak.mora.system-applications", "system apps application identity is stable")
+
+vary create_count := 0
+vary action_count := 0
+each instruction in plan[1][2] {
+    when instruction[0] == "create_node" {
+        change create_count := create_count + 1
+    }
+    when instruction[0] == "set_property" and instruction[2] == "action_id" {
+        change action_count := action_count + 1
+    }
+}
+assert(create_count >= 40, "all ten system application cards produce a semantic node tree")
+assert(action_count == 10, "every system application has exactly one declared host action")
+
+make app := contract["system_app_by_id"]("dak-cloud")
+assert(app[0] and app[1][1] == "DAK Cloud", "backup application remains present")
+
+emit "DAK Mora system apps Reaper UI checks passed"

@@ -1,0 +1,18 @@
+# HopeYouRise Control Center — reusable engine tooling, not a game application.
+import "../../stdlib/ivhs_control_center.rpr" as shell
+
+export make compiled_plan := shell["build_control_center"](
+    "hopeyou_rise.control-center",
+    "HopeYouRise",
+    "GAME ENGINE · DETERMINISTIC RUNTIME AND AUTHORING",
+    "A development surface for engine builds, world and entity inspection, deterministic simulation, CPU reference rendering, scene tools, rollback evidence and native editor integration. HopeYouRise remains a reusable engine; consuming games own their characters, levels, rules and authored content.",
+    [
+        ["world", "World and entity inspector", "open_world_inspector", "Inspect engine-owned world state, generation-qualified entities and component data."],
+        ["simulation", "Deterministic simulation", "open_simulation_tools", "Review fixed-step settings, deterministic state hashes and replay evidence."],
+        ["renderer", "CPU reference renderer", "open_renderer_tools", "Inspect renderer capabilities, textures, frame output and bounded render diagnostics."],
+        ["scenes", "Scene and animation tools", "open_scene_tools", "Review scene serialization, animation timelines and edit-command history."],
+        ["integration", "Game integration", "open_game_integration", "Inspect versioned editor ABI contracts and consuming-game integration boundaries."]
+    ]
+)
+assert(compiled_plan[0], "HopeYouRise control center compiles from Reaper source")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "HopeYouRise render-plan schema is canonical")

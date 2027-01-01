@@ -1,0 +1,18 @@
+# DIND Control Center — Reaper-authored production workflow surface.
+import "../../stdlib/ivhs_control_center.rpr" as shell
+
+export make compiled_plan := shell["build_control_center"](
+    "dind.control-center",
+    "DIND",
+    "VIDEO PRODUCTION · SHOT AND DELIVERY CONTROL",
+    "A production desk for briefs, projects, scenes, shots, media assets, timelines, render profiles and delivery evidence. DIND owns project data and scheduling; media decoding and rendering remain explicit provider operations.",
+    [
+        ["projects", "Production projects", "open_projects", "Open project records, creative briefs, scenes and production status."],
+        ["storyboards", "Storyboards and shots", "open_storyboards", "Review storyboard panels, shot lists, camera notes and dependencies."],
+        ["media", "Media and assets", "open_media_assets", "Inspect local image, video and audio assets with their provenance and metadata."],
+        ["timeline", "Timeline workspace", "open_timeline", "Review tracks, clips, keyframes, frame rates and shot timing."],
+        ["render", "Render and delivery", "open_render_delivery", "Prepare a bounded render job, inspect its receipt and review delivery validation."]
+    ]
+)
+assert(compiled_plan[0], "DIND control center compiles from Reaper source")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "DIND render-plan schema is canonical")

@@ -1,0 +1,39 @@
+# DAK / Mora UI descriptor and behavior conformance.
+import "../applications/duck/mora/desktop.rpr" as mora
+import "../applications/duck/mora/experience_shell.rpr" as shell
+import "../applications/duck/mora/preferences.rpr" as preferences
+import "../applications/duck/mora/theme.rpr" as theme
+
+make dark_theme := theme["semantic_theme"]("dark")
+make light_theme := theme["semantic_theme"]("light")
+assert(dark_theme[0] and light_theme[0], "dark and light semantic themes resolve")
+assert(theme["color_for"]("dark", "brand_signal") == "#FFE600", "Mora signal yellow is supplied by shared Reaper tokens")
+assert(theme["color_for"]("light", "page") == "#F8F7F2", "light page surface is supplied by shared Reaper tokens")
+assert(not theme["semantic_theme"]("neon")[0], "unsupported theme modes are rejected")
+
+make plan := mora["compiled_plan"]
+assert(plan[0], "Mora desktop compiles from Reaper source")
+assert(plan[1][0] == "reaper.web.render-plan.v1", "Mora uses the canonical render-plan schema")
+assert(plan[1][1] == "duck.mora.desktop", "Mora application identity is preserved")
+
+make default_state := shell["normalize_ui_state"]([])
+assert(default_state[0][1] == "dark", "Mora default theme is dark")
+assert(default_state[3][1] == 100, "Mora default brightness is full")
+assert(default_state[4][1] == "Обзор", "Mora default route is overview")
+
+make default_preferences := preferences["normalize_preferences"]([])
+assert(default_preferences[0][1] == 2, "Mora preference schema version is two")
+assert(default_preferences[1][1] == "dark", "Mora preference default is dark")
+assert(default_preferences[7][1] == 1, "Mora zoom default is one")
+assert(default_preferences[9][1] == "general", "Mora default profile is general")
+
+make selected_profile := preferences["apply_profile"](default_preferences, "presentation")
+assert(selected_profile[9][1] == "presentation", "Mora profile selection is retained")
+assert(selected_profile[5][1] == true, "Presentation mode enables high contrast")
+assert(selected_profile[6][1] == false, "Presentation mode keeps dock auto-hide disabled")
+
+make render_profile := shell["adaptive_render_profile"](true, false)
+assert(render_profile[0][1] == "disabled", "Reduced motion disables decorative animation")
+assert(render_profile[1][1] == 15, "Constrained mode lowers optional update frequency")
+
+emit "DAK Mora Reaper UI and behavior checks passed"

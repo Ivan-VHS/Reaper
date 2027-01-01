@@ -1,0 +1,256 @@
+# DAK Mora System App Contract — clean Reaper implementation.
+import "../../../reaper/stdlib/text.rpr" as text_tools
+
+export make SYSTEM_APP_SCHEMA := "dak.mora.system-apps.v1"
+export make BACKUP_SCHEMA := "dak.mora.snapshot.v1"
+export make WORKSPACE_VERSION := 1
+export make SYSTEM_APP_COUNT := 10
+export make MAX_WORKSPACES := 20
+export make MAX_REQUESTS := 100
+export make APP_ID_PREFIX := "desktop/system-apps.js#"
+
+export make SYSTEM_APPS := [
+    ["dak-store", "DAK Store", ["DAK Store"], "Каталог", "▦", "Каталог системных приложений и очередь запросов на подключение."],
+    ["reaper-terminal", "Reaper Terminal", ["Reaper Terminal"], "Разработка", "›_", "Безопасная командная палитра с ограниченным набором команд Mora."],
+    ["mora-workspaces", "Рабочие пространства", ["Рабочие пространства", "Workspaces"], "Рабочая среда", "▤", "Локальные профили задач и переключение контекста."],
+    ["mora-control-center", "Control Center", ["Control Center"], "Система", "◈", "Состояние пользовательской оболочки и доступные настройки."],
+    ["expedition", "Экспедиция", ["Экспедиция", "Expedition"], "Файлы", "▣", "Проводник локальных файлов с режимом только чтение."],
+    ["mora-monitor", "Mora Monitor", ["Mora Monitor"], "Диагностика", "⌁", "Доступные браузеру параметры устройства и экрана."],
+    ["kavun", "Kavun", ["Kavun"], "Изображения", "▧", "Локальная фотогалерея и просмотр изображений."],
+    ["vhs-visual-studio", "VHS Visual Studio", ["VHS Visual Studio"], "Медиа", "▨", "Визуальная доска изображений и видео без аудиоплеера."],
+    ["dak-cloud", "DAK Cloud", ["DAK Cloud"], "Резервирование", "☁", "Экспорт и восстановление локального снимка пользовательских настроек."],
+    ["setupup", "Настройки", ["Настройки", "Settings"], "Персонализация", "⚙", "Параметры локального интерфейса Mora."]
+]
+
+export craft valid_app_id(value) {
+    when kind(value) != "text" or size(value) < 1 or size(value) > 64 { yield false }
+    make first := value[0]
+    when not (first >= "a" and first <= "z") { yield false }
+    vary index := 1
+    loop while index < size(value) {
+        make character := value[index]
+        when not (
+            (character >= "a" and character <= "z") or
+            (character >= "0" and character <= "9") or
+            character == "-"
+        ) { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft system_app_ids() {
+    vary ids := []
+    each app in SYSTEM_APPS {
+        change ids := push(ids, app[0])
+    }
+    yield ids
+}
+
+export craft system_app_by_id(app_id) {
+    each app in SYSTEM_APPS {
+        when app[0] == app_id { yield [true, app] }
+    }
+    yield [false, []]
+}
+
+export craft resolve_system_app_alias(alias) {
+    when kind(alias) != "text" { yield [false, []] }
+    make normalized := text_tools["lowercase"](text_tools["trim_text"](alias))
+    each app in SYSTEM_APPS {
+        each candidate in app[2] {
+            when text_tools["lowercase"](candidate) == normalized {
+                yield [true, app]
+            }
+        }
+    }
+    yield [false, []]
+}
+
+export craft safe_panel_reference(app_id, panel) {
+    when not valid_app_id(app_id) or kind(panel) != "text" { yield false }
+    yield panel == APP_ID_PREFIX ++ app_id
+}
+
+export craft validate_system_app_manifest(manifest) {
+    when kind(manifest) != "list" or size(manifest) != 2 {
+        yield [false, [], "manifest-shape"]
+    }
+    when manifest[0] != SYSTEM_APP_SCHEMA {
+        yield [false, [], "manifest-schema"]
+    }
+    when kind(manifest[1]) != "list" or size(manifest[1]) != SYSTEM_APP_COUNT {
+        yield [false, [], "manifest-must-contain-ten-apps"]
+    }
+    vary ids := []
+    vary rows := []
+    each entry in manifest[1] {
+        when kind(entry) != "list" or size(entry) != 6 {
+            yield [false, [], "system-app-entry-shape"]
+        }
+        when not valid_app_id(entry[0]) or
+             kind(entry[1]) != "text" or size(trim(entry[1])) == 0 or
+             kind(entry[2]) != "text" or size(trim(entry[2])) == 0 or
+             kind(entry[3]) != "text" or
+             kind(entry[4]) != "text" or size(trim(entry[4])) == 0 {
+            yield [false, [], "system-app-entry-fields"]
+        }
+        when contains(ids, entry[0]) { yield [false, [], "duplicate-system-app-id"] }
+        when not safe_panel_reference(entry[0], entry[5]) {
+            yield [false, [], "unsafe-system-app-panel"]
+        }
+        change ids := push(ids, entry[0])
+        change rows := push(rows, [
+            entry[0], trim(entry[1]), trim(entry[2]), entry[3], trim(entry[4]), entry[5]
+        ])
+    }
+    each required_id in system_app_ids() {
+        when not contains(ids, required_id) {
+            yield [false, [], "required-system-app-missing"]
+        }
+    }
+    yield [true, rows, "ok"]
+}
+
+export craft parse_terminal_command(input) {
+    when kind(input) != "text" or size(input) > 240 {
+        yield [false, "reject", nothing, "Команда слишком длинная или имеет неверный формат."]
+    }
+    make normalized := text_tools["trim_text"](
+        text_tools["replace_text"](
+            text_tools["replace_text"](
+                text_tools["replace_text"](input, "\t", " "),
+                "\n", " "
+            ),
+            "\r", " "
+        )
+    )
+    make raw_parts := text_tools["split_text"](normalized, " ")
+    vary parts := []
+    each part in raw_parts {
+        when size(part) > 0 { change parts := push(parts, part) }
+    }
+    when size(parts) == 0 {
+        yield [false, "reject", nothing, "Введите команду. Доступно: help."]
+    }
+    make command := text_tools["lowercase"](parts[0])
+    when command == "help" and size(parts) == 1 {
+        yield [true, "help", nothing, "help · status · apps · open <app-id> · clear"]
+    }
+    when command == "status" and size(parts) == 1 {
+        yield [true, "status", nothing, "Mora browser shell: active · privileged operations: unavailable"]
+    }
+    when command == "apps" and size(parts) == 1 {
+        yield [true, "apps", nothing, text_tools["join_text"](", ", system_app_ids())]
+    }
+    when command == "clear" and size(parts) == 1 {
+        yield [true, "clear", nothing, ""]
+    }
+    when command == "open" and size(parts) == 2 and contains(system_app_ids(), parts[1]) {
+        yield [true, "open", parts[1], "Открываю панель " ++ parts[1] ++ "."]
+    }
+    yield [false, "reject", nothing, "Команда отклонена. Shell-команды и произвольное выполнение не поддерживаются."]
+}
+
+craft digit(value) {
+    yield kind(value) == "text" and size(value) == 1 and value >= "0" and value <= "9"
+}
+
+export craft valid_iso_timestamp(value) {
+    when kind(value) != "text" or (size(value) != 20 and size(value) != 24) {
+        yield false
+    }
+    when value[4] != "-" or value[7] != "-" or value[10] != "T" or
+         value[13] != ":" or value[16] != ":" {
+        yield false
+    }
+    vary index := 0
+    loop while index < 19 {
+        when index != 4 and index != 7 and index != 10 and index != 13 and index != 16 {
+            when not digit(value[index]) { yield false }
+        }
+        change index := index + 1
+    }
+    when size(value) == 20 and value[19] != "Z" { yield false }
+    when size(value) == 24 {
+        when value[19] != "." or not digit(value[20]) or
+             not digit(value[21]) or not digit(value[22]) or value[23] != "Z" {
+            yield false
+        }
+    }
+    make year := int(value[0] ++ value[1] ++ value[2] ++ value[3])
+    make month := int(value[5] ++ value[6])
+    make day := int(value[8] ++ value[9])
+    make hour := int(value[11] ++ value[12])
+    make minute := int(value[14] ++ value[15])
+    make second := int(value[17] ++ value[18])
+    when year < 1 or month < 1 or month > 12 or hour > 23 or
+         minute > 59 or second > 59 {
+        yield false
+    }
+    make month_days := [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+    make leap_year := year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)
+    make days_in_month := pick(month == 2 and leap_year, 29, month_days[month - 1])
+    yield day >= 1 and day <= days_in_month
+}
+
+export craft validate_workspace_state(value) {
+    when kind(value) != "list" or size(value) != 3 { yield [false, [], "workspace-state-shape"] }
+    when value[0] != WORKSPACE_VERSION or kind(value[1]) != "text" { yield [false, [], "workspace-state-version"] }
+    when kind(value[2]) != "list" or size(value[2]) < 1 or size(value[2]) > MAX_WORKSPACES {
+        yield [false, [], "workspace-count"]
+    }
+    vary ids := []
+    vary workspaces := []
+    each workspace in value[2] {
+        when kind(workspace) != "list" or size(workspace) != 3 {
+            yield [false, [], "workspace-entry-shape"]
+        }
+        when not valid_app_id(workspace[0]) or
+             kind(workspace[1]) != "text" or size(trim(workspace[1])) < 1 or
+             size(trim(workspace[1])) > 48 or not valid_iso_timestamp(workspace[2]) {
+            yield [false, [], "workspace-entry-invalid"]
+        }
+        when contains(ids, workspace[0]) { yield [false, [], "duplicate-workspace-id"] }
+        change ids := push(ids, workspace[0])
+        change workspaces := push(workspaces, [workspace[0], trim(workspace[1]), workspace[2]])
+    }
+    when not contains(ids, value[1]) { yield [false, [], "active-workspace-missing"] }
+    yield [true, [WORKSPACE_VERSION, value[1], workspaces], "ok"]
+}
+
+export craft validate_backup_snapshot(value) {
+    when kind(value) != "list" or size(value) != 6 { yield [false, [], "backup-snapshot-shape"] }
+    when value[0] != BACKUP_SCHEMA or value[1] != 1 or not valid_iso_timestamp(value[2]) {
+        yield [false, [], "backup-snapshot-header"]
+    }
+    make workspaces := validate_workspace_state(value[3])
+    when not workspaces[0] { yield [false, [], workspaces[2]] }
+    when kind(value[4]) != "list" or size(value[4]) != 3 { yield [false, [], "backup-preferences-shape"] }
+    make reduced_motion := value[4][0]
+    make high_contrast := value[4][1]
+    make scale := value[4][2]
+    when (reduced_motion != true and reduced_motion != false) or
+         (high_contrast != true and high_contrast != false) or
+         kind(scale) != "number" or scale < 0.9 or scale > 1.2 {
+        yield [false, [], "backup-preferences-invalid"]
+    }
+    when kind(value[5]) != "list" or size(value[5]) > MAX_REQUESTS {
+        yield [false, [], "backup-request-count"]
+    }
+    vary requests := []
+    each request_id in value[5] {
+        when not valid_app_id(request_id) { yield [false, [], "backup-request-id-invalid"] }
+        when not contains(requests, request_id) {
+            change requests := push(requests, request_id)
+        }
+    }
+    yield [true, [
+        BACKUP_SCHEMA,
+        1,
+        value[2],
+        workspaces[1],
+        [reduced_motion, high_contrast, scale],
+        requests
+    ], "ok"]
+}
