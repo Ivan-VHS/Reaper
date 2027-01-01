@@ -245,7 +245,14 @@ def _verify_journal_data(data: dict[str, Any]) -> str:
         checks = event.get("checks")
         observations = event.get("observations")
         insights = event.get("insights")
-        if not isinstance(checks, list) or len(checks) > 500 or not isinstance(observations, list) or len(observations) > 100 or not isinstance(insights, list) or len(insights) > 20):
+        if (
+            not isinstance(checks, list)
+            or len(checks) > 500
+            or not isinstance(observations, list)
+            or len(observations) > 100
+            or not isinstance(insights, list)
+            or len(insights) > 20
+        ):
             raise TaskEvolutionError(f"invalid evidence arrays at event {index}")
         for check in checks:
             if not isinstance(check, dict) or set(check) != {"id", "status", "command"}:
