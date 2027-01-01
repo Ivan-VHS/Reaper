@@ -1,0 +1,37 @@
+name: Local Provider Transport v1
+
+on:
+  pull_request:
+    paths:
+      - "include/reaper/provider_transport.h"
+      - "src/provider_transport.c"
+      - "tests/test_provider_transport.c"
+      - "CMakeLists.txt"
+      - ".github/workflows/local-provider-transport.yml"
+      - "docs/LOCAL_PROVIDER_TRANSPORT_V1.md"
+  push:
+    branches: [main]
+    paths:
+      - "include/reaper/provider_transport.h"
+      - "src/provider_transport.c"
+      - "tests/test_provider_transport.c"
+      - "CMakeLists.txt"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  provider-transport:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Configure bounded provider transport
+        run: cmake -S . -B build/provider-transport -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON
+      - name: Build transport and conformance test
+        run: cmake --build build/provider-transport --parallel 2 --target reaper-provider-transport-tests
+      - name: Run transport conformance
+        run: ctest --test-dir build/provider-transport --output-on-failure -R '^native-reaper-local-provider-transport-v1$'
