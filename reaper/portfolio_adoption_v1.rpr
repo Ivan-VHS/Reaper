@@ -1,29 +1,56 @@
-# Reaper-first repository adoption profile.
-# This executable contract records canonical source ownership and migration gates.
+# Reaper-only repository adoption profile.
+# This executable contract makes Reaper the sole implementation language.
+# Native platform interfaces are binary contracts, never a C/C++ codebase.
 
 export craft repository_profile_v1() {
     yield {
-        "schema": "ivan-vhs.reaper-first-repository.v1",
+        "schema": "ivan-vhs.reaper-only-repository.v1",
         "repository": "Ivan-VHS/Reaper",
-        "product_role": "the language, compiler, standard library, CLI, Studio, debugger, package tooling and self-host bootstrap",
+        "product_role": "the language, compiler, standard library, runtime, CLI, Studio, debugger, package tooling, build graph and self-host bootstrap",
         "canonical_language": "Reaper",
         "canonical_source_extension": ".rpr",
         "application_logic_owner": "Reaper",
         "workflow_and_tooling_owner": "Reaper",
-        "runtime_target": "Reaper-native runtime; compatibility host retirement is gated by native parity",
-        "python_policy": "NOT_ALLOWED_IN_TARGET_PRODUCTION_PATHS",
-        "legacy_migration_policy": "MIGRATE_BEHAVIOR_FIRST; KEEP_OLD_PATHS_UNTIL_PARITY",
+        "runtime_owner": "Reaper",
+        "native_codegen_owner": "Reaper direct target-instruction and binary-object emission",
+        "python_policy": "FORBIDDEN_IN_TARGET_RUNTIME_TOOLING_TESTS_AND_RELEASE_PATHS",
+        "c_cpp_policy": "FORBIDDEN_IN_TARGET_IMPLEMENTATION_AND_RUNTIME_PATHS",
+        "cmake_policy": "FORBIDDEN_IN_TARGET_BUILD_TEST_PACKAGE_AND_RELEASE_PATHS",
+        "native_boundary_policy": "OS_ABI_CPU_ISA_EXECUTABLE_FORMATS_ONLY; IMPLEMENTATION_IN_REAPER",
+        "bootstrap_policy": "SIGNED_REAPER_STAGE0_BINARY; NO_FOREIGN_SOURCE_TOOLCHAIN",
+        "legacy_migration_policy": "MIGRATE_BEHAVIOR_FIRST; KEEP_OLD_PATHS_ONLY_UNTIL_REAPER_PARITY",
         "migration_status": "IN_PROGRESS",
-        "reaper_surfaces": ["selfhost/*.rpr", "reaper/**/*.rpr", "tests/**/*.rpr", "tools/**/*.rpr"],
-        "native_boundaries": ["C17 ABI and bounded native execution backend", "DABI64 / ELF target adapters"],
+        "reaper_surfaces": [
+            "selfhost/*.rpr",
+            "reaper/**/*.rpr",
+            "stdlib/**/*.rpr",
+            "tests/**/*.rpr",
+            "tools/**/*.rpr"
+        ],
+        "allowed_platform_contracts": [
+            "CPU instruction set and calling convention",
+            "Operating-system syscall and process ABI",
+            "ELF, PE/COFF and Mach-O binary file formats",
+            "Firmware and device register contracts"
+        ],
+        "forbidden_implementation_families": [
+            "Python and Python package/runtime/test metadata",
+            "C and C++ source, headers, libraries and runtime helpers",
+            "CMake build definitions and CMake-driven delivery",
+            "External assemblers, linkers and foreign application-language runtimes",
+            "Foreign-language workflow, generator, validator and packaging scripts"
+        ],
         "acceptance_gates": [
             "All first-party application and domain logic has a canonical Reaper source module.",
-            "Every retained native component has a versioned ABI and a Reaper adapter.",
-            "Shared golden fixtures prove Reaper-to-native observable behavior parity.",
-            "Production build, install, runtime and release paths do not require Python.",
-            "Tests, generators, validators and repository automation execute as Reaper tools.",
-            "A clean host completes the required Reaper-native bootstrap without Python.",
-            "Legacy implementations are removed only after migration evidence passes."
+            "The grammar, semantic model, diagnostics and typed IR have exactly one Reaper authority.",
+            "Every native target is emitted by Reaper code directly into target machine code and binary objects.",
+            "Every platform boundary has a versioned ABI contract and a Reaper-authored adapter.",
+            "Shared golden fixtures prove reference VM and native runtime observable parity.",
+            "Production runtime, CLI, Studio, LSP, DAP and repository automation do not require Python or C/C++.",
+            "Build, tests, package, install, rollback and release execute through Reaper-owned tooling without CMake.",
+            "A clean host completes signed stage-0 bootstrap and deterministic self-rebuild without foreign toolchains.",
+            "The tracked-tree Reaper-only inventory gate reports zero foreign implementation and build files.",
+            "Legacy implementations are removed only after positive, negative, boundary, recovery and compatibility evidence passes."
         ]
     }
 }
