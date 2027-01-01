@@ -1,0 +1,30 @@
+name: Reaper Potreby eight-cell flow
+
+on:
+  push:
+    branches:
+      - feat/potreby-procedural-combat-2027
+    paths:
+      - "games/potreby/**"
+      - ".github/workflows/potreby-flow.yml"
+  pull_request:
+    paths:
+      - "games/potreby/**"
+      - ".github/workflows/potreby-flow.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reaper-reference-runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Reaper reference runtime
+        run: python -m pip install -e .
+      - name: Execute Potreby acceptance suite
+        run: python -m reaper games/potreby/test_procedural_round_2027.rpr
