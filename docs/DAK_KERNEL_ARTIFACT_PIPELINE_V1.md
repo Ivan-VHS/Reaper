@@ -63,7 +63,9 @@ Tests cover a successful ET_REL-to-ET_EXEC build, allocatable assembler-style DA
 The native Reaper CLI exposes `reaper-freestanding-x86_64-v1`. It emits a
 SysV-callable `reaper_kernel_stage0` adapter around the verified scalar
 DABI64 program entry. The adapter builds the fixed 48-byte DABI64 call frame,
-calls `dak_program`, and returns a bounded status to a C kernel caller.
+calls the generated `dak_fn_1` stage-zero function directly, verifies both
+the DABI64 status and its zero-valued `i64` result, and returns a bounded
+status to a C kernel caller.
 It uses only the stack and direct calls; it does not import libc, allocate
 memory, or perform implicit host I/O.
 
