@@ -61,8 +61,14 @@ class LexerOperatorRegistryTests(unittest.TestCase):
         expressive = tokenize("left ?? right", syntax="reaper-expressive-v2")
         self.assertIn(("??", "??"), [(token.kind, token.value) for token in expressive])
 
-        with self.assertRaises(LexError):
-            tokenize("1..=2")
+        core_range = [
+            (token.kind, token.value)
+            for token in tokenize("1..=2")
+            if token.kind != "EOF"
+        ]
+        self.assertNotIn(("..=", "..="), core_range)
+        self.assertIn(("..", ".."), core_range)
+        self.assertIn(("=", "="), core_range)
         expressive_range = tokenize("1..=2", syntax="reaper-expressive-v2")
         self.assertIn(("..=", "..="), [
             (token.kind, token.value) for token in expressive_range
