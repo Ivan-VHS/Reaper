@@ -1,6 +1,16 @@
 # Reaper Portfolio Gateway v1.
 # Canonical ingress for the 13 currently accessible Ivan-VHS repositories.
-# This module discovers, validates and plans operations. It does not execute peers.
+# This module discovers, validates and plans operations.
+# Pure reference validators may be invoked through reference_check_v1; native/provider work remains gated.
+import "../ecosystem/pytyliki.rpr" as pytyliki
+import "../ecosystem/oplague/inspection.rpr" as oplague_inspection
+import "../ecosystem/ventusample.rpr" as ventusample
+import "../ecosystem/duck.rpr" as dak
+import "../ecosystem/dak/system.rpr" as dak_system
+import "../ecosystem/kaskad.rpr" as kaskad
+import "../ecosystem/kaskad/math.rpr" as kaskad_math
+import "../ecosystem/sam.rpr" as sam
+import "../ecosystem/kungen.rpr" as kungen
 
 export make PORTFOLIO_GATEWAY_SCHEMA := "reaper.portfolio-gateway/v1"
 export make PORTFOLIO_GATEWAY_VERSION := 1
@@ -50,7 +60,7 @@ export craft operation_catalog_v1() {
         ["ventusample", "audio.dsp.render", "native_audio", "audio.dsp.render", "native_adapter_required"],
 
         ["dak", "service.contract.validate", "pure", "none", "reference_runtime_contract"],
-        ["dak", "capability.request.plan", "capability_request", "system.capability.request", "native_adapter_required"],
+        ["dak", "capability.request.plan", "capability_request", "system.capability.request", "reference_runtime_contract"],
         ["dak", "kernel.operation.dispatch", "privileged", "os.kernel.dispatch", "native_adapter_required"],
 
         ["kaskad", "research.claim.validate", "pure", "none", "reference_runtime_contract"],
@@ -178,6 +188,67 @@ export craft validate_portfolio_v1() {
     }
 
     yield [true, "PASS", size(operations)]
+}
+
+ 
+# Invoke only pure, already-existing Reaper reference validators.
+# This does not invoke a native host, mutate peer state, or execute provider actions.
+export craft reference_check_v1(repository_id, operation_id, payload) {
+    make operation := find_operation_v1(repository_id, operation_id)
+    when operation == nothing {
+        yield [false, "PF-E0102", []]
+    }
+    when kind(payload) != "list" {
+        yield [false, "PF-E0202", []]
+    }
+    when size(payload) > 10000 {
+        yield [false, "PF-E0203", []]
+    }
+
+    when repository_id == "pytyliki" and operation_id == "processor.profile.validate" {
+        yield [true, "reference_result", pytyliki["validate_profile"](payload)]
+    }
+    when repository_id == "pytyliki" and operation_id == "benchmark.plan" {
+        when size(payload) != 3 {
+            yield [false, "PF-E0202", []]
+        }
+        yield [true, "reference_result", pytyliki["measurement_plan"](payload[0], payload[1], payload[2])]
+    }
+    when repository_id == "oplague" and operation_id == "device.snapshot.validate" {
+        yield [true, "reference_result", oplague_inspection["valid_inspection_snapshot"](payload)]
+    }
+    when repository_id == "ventusample" and operation_id == "audio.session.validate" {
+        yield [true, "reference_result", ventusample["session_valid"](payload)]
+    }
+    when repository_id == "ventusample" and operation_id == "sample_pack.manifest.validate" {
+        yield [true, "reference_result", ventusample["pack_manifest_valid"](payload)]
+    }
+    when repository_id == "dak" and operation_id == "service.contract.validate" {
+        yield [true, "reference_result", dak_system["valid_system_request"](payload)]
+    }
+    when repository_id == "dak" and operation_id == "capability.request.plan" {
+        yield [true, "reference_result", dak["capability_request_valid"](payload)]
+    }
+    when repository_id == "kaskad" and operation_id == "research.claim.validate" {
+        yield [true, "reference_result", kaskad["claim_record_valid"](payload)]
+    }
+    when repository_id == "kaskad" and operation_id == "rational.exact.validate" {
+        yield [true, "reference_result", kaskad_math["valid_rational"](payload)]
+    }
+    when repository_id == "sam" and operation_id == "merge.eligibility.evaluate" {
+        yield [true, "reference_result", sam["pull_request_gate"](payload)]
+    }
+    when repository_id == "sam" and operation_id == "merge.queue.plan" {
+        when size(payload) != 12 {
+            yield [false, "PF-E0202", []]
+        }
+        yield [true, "reference_result", sam["auto_merge_plan"](payload)]
+    }
+    when repository_id == "kungen" and operation_id == "learning.record.validate" {
+        yield [true, "reference_result", kungen["practice_session_valid"](payload)]
+    }
+
+    yield [false, "PF-E0201", [repository_id, operation_id, "no pure reference adapter is registered"]]
 }
 
 export craft plan_operation_v1(repository_id, operation_id, granted_capabilities, payload_bytes, budget_bytes) {
