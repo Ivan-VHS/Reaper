@@ -7,3 +7,12 @@ The linker merges .text, .rodata, .data and .bss, resolves local/global/weak sym
 This first target is static Linux x86-64. It does not implement PT_INTERP, dynamic libraries, archive extraction, GOT synthesis, TLS, unwind metadata, C runtime startup or PIE/ASLR. It expects a self-contained entry routine such as _start.
 
 The static linker consumes the in-memory ET_REL object model. Reaper's scalar AOT compiler still emits C17 and calls the host compiler, so direct source-to-ELF lowering is not yet connected.
+
+
+## DAK kernel artifact admission
+
+`reaper_dak_kernel_image_build` is the DAK-specific layer above this linker.
+It admits only DAK-marked ET_REL inputs with a compatible `.note.dak.abi`, emits
+a DAK-marked ET_EXEC with a `PT_NOTE`, and verifies the image through
+`reaper_elf64_plan_load`. The result is a statically linked, loader-plan
+validated artifact; it is not proof of a Limine boot or a running desktop.
