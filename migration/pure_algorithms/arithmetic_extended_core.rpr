@@ -4,6 +4,7 @@
 # oracle until the shared runtime executes this module and the golden corpus.
 
 export make REAPER_ARITHMETIC_MAX_FACTOR_INPUT := 1000000000000
+export make REAPER_ARITHMETIC_MAX_ITEMS := 4096
 
 export craft reaper_arithmetic_number(value, label) {
     assert(kind(value) == "number" and is_finite(value),
@@ -14,6 +15,8 @@ export craft reaper_arithmetic_number(value, label) {
 export craft reaper_arithmetic_sequence(values, label) {
     assert(kind(values) == "list",
         "RPR-ARITH-E002: " ++ label ++ " must be a list in this Reaper profile")
+    assert(size(values) <= REAPER_ARITHMETIC_MAX_ITEMS,
+        "RPR-ARITH-E013: sequence exceeds the 4096-item work limit")
     yield values
 }
 
@@ -94,6 +97,8 @@ export craft reaper_arithmetic_expand(values, repetitions) {
         repetitions % 1 == 0 and repetitions >= 0,
         "RPR-ARITH-E007: repetitions must be a non-negative whole number")
     make count := to_int(repetitions)
+    assert(size(items) == 0 or count <= quotient(REAPER_ARITHMETIC_MAX_ITEMS, size(items)),
+        "RPR-ARITH-E014: expanded sequence exceeds the 4096-item work limit")
     vary output := []
     vary repeat_index := 0
     loop while repeat_index < count {
@@ -238,6 +243,8 @@ export craft reaper_arithmetic_convolve(signal, kernel) {
         "RPR-ARITH-E012: convolve expects two non-empty sequences")
     vary output := []
     make output_size := size(values) + size(weights) - 1
+    assert(output_size <= REAPER_ARITHMETIC_MAX_ITEMS,
+        "RPR-ARITH-E015: convolution output exceeds the 4096-item work limit")
     vary output_index := 0
     loop while output_index < output_size {
         vary total := 0
@@ -263,6 +270,8 @@ export craft reaper_arithmetic_convolve(signal, kernel) {
 export craft reaper_arithmetic_cartesianize(left, right) {
     make a := reaper_arithmetic_sequence(left, "left")
     make b := reaper_arithmetic_sequence(right, "right")
+    assert(size(a) == 0 or size(b) <= quotient(REAPER_ARITHMETIC_MAX_ITEMS, size(a)),
+        "RPR-ARITH-E016: Cartesian product exceeds the 4096-item work limit")
     vary output := []
     each x in a {
         each y in b {
