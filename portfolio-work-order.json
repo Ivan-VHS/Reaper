@@ -29,7 +29,8 @@
       ],
       "evidence": "Artifact commit e525a0a27bd88d59c71a4e559e2c28c57d1db0bc; local task-record commit f8569bac0b85c0049299cffc4a298f6ea153d671. This is a benchmark profile; no hardware measurements are claimed.",
       "status": "implemented",
-      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2"
+      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2",
+      "role": "C11 native diagnostics, read-only hardware discovery and bounded performance measurement."
     },
     {
       "repository": "Ivan-VHS/Reaper",
@@ -65,7 +66,8 @@
       ],
       "evidence": "Measured from the current GitHub main files: 2,270 lines across the 15 Reaper runtime modules and 215 lines in the regression pack. Key commits: adapter f92618687cea01876ae7c50dc8b569ba6c00ed07; regression d27610f5d743183e90a6d7e80e2c22a3ca952cb6; final input guard 6953443769306dd262dcd7586b3d3792945b840f; CMake graph repair 0b2c6fafd299c00fcaad01edb11195e3a3e8980d; Reaper reference/VM CI 40d9cd9516c28942642aeba345ddef3d631ddda4; native C17/Zig CI 80f3816ccce8c56db242b20a7c8ed55ebab2f61a; runtime documentation 4741282ee9dd5decea52b81751d976ceaa736d4c; README commits dd7d38e45967aa3bf477f8157e71756e53cd072f and f42aa9c0fafb511b256bb3665f3690fbb15b54e5; portfolio gate workflow 7ccdba56714f6d5d58d879abc3d6f1432881cb75. Workflow runs were queued/in progress at last observation; no passing reference/VM/C17/Zig result is asserted.",
       "status": "implemented",
-      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2"
+      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2",
+      "role": "Canonical Reaper language, policy runtime, compiler/toolchain and portfolio orchestration."
     },
     {
       "repository": "Ivan-VHS/OPlague",
@@ -75,7 +77,8 @@
       ],
       "evidence": "Artifact commit 33d7b7d85d26d9fe89e8ac9584be294705c82100; local task-record commit 686bdc4907a2ff70522519fdbe8f0cb9b13311a6. No physical GPU provider or hardware qualification is claimed.",
       "status": "implemented",
-      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2"
+      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2",
+      "role": "Read-only device and driver evidence, graphics backend safety and qualification boundaries."
     },
     {
       "repository": "Ivan-VHS/VentuSample",
@@ -85,7 +88,8 @@
       ],
       "evidence": "Artifact commit 7bc490c34dc473ab3420be32b62536554cb46112; local task-record commit 0b6cb0700f80f3d62189ca0a07ed760d9dd8f4f9. No new audio assets or DSP kernels are claimed.",
       "status": "implemented",
-      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2"
+      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2",
+      "role": "Exclusive audio authoring, samples, creative DSP, mixing and offline rendering ownership."
     },
     {
       "repository": "Ivan-VHS/DAK",
@@ -95,7 +99,8 @@
       ],
       "evidence": "Artifact commit 38de5561f69bfd15a72d4264dcbc127a3dd55b7e; local task-record commit 3190ec01cd2cfcac8d33d64e2647ba9b01f6936f. Provider runtime conformance is not claimed.",
       "status": "implemented",
-      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2"
+      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2",
+      "role": "Duck operating-system kernel, user-space host services, platform ABI and desktop integration."
     },
     {
       "repository": "Ivan-VHS/Kaskad",
@@ -105,7 +110,8 @@
       ],
       "evidence": "Artifact commit a5823208563710b7a9530696b0c40a2ea6babc26; local task-record commit bf085b86e1f901b90445404dd5d6f1810cbd8367. Finite fixtures are specified; no exhaustive proof is claimed.",
       "status": "implemented",
-      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2"
+      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2",
+      "role": "Exact arithmetic, deterministic invariants, mathematical definitions and reproducible evidence."
     },
     {
       "repository": "Ivan-VHS/SAM",
@@ -115,7 +121,8 @@
       ],
       "evidence": "Artifact commit 4384e9ad0a17c37ef9cf16c2140d1bcca7354dc653e6684dba36b54a29fcdee0; local task-record commit c71582150397308d58175eceba2fae86bacd98304d2182cedcde1dc9ac73b1f2. This is a gate definition, not a passing release receipt.",
       "status": "implemented",
-      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2"
+      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2",
+      "role": "GitHub delivery orchestration, CI evidence receipts, release gates and merge safety."
     },
     {
       "repository": "Ivan-VHS/Kungen",
@@ -125,7 +132,8 @@
       ],
       "evidence": "Artifact commit dc81abb202e4e99b7ae876a79cf4269134417a4b55f6d3c5b870c37fbbd284bb; local task-record commit 3762e0133dfb0a22dfcca553a831ca4102ea6b4227096c808071ac51f279855a.",
       "status": "implemented",
-      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2"
+      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2",
+      "role": "Instructor curriculum, movement methodology, learning content and safeguarding."
     },
     {
       "repository": "Ivan-VHS/Potreby",
@@ -135,7 +143,8 @@
       ],
       "evidence": "Artifact commit 8b00cb615e7824f9f7b81558883d2239f90abb870e54cc300858643b2a40a352; local task-record commit 33b5dab1447117f7afe98d8074458370db56d27b32ec8592eb8155c734637b93. Direct game link is not claimed.",
       "status": "implemented",
-      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2"
+      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2",
+      "role": "Native C++20 fighting-game product, gameplay rules, match authority and deterministic game tests."
     },
     {
       "repository": "Ivan-VHS/DIND",
@@ -145,7 +154,8 @@
       ],
       "evidence": "Artifact commit 1d2328bfbe0d90def3cf9d3582bc83ab6e6125e43926c4fe93c459fc1585ffa6; local task-record commit 58adb2ef9c54f03078b9529d894887caf43a730d9bb9a6bcea3461acc5ee65df. No renderer/encoder is claimed.",
       "status": "implemented",
-      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2"
+      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2",
+      "role": "Video/animation timeline planning, frame manifests, media handoff and render orchestration."
     },
     {
       "repository": "Ivan-VHS/Noi",
@@ -155,7 +165,8 @@
       ],
       "evidence": "Artifact commit 8f5e8c76cc20076428cdb670561dcdf6e4eedca1c4092162217dba5494435dd6; local task-record commit 04fbb3d3ac20ad7ffcd780a58a7c0a230b9a2a392c9a269f7874ab4b09442142. No pixel capture comparison is claimed.",
       "status": "implemented",
-      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2"
+      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2",
+      "role": "Offline media review, raw-pixel verification, look-development and visual evidence."
     },
     {
       "repository": "Ivan-VHS/Builder-UPT",
@@ -165,7 +176,8 @@
       ],
       "evidence": "Artifact commit e0d15cfca719553b804b7876041694b25c692aadba8d1cd87f0a45858277f6a4; local task-record commit 786cd0d4297818d99c6d97153b3e91a480f7e33563ec3c555540e9caf8dd98a4. Plan execution and schema validation remain pending.",
       "status": "implemented",
-      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2"
+      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2",
+      "role": "Toolchain discovery, guarded build plans, artifact packaging and reproducible delivery."
     },
     {
       "repository": "Ivan-VHS/HopeYouRise",
@@ -202,7 +214,8 @@
       ],
       "evidence": "All 15 Reaper policy module mirrors, adapter and expanded test are committed on main. Integration doc commit fbbbb899b2b4f3bcf0a2c0da2a8e55898824eb698181af5d7cb0b25988ec7aac; expanded test mirror commit 73b3c3b5c00044818670d7454d69730badede730a1e779ad3d648f20946e35ed; adapter mirror commit 05ff63b8d29b9f5a6f74108684f567bde06ac6219b20faf442ce2c4a314207c9; local task-record commit fd077eb3f761abd435e8a3c2a9102528bfab98da80eaaf147813670f080d7125. Reaper/native CI results remain pending at last observation. Full-source portfolio archive also captures the current HYR Reaper Runtime Expansion v2 task and its complete deliverable set from the root .portfolio/task.json; task records are preserved as authored and catalogued by task ID. Full source archive infrastructure records all 12 companion snapshots, 13 repository task manifests, exact source commits, nested submodules and Git LFS; it preserves each project's native languages and assets.",
       "status": "implemented",
-      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2"
+      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2",
+      "role": "Canonical bounded C17 game-engine runtime, native rendering/physics and Reaper integration snapshots."
     }
   ],
   "completion_rule": "Keep this task implemented, not verified, until all 13 local .portfolio/task.json files use this task_id and name existing deliverables; Reaper reference-engine and VM conformance both pass on the same SHA; HYR C17 CTest and Zig 0.17.1 conformance pass on the exact native source SHA; and the Reaper portfolio gate validates the complete 13-row work order. Optional SDL2/image-codec jobs must be reported separately from the dependency-free core.",
