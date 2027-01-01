@@ -196,7 +196,7 @@
         "provenance/source-repositories.v1.json",
         "scripts/build_portfolio_bundle.sh"
       ],
-      "evidence": "HopeYouRise PR #6 merged as b9edbdc7feed9dd0d59e69a0f406c595a317b05a58a60a8892421a6949357a88. The subsequent main commit 3d296c7d7d84efa92a08b399186ffeda788e95ee9dacdef35453b30b8d35a99e0 aligns the contract evidence gate to the canonical game-engine workstream and changes the legacy Windows/Linux matrix checkout to use an advertised branch or PR merge ref. OmniRepo portfolio participation passed on main; exact C17/Zig/.NET results must still be checked. Archive documentation now includes the complete available chat development catalog, upstream source registry, native editor build guide and a fail-closed all-deliverables archive builder. The portable archive now includes the available conversation development catalog, source-role registry, full deliverable provenance and native editor build guide; packaging validates the canonical work order.",
+      "evidence": "HopeYouRise PR #6 merged as b9edbdc7feed9dd0d59e69a0f406c595a317b05a58a60a8892421a6949357a88. Main currently includes the native/editor integration at 9e156b2900068c5c732ff257dab027523fad2c0cc837b7ff95a607a047e47161. Commit 27c82d9aa287db17fe6f251642354cc224d9b6d184d95ece47e469d7f42caa9b wires hyr_editor_bridge as a shared CMake target and registers the editor, physics, replay and rollback tests once while preserving Zig/Jolt targets. The old contract-workflow domain assertion and stale-SHA Windows checkout have been repaired. OmniRepo participation passed on an earlier main revision; the latest C17/Zig/Windows/.NET workflow runs on current main are still queued, so this row remains implemented, not verified.",
       "status": "implemented"
     }
   ],
