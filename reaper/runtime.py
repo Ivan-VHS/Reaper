@@ -64,7 +64,6 @@ from .source import SourceMap
 from .token_catalog import token_catalog, token_info, token_is_reserved
 from .streaming import ResultValue, StreamValue
 from .system_functions import ReaperSystemFunctions
-from .neuro456 import Neuro456
 
 
 def _is_register_number(value: Any) -> bool:
@@ -156,6 +155,28 @@ class UserFunction:
     closure: Environment
     mood: dict[str, Any] = field(default_factory=dict)
 
+
+
+@dataclass(frozen=True, slots=True)
+class ResultValue:
+    is_ok: bool
+    value: Any = None
+    error: Any = None
+
+    @classmethod
+    def ok(cls, value: Any) -> "ResultValue":
+        return cls(True, value=value)
+
+    @classmethod
+    def err(cls, error: Any) -> "ResultValue":
+        return cls(False, error=error)
+
+    @property
+    def is_err(self) -> bool:
+        return not self.is_ok
+
+    def __repr__(self) -> str:
+        return f"Ok({self.value!r})" if self.is_ok else f"Err({self.error!r})"
 
 
 @dataclass(frozen=True, slots=True)
@@ -298,8 +319,7 @@ class Interpreter:
         self.debugger = debugger
         self.pipeline_observer = pipeline_observer
         self.consent_authority = consent_authority
-        self._worker_budgets: list[dict[str, Any]] = []
-        self.system_functions = ReaperSystemFunctions(self, override_authority)
+        self.system_functions = ReaperSystemFunctions(self)
         self.capsules = (
             CapsuleStore(
                 capsule_root,
@@ -1606,20 +1626,6 @@ class Interpreter:
             source = sequence(values)
             return self._keep(source, callback, function)
 
-        def filter_entries(mapping: Any, function: Any) -> dict[Any, Any]:
-            source = record_fields(mapping)
-            if len(source) > self.max_collection_items:
-                raise ValueError(
-                    f"collection item limit ({self.max_collection_items}) exceeded"
-                )
-            callback(function)
-            token = Token("BUILTIN", "filter_entries", 1, 1)
-            return {
-                key: item
-                for key, item in source.items()
-                if self._truthy(self._call(function, [key, item], token))
-            }
-
         def fold_values(values: Any, initial: Any, function: Any) -> Any:
             callback(function)
             token = Token("BUILTIN", "fold", 1, 1)
@@ -1752,135 +1758,23 @@ class Interpreter:
                 raise ValueError("RFC 3339 timestamp must include an explicit timezone")
             return result
 
-        def make_stream(source: Any) -> StreamValue:
-            token = Token("BUILTIN", "stream", 1, 1)
-            return StreamValue(
-                source,
-                max_items=self.max_collection_items,
-                on_step=lambda: self._tick(token),
-            )
+        def result_map_ok(value: Any, function: Any) -> ResultValue:
+            return map_ok(value, function)
 
-        def call_unary(function: Any, value: Any, name: str) -> Any:
-            return self._call(function, [value], Token("BUILTIN", name, 1, 1))
+        def result_map_err(value: Any, function: Any) -> ResultValue:
+            return map_err(value, function)
 
-        def map_values(values: Any, function: Any) -> Any:
-            callback(function)
-            token = Token("BUILTIN", "map", 1, 1)
-            if isinstance(values, StreamValue):
-                return values.map(lambda item: call_unary(function, item, "map"))
-            source = sequence(values)
-            result = []
-            for item in source:
-                self._tick(token)
-                result.append(self._call(function, [item], token))
-                if len(result) > self.max_collection_items:
-                    raise ValueError(f"collection item limit ({self.max_collection_items}) exceeded")
-            return result
+        def zip2_ok(left: Any, right: Any) -> ResultValue:
+            return zip_results([left, right])
 
-        def filter_values(values: Any, function: Any) -> Any:
-            callback(function)
-            token = Token("BUILTIN", "filter", 1, 1)
-            if isinstance(values, StreamValue):
-                return values.filter(lambda item: call_unary(function, item, "filter"))
-            source = sequence(values)
-            result = []
-            for item in source:
-                self._tick(token)
-                if self._call(function, [item], token):
-                    result.append(item)
-            return result
+        def zip3_ok(first: Any, second: Any, third: Any) -> ResultValue:
+            return zip_results([first, second, third])
 
-        def fold_values(values: Any, initial: Any, function: Any) -> Any:
-            callback(function)
-            token = Token("BUILTIN", "fold", 1, 1)
-            result = initial
-            source = values.iter_fused() if isinstance(values, StreamValue) else iter(sequence(values))
-            for item in source:
-                if not isinstance(values, StreamValue):
-                    self._tick(token)
-                result = self._call(function, [result, item], token)
-            return result
-
-        def map_new() -> dict[str, Any]:
-            return {}
-
-        def map_alter(value: Any, key: Any, function: Any) -> dict[str, Any]:
-            if not isinstance(value, dict):
-                raise TypeError("map_alter() expects a map")
-            if not isinstance(key, str):
-                raise TypeError("map_alter() key must be text")
-            callback(function)
-            present = key in value
-            current = value.get(key)
-            token = Token("BUILTIN", "map_alter", 1, 1)
-            # Compute before assignment: a failing callback leaves the input map unchanged.
-            updated = self._call(function, [present, current], token)
-            value[key] = updated
-            return value
-
-        def map_values_transform(value: Any, function: Any) -> dict[str, Any]:
-            fields = record_fields(value)
-            callback(function)
-            token = Token("BUILTIN", "map_values", 1, 1)
-            transformed: dict[str, Any] = {}
-            for key, item in fields.items():
-                self._tick(token)
-                transformed[key] = self._call(function, [item], token)
-            return transformed
-
-        def split_limit(value: Any, separator: Any, maximum_splits: Any) -> list[str]:
-            value = self._require_text(value)
-            separator = self._require_text(separator)
-            maximum_splits = integer(maximum_splits, "maximum split count")
-            if not separator:
-                raise ValueError("split_limit() separator cannot be empty")
-            if maximum_splits < 0:
-                raise ValueError("split_limit() maximum split count cannot be negative")
-            result = value.split(separator, maximum_splits)
-            if len(result) > self.max_collection_items:
-                raise ValueError(f"collection item limit ({self.max_collection_items}) exceeded")
-            return result
-
-        def is_finite_value(value: Any) -> bool:
-            return _is_register_number(value)
-
-        def to_int_value(value: Any) -> int:
-            return to_integer(value)
-
-        def to_float_value(value: Any) -> float:
-            if isinstance(value, bool) or not isinstance(value, (int, float, str)):
-                raise TypeError("expected a finite number or decimal numeric text")
+        def max_or(first: Any, second: Any) -> Any:
             try:
-                result = float(value)
-            except (ValueError, OverflowError) as error:
-                raise ValueError("text must contain a decimal number") from error
-            if not math.isfinite(result):
-                raise ValueError("number must be finite")
-            return result
-
-        def parse_rfc3339_value(value: Any) -> datetime:
-            value = self._require_text(value)
-            fractional = re.search(r"\.(\d+)(?=Z$|[+-]\d{2}:?\d{2}$)", value)
-            if fractional is not None and len(fractional.group(1)) > 6:
-                raise ValueError("fractional seconds must contain at most six digits")
-            normalized = value[:-1] + "+00:00" if value.endswith("Z") else value
-            try:
-                parsed = datetime.fromisoformat(normalized)
-            except ValueError as error:
-                raise ValueError("invalid RFC 3339 timestamp") from error
-            if parsed.tzinfo is None or parsed.utcoffset() is None:
-                raise ValueError("RFC 3339 timestamp requires an explicit timezone")
-            return parsed
-
-        def parse_result(function: Callable[[Any], Any], value: Any) -> ResultValue:
-            try:
-                return ResultValue.ok(function(value))
-            except (TypeError, ValueError, OverflowError) as error:
-                return ResultValue.err(str(error))
-
-        def max_or(values: Any, fallback: Any) -> Any:
-            source = sequence(values)
-            return max(source) if len(source) else fallback
+                return max(first, second)
+            except TypeError as error:
+                raise TypeError("max_or() expects comparable values") from error
 
         def analysis_empty() -> dict[str, Any]:
             return {
@@ -1888,9 +1782,7 @@ class Interpreter:
                 "valid_lines": 0,
                 "invalid_lines": 0,
                 "by_service": {},
-                "errors": [],
             }
-
 
         def require_result(value: Any) -> ResultValue:
             if not isinstance(value, ResultValue):
