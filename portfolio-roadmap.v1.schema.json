@@ -43,10 +43,17 @@
         "repository_roadmaps",
         "local_task_record",
         "central_work_order",
-        "existing_reaper_roadmap"
+        "existing_reaper_roadmap",
+        "master_roadmap"
       ],
       "additionalProperties": {
         "type": "string"
+      },
+      "properties": {
+        "master_roadmap": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
     "repositories": {
