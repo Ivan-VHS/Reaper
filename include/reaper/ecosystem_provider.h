@@ -99,6 +99,13 @@ typedef struct ReaperEcosystemProviderDescriptorV1 {
     void *provider_context;
 } ReaperEcosystemProviderDescriptorV1;
 
+/* Every provider module exposes one initializer symbol with this signature.
+ * The host owns context lifetime and registers the returned descriptor. */
+typedef ReaperEcosystemStatus (*ReaperEcosystemProviderInitFn)(
+    void *host_context,
+    ReaperEcosystemProviderDescriptorV1 *out_descriptor
+);
+
 typedef struct ReaperEcosystemProviderSlotV1 {
     char repository_id[REAPER_ECOSYSTEM_REPO_ID_CAPACITY];
     uint64_t capabilities;
