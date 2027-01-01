@@ -6,6 +6,9 @@ Reaper is the single orchestration and language entry point for the 13-repositor
 
 ## Entry points
 
+- Canonical coordinator manifest: `ecosystem/reaper-participant.v1.json`
+- Shared participant descriptor schema: `ecosystem/participant.v1.schema.json`
+
 - Registry: `ecosystem/portfolio.v1.json`
 - Registry schema: `ecosystem/portfolio.v1.schema.json`
 - Reaper routing contract: `reaper/portfolio_gateway.rpr`
