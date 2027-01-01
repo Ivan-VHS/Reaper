@@ -23,7 +23,7 @@ This is a service layer for the current Python reference runtime. It does not cl
 | `text_shield` | Explainable spam score and action recommendation | `text`, optional `links` and `banned_phrases` |
 | `physics_bench` | Kinetic energy, mechanical work and efficiency | `run` |
 | `bf_vm` | Bounded implementation of all eight Brainfuck commands | `code`, optional input and VM limits |
-| `content_foundry` | Unified creative content workspace; deterministic assets and read-only six-modality local neural-provider routing | `task` plus task-specific fields |
+| `content_foundry` | Offline creative content generator and local-tool router | `task` plus task-specific fields |
 | `application_forge` | Requirement analysis, evidence-gap audit, deterministic repair planning and bounded scaffolding | `task`, `project`, `source_tool_ids?`, `requirements[]`, `inventory?` |
 | `motion_studio` | DIND frame-animation project validation and render-plan hand-off; no renderer process is launched | `task`, `project` |
 
