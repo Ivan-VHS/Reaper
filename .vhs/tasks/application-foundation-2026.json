@@ -1,0 +1,10 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "application-foundation-2026",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "domain-integration-engineering",
+  "primary_language": "reaper",
+  "selected_languages": ["c", "reaper"],
+  "rationale": "Reaper owns shared application policy and integration contracts; a bounded C17 native layer implements admission, budgets, rate limiting and resilience primitives."
+}

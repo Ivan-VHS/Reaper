@@ -1,0 +1,70 @@
+{
+  "schema": "vhs.application-foundation-profile.v1",
+  "version": "1.0.0",
+  "repository": "Ivan-VHS/Reaper",
+  "product_role": "Canonical general application policy, contracts and cross-project orchestration.",
+  "execution_model": "Local-first compiler, runtime, IDE and bounded local backend.",
+  "implemented": [
+    "identity.tenant_scoped_sessions",
+    "identity.role_scoped_records",
+    "data.append_only_audit",
+    "data.versioned_domain_records",
+    "network.bounded_local_backend",
+    "operations.bounded_execution_trace",
+    "client.locale_tag_support"
+  ],
+  "partial": [
+    "identity.tenant_role_admission",
+    "operations.feature_flag_records",
+    "integration.webhook_envelopes",
+    "data.local_snapshot_audit"
+  ],
+  "pending_ci": [
+    "identity.agent_owner_abac_jit",
+    "identity.human_approval",
+    "ai.compute_budgets",
+    "network.token_bucket",
+    "network.circuit_breaker"
+  ],
+  "host_required": [
+    "identity.passkeys",
+    "identity.credential_signature_verification",
+    "identity.credential_revocation",
+    "identity.sandbox_microvm_tee",
+    "ai.mcp_transport",
+    "operations.secret_store",
+    "operations.open_telemetry_exporter",
+    "operations.distributed_trace_collector"
+  ],
+  "planned": [
+    "ai.context_provenance",
+    "ai.prompt_injection_defense",
+    "ai.tool_allowlists",
+    "data.durable_idempotency",
+    "data.conflict_resolution",
+    "network.retry_backoff_jitter",
+    "network.bulkheads",
+    "operations.slo",
+    "operations.progressive_delivery",
+    "operations.health_readiness",
+    "client.accessibility_conformance",
+    "integration.signed_webhook_delivery",
+    "integration.sbom_attestation"
+  ],
+  "not_applicable": [],
+  "boundaries": [
+    "Native admission functions consume host-verified claims; they do not verify passkey assertions or signed tokens.",
+    "The C token bucket and circuit breaker are caller-owned and require host synchronization and durable state when shared across processes.",
+    "The local backend is not an edge network or a production multi-region service.",
+    "No sandbox, MCP server, telemetry collector or secret manager is claimed by the portable native library."
+  ],
+  "evidence": [
+    "docs/APPLICATION_FOUNDATION_2026.md",
+    "docs/REAPER_NATIVE_STRICT_DOMAIN_STRUCTS_V1.md",
+    "docs/REAPER_SYSTEM_FEATURES_V1.md",
+    "reaper/audit.py",
+    "include/reaper/execution_trace.h",
+    "src/execution_trace.c",
+    "docs/BACKEND_ENGINEERING_STANDARD.md"
+  ]
+}
