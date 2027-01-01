@@ -269,6 +269,8 @@ jobs:
     python -m reaper --check applications/suite_consolidation/main.rpr
     python -m reaper --check applications/suite_consolidation/checks.rpr
     python -m reaper applications/suite_consolidation/checks.rpr | tee suite-consolidation-checks.txt
+    python -m reaper applications/suite_consolidation/generate_projection.rpr
+    git diff --exit-code -- applications/suite_consolidation/suite-catalog.generated.mjs
     grep -q "PASS suite.consolidation.contract" suite-consolidation-checks.txt
 
 - name: Validate SaaS Common v1 and all Reaper application integrations
