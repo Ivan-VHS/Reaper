@@ -438,25 +438,20 @@ target_include_directories(reaper_lineage PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/inc
 add_library(reaper_architecture STATIC src/architecture.c)
 target_include_directories(reaper_architecture PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-# Bounded deterministic intent ranking and preview preparation for the global builder.
-add_library(reaper_global_builder_neuro STATIC src/global_builder_neuro.c)
-target_include_directories(reaper_global_builder_neuro PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+# Bounded interprocedural effect inference for the canonical Reaper semantic layer.
+add_library(reaper_effect_analysis STATIC src/effect_analysis.c)
+target_include_directories(reaper_effect_analysis PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_effect_analysis PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
-    target_compile_options(reaper_global_builder_neuro PRIVATE /W4)
+    target_compile_options(reaper_effect_analysis PRIVATE /W4)
 else()
-    target_compile_options(reaper_global_builder_neuro PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    target_compile_options(reaper_effect_analysis PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
-
-add_library(reaper_varint STATIC src/varint.c)
-target_include_directories(reaper_varint PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-
-add_library(reaper_semantic_gate STATIC src/semantic_gate.c)
-target_include_directories(reaper_semantic_gate PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 set(_reaper_static_leaf_targets
     reaper_varint reaper_semantic_gate reaper_locale_tag reaper_capability_suite reaper_chatgpt_github_fabric reaper_hardware
     reaper_system_features reaper_evolution reaper_lineage
-    reaper_architecture reaper_snapshot_audit reaper_fixed_q16
+    reaper_architecture reaper_snapshot_audit reaper_effect_analysis
 )
 set_target_properties(${_reaper_static_leaf_targets} PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
@@ -501,7 +496,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_cfg_dominance reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics reaper_polyglot reaper_varint reaper_semantic_gate)
+target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_effect_analysis reaper_volt15 reaper_intrinsics)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -1162,10 +1157,10 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-hw-graph-tests PRIVATE reaper_core)
  add_test(NAME native-hardware-graph COMMAND reaper-hw-graph-tests)
 
- add_executable(reaper-firmware-tests tests/test_firmware.c)
- target_link_libraries(reaper-firmware-tests PRIVATE reaper_firmware)
- reaper_enable_native_test_assertions(reaper-firmware-tests)
- add_test(NAME native-firmware-backend COMMAND reaper-firmware-tests)
+ add_executable(reaper-effect-analysis-tests tests/test_effect_analysis.c)
+ target_link_libraries(reaper-effect-analysis-tests PRIVATE reaper_effect_analysis)
+ reaper_enable_native_test_assertions(reaper-effect-analysis-tests)
+ add_test(NAME native-effect-analysis COMMAND reaper-effect-analysis-tests)
 
  add_executable(reaper-system-tests tests/test_system.c)
  target_link_libraries(reaper-system-tests PRIVATE reaper_system)
