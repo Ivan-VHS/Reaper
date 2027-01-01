@@ -79,7 +79,7 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 - [DABI64 Desktop Host](DABI64_DESKTOP_HOST_V1.md) — desktop ABI and host-provider boundary.
 - [Native Store Intrinsics v1 RFC](RFC_NATIVE_STORE_V1.md) — proposed `store.*` API, StoreHost ABI, SQLite adapter profile and conformance gates; specification only.
 - [Hardware Workspace v1](HARDWARE_WORKSPACE_V1.md) — executable Reaper contracts for target profiles, manifests, memory maps, resource budgets, inspection IR, simulator plans, captured debugging and authorization preflight.
-- [GPU Program and Talent Contract v1](REAPER_GPU_PROGRAM_AND_TALENT_CONTRACT_V1.md) — typed GPU artifact decoding, extensible talent graphs, pre-program snapshots, bus-path validation, bounded dropout decisions and explicit cloud-neural proposal gates; reference-policy design only.
+- [Linux UIO Hardware Backend](LINUX_UIO_HARDWARE_BACKEND.md) — bounded Linux physical MMIO transport for UIO-exported device maps, with explicit access grants.
 
 - [Game Engine & HopeYouRise Portfolio v1](GAME_ENGINE_AND_HYR_PORTFOLIO_V1.md) — consolidated ownership, HYR C17 maturity, Reaper policies, DAK host boundaries, Potreby adapter and 0–100 roadmap.
 - [Unified Capability Federation v1](REAPER_CAPABILITY_FEDERATION_V1.md) — evidence-governed maturity map for visual, game, audio, interoperability and self-improvement capabilities.

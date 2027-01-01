@@ -101,59 +101,16 @@ endif()
 add_library(reaper_hardware STATIC src/hardware.c)
 target_include_directories(reaper_hardware PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-# Adapter-driven firmware transaction service; physical mechanisms stay in the trusted host adapter.
-add_library(reaper_firmware STATIC src/firmware.c)
-target_include_directories(reaper_firmware PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_library(reaper_hardware_uio STATIC src/hardware_uio.c)
+    target_include_directories(reaper_hardware_uio PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(reaper_hardware_uio PUBLIC reaper_hardware)
+    set_target_properties(reaper_hardware_uio PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    target_compile_options(reaper_hardware_uio PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
 
 add_library(reaper_locale_tag STATIC src/locale_tag.c)
 target_include_directories(reaper_locale_tag PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-
-add_library(reaper_neko STATIC src/neko.c src/neko_addon.c)
-target_include_directories(reaper_neko PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-if(MSVC)
-    target_compile_options(reaper_neko PRIVATE /W4)
-else()
-    target_compile_options(reaper_neko PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-add_library(reaper_neko_runtime STATIC src/neko_runtime.c)
-target_include_directories(reaper_neko_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-if(MSVC)
-    target_compile_options(reaper_neko_runtime PRIVATE /W4)
-else()
-    target_compile_options(reaper_neko_runtime PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-# Reaper source-role and module composition adapters share the NEKO extension core.
-add_library(reaper_source_extension STATIC src/source_extension.c)
-target_include_directories(reaper_source_extension PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_source_extension PUBLIC reaper_neko)
-add_library(reaper_file_composition STATIC src/file_composition.c)
-target_include_directories(reaper_file_composition PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_file_composition PUBLIC reaper_neko)
-if(MSVC)
-    target_compile_options(reaper_file_composition PRIVATE /W4)
-else()
-    target_compile_options(reaper_file_composition PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-set_target_properties(reaper_neko reaper_neko_runtime reaper_source_extension reaper_file_composition PROPERTIES POSITION_INDEPENDENT_CODE ON)
-if(MSVC)
-    target_compile_options(reaper_source_extension PRIVATE /W4)
-else()
-    target_compile_options(reaper_source_extension PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-
-add_library(reaper_evolution STATIC src/evolution.c)
-target_include_directories(reaper_evolution PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-
-add_library(reaper_realization STATIC
-    src/realization.c
-    src/realization_evolution_gate.c
-    src/sha256.c
-)
-target_include_directories(reaper_realization PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_realization PUBLIC reaper_evolution reaper_frameworks)
 
 add_library(reaper_token_catalog STATIC src/token_catalog.c)
 target_include_directories(reaper_token_catalog PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -278,110 +235,6 @@ reaper_add_source_module(reaper_frontend_objects
     src/music_genre.c
 )
 
-reaper_add_source_module(reaper_ir_objects
-    src/ir.c
-    src/optimizer.c
-    src/lower.c
-)
-
-# Native typed expression compiler: AST -> HIR -> MIR -> LIR.
-# Kept separate from the legacy stack IR while both are in active use.
-reaper_add_source_module(reaper_compiler_ir_objects
-    src/compiler_frontend.c
-    src/compiler_ir.c
-    src/compiler_pipeline.c
-)
-
-# Independently buildable Canonical Typed IR verifier and bounded C17 source emitter.
-add_library(reaper_typed_ir STATIC
-    src/typed_ir.c
-)
-target_include_directories(reaper_typed_ir PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-
-# Preserve the established target name while making it own only C17 lowering.
-add_library(reaper_typed_ir_backend STATIC
-    src/typed_ir_backend.c
-)
-target_include_directories(reaper_typed_ir_backend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_typed_ir_backend PUBLIC reaper_typed_ir)
-
-foreach(target reaper_typed_ir reaper_typed_ir_backend)
-    if(MSVC)
-        target_compile_options(${target} PRIVATE /W4)
-    else()
-        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-    endif()
-endforeach()
-
-add_library(reaper_typed_ir_v2 STATIC src/typed_ir_v2.c)
-target_include_directories(reaper_typed_ir_v2 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_typed_ir_v2 PUBLIC reaper_typed_ir_backend)
-if(MSVC)
-    target_compile_options(reaper_typed_ir_v2 PRIVATE /W4)
-else()
-    target_compile_options(reaper_typed_ir_v2 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-# Independent v1 semantic admission verifier for effects, ownership and budgets.
-add_library(reaper_semantic_obligations STATIC src/semantic_obligations.c)
-target_include_directories(reaper_semantic_obligations PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-set_target_properties(reaper_semantic_obligations PROPERTIES POSITION_INDEPENDENT_CODE ON)
-
-# Canonical coarse source-language effect vocabulary (distinct from target effects).
-add_library(reaper_source_effect_registry STATIC src/effect_registry.c)
-target_include_directories(reaper_source_effect_registry PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-set_target_properties(reaper_source_effect_registry PROPERTIES
-    C_STANDARD 17
-    C_STANDARD_REQUIRED ON
-    C_EXTENSIONS OFF
-    POSITION_INDEPENDENT_CODE ON
-)
-if(MSVC)
-    target_compile_options(reaper_source_effect_registry PRIVATE /W4)
-else()
-    target_compile_options(reaper_source_effect_registry PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-# HopeYouRise deterministic real-time combat policy and contact adjudication.
-add_library(reaper_hope_you_rise_combat STATIC src/hope_you_rise_combat.c)
-target_include_directories(reaper_hope_you_rise_combat PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-if(MSVC)
-    target_compile_options(reaper_hope_you_rise_combat PRIVATE /W4)
-else()
-    target_compile_options(reaper_hope_you_rise_combat PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-add_library(reaper_snapshot_audit STATIC src/snapshot_audit.c)
-target_include_directories(reaper_snapshot_audit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-
-# C17 cross-repository BAV verdict policy shared by native Reaper hosts.
-add_library(reaper_bav_federation STATIC src/bav_federation.c)
-target_include_directories(reaper_bav_federation PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-if(MSVC)
-    target_compile_options(reaper_bav_federation PRIVATE /W4)
-else()
-    target_compile_options(reaper_bav_federation PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-# Strict, statically typed C17 representations for fixed domain contracts.
-add_library(reaper_strict_types_v1 STATIC src/strict_types_v1.c)
-target_include_directories(reaper_strict_types_v1 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-set_target_properties(reaper_strict_types_v1 PROPERTIES POSITION_INDEPENDENT_CODE ON)
-if(MSVC)
-    target_compile_options(reaper_strict_types_v1 PRIVATE /W4)
-else()
-    target_compile_options(reaper_strict_types_v1 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-# Bounded language grammar, variance, effects and ownership analysis.
-add_library(reaper_language_foundations STATIC src/language_foundations.c)
-target_include_directories(reaper_language_foundations PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-if(MSVC)
-    target_compile_options(reaper_language_foundations PRIVATE /W4)
-else()
-    target_compile_options(reaper_language_foundations PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
 reaper_add_source_module(reaper_data_objects
     src/harw.c
     src/harw_value.c
@@ -472,7 +325,10 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_intent)
+target_link_libraries(reaper_core PUBLIC reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_libraries(reaper_core PUBLIC reaper_hardware_uio)
+endif()
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -1440,9 +1296,10 @@ install(TARGETS reaper_ffi_shared
  RUNTIME DESTINATION bin
  ARCHIVE DESTINATION lib
 )
-install(TARGETS reaper_platform_runtime ARCHIVE DESTINATION lib)
+install(TARGETS reaper_hardware ARCHIVE DESTINATION lib)
 install(TARGETS reaper_system ARCHIVE DESTINATION lib)
-install(TARGETS reaper_toolforge ARCHIVE DESTINATION lib)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+ install(TARGETS reaper_hardware_uio ARCHIVE DESTINATION lib)
+endif()
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
-install(TARGETS reaper_intent ARCHIVE DESTINATION lib)
-install(FILES include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/intent.h DESTINATION include/reaper)
+install(FILES include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/hardware.h include/reaper/hardware_uio.h DESTINATION include/reaper)
