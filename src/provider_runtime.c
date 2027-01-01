@@ -241,6 +241,40 @@ ReaperSaturationStatus reaper_provider_runtime_load(
     return REAPER_SATURATION_OK;
 }
 
+ReaperSaturationStatus reaper_provider_runtime_bootstrap(
+    ReaperProviderRuntime *runtime,
+    const ReaperProviderManifestEntryV1 *manifest_entries,
+    size_t manifest_entry_count,
+    char *error,
+    size_t error_capacity
+) {
+    ReaperSaturationStatus status;
+    if (runtime == NULL || manifest_entries == NULL || manifest_entry_count == 0U ||
+        manifest_entry_count > REAPER_PROVIDER_RUNTIME_MAX_MODULES) {
+        write_error(error, error_capacity, "invalid provider startup manifest");
+        return REAPER_SATURATION_INVALID_ARGUMENT;
+    }
+    status = reaper_provider_runtime_init(runtime);
+    if (status != REAPER_SATURATION_OK) {
+        write_error(error, error_capacity, "provider runtime initialization failed");
+        return status;
+    }
+    for (size_t index = 0U; index < manifest_entry_count; ++index) {
+        status = reaper_provider_runtime_load(runtime, &manifest_entries[index], error, error_capacity);
+        if (status != REAPER_SATURATION_OK) {
+            reaper_provider_runtime_destroy(runtime);
+            return status;
+        }
+    }
+    status = reaper_provider_runtime_seal(runtime);
+    if (status != REAPER_SATURATION_OK) {
+        reaper_provider_runtime_destroy(runtime);
+        write_error(error, error_capacity, "provider registry sealing failed");
+        return status;
+    }
+    return REAPER_SATURATION_OK;
+}
+
 ReaperSaturationStatus reaper_provider_runtime_seal(ReaperProviderRuntime *runtime) {
     ReaperSaturationStatus status;
     if (runtime == NULL || runtime->initialized == 0U ||
