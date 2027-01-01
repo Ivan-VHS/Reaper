@@ -39,9 +39,13 @@ jobs:
         run: |
           python -m reaper --check backend/portfolio_gateway.v1.rpr
           python -m reaper --check tests/portfolio_gateway.v1.rpr
-      - name: Execute fail-closed portfolio gateway tests
+          python -m reaper --check reaper/portfolio_cli.rpr
+          python -m reaper --check tests/portfolio_cli.v1.rpr
+      - name: Execute gateway and single-entry CLI conformance tests
         shell: bash
         run: |
           set -euo pipefail
           python -m reaper tests/portfolio_gateway.v1.rpr | tee portfolio-gateway-v1.txt
           grep -qx "REAPER_PORTFOLIO_GATEWAY_V1:PASS" portfolio-gateway-v1.txt
+          python -m reaper tests/portfolio_cli.v1.rpr | tee portfolio-cli-v1.txt
+          grep -qx "REAPER_PORTFOLIO_CLI_V1:PASS" portfolio-cli-v1.txt
