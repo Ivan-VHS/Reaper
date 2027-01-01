@@ -1,0 +1,52 @@
+{
+  "schema_version": "1.0.0",
+  "repository": "Ivan-VHS/Reaper",
+  "canonical_typography_source": "Ivan-VHS/DAK",
+  "registry_url": "https://raw.githubusercontent.com/Ivan-VHS/DAK/main/design-system/typography/registry.v1.json",
+  "stylesheet_url": "https://raw.githubusercontent.com/Ivan-VHS/DAK/main/design-system/typography/typography.css",
+  "documentation_url": "https://github.com/Ivan-VHS/DAK/blob/main/design-system/typography/README.md",
+  "audit_url": "https://github.com/Ivan-VHS/DAK/blob/main/docs/TYPOGRAPHY_15_LANGUAGE_AUDIT.md",
+  "target_language_profiles": 15,
+  "locales": [
+    "en",
+    "uk",
+    "ru",
+    "es",
+    "fr",
+    "de",
+    "pl",
+    "pt",
+    "tr",
+    "it",
+    "ar",
+    "hi",
+    "zh-Hans",
+    "ja",
+    "ko"
+  ],
+  "repository_role": "Reaper native editor, IDE, terminal, diagnostics and desktop typography; native loader keeps platform font registration and script shaping in Reaper-owned code.",
+  "integration_guidance": "Connect the existing native font subsystem and Duck Foundry tooling to the canonical registry; preserve per-face source licenses and use script-aware fallback stacks until verified binaries are restored.",
+  "status": "PROTECTED_BRANCH_ASSET_PR_FLOW_READY_CANONICAL_RELEASE_PENDING",
+  "font_binary_delivery": "workflow_downloads_verifies_and_opens_reviewable_pr_after_canonical_release",
+  "policy": [
+    "Do not fabricate or rename font binaries.",
+    "Do not claim a custom family is installed until its real binary and SHA-256 have been verified.",
+    "Keep script-appropriate platform fallbacks and shaping support.",
+    "Preserve upstream licenses and attribution for third-party fonts.",
+    "Keep native font parsing, shaping and atlas code in their existing Reaper ownership boundary."
+  ],
+  "package_release": {
+    "canonical_repository": "Ivan-VHS/DAK",
+    "tag": "vhs-typography-1.0.0",
+    "archive": "unified-15-language-foundry.zip",
+    "download_url": "https://github.com/Ivan-VHS/DAK/releases/download/vhs-typography-1.0.0/unified-15-language-foundry.zip",
+    "locale_families": 15,
+    "face_records": 50,
+    "native_files": 46,
+    "woff2_files": 44,
+    "cjk_native_collection_files": 2,
+    "asset_target": "assets/fonts/unified-15",
+    "status": "WAITING_FOR_CANONICAL_RELEASE"
+  },
+  "embedding_workflow": ".github/workflows/embed-unified-typography.yml"
+}
