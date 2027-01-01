@@ -1,12 +1,26 @@
 # Ivan-VHS Project Portfolio
 
-> Canonical cross-repository index for the Ivan-VHS engineering portfolio. Each project remains an independently versioned repository with its own source tree, build, release process and implementation boundaries.
+> **Current authoritative inventory (2027-01-01):** the live GitHub-connected portfolio contains 13 repositories. Every user-assigned task requires a substantive contribution from every repository. The canonical roles, 13-row work order and CI gate are maintained in [ALL_REPOSITORIES_EXECUTION_STANDARD.md](../ALL_REPOSITORIES_EXECUTION_STANDARD.md) and [portfolio-work-order.json](../portfolio-work-order.json). The historical tables below are retained as reference material and do not define current portfolio membership.
 
-**Maintainer namespace:** [Ivan-VHS on GitHub](https://github.com/Ivan-VHS)  
-**Programming language:** [Reaper](https://github.com/Ivan-VHS/Reaper)  
-**Operating-system project:** [DAK](https://github.com/Ivan-VHS/DAK) (repository slug: `DAK`)
+## Current 13-repository inventory
 
-## Project map
+| Repository | Current role |
+|---|---|
+| [Pytyliki](https://github.com/Ivan-VHS/Pytyliki) | C11 processor diagnostics, read-only discovery and bounded hardware measurements. |
+| [Reaper](https://github.com/Ivan-VHS/Reaper) | Flow-first language/toolchain, Studio and canonical portfolio orchestration. |
+| [OPlague](https://github.com/Ivan-VHS/OPlague) | Windows device/driver/package inspection and safety evidence. |
+| [VentuSample](https://github.com/Ivan-VHS/VentuSample) | Sole audio-production owner: sample creation, DSP, rendering and workstation. |
+| [DAK](https://github.com/Ivan-VHS/DAK) | Duck operating-system project; DAK is the repository slug. |
+| [Kaskad](https://github.com/Ivan-VHS/Kaskad) | K3 mathematical research corpus and exact reference implementation. |
+| [SAM](https://github.com/Ivan-VHS/SAM) | Guarded GitHub PR, merge-queue and delivery control plane. |
+| [Kungen](https://github.com/Ivan-VHS/Kungen) | Karate school methodology, curriculum and governance handbook. |
+| [Potreby](https://github.com/Ivan-VHS/Potreby) | Native C++20 fighting-game project. |
+| [DIND](https://github.com/Ivan-VHS/DIND) | Reaper-native video/animation planning and production orchestration. |
+| [Noi](https://github.com/Ivan-VHS/Noi) | Offline-first video player and look-development workstation. |
+| [Builder-UPT](https://github.com/Ivan-VHS/Builder-UPT) | Local build planning, guarded execution, receipts and release packaging. |
+| [HopeYouRise](https://github.com/Ivan-VHS/HopeYouRise) | Reusable bounded C17 game-engine runtime (HYR), deterministic simulation and staged rendering foundations. |
+
+## Historical project map (superseded by the current inventory above)
 
 | Project | Scope | Canonical entry point |
 |---|---|---|

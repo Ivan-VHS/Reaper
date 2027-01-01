@@ -67,7 +67,7 @@ This rule never authorizes fabricated test results, unsupported claims, unsafe b
 | [DIND](https://github.com/Ivan-VHS/DIND) | Creative work plans, scene/shot/job contracts, dependency graphs, media hand-off and execution-boundary checks. |
 | [Noi](https://github.com/Ivan-VHS/Noi) | Media review, playback/look-development integration, asset/profile contracts and reproducible visual checks. |
 | [Builder-UPT](https://github.com/Ivan-VHS/Builder-UPT) | Toolchain discovery, build-plan integration, guarded execution, artifact hashes and delivery receipts. |
-| [HopeYouRise](https://github.com/Ivan-VHS/HopeYouRise) | Portfolio-level coordination, bootstrap, cross-repository traceability and integration evidence; do not invent an unprovided product scope. |
+| [HopeYouRise](https://github.com/Ivan-VHS/HopeYouRise) | Reusable bounded C17 game-engine runtime (HYR), deterministic simulation and staged rendering foundations. |
 
 ## 6. Standard execution sequence
 

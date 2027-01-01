@@ -136,7 +136,7 @@ The live GitHub-connected Ivan-VHS portfolio contains 13 repositories. Every use
 | [DIND](https://github.com/Ivan-VHS/DIND) | Reaper-native video and animation production planning/orchestration. |
 | [Noi](https://github.com/Ivan-VHS/Noi) | Offline-first video player and look-development workstation. |
 | [Builder-UPT](https://github.com/Ivan-VHS/Builder-UPT) | Local build planning, guarded execution, receipts and release packaging. |
-| [HopeYouRise](https://github.com/Ivan-VHS/HopeYouRise) | Portfolio coordination, repository bootstrap and cross-repository integration evidence until its product scope is formally established. |
+| [HopeYouRise](https://github.com/Ivan-VHS/HopeYouRise) | Reusable bounded C17 game-engine runtime (HYR), deterministic simulation and staged rendering foundations. |
 
 Cross-repository execution is mandatory without collapsing ownership. Each project contributes through the implementation, contract, adapter, test, verification, tooling, research, documentation or other durable artifact that fits its actual role. Audio production remains owned by VentuSample; merge actuation remains guarded by SAM; operating-system product naming is Duck (repository slug DAK); Reaper remains the programming language and portfolio coordinator.
 

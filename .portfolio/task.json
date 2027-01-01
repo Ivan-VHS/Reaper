@@ -8,7 +8,9 @@
     "SYSTEM_CONTEXT.prompt",
     "portfolio-work-order.json",
     "tools/portfolio_work_order_gate.py",
-    ".github/workflows/portfolio-work-order.yml"
+    ".github/workflows/portfolio-work-order.yml",
+    "IVAN_VHS_STYLE_MANIFESTO.md",
+    "docs/IVAN_VHS_PORTFOLIO_INDEX.md"
   ],
   "evidence": "This repository runs the global gate on pull requests and pushes; the gate verifies the complete 13-row matrix and local deliverable paths.",
   "status": "implemented"
