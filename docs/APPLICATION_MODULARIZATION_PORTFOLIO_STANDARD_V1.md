@@ -60,3 +60,7 @@ The portfolio work order remains the canonical 13-repository tracker. Every loca
 ## Completion semantics
 
 An installed module map means the target boundaries and preservation gates have been recorded. It does **not** claim that source files have already been moved, all aliases have been discovered, parity has passed or legacy code has been deleted. Those are later migration phases and require separate verification evidence.
+
+## Existing portfolio-record path compatibility
+
+Some repositories have an older required local record at `config/.portfolio/task.json` in addition to the canonical portfolio record at `.portfolio/task.json`. Where that path exists, it is explicitly listed in the repository manifest as an active compatibility alias, its previous contents are archived under `config/.portfolio/history/`, and the current task data is mirrored so existing CI remains functional. Repositories without the old path (including Reaper) do not receive a fabricated alias. Retire this path only after every repository-local workflow and consumer reads the canonical root path and required checks prove the old path has no callers.
