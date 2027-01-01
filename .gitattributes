@@ -9,6 +9,7 @@
 *.md text eol=lf diff=markdown
 *.mmd text eol=lf diff=markdown
 *.rpr text eol=lf diff
+*.rpr2 text eol=lf diff
 
 # Known text-based project formats.
 *.ptl text eol=lf
