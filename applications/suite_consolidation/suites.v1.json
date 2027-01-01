@@ -10,7 +10,8 @@
     "reaper_tools": "Ivan-VHS/Reaper/reaper/apps/manifest.json",
     "repositories": "config/federation/repositories.v5.json",
     "application_suite_policy": "Ivan-VHS/Reaper/applications/suite_consolidation/suites.v1.json",
-    "projection_policy": "Reaper owns grouping and stable legacy routing policy; DAK owns the user-interface and runtime-specific projections."
+    "projection_policy": "Reaper owns grouping and stable legacy routing policy; DAK owns the user-interface and runtime-specific projections.",
+    "complete_ecosystem_apps": "src/mora/apps.json (built_in_apps, native_host_apps, native_host_services, system_services, widgets) + Reaper applications/"
   },
   "launcher_policy": {
     "launcher_entries": "suites-only",
@@ -28,10 +29,16 @@
     "reaper_tools": 20,
     "owner_repositories": 13,
     "suites": 20,
-    "legacy_routes": 103,
+    "legacy_routes": 160,
     "repository_modules": 13,
     "internal_game_modules": 1,
-    "total_modules": 184
+    "total_modules": 231,
+    "reaper_project_applications": 35,
+    "mora_native_host_apps": 7,
+    "mora_system_services": 15,
+    "native_host_providers": 5,
+    "widgets": 2,
+    "kontexa_applications": 1
   },
   "suites": [
     {
@@ -247,6 +254,147 @@
           "runtime_boundary": "Mobile OS kernel, capability broker, system services and shell ownership; not an ordinary app",
           "preserve_storage_key": "repo:dak",
           "capabilities": []
+        },
+        {
+          "id": "reaper-app:chrono_synapse",
+          "name": "Chrono Synapse",
+          "kind": "reaper-project-application",
+          "owner_repository": "Ivan-VHS/Reaper",
+          "source": "Ivan-VHS/Reaper/applications/chrono_synapse",
+          "status": "reaper-project-module",
+          "preserve_storage_key": "reaper-app:chrono_synapse",
+          "capabilities": [],
+          "runtime_boundary": "Consent-gated, local-only timing metadata and bounded graph contract; mobile sensor adapter and target verification remain pending.",
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/chrono_synapse"
+          ]
+        },
+        {
+          "id": "reaper-app:duck",
+          "name": "Duck",
+          "kind": "reaper-project-application",
+          "owner_repository": "Ivan-VHS/Reaper",
+          "source": "Ivan-VHS/Reaper/applications/duck",
+          "status": "reaper-project-module",
+          "preserve_storage_key": "reaper-app:duck",
+          "capabilities": [],
+          "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/duck"
+          ]
+        },
+        {
+          "id": "reaper-app:native_ui_cutover",
+          "name": "Native Ui Cutover",
+          "kind": "reaper-project-application",
+          "owner_repository": "Ivan-VHS/Reaper",
+          "source": "Ivan-VHS/Reaper/applications/native_ui_cutover",
+          "status": "reaper-project-module",
+          "preserve_storage_key": "reaper-app:native_ui_cutover",
+          "capabilities": [],
+          "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/native_ui_cutover"
+          ]
+        },
+        {
+          "id": "vm-center",
+          "name": "Virtual Machine Center",
+          "kind": "mora-native-host-app",
+          "owner_repository": "Ivan-VHS/DAK",
+          "source": "src/mora/apps.json#native_host_apps",
+          "status": "native-host-surface",
+          "preserve_storage_key": "vm-center",
+          "capabilities": [],
+          "runtime_boundary": "Host-side QEMU/Android Emulator AVD management; requires user-installed tools and user-supplied images."
+        },
+        {
+          "id": "service:capability-broker",
+          "name": "Capability Broker",
+          "kind": "mora-system-service",
+          "owner_repository": "Ivan-VHS/DAK",
+          "source": "src/mora/apps.json#system_services",
+          "status": "catalogued-service",
+          "preserve_storage_key": "service:capability-broker",
+          "capabilities": [],
+          "runtime_boundary": "UI preferences only; no kernel/process enforcement is implied."
+        },
+        {
+          "id": "service:atomic-updater",
+          "name": "Atomic Updater",
+          "kind": "mora-system-service",
+          "owner_repository": "Ivan-VHS/DAK",
+          "source": "src/mora/apps.json#system_services",
+          "status": "catalogued-service",
+          "preserve_storage_key": "service:atomic-updater",
+          "capabilities": [],
+          "runtime_boundary": "Planned update surface; no native updater or OS image writer is connected."
+        },
+        {
+          "id": "service:resource-scheduler",
+          "name": "Resource Scheduler",
+          "kind": "mora-system-service",
+          "owner_repository": "Ivan-VHS/DAK",
+          "source": "src/mora/apps.json#system_services",
+          "status": "catalogued-service",
+          "preserve_storage_key": "service:resource-scheduler",
+          "capabilities": [],
+          "runtime_boundary": "Planned resource profile; no kernel scheduler integration."
+        },
+        {
+          "id": "service:pwa-shell",
+          "name": "Mora PWA Shell",
+          "kind": "mora-system-service",
+          "owner_repository": "Ivan-VHS/DAK",
+          "source": "src/mora/apps.json#system_services",
+          "status": "catalogued-service",
+          "preserve_storage_key": "service:pwa-shell",
+          "capabilities": [],
+          "runtime_boundary": "Offline browser cache for Mora assets; not OS installation."
+        },
+        {
+          "id": "service:theme-adapter",
+          "name": "Theme Adapter",
+          "kind": "mora-system-service",
+          "owner_repository": "Ivan-VHS/DAK",
+          "source": "src/mora/apps.json#system_services",
+          "status": "catalogued-service",
+          "preserve_storage_key": "service:theme-adapter",
+          "capabilities": [],
+          "runtime_boundary": "Implemented semantic dark/light tokens in Mora."
+        },
+        {
+          "id": "service:setup-preferences",
+          "name": "Setup Preferences",
+          "kind": "mora-system-service",
+          "owner_repository": "Ivan-VHS/DAK",
+          "source": "src/mora/apps.json#system_services",
+          "status": "catalogued-service",
+          "preserve_storage_key": "service:setup-preferences",
+          "capabilities": [],
+          "runtime_boundary": "Mora first-run preferences; not an OS boot/installer service."
+        },
+        {
+          "id": "service:desktop-optimizer",
+          "name": "Desktop Optimizer",
+          "kind": "mora-system-service",
+          "owner_repository": "Ivan-VHS/DAK",
+          "source": "src/mora/apps.json#system_services",
+          "status": "catalogued-service",
+          "preserve_storage_key": "service:desktop-optimizer",
+          "capabilities": [],
+          "runtime_boundary": "Partial host-userland audit and reversible current-user maintenance; no compositor/kernel enforcement."
+        },
+        {
+          "id": "service:settings-center",
+          "name": "Settings Center",
+          "kind": "mora-system-service",
+          "owner_repository": "Ivan-VHS/DAK",
+          "source": "src/mora/apps.json#system_services",
+          "status": "catalogued-service",
+          "preserve_storage_key": "service:settings-center",
+          "capabilities": [],
+          "runtime_boundary": "Native local-profile settings dialog and C11 scope resolution; no privileged host/kernel/driver writes."
         }
       ]
     },
@@ -306,7 +454,14 @@
           "source": "src/mora/app.rpr",
           "status": "module-provider-required",
           "preserve_storage_key": "pepe",
-          "capabilities": []
+          "capabilities": [],
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/pepe"
+          ],
+          "integration_surfaces": [
+            "reaper-project-application"
+          ],
+          "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected."
         },
         {
           "id": "files",
@@ -347,6 +502,39 @@
           "status": "module-provider-required",
           "preserve_storage_key": "trash",
           "capabilities": []
+        },
+        {
+          "id": "service:compat-runtime",
+          "name": "Compatibility Inspector",
+          "kind": "mora-system-service",
+          "owner_repository": "Ivan-VHS/DAK",
+          "source": "src/mora/apps.json#system_services",
+          "status": "catalogued-service",
+          "preserve_storage_key": "service:compat-runtime",
+          "capabilities": [],
+          "runtime_boundary": "PE/ELF metadata and compatibility inspection; no process execution."
+        },
+        {
+          "id": "service:provenance-verifier",
+          "name": "Provenance Verifier",
+          "kind": "mora-system-service",
+          "owner_repository": "Ivan-VHS/DAK",
+          "source": "src/mora/apps.json#system_services",
+          "status": "catalogued-service",
+          "preserve_storage_key": "service:provenance-verifier",
+          "capabilities": [],
+          "runtime_boundary": "Local SHA-256 fixity; not publisher signature or C2PA verification."
+        },
+        {
+          "id": "service:browser-file-inspector",
+          "name": "Browser File Inspector",
+          "kind": "mora-system-service",
+          "owner_repository": "Ivan-VHS/DAK",
+          "source": "src/mora/apps.json#system_services",
+          "status": "catalogued-service",
+          "preserve_storage_key": "service:browser-file-inspector",
+          "capabilities": [],
+          "runtime_boundary": "User-selected archive/PE/ELF metadata; no extraction or execution."
         }
       ]
     },
@@ -516,7 +704,14 @@
           "source": "src/mora/app.rpr",
           "status": "module-provider-required",
           "preserve_storage_key": "pomni",
-          "capabilities": []
+          "capabilities": [],
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/pomni"
+          ],
+          "integration_surfaces": [
+            "reaper-project-application"
+          ],
+          "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected."
         },
         {
           "id": "memento",
@@ -526,7 +721,14 @@
           "source": "src/mora/app.rpr",
           "status": "module-provider-required",
           "preserve_storage_key": "memento",
-          "capabilities": []
+          "capabilities": [],
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/memento"
+          ],
+          "integration_surfaces": [
+            "reaper-project-application"
+          ],
+          "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected."
         },
         {
           "id": "projects",
@@ -557,6 +759,31 @@
           "status": "module-provider-required",
           "preserve_storage_key": "mora-workspaces",
           "capabilities": []
+        },
+        {
+          "id": "reaper-app:document_forge",
+          "name": "Document Forge",
+          "kind": "reaper-project-application",
+          "owner_repository": "Ivan-VHS/Reaper",
+          "source": "Ivan-VHS/Reaper/applications/document_forge",
+          "status": "reaper-project-module",
+          "preserve_storage_key": "reaper-app:document_forge",
+          "capabilities": [],
+          "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/document_forge"
+          ]
+        },
+        {
+          "id": "service:extension-local-store",
+          "name": "Extension Local Store",
+          "kind": "mora-system-service",
+          "owner_repository": "Ivan-VHS/DAK",
+          "source": "src/mora/apps.json#system_services",
+          "status": "catalogued-service",
+          "preserve_storage_key": "service:extension-local-store",
+          "capabilities": [],
+          "runtime_boundary": "Namespaced browser profile collections; no system VFS or cross-device sync."
         }
       ]
     },
@@ -672,6 +899,53 @@
           "status": "module-provider-required",
           "preserve_storage_key": "git",
           "capabilities": []
+        },
+        {
+          "id": "reaper-app:lolo",
+          "name": "Lolo",
+          "kind": "reaper-project-application",
+          "owner_repository": "Ivan-VHS/Reaper",
+          "source": "Ivan-VHS/Reaper/applications/lolo",
+          "status": "reaper-project-module",
+          "preserve_storage_key": "reaper-app:lolo",
+          "capabilities": [],
+          "runtime_boundary": "Local contacts, conversation drafts and sharing records; persistent transport adapter remains pending.",
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/lolo"
+          ]
+        },
+        {
+          "id": "service:intent-planner",
+          "name": "Intent Planner",
+          "kind": "mora-system-service",
+          "owner_repository": "Ivan-VHS/DAK",
+          "source": "src/mora/apps.json#system_services",
+          "status": "catalogued-service",
+          "preserve_storage_key": "service:intent-planner",
+          "capabilities": [],
+          "runtime_boundary": "Whitelisted local actions only; user approval required."
+        },
+        {
+          "id": "service:lco-digital-necropolis-api",
+          "name": "LCO Local API",
+          "kind": "mora-system-service",
+          "owner_repository": "Ivan-VHS/DAK",
+          "source": "src/mora/apps.json#system_services",
+          "status": "catalogued-service",
+          "preserve_storage_key": "service:lco-digital-necropolis-api",
+          "capabilities": [],
+          "runtime_boundary": "Authenticated read-only loopback observations and evidence listing."
+        },
+        {
+          "id": "widget:unify.device_status",
+          "name": "Unify · Device Status",
+          "kind": "mora-widget",
+          "owner_repository": "Ivan-VHS/DAK",
+          "source": "src/mora/apps.json#widgets",
+          "status": "local-widget",
+          "preserve_storage_key": "widget:unify.device_status",
+          "capabilities": [],
+          "runtime_boundary": "Manual device-register status widget."
         }
       ]
     },
@@ -833,12 +1107,18 @@
           "id": "audio-routing",
           "name": "audio-routing",
           "kind": "suite-module",
-          "owner_repository": "Ivan-VHS/VentuSample",
+          "owner_repository": "Ivan-VHS/DAK",
           "source": "Ivan-VHS/VentuSample",
           "status": "ventusample-backed-module",
           "preserve_storage_key": "audio-routing",
           "capabilities": [],
-          "runtime_boundary": "No independent audio/DSP engine is shipped in the DAK shell. Audio production, synthesis and rendering must use the VentuSample implementation."
+          "runtime_boundary": "DAK-owned PCM endpoint routing only; no DSP engine or synthesis. Audio/DSP production remains VentuSample.",
+          "additional_sources": [
+            "src/mora/apps.json#native_host_apps"
+          ],
+          "integration_surfaces": [
+            "mora-native-host-app"
+          ]
         },
         {
           "id": "audio",
@@ -940,7 +1220,49 @@
           "source": "Ivan-VHS/VentuSample",
           "status": "workbench-boundary",
           "preserve_storage_key": "repo:ventusample",
-          "capabilities": []
+          "capabilities": [],
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/ventusample"
+          ],
+          "integration_surfaces": [
+            "reaper-project-application-facade"
+          ]
+        },
+        {
+          "id": "reaper-app:ventu_audio_assist",
+          "name": "Ventu Audio Assist",
+          "kind": "reaper-project-application",
+          "owner_repository": "Ivan-VHS/Reaper",
+          "source": "Ivan-VHS/Reaper/applications/ventu_audio_assist",
+          "status": "reaper-project-module",
+          "preserve_storage_key": "reaper-app:ventu_audio_assist",
+          "capabilities": [],
+          "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/ventu_audio_assist"
+          ]
+        },
+        {
+          "id": "service:rhythm-profile-store",
+          "name": "Rhythm Profile Store",
+          "kind": "mora-system-service",
+          "owner_repository": "Ivan-VHS/DAK",
+          "source": "src/mora/apps.json#system_services",
+          "status": "catalogued-service",
+          "preserve_storage_key": "service:rhythm-profile-store",
+          "capabilities": [],
+          "runtime_boundary": "BPM/swing metadata only; audio production remains VentuSample."
+        },
+        {
+          "id": "provider:audio-endpoint-routing",
+          "name": "Audio Endpoint Routing",
+          "kind": "native-host-provider",
+          "owner_repository": "Ivan-VHS/DAK",
+          "source": "src/mora/apps.json#native_host_services",
+          "status": "native-provider-boundary",
+          "preserve_storage_key": "provider:audio-endpoint-routing",
+          "capabilities": [],
+          "runtime_boundary": "MMDevice discovery and DAK-owned WASAPI PCM routing; no DSP generation."
         }
       ]
     },
@@ -1036,7 +1358,13 @@
           "source": "Ivan-VHS/Potreby",
           "status": "android-port-required",
           "preserve_storage_key": "repo:potreby",
-          "capabilities": []
+          "capabilities": [],
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/potreby"
+          ],
+          "integration_surfaces": [
+            "reaper-project-application-facade"
+          ]
         },
         {
           "id": "repo:hope-you-rise",
@@ -1048,7 +1376,13 @@
           "status": "engine-contract-only",
           "runtime_boundary": "Reusable game engine host bridge; no direct kernel, device-driver or permission authority",
           "preserve_storage_key": "repo:hope-you-rise",
-          "capabilities": []
+          "capabilities": [],
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/hope_you_rise"
+          ],
+          "integration_surfaces": [
+            "reaper-project-application-facade"
+          ]
         },
         {
           "id": "internal:entropy-relay",
@@ -1060,6 +1394,42 @@
           "runtime_boundary": "Standalone C#/.NET 9 game; deterministic five-phase logic remains a game implementation, not an operating-system service.",
           "preserve_storage_key": "entropy-relay",
           "capabilities": []
+        },
+        {
+          "id": "reaper-app:hyper_kinetic_charge",
+          "name": "Hyper Kinetic Charge",
+          "kind": "reaper-project-application",
+          "owner_repository": "Ivan-VHS/Reaper",
+          "source": "Ivan-VHS/Reaper/applications/hyper_kinetic_charge",
+          "status": "reaper-project-module",
+          "preserve_storage_key": "reaper-app:hyper_kinetic_charge",
+          "capabilities": [],
+          "runtime_boundary": "Telemetry interpretation and guarded power/performance profiles; no hardware writes or device tuning.",
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/hyper_kinetic_charge"
+          ]
+        },
+        {
+          "id": "gamepad-hardware",
+          "name": "Gamepad Hardware",
+          "kind": "mora-native-host-app",
+          "owner_repository": "Ivan-VHS/DAK",
+          "source": "src/mora/apps.json#native_host_apps",
+          "status": "native-host-surface",
+          "preserve_storage_key": "gamepad-hardware",
+          "capabilities": [],
+          "runtime_boundary": "XInput/DirectInput state and user-consented XInput vibration."
+        },
+        {
+          "id": "provider:gamepad-provider",
+          "name": "Gamepad Provider",
+          "kind": "native-host-provider",
+          "owner_repository": "Ivan-VHS/DAK",
+          "source": "src/mora/apps.json#native_host_services",
+          "status": "native-provider-boundary",
+          "preserve_storage_key": "provider:gamepad-provider",
+          "capabilities": [],
+          "runtime_boundary": "XInput/DirectInput state; opt-in XInput vibration."
         }
       ]
     },
@@ -1136,7 +1506,28 @@
           "source": "src/mora/app.rpr",
           "status": "module-provider-required",
           "preserve_storage_key": "driver-manager",
-          "capabilities": []
+          "capabilities": [],
+          "additional_sources": [
+            "src/mora/apps.json#native_host_apps"
+          ],
+          "integration_surfaces": [
+            "mora-native-host-app"
+          ],
+          "runtime_boundary": "Read-only SetupAPI inventory; narrow enable/disable requires explicit confirmation; no package installation."
+        },
+        {
+          "id": "reaper-app:judo",
+          "name": "Judo",
+          "kind": "reaper-project-application",
+          "owner_repository": "Ivan-VHS/Reaper",
+          "source": "Ivan-VHS/Reaper/applications/judo",
+          "status": "reaper-project-module",
+          "preserve_storage_key": "reaper-app:judo",
+          "capabilities": [],
+          "runtime_boundary": "Permission/trust review and remediation planning; no ambient privilege changes or device mutation.",
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/judo"
+          ]
         }
       ]
     },
@@ -1190,7 +1581,16 @@
           "source": "src/mora/app.rpr",
           "status": "module-provider-required",
           "preserve_storage_key": "frameforge-studio",
-          "capabilities": []
+          "capabilities": [],
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/frameforge",
+            "src/mora/apps.json#native_host_apps"
+          ],
+          "integration_surfaces": [
+            "reaper-project-application",
+            "mora-native-host-app"
+          ],
+          "runtime_boundary": "Native frame-by-frame animation editor; renderer and codecs remain host-owned."
         },
         {
           "id": "motion-studio",
@@ -1268,7 +1668,14 @@
           "source": "src/mora/app.rpr",
           "status": "module-provider-required",
           "preserve_storage_key": "ai-inference",
-          "capabilities": []
+          "capabilities": [],
+          "additional_sources": [
+            "src/mora/apps.json#native_host_apps"
+          ],
+          "integration_surfaces": [
+            "mora-native-host-app"
+          ],
+          "runtime_boundary": "Optional ONNX Runtime CPU/DirectML/plugin providers with explicit trust and CPU fallback."
         },
         {
           "id": "content-foundry",
@@ -1289,6 +1696,42 @@
           "status": "module-provider-required",
           "preserve_storage_key": "application-forge",
           "capabilities": []
+        },
+        {
+          "id": "reaper-app:generative",
+          "name": "Generative",
+          "kind": "reaper-project-application",
+          "owner_repository": "Ivan-VHS/Reaper",
+          "source": "Ivan-VHS/Reaper/applications/generative",
+          "status": "reaper-project-module",
+          "preserve_storage_key": "reaper-app:generative",
+          "capabilities": [],
+          "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/generative"
+          ]
+        },
+        {
+          "id": "provider:local-ai-inference",
+          "name": "Local AI Inference Provider",
+          "kind": "native-host-provider",
+          "owner_repository": "Ivan-VHS/DAK",
+          "source": "src/mora/apps.json#native_host_services",
+          "status": "native-provider-boundary",
+          "preserve_storage_key": "provider:local-ai-inference",
+          "capabilities": [],
+          "runtime_boundary": "Optional ONNX Runtime providers; trust confirmation and CPU fallback."
+        },
+        {
+          "id": "kontexa",
+          "name": "Kontexa",
+          "kind": "mora-ai-application",
+          "owner_repository": "Ivan-VHS/DAK",
+          "source": "src/mora/apps/kontexa/kontexa",
+          "status": "local-ai-workbench",
+          "preserve_storage_key": "kontexa",
+          "capabilities": [],
+          "runtime_boundary": "Mora AI cognition, workflow, provider, server and web modules. Individual implementation remains in DAK."
         }
       ]
     },
@@ -1333,6 +1776,17 @@
           "status": "module-provider-required",
           "preserve_storage_key": "finance",
           "capabilities": []
+        },
+        {
+          "id": "widget:kabon.expenses_today",
+          "name": "Ka-bon · Today's Expenses",
+          "kind": "mora-widget",
+          "owner_repository": "Ivan-VHS/DAK",
+          "source": "src/mora/apps.json#widgets",
+          "status": "local-widget",
+          "preserve_storage_key": "widget:kabon.expenses_today",
+          "capabilities": [],
+          "runtime_boundary": "Manual expense journal entry widget."
         }
       ]
     },
@@ -1560,7 +2014,14 @@
           "source": "src/mora/app.rpr",
           "status": "module-provider-required",
           "preserve_storage_key": "reaper-workbench",
-          "capabilities": []
+          "capabilities": [],
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/reaper"
+          ],
+          "integration_surfaces": [
+            "reaper-project-application"
+          ],
+          "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected."
         },
         {
           "id": "omni",
@@ -1570,7 +2031,14 @@
           "source": "src/mora/app.rpr",
           "status": "module-provider-required",
           "preserve_storage_key": "omni",
-          "capabilities": []
+          "capabilities": [],
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/omni"
+          ],
+          "integration_surfaces": [
+            "reaper-project-application"
+          ],
+          "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected."
         },
         {
           "id": "reaper:telemetry_guard",
@@ -1781,6 +2249,146 @@
           "status": "workbench-boundary",
           "preserve_storage_key": "repo:reaper",
           "capabilities": []
+        },
+        {
+          "id": "reaper-app:china_developer_experience",
+          "name": "China Developer Experience",
+          "kind": "reaper-project-application",
+          "owner_repository": "Ivan-VHS/Reaper",
+          "source": "Ivan-VHS/Reaper/applications/china_developer_experience",
+          "status": "reaper-project-module",
+          "preserve_storage_key": "reaper-app:china_developer_experience",
+          "capabilities": [],
+          "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/china_developer_experience"
+          ]
+        },
+        {
+          "id": "reaper-app:global_native_builder_neuro",
+          "name": "Global Native Builder Neuro",
+          "kind": "reaper-project-application",
+          "owner_repository": "Ivan-VHS/Reaper",
+          "source": "Ivan-VHS/Reaper/applications/global_native_builder_neuro",
+          "status": "reaper-project-module",
+          "preserve_storage_key": "reaper-app:global_native_builder_neuro",
+          "capabilities": [],
+          "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/global_native_builder_neuro"
+          ]
+        },
+        {
+          "id": "reaper-app:repo_forge",
+          "name": "Repo Forge",
+          "kind": "reaper-project-application",
+          "owner_repository": "Ivan-VHS/Reaper",
+          "source": "Ivan-VHS/Reaper/applications/repo_forge",
+          "status": "reaper-project-module",
+          "preserve_storage_key": "reaper-app:repo_forge",
+          "capabilities": [],
+          "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/repo_forge"
+          ]
+        },
+        {
+          "id": "reaper-app:repository_gui_shell",
+          "name": "Repository Gui Shell",
+          "kind": "reaper-project-application",
+          "owner_repository": "Ivan-VHS/Reaper",
+          "source": "Ivan-VHS/Reaper/applications/repository_gui_shell",
+          "status": "reaper-project-module",
+          "preserve_storage_key": "reaper-app:repository_gui_shell",
+          "capabilities": [],
+          "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/repository_gui_shell"
+          ]
+        },
+        {
+          "id": "reaper-app:shells",
+          "name": "Shells",
+          "kind": "reaper-project-application",
+          "owner_repository": "Ivan-VHS/Reaper",
+          "source": "Ivan-VHS/Reaper/applications/shells",
+          "status": "reaper-project-module",
+          "preserve_storage_key": "reaper-app:shells",
+          "capabilities": [],
+          "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/shells"
+          ]
+        },
+        {
+          "id": "reaper-app:studio_experience",
+          "name": "Studio Experience",
+          "kind": "reaper-project-application",
+          "owner_repository": "Ivan-VHS/Reaper",
+          "source": "Ivan-VHS/Reaper/applications/studio_experience",
+          "status": "reaper-project-module",
+          "preserve_storage_key": "reaper-app:studio_experience",
+          "capabilities": [],
+          "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/studio_experience"
+          ]
+        },
+        {
+          "id": "reaper-app:ui_ux_builder",
+          "name": "Ui Ux Builder",
+          "kind": "reaper-project-application",
+          "owner_repository": "Ivan-VHS/Reaper",
+          "source": "Ivan-VHS/Reaper/applications/ui_ux_builder",
+          "status": "reaper-project-module",
+          "preserve_storage_key": "reaper-app:ui_ux_builder",
+          "capabilities": [],
+          "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/ui_ux_builder"
+          ]
+        },
+        {
+          "id": "reaper-app:vhs_agent_code_helper",
+          "name": "Vhs Agent Code Helper",
+          "kind": "reaper-project-application",
+          "owner_repository": "Ivan-VHS/Reaper",
+          "source": "Ivan-VHS/Reaper/applications/vhs_agent_code_helper",
+          "status": "reaper-project-module",
+          "preserve_storage_key": "reaper-app:vhs_agent_code_helper",
+          "capabilities": [],
+          "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/vhs_agent_code_helper"
+          ]
+        },
+        {
+          "id": "reaper-app:vhs_foundry",
+          "name": "Vhs Foundry",
+          "kind": "reaper-project-application",
+          "owner_repository": "Ivan-VHS/Reaper",
+          "source": "Ivan-VHS/Reaper/applications/vhs_foundry",
+          "status": "reaper-project-module",
+          "preserve_storage_key": "reaper-app:vhs_foundry",
+          "capabilities": [],
+          "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/vhs_foundry"
+          ]
+        },
+        {
+          "id": "reaper-app:web_surface_migration",
+          "name": "Web Surface Migration",
+          "kind": "reaper-project-application",
+          "owner_repository": "Ivan-VHS/Reaper",
+          "source": "Ivan-VHS/Reaper/applications/web_surface_migration",
+          "status": "reaper-project-module",
+          "preserve_storage_key": "reaper-app:web_surface_migration",
+          "capabilities": [],
+          "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/web_surface_migration"
+          ]
         }
       ]
     },
@@ -1870,7 +2478,35 @@
           "source": "Ivan-VHS/Pytyliki",
           "status": "workbench-boundary",
           "preserve_storage_key": "repo:pytyliki",
-          "capabilities": []
+          "capabilities": [],
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/pytyliki"
+          ],
+          "integration_surfaces": [
+            "reaper-project-application-facade"
+          ]
+        },
+        {
+          "id": "hardware-monitor",
+          "name": "Hardware Monitor",
+          "kind": "mora-native-host-app",
+          "owner_repository": "Ivan-VHS/DAK",
+          "source": "src/mora/apps.json#native_host_apps",
+          "status": "native-host-surface",
+          "preserve_storage_key": "hardware-monitor",
+          "capabilities": [],
+          "runtime_boundary": "DXGI/PDH host telemetry; unknown sensors remain unknown."
+        },
+        {
+          "id": "provider:gpu-npu-observability",
+          "name": "GPU/NPU Observability",
+          "kind": "native-host-provider",
+          "owner_repository": "Ivan-VHS/DAK",
+          "source": "src/mora/apps.json#native_host_services",
+          "status": "native-provider-boundary",
+          "preserve_storage_key": "provider:gpu-npu-observability",
+          "capabilities": [],
+          "runtime_boundary": "DXGI/PDH host telemetry; absent sensors remain unknown."
         }
       ]
     },
@@ -1960,7 +2596,24 @@
           "source": "Ivan-VHS/OPlague",
           "status": "workbench-boundary",
           "preserve_storage_key": "repo:oplague",
-          "capabilities": []
+          "capabilities": [],
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/oplague"
+          ],
+          "integration_surfaces": [
+            "reaper-project-application-facade"
+          ]
+        },
+        {
+          "id": "provider:driver-device-control",
+          "name": "Driver Device Control",
+          "kind": "native-host-provider",
+          "owner_repository": "Ivan-VHS/DAK",
+          "source": "src/mora/apps.json#native_host_services",
+          "status": "native-provider-boundary",
+          "preserve_storage_key": "provider:driver-device-control",
+          "capabilities": [],
+          "runtime_boundary": "SetupAPI inventory and narrow confirmed enable/disable; no package install/update/remove."
         }
       ]
     },
@@ -2060,7 +2713,13 @@
           "source": "Ivan-VHS/Kaskad",
           "status": "workbench-boundary",
           "preserve_storage_key": "repo:kaskad",
-          "capabilities": []
+          "capabilities": [],
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/kaskad"
+          ],
+          "integration_surfaces": [
+            "reaper-project-application-facade"
+          ]
         }
       ]
     },
@@ -2150,7 +2809,27 @@
           "source": "Ivan-VHS/SAM",
           "status": "workbench-boundary",
           "preserve_storage_key": "repo:sam",
-          "capabilities": []
+          "capabilities": [],
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/sam"
+          ],
+          "integration_surfaces": [
+            "reaper-project-application-facade"
+          ]
+        },
+        {
+          "id": "reaper-app:ecosystem_delivery",
+          "name": "Ecosystem Delivery",
+          "kind": "reaper-project-application",
+          "owner_repository": "Ivan-VHS/Reaper",
+          "source": "Ivan-VHS/Reaper/applications/ecosystem_delivery",
+          "status": "reaper-project-module",
+          "preserve_storage_key": "reaper-app:ecosystem_delivery",
+          "capabilities": [],
+          "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/ecosystem_delivery"
+          ]
         }
       ]
     },
@@ -2240,7 +2919,13 @@
           "source": "Ivan-VHS/Kungen",
           "status": "workbench-boundary",
           "preserve_storage_key": "repo:kungen",
-          "capabilities": []
+          "capabilities": [],
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/kungen"
+          ],
+          "integration_surfaces": [
+            "reaper-project-application-facade"
+          ]
         }
       ]
     },
@@ -2311,6 +2996,20 @@
           "status": "workbench-boundary",
           "preserve_storage_key": "repo:builder-upt",
           "capabilities": []
+        },
+        {
+          "id": "reaper-app:toolforge",
+          "name": "Toolforge",
+          "kind": "reaper-project-application",
+          "owner_repository": "Ivan-VHS/Reaper",
+          "source": "Ivan-VHS/Reaper/applications/toolforge",
+          "status": "reaper-project-module",
+          "preserve_storage_key": "reaper-app:toolforge",
+          "capabilities": [],
+          "runtime_boundary": "Reaper-owned application policy or project adapter; its presence does not imply a mobile binary or runtime is connected.",
+          "additional_sources": [
+            "Ivan-VHS/Reaper/applications/toolforge"
+          ]
         }
       ]
     }
@@ -3253,6 +3952,576 @@
       "preserve_storage_key": "entropy-relay",
       "launchable_alias": true,
       "owner_repository": "Ivan-VHS/DAK"
+    },
+    {
+      "legacy_id": "reaper-app:china_developer_experience",
+      "suite_id": "reaper-studio",
+      "module_id": "reaper-app:china_developer_experience",
+      "kind": "reaper-project-application",
+      "source": "Ivan-VHS/Reaper/applications/china_developer_experience",
+      "preserve_storage_key": "reaper-app:china_developer_experience",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/Reaper"
+    },
+    {
+      "legacy_id": "reaper-app:chrono_synapse",
+      "suite_id": "dak-system",
+      "module_id": "reaper-app:chrono_synapse",
+      "kind": "reaper-project-application",
+      "source": "Ivan-VHS/Reaper/applications/chrono_synapse",
+      "preserve_storage_key": "reaper-app:chrono_synapse",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/Reaper"
+    },
+    {
+      "legacy_id": "reaper-app:document_forge",
+      "suite_id": "mora-office",
+      "module_id": "reaper-app:document_forge",
+      "kind": "reaper-project-application",
+      "source": "Ivan-VHS/Reaper/applications/document_forge",
+      "preserve_storage_key": "reaper-app:document_forge",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/Reaper"
+    },
+    {
+      "legacy_id": "reaper-app:duck",
+      "suite_id": "dak-system",
+      "module_id": "reaper-app:duck",
+      "kind": "reaper-project-application",
+      "source": "Ivan-VHS/Reaper/applications/duck",
+      "preserve_storage_key": "reaper-app:duck",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/Reaper"
+    },
+    {
+      "legacy_id": "reaper-app:ecosystem_delivery",
+      "suite_id": "sam-gatehouse",
+      "module_id": "reaper-app:ecosystem_delivery",
+      "kind": "reaper-project-application",
+      "source": "Ivan-VHS/Reaper/applications/ecosystem_delivery",
+      "preserve_storage_key": "reaper-app:ecosystem_delivery",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/Reaper"
+    },
+    {
+      "legacy_id": "reaper-app:frameforge",
+      "suite_id": "mora-creative",
+      "module_id": "frameforge-studio",
+      "kind": "reaper-project-application",
+      "source": "Ivan-VHS/Reaper/applications/frameforge",
+      "preserve_storage_key": "frameforge-studio",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/Reaper"
+    },
+    {
+      "legacy_id": "reaper-app:generative",
+      "suite_id": "mora-ai-studio",
+      "module_id": "reaper-app:generative",
+      "kind": "reaper-project-application",
+      "source": "Ivan-VHS/Reaper/applications/generative",
+      "preserve_storage_key": "reaper-app:generative",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/Reaper"
+    },
+    {
+      "legacy_id": "reaper-app:global_native_builder_neuro",
+      "suite_id": "reaper-studio",
+      "module_id": "reaper-app:global_native_builder_neuro",
+      "kind": "reaper-project-application",
+      "source": "Ivan-VHS/Reaper/applications/global_native_builder_neuro",
+      "preserve_storage_key": "reaper-app:global_native_builder_neuro",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/Reaper"
+    },
+    {
+      "legacy_id": "reaper-app:hyper_kinetic_charge",
+      "suite_id": "dak-play",
+      "module_id": "reaper-app:hyper_kinetic_charge",
+      "kind": "reaper-project-application",
+      "source": "Ivan-VHS/Reaper/applications/hyper_kinetic_charge",
+      "preserve_storage_key": "reaper-app:hyper_kinetic_charge",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/Reaper"
+    },
+    {
+      "legacy_id": "reaper-app:judo",
+      "suite_id": "dak-security",
+      "module_id": "reaper-app:judo",
+      "kind": "reaper-project-application",
+      "source": "Ivan-VHS/Reaper/applications/judo",
+      "preserve_storage_key": "reaper-app:judo",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/Reaper"
+    },
+    {
+      "legacy_id": "reaper-app:lolo",
+      "suite_id": "dak-connect",
+      "module_id": "reaper-app:lolo",
+      "kind": "reaper-project-application",
+      "source": "Ivan-VHS/Reaper/applications/lolo",
+      "preserve_storage_key": "reaper-app:lolo",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/Reaper"
+    },
+    {
+      "legacy_id": "reaper-app:memento",
+      "suite_id": "mora-office",
+      "module_id": "memento",
+      "kind": "reaper-project-application",
+      "source": "Ivan-VHS/Reaper/applications/memento",
+      "preserve_storage_key": "memento",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/Reaper"
+    },
+    {
+      "legacy_id": "reaper-app:native_ui_cutover",
+      "suite_id": "dak-system",
+      "module_id": "reaper-app:native_ui_cutover",
+      "kind": "reaper-project-application",
+      "source": "Ivan-VHS/Reaper/applications/native_ui_cutover",
+      "preserve_storage_key": "reaper-app:native_ui_cutover",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/Reaper"
+    },
+    {
+      "legacy_id": "reaper-app:omni",
+      "suite_id": "dak-system",
+      "module_id": "omni",
+      "kind": "reaper-project-application",
+      "source": "Ivan-VHS/Reaper/applications/omni",
+      "preserve_storage_key": "omni",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/Reaper"
+    },
+    {
+      "legacy_id": "reaper-app:pepe",
+      "suite_id": "dak-files",
+      "module_id": "pepe",
+      "kind": "reaper-project-application",
+      "source": "Ivan-VHS/Reaper/applications/pepe",
+      "preserve_storage_key": "pepe",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/Reaper"
+    },
+    {
+      "legacy_id": "reaper-app:pomni",
+      "suite_id": "mora-office",
+      "module_id": "pomni",
+      "kind": "reaper-project-application",
+      "source": "Ivan-VHS/Reaper/applications/pomni",
+      "preserve_storage_key": "pomni",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/Reaper"
+    },
+    {
+      "legacy_id": "reaper-app:reaper",
+      "suite_id": "reaper-studio",
+      "module_id": "reaper-workbench",
+      "kind": "reaper-project-application",
+      "source": "Ivan-VHS/Reaper/applications/reaper",
+      "preserve_storage_key": "reaper-workbench",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/Reaper"
+    },
+    {
+      "legacy_id": "reaper-app:repo_forge",
+      "suite_id": "reaper-studio",
+      "module_id": "reaper-app:repo_forge",
+      "kind": "reaper-project-application",
+      "source": "Ivan-VHS/Reaper/applications/repo_forge",
+      "preserve_storage_key": "reaper-app:repo_forge",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/Reaper"
+    },
+    {
+      "legacy_id": "reaper-app:repository_gui_shell",
+      "suite_id": "reaper-studio",
+      "module_id": "reaper-app:repository_gui_shell",
+      "kind": "reaper-project-application",
+      "source": "Ivan-VHS/Reaper/applications/repository_gui_shell",
+      "preserve_storage_key": "reaper-app:repository_gui_shell",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/Reaper"
+    },
+    {
+      "legacy_id": "reaper-app:shells",
+      "suite_id": "reaper-studio",
+      "module_id": "reaper-app:shells",
+      "kind": "reaper-project-application",
+      "source": "Ivan-VHS/Reaper/applications/shells",
+      "preserve_storage_key": "reaper-app:shells",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/Reaper"
+    },
+    {
+      "legacy_id": "reaper-app:studio_experience",
+      "suite_id": "reaper-studio",
+      "module_id": "reaper-app:studio_experience",
+      "kind": "reaper-project-application",
+      "source": "Ivan-VHS/Reaper/applications/studio_experience",
+      "preserve_storage_key": "reaper-app:studio_experience",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/Reaper"
+    },
+    {
+      "legacy_id": "reaper-app:toolforge",
+      "suite_id": "builder-upt-workbench",
+      "module_id": "reaper-app:toolforge",
+      "kind": "reaper-project-application",
+      "source": "Ivan-VHS/Reaper/applications/toolforge",
+      "preserve_storage_key": "reaper-app:toolforge",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/Reaper"
+    },
+    {
+      "legacy_id": "reaper-app:ui_ux_builder",
+      "suite_id": "reaper-studio",
+      "module_id": "reaper-app:ui_ux_builder",
+      "kind": "reaper-project-application",
+      "source": "Ivan-VHS/Reaper/applications/ui_ux_builder",
+      "preserve_storage_key": "reaper-app:ui_ux_builder",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/Reaper"
+    },
+    {
+      "legacy_id": "reaper-app:ventu_audio_assist",
+      "suite_id": "ventusample-workstation",
+      "module_id": "reaper-app:ventu_audio_assist",
+      "kind": "reaper-project-application",
+      "source": "Ivan-VHS/Reaper/applications/ventu_audio_assist",
+      "preserve_storage_key": "reaper-app:ventu_audio_assist",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/Reaper"
+    },
+    {
+      "legacy_id": "reaper-app:vhs_agent_code_helper",
+      "suite_id": "reaper-studio",
+      "module_id": "reaper-app:vhs_agent_code_helper",
+      "kind": "reaper-project-application",
+      "source": "Ivan-VHS/Reaper/applications/vhs_agent_code_helper",
+      "preserve_storage_key": "reaper-app:vhs_agent_code_helper",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/Reaper"
+    },
+    {
+      "legacy_id": "reaper-app:vhs_foundry",
+      "suite_id": "reaper-studio",
+      "module_id": "reaper-app:vhs_foundry",
+      "kind": "reaper-project-application",
+      "source": "Ivan-VHS/Reaper/applications/vhs_foundry",
+      "preserve_storage_key": "reaper-app:vhs_foundry",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/Reaper"
+    },
+    {
+      "legacy_id": "reaper-app:web_surface_migration",
+      "suite_id": "reaper-studio",
+      "module_id": "reaper-app:web_surface_migration",
+      "kind": "reaper-project-application",
+      "source": "Ivan-VHS/Reaper/applications/web_surface_migration",
+      "preserve_storage_key": "reaper-app:web_surface_migration",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/Reaper"
+    },
+    {
+      "legacy_id": "host-app:hardware-monitor",
+      "suite_id": "pytyliki-workbench",
+      "module_id": "hardware-monitor",
+      "kind": "mora-native-host-app",
+      "source": "src/mora/apps.json#native_host_apps",
+      "preserve_storage_key": "hardware-monitor",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/DAK"
+    },
+    {
+      "legacy_id": "host-app:driver-manager",
+      "suite_id": "oplague-workbench",
+      "module_id": "driver-manager",
+      "kind": "mora-native-host-app",
+      "source": "src/mora/apps.json#native_host_apps",
+      "preserve_storage_key": "driver-manager",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/DAK"
+    },
+    {
+      "legacy_id": "host-app:gamepad-hardware",
+      "suite_id": "dak-play",
+      "module_id": "gamepad-hardware",
+      "kind": "mora-native-host-app",
+      "source": "src/mora/apps.json#native_host_apps",
+      "preserve_storage_key": "gamepad-hardware",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/DAK"
+    },
+    {
+      "legacy_id": "host-app:audio-routing",
+      "suite_id": "ventusample-workstation",
+      "module_id": "audio-routing",
+      "kind": "mora-native-host-app",
+      "source": "src/mora/apps.json#native_host_apps",
+      "preserve_storage_key": "audio-routing",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/DAK"
+    },
+    {
+      "legacy_id": "host-app:ai-inference",
+      "suite_id": "mora-ai-studio",
+      "module_id": "ai-inference",
+      "kind": "mora-native-host-app",
+      "source": "src/mora/apps.json#native_host_apps",
+      "preserve_storage_key": "ai-inference",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/DAK"
+    },
+    {
+      "legacy_id": "host-app:vm-center",
+      "suite_id": "dak-system",
+      "module_id": "vm-center",
+      "kind": "mora-native-host-app",
+      "source": "src/mora/apps.json#native_host_apps",
+      "preserve_storage_key": "vm-center",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/DAK"
+    },
+    {
+      "legacy_id": "host-app:frameforge-studio",
+      "suite_id": "mora-creative",
+      "module_id": "frameforge-studio",
+      "kind": "mora-native-host-app",
+      "source": "src/mora/apps.json#native_host_apps",
+      "preserve_storage_key": "frameforge-studio",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/DAK"
+    },
+    {
+      "legacy_id": "service:intent-planner",
+      "suite_id": "dak-connect",
+      "module_id": "service:intent-planner",
+      "kind": "mora-system-service",
+      "source": "src/mora/apps.json#system_services",
+      "preserve_storage_key": "intent-planner",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/DAK"
+    },
+    {
+      "legacy_id": "service:capability-broker",
+      "suite_id": "dak-system",
+      "module_id": "service:capability-broker",
+      "kind": "mora-system-service",
+      "source": "src/mora/apps.json#system_services",
+      "preserve_storage_key": "capability-broker",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/DAK"
+    },
+    {
+      "legacy_id": "service:atomic-updater",
+      "suite_id": "dak-system",
+      "module_id": "service:atomic-updater",
+      "kind": "mora-system-service",
+      "source": "src/mora/apps.json#system_services",
+      "preserve_storage_key": "atomic-updater",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/DAK"
+    },
+    {
+      "legacy_id": "service:compat-runtime",
+      "suite_id": "dak-files",
+      "module_id": "service:compat-runtime",
+      "kind": "mora-system-service",
+      "source": "src/mora/apps.json#system_services",
+      "preserve_storage_key": "compat-runtime",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/DAK"
+    },
+    {
+      "legacy_id": "service:provenance-verifier",
+      "suite_id": "dak-files",
+      "module_id": "service:provenance-verifier",
+      "kind": "mora-system-service",
+      "source": "src/mora/apps.json#system_services",
+      "preserve_storage_key": "provenance-verifier",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/DAK"
+    },
+    {
+      "legacy_id": "service:resource-scheduler",
+      "suite_id": "dak-system",
+      "module_id": "service:resource-scheduler",
+      "kind": "mora-system-service",
+      "source": "src/mora/apps.json#system_services",
+      "preserve_storage_key": "resource-scheduler",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/DAK"
+    },
+    {
+      "legacy_id": "service:pwa-shell",
+      "suite_id": "dak-system",
+      "module_id": "service:pwa-shell",
+      "kind": "mora-system-service",
+      "source": "src/mora/apps.json#system_services",
+      "preserve_storage_key": "pwa-shell",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/DAK"
+    },
+    {
+      "legacy_id": "service:theme-adapter",
+      "suite_id": "dak-system",
+      "module_id": "service:theme-adapter",
+      "kind": "mora-system-service",
+      "source": "src/mora/apps.json#system_services",
+      "preserve_storage_key": "theme-adapter",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/DAK"
+    },
+    {
+      "legacy_id": "service:extension-local-store",
+      "suite_id": "mora-office",
+      "module_id": "service:extension-local-store",
+      "kind": "mora-system-service",
+      "source": "src/mora/apps.json#system_services",
+      "preserve_storage_key": "extension-local-store",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/DAK"
+    },
+    {
+      "legacy_id": "service:browser-file-inspector",
+      "suite_id": "dak-files",
+      "module_id": "service:browser-file-inspector",
+      "kind": "mora-system-service",
+      "source": "src/mora/apps.json#system_services",
+      "preserve_storage_key": "browser-file-inspector",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/DAK"
+    },
+    {
+      "legacy_id": "service:rhythm-profile-store",
+      "suite_id": "ventusample-workstation",
+      "module_id": "service:rhythm-profile-store",
+      "kind": "mora-system-service",
+      "source": "src/mora/apps.json#system_services",
+      "preserve_storage_key": "rhythm-profile-store",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/DAK"
+    },
+    {
+      "legacy_id": "service:setup-preferences",
+      "suite_id": "dak-system",
+      "module_id": "service:setup-preferences",
+      "kind": "mora-system-service",
+      "source": "src/mora/apps.json#system_services",
+      "preserve_storage_key": "setup-preferences",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/DAK"
+    },
+    {
+      "legacy_id": "service:desktop-optimizer",
+      "suite_id": "dak-system",
+      "module_id": "service:desktop-optimizer",
+      "kind": "mora-system-service",
+      "source": "src/mora/apps.json#system_services",
+      "preserve_storage_key": "desktop-optimizer",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/DAK"
+    },
+    {
+      "legacy_id": "service:lco-digital-necropolis-api",
+      "suite_id": "dak-connect",
+      "module_id": "service:lco-digital-necropolis-api",
+      "kind": "mora-system-service",
+      "source": "src/mora/apps.json#system_services",
+      "preserve_storage_key": "lco-digital-necropolis-api",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/DAK"
+    },
+    {
+      "legacy_id": "service:settings-center",
+      "suite_id": "dak-system",
+      "module_id": "service:settings-center",
+      "kind": "mora-system-service",
+      "source": "src/mora/apps.json#system_services",
+      "preserve_storage_key": "settings-center",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/DAK"
+    },
+    {
+      "legacy_id": "provider:gpu-npu-observability",
+      "suite_id": "pytyliki-workbench",
+      "module_id": "provider:gpu-npu-observability",
+      "kind": "native-host-provider",
+      "source": "src/mora/apps.json#native_host_services",
+      "preserve_storage_key": "gpu-npu-observability",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/DAK"
+    },
+    {
+      "legacy_id": "provider:driver-device-control",
+      "suite_id": "oplague-workbench",
+      "module_id": "provider:driver-device-control",
+      "kind": "native-host-provider",
+      "source": "src/mora/apps.json#native_host_services",
+      "preserve_storage_key": "driver-device-control",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/DAK"
+    },
+    {
+      "legacy_id": "provider:gamepad-provider",
+      "suite_id": "dak-play",
+      "module_id": "provider:gamepad-provider",
+      "kind": "native-host-provider",
+      "source": "src/mora/apps.json#native_host_services",
+      "preserve_storage_key": "gamepad-provider",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/DAK"
+    },
+    {
+      "legacy_id": "provider:audio-endpoint-routing",
+      "suite_id": "ventusample-workstation",
+      "module_id": "provider:audio-endpoint-routing",
+      "kind": "native-host-provider",
+      "source": "src/mora/apps.json#native_host_services",
+      "preserve_storage_key": "audio-endpoint-routing",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/DAK"
+    },
+    {
+      "legacy_id": "provider:local-ai-inference",
+      "suite_id": "mora-ai-studio",
+      "module_id": "provider:local-ai-inference",
+      "kind": "native-host-provider",
+      "source": "src/mora/apps.json#native_host_services",
+      "preserve_storage_key": "local-ai-inference",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/DAK"
+    },
+    {
+      "legacy_id": "widget:kabon.expenses_today",
+      "suite_id": "kabon-finance",
+      "module_id": "widget:kabon.expenses_today",
+      "kind": "mora-widget",
+      "source": "src/mora/apps.json#widgets",
+      "preserve_storage_key": "kabon.expenses_today",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/DAK"
+    },
+    {
+      "legacy_id": "widget:unify.device_status",
+      "suite_id": "dak-connect",
+      "module_id": "widget:unify.device_status",
+      "kind": "mora-widget",
+      "source": "src/mora/apps.json#widgets",
+      "preserve_storage_key": "unify.device_status",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/DAK"
+    },
+    {
+      "legacy_id": "kontexa",
+      "suite_id": "mora-ai-studio",
+      "module_id": "kontexa",
+      "kind": "mora-ai-application",
+      "source": "src/mora/apps/kontexa/kontexa",
+      "preserve_storage_key": "kontexa",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/DAK"
     }
   ],
   "deletion_policy": {
@@ -3585,6 +4854,6 @@
   ],
   "audio_dsp_ownership": {
     "owner_repository": "Ivan-VHS/VentuSample",
-    "rule": "All audio creation, synthesis, DSP, sample generation and render functionality is owned by VentuSample. Legacy Cockos and Concrete Thump names are routes/modules, not independent audio engines."
+    "rule": "VentuSample exclusively owns audio creation, synthesis, DSP, sample generation and rendering. DAK owns host audio endpoint enumeration/routing; routing is not a second DSP engine."
   }
 }
