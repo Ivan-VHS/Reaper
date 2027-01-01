@@ -20,6 +20,7 @@ class HopeYouRiseProductContractTests(unittest.TestCase):
         cls.sdl_header = (HYR / "include" / "hyr" / "hyr_sdl.h").read_text(encoding="utf-8")
         cls.sdl_source = (HYR / "src" / "sdl_host.c").read_text(encoding="utf-8")
         cls.cmake = (HYR / "CMakeLists.txt").read_text(encoding="utf-8")
+        cls.root_cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
 
     def test_manifest_has_one_explicit_user_space_owner(self) -> None:
         self.assertEqual(self.manifest["id"], "hope-you-rise")
@@ -122,6 +123,22 @@ class HopeYouRiseProductContractTests(unittest.TestCase):
         ):
             with self.subTest(test_target=test_target):
                 self.assertIn(test_target, self.cmake)
+
+    def test_product_target_composes_existing_runtime_modules(self) -> None:
+        self.assertIn("add_library(hope_you_rise_runtime INTERFACE)", self.root_cmake)
+        self.assertIn("add_library(HopeYouRise::Runtime ALIAS hope_you_rise_runtime)", self.root_cmake)
+        for dependency in (
+            "hyr",
+            "reaper_hope_you_rise_combat",
+            "reaper_hope_you_rise_presentation",
+            "reaper_hope_you_rise_architecture",
+        ):
+            with self.subTest(dependency=dependency):
+                self.assertRegex(
+                    self.root_cmake,
+                    rf"HopeYouRise::Runtime ALIAS hope_you_rise_runtime.*?{dependency}",
+                )
+        self.assertEqual(self.contract["native_product_target"], "HopeYouRise::Runtime")
 
     def test_release_contract_does_not_claim_unqualified_backends(self) -> None:
         pending = self.contract["pending"]
