@@ -1176,6 +1176,8 @@ add_library(reaper_bua INTERFACE)
 target_link_libraries(reaper_bua INTERFACE
     reaper_core
     reaper_system
+    reaper_ecosystem_provider
+    reaper_ecosystem_module_host
     reaper_dabi64_runtime
     reaper_dabi64_desktop
     reaper_dabi64_process
