@@ -5,9 +5,9 @@
 #include <stdint.h>
 
 #if defined(_MSC_VER) && !defined(__cplusplus)
-/* MSVC's C frontend does not ship the C11 <stdatomic.h> implementation.
-   Windows Interlocked primitives provide the same SPSC acquire/release
-   boundary (as full barriers) without introducing a lock or heap allocation. */
+/* MSVC's C frontend does not ship C11 <stdatomic.h>. Interlocked primitives
+   provide full-barrier operations for the single-producer/single-consumer
+   queue without introducing locks or heap allocation. */
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -17,35 +17,124 @@
 #include <windows.h>
 typedef volatile LONG HyrAtomicUint32;
 typedef volatile LONG64 HyrAtomicUint64;
-#define memory_order_relaxed 0
-#define memory_order_acquire 2
-#define memory_order_release 3
-#define atomic_init(object, value) atomic_store_explicit((object), (value), memory_order_relaxed)
-#define atomic_is_lock_free(object) ((void)(object), 1)
-#define atomic_load_explicit(object, order) \
-    ((void)(order), (sizeof(*(object)) == sizeof(LONG)) \
-        ? (uint64_t)InterlockedCompareExchange((volatile LONG *)(object), 0, 0) \
-        : (uint64_t)InterlockedCompareExchange64((volatile LONG64 *)(object), 0, 0))
-#define atomic_store_explicit(object, value, order) do { \
-    (void)(order); \
-    if (sizeof(*(object)) == sizeof(LONG)) \
-        (void)InterlockedExchange((volatile LONG *)(object), (LONG)(value)); \
-    else \
-        (void)InterlockedExchange64((volatile LONG64 *)(object), (LONG64)(value)); \
-} while (0)
-#define atomic_fetch_add_explicit(object, value, order) \
-    ((void)(order), (sizeof(*(object)) == sizeof(LONG)) \
-        ? (uint64_t)InterlockedExchangeAdd((volatile LONG *)(object), (LONG)(value)) \
-        : (uint64_t)InterlockedExchangeAdd64((volatile LONG64 *)(object), (LONG64)(value)))
+static inline void hyr_atomic_u32_init(HyrAtomicUint32 *value, uint32_t initial) {
+    (void)InterlockedExchange(value, (LONG)initial);
+}
+static inline void hyr_atomic_u64_init(HyrAtomicUint64 *value, uint64_t initial) {
+    (void)InterlockedExchange64(value, (LONG64)initial);
+}
+static inline int hyr_atomic_u32_is_lock_free(const HyrAtomicUint32 *value) {
+    (void)value; return 1;
+}
+static inline int hyr_atomic_u64_is_lock_free(const HyrAtomicUint64 *value) {
+    (void)value; return 1;
+}
+static inline uint32_t hyr_atomic_u32_load_relaxed(const HyrAtomicUint32 *value) {
+    return (uint32_t)InterlockedCompareExchange((volatile LONG *)value, 0, 0);
+}
+static inline uint32_t hyr_atomic_u32_load_acquire(const HyrAtomicUint32 *value) {
+    return hyr_atomic_u32_load_relaxed(value);
+}
+static inline void hyr_atomic_u32_store_release(HyrAtomicUint32 *value, uint32_t next) {
+    (void)InterlockedExchange(value, (LONG)next);
+}
+static inline uint32_t hyr_atomic_u32_fetch_add_relaxed(HyrAtomicUint32 *value, uint32_t amount) {
+    return (uint32_t)InterlockedExchangeAdd(value, (LONG)amount);
+}
+static inline uint64_t hyr_atomic_u64_load_relaxed(const HyrAtomicUint64 *value) {
+    return (uint64_t)InterlockedCompareExchange64((volatile LONG64 *)value, 0, 0);
+}
+static inline uint64_t hyr_atomic_u64_load_acquire(const HyrAtomicUint64 *value) {
+    return hyr_atomic_u64_load_relaxed(value);
+}
+static inline void hyr_atomic_u64_store_release(HyrAtomicUint64 *value, uint64_t next) {
+    (void)InterlockedExchange64(value, (LONG64)next);
+}
+static inline uint64_t hyr_atomic_u64_fetch_add_relaxed(HyrAtomicUint64 *value, uint64_t amount) {
+    return (uint64_t)InterlockedExchangeAdd64(value, (LONG64)amount);
+}
 #elif defined(__cplusplus)
 #include <atomic>
 typedef std::atomic<uint_least32_t> HyrAtomicUint32;
 typedef std::atomic<uint_fast64_t> HyrAtomicUint64;
 extern "C" {
+static inline void hyr_atomic_u32_init(HyrAtomicUint32 *value, uint32_t initial) {
+    value->store(initial, std::memory_order_relaxed);
+}
+static inline void hyr_atomic_u64_init(HyrAtomicUint64 *value, uint64_t initial) {
+    value->store(initial, std::memory_order_relaxed);
+}
+static inline int hyr_atomic_u32_is_lock_free(const HyrAtomicUint32 *value) {
+    return value->is_lock_free() ? 1 : 0;
+}
+static inline int hyr_atomic_u64_is_lock_free(const HyrAtomicUint64 *value) {
+    return value->is_lock_free() ? 1 : 0;
+}
+static inline uint32_t hyr_atomic_u32_load_relaxed(const HyrAtomicUint32 *value) {
+    return (uint32_t)value->load(std::memory_order_relaxed);
+}
+static inline uint32_t hyr_atomic_u32_load_acquire(const HyrAtomicUint32 *value) {
+    return (uint32_t)value->load(std::memory_order_acquire);
+}
+static inline void hyr_atomic_u32_store_release(HyrAtomicUint32 *value, uint32_t next) {
+    value->store(next, std::memory_order_release);
+}
+static inline uint32_t hyr_atomic_u32_fetch_add_relaxed(HyrAtomicUint32 *value, uint32_t amount) {
+    return (uint32_t)value->fetch_add(amount, std::memory_order_relaxed);
+}
+static inline uint64_t hyr_atomic_u64_load_relaxed(const HyrAtomicUint64 *value) {
+    return (uint64_t)value->load(std::memory_order_relaxed);
+}
+static inline uint64_t hyr_atomic_u64_load_acquire(const HyrAtomicUint64 *value) {
+    return (uint64_t)value->load(std::memory_order_acquire);
+}
+static inline void hyr_atomic_u64_store_release(HyrAtomicUint64 *value, uint64_t next) {
+    value->store(next, std::memory_order_release);
+}
+static inline uint64_t hyr_atomic_u64_fetch_add_relaxed(HyrAtomicUint64 *value, uint64_t amount) {
+    return (uint64_t)value->fetch_add(amount, std::memory_order_relaxed);
+}
+}
 #else
 #include <stdatomic.h>
 typedef atomic_uint_least32_t HyrAtomicUint32;
 typedef atomic_uint_fast64_t HyrAtomicUint64;
+static inline void hyr_atomic_u32_init(HyrAtomicUint32 *value, uint32_t initial) {
+    atomic_init(value, initial);
+}
+static inline void hyr_atomic_u64_init(HyrAtomicUint64 *value, uint64_t initial) {
+    atomic_init(value, initial);
+}
+static inline int hyr_atomic_u32_is_lock_free(const HyrAtomicUint32 *value) {
+    return atomic_is_lock_free(value) ? 1 : 0;
+}
+static inline int hyr_atomic_u64_is_lock_free(const HyrAtomicUint64 *value) {
+    return atomic_is_lock_free(value) ? 1 : 0;
+}
+static inline uint32_t hyr_atomic_u32_load_relaxed(const HyrAtomicUint32 *value) {
+    return atomic_load_explicit(value, memory_order_relaxed);
+}
+static inline uint32_t hyr_atomic_u32_load_acquire(const HyrAtomicUint32 *value) {
+    return atomic_load_explicit(value, memory_order_acquire);
+}
+static inline void hyr_atomic_u32_store_release(HyrAtomicUint32 *value, uint32_t next) {
+    atomic_store_explicit(value, next, memory_order_release);
+}
+static inline uint32_t hyr_atomic_u32_fetch_add_relaxed(HyrAtomicUint32 *value, uint32_t amount) {
+    return atomic_fetch_add_explicit(value, amount, memory_order_relaxed);
+}
+static inline uint64_t hyr_atomic_u64_load_relaxed(const HyrAtomicUint64 *value) {
+    return (uint64_t)atomic_load_explicit(value, memory_order_relaxed);
+}
+static inline uint64_t hyr_atomic_u64_load_acquire(const HyrAtomicUint64 *value) {
+    return (uint64_t)atomic_load_explicit(value, memory_order_acquire);
+}
+static inline void hyr_atomic_u64_store_release(HyrAtomicUint64 *value, uint64_t next) {
+    atomic_store_explicit(value, next, memory_order_release);
+}
+static inline uint64_t hyr_atomic_u64_fetch_add_relaxed(HyrAtomicUint64 *value, uint64_t amount) {
+    return (uint64_t)atomic_fetch_add_explicit(value, amount, memory_order_relaxed);
+}
 #endif
 
 #define HYR_AUDIO_MAX_VOICES 64u
