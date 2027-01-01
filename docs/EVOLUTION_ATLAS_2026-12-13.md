@@ -63,10 +63,10 @@ Use the Python reference runtime as behavioral oracle for the supported language
 ## Non-negotiable boundaries
 
 - Reaper owns grammar, typing, IR, diagnostics and compiler behavior.
-- DAK owns kernel policy; Reaper owns only its target/ABI contract.
+- Duck owns kernel policy; Reaper owns only its target/ABI contract.
 - VentuSample owns DSP and audio runtime; Reaper may integrate automation syntax, not a second audio engine.
 
-**Cross-repository ownership:** Pytyliki provides optional read-only host facts; DAK owns DABI64 runtime enforcement; Ynifed owns decision/query-domain semantics. Reaper provides reusable language services without taking over their business rules.
+**Cross-repository ownership:** Pytyliki provides optional read-only host facts; Duck owns DABI64 runtime enforcement; Ynifed owns decision/query-domain semantics. Reaper provides reusable language services without taking over their business rules.
 
 ## Visual and product surfaces
 
