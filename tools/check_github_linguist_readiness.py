@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -68,7 +69,11 @@ def analyze(root: Path = ROOT) -> dict[str, Any]:
             static_errors.append(f"{filename}: local sample file is missing")
             continue
         source = sample_path.read_text(encoding="utf-8")
-        if len(source.encode("utf-8")) > 20000:
+        source_bytes = source.encode("utf-8")
+        git_blob = hashlib.sha1(f"blob {len(source_bytes)}\\0".encode("ascii") + source_bytes).hexdigest()
+        if git_blob != item.get("source_blob_sha"):
+            static_errors.append(f"{filename}: sample bytes do not match the recorded source Git blob SHA")
+        if len(source_bytes) > 20000:
             static_errors.append(f"{filename}: sample is too large for a useful Linguist diff")
         sample_contents.append((filename, source))
 
