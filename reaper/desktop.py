@@ -54,6 +54,41 @@ make values := [1, 2, 3, 4]
 emit values :: map(double)
 """
 
+
+def fit_workspace_16_9(screen_width: int, screen_height: int) -> tuple[int, int, int, int]:
+    """Return a centered 16:9 workspace geometry, bounded for UHD displays."""
+    if (
+        isinstance(screen_width, bool) or not isinstance(screen_width, int) or screen_width <= 0
+        or isinstance(screen_height, bool) or not isinstance(screen_height, int) or screen_height <= 0
+    ):
+        raise ValueError("screen dimensions must be positive integers")
+
+    available_width = min(int(screen_width * 0.82), 2560)
+    available_height = min(int(screen_height * 0.82), 1440)
+    # Integer multiples preserve the exact 16:9 ratio instead of accumulating rounding drift.
+    units = max(40, min(available_width // 16, available_height // 9))
+    width = 16 * units
+    height = 9 * units
+    x = max(0, (screen_width - width) // 2)
+    y = max(0, (screen_height - height) // 2)
+    return width, height, x, y
+
+
+def _fit_window_16_9(window: tk.Tk) -> None:
+    """Center the IDE in a DPI-aware 16:9 workspace, capped for UHD."""
+    window.update_idletasks()
+    width, height, x, y = fit_workspace_16_9(
+        int(window.winfo_screenwidth()),
+        int(window.winfo_screenheight()),
+    )
+    window.geometry(f"{width}x{height}+{x}+{y}")
+    try:
+        window.aspect(16, 9, 16, 9)
+    except tk.TclError:
+        # Some window managers do not support aspect hints; initial geometry stays 16:9.
+        pass
+
+
 class ReaperStudio(tk.Tk):
     def __init__(self) -> None:
         set_dpi_awareness()
@@ -61,9 +96,8 @@ class ReaperStudio(tk.Tk):
         if apply_sovereign_theme is not None:
             apply_sovereign_theme(self)
         self.title(APP_TITLE)
-        screen_width = self.winfo_screenwidth()
-        preferred_width = 2560 if screen_width >= 2560 else 1920 if screen_width >= 1920 else 1600
-        preferred_height = round(preferred_width * 9 / 16)
+        self.minsize(640, 360)
+        _fit_window_16_9(self)
         self._theme_name = apply_theme(self, "reaper-studio")
         self._studio_palette = apply_studio_surface(self, self._theme_name)
         fit_studio_window(
@@ -147,28 +181,22 @@ class ReaperStudio(tk.Tk):
         self._configure_styles()
         self._apply_editor_visuals()
     def _configure_styles(self) -> None:
-        """Apply the shared 2027 shell system plus Studio-specific component roles."""
-        self._studio_palette = apply_studio_surface(self, self._theme_name)
+        """Apply compact desktop typography without decorative display fonts."""
         style = ttk.Style(self)
-        try:
-            style.theme_use("clam")
-        except tk.TclError:
-            pass
-        style.configure("Treeview", rowheight=42)
-        try:
-            installed = {family.casefold(): family for family in tkfont.families(self)}
-        except tk.TclError:
-            installed = {}
-        heading_font = next(
-            (installed[name.casefold()] for name in ("Caveat", "Marck Script", "Lobster") if name.casefold() in installed),
-            "Segoe UI Semibold",
-        )
         palette = getattr(self, "_dak_palette", {})
         style.configure(
-            "PaneTitle.TLabel", font=(heading_font, 24),
-            foreground=palette.get("persona_accent", palette.get("heading", "#A78BFA")),
+            "PaneTitle.TLabel",
+            background=palette.get("elevated", palette.get("bg", "#050505")),
+            foreground=palette.get("secondary", palette.get("fg", "#FFFFFF")),
+            font=("Segoe UI", 9, "bold"),
+            padding=(8, 6),
         )
-        style.configure("Toolbar.TButton", padding=(12, 9), focusthickness=3)
+        style.configure(
+            "Toolbar.TButton",
+            padding=(10, 7),
+            font=("Segoe UI", 9, "bold"),
+            focusthickness=2,
+        )
 
         palette = getattr(self, "_dak_palette", {})
         surface = palette.get("surface", "#101010")
@@ -294,35 +322,22 @@ class ReaperStudio(tk.Tk):
         style.configure("TNotebook.Tab", padding=(16, 11), borderwidth=0)
         style.configure("Treeview.Heading", padding=(12, 10), relief="flat")
     def _build_brand_strip(self) -> None:
-        """Build the white concept's compact brand and command navigation."""
-        p = self._studio_palette
-        bar = ttk.Frame(self, style="Studio.Header.TFrame", padding=(16, 8))
-        bar.pack(fill="x")
-        mark = tk.Canvas(bar, width=40, height=40, background=p["surface"], borderwidth=0, highlightthickness=0)
-        mark.pack(side="left", padx=(0, 11))
-        mark.create_oval(5, 16, 30, 32, fill=p["brand"], outline=p["brand"])
-        mark.create_oval(21, 7, 34, 23, fill=p["brand"], outline=p["brand"])
-        mark.create_polygon(31, 13, 39, 15, 32, 19, fill="#E9AC32", outline="#E9AC32")
-        mark.create_polygon(8, 28, 3, 23, 6, 32, fill=p["brand"], outline=p["brand"])
-        mark.create_oval(28, 10, 30, 12, fill=p["on_brand"], outline=p["on_brand"])
-        identity = ttk.Frame(bar, style="Studio.Header.TFrame")
-        identity.pack(side="left", anchor="center")
-        ttk.Label(identity, text="Reaper Studio 2027", style="Studio.Brand.TLabel").pack(anchor="w")
-        ttk.Label(identity, text="RPR IDE  ·  Native  ·  Fast", style="Studio.Subtitle.TLabel").pack(anchor="w")
-        nav = ttk.Frame(bar, style="Studio.Header.TFrame")
-        nav.pack(side="left", padx=(38, 0), fill="y")
-        for label, command, style_name in (
-            ("CODE", lambda: self.editor.focus_set(), "Studio.NavActive.TButton"),
-            ("CHECK", self.check_source, "Studio.Nav.TButton"),
-            ("RUN", self.run_source, "Studio.Nav.TButton"),
-            ("DEBUG", self.debug_source, "Studio.Nav.TButton"),
-            ("NEXUS", self.open_nexus_workbench, "Studio.Nav.TButton"),
-            ("TARGETS", self.embedded_show_targets, "Studio.Nav.TButton"),
-        ):
-            ttk.Button(nav, text=label, command=command, style=style_name).pack(side="left", padx=2)
-        ttk.Label(bar, text="RPR", style="Studio.Badge.TLabel").pack(side="right", padx=(10, 2))
-        ttk.Label(bar, text="Duck", style="Studio.Subtitle.TLabel").pack(side="right", padx=(0, 5))
-
+        """Render a restrained instrument signal rail instead of a flag-like banner."""
+        palette = getattr(self, "_dak_palette", {})
+        strip = tk.Frame(
+            self, height=4, background=palette.get("elevated", "#1F1F1F"),
+            bd=0, highlightthickness=0,
+        )
+        strip.pack(fill="x")
+        strip.pack_propagate(False)
+        tk.Frame(
+            strip, width=84, background=palette.get("brand", "#FFE600"),
+            bd=0, highlightthickness=0,
+        ).pack(side="left", fill="y")
+        tk.Frame(
+            strip, width=2, background=palette.get("gold_glint", "#FFD700"),
+            bd=0, highlightthickness=0,
+        ).pack(side="left", fill="y")
 
     def _build_menu(self) -> None:
         menu = tk.Menu(self)
@@ -994,22 +1009,24 @@ class ReaperStudio(tk.Tk):
         ttk.Label(frame, text="Сервисы работают в Python reference runtime; нативная C17-паритетность не заявляется.").pack(anchor="w", pady=(8, 0))
 
     def _build_toolbar(self) -> None:
-        """Create a quiet command deck with one tactile primary action."""
-        bar = ttk.Frame(self, style="Studio.Command.TFrame", padding=(12, 7))
-        bar.pack(fill="x")
-        for label, command in (("New", self.new_file), ("Open", self.open_file), ("Folder", self.open_folder), ("Atlas", self.open_project_atlas), ("Save", self.save_file)):
-            ttk.Button(bar, text=label, command=command, style="Studio.Toolbar.TButton").pack(side="left", padx=(0, 5))
-        ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=8, pady=4)
-        ttk.Button(bar, text="UI Builder", command=self.open_gui_builder, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
-        ttk.Button(bar, text="Nexus", command=self.open_nexus_workbench, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
-        ttk.Button(bar, text="Plugins", command=self.show_plugins, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
-        ttk.Button(bar, text="Project Atlas", command=self.open_project_atlas, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
-        ttk.Button(bar, text="Embedded build", command=self.embedded_build, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
-        self.run_button = HardwareButton(bar, text="Run  F5", command=self.run_source, palette=self._studio_palette, width=100, height=46, variant="primary")
-        self.run_button.pack(side="left", padx=(12, 5))
-        ttk.Button(bar, text="Check", command=self.check_source, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
-        ttk.Button(bar, text="Debug", command=self.debug_source, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
-        ttk.Button(bar, text="Break", command=self.toggle_breakpoint, style="Studio.Toolbar.TButton").pack(side="left", padx=4)
+        bar = ttk.Frame(self, style="Toolbar.TFrame", padding=(12, 8))
+        bar.pack(fill="x", padx=8, pady=(6, 4))
+        for label, command in (
+            ("Создать", self.new_file), ("Открыть", self.open_file),
+            ("Папка", self.open_folder), ("Kaskad", self.open_kaskad_workspace), ("Сохранить", self.save_file),
+        ):
+            ttk.Button(bar, text=label, command=command, style="Toolbar.TButton").pack(side="left", padx=(0, 4))
+        ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=7)
+        ttk.Button(bar, text="Проверить", command=self.check_source, style="Toolbar.TButton").pack(side="left", padx=3)
+        ttk.Button(bar, text="AST", command=self.inspect_ast, style="Toolbar.TButton").pack(side="left", padx=3)
+        ttk.Button(bar, text="▶ Запустить", command=self.run_source, style="Primary.TButton").pack(side="left", padx=3)
+        ttk.Button(bar, text="JS Run", command=self.run_node_source, style="Toolbar.TButton").pack(side="left", padx=3)
+        ttk.Button(bar, text="JS Check", command=self.check_node_source, style="Toolbar.TButton").pack(side="left", padx=3)
+        ttk.Button(bar, text="JS Debug", command=lambda: self.run_node_source(inspect=True), style="Toolbar.TButton").pack(side="left", padx=3)
+        ttk.Button(bar, text="JS Stop", command=self.stop_node_source, style="Toolbar.TButton").pack(side="left", padx=3)
+        ttk.Button(bar, text="Отладка", command=self.debug_source, style="Toolbar.TButton").pack(side="left", padx=3)
+        ttk.Button(bar, text="Точка останова", command=self.toggle_breakpoint, style="Toolbar.TButton").pack(side="left", padx=3)
+        ttk.Button(bar, text="Атмосфера", command=self.toggle_ui_theme, style="Toolbar.TButton").pack(side="left", padx=3)
         self.file_label = tk.StringVar(value="Untitled.rpr")
         ttk.Label(bar, textvariable=self.file_label, style="FileContext.TLabel").pack(
             side="right", padx=(10, 2)
@@ -1017,19 +1034,12 @@ class ReaperStudio(tk.Tk):
 
 
     def _build_workspace(self) -> None:
-        """Compose explorer, editor, debugger and terminal as one IDE workspace."""
-        p = self._studio_palette
-        self.workspace_layout = ttk.Panedwindow(self, orient="horizontal")
-        self.workspace_layout.pack(fill="both", expand=True, padx=10, pady=(8, 7))
-        project_shell = ttk.Frame(self.workspace_layout, style="Studio.Pane.TFrame", width=260)
-        center_shell = ttk.Frame(self.workspace_layout, style="Studio.Pane.TFrame")
-        inspector_shell = ttk.Frame(self.workspace_layout, style="Studio.Pane.TFrame", width=286)
-        self.project_shell = project_shell
-        self.center_shell = center_shell
-        self.inspector_shell = inspector_shell
-        self.workspace_layout.add(project_shell, weight=1)
-        self.workspace_layout.add(center_shell, weight=5)
-        self.workspace_layout.add(inspector_shell, weight=2)
+        outer = ttk.Panedwindow(self, orient="horizontal")
+        outer.pack(fill="both", expand=True, padx=10, pady=(0, 8))
+        project = ttk.Frame(outer, width=245, style="Pane.TFrame")
+        main = ttk.Frame(outer, style="Workbench.TFrame")
+        outer.add(project, weight=1)
+        outer.add(main, weight=4)
 
         outer = ttk.Panedwindow(self, orient="horizontal")
         outer.pack(fill="both", expand=True, padx=8, pady=(0, 7))
@@ -1079,42 +1089,20 @@ class ReaperStudio(tk.Tk):
                                       style="Studio.Meta.TLabel", wraplength=170, justify="left")
         self.project_hint.pack(anchor="w", padx=12, pady=(0, 12))
 
-        center_panes = ttk.Panedwindow(center_shell, orient="vertical")
-        self.center_panes = center_panes
-        center_panes.pack(fill="both", expand=True)
-        editor_frame = ttk.Frame(center_panes, style="Studio.Pane.TFrame")
-        output_frame = ttk.Frame(center_panes, style="Studio.Pane.TFrame")
-        center_panes.add(editor_frame, weight=5)
-        center_panes.add(output_frame, weight=2)
+        panes = ttk.Panedwindow(main, orient="vertical")
+        panes.pack(fill="both", expand=True)
+        editor_frame = ttk.Frame(panes, style="Pane.TFrame")
+        output_frame = ttk.Frame(panes, style="Pane.TFrame")
+        panes.add(editor_frame, weight=4)
+        panes.add(output_frame, weight=1)
+        ttk.Label(editor_frame, text="ИСХОДНЫЙ КОД", style="PaneTitle.TLabel", padding=(8, 6)).pack(anchor="w")
 
-        editor_frame = ttk.Frame(center)
-        output_frame = ttk.Frame(center)
-        center.add(editor_frame, weight=5)
-        center.add(output_frame, weight=2)
-        self.center_panes = center
-
-        editor_header = tk.Frame(editor_frame, background=raised, padx=12, pady=7)
-        editor_header.pack(fill="x")
-        tk.Label(
-            editor_header, text="SOURCE EDITOR", background=raised,
-            foreground=text, font=("Segoe UI Semibold", 9),
-        ).pack(side="left")
-        self.editor_document_state = tk.StringVar(value="REAPER  /  .rpr")
-        tk.Label(
-            editor_header, textvariable=self.editor_document_state,
-            background=raised, foreground=muted, font=("Cascadia Code", 8),
-        ).pack(side="right")
-
-        editor_shell = tk.Frame(
-            editor_frame,
-            background=inset,
-            highlightthickness=1,
-            highlightbackground=border,
-            bd=0,
-        )
-        editor_shell.pack(fill="both", expand=True, padx=4, pady=(0, 4))
+        editor_shell = ttk.Frame(editor_frame, style="Inset.TFrame")
+        editor_shell.pack(fill="both", expand=True, padx=1, pady=1)
+        palette = getattr(self, "_dak_palette", {})
         self.line_numbers = tk.Canvas(
-            editor_shell, width=52, highlightthickness=0, background=raised, bd=0
+            editor_shell, width=48, highlightthickness=0,
+            background=palette.get("elevated", "#1F1F1F"), bd=0,
         )
         self.line_numbers.pack(side="left", fill="y")
         self.editor = ScrolledText(
@@ -1160,22 +1148,29 @@ class ReaperStudio(tk.Tk):
         self.editor.bind("<Return>", self._completion_key, add="+")
         self.editor.bind("<Escape>", self._completion_key, add="+")
 
-        output_heading = ttk.Frame(output_frame, style="Studio.PaneHeader.TFrame", padding=(9, 7))
-        output_heading.pack(fill="x")
-        ttk.Label(output_heading, text="OUTPUT", style="Studio.PaneTitle.TLabel").pack(side="left")
-        ttk.Button(output_heading, text="Clear", command=self.clear_output, style="Studio.Toolbar.TButton").pack(side="right")
-        self.output_tabs = ttk.Notebook(output_frame)
-        self.output_tabs.pack(fill="both", expand=True, padx=5, pady=(0, 5))
-        terminal_page = ttk.Frame(self.output_tabs, style="Studio.Pane.TFrame")
-        problems_page = ttk.Frame(self.output_tabs, style="Studio.Pane.TFrame")
-        self.output_tabs.add(terminal_page, text="Terminal")
-        self.output_tabs.add(problems_page, text="Problems")
-        mono_family = getattr(self, "_studio_fonts", {}).get("mono", "TkFixedFont")
-        self.output = ScrolledText(terminal_page, height=7, wrap="word", font=(mono_family, 10),
-                                   state="disabled", relief="flat", borderwidth=0)
-        self.output.pack(fill="both", expand=True, padx=7, pady=6)
-        self.type_view = ttk.Treeview(problems_page, columns=("file", "line", "column", "severity", "code", "message"),
-                                      show="headings", selectmode="browse")
+        header = ttk.Frame(output_frame, style="Toolbar.TFrame")
+        header.pack(fill="x")
+        ttk.Label(header, text="ВЫВОД / ОТЛАДКА", style="PaneTitle.TLabel", padding=(8, 6)).pack(side="left")
+        ttk.Button(header, text="Очистить", command=self.clear_output).pack(side="right", padx=4)
+        tabs = ttk.Notebook(output_frame)
+        tabs.pack(fill="both", expand=True)
+        output_page = ttk.Frame(tabs)
+        variables_page = ttk.Frame(tabs)
+        stack_page = ttk.Frame(tabs)
+        types_page = ttk.Frame(tabs)
+        tabs.add(output_page, text="Вывод")
+        tabs.add(variables_page, text="Переменные")
+        tabs.add(stack_page, text="Стек вызовов")
+        tabs.add(types_page, text="Типы / Диагностика")
+        self.output_tabs = tabs
+        self.output = ScrolledText(output_page, height=9, wrap="word", font=("Cascadia Code", 10), state="disabled")
+        self.output.pack(fill="both", expand=True)
+        self.type_view = ttk.Treeview(
+            types_page,
+            columns=("file", "line", "column", "severity", "code", "message"),
+            show="headings",
+            selectmode="browse",
+        )
         for column, heading, width, stretch in (
             ("file", "File", 190, False),
             ("line", "Line", 58, False),
@@ -1323,10 +1318,10 @@ class ReaperStudio(tk.Tk):
     def _build_statusbar(self) -> None:
         self.status = tk.StringVar(value="Готово · Reaper Studio")
         self.cursor_status = tk.StringVar(value="Стр. 1, Столб. 1")
-        bar = ttk.Frame(self, padding=(8, 4))
-        bar.pack(fill="x")
-        ttk.Label(bar, textvariable=self.status, anchor="w", style="Status.TLabel").pack(side="left", fill="x", expand=True)
-        ttk.Label(bar, textvariable=self.cursor_status, anchor="e", style="Status.TLabel").pack(side="right")
+        bar = ttk.Frame(self, style="Status.TFrame", padding=(10, 6))
+        bar.pack(fill="x", padx=8, pady=(0, 6))
+        ttk.Label(bar, textvariable=self.status, style="Status.TLabel", anchor="w").pack(side="left", fill="x", expand=True)
+        ttk.Label(bar, textvariable=self.cursor_status, style="Status.TLabel", anchor="e").pack(side="right")
 
     def _insert_starter(self) -> None:
         """Populate the editor with the checked-in starter sample."""
@@ -1403,7 +1398,7 @@ class ReaperStudio(tk.Tk):
         """Apply Reaper 2027 opaque source and syntax surfaces."""
         palette = getattr(self, "_dak_palette", {})
         theme_name = getattr(self, "_dak_theme", self._theme_name)
-        dark = theme_name in {"dark", "night", "reaper2027"}
+        dark = theme_name in {"dark", "night", "mora"}
 
         editor_bg = palette.get("surface_inset", palette.get("surface", "#0E1214"))
         editor_fg = palette.get("fg", "#F0F2EF") if dark else palette.get("fg", "#0A0A0A")

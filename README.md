@@ -21,7 +21,7 @@ Reaper is a language and toolchain for expressing program intent in structured `
 
 ![Reaper — Flow Foundry](docs/uiux/hero.svg)
 
-**Visual atlas:** [Identity Profile](docs/visual-atlas/IDENTITY.md) · [Repository Atlas (SVG)](docs/visual-atlas/atlas.svg) · [Tooling Map (SVG)](docs/visual-atlas/TOOLING.svg).
+**Visual atlas:** [Identity Profile](docs/visual-atlas/IDENTITY.md) · [Repository Atlas (SVG)](docs/visual-atlas/atlas.svg) · [Tooling Map (SVG)](docs/visual-atlas/TOOLING.svg). · [Studio Tactile Instrument System](docs/REAPER_STUDIO_TACTILE_HYBRID_V1.md)
 
 
 **A flow-first language, semantic core and multi-surface compiler toolchain.**
