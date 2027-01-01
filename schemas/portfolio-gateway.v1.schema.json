@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/portfolio-gateway.v1.schema.json",
+  "title": "Reaper Portfolio Gateway v1",
+  "type": "object",
+  "required": [
+    "schema",
+    "version",
+    "repository_count",
+    "executor_abi",
+    "execution_mode",
+    "repositories"
+  ],
+  "properties": {
+    "schema": {
+      "const": "reaper.portfolio-gateway.v1"
+    },
+    "version": {
+      "const": 1
+    },
+    "repository_count": {
+      "const": 13
+    },
+    "executor_abi": {
+      "const": "reaper.native.argv.v1"
+    },
+    "execution_mode": {
+      "enum": [
+        "argv_plan_only",
+        "native_argv_execution"
+      ]
+    },
+    "repositories": {
+      "type": "array",
+      "minItems": 13,
+      "maxItems": 13,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "checkout",
+          "capabilities",
+          "actions"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "checkout": {
+            "type": "string",
+            "minLength": 1
+          },
+          "capabilities": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "check",
+                "test",
+                "run"
+              ]
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
