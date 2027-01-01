@@ -296,7 +296,8 @@ static void usage(FILE *f) {
       "  --tokens            Print lexical tokens\n"
       "  --ast-json          Parse one expression and print deterministic AST JSON\n"
       "  --eval-i64          Evaluate one supported integer/bitwise expression\n"
-      "  --run-dabi64        Execute one integer expression through the C17 DABI64 VM\n"
+      "  --compose-extension Compose two ordered two-letter role codes\n"
+      "  --extension-code    Extract the role-code chain from a .rpr filename\n"
       "  --capabilities      List the native capability registry\n"
       "  --capability NAME   Inspect one native capability module\n"
       "  --frameworks        List built-in framework extension profiles\n"
@@ -331,11 +332,7 @@ static void print_framework(const ReaperFrameworkManifest *manifest) {
         printf("  extension-point: %s\n",manifest->extension_points[i]);
 }
 int main(int argc,char **argv) {
-    int dump=0,ast_json=0,eval_i64=0,run_dabi64=0,catalog_dump=0,capability_dump=0;
-    int framework_dump=0,emit_assembly=0,target_selected=0;
-    const char *catalog_lookup=NULL; const char *capability_lookup=NULL;
-    const char *framework_lookup=NULL; const char *path=NULL;
-    const char *output_path=NULL; const char *target="dak-dabi64-v1";
+    int dump=0,ast_json=0,eval_i64=0,catalog_dump=0,capability_dump=0,extension_code=0; const char *compose_first=NULL; const char *compose_second=NULL; const char *catalog_lookup=NULL; const char *capability_lookup=NULL; const char *path=NULL;
     for(int i=1;i<argc;++i) {
         if(strcmp(argv[i],"--version")==0){puts("Reaper " REAPER_VERSION " (C17 native core)");return 0;}
         if(strcmp(argv[i],"--evolution-status")==0){reaper_evolution_print_status();return 0;}
@@ -344,16 +341,8 @@ int main(int argc,char **argv) {
         if(strcmp(argv[i],"--tokens")==0){dump=1;continue;}
         if(strcmp(argv[i],"--ast-json")==0){ast_json=1;continue;}
         if(strcmp(argv[i],"--eval-i64")==0){eval_i64=1;continue;}
-        if(strcmp(argv[i],"--run-dabi64")==0){run_dabi64=1;continue;}
-        if(strcmp(argv[i],"--emit-asm")==0){emit_assembly=1;continue;}
-        if(strcmp(argv[i],"--target")==0){
-            if(i+1>=argc){usage(stderr);return 2;}
-            target=argv[++i];target_selected=1;continue;
-        }
-        if(strcmp(argv[i],"-o")==0){
-            if(i+1>=argc||output_path!=NULL){usage(stderr);return 2;}
-            output_path=argv[++i];continue;
-        }
+        if(strcmp(argv[i],"--extension-code")==0){extension_code=1;continue;}
+        if(strcmp(argv[i],"--compose-extension")==0){if(i+2>=argc){usage(stderr);return 2;}compose_first=argv[++i];compose_second=argv[++i];continue;}
         if(strcmp(argv[i],"--catalog")==0){catalog_dump=1;continue;}
         if(strcmp(argv[i],"--capabilities")==0){capability_dump=1;continue;}
         if(strcmp(argv[i],"--capability")==0){if(i+1>=argc){usage(stderr);return 2;}capability_lookup=argv[++i];continue;}
@@ -365,7 +354,7 @@ int main(int argc,char **argv) {
         char composed[5];
         ReaperSourceExtensionStatus status;
         if(compose_first==NULL||compose_second==NULL||path||extension_code||dump||ast_json||
-           eval_i64||check_program||catalog_dump||catalog_lookup||capability_dump||capability_lookup||
+           eval_i64||catalog_dump||catalog_lookup||capability_dump||capability_lookup||
            framework_dump||framework_lookup){usage(stderr);return 2;}
         status=reaper_source_extension_compose(compose_first,compose_second,composed,sizeof composed);
         if(status!=REAPER_SOURCE_EXTENSION_OK){
@@ -380,7 +369,7 @@ int main(int argc,char **argv) {
         char code[REAPER_SOURCE_EXTENSION_MAX_CODE_LENGTH+1U];
         size_t code_length=0U;
         ReaperSourceExtensionStatus status;
-        if(path==NULL||dump||ast_json||eval_i64||check_program||catalog_dump||catalog_lookup||
+        if(path==NULL||dump||ast_json||eval_i64||catalog_dump||catalog_lookup||
            capability_dump||capability_lookup||framework_dump||framework_lookup){
             usage(stderr);return 2;
         }

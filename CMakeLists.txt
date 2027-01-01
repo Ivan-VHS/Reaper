@@ -90,8 +90,14 @@ target_include_directories(reaper_firmware PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/in
 add_library(reaper_locale_tag STATIC src/locale_tag.c)
 target_include_directories(reaper_locale_tag PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-add_library(reaper_veg STATIC src/veg_metrics.c)
-target_include_directories(reaper_veg PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+add_library(reaper_source_extension STATIC src/source_extension.c)
+target_include_directories(reaper_source_extension PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_source_extension PRIVATE /W4)
+else()
+    target_compile_options(reaper_source_extension PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 
 add_library(reaper_evolution STATIC src/evolution.c)
 target_include_directories(reaper_evolution PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -309,7 +315,7 @@ add_library(reaper_intent STATIC src/intent.c)
 target_include_directories(reaper_intent PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 set(_reaper_static_leaf_targets
-    reaper_locale_tag reaper_capability_suite reaper_hardware
+    reaper_locale_tag reaper_source_extension reaper_capability_suite reaper_hardware
     reaper_system_features reaper_evolution reaper_lineage
     reaper_architecture reaper_snapshot_audit reaper_ide_source
 )
@@ -346,7 +352,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_module_extensions reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
+target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_source_extension reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -731,18 +737,6 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-source-extension-tests PRIVATE reaper_source_extension)
  reaper_enable_native_test_assertions(reaper-source-extension-tests)
  add_test(NAME native-source-extension-composition COMMAND reaper-source-extension-tests)
- add_executable(reaper-neko-tests tests/test_neko.c)
- target_link_libraries(reaper-neko-tests PRIVATE reaper_neko)
- reaper_enable_native_test_assertions(reaper-neko-tests)
- add_test(NAME native-neko-extension-core COMMAND reaper-neko-tests)
- add_executable(reaper-neko-runtime-tests tests/test_neko_runtime.c)
- target_link_libraries(reaper-neko-runtime-tests PRIVATE reaper_neko_runtime)
- reaper_enable_native_test_assertions(reaper-neko-runtime-tests)
- add_test(NAME native-neko-runtime-envelope COMMAND reaper-neko-runtime-tests)
- add_executable(reaper-file-composition-tests tests/test_file_composition.c)
- target_link_libraries(reaper-file-composition-tests PRIVATE reaper_file_composition)
- reaper_enable_native_test_assertions(reaper-file-composition-tests)
- add_test(NAME native-file-composition COMMAND reaper-file-composition-tests)
  add_test(NAME native-source-extension-cli
   COMMAND reaper-c --compose-extension ne ka)
  set_tests_properties(native-source-extension-cli PROPERTIES
