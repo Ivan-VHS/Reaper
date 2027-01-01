@@ -6,7 +6,7 @@ on:
     tags: ["v*"]
     paths-ignore: ["README*", "docs/**"]
   pull_request:
-    paths: ["reaper/**", "tests/**", "src/**", "include/reaper/**", "studio/native/**", "CMakeLists.txt", "studio/experience_shell.rpr", "reaper_desktop.py", "pyproject.toml", ".github/workflows/desktop-build.yml"]
+    paths: ["reaper/**", "tests/**", "src/**", "include/reaper/**", "studio/native/**", "CMakeLists.txt", "studio/experience_shell.rpr", "reaper_desktop.py", "pyproject.toml", "tools/release_bundle.py", ".github/workflows/release-bundle-contract.yml", ".github/workflows/desktop-build.yml"]
   workflow_dispatch:
 
 permissions:
@@ -295,98 +295,16 @@ jobs:
 
   publish-release:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [build-windows, build-linux, build-macos, build-macos-intel]
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    needs: [build-windows, build-linux, build-macos]
+    uses: ./.github/workflows/reusable-release-bundle.yml
+    with:
+      artifact_pattern: "Reaper-*"
+      release_title: "Reaper Studio"
+      draft: true
+      prerelease: false
+      platform: "windows-x64,linux-x86_64,macos-arm64"
     permissions:
+      actions: read
       contents: write
       id-token: write
       attestations: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-      - uses: actions/download-artifact@v8
-        with:
-          name: Reaper-Studio-windows-x64
-          path: release-assets
-      - uses: actions/download-artifact@v8
-        with:
-          name: Reaper-Studio-linux-x86_64
-          path: release-assets
-      - uses: actions/download-artifact@v8
-        with:
-          name: Reaper-Studio-macos-arm64
-          path: release-assets
-      - uses: actions/download-artifact@v8
-        with:
-          name: Reaper-Studio-macos-x86_64
-          path: release-assets
-      - uses: actions/download-artifact@v8
-        with:
-          name: Reaper-runtime-wheel
-          path: release-assets
-      - name: Generate CycloneDX SBOM
-        uses: anchore/sbom-action@f8bdd1d8ac5e901a77a92f111440fdb1b593736b # v0.20.6
-        with:
-          path: .
-          format: cyclonedx-json
-          output-file: release-assets/SBOM.cdx.json
-          upload-artifact: false
-      - name: Generate release manifest and SHA-256 checksums
-        env:
-          SOURCE_COMMIT: ${{ github.sha }}
-          SOURCE_REF: ${{ github.ref }}
-          RELEASE_VERSION: ${{ github.ref_name }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          python - <<'PY'
-          import hashlib
-          import json
-          import os
-          from datetime import datetime, timezone
-          from pathlib import Path
-
-          root = Path("release-assets")
-          files = sorted(p for p in root.rglob("*") if p.is_file())
-          manifest = {
-              "schema": "ivan-vhs.release-manifest.v1",
-              "schema_version": 1,
-              "repository": os.environ["GITHUB_REPOSITORY"],
-              "version": os.environ["RELEASE_VERSION"],
-              "source_ref": os.environ["SOURCE_REF"],
-              "source_commit": os.environ["SOURCE_COMMIT"],
-              "created_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
-              "artifacts": [
-                  {
-                      "path": p.relative_to(root).as_posix(),
-                      "size_bytes": p.stat().st_size,
-                      "sha256": hashlib.sha256(p.read_bytes()).hexdigest(),
-                  }
-                  for p in files
-              ],
-          }
-          (root / "RELEASE-MANIFEST.json").write_text(
-              json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
-          )
-          with (root / "SHA256SUMS.txt").open("w", encoding="ascii", newline="\n") as stream:
-              for path in sorted(p for p in root.rglob("*") if p.is_file() and p.name != "SHA256SUMS.txt"):
-                  digest = hashlib.sha256(path.read_bytes()).hexdigest()
-                  stream.write(f"{digest}  {path.relative_to(root).as_posix()}\\n")
-          PY
-          cd release-assets
-          sha256sum --check SHA256SUMS.txt
-      - name: Attest release assets
-        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
-        with:
-          subject-path: "release-assets/*"
-      - name: Publish verified draft release
-        uses: softprops/action-gh-release@72f2c25fcb47643c292f7107632f7a47c1df5cd8 # v2.3.2
-        with:
-          draft: true
-          generate_release_notes: true
-          files: release-assets/*

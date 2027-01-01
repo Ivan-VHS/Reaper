@@ -271,7 +271,8 @@ class RuntimeMesh:
                 truncated = True
         return (b''.join(chunks), truncated)
 
-    async def _run_argv(self, argv: tuple[str, ...], cwd: Path, timeout_ms: int) -> TaskResult:        started = time.monotonic()
+    async def _run_argv(self, argv: tuple[str, ...], cwd: Path, timeout_ms: int) -> TaskResult:
+        started = time.monotonic()
         executable = argv[0]
         if not (Path(executable).is_absolute() and Path(executable).exists()) and shutil.which(executable) is None:
             return TaskResult('', '', 'offline', None, 0, '', '', diagnostic=f'executable not found: {executable}')
