@@ -645,6 +645,29 @@ else()
     target_compile_options(reaper_elf64_linker PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+# ELF64 loader plan and DAK-specific ET_EXEC artifact admission.
+add_library(reaper_elf64_loader STATIC src/elf64_loader.c)
+target_include_directories(reaper_elf64_loader PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_elf64_loader PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_elf64_loader PRIVATE /W4)
+else()
+    target_compile_options(reaper_elf64_loader PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+add_library(reaper_dak_kernel_artifact STATIC src/dak_kernel_artifact.c)
+target_include_directories(reaper_dak_kernel_artifact PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_dak_kernel_artifact PUBLIC
+    reaper_elf64_linker
+    reaper_elf64_loader
+)
+set_target_properties(reaper_dak_kernel_artifact PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_dak_kernel_artifact PRIVATE /W4)
+else()
+    target_compile_options(reaper_dak_kernel_artifact PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 add_library(reaper_native_x86_64_backend STATIC
     src/native_x86_64_backend.c
     src/machine_ir_x86_64.c
@@ -1414,6 +1437,11 @@ if(REAPER_BUILD_TESTS)
  reaper_enable_native_test_assertions(reaper-program-golden-tests)
  add_test(NAME native-program-frontend-golden COMMAND reaper-program-golden-tests)
  add_test(NAME native-program-frontend-golden-json COMMAND reaper-program-golden-tests --json)
+
+ add_executable(reaper-dak-kernel-artifact-tests tests/test_dak_kernel_artifact.c)
+ target_link_libraries(reaper-dak-kernel-artifact-tests PRIVATE reaper_dak_kernel_artifact)
+ reaper_enable_native_test_assertions(reaper-dak-kernel-artifact-tests)
+ add_test(NAME native-dak-kernel-artifact COMMAND reaper-dak-kernel-artifact-tests)
 
  add_executable(reaper-style-fabric-tests tests/test_style_fabric.c)
  target_link_libraries(reaper-style-fabric-tests PRIVATE reaper_core)
