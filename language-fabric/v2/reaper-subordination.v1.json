@@ -161,9 +161,13 @@
       "evidence": [
         "modules/polyglot/include/reaper/polyglot.h",
         "modules/polyglot/src/polyglot.c",
-        "docs/POLYGLOT_SUBORDINATION_V1.md"
+        "docs/POLYGLOT_SUBORDINATION_V1.md",
+        "modules/polyglot/include/reaper/provider_transport.h",
+        "modules/polyglot/src/provider_transport.c",
+        "modules/polyglot/tests/test_provider_transport.c",
+        "CMakeLists.txt"
       ],
-      "boundary": "Only synchronous C ABI executes in v1; IPC, SHM and parallel streams fail closed until host supervisors exist."
+      "boundary": "A bounded synchronous request/result frame exchange now runs over a host-supplied non-blocking local channel with an absolute monotonic deadline and cancellation hook. OS process supervision, enforced CPU/RAM/IO limits, SHM and parallel streams remain host/planned responsibilities."
     },
     {
       "id": "native-language-adapters",
@@ -590,5 +594,16 @@
       "production status inferred from a spreadsheet label",
       "unavailable language runtime presented as installed"
     ]
+  },
+  "local_provider_framing": {
+    "schema": "reaper-provider-framed-json.v1",
+    "status": "implemented_host_channel_api",
+    "frame": "uint32_be_length_plus_utf8_json",
+    "max_frame_bytes": 1048576,
+    "deadline": "absolute_monotonic_ns",
+    "cancellation": "host_callback",
+    "process_supervisor": "required_external_host_component",
+    "os_resource_enforcement": "not_implemented_by_transport_library",
+    "qualification": "mock_transport_tests_do_not_qualify_real_provider"
   }
 }
