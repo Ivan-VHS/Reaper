@@ -1,0 +1,14 @@
+# Reaper portfolio CLI v1 conformance fixture
+# Run with: reaper tests/portfolio_cli_v1.rpr
+
+import reaper.portfolio_cli
+import reaper.portfolio_gateway
+
+assert(reaper.portfolio_gateway["portfolio_validate_registry"]() == true, "portfolio registry must validate")
+assert(size(reaper.portfolio_gateway["portfolio_repository_catalog"]()) == 13, "CLI must expose the complete portfolio")
+assert(reaper.portfolio_gateway["portfolio_repository_find"]("Ivan-VHS/Reaper")[0] == "reaper", "exact repository identity must resolve")
+assert(reaper.portfolio_gateway["portfolio_capability_find"]("audio.beat.generate")[0] == "ventusample", "audio requests must resolve to VentuSample")
+assert(reaper.portfolio_gateway["portfolio_capability_find"]("game.combat.simulate")[0] == "potreby", "game requests must resolve to Potreby")
+assert(reaper.portfolio_gateway["portfolio_capability_find"]("engine.world.simulate")[0] == "hope-you-rise", "engine requests must resolve to HopeYouRise")
+assert(reaper.portfolio_gateway["portfolio_plan"]("sam", "github.merge.request", ["github.read","github.write","operator.approval"])["execution_enabled"] == false, "CLI planning must never execute remote mutations")
+emit "REAPER_PORTFOLIO_CLI_TEST_V1:PASS"
