@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "task_id": "2027-01-01-all-repositories-zero-na-rollout",
+  "repository": "Ivan-VHS/Reaper",
+  "contribution": "Own the canonical 13-repository registry, global work-order validator, shared execution contract, and task orchestration gate for the portfolio.",
+  "deliverables": [
+    "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
+    "SYSTEM_CONTEXT.prompt",
+    "portfolio-work-order.json",
+    "tools/portfolio_work_order_gate.py",
+    ".github/workflows/portfolio-work-order.yml"
+  ],
+  "evidence": "This repository runs the global gate on pull requests and pushes; the gate verifies the complete 13-row matrix and local deliverable paths.",
+  "status": "implemented"
+}

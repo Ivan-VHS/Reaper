@@ -1,3 +1,16 @@
+ALL-REPOSITORIES / ZERO-N/A — MANDATORY TASK EXECUTION
+- This rule applies to every user-assigned task, not only code changes. The canonical inventory is portfolio-work-order.json and the binding process is ALL_REPOSITORIES_EXECUTION_STANDARD.md.
+- Every task must produce a substantive, repository-specific contribution in all 13 repositories in the live registry. Never omit a row, skip a repository, or label work "not applicable".
+- Keep one authoritative owner for each capability, API, schema, policy and actuator. Every other repository still contributes through a real role-fit implementation, adapter, contract, integration, test, verification fixture, build/release tool, security boundary, research evidence, documentation, learning/content artifact or recovery work.
+- Before implementation, inspect all 13 repositories and create/update the 13-row portfolio work order. Do not rely on stale remembered inventories; reconcile with GitHub.
+- Every repository must contain and update .portfolio/task.json for each task. Reaper must maintain the full portfolio-work-order.json. Local and portfolio GitHub Actions enforce the records and the evidence.
+- Every row requires a concrete repository-relative deliverable and verifiable evidence. Plans, mentions, copied generic text, empty stubs, timestamps and branch-only activity do not count.
+- No task is complete until all 13 contributions are implemented and the local plus portfolio gates pass. A blocked row means the task is incomplete and must be actively resolved.
+- If a product change conflicts with a repository's safety boundary, architecture, license or actual capabilities, produce a concrete safe contribution such as a denial test, contract, adapter, compatibility fixture, migration note or reproducible impact evidence. Do not force unsafe behavior, duplicate ownership or fabricate results.
+- Reaper is the canonical portfolio coordinator and global verification owner for engineering tasks. Its participation may be orchestration, schema, code generation, contract, test, adapter or verification; do not force-port unrelated host-native code into the Reaper runtime.
+- Product names are exact: the operating-system product is Duck; DAK is only its repository slug. The programming language is Reaper.
+- This mandate supersedes any older sentence that could be read as allowing a repository to be skipped. Local architecture, API/ABI, safety, license and test contracts remain authoritative for implementation details.
+
 IVAN-VHS / INFERNAL SYSTEMS — AI CONTEXT
 Repository: Ivan-VHS/Reaper
 Product role: Flow-first programming language, compiler/toolchain and Studio.
@@ -5,7 +18,7 @@ Product role: Flow-first programming language, compiler/toolchain and Studio.
 CANONICAL AUTHORITY AND NAMING
 - Follow the root IVAN_VHS_STYLE_MANIFESTO.md as the shared cross-repository contract.
 - The repository's own source-of-truth map, architecture, security, safety, licensing, public API/ABI, build, test and contribution contracts remain authoritative for local implementation details.
-- The programming language is named Reaper (exact spelling). The operating-system project is named DAK / DAK OS (exact spelling).
+- The programming language is named Reaper (exact spelling). The operating-system product is named Duck (exact spelling); DAK is only the GitHub repository slug.
 - Preserve product names, public API/ABI names, schema fields, serialized formats, protocol versions and diagnostic codes exactly unless a reviewed compatibility change explicitly authorizes migration.
 - Do not weaken a local contract to make repositories appear uniform.
 
