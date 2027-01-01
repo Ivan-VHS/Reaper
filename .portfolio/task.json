@@ -1,18 +1,18 @@
 {
   "schema_version": 1,
-  "task_id": "2027-01-01-hyr-replay-zig-foundation",
+  "task_id": "2027-01-01-portfolio-roadmap-auto-realization",
   "repository": "Ivan-VHS/Reaper",
-  "contribution": "Add Reaper-owned game/runtime/policy revision admission, replay-frame and checkpoint ordering validators, explicit replay module/flow ownership and tests, remove the stale HYR audio-runtime assignment, and coordinate the 13-repository work order.",
+  "contribution": "Add the canonical 13-repository portfolio roadmap, dependency stages, pure Reaper step-admission/state controller, guarded host-adapter contract, policy conformance tests and operating guide.",
   "deliverables": [
-    "applications/hope_you_rise/replay_policy.rpr",
-    "tests/hope_you_rise_replay_policy.rpr",
-    "docs/HYR_REPLAY_REAPER_POLICY_V1.md",
-    "portfolio-work-order.json",
-    ".portfolio/task.json",
-    "applications/hope_you_rise/manifest.v1.json",
-    "applications/hope_you_rise/architecture_policy.rpr",
-    "tests/hope_you_rise_architecture.rpr"
+    "docs/PORTFOLIO_ROADMAP_2027.md",
+    "portfolio-roadmap.v1.json",
+    "portfolio-roadmap.v1.schema.json",
+    "automation/portfolio/roadmap_controller.rpr",
+    "automation/portfolio/host-adapter-contract.v1.json",
+    "tests/portfolio_roadmap_controller.rpr",
+    "docs/PORTFOLIO_AUTOMATIC_STEP_EXECUTION_V1.md",
+    ".portfolio/task.json"
   ],
-  "evidence": "Reaper replay policy/test source and architecture/manifest integration are present on feat/hyr-replay-foundation-2027-01-01. The stale HYR audio-runtime assignment and audio output capability have been removed; the application manifest now points to Reaper replay policy, while audio implementation remains with VentuSample and file access remains with DAK. Reaper policy tests and global portfolio gate remain pending.",
+  "evidence": "All listed artifacts are committed on feat/portfolio-roadmap-auto-realization-2027-01-01. The RPR conformance suite and Reaper runtime have not yet been executed in this environment; remote main/global portfolio verification remains pending until repository PRs are merged.",
   "status": "implemented"
 }
