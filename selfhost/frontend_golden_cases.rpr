@@ -46,7 +46,7 @@ export craft frontend_golden_cases() {
         [
             "rec_continue_after_lexer_and_parser_errors",
             "recovery",
-            "emit 1\nemit @\nemit (3\nemit 4\n",
+            "emit 1\nemit @\nemit (3\nemit 4\nemit 5\n",
             ["RPR-L001", "RPR-P001"], [[2, 6]], true, 2, "line-boundary"
         ]
     ]

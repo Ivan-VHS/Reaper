@@ -72,4 +72,37 @@ assert(recovery_diff[7][0][0] == "recovered_roots", "recovered roots mismatch wa
 make text_result := golden_runner["frontend_golden_emit_text"](report)
 assert(text_result[0] == "OK", "text report renderer rejected a valid report")
 
+
+# v3 adds deterministic sorting, name filtering and fail-fast accounting.
+make filtered_report := golden_runner["frontend_golden_run_suite_with_options"](cases, "neg_", false)
+assert(filtered_report[0] == "reaper.frontend-golden/v3", "options report schema mismatch")
+assert(filtered_report[1][0] == 3, "filtered negative cases did not pass")
+assert(filtered_report[1][1] == 0, "filtered negative suite unexpectedly failed")
+assert(filtered_report[1][2] == 3, "name filter selected the wrong number of cases")
+assert(filtered_report[1][3] == 4, "name filter accounting mismatch")
+assert(filtered_report[1][4] == 0, "filter run unexpectedly skipped cases")
+assert(filtered_report[1][5] == size(cases), "filter changed total case count")
+assert(filtered_report[2][0][1] == "neg_missing_closing_delimiter", "v3 case ordering is not deterministic")
+assert(filtered_report[2][3][12] == "FILTERED", "unselected case state mismatch")
+
+make fail_fast_cases := [
+    [
+        "a_forced_failure", "negative", "emit 1\n",
+        ["RPR-X999"], [], false, 0, "whole-source"
+    ],
+    [
+        "b_must_be_skipped", "positive", "emit 2\n",
+        [], [], false, 0, "whole-source"
+    ]
+]
+make fail_fast_report := golden_runner["frontend_golden_run_suite_with_options"](fail_fast_cases, "", true)
+assert(fail_fast_report[1][1] == 1, "fail-fast fixture must record one failure")
+assert(fail_fast_report[1][2] == 1, "fail-fast must execute only the first selected case")
+assert(fail_fast_report[1][4] == 1, "fail-fast skipped count mismatch")
+assert(fail_fast_report[2][1][11] == false, "skipped case must be marked unexecuted")
+assert(fail_fast_report[2][1][12] == "SKIPPED_FAIL_FAST", "skipped case state mismatch")
+
+make v3_text := golden_runner["frontend_golden_emit_text"](filtered_report)
+assert(v3_text[0] == "OK", "v3 text report renderer rejected the report")
+
 emit "SELFHOST_FRONTEND_GOLDEN_OK"
