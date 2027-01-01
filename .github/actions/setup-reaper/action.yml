@@ -1,0 +1,47 @@
+name: Set up native Reaper compiler
+description: Build and expose the verified C17 Reaper compiler for GitHub Actions jobs.
+inputs:
+  reaper-ref:
+    description: Branch, tag, or commit of Ivan-VHS/Reaper to build.
+    required: false
+    default: main
+runs:
+  using: composite
+  steps:
+    - name: Install native build prerequisites
+      shell: bash
+      run: |
+        set -euo pipefail
+        if ! command -v cmake >/dev/null 2>&1 || ! command -v cc >/dev/null 2>&1; then
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential cmake git ca-certificates
+        fi
+
+    - name: Check out Reaper toolchain
+      uses: actions/checkout@v7
+      with:
+        repository: Ivan-VHS/Reaper
+        ref: ${{ inputs.reaper-ref }}
+        path: .reaper-toolchain
+        persist-credentials: false
+
+    - name: Build native Reaper compiler and host-test target
+      shell: bash
+      run: |
+        set -euo pipefail
+        build_dir="$GITHUB_WORKSPACE/.reaper-toolchain-build"
+        cmake -S .reaper-toolchain -B "$build_dir" \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DREAPER_BUILD_TESTS=ON \
+          -DCMAKE_DISABLE_FIND_PACKAGE_Python3=TRUE
+        cmake --build "$build_dir" --target reaper-c reaper-stdlib-host-tests --parallel 2
+        test -x "$build_dir/reaper-c"
+        test -x "$build_dir/reaper-stdlib-host-tests"
+        echo "$build_dir" >> "$GITHUB_PATH"
+
+    - name: Verify native Reaper compiler
+      shell: bash
+      run: |
+        set -euo pipefail
+        reaper-c --version
+        reaper-stdlib-host-tests
