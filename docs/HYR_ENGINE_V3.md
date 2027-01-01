@@ -5,7 +5,7 @@
 **Language:** ISO C17  
 **Current state hash schema:** v3  
 **Runtime:** bounded 2D engine core  
-**Status:** native simulation, AABB contact solver, PCM mixer, scene serialization/editor model and snapshot/input rollback are implemented; optional SDL2 and PNG/JPEG/WebP targets require system development libraries.
+**Status:** deterministic simulation, AABB contact solver, scene serialization/editor model and snapshot/input rollback are implemented. Optional SDL2 presentation and PNG/JPEG/WebP import are isolated targets; HYR does not own audio DSP or device output.
 
 HYR extends the existing hyr/ runtime. It does not introduce a second world model, entity system, sprite renderer or game policy framework. Reaper remains the language/game-policy layer. The host remains responsible for operating-system services, file access, devices, networking, allocation and final application lifecycle.
 
@@ -37,7 +37,7 @@ The CPU renderer and SDL2 accelerated presenter consume the same HyrDrawCommand 
 - Texture pixel memory remains borrowed, immutable and host-owned.
 - SDL2 caches a backend texture by slot generation and the CPU-computed texture content identity.
 - Hosts must not mutate or release a pixel buffer while HYR or a retained rollback snapshot can read it.
-- The PCM mixer borrows immutable sample buffers; the host must keep clip data alive for every active voice.
+- The VentuSample-produced PCM assets borrows immutable sample buffers; the host must keep clip data alive for every active voice.
 - Scene files store texture content identities, not pointers or device handles. Assets must be registered in the destination world before loading a scene which references them.
 
 ## Simulation and physics
@@ -83,7 +83,7 @@ Implemented behavior:
 - saturating output accumulation;
 - no allocation or device calls inside the mixer callback.
 
-The SDL2 host adapter can open a matching PCM16 stereo output device and call the mixer from its audio callback. Host code must lock the audio device around concurrent voice/clip control calls using hyr_sdl_audio_lock and hyr_sdl_audio_unlock.
+The SDL2 host adapter can open a matching PCM16 stereo output device and call the mixer from its platform output callback. Host code must lock the audio device around concurrent voice/clip control calls using hyr_sdl_audio_lock and hyr_sdl_audio_unlock.
 
 This increment does not provide spatial audio, 3D attenuation, HRTF, a DSP/effects graph, streaming decoders, sample-bank filesystem, MIDI/sequencer, audio capture or platform-specific low-latency guarantees. It is a functional PCM mixer foundation, not a DAW-scale audio engine.
 
