@@ -17,6 +17,10 @@ These are execution backends, not three independent language definitions. A feat
 
 **Production-direction note:** Reaper is the language, semantic authority and target runtime. The current broad compatibility host still contains a legacy Python implementation dependency; that dependency is migration debt, not an accepted product runtime or tooling architecture. It may remain only until the native Reaper bootstrap, CLI, runtime services and conformance suite pass on a clean host with Python absent.
 
+
+
+**Current migration snapshot (2027-01-01):** the repository tracks no `.py` source files, but the Python package metadata and several CI compatibility-host invocations remain. The package/CI references are not target architecture and block a Python-free production claim until they are replaced by Reaper-native tooling. The bounded native C17 backend is independently buildable but does not yet provide full language/toolchain parity.
+
 ## 2. Interpreter bootstrap
 
 The `Interpreter` is the composition root for one hosted execution context. Bootstrap order is intentional:
