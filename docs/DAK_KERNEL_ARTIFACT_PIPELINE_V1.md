@@ -47,6 +47,12 @@ The verify command reports the ELF entry and PT_LOAD count only after the DAK
 ABI note and loader plan have passed. It does not load the image into memory
 or execute it.
 
+CMake also builds `reaper-dak-elf-mark-osabi`. This native validator checks
+ELF64 class/endianness, x86-64 machine, ET_REL/ET_EXEC type, the unique
+32-byte `.note.dak.abi` section and (for ET_EXEC) its PT_NOTE segment before
+setting `EI_OSABI=0xD5`. The CLI round-trip CTest exercises it on both the
+fixture object and the final linked image.
+
 
 ## Build and test
 
