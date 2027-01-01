@@ -1,5 +1,5 @@
 # Retired: HopeYouRise audio runtime v1
 
-The former HYR-owned mixer/DSP implementation is retired and is not part of the supported HopeYouRise engine build. It was removed so that audio production and DSP have one canonical owner: VentuSample.
+The previous game-owned mixer/DSP runtime is retired. VentuSample is now the only audio production and DSP owner in the portfolio.
 
-Use [HYR PCM output boundary v2](./HYR_AUDIO_INTEGRATION_V1.md) for the current ownership contract. The supported DAK bridge accepts immutable PCM and performs only bounded output-format conversion and stream lifecycle handling. It does not mix, resample, decode or apply effects.
+The current platform integration is documented in [HYR PCM output boundary v2](HYR_AUDIO_INTEGRATION_V1.md). DAK accepts immutable prepared PCM and performs bounded output-format conversion and stream lifecycle handling only. It does not decode, resample, mix or apply effects.
