@@ -5,7 +5,7 @@ export make HYRAI_SCHEMA := "hope-you-rise.utility-ai/v2"
 export make HYRAI_MAX_ACTIONS := 256
 export make HYRAI_MAX_DECISION_WORK := 65536
 export make HYRAI_MAX_COORDINATE := 1048576
-export make HYRAI_GUARD_STATES := ["none", "standing", "crouching", "air", "stun"]
+export make HYRAI_GUARD_STATES := ["neutral", "none", "standing", "crouching", "air", "stun"]
 
 export craft hyrai_integer_between(value, minimum, maximum) {
     when kind(value) != "number" or value % 1 != 0 { yield false }
