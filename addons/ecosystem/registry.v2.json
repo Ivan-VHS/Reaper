@@ -3,7 +3,7 @@
   "host_repository": "Ivan-VHS/Reaper",
   "addon_count": 13,
   "legacy_policy": "v1_preserved_as_historical_snapshot",
-  "execution_policy": "registry_and_contracts_do_not_register_or_execute native providers",
+  "execution_policy": "Registry metadata and contracts do not register or execute native providers.",
   "addons": [
     {
       "id": "reaper.addon.reaper",
