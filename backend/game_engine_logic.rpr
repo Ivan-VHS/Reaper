@@ -2,6 +2,8 @@
 # Executable domain logic only: deterministic policies and validated descriptors.
 # Operating-system, GPU, audio-device, storage and network effects remain host adapters.
 
+import "../games/audio/game_audio_core.rpr" as game_audio
+
 export make GAME_LOGIC_SCHEMA := "reaper.game-engine-logic/v1"
 export make GAME_LOGIC_MAX_SAFE_INTEGER := 9007199254740991
 export make GAME_LOGIC_MAX_BATCH := 4096
@@ -215,6 +217,50 @@ export craft game_logic_audio_event_valid(event, max_entities, max_assets) {
         yield false
     }
     yield true
+}
+
+export craft game_logic_audio_cue_valid(cue, max_entities, max_assets) {
+    yield game_audio["game_audio_cue_valid"](cue, max_entities, max_assets)
+}
+
+export craft game_logic_audio_cue_batch_valid(cues, max_count, max_entities, max_assets) {
+    yield game_audio["game_audio_batch_valid"](cues, max_count, max_entities, max_assets)
+}
+
+# Converts the legacy [sequence, entity, asset, gain, pan] audio.emit event
+# into the versioned cue envelope consumed by the native game-audio host.
+export craft game_logic_audio_cue_from_event(event, tick_index, event_class, loop,
+                                              max_entities, max_assets) {
+    when kind(event) != "list" or size(event) != 5 or kind(loop) != "boolean" {
+        yield []
+    }
+    when not game_logic_audio_event_valid(event, max_entities, max_assets) {
+        yield []
+    }
+    make profile := game_audio["game_audio_event_profile"](event_class)
+    when size(profile) != 3 {
+        yield []
+    }
+    make loop_value := 0
+    when loop { change loop_value := 1 }
+    make gain := (event[3] * profile[2]) // 1000
+    make cue := [
+        "reaper.game-audio-cue/v1",
+        event[0],
+        tick_index,
+        event[2],
+        event[1][0],
+        event[1][1],
+        gain,
+        event[4],
+        profile[0],
+        profile[1],
+        loop_value
+    ]
+    when game_audio["game_audio_cue_valid"](cue, max_entities, max_assets) {
+        yield cue
+    }
+    yield []
 }
 
 export craft game_logic_replay_batch_valid(records, max_records) {
