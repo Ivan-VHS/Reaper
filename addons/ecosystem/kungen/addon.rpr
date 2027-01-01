@@ -1,0 +1,30 @@
+# Reaper Ecosystem Addon: Ivan-VHS/Kungen
+# Layer: learning-and-stdlib | Native target: dak-dabi64-v1
+
+make ADDON_SCHEMA := "reaper.ecosystem-addon.v1"
+make ADDON_ID := "reaper.addon.kungen"
+make SOURCE_REPO := "Ivan-VHS/Kungen"
+make ADDON_LAYER := "learning-and-stdlib"
+make NATIVE_TARGET := "dak-dabi64-v1"
+make ADDON_ROLE := "Standard library documentation, educational runtime examples, and conformance snippets"
+make CAPABILITIES := ["stdlib-guides", "conformance-examples", "interactive-specs"]
+
+craft capabilities() {
+    yield CAPABILITIES
+}
+
+craft register_backend_extension() {
+    yield {
+        "schema": ADDON_SCHEMA,
+        "id": ADDON_ID,
+        "source_repo": SOURCE_REPO,
+        "layer": ADDON_LAYER,
+        "native_target": NATIVE_TARGET,
+        "capabilities": CAPABILITIES,
+        "parity_required": true
+    }
+}
+
+craft addon_status() {
+    yield ADDON_ID ++ " | target=" ++ NATIVE_TARGET ++ " | layer=" ++ ADDON_LAYER
+}
