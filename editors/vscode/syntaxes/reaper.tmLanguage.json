@@ -4,8 +4,7 @@
   "scopeName": "source.reaper",
   "fileTypes": [
     "rpr",
-    "rpr2",
-    "most"
+    "rpr2"
   ],
   "patterns": [
     {
