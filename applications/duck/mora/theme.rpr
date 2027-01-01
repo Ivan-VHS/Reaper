@@ -1,0 +1,45 @@
+# DAK / Mora Theme Resolver — Reaper is the canonical theme source.
+import "../../../stdlib/ecosystem_ui_tokens.rpr" as visual_tokens
+
+export make MORA_THEME_SCHEMA := "dak.mora.theme.v1"
+export make MORA_THEME_MODES := ["dark", "light"]
+
+export craft semantic_theme(mode) {
+    when not contains(MORA_THEME_MODES, mode) {
+        yield [false, [], "unsupported-theme-mode"]
+    }
+    make result := visual_tokens["ivhs_ui_semantic_tokens"](mode)
+    when result[0] != "OK" or not visual_tokens["ivhs_ui_theme_valid"](mode) {
+        yield [false, [], "shared-semantic-theme-invalid"]
+    }
+    yield [true, [
+        MORA_THEME_SCHEMA,
+        mode,
+        result[1],
+        visual_tokens["ivhs_ui_metrics"](),
+        visual_tokens["ivhs_ui_typography_roles"]()
+    ], "ok"]
+}
+
+export craft color_for(mode, role) {
+    make theme := semantic_theme(mode)
+    when not theme[0] { yield nothing }
+    each token in theme[1][2] {
+        when token[0] == role { yield token[1] }
+    }
+    yield nothing
+}
+
+export craft theme_switch(current_mode) {
+    when current_mode == "dark" { yield "light" }
+    when current_mode == "light" { yield "dark" }
+    yield "dark"
+}
+
+export craft validate_theme_binding(mode, node_id) {
+    when not contains(MORA_THEME_MODES, mode) { yield [false, "unsupported-theme-mode"] }
+    when kind(node_id) != "text" or size(trim(node_id)) == 0 {
+        yield [false, "theme-binding-node-required"]
+    }
+    yield [true, [MORA_THEME_SCHEMA, mode, node_id]]
+}
