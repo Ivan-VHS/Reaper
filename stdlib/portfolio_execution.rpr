@@ -65,7 +65,7 @@ export craft portfolio_task_execute_v1(task, handler) {
         yield {
             "schema": PORTFOLIO_RESULT_SCHEMA,
             "status": "rejected",
-            "repository": pick((kind(task) == "list" and size(task) > 1), task[1], nothing),
+            "repository": nothing,
             "task_id": nothing,
             "code": validation[1],
             "engine": "reaper-reference-runtime"
