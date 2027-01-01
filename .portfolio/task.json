@@ -15,9 +15,10 @@
     ".github/workflows/reaper-portfolio-gateway.yml",
     "reaper/portfolio_cli.rpr",
     "reaper/cli.rpr",
-    "tests/portfolio_cli.v1.rpr"
+    "tests/portfolio_cli.v1.rpr",
+    ".github/workflows/ci.yml"
   ],
-  "evidence": "The canonical 13-repository ingress, 40-operation catalogue, fail-closed planner, pure reference-call dispatch for existing validators in seven peer repositories, reciprocal peer contracts/tests, branch-aware work-order verifier and dedicated CI workflow are committed on feat/reaper-portfolio-federation-2027-01-01. Native/provider calls remain gated; runtime and CI execution are pending. The public `reaper portfolio` CLI command is now connected to the central gateway with dedicated discovery/validation/plan/reference-check conformance tests; Actions remain pending.",
+  "evidence": "The canonical 13-repository ingress, 40-operation catalogue, fail-closed planner, pure reference-call dispatch for existing validators in seven peer repositories, reciprocal peer contracts/tests, branch-aware work-order verifier and dedicated CI workflow are committed on feat/reaper-portfolio-federation-2027-01-01. Native/provider calls remain gated; runtime and CI execution are pending. The public `reaper portfolio` CLI command is now connected to the central gateway with dedicated discovery/validation/plan/reference-check conformance tests; Actions remain pending. The existing PR-triggered Reaper CI now includes gateway/CLI syntax checks, conformance execution and public CLI repository-count checks.",
   "status": "implemented",
   "verification": {
     "status": "pending",
