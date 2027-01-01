@@ -159,6 +159,9 @@
       case "confirmation_required":
         if (typeof value !== "boolean") fail("property " + key + " must be boolean");
         break;
+      case "theme":
+        if (value !== "dark" && value !== "light") fail("unsupported theme value");
+        break;
       case "value":
         if (!(typeof value === "string" && value.length <= 65535) &&
             !(typeof value === "number" && Number.isFinite(value))) {
