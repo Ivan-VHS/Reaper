@@ -47,9 +47,9 @@ from .result import (
 )
 from .evolution import EvolutionEngine, EvolutionReport
 from .clife import (
-    CLifeError, ClifeError, Snapshot, RuntimeState, FaultEvent, FaultType,
-    AwakeningBranch, save_snapshot, load_snapshot, restore_snapshot,
-    branch_awakening, handle_fault, transition_steps,
+    AwakeningBranch, CLifeError, ClifeError, FaultEvent, FaultType, RuntimeState, Snapshot,
+    branch_awakening, handle_fault, load_snapshot, restore_snapshot,
+    save_snapshot, transition_steps,
 )
 from .runtime import Interpreter, run
 from .system_functions import OverrideAuthority, ReaperSystemFunctions, SystemFunctionError, WorkerBudgetExceeded
@@ -63,30 +63,6 @@ from .semantic_ir import (
     analyze_expression_source, lower_expression as lower_semantic_ir,
     typecheck_ir, verify_semantic_ir,
 )
-from .semantic_obligations import (
-    FunctionEffects, MemoryRegion, OwnershipEvent, Resource, ResourceBudget,
-    SemanticAnalysis as SemanticObligationAnalysis, SemanticObligationContract,
-    SemanticObligationError, TargetABI, analyze_semantic_obligations,
-    verify_semantic_obligations,
-)
-
-from .effects import (
-    BUILTIN_EFFECTS, SUPPORTED_EFFECTS, effects_for_builtin,
-    validate_effect_set,
-)
-from .semantic_pipeline import (
-    SemanticStageResult, UnifiedSemanticResult, analyze_source_semantics,
-)
-from .vm import BytecodeProgram, VirtualMachine, assemble as assemble_bytecode
-from .vhs_ir_v2 import (
-    ExecutionResult as VHSIRExecutionResult,
-    VHSIRDiagnostic,
-    VHSIRExecutionError,
-    VerificationReport as VHSIRVerificationReport,
-    execute_module as execute_vhs_ir_module,
-    verify_module as verify_vhs_ir_module,
-)
-from .vm import BytecodeProgram, VirtualMachine, assemble as assemble_bytecode
 from .modules import ModuleCycleError, ModuleError, ModuleLoader
 from .memory import HeapLimitError, MemoryManager, RegionError
 from .resources import ResourceHandle, ResourceManager
@@ -106,11 +82,6 @@ from .thesis import ThesisLedger, ThesisLedgerError
 from .embedded import (
     EmbeddedTarget, embedded_targets, embedded_profile, embedded_toolchain,
     embedded_inspect, embedded_build_plan,
-)
-from .functionalitet import (
-    FUNCTIONALITET_SCHEMA, FunctionalitetError, FunctionalitetKind,
-    FunctionalitetRegistry, FunctionalitetSpec, build_functionalitet,
-    functionalitet_kinds, normalize_functionalitet_kind,
 )
 from .syntax_profiles import (
     SyntaxProfile, SyntaxProfileError, available_syntax_profiles,

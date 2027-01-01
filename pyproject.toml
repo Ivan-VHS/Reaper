@@ -39,12 +39,7 @@ imageforge = [
 [project.scripts]
 reaper-compatibility = "reaper.compatibility:main"
 reaper = "reaper.cli:main"
-hyter = "reaper.hyter:main"
-wf-cli = "reaper.hyter:wf_cli_main"
-wf-solve = "reaper.hyter:wf_solve_main"
-reaper-neko = "reaper.neko:main"
-reaper-neural = "reaper.neural:main"
-reaper-neural-teacher = "reaper.neural_teacher:main"
+reaper-portfolio = "reaper.portfolio_backend:main"
 reaper-os = "reaper.os_toolchain:main"
 reaper-lsp = "reaper.lsp:serve"
 reaper-dap = "reaper.dap:serve"

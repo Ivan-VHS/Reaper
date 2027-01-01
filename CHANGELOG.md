@@ -11,15 +11,9 @@ Notable changes to Reaper are recorded here. This file records delivered behavio
 ## [Unreleased]
 
 ### Added
-- Integrated RPR File Editor in Reaper Studio: multi-document tabs, UTF-8 file open/save, Reaper-aware syntax highlighting, canonical parser/type-check diagnostics, and token-preserving formatting.
-- Reaper-native release lifecycle policy with Alpha/Beta/RC/GA/LTS admission gates, SemVer validation, deprecation cadence, local crash-intake rules and LTS backport evidence.
-- Release lifecycle specification, source grammar, migration policy and evidence-based known-issues ledger.
-- Deterministic IVHS release-manifest timestamps from SOURCE_DATE_EPOCH and regression tests for repeatable manifests.
-
-- Added the local knowledge graph, project-specific learning paths, glossary and offline knowledge CLI; the repository-completeness workflow now validates these contracts.
-
-### Added
-- MEMENTO 1.0.0: local-first living stickers, SQLite/WAL store, PWA shell, lifecycle transitions, linked dependencies, recurring cycles, history and authenticated HTTPS LAN mode.
+- Evidence-driven Product Portfolio Backend v1 in Reaper, with numbered project decomposition, quality/execution/commercial maturity scoring, actionable gaps, audience segments, and proposed Core/Professional/Enterprise packaging.
+- Local loopback-only portfolio HTTP API and `reaper portfolio` / `reaper-portfolio` commands for report, project lookup, cost-derived target pricing and unit-economics scenarios.
+- Versioned portfolio-report and unit-economics response schemas plus regression tests.
 
 ### Changed
 - No compatibility changes to the Reaper language or runtime contracts.
