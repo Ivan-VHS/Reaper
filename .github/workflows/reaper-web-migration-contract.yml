@@ -12,6 +12,7 @@ on:
       - "applications/duck/mora/preferences.rpr"
       - "examples/dak_mora_behavior_smoke.rpr"
       - "examples/dak_mora_ui_smoke.rpr"
+      - "examples/potreby_visual_showcase_smoke.rpr"
       - "stdlib/ivhs_product_site.rpr"
       - "examples/web_migration_product_site_smoke.rpr"
       - "dom/web/frontend.rpr"
@@ -69,5 +70,7 @@ jobs:
         run: python -m reaper examples/dak_mora_behavior_smoke.rpr
       - name: Verify DAK Mora Reaper UI descriptor
         run: python -m reaper examples/dak_mora_ui_smoke.rpr
+      - name: Verify Potreby visual showcase behavior and UI
+        run: python -m reaper examples/potreby_visual_showcase_smoke.rpr
       - name: Verify range controls and pointer-move frontend descriptors
         run: python -m reaper examples/web_frontend_smoke.rpr
