@@ -154,6 +154,7 @@ export craft profile_preset(name) {
 }
 
 export craft apply_profile(current, name) {
-    make preset := profile_preset(name)
+    make valid_name := pick(contains(PROFILES, name), name, "general")
+    make preset := options["put"](profile_preset(valid_name), "profile", valid_name)
     yield normalize_preferences(options["merge"](normalize_preferences(current), preset))
 }
