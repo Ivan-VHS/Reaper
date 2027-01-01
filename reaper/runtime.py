@@ -3093,17 +3093,9 @@ class Interpreter:
         register("pytyliki_distance", pytyliki_distance, 3, 3)
         register("pytyliki_orthogonal", pytyliki_orthogonal, 4, 4)
         from .evolution_pack import install_evolution_builtins
-
-        def register_evolution(
-            name: str,
-            callback: Callable[..., Any],
-            minimum: int,
-            maximum: int | None = None,
-        ) -> None:
-            if name not in self.globals.values:
-                register(name, callback, minimum, maximum)
-
-        install_evolution_builtins(self, register_evolution)
+        install_evolution_builtins(self, register)
+        from .shellfish_taxonomy import install_shellfish_taxonomy_builtins
+        install_shellfish_taxonomy_builtins(self, register)
 
         from . import octa8 as _octa8
 

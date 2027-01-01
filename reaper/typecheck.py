@@ -16,9 +16,7 @@ from .errors import ReaperError
 from .effects import CALLBACK_ARGUMENTS, SUPPORTED_EFFECTS
 from .parser import Node, parse
 from .fixed_width import fixed_integer_fits, is_fixed_integer_type
-from .source_profile import localize_type_message, span_for_node
 from .shellfish_taxonomy import SHELLFISH_FUNCTION_NAMES
-from .effects import CALLBACK_ARGUMENTS
 
 def _integer_literal_value(node: Node) -> int | None:
     if node.kind == "literal" and isinstance(node.value, int) and not isinstance(node.value, bool):
@@ -150,42 +148,6 @@ BUILTIN_RETURN: dict[str, str] = {
 }
 BUILTIN_ARITY.update({name: (1, 2) for name in SHELLFISH_FUNCTION_NAMES})
 BUILTIN_RETURN.update({name: "Map" for name in SHELLFISH_FUNCTION_NAMES})
-
-
-BUILTIN_EFFECTS: dict[str, str] = {
-    "say": "console",
-    "ask": "console",
-    "file_open": "filesystem",
-    "file_read": "filesystem",
-    "file_write": "filesystem",
-    "file_close": "filesystem",
-    "with_file": "filesystem",
-    "read_json": "filesystem",
-    "write_json": "filesystem",
-    "resource_stats": "memory",
-    "heap_stats": "memory",
-    "heap_collect": "allocate",
-    "region_begin": "allocate",
-    "region_end": "allocate",
-    "ffi_open": "native",
-    "ffi_bind": "native",
-    "ffi_close": "native",
-    "app_run": "process",
-    "pytyliki_open": "native",
-    "maza_status": "network",
-    "maza_links": "network",
-    "maza_refresh": "network",
-    "maza_detach": "network",
-    "consent_check": "security",
-    "consent_revoke": "unsafe",
-}
-
-# Resource-producing builtins have an additional allocation requirement.
-BUILTIN_ADDITIONAL_EFFECTS: dict[str, tuple[str, ...]] = {
-    "file_open": ("allocate",),
-    "with_file": ("allocate",),
-}
-
 
 
 @dataclass(frozen=True, slots=True)
