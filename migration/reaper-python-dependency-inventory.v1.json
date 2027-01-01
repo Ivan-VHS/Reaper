@@ -3932,14 +3932,6 @@
       "migration_status": "inventory-only"
     },
     {
-      "path": "tests/test_hope_you_rise_audio.py",
-      "blob_sha": "bad1225c9b2f576483fc3de0a7f4d58d3e2697b7",
-      "size_bytes": 3577,
-      "area": "outside-reaper",
-      "role": "test-or-conformance",
-      "migration_status": "inventory-only"
-    },
-    {
       "path": "tests/test_hope_you_rise_delivery.py",
       "blob_sha": "b08847d1a158710d9e455c83591debccca4fa544",
       "size_bytes": 7503,

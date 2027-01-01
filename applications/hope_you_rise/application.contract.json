@@ -2,13 +2,12 @@
   "schema": "reaper.application.foundation.v1",
   "id": "reaper.hope_you_rise",
   "name": "HopeYouRise",
-  "purpose": "Deterministic real-time combat simulation with bounded CPU sprite and frame-animation presentation. Gameplay audio cues are validated by Reaper and rendered by the VentuSample game-audio provider.",
+  "purpose": "Deterministic real-time combat simulation with bounded CPU sprite and frame-animation presentation. Audio production and DSP are owned exclusively by VentuSample.",
   "source_language": "Reaper",
   "source_format": ".rpr",
   "source_files": [
     "combat_policy.rpr",
     "presentation_policy.rpr",
-    "audio_policy.rpr",
     "README.md"
   ],
   "maturity": "foundation",
@@ -20,9 +19,7 @@
     "bounded opponent behavior decisions and short-term action memory",
     "deterministic combat event stream",
     "bounded ARGB8888 sprite-atlas rendering with nearest-neighbour sampling",
-    "deterministic tick-driven animation clips and atomic frame-event delivery",
-    "versioned gameplay audio cue validation and monotonic event sequencing",
-    "bounded dispatch contract to the VentuSample provider; audio failure never mutates simulation state"
+    "deterministic tick-driven animation clips and atomic frame-event delivery"
   ],
   "native_implementation": {
     "language": "C17",
@@ -41,11 +38,9 @@
   "pending": [
     "qualified cross-platform GPU backend beyond the optional SDL2 accelerated 2D presenter",
     "full animation graph, skeletal deformation and authored motion capture",
-    "asset package streaming, resource residency and signed content pipeline; bounded PNG/JPEG/WebP memory decoding is implemented",
-    "persistent game-level combat replay and versioned save/snapshot format",
-    "native Reaper source conformance and cross-target numeric qualification",
-    "platform-qualified Duck PCM device transport, loopback, xrun/underrun and latency qualification",
-    "playable standalone game executable and authored vertical-slice content"
+    "asset decoding, package streaming and resource residency",
+    "persistent combat replay and versioned snapshots",
+    "native Reaper source conformance and cross-target numeric qualification"
   ],
   "presentation_implementation": {
     "language": "C17",
@@ -57,15 +52,5 @@
     ],
     "sampling": "nearest-neighbour",
     "ownership": "caller-owned atlas, animation and destination buffers"
-  },
-  "native_audio_provider": {
-    "repository": "Ivan-VHS/VentuSample",
-    "api_schema": "ventusample.game-audio/v1",
-    "header": "include/ventusample/game_audio.h",
-    "source": "src/game_audio.c",
-    "test": "tests/test_game_audio.c",
-    "device_provider": "Duck or another trusted host",
-    "real_time_contract": "single-producer/single-consumer command queue; immutable caller-owned PCM; no render-callback allocation, blocking locks, filesystem or device I/O"
-  },
-  "native_product_target": "HopeYouRise::Runtime"
+  }
 }

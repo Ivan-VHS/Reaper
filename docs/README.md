@@ -1,5 +1,16 @@
 # Reaper documentation
 
+
+## Portfolio and cross-repository documentation
+
+- [Ivan-VHS project portfolio](IVAN_VHS_PORTFOLIO_INDEX.md) — one canonical map of all ten connected repositories, build/test entry points and cross-project ownership boundaries.
+- [Nested README catalog](IVAN_VHS_README_CATALOG.md) — navigation to all 315 component, integration, example and subproject README files across the portfolio.
+
+## GitHub automation and engineering assistants
+
+- [GitHub Auto-Mentor & Forge v3.1](github_mentor_forge.rpr) — declarative Reaper policy for repository bootstrap, repair, CI/CD, review, issues, API safety, untrusted-content handling and release readiness. It requires a separate permission-scoped host adapter and does not execute GitHub operations itself.
+- [Code Mentor v2](../CodeMentor_v2.rpr) — general Reaper-native engineering reference module; the Forge profile adds the specialized GitHub repository-automation policy.
+
 ## Documentation governance
 
 - [Unified documentation standard](UNIFIED_DOCUMENTATION_STANDARD.md) — shared terminology, evidence and consolidation policy.
@@ -218,6 +229,7 @@ The Python reference runtime is the current behavioral baseline. Canonical IR an
 ## Game runtime
 
 - [HYR Engine v1](HYR_ENGINE_V1.md) — standalone C17 runtime, fixed-step simulation, deterministic state hash and ownership boundaries.
-- [HopeYouRise / Reaper integration v1](HOPE_YOU_RISE_REAPER_INTEGRATION_V1.md) — combat, sprite-presentation and platform responsibility map.
+- [HopeYouRise / Reaper integration v1](HOPE_YOU_RISE_REAPER_INTEGRATION_V1.md) — combat, sprite-presentation, host boundaries and exclusive VentuSample audio ownership.
+- [Audio-domain ownership boundary](AUDIO_DOMAIN_OWNERSHIP.md) — VentuSample is the only repository-level owner of audio authoring and runtime modules.
 
 - [HYR ecosystem adapters v1](HYR_ECOSYSTEM_ADAPTERS_V1.md) — integration boundaries for DAK, Pytyliki, OPlague, Kaskad, MEMENTO, Ynifed, VentuSample and SAM.

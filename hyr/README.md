@@ -1,6 +1,6 @@
 # HYR — HopeYouRise Engine v4
 
-HYR (HopeYouRise Engine) is a standalone, embeddable C17 runtime library for deterministic simulation, scene transforms, collision queries, audio mixing and renderer-neutral presentation. It builds independently from the Reaper language toolchain and can be hosted by Reaper, Duck or another application without granting the engine operating-system privileges.
+HYR (HopeYouRise Engine) is a standalone, embeddable C17 runtime library for deterministic simulation, scene transforms, collision queries and renderer-neutral presentation. It builds independently from the Reaper language toolchain and can be hosted by Reaper, Duck or another application without granting the engine operating-system privileges.
 
 - generation-qualified world entities and texture handles;
 - Q16.16 fixed-step simulation with an all-or-nothing catch-up frame;
@@ -11,6 +11,9 @@ HYR (HopeYouRise Engine) is a standalone, embeddable C17 runtime library for det
 - deterministic CPU reference rendering for solid/textured sprites;
 - canonical field-by-field world hash schema v3;
 - caller-owned scene serialization, an edit-command/undo model, snapshot rollback ring and per-player input timeline;
+- generation-checked 3D scene graph with fixed-point matrix transforms, orthographic/perspective projections and all-or-nothing world-transform evaluation;
+- 3D AABB contact queries with deterministic minimum-penetration-axis selection;
+- optional SDL2 host adapter and optional JPEG/PNG/WebP decoder targets.
 
 The core has no ambient filesystem, network, process, audio-device or privileged operating-system access. Scene storage and simulation buffers are caller-owned and bounded.
 
@@ -25,7 +28,7 @@ cmake --build build/hyr --parallel
 ctest --test-dir build/hyr --output-on-failure
 ```
 
-The same library is available as a subdirectory of the Reaper build. The core APIs are in `hyr/include/hyr/hyr.h`, `hyr/include/hyr/hyr_scene.h`, `hyr/include/hyr/hyr_collision.h`, `hyr/include/hyr/audio.h` and `hyr/include/hyr/hyr_render_plus.h`. The compatibility header `hyr/hyr_audio.h` forwards to the canonical float32 audio API. The standard build includes simulation, transforms, physics, collision, animation, rollback, scene serialization, texture registry and render-technique catalog. Optional integrations can be enabled with `-DHYR_BUILD_SDL_HOST=ON` (SDL2 required) and `-DHYR_BUILD_IMAGE_CODECS=ON` (JPEG, PNG, pkg-config and libwebp required).
+The same library is available as a subdirectory of the Reaper build. The core APIs are in `hyr/include/hyr/hyr.h`, `hyr/include/hyr/hyr_scene.h`, `hyr/include/hyr/hyr_collision.h`, `hyr/include/hyr/hyr_render_plus.h`. The standard build includes simulation, transforms, physics, collision, animation, rollback, scene serialization, texture registry and render-technique catalog. Optional integrations can be enabled with `-DHYR_BUILD_SDL_HOST=ON` for the SDL2 window/input/presentation adapter and `-DHYR_BUILD_IMAGE_CODECS=ON` for JPEG/PNG/WebP decoding (external dependencies required).
 
 Optional image codecs (libpng, libjpeg and libwebp): `-DHYR_ENABLE_IMAGE_CODECS=ON`.
 
@@ -33,11 +36,11 @@ Sanitizers can be enabled with `-DHYR_ENABLE_SANITIZERS=ON` on supported GCC/Cla
 
 ## Audio ownership
 
-HYR contains no PCM mixer, DSP callback or audio-device provider. Reaper owns deterministic gameplay cue policy; VentuSample owns the `ventusample.game-audio/v1` PCM voice provider; Duck or another trusted host owns physical device lifecycle and callback submission. Audio is presentation-only and cannot mutate simulation state.
+HopeYouRise does not ship an audio mixer, DSP chain, device callback or audio policy module. VentuSample is the sole audio-production and DSP workspace; HopeYouRise receives only exported, pre-authored content through host-owned asset delivery. No audio code is linked into the HYR runtime.
 
 ## Current scope
 
-HYR is a bounded game-runtime foundation, not a complete commercial game engine. The 3D path is a native CPU renderer and does not provide a qualified Vulkan/Direct3D/Metal/WebGPU backend, shader pipeline or GPU resource recovery. The optional SDL2 adapter supplies accelerated 2D presentation and a window and input provider only; the optional codec adapter decodes PNG/JPEG/WebP buffers. Full asset streaming, scene-editor UI, game-specific content and the complete release pipeline remain host/application deliverables. The AABB solver is deliberately limited and does not adjudicate combat; Reaper retains game/combat policy.
+HYR is a bounded engine foundation, not a complete commercial game or a drop-in engine with production GPU support. The standard renderer is a deterministic CPU reference renderer; the optional SDL2 adapter provides accelerated-window presentation and input when the host supplies a compatible SDL renderer, but this is not a Vulkan/Direct3D/Metal/WebGPU backend or a complete GPU resource pipeline. Image codecs are optional and require external libraries. The scene graph supplies transforms and hierarchy, not a visual scene editor. Physics remains a bounded fixed-step/AABB contact foundation rather than a full character controller, rigid-body solver or gameplay system. This repository does not yet contain a finished HopeYouRise game executable, authored levels/content, asset-streaming pipeline or complete game UX. Reaper's combat policy and trusted physics/contact provider remain separate.
 
 ## Determinism contract
 

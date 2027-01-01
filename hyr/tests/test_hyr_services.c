@@ -286,90 +286,10 @@ static void test_rollback_snapshots_and_network_input_timeline(void) {
            timeline.frames[0].buttons == 0x40u);
 }
 
-static void test_audio_capacity_pan_and_saturation(void) {
-    HyrAudioMixer mixer;
-    const int16_t sample[] = {INT16_MAX};
-    const HyrAudioClip clip = {sample, 1u, 48000u, 1u};
-    HyrAudioVoiceHandle voices[HYR_AUDIO_MAX_VOICES];
-    HyrAudioVoiceHandle untouched = {99u, 99u};
-    int16_t output[2] = {0, 0};
-    uint32_t index;
-
-    assert(hyr_audio_mixer_init(&mixer, 48000u) == HYR_AUDIO_OK);
-    for (index = 0u; index < HYR_AUDIO_MAX_VOICES; ++index) {
-        assert(hyr_audio_play(
-            &mixer, &clip, INT16_MAX, 0, 1u, &voices[index]) == HYR_AUDIO_OK);
-        assert(voices[index].index == index);
-    }
-    assert(hyr_audio_play(
-        &mixer, &clip, INT16_MAX, 0, 1u, &untouched) == HYR_AUDIO_CAPACITY);
-    assert(untouched.index == 99u && untouched.generation == 99u);
-
-    assert(hyr_audio_mix_i16(&mixer, output, 1u) == HYR_AUDIO_OK);
-    assert(output[0] == INT16_MAX && output[1] == INT16_MAX);
-
-    for (index = 0u; index < HYR_AUDIO_MAX_VOICES; ++index) {
-        assert(hyr_audio_stop(&mixer, voices[index]) == HYR_AUDIO_OK);
-    }
-    assert(hyr_audio_stop(&mixer, voices[0]) == HYR_AUDIO_STALE);
-    assert(hyr_audio_play(&mixer, &clip, -1, 0, 0u, &untouched) == HYR_AUDIO_INVALID);
-    assert(hyr_audio_play(&mixer, &clip, INT16_MAX, INT16_MAX + 1, 0u, &untouched)
-        == HYR_AUDIO_INVALID);
-
-    HyrAudioVoiceHandle panned;
-    assert(hyr_audio_play(&mixer, &clip, INT16_MAX, INT16_MIN, 1u, &panned)
-        == HYR_AUDIO_OK);
-    assert(hyr_audio_mix_i16(&mixer, output, 1u) == HYR_AUDIO_OK);
-    assert(output[0] == INT16_MAX && output[1] == 0);
-    assert(hyr_audio_voice_set_mix(&mixer, panned, INT16_MAX, INT16_MAX)
-        == HYR_AUDIO_OK);
-    assert(hyr_audio_mix_i16(&mixer, output, 1u) == HYR_AUDIO_OK);
-    assert(output[0] == 0 && output[1] == INT16_MAX);
-}
-
-static void test_audio_rate_conversion_loop_and_stereo(void) {
-    HyrAudioMixer mixer;
-    const int16_t samples[] = {0, 32767};
-    const HyrAudioClip clip = {samples, 2u, 24000u, 1u};
-    HyrAudioVoiceHandle voice;
-    int16_t output[8] = {0};
-
-    assert(hyr_audio_mixer_init(&mixer, 48000u) == HYR_AUDIO_OK);
-    assert(hyr_audio_play(&mixer, &clip, INT16_MAX, 0, 1u, &voice) == HYR_AUDIO_OK);
-    assert(hyr_audio_mix_i16(&mixer, output, 4u) == HYR_AUDIO_OK);
-    assert(output[0] == 0 && output[1] == 0);
-    assert(output[2] >= 16383 && output[2] <= 16384 && output[3] == output[2]);
-    assert(output[4] == INT16_MAX && output[5] == INT16_MAX);
-    assert(output[6] >= 16383 && output[6] <= 16384 && output[7] == output[6]);
-}
-
-static void test_audio_long_running_extreme_rate_loop_does_not_wrap(void) {
-    HyrAudioMixer mixer;
-    const int16_t samples[] = {1000, 2000, 3000, 4000, 5000, 6000, 7000};
-    const HyrAudioClip clip = {samples, 7u, 192000u, 1u};
-    HyrAudioVoiceHandle voice;
-    int16_t output[25000u * 2u];
-    size_t frame;
-
-    assert(hyr_audio_mixer_init(&mixer, 1u) == HYR_AUDIO_OK);
-    assert(hyr_audio_play(&mixer, &clip, INT16_MAX, 0, 1u, &voice) == HYR_AUDIO_OK);
-    assert(hyr_audio_mix_i16(&mixer, output, 25000u) == HYR_AUDIO_OK);
-
-    for (frame = 0u; frame < 25000u; ++frame) {
-        const size_t source_index = (frame * 4u) % 7u;
-        assert(output[frame * 2u] == samples[source_index]);
-        assert(output[frame * 2u + 1u] == samples[source_index]);
-    }
-}
-
 int main(void) {
     test_aabb_impulse_and_position_correction();
     test_physics_advance_solves_after_each_fixed_tick();
     test_static_body_is_not_integrated();
-    test_audio_mixer_and_voice_generations();
-    test_audio_capacity_pan_and_saturation();
-    test_audio_rate_conversion_loop_and_stereo();
-    test_audio_long_running_extreme_rate_loop_does_not_wrap();
     test_scene_save_load_and_editor_history();
     test_rollback_snapshots_and_network_input_timeline();
     test_network_packet_round_trip_and_rejection();

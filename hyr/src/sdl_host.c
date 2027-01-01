@@ -9,7 +9,7 @@
 static void close_controller(HyrSdlHost *host, uint32_t slot) {
     if (host->controllers[slot] != NULL) {
         SDL_GameControllerClose(host->controllers[slot]);
-    }
+
     host->controllers[slot] = NULL;
     host->controller_ids[slot] = -1;
     memset(&host->input.controllers[slot], 0,
@@ -500,6 +500,10 @@ HyrSdlStatus hyr_sdl_scene_editor_present(
 void hyr_sdl_host_close(HyrSdlHost *host) {
     uint32_t index;
     if (host == NULL) return;
+
+
+
+    }
     for (index = 0u; index < HYR_SDL_MAX_CONTROLLERS; ++index) {
         close_controller(host, index);
     }

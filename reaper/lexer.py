@@ -97,7 +97,19 @@ class Lexer:
     """Convert source text into a profile-aware, position-aware token stream."""
 
     _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", "..", "+-", "--", "=+", "??"}
-    _ONE_CHAR = set("+-*/%<>(){}[],:;>=.&")
+    _DOMAIN_TAGS = frozenset({"bus"})
+    _ONE_CHAR = set("+-*/%<>(){}[],:;>.")
+    _MULTI_CHAR = (
+        "&&&", "...", "..<", "..="
+        "::!", "::*", "::?", "::@"
+        "<<<", ">>>", "|=>", "|>>"
+        "|||", "-+", "--", "=>"
+        "?.", "??"
+    )
+    _RESERVED_MULTI_CHAR = frozenset({
+        "...", "|>>", "|=>", "&&&", "|||", "<<<", ">>>",
+        "::@", "::*", "::?", "::!", "=>", "-+", "--",
+    })
     _GLYPH_CHARS = frozenset(GLYPH_ALPHABET)
     _DOMAIN_TAGS = frozenset({"bus"})
     _RESERVED_MULTI_CHAR = frozenset({
@@ -460,6 +472,8 @@ class Lexer:
         # The glyph alphabet has its own scanner path. Apply the same longest
         # match here before recognizing a shorter registered glyph run.
         for lexeme in self._MULTI_CHAR:
+            if lexeme in {"??", "..=", "..<"} and self.profile.grammar_id != "reaper-expressive-v2":
+                continue
             if self.source.startswith(lexeme, self.index):
                 start_line, start_column = self.line, self.column
                 start, byte_start = self.index, self.byte_index
@@ -514,6 +528,8 @@ class Lexer:
         start_line, start_column = self.line, self.column
         start, byte_start = self.index, self.byte_index
         for lexeme in self._MULTI_CHAR:
+            if lexeme in {"??", "..=", "..<"} and self.profile.grammar_id != "reaper-expressive-v2":
+                continue
             if self.source.startswith(lexeme, self.index):
                 start_line, start_column = self.line, self.column
                 start, byte_start = self.index, self.byte_index

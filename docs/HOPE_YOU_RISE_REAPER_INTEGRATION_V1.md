@@ -1,63 +1,47 @@
-# HopeYouRise / HYR engine integration v1
+# HopeYouRise / Reaper integration v1
 
 ## Product decision
 
-HopeYouRise is the game product. HYR is its standalone engine runtime. Reaper and Duck are consumers/providers around the engine, not owners of the HYR simulation core.
+HopeYouRise is the game application and HYR its standalone C17 simulation/presentation runtime. Reaper owns declarative game and combat policy. Duck or another trusted platform host owns operating-system services. VentuSample is the sole audio-production, DSP, mix, mastering and playback workspace; HopeYouRise does not embed a parallel audio subsystem.
 
 ## Responsibility map
 
 | Layer | Canonical owner | Contract |
 |---|---|---|
-| World, entity lifecycle, fixed tick, AABB pair query, software rendering | HYR | Standalone C17 library API |
-| Combat decisions, attack/cancel windows, contact adjudication and AI policy | Reaper | C17 policy library and `.rpr` contracts |
-| Sprite atlas/clip timing, animation events and presentation policy | Reaper + HYR renderer | Bounded atlas/presentation adapter |
-| Device input, monotonic clock, window/surface lifecycle, presentation and session rights | Duck host services | Versioned user-space host ABI |
-| Privileged device access, process lifecycle and memory isolation | Duck kernel, as native services mature | Kernel-owned capability and process services |
+| World/entity lifecycle, fixed ticks, collision, scene transforms and rollback | HYR | Standalone C17 runtime |
+| CPU reference rendering, sprite presentation and render-technique catalog | HYR | Caller-owned buffers and renderer-neutral commands |
+| Combat decisions, action windows, contact and AI policy | Reaper | `.rpr` contracts and native policy adapters |
+| Input, clock, windows, surfaces, GPU and session rights | Duck / trusted platform host | Versioned host ABI |
+| Audio authoring, DSP, sample playback, mixing, mastering and rendered content packs | VentuSample | Sole audio engine and authoring boundary |
+| Asset metadata and application composition | HopeYouRise + Reaper | Stable identifiers and non-audio content contracts |
 
-## Frame pipeline
+## Runtime flow
 
 ```text
-Duck host clock + input provider
-            |
-            v
-ordered / generation-bound input batch
-            |
-            v
-Reaper policy admission and fixed-tick decisions
-            |
-            v
-HYR world advance / collision candidate query
-            |
-            v
-Reaper combat resolution against trusted contact evidence
-            |
-            v
-HYR software render or a qualified future renderer
-            |
-            v
-Duck-owned surface presentation
+Duck input/clock -> Reaper policy -> HYR fixed tick -> Reaper combat policy
+                                      -> HYR scene/render pipeline -> Duck surface
+VentuSample exported content -> host asset delivery -> HopeYouRise content identifiers
 ```
 
-The simulation must not acquire keyboard/controller state, open files, allocate operating-system objects, create windows or make network requests. Those operations belong to explicit host adapters.
+Simulation does not acquire devices, open files, create windows, allocate operating-system objects or make network requests. The HYR runtime contains no mixer, audio callback, player, audio-device access or game-audio policy module.
 
 ## Current delivery
 
-- HYR is independently buildable through its own CMake project and has a native C17 static-library target.
-- Reaper composes HYR with independently tested combat and sprite-presentation libraries and ships `.rpr` policy modules.
-- The canonical state hash is a replay divergence diagnostic. It is not a cryptographic attestation or anti-cheat proof.
-- Duck's adapter is a host-side contract; concrete input, window and present providers remain separate work.
-- Engine source remains a user-space dependency. It is not copied into or loaded by the Duck kernel.
+- HYR and the Reaper combat/presentation adapters are separate C17 components.
+- HYR includes the deterministic world, scene graph, CPU renderer, AABB physics, animation, rollback and optional SDL2 window/input/presentation host.
+- VentuSample is the only audio authoring and playback codebase. Its exported content may be referenced by game metadata; no audio code is duplicated in HopeYouRise.
+- Duck or another trusted host owns window, input, device and filesystem services.
+- The game runtime is offline-first; networking is not silently introduced by the engine.
 
 ## Maturity
 
 | Capability | Status |
 |---|---|
-| Fixed-step world and entity lifecycle | Implemented in HYR |
-| AABB candidate query | Implemented; no response solver |
-| Software rectangle fallback renderer | Implemented; no texture backend |
-| Canonical world-state hash | Implemented |
-| Combat decision/contact policy | Implemented as Reaper native policy; trusted physics evidence remains a host obligation |
-| Sprite clip/presentation policy | Implemented as Reaper native policy; pixel decoding/provider remains separate |
-| Duck input/window/present bridge | Host contract and adapter only |
-| Native GPU, audio, scene/save, asset manager, editor, online PvP/rollback | Not yet implemented |
+| Fixed-step world, scene graph and deterministic state hash | Implemented in bounded C17 runtime |
+| CPU software renderer and SDL2 accelerated 2D presenter | Implemented; not a production Vulkan/D3D/Metal backend |
+| 2D AABB physics, collision correction and rollback primitives | Implemented with documented limits |
+| Combat and sprite-presentation policy | Implemented as Reaper/native adapters |
+| Complete playable game, authored levels/assets and editor workflow | Not yet release-complete |
+| Audio production and playback | Solely VentuSample; no HYR runtime module |
 
+HopeYouRise must not be described as a finished commercial game until a playable application, authored game content, full host workflow, platform packages and end-to-end playtesting are delivered.
