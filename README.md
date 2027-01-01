@@ -111,7 +111,7 @@ Reaper exposes a single portfolio surface for all 13 Ivan-VHS repositories. Doma
 ```bash
 reaper portfolio list
 reaper portfolio show Ivan-VHS/VentuSample
-reaper portfolio plan --repository ventusample --operation audio.beat.generate --grant audio.compute --grant filesystem.write
+reaper portfolio plan --repository ventusample --operation audio.beat.generate --grant audio.compute filesystem.write
 reaper portfolio verify
 ```
 
