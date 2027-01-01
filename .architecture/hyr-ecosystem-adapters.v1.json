@@ -1,0 +1,97 @@
+{
+  "schema": "hope-you-rise.ecosystem-adapter-registry.v1",
+  "version": 1,
+  "engine": {
+    "product": "HopeYouRise",
+    "runtime": "hyr",
+    "language": "ISO C17",
+    "canonical_repository": "Ivan-VHS/Reaper",
+    "source_path": "hyr/",
+    "policy_owner": "Reaper",
+    "host_boundary": "DAK or another explicit unprivileged user-space host",
+    "ai_contract": "hope-you-rise.ai-runtime/v1",
+    "no_third_party_engine_source_imported": true
+  },
+  "adapter_repositories": [
+    {
+      "repository": "Ivan-VHS/Reaper",
+      "role": "canonical-engine-and-game-policy",
+      "status": "implemented",
+      "manifest_path": null
+    },
+    {
+      "repository": "Ivan-VHS/DAK",
+      "role": "user-space-host-and-device-capability-broker",
+      "status": "implemented",
+      "manifest_path": "integrations/hyr/adapter.v1.json"
+    },
+    {
+      "repository": "Ivan-VHS/Pytyliki",
+      "role": "native-render-resource-and-provider-validation",
+      "status": "implemented",
+      "manifest_path": "integrations/hyr/adapter.v1.json"
+    },
+    {
+      "repository": "Ivan-VHS/Potreby",
+      "role": "fighting-game-client-and-combat-authority",
+      "status": "contract-only",
+      "manifest_path": "integrations/hyr/adapter.v1.json"
+    },
+    {
+      "repository": "Ivan-VHS/OPlague",
+      "role": "read-only-runtime-observability-and-audit",
+      "status": "contract-only",
+      "manifest_path": "integrations/hyr/adapter.v1.json"
+    },
+    {
+      "repository": "Ivan-VHS/VentuSample",
+      "role": "offline-audio-asset-authoring",
+      "status": "contract-only",
+      "manifest_path": "integrations/hyr/adapter.v1.json"
+    },
+    {
+      "repository": "Ivan-VHS/Kaskad",
+      "role": "deterministic-numeric-oracle-and-test-evidence",
+      "status": "contract-only",
+      "manifest_path": "integrations/hyr/adapter.v1.json"
+    },
+    {
+      "repository": "Ivan-VHS/SAM",
+      "role": "author-time-agent-and-release-orchestration",
+      "status": "contract-only",
+      "manifest_path": "integrations/hyr/adapter.v1.json"
+    },
+    {
+      "repository": "Ivan-VHS/Kungen",
+      "role": "training-scenario-and-practice-data",
+      "status": "contract-only",
+      "manifest_path": "integrations/hyr/adapter.v1.json"
+    },
+    {
+      "repository": "Ivan-VHS/DIND",
+      "role": "offline-scene-motion-and-visual-asset-authoring",
+      "status": "contract-only",
+      "manifest_path": "integrations/hyr/adapter.v1.json"
+    },
+    {
+      "repository": "Ivan-VHS/Noi",
+      "role": "offline-texture-lut-and-postprocess-preparation",
+      "status": "contract-only",
+      "manifest_path": "integrations/hyr/adapter.v1.json"
+    },
+    {
+      "repository": "Ivan-VHS/Builder-UPT",
+      "role": "reproducible-build-test-and-package-orchestration",
+      "status": "contract-only",
+      "manifest_path": "integrations/hyr/adapter.v1.json"
+    }
+  ],
+  "invariants": [
+    "One canonical HYR world/runtime implementation; no per-repository forks of the engine core.",
+    "Every adapter is versioned, bounded and explicit about ownership.",
+    "LLM/RL proposals are advisory action IDs; game policy validates legality and deterministic fallback.",
+    "No model output executes code, grants host rights or mutates a world directly.",
+    "Devices, files, processes and network remain behind explicit user-space host capabilities.",
+    "A contract, stub or declared capability is not runtime evidence; maturity changes only after tests and host evidence."
+  ]
+}

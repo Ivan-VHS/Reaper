@@ -1,0 +1,46 @@
+name: HopeYouRise native runtime
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "hyr/**"
+      - "applications/hope_you_rise/**"
+      - "src/hope_you_rise_*.c"
+      - "include/reaper/hope_you_rise_*.h"
+      - ".github/workflows/hope-you-rise.yml"
+  pull_request:
+    paths:
+      - "hyr/**"
+      - "applications/hope_you_rise/**"
+      - "src/hope_you_rise_*.c"
+      - "include/reaper/hope_you_rise_*.h"
+      - ".github/workflows/hope-you-rise.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: C17 runtime · ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure standalone runtime
+        run: cmake -S hyr -B build/hyr -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Release
+      - name: Build runtime and tests
+        run: cmake --build build/hyr --config Release --parallel 2
+      - name: Run CTest
+        run: ctest --test-dir build/hyr -C Release --output-on-failure --no-tests=error
+      - name: Verify install tree
+        shell: bash
+        run: |
+          cmake --install build/hyr --config Release --prefix "$RUNNER_TEMP/hyr-install"
+          test -f "$RUNNER_TEMP/hyr-install/include/hyr/hyr.h"
+          test -f "$RUNNER_TEMP/hyr-install/include/hyr/audio.h"
