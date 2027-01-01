@@ -300,7 +300,7 @@ craft highlight_spans(source, filename, syntax) {
     #
     make extension := Path(filename)["suffix"]["casefold"]()
     make selected := str((syntax or ""))["casefold"]()
-    if (extension in [".ptl", ".opl", ".gdr"]) {
+    if (extension in [".ptl", ".opl", ".gdr", ".gdx"]) {
         # Foreign grammars are owned by their domain adapters; don't apply Reaper keyword colouring.
         yield ()
     }
