@@ -540,63 +540,6 @@ target_include_directories(reaper_native_backend PUBLIC
 )
 target_link_libraries(reaper_native_backend PUBLIC reaper_core reaper_dabi64_runtime)
 
-# One supported facade over the existing C17 lexer, parser, typed-IR verifier
-# and bounded expression compiler. The prior source pipeline is now built.
-add_library(reaper_compiler_pipeline STATIC src/compiler_pipeline.c)
-target_include_directories(reaper_compiler_pipeline PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_compiler_pipeline PUBLIC reaper_core)
-add_library(reaper_facade STATIC src/facade.c)
-target_include_directories(reaper_facade PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_facade PUBLIC reaper_core reaper_compiler_pipeline)
-if(MSVC)
-    target_compile_options(reaper_compiler_pipeline PRIVATE /W4)
-    target_compile_options(reaper_facade PRIVATE /W4)
-else()
-    target_compile_options(reaper_compiler_pipeline PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-    target_compile_options(reaper_facade PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-set_target_properties(reaper_native_backend PROPERTIES POSITION_INDEPENDENT_CODE ON)
-if(MSVC)
-    target_compile_options(reaper_native_backend PRIVATE /W4)
-else()
-    target_compile_options(reaper_native_backend PRIVATE
-        -Wall -Wextra -Wpedantic -Wconversion -Wshadow
-    )
-endif()
-
-# The optional libFuzzer build instruments the real C17 frontend objects.
-# Keep this out of ordinary builds and require upstream Clang's libFuzzer runtime.
-if(REAPER_BUILD_FUZZERS)
-    if(NOT CMAKE_C_COMPILER_ID STREQUAL "Clang")
-        message(FATAL_ERROR "REAPER_BUILD_FUZZERS requires upstream Clang with libFuzzer support")
-    endif()
-
-    foreach(target reaper_frontend_objects reaper_native_backend)
-        target_compile_options(${target} PRIVATE
-            -fsanitize=fuzzer-no-link,address,undefined
-            -fno-omit-frame-pointer
-        )
-    endforeach()
-
-    add_executable(reaper-native-frontend-fuzz tests/fuzz_native_frontend.c)
-    target_link_libraries(reaper-native-frontend-fuzz PRIVATE reaper_native_backend)
-    target_compile_options(reaper-native-frontend-fuzz PRIVATE
-        -fsanitize=fuzzer,address,undefined
-        -fno-omit-frame-pointer
-    )
-    target_link_options(reaper-native-frontend-fuzz PRIVATE
-        -fsanitize=fuzzer,address,undefined
-    )
-endif()
-
-
-# The static core is also linked into the optional shared ABI bridge.
-set_target_properties(reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog reaper_capability_suite reaper_lineage reaper_architecture reaper_snapshot_audit reaper_system_features reaper_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
-
-# The static core is also linked into the optional shared ABI bridge.
-set_target_properties(reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog reaper_capability_suite reaper_lineage reaper_architecture reaper_snapshot_audit reaper_system_features reaper_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
-
-
 # Bounded, capability-gated host platform ABI; OS-specific work stays in adapters.
 add_library(reaper_platform_runtime STATIC src/platform_runtime.c)
 target_include_directories(reaper_platform_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -607,55 +550,7 @@ else()
  target_compile_options(reaper_platform_runtime PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
-# Strict operation-name/effect/capability bridge from Reaper host requests to the platform ABI.
-add_library(reaper_host_gateway STATIC src/reaper_host_gateway.c)
-target_include_directories(reaper_host_gateway PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_host_gateway PUBLIC reaper_platform_runtime)
-set_target_properties(reaper_host_gateway PROPERTIES POSITION_INDEPENDENT_CODE ON)
-if(MSVC)
- target_compile_options(reaper_host_gateway PRIVATE /W4)
-else()
- target_compile_options(reaper_host_gateway PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-add_library(reaper2_catalog STATIC src/reaper2_catalog.c)
-target_include_directories(reaper2_catalog PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-if(MSVC)
-    target_compile_options(reaper2_catalog PRIVATE /W4)
-else()
-    target_compile_options(reaper2_catalog PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-if(REAPER_BUILD_TESTS)
- function(reaper_enable_native_test_assertions target)
-  # Keep assert-based checks active in Windows Release and all other configurations.
-  if(MSVC)
-   target_compile_options(${target} PRIVATE /UNDEBUG)
-  else()
-   target_compile_options(${target} PRIVATE -UNDEBUG)
-  endif()
- endfunction()
-
-    add_executable(reaper2-catalog-tests tests/test_reaper2_catalog.c)
-    target_link_libraries(reaper2-catalog-tests PRIVATE reaper2_catalog)
-    reaper_enable_native_test_assertions(reaper2-catalog-tests)
-    add_test(NAME native-reaper2-catalog-selection COMMAND reaper2-catalog-tests)
-
-    add_executable(reaper-varint-tests tests/test_varint.c)
-    target_link_libraries(reaper-varint-tests PRIVATE reaper_varint)
-    reaper_enable_native_test_assertions(reaper-varint-tests)
-    add_test(NAME native-reaper-varint-canonical-codec COMMAND reaper-varint-tests)
-
-    add_executable(reaper-semantic-gate-tests tests/test_semantic_gate.c)
-    target_link_libraries(reaper-semantic-gate-tests PRIVATE reaper_semantic_gate)
-    reaper_enable_native_test_assertions(reaper-semantic-gate-tests)
-    add_test(NAME native-reaper-semantic-security-gate COMMAND reaper-semantic-gate-tests)
-endif()
-
-add_library(reaper_system STATIC
-    src/system.c
-    src/system_catalog.c
-)
+add_library(reaper_system STATIC src/system.c)
 target_include_directories(reaper_system PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 if(MSVC)
  target_compile_options(reaper_system PRIVATE /W4)
@@ -1401,40 +1296,6 @@ target_link_libraries(reaper-platform-runtime-tests PRIVATE reaper_platform_runt
 reaper_enable_native_test_assertions(reaper-platform-runtime-tests)
 add_test(NAME native-platform-runtime-v1 COMMAND reaper-platform-runtime-tests)
 
-add_executable(reaper-ui-runtime-tests tests/test_ui_runtime.c)
-target_link_libraries(reaper-ui-runtime-tests PRIVATE reaper_ui_runtime)
-reaper_enable_native_test_assertions(reaper-ui-runtime-tests)
-add_test(NAME native-ui-runtime-v1 COMMAND reaper-ui-runtime-tests)
-
-
-add_executable(reaper-ui-filters-tests tests/test_ui_filters.c)
-target_link_libraries(reaper-ui-filters-tests PRIVATE reaper_ui_filters)
-reaper_enable_native_test_assertions(reaper-ui-filters-tests)
-add_test(NAME native-ui-filters-v1 COMMAND reaper-ui-filters-tests)
-
-add_executable(reaper-ui-svg-filter-tests tests/test_ui_svg_filter.c)
-target_link_libraries(reaper-ui-svg-filter-tests PRIVATE reaper_ui_filters)
-reaper_enable_native_test_assertions(reaper-ui-svg-filter-tests)
-add_test(NAME native-ui-svg-filter-v1 COMMAND reaper-ui-svg-filter-tests)
-
-add_executable(reaper-ui-gpu-tests tests/test_ui_gpu.c)
-target_link_libraries(reaper-ui-gpu-tests PRIVATE reaper_ui_gpu)
-reaper_enable_native_test_assertions(reaper-ui-gpu-tests)
-add_test(NAME native-ui-gpu-device-bootstrap COMMAND reaper-ui-gpu-tests)
-
-add_executable(reaper-ui-text-tests tests/test_ui_text_harfbuzz.c)
-target_link_libraries(reaper-ui-text-tests PRIVATE reaper_ui_text_harfbuzz)
-reaper_enable_native_test_assertions(reaper-ui-text-tests)
-add_test(NAME native-ui-harfbuzz-optional-contract COMMAND reaper-ui-text-tests)
-
-if(X11_FOUND)
-    add_executable(reaper-ui-host-x11-tests tests/test_ui_host_x11.c)
-    target_link_libraries(reaper-ui-host-x11-tests PRIVATE reaper_ui_host_x11)
-    reaper_enable_native_test_assertions(reaper-ui-host-x11-tests)
-    add_test(NAME native-ui-host-x11-unavailable-path COMMAND reaper-ui-host-x11-tests)
-endif()
-
-
 add_executable(reaper-ffi-tests tests/test_ffi.c)
  target_link_libraries(reaper-ffi-tests PRIVATE reaper_ffi)
  reaper_enable_native_test_assertions(reaper-ffi-tests)
@@ -1594,12 +1455,7 @@ install(TARGETS reaper_ffi_shared
  RUNTIME DESTINATION bin
  ARCHIVE DESTINATION lib
 )
-install(TARGETS reaper_hope_you_rise_combat ARCHIVE DESTINATION lib)
-install(FILES include/reaper/hope_you_rise_combat.h DESTINATION include/reaper)
-install(TARGETS reaper_hope_you_rise_presentation ARCHIVE DESTINATION lib)
-install(FILES include/reaper/hope_you_rise_presentation.h DESTINATION include/reaper)
-install(TARGETS reaper_hope_you_rise_architecture ARCHIVE DESTINATION lib)
-install(FILES include/reaper/hope_you_rise_architecture.h DESTINATION include/reaper)
+install(TARGETS reaper_platform_runtime ARCHIVE DESTINATION lib)
 install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_toolforge ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
