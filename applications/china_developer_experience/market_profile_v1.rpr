@@ -1,0 +1,66 @@
+# Reaper China developer experience profile v1.
+# Presentation policy only. Core numeric values and parser semantics remain locale-neutral.
+export craft reaper_cn_profile() {
+    yield {"locale":"zh-CN","fallbacks":["zh-Hans","en-US"],"timezone":"Asia/Shanghai","encoding":"UTF-8","date":"YYYY-MM-DD","time":"24h","week_start":"monday","currency":"CNY","symbol":"¥","units":"SI"}
+}
+export craft reaper_cn_locale_valid(locale) { yield locale == "zh-CN" or locale == "zh-Hans" or locale == "zh-Hant" or locale == "en-US" }
+export craft reaper_cn_timezone_valid(zone) { yield zone == "Asia/Shanghai" }
+export craft reaper_cn_number_profile() { yield {"decimal":".","group":",","storage":"locale-neutral"} }
+export craft reaper_cn_currency_profile() { yield {"code":"CNY","symbol":"¥","minor_digits":2,"storage":"integer-minor-units"} }
+export craft reaper_cn_date_profile() { yield {"format":"YYYY-MM-DD","calendar":"gregorian","week_start":"monday"} }
+export craft reaper_cn_time_profile() { yield {"format":"24h","timezone":"Asia/Shanghai","store":"UTC-or-explicit-offset"} }
+export craft reaper_cn_text_profile() { yield {"encoding":"UTF-8","normalization":"preserve-source","fallback_fonts":["Noto Sans CJK SC","Microsoft YaHei","sans-serif"]} }
+export craft reaper_cn_ime_policy(composition_supported, raw_events_logged) { yield composition_supported == true and raw_events_logged == false }
+export craft reaper_cn_locale_fallback(requested, zh_translation, en_translation) {
+    when requested == "zh-CN" and zh_translation == true { yield "zh-CN" }
+    when en_translation == true { yield "en-US" }
+    yield "message-id"
+}
+export craft reaper_cn_diagnostic(code, severity, zh_available, en_available) {
+    when kind(code) != "text" or size(code) < 5 { yield ["invalid","RPR-CN-E001"] }
+    when severity != "error" and severity != "warning" and severity != "info" { yield ["invalid","RPR-CN-E002"] }
+    when zh_available == true { yield ["zh-CN",code,severity] }
+    when en_available == true { yield ["en-US",code,severity] }
+    yield ["message-id",code,severity]
+}
+export craft reaper_cn_error_code_valid(code) { yield kind(code) == "text" and size(code) >= 5 and size(code) <= 32 }
+export craft reaper_cn_identifier_policy(xid_start_valid, xid_continue_valid) { yield xid_start_valid == true and xid_continue_valid == true }
+export craft reaper_cn_source_encoding(utf8_valid, lossy_conversion) { yield utf8_valid == true and lossy_conversion == false }
+export craft reaper_cn_source_offset_policy(offset_kind, byte_offset_known) {
+    yield offset_kind == "utf8-byte" and byte_offset_known == true
+}
+export craft reaper_cn_lsp_fallback_order() { yield ["exact-prefix","case-folded-ascii","documented-alias","localized-description","stable-symbol-id"] }
+export craft reaper_cn_completion_policy(prefix_nonempty, bounded_results, stable_order) {
+    yield prefix_nonempty == true and bounded_results == true and stable_order == true
+}
+export craft reaper_cn_package_trust(source_allowlisted, digest_valid, signature_valid, version_pinned) {
+    yield source_allowlisted == true and digest_valid == true and signature_valid == true and version_pinned == true
+}
+export craft reaper_cn_path_policy(utf8_valid, traversal_free, root_confined, symlink_checked) {
+    yield utf8_valid == true and traversal_free == true and root_confined == true and symlink_checked == true
+}
+export craft reaper_cn_build_lock(source_pinned, compiler_pinned, dependencies_pinned, locale_independent) {
+    yield source_pinned == true and compiler_pinned == true and dependencies_pinned == true and locale_independent == true
+}
+export craft reaper_cn_cli_locale(locale) {
+    when locale == "zh-CN" or locale == "zh-Hans" { yield "zh-CN" }
+    yield "en-US"
+}
+export craft reaper_cn_docs_language(locale) {
+    when locale == "zh-CN" or locale == "zh-Hans" { yield "zh-CN" }
+    when locale == "zh-Hant" { yield "zh-TW" }
+    yield "en"
+}
+export craft reaper_cn_numeric_storage_allowed(decimal_text) { yield decimal_text == false }
+export craft reaper_cn_reproducible_test(seed_pinned, inputs_pinned, runtime_pinned, output_compared) {
+    yield seed_pinned == true and inputs_pinned == true and runtime_pinned == true and output_compared == true
+}
+export craft reaper_cn_network_policy(explicit_request, host_allowlisted, tls_verified, timeout_bounded) {
+    yield explicit_request == true and host_allowlisted == true and tls_verified == true and timeout_bounded == true
+}
+export craft reaper_cn_private_data_export(consent, redacted, local_destination, size_bounded) {
+    yield consent == true and redacted == true and local_destination == true and size_bounded == true
+}
+export craft reaper_cn_product_defaults() {
+    yield {"locale":"zh-CN","telemetry":"off-until-consent","updates":"user-controlled","plugins":"explicitly-trusted","numeric_semantics":"unchanged"}
+}
