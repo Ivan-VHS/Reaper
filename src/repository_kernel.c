@@ -33,12 +33,12 @@ static const ReaperRepositoryDescriptorV1 kRepositories[] = {
         "oplague", "Ivan-VHS/OPlague", "Device inventory, driver package evidence and guarded lifecycle",
         REPOSITORY_EFFECTS_READ_WRITE | REPOSITORY_EFFECTS_PROCESS |
             REPOSITORY_EFFECTS_HARDWARE_READ | REPOSITORY_EFFECTS_HARDWARE_WRITE |
-            REPOSITORY_EFFECTS_BUILD
+            REAPER_REPOSITORY_EFFECT_RESEARCH_COMPUTE | REPOSITORY_EFFECTS_BUILD
     },
     {
         "ventusample", "Ivan-VHS/VentuSample", "Audio authoring, generation, DSP, rendering and playback",
         REPOSITORY_EFFECTS_READ_WRITE | REAPER_REPOSITORY_EFFECT_AUDIO_RENDER |
-            REPOSITORY_EFFECTS_BUILD
+            REAPER_REPOSITORY_EFFECT_RESEARCH_COMPUTE | REPOSITORY_EFFECTS_BUILD
     },
     {
         "kaskad", "Ivan-VHS/Kaskad", "Exact mathematics, research claims and reproducible computation",
@@ -58,7 +58,7 @@ static const ReaperRepositoryDescriptorV1 kRepositories[] = {
     {
         "potreby", "Ivan-VHS/Potreby", "Deterministic fighting-game rules, assets and gameplay simulation",
         REPOSITORY_EFFECTS_READ_WRITE | REAPER_REPOSITORY_EFFECT_SIMULATION |
-            REPOSITORY_EFFECTS_MEDIA | REPOSITORY_EFFECTS_BUILD
+            REPOSITORY_EFFECTS_MEDIA | REAPER_REPOSITORY_EFFECT_PUBLISH | REPOSITORY_EFFECTS_BUILD
     },
     {
         "dind", "Ivan-VHS/DIND", "Creative briefs, scene and shot plans, job graphs and media delivery",
