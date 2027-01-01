@@ -22,7 +22,8 @@
       ".ka": "reaper",
       ".most": "reaper",
       ".rclass": "reaper",
-      ".rflow": "reaper"
+      ".rflow": "reaper",
+      ".gdr": "godra"
     }
   },
   "interoperability": {
@@ -37,10 +38,33 @@
   "runtimes": {
     "reaper": {
       "command": [
-        "python",
-        "-m",
         "reaper",
         "--check",
+        "{file}"
+      ],
+      "timeout": 120
+    },
+    "pytyliki": {
+      "command": [
+        "pytyliki-source-check",
+        "check",
+        "{file}"
+      ],
+      "timeout": 120
+    },
+    "opl": {
+      "command": [
+        "python",
+        "-m",
+        "oplague.lang",
+        "check",
+        "{file}"
+      ],
+      "timeout": 120
+    },
+    "godra": {
+      "command": [
+        "reaper-godra",
         "{file}"
       ],
       "timeout": 120
@@ -141,10 +165,59 @@
               "examples/flow.rpr"
             ],
             "timeout": 120
+          },
+          {
+            "id": "required-runtime-formats-policy",
+            "command": [
+              "node",
+              "tools/validate_required_runtime_formats.mjs"
+            ],
+            "timeout": 120
+          },
+          {
+            "id": "required-runtime-runner-syntax",
+            "command": [
+              "python",
+              "-m",
+              "reaper",
+              "--check",
+              ".polyglot-fabric/runner.rpr"
+            ],
+            "timeout": 120
+          },
+          {
+            "id": "polyglot-format-registry-syntax",
+            "command": [
+              "python",
+              "-m",
+              "reaper",
+              "--check",
+              "reaper/polyglot_fabric.rpr"
+            ],
+            "timeout": 120
+          },
+          {
+            "id": "polyglot-format-registry-tests-syntax",
+            "command": [
+              "python",
+              "-m",
+              "reaper",
+              "--check",
+              "tests/test_polyglot_fabric.rpr"
+            ],
+            "timeout": 120
           }
         ]
       }
     }
   },
-  "services": []
+  "services": [],
+  "runtime_authority": {
+    "schema": "ivhs.reaper.required-runtime-authority.v1",
+    "authority": "Reaper",
+    "mandatory": true,
+    "contract": "language/reaper-required-runtime-formats.v1.json",
+    "unknown_extension": "reject",
+    "fallback": "none"
+  }
 }

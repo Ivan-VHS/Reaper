@@ -1,0 +1,104 @@
+{
+  "schema": "ivhs.reaper.required-runtime-formats.v1",
+  "version": "1.0.0",
+  "authority": "Reaper",
+  "runtime_entrypoint": "Reaper Polyglot Fabric",
+  "mandatory": true,
+  "policy": {
+    "unknown_extension": "reject",
+    "implicit_fallback": "forbidden",
+    "shell_string_dispatch": "forbidden",
+    "argv_array_dispatch": "required",
+    "capability_grants": "explicit-only",
+    "unsupported_constructs": "stable-diagnostic"
+  },
+  "formats": [
+    {
+      "extension": ".ka",
+      "language": "KA",
+      "adapter": "reaper",
+      "profile": "ka",
+      "semantic_owner": "Reaper",
+      "status": "implemented",
+      "check": [
+        "reaper",
+        "--check",
+        "{file}"
+      ],
+      "execution": "Reaper interpreter/VM"
+    },
+    {
+      "extension": ".most",
+      "language": "MOST",
+      "adapter": "reaper",
+      "profile": "most-ru",
+      "semantic_owner": "Reaper",
+      "status": "implemented",
+      "check": [
+        "reaper",
+        "--check",
+        "{file}"
+      ],
+      "execution": "Reaper interpreter/VM"
+    },
+    {
+      "extension": ".gdr",
+      "language": "GodRa",
+      "adapter": "godra",
+      "semantic_owner": "Reaper",
+      "status": "syntax-validation-only",
+      "check": [
+        "reaper-godra",
+        "{file}"
+      ],
+      "execution": "not-implemented; lowering to canonical Reaper IR is a release gate"
+    },
+    {
+      "extension": ".ptl",
+      "language": "Pytyliki",
+      "adapter": "pytyliki",
+      "semantic_owner": "Reaper",
+      "host_provider": "Pytyliki C11",
+      "status": "parser-and-IR-subset",
+      "check": [
+        "pytyliki-source-check",
+        "check",
+        "{file}"
+      ],
+      "execution": "native C11 backend; Reaper admission/diagnostics/capability policy required"
+    },
+    {
+      "extension": ".opl",
+      "language": "OPL",
+      "adapter": "opl",
+      "semantic_owner": "Reaper",
+      "host_provider": "OPlague read-only inspection adapters",
+      "status": "bounded-v1-and-web-v2",
+      "check": [
+        "python",
+        "-m",
+        "oplague.lang",
+        "check",
+        "{file}"
+      ],
+      "execution": "bounded read-only OPL runtime; current Python compatibility host is transitional"
+    }
+  ],
+  "adapter_contract": {
+    "source_of_truth": "Reaper owns source identity, version selection, dispatch, diagnostics, resource budgets, capability admission and audit provenance.",
+    "host_responsibility": "Adapters provide only format-specific parsing/lowering or explicit platform mechanisms; they may not redefine Reaper policy.",
+    "no_silent_semantic_downgrade": true,
+    "source_digest_required": true,
+    "conformance_corpus_required": true
+  },
+  "release_readiness": {
+    "production_ready": false,
+    "blocking_gates": [
+      "Native Reaper bootstrap and runtime must pass without Python on a clean host.",
+      "GodRa must lower supported constructs into verified canonical Reaper IR before execution is enabled.",
+      "Pytyliki source/IR and runtime capabilities must be admitted through versioned Reaper contracts.",
+      "OPL must use the Reaper-owned runtime path; Python compatibility-host retirement requires parity and failure-recovery evidence.",
+      "All five formats must pass positive, negative, boundary, resource-limit and deterministic-diagnostic conformance tests."
+    ]
+  }
+}
