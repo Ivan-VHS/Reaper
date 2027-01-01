@@ -16,7 +16,7 @@ Local browser workspace
        ├─ document graph + context passport
        ├─ Markdown Structural Shield + semantic chunker
        ├─ bounded translation jobs + cooperative cancellation
-       ├─ OpenAI-compatible HTTPS / loopback provider
+       ├─ Chat Completions-compatible HTTPS / loopback provider
        ├─ SQLite context-aware translation cache
        └─ deterministic structure, number and glossary checks
 ```

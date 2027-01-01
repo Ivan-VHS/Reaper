@@ -1,0 +1,22 @@
+name: Ivan-VHS brand integrity
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-brand:
+    name: Verify Ivan-VHS identity
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Verify portfolio identity and public surfaces
+        run: python scripts/verify_ivhs_brand.py

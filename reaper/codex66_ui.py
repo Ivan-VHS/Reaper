@@ -14,7 +14,7 @@ from .codex66 import (
 )
 
 
-class VHS66Window(tk.Frame):
+class VHS66Window(tk.Toplevel):
     """Searchable, evidence-based VHS-66 browser for the 66 IDE capability records."""
 
     def __init__(
@@ -31,8 +31,8 @@ class VHS66Window(tk.Frame):
         self._visible = ()
         self._selected_id: str | None = None
         self.title("VHS-66 // Reaper Studio IDE")
-        fit_studio_window(self, preferred_width=1440, preferred_height=900,
-                          min_width=900, min_height=560, aspect_ratio=16 / 9)
+        self.geometry("1180x760")
+        self.minsize(900, 590)
         self.transient(master)
         self._build()
         self._refresh()

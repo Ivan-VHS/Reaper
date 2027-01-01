@@ -4,7 +4,9 @@
 
 **IVAN-VHS / IMPERIAL NOIR & GLASS.** 作品集采用统一的视觉外壳；每个产品自身的用途、技术边界、成熟度与身份仍是首要准则。
 
-**具有数据流组合、语义核心和多层工具链的编程语言。**
+<p align="center"><img src="assets/ivan-vhs-brand.svg" alt="Ivan-VHS — Reaper" width="100%"></p>
+
+**让执行过程显式化。为每种 effect 定义契约。在信任 backend 之前先验证语义。**
 
 [English (US)](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · **简体中文**
 
