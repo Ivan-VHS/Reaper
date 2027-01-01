@@ -18,12 +18,11 @@ HYR extends the existing hyr/ runtime. It does not introduce a second world mode
 | CPU reference rendering | HYR | hyr_render |
 | Accelerated 2D presentation, window, keyboard/mouse events and audio-device callback | HYR SDL2 host adapter | hyr/src/sdl_host.c, optional hyr-sdl target |
 | AABB contact impulses, restitution, friction and positional correction | HYR | hyr/src/physics.c |
-| PCM voice playback/mix and resampling | HYR | hyr/src/audio.c |
 | PNG/JPEG/WebP decoding to RGBA8 | HYR codec adapter over established system libraries | hyr/src/codecs.c, optional hyr-codecs target |
 | Scene binary schema and transform undo/redo command model | HYR | hyr/src/scene.c |
 | Snapshot ring and per-player ordered input timeline | HYR | hyr/src/rollback.c |
 | Attack policy, animation/game policy and .rpr orchestration | Reaper | applications/hope_you_rise/, backend/game_*.rpr |
-| File I/O, asset discovery/import UI, audio/GPU device ownership, sockets, authenticated networking and OS/window lifecycle policy | DAK or another trusted host | Platform adapter boundary |
+| File I/O, asset discovery/import UI, audio/GPU device ownership, sockets, authenticated networking and OS/window lifecycle policy | Duck or another trusted host | Platform adapter boundary |
 
 ### One render pipeline
 
