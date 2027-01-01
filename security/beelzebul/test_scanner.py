@@ -2,7 +2,8 @@
 from __future__ import annotations
 import json, random, unittest
 from pathlib import Path
-from scanner import correlate, inspect_file, score_findings, validate_policy, workflow_has_unscoped_write
+from federation import ADAPTER_FILES, FILES as FEDERATION_FILES
+from scanner import correlate, inspect_file, score_findings, validate_policy, workflow_has_unscoped_write, VERSION
 
 class ScannerRegressionTests(unittest.TestCase):
     def test_secret_is_detected_but_never_echoed(self):
