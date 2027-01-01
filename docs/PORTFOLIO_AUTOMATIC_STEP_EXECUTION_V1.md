@@ -7,7 +7,7 @@
 
 ## 1. Portfolio structure
 
-The canonical plan is portfolio-roadmap.v1.json. Each repository receives docs/PORTFOLIO_ROADMAP_2027.md and .portfolio/task.json. Reaper owns the central portfolio-work-order.json. The existing automation-roadmap.v1.json and NEXT10_DEVELOPMENT_FORECAST.md are preserved; the portfolio plan extends rather than replaces them.
+The canonical plan is portfolio-roadmap.v1.json. Each repository receives docs/PORTFOLIO_ROADMAP_2027.md, .portfolio/task.json and a role-specific portfolio-integration-contract.v1.schema.json. Reaper additionally defines portfolio-step-envelope.v1.schema.json for bounded dispatch requests. Reaper owns the central portfolio-work-order.json. The existing automation-roadmap.v1.json and NEXT10_DEVELOPMENT_FORECAST.md are preserved; the portfolio plan extends rather than replaces them.
 
 | Repository | Authoritative responsibility |
 |---|---|
