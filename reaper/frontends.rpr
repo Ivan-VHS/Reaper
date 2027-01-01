@@ -39,8 +39,8 @@ craft SyntaxRouter____init__(self) {
     # py-ann: self._extensions: dict[str, str] = {}
     make _ := self["register"](SyntaxProfile("reaper-classic", [".rpr"], "reaper.parser.Parser", "reaper.ir.lower", true), ["classic", "reaper"])
     make _ := self["register"](SyntaxProfile("reaper-flow", [".rflow"], "reaper.parser.Parser", "reaper.ir.lower", true), ["flow", "flow-first"])
-    make _ := self["register"](SyntaxProfile("localized-most", [".most"], "reaper.parser.Parser", "reaper.ir.lower", true), ["most", "localized"])
-    make _ := self["register"](SyntaxProfile("ukrainian-ka", [".ka"], "reaper.parser.Parser", "reaper.ir.lower", true), ["ka", "ukrainian"])
+    make _ := self["register"](SyntaxProfile("most-ru", [".most"], "reaper.parser.Parser", "reaper.ir.lower", true), ["most", "localized"])
+    make _ := self["register"](SyntaxProfile("ka", [".ka"], "reaper.parser.Parser", "reaper.ir.lower", true), ["ka", "ukrainian"])
     make _ := self["register"](SyntaxProfile("embedded-dsl", [".rdsl"], "adapter:unregistered", "reaper.ir.lower", false), ["dsl", "embedded"])
 }
 
