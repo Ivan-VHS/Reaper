@@ -65,25 +65,13 @@ The design contract defines three context-sensitive backend markers: `-` binds a
 
 **These forms are design-only and are not accepted by the current parser.** Existing subtraction, type annotations, map separators, collection literals and `::` flow semantics remain unchanged until a versioned grammar and backend conformance release promotes the feature.
 
-## KA — український профіль вихідного коду
 
-KA — україномовний профіль Reaper. Розширення `.ka` автоматично вибирає точні українські
-псевдоніми ключових слів і українські повідомлення діагностики; канонічні AST,
-перевірка типів, IR і runtime залишаються спільними з Reaper. Див.
-[специфікацію профілю KA v1](docs/KA_UKRAINIAN_PROFILE_V1.md) та
-[реєстр точних псевдонімів](language/ka_keyword_aliases.json).
+## Semantic declaration modifiers — specified
 
-```ka
-функція подвоїти(значення) {
-    повернути значення * 2
-}
+Reaper's modifier proposal defines two composable families: **Sanctity** (purity, determinism, capabilities, ABI and verification contracts) and **Departure** (single-use calls, async tasks, cancellation, ownership transfer, rollback, disposal and scope teardown). Canonical spellings include `holy`, `sacred`, `godly`, `journey`, `retreat`, `migration` and `taking_leave`.
 
-нехай результат := подвоїти(21)
-вивести результат
-```
+The modifier syntax and all 40 contracts are specified in [Semantic Declaration Modifiers v1](docs/REAPER_SEMANTIC_MODIFIERS_V1.md). **This is a design contract only:** current `.rpr` source does not yet accept modifier prefixes, and class declarations remain a separate implementation milestone.
 
-Очікуваний результат: `42`. Модуль C17 нормалізує точні українські ключові слова;
-це не є заявою про повну підтримку KA у нативному C-парсері.
 
 ## МОСТ
 
