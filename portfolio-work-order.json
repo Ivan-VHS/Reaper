@@ -42,8 +42,12 @@
       "deliverables": [
         "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
         "SYSTEM_CONTEXT.prompt",
+        "portfolio-work-order.json",
         ".portfolio/task.json",
-        ".github/workflows/portfolio-task.yml"
+        "tools/portfolio_work_order_gate.py",
+        ".github/workflows/portfolio-work-order.yml",
+        "IVAN_VHS_STYLE_MANIFESTO.md",
+        "docs/IVAN_VHS_PORTFOLIO_INDEX.md"
       ],
       "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
       "status": "implemented",
