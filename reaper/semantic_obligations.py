@@ -405,17 +405,8 @@ def _validate_ownership(
             _fail("RPR-SEM-0009", f"$.resources[{index}]", "owned resource must be moved or dropped exactly once")
 
 
-def analyze_semantic_obligations(
-    contract: SemanticObligationContract,
-    *,
-    ownership_cfg: object | None = None,
-) -> SemanticAnalysis:
-    """Verify execution obligations, optionally using control-flow ownership.
-
-    The legacy linear event trace remains the default for compatibility.
-    Supplying ownership_cfg selects the CFG-aware path and requires an empty
-    linear trace so the two ownership representations cannot conflict.
-    """
+def analyze_semantic_obligations(contract: SemanticObligationContract) -> SemanticAnalysis:
+    """Verify static execution obligations and return deterministic effect summaries."""
     if not isinstance(contract, SemanticObligationContract):
         _fail("RPR-SEM-0001", "$", "expected a SemanticObligationContract")
     if type(contract.version) is not int or contract.version != SEMANTIC_OBLIGATIONS_VERSION:
@@ -429,25 +420,11 @@ def analyze_semantic_obligations(
             _fail("RPR-SEM-0001", f"$.{name}", "collection must be an immutable tuple")
     _validate_budget(contract.budget)
     analysis = _effect_closure(contract.functions, granted)
-    if ownership_cfg is None:
-        _validate_ownership(contract.regions, contract.resources, contract.ownership_events)
-    else:
-        if contract.ownership_events:
-            _fail(
-                "RPR-SEM-0009", "$.ownership_events",
-                "use either the linear ownership trace or ownership_cfg, not both",
-            )
-        from .ownership_cfg import verify_ownership_cfg
-
-        verify_ownership_cfg(contract.regions, contract.resources, ownership_cfg)
+    _validate_ownership(contract.regions, contract.resources, contract.ownership_events)
     return analysis
 
 
-def verify_semantic_obligations(
-    contract: SemanticObligationContract,
-    *,
-    ownership_cfg: object | None = None,
-) -> bool:
+def verify_semantic_obligations(contract: SemanticObligationContract) -> bool:
     """Return True only when all static obligations are valid; failures raise."""
-    analyze_semantic_obligations(contract, ownership_cfg=ownership_cfg)
+    analyze_semantic_obligations(contract)
     return True
