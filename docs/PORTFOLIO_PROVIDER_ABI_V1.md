@@ -1,0 +1,77 @@
+# Reaper Portfolio Provider ABI v1
+
+## Purpose
+
+This contract creates one native entry point for the twelve first-party peer repositories. Reaper owns language semantics, typed policy, compiler/IR, dispatch policy and the capability gate. Each peer remains the owner of its specialist implementation and exports a bounded provider callback.
+
+The canonical entry points are:
+
+- `rpr_ecosystem_invoke(registry, repository_id, request, per_call_grants, response)`
+- `rpr_ecosystem_invoke_capability(registry, request, per_call_grants, response)`
+
+The public ABI is `include/reaper/ecosystem_provider.h`. The transport/registry implementation is `src/ecosystem_provider.c`.
+
+## Runtime model
+
+1. The host initializes one `ReaperEcosystemRegistryV1`.
+2. A peer's native integration adapter supplies a `ReaperEcosystemProviderDescriptorV1` and registers it during startup.
+3. Reaper validates ABI version, repository ownership, capability ownership, effect mask, callback presence and request/response limits.
+4. Reaper routes an invocation through the canonical dispatcher. A capability grant is checked for every call; registration alone grants no effects.
+5. The callback returns a bounded response or provider-specific failure status. Reaper normalizes the result.
+
+Registration is deliberately explicit. Static inventory is not proof of a live implementation. Until an owner-side callback is linked and registered, dispatch returns `provider_unavailable`.
+
+## Repository ownership and primary capabilities
+
+The portfolio contains Reaper plus these twelve peer providers:
+
+| Repository | Primary capability | Domain ownership |
+|---|---|---|
+| Pytyliki | `pytyliki.profile` | Native processor, hardware and measurement mechanisms |
+| OPlague | `oplague.inspect` | Read-only device, driver and package inspection |
+| VentuSample | `ventusample.audio` | Offline audio generation and DSP |
+| DAK | `dak.system` | OS kernel, boot, DABI64, services and desktop/userland |
+| Kaskad | `kaskad.research` | K3 mathematical research, definitions and evidence |
+| SAM | `sam.delivery` | GitHub PR eligibility, merge policy and delivery evidence |
+| Kungen | `kungen.knowledge` | Authored karate curriculum and handbook content |
+| Potreby | `potreby.game` | Consuming tactical fighting-game application |
+| DIND | `dind.production` | Reaper-native video/animation production planning |
+| Noi | `noi.media` | Offline media review, look and lens workspace |
+| Builder-UPT | `builder.build` | Toolchain discovery, reviewed builds and release packaging |
+| HopeYouRise | `hope-you-rise.engine` | Reusable C17 deterministic game engine |
+
+The machine-readable index is `ecosystem/portfolio-providers.v1.json`. The add-on index now contains twelve peer descriptors including HopeYouRise. Each peer also receives `integration/reaper/portfolio-provider.v1.json`, which identifies its exports and the other eleven peer routes through Reaper.
+
+## Capability and effect rules
+
+Capabilities identify *which domain provider* may receive a request. Effects identify *what authority the request needs*. These are separate dimensions.
+
+- A provider can only register the primary capability assigned to its repository.
+- Request capability must be a single known bit and must be provided by the selected owner.
+- A request's effects must be a subset of both the provider's declared effects and the explicit per-call host grants.
+- The default grant set is empty.
+- Unknown repositories, unknown capability bits, ABI mismatches, duplicate providers, oversized payloads and invalid provider responses fail closed.
+
+The ABI currently defines filesystem read/write, process, network, device and real-time effect categories. Domain-specific permission profiles must be reviewed before a host grants them.
+
+## Important ownership and timing boundaries
+
+- **DAK:** Reaper policy cannot grant kernel, bootloader, syscall or driver authority. Those mechanisms remain DAK-owned.
+- **VentuSample:** Reaper is not inserted into real-time audio/DSP callbacks. Audio generation and DSP remain VentuSample-owned.
+- **Pytyliki / OPlague:** hardware reads and inspections are bounded and explicitly granted; inspection does not imply driver installation or device writes.
+- **HopeYouRise / Potreby:** HopeYouRise remains the reusable engine; Potreby remains a consuming game with application-owned content and rules.
+- **Noi / DIND:** media decode/playback/rendering stays with the owning host/provider; Reaper owns typed plans and evidence, not the media clock.
+- **Builder-UPT / SAM:** process and network effects require separate explicit host grants; merge policy never bypasses required checks or approvals.
+- **Kaskad / Kungen:** research claims and authored methodology remain owner-controlled content. Reaper validates and routes records but does not invent proofs or doctrine.
+
+## Trust model
+
+Provider callbacks execute in-process. This ABI provides a versioned, bounded dispatch contract; it is **not** a sandbox and cannot stop a malicious or memory-unsafe native callback from corrupting the host. Only reviewed trusted code may be linked and registered. Untrusted or crash-prone providers need a future out-of-process transport with OS-enforced isolation.
+
+Registration must finish before concurrent dispatch begins. The registry does not add locks or schedule work; providers must be thread-safe for concurrent calls. Real-time providers must not block the audio path.
+
+## Maturity status
+
+The provider ABI, native registry, effect checks and tests are implemented in the Reaper branch. The twelve peer integration manifests are contracts, not runnable native callbacks. Each peer is currently marked `contract-only` / `not_registered` until it ships a callback and passes pair-level tests.
+
+A provider may be promoted to `verified` only after owner-side implementation, ABI and malformed-input tests, resource-bound tests, target ABI checks, clean build, runtime integration and reproducible evidence all pass. A JSON record, addon descriptor or successful parse is not runtime integration.
