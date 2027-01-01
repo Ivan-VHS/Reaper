@@ -1,0 +1,1026 @@
+{
+  "schema": "ivan-vhs.reaper-portfolio-fabric.v1",
+  "version": "1.0.0",
+  "snapshot_date": "2027-01-01",
+  "authority": {
+    "coordinator": "Ivan-VHS/Reaper",
+    "language": "Reaper",
+    "mode": "local-first typed integration fabric",
+    "scope": "13 repositories currently accessible through the connected GitHub account",
+    "execution_claim": "This registry declares ownership, typed contracts and intended routes. It does not claim that every route is a live network service or that peer runtimes execute inside Reaper."
+  },
+  "repository_count": 13,
+  "repository_ids": [
+    "reaper",
+    "pytyliki",
+    "oplague",
+    "ventusample",
+    "dak",
+    "kaskad",
+    "sam",
+    "kungen",
+    "potreby",
+    "dind",
+    "noi",
+    "builder-upt",
+    "hope-you-rise"
+  ],
+  "repositories": [
+    {
+      "id": "reaper",
+      "repository": "Ivan-VHS/Reaper",
+      "role": "Canonical Reaper language, semantic authority, compiler/toolchain, Studio and typed integration coordinator for the portfolio.",
+      "authority": "Reaper owns .rpr language semantics, compiler and IR policy, standard-library contracts, diagnostics, project context, validation and route policy. Peer repositories own their domain implementations.",
+      "peer_manifest_path": null,
+      "exports": [
+        "reaper.project-context.v1",
+        "reaper.build-intent.v1",
+        "reaper.delivery-evidence.v1",
+        "reaper.research-validation-request.v1",
+        "reaper.reader-navigation.v1",
+        "reaper.review-project.v1",
+        "reaper.runtime-target.v1"
+      ],
+      "imports": [
+        "pytyliki.hardware-profile.v1",
+        "pytyliki.native-diagnostics.v1",
+        "oplage.device-evidence.v1",
+        "ventusample.offline-pack.v1",
+        "ventusample.render-receipt.v1",
+        "dak.target-profile.v1",
+        "dak.service-contract.v1",
+        "kaskad.research-evidence.v1",
+        "sam.delivery-decision.v1",
+        "sam.merge-evidence.v1",
+        "kungen.handbook-index.v1",
+        "potreby.game-content-manifest.v1",
+        "potreby.audio-generation-request.v1",
+        "dind.media-delivery-manifest.v1",
+        "dind.production-plan.v1",
+        "dind.audio-generation-request.v1",
+        "noi.media-review-receipt.v1",
+        "builder-upt.build-receipt.v1",
+        "builder-upt.artifact-inventory.v1",
+        "hyr.engine-capability.v1",
+        "hyr.simulation-receipt.v1"
+      ]
+    },
+    {
+      "id": "pytyliki",
+      "repository": "Ivan-VHS/Pytyliki",
+      "role": "C11 systems workbench for read-only hardware profiles, bounded measurements, memory experiments and native diagnostics.",
+      "authority": "Pytyliki owns processor discovery, measurements, memory experiments and bounded native mechanisms; Reaper consumes declared facts and plans only.",
+      "exports": [
+        "pytyliki.hardware-profile.v1",
+        "pytyliki.native-diagnostics.v1"
+      ],
+      "imports": [
+        "reaper.project-context.v1",
+        "reaper.build-intent.v1",
+        "dak.target-profile.v1"
+      ],
+      "guardrails": [
+        "Hardware discovery is read-only; no implicit device writes.",
+        "Measurements are host-specific evidence, not universal rankings.",
+        "Native libraries are explicitly selected and checked against a versioned ABI."
+      ],
+      "peer_manifest_path": ".reaper/portfolio-fabric.v1.json"
+    },
+    {
+      "id": "oplague",
+      "repository": "Ivan-VHS/OPlague",
+      "role": "Device and driver-package inspection, evidence normalization, compatibility review and explicitly authorized management workflows.",
+      "authority": "OPlague owns inspection and Windows device-management behavior; Reaper owns workflow policy and validation contracts, not device mutation.",
+      "exports": [
+        "oplage.device-evidence.v1"
+      ],
+      "imports": [
+        "reaper.project-context.v1",
+        "dak.service-contract.v1"
+      ],
+      "guardrails": [
+        "Inspection does not execute package payloads or change device state.",
+        "A hash is integrity evidence, not publisher identity or a compatibility verdict.",
+        "Management actions remain explicit, authorized and owned by OPlague."
+      ],
+      "peer_manifest_path": ".reaper/portfolio-fabric.v1.json"
+    },
+    {
+      "id": "ventusample",
+      "repository": "Ivan-VHS/VentuSample",
+      "role": "Offline audio generation, sample packs, arrangement, DSP, mixing, mastering and playback.",
+      "authority": "VentuSample is the sole owner of audio authoring and DSP; Reaper coordinates intent and opaque artifact manifests only.",
+      "exports": [
+        "ventusample.offline-pack.v1",
+        "ventusample.render-receipt.v1"
+      ],
+      "imports": [
+        "reaper.project-context.v1",
+        "potreby.audio-generation-request.v1",
+        "dind.audio-generation-request.v1"
+      ],
+      "guardrails": [
+        "Audio generation and DSP stay inside VentuSample.",
+        "Reaper policy is never called from real-time audio callbacks.",
+        "Other projects exchange offline asset manifests, not a second audio runtime."
+      ],
+      "peer_manifest_path": ".reaper/portfolio-fabric.v1.json"
+    },
+    {
+      "id": "dak",
+      "repository": "Ivan-VHS/DAK",
+      "role": "x86_64 operating system, kernel, user-space services, native ABI, packages and Mora desktop shell.",
+      "authority": "DAK owns OS, kernel, driver, service and privileged-host implementation; Reaper owns portable policy, target contracts and declared user-space orchestration.",
+      "exports": [
+        "dak.target-profile.v1",
+        "dak.service-contract.v1"
+      ],
+      "imports": [
+        "reaper.project-context.v1",
+        "reaper.build-intent.v1",
+        "pytyliki.hardware-profile.v1",
+        "oplage.device-evidence.v1"
+      ],
+      "guardrails": [
+        "Reaper cannot grant itself kernel or device privileges.",
+        "DAK entry DABI64 and Reaper module C ABI remain distinct until an explicit adapter validates layout and calling convention.",
+        "Kernel and driver implementation stays in DAK."
+      ],
+      "peer_manifest_path": ".reaper/portfolio-fabric.v1.json"
+    },
+    {
+      "id": "kaskad",
+      "repository": "Ivan-VHS/Kaskad",
+      "role": "Mathematical research corpus, exact finite arithmetic, formal claims, proof obligations and reproducible computational evidence.",
+      "authority": "Kaskad owns mathematical definitions, manuscripts, claim status and proof obligations; Reaper validates and orchestrates declared computations.",
+      "exports": [
+        "kaskad.research-evidence.v1"
+      ],
+      "imports": [
+        "reaper.project-context.v1",
+        "reaper.research-validation-request.v1"
+      ],
+      "guardrails": [
+        "Finite tests and computed examples are not general mathematical proofs.",
+        "Definitions, conjectures, proofs and empirical evidence remain distinct.",
+        "Reaper preserves source provenance and claim status."
+      ],
+      "peer_manifest_path": ".reaper/portfolio-fabric.v1.json"
+    },
+    {
+      "id": "sam",
+      "repository": "Ivan-VHS/SAM",
+      "role": "GitHub delivery control center for pull-request evidence, merge queues, guarded auto-merge and remote reconciliation.",
+      "authority": "SAM owns merge-queue policy and GitHub delivery actuation; Reaper supplies build/test evidence and local policy outcomes.",
+      "exports": [
+        "sam.delivery-decision.v1",
+        "sam.merge-evidence.v1"
+      ],
+      "imports": [
+        "reaper.project-context.v1",
+        "reaper.delivery-evidence.v1",
+        "builder-upt.build-receipt.v1"
+      ],
+      "guardrails": [
+        "Branch protection and required checks remain authoritative.",
+        "An accepted auto-merge request is not a completed merge; reconcile remote state.",
+        "Reaper does not bypass SAM policy or perform hidden GitHub writes."
+      ],
+      "peer_manifest_path": ".reaper/portfolio-fabric.v1.json"
+    },
+    {
+      "id": "kungen",
+      "repository": "Ivan-VHS/Kungen",
+      "role": "Independently authored Shotokan school handbook, curriculum, teaching methodology, safety and governance.",
+      "authority": "Kungen Markdown remains the canonical handbook; Reaper provides offline reader behavior, indexing, navigation and validation.",
+      "exports": [
+        "kungen.handbook-index.v1"
+      ],
+      "imports": [
+        "reaper.project-context.v1",
+        "reaper.reader-navigation.v1"
+      ],
+      "guardrails": [
+        "The handbook remains canonical and read-only to the reader integration.",
+        "Historical provenance and authored extensions remain distinct.",
+        "Safety and safeguarding material must not be silently rewritten by tooling."
+      ],
+      "peer_manifest_path": ".reaper/portfolio-fabric.v1.json"
+    },
+    {
+      "id": "potreby",
+      "repository": "Ivan-VHS/Potreby",
+      "role": "Native Linux tactical fighting-game application with game-specific roster, arenas, combat configuration and presentation.",
+      "authority": "Potreby owns game content, roster, balance and application behavior; HopeYouRise remains a separate reusable engine.",
+      "exports": [
+        "potreby.game-content-manifest.v1",
+        "potreby.audio-generation-request.v1"
+      ],
+      "imports": [
+        "reaper.project-context.v1",
+        "hyr.engine-capability.v1",
+        "ventusample.offline-pack.v1"
+      ],
+      "guardrails": [
+        "Potreby is a consuming game application, not the HopeYouRise engine.",
+        "Game balance and authored content remain in Potreby.",
+        "Audio arrives as offline assets; no duplicate audio runtime or DSP is introduced."
+      ],
+      "peer_manifest_path": ".reaper/portfolio-fabric.v1.json"
+    },
+    {
+      "id": "dind",
+      "repository": "Ivan-VHS/DIND",
+      "role": "Reaper-native video and animation production studio for projects, scenes, storyboards, shot plans, job graphs and delivery policy.",
+      "authority": "DIND owns production intent and job graphs; media providers own actual rendering and report output evidence.",
+      "exports": [
+        "dind.media-delivery-manifest.v1",
+        "dind.production-plan.v1",
+        "dind.audio-generation-request.v1"
+      ],
+      "imports": [
+        "reaper.project-context.v1",
+        "noi.media-review-receipt.v1",
+        "ventusample.offline-pack.v1",
+        "ventusample.render-receipt.v1"
+      ],
+      "guardrails": [
+        "A validated plan is not a completed render.",
+        "External media execution requires an explicit configured provider and authorization.",
+        "Media artifacts use local references and manifests; no implicit upload."
+      ],
+      "peer_manifest_path": ".reaper/portfolio-fabric.v1.json"
+    },
+    {
+      "id": "noi",
+      "repository": "Ivan-VHS/Noi",
+      "role": "Offline-first video player and visual look-development workstation with local media review.",
+      "authority": "Noi owns review state and its native C++20/FFmpeg playback and frame-analysis boundary; Reaper owns workflow metadata.",
+      "exports": [
+        "noi.media-review-receipt.v1"
+      ],
+      "imports": [
+        "reaper.project-context.v1",
+        "reaper.review-project.v1",
+        "dind.media-delivery-manifest.v1"
+      ],
+      "guardrails": [
+        "Local media remains local unless a separately documented feature explicitly authorizes transfer.",
+        "Reaper owns workflow metadata, not the media decoder or playback engine.",
+        "A review receipt is evidence, not release approval."
+      ],
+      "peer_manifest_path": ".reaper/portfolio-fabric.v1.json"
+    },
+    {
+      "id": "builder-upt",
+      "repository": "Ivan-VHS/Builder-UPT",
+      "role": "Local build and release orchestrator for toolchain discovery, reviewed plans, bounded execution, receipts and packaging.",
+      "authority": "Builder-UPT owns build planning, safe process execution, receipts and packaging; Reaper coordinates project contracts and consumes evidence.",
+      "exports": [
+        "builder-upt.build-receipt.v1",
+        "builder-upt.artifact-inventory.v1"
+      ],
+      "imports": [
+        "reaper.project-context.v1",
+        "reaper.build-intent.v1",
+        "sam.delivery-decision.v1"
+      ],
+      "guardrails": [
+        "Build execution requires explicit reviewed intent and bounded argument arrays.",
+        "A plan is not proof that a build ran; receipts and artifact verification are required.",
+        "Secrets and private keys must not enter release archives."
+      ],
+      "peer_manifest_path": ".reaper/portfolio-fabric.v1.json"
+    },
+    {
+      "id": "hope-you-rise",
+      "repository": "Ivan-VHS/HopeYouRise",
+      "role": "Reusable standalone C17 game engine with deterministic simulation, bounded runtime primitives and CPU reference rendering.",
+      "authority": "HopeYouRise owns reusable engine runtime primitives; Reaper owns game-domain policy and integration contracts; consuming games own content and balance.",
+      "exports": [
+        "hyr.engine-capability.v1",
+        "hyr.simulation-receipt.v1"
+      ],
+      "imports": [
+        "reaper.project-context.v1",
+        "reaper.runtime-target.v1",
+        "potreby.game-content-manifest.v1"
+      ],
+      "guardrails": [
+        "HopeYouRise is a reusable engine, not a game-specific application.",
+        "Consuming-game content and balance remain outside the engine.",
+        "No audio engine is embedded; audio functionality remains in VentuSample."
+      ],
+      "peer_manifest_path": ".reaper/portfolio-fabric.v1.json"
+    }
+  ],
+  "routes": [
+    {
+      "id": "hub-context-pytyliki",
+      "from": "reaper",
+      "to": "pytyliki",
+      "contract": "reaper.project-context.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Supply a versioned project context and compatible toolchain metadata to Ivan-VHS/Pytyliki.",
+      "boundary": "No implicit remote synchronization or privileged host effects."
+    },
+    {
+      "id": "hub-export-pytyliki-hardware-profile",
+      "from": "pytyliki",
+      "to": "reaper",
+      "contract": "pytyliki.hardware-profile.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Return pytyliki.hardware-profile.v1 from Ivan-VHS/Pytyliki for provenance, contract and compatibility validation.",
+      "boundary": "The peer remains the authority for its source artifacts and domain behavior."
+    },
+    {
+      "id": "hub-export-pytyliki-native-diagnostics",
+      "from": "pytyliki",
+      "to": "reaper",
+      "contract": "pytyliki.native-diagnostics.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Return pytyliki.native-diagnostics.v1 from Ivan-VHS/Pytyliki for provenance, contract and compatibility validation.",
+      "boundary": "The peer remains the authority for its source artifacts and domain behavior."
+    },
+    {
+      "id": "hub-context-oplague",
+      "from": "reaper",
+      "to": "oplague",
+      "contract": "reaper.project-context.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Supply a versioned project context and compatible toolchain metadata to Ivan-VHS/OPlague.",
+      "boundary": "No implicit remote synchronization or privileged host effects."
+    },
+    {
+      "id": "hub-export-oplague-device-evidence",
+      "from": "oplague",
+      "to": "reaper",
+      "contract": "oplage.device-evidence.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Return oplage.device-evidence.v1 from Ivan-VHS/OPlague for provenance, contract and compatibility validation.",
+      "boundary": "The peer remains the authority for its source artifacts and domain behavior."
+    },
+    {
+      "id": "hub-context-ventusample",
+      "from": "reaper",
+      "to": "ventusample",
+      "contract": "reaper.project-context.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Supply a versioned project context and compatible toolchain metadata to Ivan-VHS/VentuSample.",
+      "boundary": "No implicit remote synchronization or privileged host effects."
+    },
+    {
+      "id": "hub-export-ventusample-offline-pack",
+      "from": "ventusample",
+      "to": "reaper",
+      "contract": "ventusample.offline-pack.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Return ventusample.offline-pack.v1 from Ivan-VHS/VentuSample for provenance, contract and compatibility validation.",
+      "boundary": "The peer remains the authority for its source artifacts and domain behavior."
+    },
+    {
+      "id": "hub-export-ventusample-render-receipt",
+      "from": "ventusample",
+      "to": "reaper",
+      "contract": "ventusample.render-receipt.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Return ventusample.render-receipt.v1 from Ivan-VHS/VentuSample for provenance, contract and compatibility validation.",
+      "boundary": "The peer remains the authority for its source artifacts and domain behavior."
+    },
+    {
+      "id": "hub-context-dak",
+      "from": "reaper",
+      "to": "dak",
+      "contract": "reaper.project-context.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Supply a versioned project context and compatible toolchain metadata to Ivan-VHS/DAK.",
+      "boundary": "No implicit remote synchronization or privileged host effects."
+    },
+    {
+      "id": "hub-export-dak-target-profile",
+      "from": "dak",
+      "to": "reaper",
+      "contract": "dak.target-profile.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Return dak.target-profile.v1 from Ivan-VHS/DAK for provenance, contract and compatibility validation.",
+      "boundary": "The peer remains the authority for its source artifacts and domain behavior."
+    },
+    {
+      "id": "hub-export-dak-service-contract",
+      "from": "dak",
+      "to": "reaper",
+      "contract": "dak.service-contract.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Return dak.service-contract.v1 from Ivan-VHS/DAK for provenance, contract and compatibility validation.",
+      "boundary": "The peer remains the authority for its source artifacts and domain behavior."
+    },
+    {
+      "id": "hub-context-kaskad",
+      "from": "reaper",
+      "to": "kaskad",
+      "contract": "reaper.project-context.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Supply a versioned project context and compatible toolchain metadata to Ivan-VHS/Kaskad.",
+      "boundary": "No implicit remote synchronization or privileged host effects."
+    },
+    {
+      "id": "hub-export-kaskad-research-evidence",
+      "from": "kaskad",
+      "to": "reaper",
+      "contract": "kaskad.research-evidence.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Return kaskad.research-evidence.v1 from Ivan-VHS/Kaskad for provenance, contract and compatibility validation.",
+      "boundary": "The peer remains the authority for its source artifacts and domain behavior."
+    },
+    {
+      "id": "hub-context-sam",
+      "from": "reaper",
+      "to": "sam",
+      "contract": "reaper.project-context.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Supply a versioned project context and compatible toolchain metadata to Ivan-VHS/SAM.",
+      "boundary": "No implicit remote synchronization or privileged host effects."
+    },
+    {
+      "id": "hub-export-sam-delivery-decision",
+      "from": "sam",
+      "to": "reaper",
+      "contract": "sam.delivery-decision.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Return sam.delivery-decision.v1 from Ivan-VHS/SAM for provenance, contract and compatibility validation.",
+      "boundary": "The peer remains the authority for its source artifacts and domain behavior."
+    },
+    {
+      "id": "hub-export-sam-merge-evidence",
+      "from": "sam",
+      "to": "reaper",
+      "contract": "sam.merge-evidence.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Return sam.merge-evidence.v1 from Ivan-VHS/SAM for provenance, contract and compatibility validation.",
+      "boundary": "The peer remains the authority for its source artifacts and domain behavior."
+    },
+    {
+      "id": "hub-context-kungen",
+      "from": "reaper",
+      "to": "kungen",
+      "contract": "reaper.project-context.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Supply a versioned project context and compatible toolchain metadata to Ivan-VHS/Kungen.",
+      "boundary": "No implicit remote synchronization or privileged host effects."
+    },
+    {
+      "id": "hub-export-kungen-handbook-index",
+      "from": "kungen",
+      "to": "reaper",
+      "contract": "kungen.handbook-index.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Return kungen.handbook-index.v1 from Ivan-VHS/Kungen for provenance, contract and compatibility validation.",
+      "boundary": "The peer remains the authority for its source artifacts and domain behavior."
+    },
+    {
+      "id": "hub-context-potreby",
+      "from": "reaper",
+      "to": "potreby",
+      "contract": "reaper.project-context.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Supply a versioned project context and compatible toolchain metadata to Ivan-VHS/Potreby.",
+      "boundary": "No implicit remote synchronization or privileged host effects."
+    },
+    {
+      "id": "hub-export-potreby-game-content-manifest",
+      "from": "potreby",
+      "to": "reaper",
+      "contract": "potreby.game-content-manifest.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Return potreby.game-content-manifest.v1 from Ivan-VHS/Potreby for provenance, contract and compatibility validation.",
+      "boundary": "The peer remains the authority for its source artifacts and domain behavior."
+    },
+    {
+      "id": "hub-export-potreby-audio-generation-request",
+      "from": "potreby",
+      "to": "reaper",
+      "contract": "potreby.audio-generation-request.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Return potreby.audio-generation-request.v1 from Ivan-VHS/Potreby for provenance, contract and compatibility validation.",
+      "boundary": "The peer remains the authority for its source artifacts and domain behavior."
+    },
+    {
+      "id": "hub-context-dind",
+      "from": "reaper",
+      "to": "dind",
+      "contract": "reaper.project-context.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Supply a versioned project context and compatible toolchain metadata to Ivan-VHS/DIND.",
+      "boundary": "No implicit remote synchronization or privileged host effects."
+    },
+    {
+      "id": "hub-export-dind-media-delivery-manifest",
+      "from": "dind",
+      "to": "reaper",
+      "contract": "dind.media-delivery-manifest.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Return dind.media-delivery-manifest.v1 from Ivan-VHS/DIND for provenance, contract and compatibility validation.",
+      "boundary": "The peer remains the authority for its source artifacts and domain behavior."
+    },
+    {
+      "id": "hub-export-dind-production-plan",
+      "from": "dind",
+      "to": "reaper",
+      "contract": "dind.production-plan.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Return dind.production-plan.v1 from Ivan-VHS/DIND for provenance, contract and compatibility validation.",
+      "boundary": "The peer remains the authority for its source artifacts and domain behavior."
+    },
+    {
+      "id": "hub-export-dind-audio-generation-request",
+      "from": "dind",
+      "to": "reaper",
+      "contract": "dind.audio-generation-request.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Return dind.audio-generation-request.v1 from Ivan-VHS/DIND for provenance, contract and compatibility validation.",
+      "boundary": "The peer remains the authority for its source artifacts and domain behavior."
+    },
+    {
+      "id": "hub-context-noi",
+      "from": "reaper",
+      "to": "noi",
+      "contract": "reaper.project-context.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Supply a versioned project context and compatible toolchain metadata to Ivan-VHS/Noi.",
+      "boundary": "No implicit remote synchronization or privileged host effects."
+    },
+    {
+      "id": "hub-export-noi-media-review-receipt",
+      "from": "noi",
+      "to": "reaper",
+      "contract": "noi.media-review-receipt.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Return noi.media-review-receipt.v1 from Ivan-VHS/Noi for provenance, contract and compatibility validation.",
+      "boundary": "The peer remains the authority for its source artifacts and domain behavior."
+    },
+    {
+      "id": "hub-context-builder-upt",
+      "from": "reaper",
+      "to": "builder-upt",
+      "contract": "reaper.project-context.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Supply a versioned project context and compatible toolchain metadata to Ivan-VHS/Builder-UPT.",
+      "boundary": "No implicit remote synchronization or privileged host effects."
+    },
+    {
+      "id": "hub-export-builder-upt-build-receipt",
+      "from": "builder-upt",
+      "to": "reaper",
+      "contract": "builder-upt.build-receipt.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Return builder-upt.build-receipt.v1 from Ivan-VHS/Builder-UPT for provenance, contract and compatibility validation.",
+      "boundary": "The peer remains the authority for its source artifacts and domain behavior."
+    },
+    {
+      "id": "hub-export-builder-upt-artifact-inventory",
+      "from": "builder-upt",
+      "to": "reaper",
+      "contract": "builder-upt.artifact-inventory.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Return builder-upt.artifact-inventory.v1 from Ivan-VHS/Builder-UPT for provenance, contract and compatibility validation.",
+      "boundary": "The peer remains the authority for its source artifacts and domain behavior."
+    },
+    {
+      "id": "hub-context-hope-you-rise",
+      "from": "reaper",
+      "to": "hope-you-rise",
+      "contract": "reaper.project-context.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Supply a versioned project context and compatible toolchain metadata to Ivan-VHS/HopeYouRise.",
+      "boundary": "No implicit remote synchronization or privileged host effects."
+    },
+    {
+      "id": "hub-export-hope-you-rise-engine-capability",
+      "from": "hope-you-rise",
+      "to": "reaper",
+      "contract": "hyr.engine-capability.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Return hyr.engine-capability.v1 from Ivan-VHS/HopeYouRise for provenance, contract and compatibility validation.",
+      "boundary": "The peer remains the authority for its source artifacts and domain behavior."
+    },
+    {
+      "id": "hub-export-hope-you-rise-simulation-receipt",
+      "from": "hope-you-rise",
+      "to": "reaper",
+      "contract": "hyr.simulation-receipt.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Return hyr.simulation-receipt.v1 from Ivan-VHS/HopeYouRise for provenance, contract and compatibility validation.",
+      "boundary": "The peer remains the authority for its source artifacts and domain behavior."
+    },
+    {
+      "id": "hub-special-pytyliki-build-intent",
+      "from": "reaper",
+      "to": "pytyliki",
+      "contract": "reaper.build-intent.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Provide reviewed build intent and target requirements for bounded native work.",
+      "boundary": "No automatic command execution; host measurements stay in Pytyliki."
+    },
+    {
+      "id": "hub-special-dak-build-intent",
+      "from": "reaper",
+      "to": "dak",
+      "contract": "reaper.build-intent.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Provide reviewed target/build policy for DAK user-space and toolchain workflows.",
+      "boundary": "No kernel writes, driver actions or privilege grants."
+    },
+    {
+      "id": "hub-special-kaskad-research-validation-request",
+      "from": "reaper",
+      "to": "kaskad",
+      "contract": "reaper.research-validation-request.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Request bounded, reproducible validation of a declared research artifact.",
+      "boundary": "No alteration of canonical claims or proof status."
+    },
+    {
+      "id": "hub-special-sam-delivery-evidence",
+      "from": "reaper",
+      "to": "sam",
+      "contract": "reaper.delivery-evidence.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Provide exact-revision build, test and review evidence for SAM delivery policy.",
+      "boundary": "SAM owns merge eligibility and remote GitHub actions."
+    },
+    {
+      "id": "hub-special-kungen-reader-navigation",
+      "from": "reaper",
+      "to": "kungen",
+      "contract": "reaper.reader-navigation.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Provide reader navigation and search context for the canonical Kungen handbook.",
+      "boundary": "Handbook content remains read-only and canonical in Kungen."
+    },
+    {
+      "id": "hub-special-noi-review-project",
+      "from": "reaper",
+      "to": "noi",
+      "contract": "reaper.review-project.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Provide a local review project context to Noi.",
+      "boundary": "No media transfer, decoding or playback in Reaper."
+    },
+    {
+      "id": "hub-special-builder-upt-build-intent",
+      "from": "reaper",
+      "to": "builder-upt",
+      "contract": "reaper.build-intent.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Provide a reviewed project build intent to Builder-UPT.",
+      "boundary": "Builder-UPT owns process execution and artifact verification."
+    },
+    {
+      "id": "hub-special-hope-you-rise-runtime-target",
+      "from": "reaper",
+      "to": "hope-you-rise",
+      "contract": "reaper.runtime-target.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "explicit-project-handoff",
+      "maturity": "contract-only",
+      "purpose": "Provide target constraints and consumer-side runtime requirements to HopeYouRise.",
+      "boundary": "The reusable engine retains its runtime implementation."
+    },
+    {
+      "id": "peer-pytyliki-dak-hardware-profile",
+      "from": "pytyliki",
+      "to": "dak",
+      "contract": "pytyliki.hardware-profile.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "brokered-artifact-handoff",
+      "maturity": "contract-only",
+      "purpose": "Provide read-only processor and target facts for DAK target-policy validation.",
+      "boundary": "No device writes or implicit hardware probing.",
+      "via": "reaper"
+    },
+    {
+      "id": "peer-dak-pytyliki-target-profile",
+      "from": "dak",
+      "to": "pytyliki",
+      "contract": "dak.target-profile.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "brokered-artifact-handoff",
+      "maturity": "contract-only",
+      "purpose": "Publish target requirements that constrain Pytyliki measurement and native-build profiles.",
+      "boundary": "Target metadata only; kernel actions remain in DAK.",
+      "via": "reaper"
+    },
+    {
+      "id": "peer-oplague-dak-device-evidence",
+      "from": "oplague",
+      "to": "dak",
+      "contract": "oplage.device-evidence.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "brokered-artifact-handoff",
+      "maturity": "contract-only",
+      "purpose": "Provide normalized read-only device and package evidence for DAK service-contract review.",
+      "boundary": "Evidence review only; no driver load, install or device mutation.",
+      "via": "reaper"
+    },
+    {
+      "id": "peer-dak-oplague-service-contract",
+      "from": "dak",
+      "to": "oplague",
+      "contract": "dak.service-contract.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "brokered-artifact-handoff",
+      "maturity": "contract-only",
+      "purpose": "Publish versioned service and driver capability descriptions for OPlague inspection policy.",
+      "boundary": "Contract metadata only; no privileged service invocation.",
+      "via": "reaper"
+    },
+    {
+      "id": "peer-hope-you-rise-potreby-engine-capability",
+      "from": "hope-you-rise",
+      "to": "potreby",
+      "contract": "hyr.engine-capability.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "brokered-artifact-handoff",
+      "maturity": "contract-only",
+      "purpose": "Expose reusable engine capabilities for Potreby consumer-side selection.",
+      "boundary": "Capability metadata only; game content remains in Potreby.",
+      "via": "reaper"
+    },
+    {
+      "id": "peer-potreby-hope-you-rise-game-content-manifest",
+      "from": "potreby",
+      "to": "hope-you-rise",
+      "contract": "potreby.game-content-manifest.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "brokered-artifact-handoff",
+      "maturity": "contract-only",
+      "purpose": "Supply game-owned entity, arena and content manifests through the engine consumer boundary.",
+      "boundary": "Data contract only; engine remains reusable and game-agnostic.",
+      "via": "reaper"
+    },
+    {
+      "id": "peer-ventusample-potreby-offline-pack",
+      "from": "ventusample",
+      "to": "potreby",
+      "contract": "ventusample.offline-pack.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "brokered-artifact-handoff",
+      "maturity": "contract-only",
+      "purpose": "Make selected offline sample-pack metadata and local asset references consumable by Potreby.",
+      "boundary": "Opaque offline assets only; no audio runtime or DSP in Potreby/HopeYouRise.",
+      "via": "reaper"
+    },
+    {
+      "id": "peer-potreby-ventusample-audio-generation-request",
+      "from": "potreby",
+      "to": "ventusample",
+      "contract": "potreby.audio-generation-request.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "brokered-artifact-handoff",
+      "maturity": "contract-only",
+      "purpose": "Declare a bounded creative request for offline audio assets.",
+      "boundary": "Request only; all audio creation remains in VentuSample.",
+      "via": "reaper"
+    },
+    {
+      "id": "peer-ventusample-dind-offline-pack",
+      "from": "ventusample",
+      "to": "dind",
+      "contract": "ventusample.offline-pack.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "brokered-artifact-handoff",
+      "maturity": "contract-only",
+      "purpose": "Make offline audio packs referenceable as DIND production assets.",
+      "boundary": "Artifact references only; audio processing remains in VentuSample.",
+      "via": "reaper"
+    },
+    {
+      "id": "peer-dind-ventusample-audio-generation-request",
+      "from": "dind",
+      "to": "ventusample",
+      "contract": "dind.audio-generation-request.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "brokered-artifact-handoff",
+      "maturity": "contract-only",
+      "purpose": "Submit a typed audio-asset brief for offline fulfillment.",
+      "boundary": "Request only; no audio engine in Reaper/DIND.",
+      "via": "reaper"
+    },
+    {
+      "id": "peer-dind-noi-media-delivery-manifest",
+      "from": "dind",
+      "to": "noi",
+      "contract": "dind.media-delivery-manifest.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "brokered-artifact-handoff",
+      "maturity": "contract-only",
+      "purpose": "Pass a validated DIND media-delivery manifest into Noi's local review workspace.",
+      "boundary": "Local file references and metadata; no implicit upload or render claim.",
+      "via": "reaper"
+    },
+    {
+      "id": "peer-noi-dind-media-review-receipt",
+      "from": "noi",
+      "to": "dind",
+      "contract": "noi.media-review-receipt.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "brokered-artifact-handoff",
+      "maturity": "contract-only",
+      "purpose": "Return local review findings and artifact references to the producing DIND project.",
+      "boundary": "Evidence only; a receipt is not release approval.",
+      "via": "reaper"
+    },
+    {
+      "id": "peer-builder-upt-sam-build-receipt",
+      "from": "builder-upt",
+      "to": "sam",
+      "contract": "builder-upt.build-receipt.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "brokered-artifact-handoff",
+      "maturity": "contract-only",
+      "purpose": "Provide verified build and artifact receipts as inputs to SAM's delivery gate.",
+      "boundary": "Evidence only; SAM retains merge policy and GitHub actuation.",
+      "via": "reaper"
+    },
+    {
+      "id": "peer-sam-builder-upt-delivery-decision",
+      "from": "sam",
+      "to": "builder-upt",
+      "contract": "sam.delivery-decision.v1",
+      "transport": "versioned-local-artifact",
+      "mode": "brokered-artifact-handoff",
+      "maturity": "contract-only",
+      "purpose": "Return SAM's reconciled delivery decision to Builder-UPT release packaging policy.",
+      "boundary": "Decision metadata only; no bypass of review or branch protection.",
+      "via": "reaper"
+    }
+  ],
+  "brokered_contracts": [
+    "pytyliki.hardware-profile.v1",
+    "dak.target-profile.v1",
+    "oplage.device-evidence.v1",
+    "dak.service-contract.v1",
+    "hyr.engine-capability.v1",
+    "potreby.game-content-manifest.v1",
+    "ventusample.offline-pack.v1",
+    "potreby.audio-generation-request.v1",
+    "dind.audio-generation-request.v1",
+    "dind.media-delivery-manifest.v1",
+    "noi.media-review-receipt.v1",
+    "builder-upt.build-receipt.v1",
+    "sam.delivery-decision.v1"
+  ],
+  "invariants": [
+    "Reaper is the sole owner of Reaper language semantics, standard library, compiler policy, canonical IR, diagnostics and integration policy.",
+    "Every peer has an inbound project-context route and at least one outbound evidence route to Reaper.",
+    "Every peer-to-peer handoff is mediated by Reaper and represented as a versioned local artifact.",
+    "The producer repository remains authoritative for its domain implementation and source artifacts.",
+    "A declared contract or successful registry validation does not prove that an external runtime action or native integration executed.",
+    "No implicit network polling, GitHub writes, process execution, device control, kernel privilege, media upload or real-time audio callback is introduced.",
+    "Native ABI boundaries require explicit version, layout, ownership and calling-convention validation; similarly named ABIs are not interchangeable.",
+    "Resource-consuming requests carry explicit limits, provenance and a fail-closed unsupported state.",
+    "Build, test, review and release evidence remains attributable to exact repository revisions."
+  ],
+  "domain_boundaries": [
+    {
+      "id": "audio",
+      "owner": "ventusample",
+      "rule": "Only VentuSample owns audio authoring, DSP, mixing, mastering and playback; peers exchange offline assets and manifests."
+    },
+    {
+      "id": "os-kernel",
+      "owner": "dak",
+      "rule": "Only DAK owns kernel, boot, privileged services, driver lifecycle and OS policy implementation."
+    },
+    {
+      "id": "native-hardware",
+      "owner": "pytyliki",
+      "rule": "Pytyliki owns bounded hardware discovery, measurements and native processor mechanisms."
+    },
+    {
+      "id": "device-inspection",
+      "owner": "oplague",
+      "rule": "OPlague owns device/package inspection workflows and explicitly authorized management actions."
+    },
+    {
+      "id": "game-engine",
+      "owner": "hope-you-rise",
+      "rule": "HopeYouRise remains a reusable engine; consuming games own content and rules."
+    },
+    {
+      "id": "game-application",
+      "owner": "potreby",
+      "rule": "Potreby remains a separate consuming game application."
+    },
+    {
+      "id": "media-production",
+      "owner": "dind",
+      "rule": "DIND owns production plans; configured media providers own actual rendering."
+    },
+    {
+      "id": "media-review",
+      "owner": "noi",
+      "rule": "Noi owns local media review and its native playback/analysis boundary."
+    },
+    {
+      "id": "build-release",
+      "owner": "builder-upt",
+      "rule": "Builder-UPT owns reviewed build execution, artifact verification and packaging."
+    },
+    {
+      "id": "delivery-policy",
+      "owner": "sam",
+      "rule": "SAM owns merge-queue policy, GitHub actuation and remote-state reconciliation."
+    },
+    {
+      "id": "mathematical-research",
+      "owner": "kaskad",
+      "rule": "Kaskad owns research claims, definitions, proof obligations and provenance."
+    },
+    {
+      "id": "handbook",
+      "owner": "kungen",
+      "rule": "Kungen Markdown remains the canonical independently authored handbook."
+    }
+  ]
+}
