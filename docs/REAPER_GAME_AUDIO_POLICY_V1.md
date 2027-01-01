@@ -13,8 +13,6 @@ A missing asset, rejected cue, stale output generation or unavailable device deg
 
 ## Cue tuple
 
-The normalized cue is:
-
 ```text
 [schema, sequence, tick_index, asset_id, entity_index, entity_generation,
  volume_permille, pan_permille, priority, bus_id, loop]
