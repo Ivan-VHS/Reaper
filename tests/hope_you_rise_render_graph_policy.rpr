@@ -1,0 +1,29 @@
+import "../applications/hope_you_rise/render_graph_policy.rpr" as policy
+
+make graph := [policy["HYR_RENDER_GRAPH_SCHEMA"], 64, 64, true, true, 1500]
+assert(policy["hyr_render_graph_policy_valid"](graph), "bounded graph and fixed simulation clock are admitted")
+make bad_capacity := [policy["HYR_RENDER_GRAPH_SCHEMA"], 65, 64, true, true, 1500]
+assert(not policy["hyr_render_graph_policy_valid"](bad_capacity), "resource capacity fails closed")
+make variable_sim := [policy["HYR_RENDER_GRAPH_SCHEMA"], 64, 64, false, true, 1500]
+assert(not policy["hyr_render_graph_policy_valid"](variable_sim), "render graph cannot own variable simulation time")
+
+make passes := [
+    [policy["HYR_RENDER_PASS_SCHEMA"], "depth", "depth_prepass", "graphics", ""],
+    [policy["HYR_RENDER_PASS_SCHEMA"], "lighting", "lighting", "async_compute", "compute"],
+    [policy["HYR_RENDER_PASS_SCHEMA"], "bloom", "bloom_blur", "compute", "compute"],
+    [policy["HYR_RENDER_PASS_SCHEMA"], "present", "present", "graphics", ""]
+]
+assert(policy["hyr_render_pass_table_valid"](passes), "recognized stages and queues are admitted")
+make unknown_stage := [policy["HYR_RENDER_PASS_SCHEMA"], "x", "neural_magic", "compute", "compute"]
+assert(not policy["hyr_render_pass_policy_valid"](unknown_stage), "unknown stage is rejected")
+make illegal_queue := [policy["HYR_RENDER_PASS_SCHEMA"], "x", "present", "async_compute", "compute"]
+assert(not policy["hyr_render_pass_policy_valid"](illegal_queue), "presentation cannot use async-compute queue")
+
+make low := [policy["HYR_RENDER_PROFILE_SCHEMA"], "low", 1000, false, false, true]
+assert(policy["hyr_render_quality_profile_valid"](low), "low profile remains safe and independent")
+make low_with_rays := [policy["HYR_RENDER_PROFILE_SCHEMA"], "low", 1000, false, true, true]
+assert(not policy["hyr_render_quality_profile_valid"](low_with_rays), "low profile cannot claim ray tracing")
+make render_drives_sim := [policy["HYR_RENDER_PROFILE_SCHEMA"], "high", 1000, true, false, false]
+assert(not policy["hyr_render_quality_profile_valid"](render_drives_sim), "render settings cannot control simulation")
+
+emit "HOPE_YOU_RISE_RENDER_GRAPH_POLICY_V1:PASS"
