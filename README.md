@@ -18,7 +18,12 @@ Reaper is a language and toolchain for expressing program intent in structured `
 
 ## Quick start
 
-Requirements depend on the selected workflow. The documented language package uses Python; optional services and integrations have their own prerequisites.
+
+## Repository handbook
+
+Russian-language guide: [start](docs/handbook/index.md) · [learning path](docs/handbook/LEARNING_PATH.md) · [architecture](docs/handbook/ARCHITECTURE_MAP.md) · [verification](docs/handbook/QUALITY_AND_COMPLETION.md).
+
+## Reaper Studio — visual preview
 
 ```sh
 python -m pip install -e .
