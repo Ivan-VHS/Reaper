@@ -1,0 +1,334 @@
+{
+  "schema": "reaper.portfolio-provider-registry.v1",
+  "version": "1.0.0",
+  "host": {
+    "repository": "Ivan-VHS/Reaper",
+    "language": "Reaper",
+    "source_extension": ".rpr",
+    "native_dispatch_header": "include/reaper/ecosystem_provider.h",
+    "native_dispatch_symbol": "rpr_ecosystem_invoke",
+    "capability_dispatch_symbol": "rpr_ecosystem_invoke_capability",
+    "abi_version": 1,
+    "native_module_loader_header": "include/reaper/ecosystem_module_host.h",
+    "native_module_loader_symbol": "rpr_ecosystem_provider_module_load_v1",
+    "module_integrity": "SHA-256 pin before dlopen/LoadLibrary; integrity only, not signer authentication or sandboxing"
+  },
+  "portfolio_repository_count": 13,
+  "peer_provider_count": 12,
+  "activation_policy": {
+    "registration": "explicit-at-startup-after-module-hash-and-owner-check",
+    "unregistered_behavior": "provider_unavailable",
+    "effect_grants": "per-invocation-only",
+    "default_effect_grants": [],
+    "unknown_capabilities": "deny",
+    "unknown_abi_versions": "deny",
+    "native_provider_isolation": "in-process-trusted-code; this ABI is not a sandbox",
+    "source_migration": "semantic-and-evidence-driven; never rename source files mechanically",
+    "module_loading": "explicit-absolute-path-and-pinned-sha256"
+  },
+  "providers": [
+    {
+      "id": "pytyliki",
+      "repository": "Ivan-VHS/Pytyliki",
+      "capability": "pytyliki.profile",
+      "native_bit": "REAPER_ECOSYSTEM_CAP_PYTYLIKI_PROFILE",
+      "domain": "processor-profiling-and-native-compute",
+      "role": "Live host characterization, processor topology, bounded CPU/memory measurements and hardware-facing primitives.",
+      "exports": [
+        "processor.profile.read",
+        "processor.measurement.plan",
+        "processor.measurement.report"
+      ],
+      "imports": [
+        "Reaper provider ABI and effect policy"
+      ],
+      "native_boundary": "C11 processor, memory and platform mechanisms remain owned by Pytyliki.",
+      "required_effects": [
+        "device"
+      ],
+      "runtime_state": "not_registered",
+      "maturity": "contract-only"
+    },
+    {
+      "id": "oplague",
+      "repository": "Ivan-VHS/OPlague",
+      "capability": "oplague.inspect",
+      "native_bit": "REAPER_ECOSYSTEM_CAP_OPLAGUE_INSPECT",
+      "domain": "read-only-device-and-package-inspection",
+      "role": "Bounded device, driver and package inspection with source-attributed evidence.",
+      "exports": [
+        "device.snapshot.read",
+        "driver.package.inspect",
+        "inspection.evidence.normalize"
+      ],
+      "imports": [
+        "Reaper provider ABI and read-only effect grants",
+        "Pytyliki bounded native inventory mechanisms"
+      ],
+      "native_boundary": "No driver load, install, privilege escalation or device mutation.",
+      "required_effects": [
+        "filesystem.read",
+        "device"
+      ],
+      "runtime_state": "not_registered",
+      "maturity": "contract-only"
+    },
+    {
+      "id": "ventusample",
+      "repository": "Ivan-VHS/VentuSample",
+      "capability": "ventusample.audio",
+      "native_bit": "REAPER_ECOSYSTEM_CAP_VENTUSAMPLE_AUDIO",
+      "domain": "offline-audio-generation-and-dsp",
+      "role": "Seeded beat generation, sample packs, chopping, analysis, mastering and offline rendering.",
+      "exports": [
+        "audio.profile.validate",
+        "audio.beat.generate.offline",
+        "audio.sample_pack.build",
+        "audio.render.verify"
+      ],
+      "imports": [
+        "Reaper provider ABI and project orchestration"
+      ],
+      "native_boundary": "C++20/C11 DSP and audio callbacks remain owned by VentuSample; Reaper is never inserted into a real-time audio callback.",
+      "required_effects": [
+        "filesystem.read",
+        "filesystem.write"
+      ],
+      "runtime_state": "not_registered",
+      "maturity": "contract-only"
+    },
+    {
+      "id": "dak",
+      "repository": "Ivan-VHS/DAK",
+      "capability": "dak.system",
+      "native_bit": "REAPER_ECOSYSTEM_CAP_DAK_SYSTEM",
+      "domain": "operating-system-and-native-platform",
+      "role": "OS policy, DABI64 user-space contracts, services, package/system workflows and Mora desktop integration.",
+      "exports": [
+        "system.target.inspect",
+        "system.service.plan",
+        "system.package.policy",
+        "system.audit.read"
+      ],
+      "imports": [
+        "Reaper provider ABI, compiler target packs and policy contracts",
+        "Pytyliki native hardware profiles",
+        "OPlague read-only inspection evidence"
+      ],
+      "native_boundary": "DAK kernel, boot, drivers, syscall implementation and OS security policy remain owned by DAK.",
+      "required_effects": [
+        "filesystem.read",
+        "device"
+      ],
+      "runtime_state": "not_registered",
+      "maturity": "contract-only"
+    },
+    {
+      "id": "kaskad",
+      "repository": "Ivan-VHS/Kaskad",
+      "capability": "kaskad.research",
+      "native_bit": "REAPER_ECOSYSTEM_CAP_KASKAD_RESEARCH",
+      "domain": "mathematical-research-and-exact-computation",
+      "role": "K3 definitions, formal claims, exact finite arithmetic, proof obligations and reproducible experiments.",
+      "exports": [
+        "research.artifact.validate",
+        "research.finite_compute",
+        "research.evidence.compare",
+        "research.report.build"
+      ],
+      "imports": [
+        "Reaper provider ABI and typed FlowIR contracts",
+        "Pytyliki bounded native compute when explicitly selected"
+      ],
+      "native_boundary": "Definitions, assumptions, proof status, citations and mathematical provenance remain owned by Kaskad.",
+      "required_effects": [],
+      "runtime_state": "not_registered",
+      "maturity": "contract-only"
+    },
+    {
+      "id": "sam",
+      "repository": "Ivan-VHS/SAM",
+      "capability": "sam.delivery",
+      "native_bit": "REAPER_ECOSYSTEM_CAP_SAM_DELIVERY",
+      "domain": "delivery-policy-and-merge-evidence",
+      "role": "Fail-closed PR eligibility, required-check evidence, merge queue planning, guarded auto-merge and remote reconciliation.",
+      "exports": [
+        "delivery.pr.inspect",
+        "delivery.eligibility.evaluate",
+        "delivery.queue.plan",
+        "delivery.remote.reconcile"
+      ],
+      "imports": [
+        "Reaper provider ABI and explicit network effect grant"
+      ],
+      "native_boundary": "SAM owns GitHub merge policy and actuation; missing evidence must fail closed.",
+      "required_effects": [
+        "network"
+      ],
+      "runtime_state": "not_registered",
+      "maturity": "contract-only"
+    },
+    {
+      "id": "kungen",
+      "repository": "Ivan-VHS/Kungen",
+      "capability": "kungen.knowledge",
+      "native_bit": "REAPER_ECOSYSTEM_CAP_KUNGEN_KNOWLEDGE",
+      "domain": "karate-curriculum-and-methodology-content",
+      "role": "Kihon, kata, bunkai, kumite, teaching progression, safety and governance reference material.",
+      "exports": [
+        "knowledge.curriculum.lookup",
+        "knowledge.lesson.prepare",
+        "knowledge.reference.validate",
+        "knowledge.publication.check"
+      ],
+      "imports": [
+        "Reaper provider ABI and structured knowledge/document tooling"
+      ],
+      "native_boundary": "Kungen retains authorship of its karate methodology and editorial content.",
+      "required_effects": [
+        "filesystem.read"
+      ],
+      "runtime_state": "not_registered",
+      "maturity": "contract-only"
+    },
+    {
+      "id": "potreby",
+      "repository": "Ivan-VHS/Potreby",
+      "capability": "potreby.game",
+      "native_bit": "REAPER_ECOSYSTEM_CAP_POTREBY_GAME",
+      "domain": "tactical-fighting-game-application",
+      "role": "Eight-action tactical round plans, fighter and arena catalogs, game policy and deterministic gameplay orchestration.",
+      "exports": [
+        "game.roster.inspect",
+        "game.arena.inspect",
+        "game.round_plan.validate",
+        "game.round_result.read"
+      ],
+      "imports": [
+        "Reaper provider ABI and HopeYouRise engine contract"
+      ],
+      "native_boundary": "Potreby remains a consuming game; its fighter, arena, campaign and gameplay content stays application-owned.",
+      "required_effects": [],
+      "runtime_state": "not_registered",
+      "maturity": "contract-only"
+    },
+    {
+      "id": "dind",
+      "repository": "Ivan-VHS/DIND",
+      "capability": "dind.production",
+      "native_bit": "REAPER_ECOSYSTEM_CAP_DIND_PRODUCTION",
+      "domain": "video-animation-and-production-planning",
+      "role": "Brief-to-production plans, scenes, storyboards, shots, typed jobs, media records and QC evidence.",
+      "exports": [
+        "production.brief.compile",
+        "production.shot_plan.validate",
+        "production.job_graph.plan",
+        "production.qc.normalize"
+      ],
+      "imports": [
+        "Reaper provider ABI, media contracts and authorized host adapters"
+      ],
+      "native_boundary": "Actual rendering and external media-provider execution stay behind separately authorized adapters.",
+      "required_effects": [
+        "filesystem.read"
+      ],
+      "runtime_state": "not_registered",
+      "maturity": "contract-only"
+    },
+    {
+      "id": "noi",
+      "repository": "Ivan-VHS/Noi",
+      "capability": "noi.media",
+      "native_bit": "REAPER_ECOSYSTEM_CAP_NOI_MEDIA",
+      "domain": "offline-media-and-look-development",
+      "role": "Local media review, footage and image inspection, LUT/look metadata, lens profiles, motion references and workspace state.",
+      "exports": [
+        "media.workspace.inspect",
+        "media.look.resolve",
+        "media.lens.profile.read",
+        "media.review.state"
+      ],
+      "imports": [
+        "Reaper provider ABI and local media record contracts"
+      ],
+      "native_boundary": "C++20/FFmpeg playback and frame-processing provider owns decoding/timing; media remains local by default.",
+      "required_effects": [
+        "filesystem.read"
+      ],
+      "runtime_state": "not_registered",
+      "maturity": "contract-only"
+    },
+    {
+      "id": "builder-upt",
+      "repository": "Ivan-VHS/Builder-UPT",
+      "capability": "builder.build",
+      "native_bit": "REAPER_ECOSYSTEM_CAP_BUILDER_BUILD",
+      "domain": "build-toolchain-and-release-orchestration",
+      "role": "Project and toolchain discovery, dependency graph validation, reviewed argv execution, receipts, artifact verification and packaging.",
+      "exports": [
+        "build.project.inspect",
+        "build.toolchain.inventory",
+        "build.plan.validate",
+        "build.receipt.verify",
+        "build.package.verify"
+      ],
+      "imports": [
+        "Reaper provider ABI, build graph and artifact contracts"
+      ],
+      "native_boundary": "External compilers and processes remain explicit host effects; shell execution is never ambient.",
+      "required_effects": [
+        "filesystem.read",
+        "filesystem.write",
+        "process"
+      ],
+      "runtime_state": "not_registered",
+      "maturity": "contract-only"
+    },
+    {
+      "id": "hope-you-rise",
+      "repository": "Ivan-VHS/HopeYouRise",
+      "capability": "hope-you-rise.engine",
+      "native_bit": "REAPER_ECOSYSTEM_CAP_HOPE_YOU_RISE",
+      "domain": "reusable-deterministic-game-engine",
+      "role": "C17 deterministic simulation, entities, renderer, collision, animation/scenes, input and rollback primitives.",
+      "exports": [
+        "engine.world.create",
+        "engine.simulation.step",
+        "engine.collision.query",
+        "engine.render.reference",
+        "engine.rollback.snapshot"
+      ],
+      "imports": [
+        "Reaper provider ABI, target profiles and typed game-policy contracts"
+      ],
+      "native_boundary": "HopeYouRise is the reusable engine; consuming games such as Potreby own game-specific content and rules. A separate C17 shared module now exports rpr_hope_you_rise_provider_v1; Reaper still needs the module host to load/register its built artifact with an approved SHA-256 pin.",
+      "required_effects": [],
+      "runtime_state": "adapter_built_not_registered",
+      "maturity": "partial",
+      "module": {
+        "module": "hyr_reaper_provider",
+        "peer_branch": "feat/reaper-portfolio-provider-v1",
+        "source": "Ivan-VHS/HopeYouRise/src/engine/hyr/src/reaper_provider.c",
+        "initializer": "rpr_hope_you_rise_provider_v1",
+        "conformance_test": "hyr-reaper-provider",
+        "status": "implementation_available_not_registered"
+      }
+    }
+  ],
+  "state_semantics": {
+    "contract_only": "The domain contract and route are registered; no callable native provider is claimed.",
+    "registered": "A provider callback matching ABI v1 has been explicitly registered; capability/effect checks still apply.",
+    "verified": "Registration plus owning-repository conformance, clean-build, target ABI and pair-level runtime tests have passed for the stated capabilities.",
+    "implementation_available": "The peer has an executable adapter and owner-side tests in a review branch; no running Reaper registry entry is yet claimed.",
+    "partial": "Some native provider functionality is implemented, but it is not loaded/registered or end-to-end verified in Reaper."
+  },
+  "promotion_gates": [
+    "owner-published adapter implementation",
+    "ABI/version and malformed-input tests",
+    "capability and effect-denial tests",
+    "resource-bound and cancellation behavior",
+    "domain-specific positive/negative/boundary tests",
+    "pair-level build and runtime evidence",
+    "reproducible artifact and independent review"
+  ]
+}

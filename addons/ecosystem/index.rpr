@@ -12,9 +12,10 @@ import "ventusample/addon.rpr" as addon_ventusample
 import "pytyliki/addon.rpr" as addon_pytyliki
 import "oplague/addon.rpr" as addon_oplague
 import "potreby/addon.rpr" as addon_potreby
+import "hope_you_rise/addon.rpr" as addon_hope_you_rise
 
 make ECOSYSTEM_ADDONS_SCHEMA := "reaper.ecosystem-addons-index.v1"
-make EMBEDDED_ADDON_COUNT := 11
+make EMBEDDED_ADDON_COUNT := 12
 
 craft list_registered_extensions() {
     yield [
@@ -28,7 +29,8 @@ craft list_registered_extensions() {
         addon_ventusample["register_backend_extension"](),
         addon_pytyliki["register_backend_extension"](),
         addon_oplague["register_backend_extension"](),
-        addon_potreby["register_backend_extension"]()
+        addon_potreby["register_backend_extension"](),
+        addon_hope_you_rise["register_backend_extension"]()
     ]
 }
 

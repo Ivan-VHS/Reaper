@@ -13,7 +13,8 @@ static const rpr_core_subsystem kCoreSubsystems[] = {
     { "audio_dsp", "reaper.addon.ventusample", "Ivan-VHS/VentuSample", "x86_64" },
     { "hardware_ir", "reaper.addon.pytyliki", "Ivan-VHS/Pytyliki", "elf64" },
     { "device_safety", "reaper.addon.oplague", "Ivan-VHS/OPlague", "elf64" },
-    { "simulation", "reaper.addon.potreby", "Ivan-VHS/Potreby", "x86_64" }
+    { "simulation", "reaper.addon.potreby", "Ivan-VHS/Potreby", "x86_64" },
+    { "game_engine", "reaper.addon.hope_you_rise", "Ivan-VHS/HopeYouRise", "x86_64" }
 };
 
 static const size_t kCoreSubsystemCount =
