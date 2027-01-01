@@ -5,10 +5,9 @@
 #include <stdint.h>
 
 #if defined(_MSC_VER)
-/* MSVC's C frontend does not ship C11 <stdatomic.h>. Interlocked primitives
-   provide full-barrier operations for the single-producer/single-consumer
-   queue without introducing locks or heap allocation. The same storage types
-   are used by C and C++ so the public engine structure has one Windows ABI. */
+/* MSVC's C frontend does not provide C11 <stdatomic.h>. Windows Interlocked
+   operations keep the public C/C++ engine layout identical and provide
+   full-barrier semantics for the SPSC command queue without locks or allocation. */
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -38,9 +37,6 @@ static inline uint32_t hyr_atomic_u32_load_acquire(const HyrAtomicUint32 *value)
 }
 static inline void hyr_atomic_u32_store_release(HyrAtomicUint32 *value, uint32_t next) {
     (void)InterlockedExchange(value, (LONG)next);
-}
-static inline uint32_t hyr_atomic_u32_fetch_add_relaxed(HyrAtomicUint32 *value, uint32_t amount) {
-    return (uint32_t)InterlockedExchangeAdd(value, (LONG)amount);
 }
 static inline uint64_t hyr_atomic_u64_load_relaxed(const HyrAtomicUint64 *value) {
     return (uint64_t)InterlockedCompareExchange64((volatile LONG64 *)value, 0, 0);
@@ -83,9 +79,6 @@ static inline uint32_t hyr_atomic_u32_load_acquire(const HyrAtomicUint32 *value)
 static inline void hyr_atomic_u32_store_release(HyrAtomicUint32 *value, uint32_t next) {
     value->store(next, std::memory_order_release);
 }
-static inline uint32_t hyr_atomic_u32_fetch_add_relaxed(HyrAtomicUint32 *value, uint32_t amount) {
-    return (uint32_t)value->fetch_add(amount, std::memory_order_relaxed);
-}
 static inline uint64_t hyr_atomic_u64_load_relaxed(const HyrAtomicUint64 *value) {
     return (uint64_t)value->load(std::memory_order_relaxed);
 }
@@ -97,7 +90,6 @@ static inline void hyr_atomic_u64_store_release(HyrAtomicUint64 *value, uint64_t
 }
 static inline uint64_t hyr_atomic_u64_fetch_add_relaxed(HyrAtomicUint64 *value, uint64_t amount) {
     return (uint64_t)value->fetch_add(amount, std::memory_order_relaxed);
-}
 }
 #else
 #include <stdatomic.h>
@@ -123,9 +115,6 @@ static inline uint32_t hyr_atomic_u32_load_acquire(const HyrAtomicUint32 *value)
 }
 static inline void hyr_atomic_u32_store_release(HyrAtomicUint32 *value, uint32_t next) {
     atomic_store_explicit(value, next, memory_order_release);
-}
-static inline uint32_t hyr_atomic_u32_fetch_add_relaxed(HyrAtomicUint32 *value, uint32_t amount) {
-    return atomic_fetch_add_explicit(value, amount, memory_order_relaxed);
 }
 static inline uint64_t hyr_atomic_u64_load_relaxed(const HyrAtomicUint64 *value) {
     return (uint64_t)atomic_load_explicit(value, memory_order_relaxed);

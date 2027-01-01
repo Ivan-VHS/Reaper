@@ -106,6 +106,21 @@ if(HYR_ENABLE_SDL2_HOST)
         )
     endif()
 endif()
+
+if(HYR_ENABLE_SDL2_HOST)
+    find_package(SDL2 CONFIG REQUIRED)
+    add_library(hyr_sdl STATIC src/sdl_host.c)
+    target_include_directories(hyr_sdl PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(hyr_sdl PUBLIC hyr SDL2::SDL2)
+    target_compile_features(hyr_sdl PUBLIC c_std_17)
+    if(MSVC)
+        target_compile_options(hyr_sdl PRIVATE /W4 /sdl)
+    else()
+        target_compile_options(hyr_sdl PRIVATE
+            -Wall -Wextra -Wpedantic -Wconversion -Wshadow
+        )
+    endif()
+endif()
 hyr_enable_sanitizers(hyr)
 hyr_enable_sanitizers(hyr_audio)
 

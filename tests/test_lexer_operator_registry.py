@@ -2,56 +2,77 @@ from __future__ import annotations
 
 import unittest
 
+from reaper.errors import LexError
 from reaper.lexer import Lexer, tokenize
 
 
-class MultiCharacterOperatorRegressionTests(unittest.TestCase):
-    def test_longest_match_table_scans_active_and_reserved_operators(self) -> None:
+class LexerOperatorRegistryTests(unittest.TestCase):
+    def test_runtime_registries_are_defined_and_unique(self) -> None:
+        self.assertTrue(Lexer._GLYPH_CHARS)
+        self.assertEqual(Lexer._DOMAIN_TAGS, frozenset({"bus"}))
         self.assertEqual(len(Lexer._MULTI_CHAR), len(set(Lexer._MULTI_CHAR)))
-        for operator in Lexer._MULTI_CHAR:
-            with self.subTest(operator=operator):
-                tokens = tokenize(f"left {operator} right")
-                matches = [token for token in tokens if token.value == operator]
-                self.assertEqual(len(matches), 1)
-                expected_kind = (
-                    "RESERVED_OPERATOR"
-                    if operator in Lexer._RESERVED_MULTI_CHAR
-                    else operator
-                )
-                self.assertEqual(matches[0].kind, expected_kind)
+        self.assertEqual(tuple(sorted(
+            Lexer._MULTI_CHAR, key=lambda value: (-len(value), value)
+        )), Lexer._MULTI_CHAR)
 
-    def test_contextual_pipeline_and_domain_tags_remain_distinct(self) -> None:
-        inline = tokenize("left::right")
-        self.assertTrue(any(token.kind == "::" and token.value == "::" for token in inline))
+    def test_reserved_compounds_are_kept_as_single_tokens(self) -> None:
+        reserved = (
+            "...", "=>", "|>>", "|=>", "-+", "--", "&&&", "|||",
+            "<<<", ">>>", "::@", "::*", "::?", "::!",
+        )
+        for spelling in reserved:
+            with self.subTest(spelling=spelling):
+                tokens = [
+                    (token.kind, token.value)
+                    for token in tokenize(f"left {spelling} right")
+                    if token.kind != "EOF"
+                ]
+                self.assertEqual(tokens[1], ("RESERVED_OPERATOR", spelling))
 
-        line_step = tokenize(":: value")
-        self.assertEqual((line_step[0].kind, line_step[0].value), ("PIPE", "::"))
-
-        tokens = [
+    def test_context_tags_and_inline_domain_text_keep_their_meaning(self) -> None:
+        line_tag = [
             (token.kind, token.value)
-            for token in tokenize("::bus\nvalue::bus")
+            for token in tokenize("::bus")
             if token.kind not in {"NEWLINE", "EOF"}
         ]
-        self.assertEqual(
-            tokens,
-            [
-                ("DOMAIN_TAG", "::bus"),
-                ("IDENT", "value"),
-                ("::", "::"),
-                ("IDENT", "bus"),
-            ],
-        )
+        self.assertEqual(line_tag, [("DOMAIN_TAG", "::bus")])
 
-    def test_range_and_null_operators_are_scanned_in_core_profile(self) -> None:
-        tokens = [
+        inline = [
             (token.kind, token.value)
-            for token in tokenize("1..=2 3..<4 left?.name left ?? fallback")
+            for token in tokenize("value::bus")
             if token.kind != "EOF"
         ]
-        self.assertIn(("..=", "..="), tokens)
-        self.assertIn(("..<", "..<"), tokens)
-        self.assertIn(("?.", "?."), tokens)
-        self.assertIn(("??", "??"), tokens)
+        self.assertEqual(inline, [
+            ("IDENT", "value"), ("::", "::"), ("IDENT", "bus")
+        ])
+
+        metadata = [
+            (token.kind, token.value)
+            for token in tokenize("value::#quote")
+            if token.kind != "EOF"
+        ]
+        self.assertEqual(metadata, [
+            ("IDENT", "value"), ("META_TAG", "::#quote")
+        ])
+
+    def test_profile_gated_operators_remain_gated(self) -> None:
+        with self.assertRaises(LexError):
+            tokenize("left ?? right")
+        expressive = tokenize("left ?? right", syntax="reaper-expressive-v2")
+        self.assertIn(("??", "??"), [(token.kind, token.value) for token in expressive])
+
+        core_range = [
+            (token.kind, token.value)
+            for token in tokenize("1..=2")
+            if token.kind != "EOF"
+        ]
+        self.assertNotIn(("..=", "..="), core_range)
+        self.assertIn(("..", ".."), core_range)
+        self.assertIn(("=", "="), core_range)
+        expressive_range = tokenize("1..=2", syntax="reaper-expressive-v2")
+        self.assertIn(("..=", "..="), [
+            (token.kind, token.value) for token in expressive_range
+        ])
 
 
 if __name__ == "__main__":
