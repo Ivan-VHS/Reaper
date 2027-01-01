@@ -116,12 +116,17 @@ Repository owner / maintainer handle: `Ivan-VHS`. No personal GPG fingerprint is
 Use the [Reaper growth and search-visibility playbook](docs/GROWTH_VISIBILITY_PLAYBOOK_2026.md), [offline HTML visibility audit](growth/search_visibility_audit.py) and [Google Sheets measurement workbook](growth/google_sheets_dashboard.gs). The playbook distinguishes implemented runtime capabilities from evolving native work.
 
 
-## REAPER APEX — universal engineering evolution
+## Market, enterprise and growth strategy
 
-This repository uses **Reaper APEX** as its engineering operating contract: every engineering task inspects the canonical Reaper capability map, preserves the destination stack and domain owner, makes a meaningful Reaper contribution (or records an evidence-backed exception), and verifies the complete affected path from language semantics and IR through runtime, backend, ABI and system boundaries as applicable.
+See the [2027 market positioning, enterprise packaging, SaaS fit, SEO and 90-day growth plan](docs/GROWTH_VISIBILITY_PLAYBOOK_2026.md). It distinguishes current capabilities from commercial roadmap items and defines measurable adoption goals.
 
-- [Reaper APEX — full normative system](docs/REAPER_APEX_UNIVERSAL_EVOLUTION_SYSTEM_V1.md)
-- [Machine-readable APEX policy](.architecture/reaper-apex.policy.v1.json)
-- [APEX governance checker](scripts/check_reaper_apex_contract.py)
 
-The workflow enforces governance wiring only. It does not claim compiler, runtime, backend, kernel or target completion; those remain governed by the existing build and conformance suites.
+## Product site and market operations
+
+- **Public product page source:** [product-site/index.html](product-site/index.html)
+- **Quick start, team evaluation and alternatives:** [product-site/guides/](product-site/guides/)
+- **Market, demo and enterprise runbook:** [marketing/GO_TO_MARKET_SYSTEM.md](marketing/GO_TO_MARKET_SYSTEM.md)
+- **Privacy-safe CRM import template:** [marketing/crm/lead-import-template.csv](marketing/crm/lead-import-template.csv)
+- **Search and growth strategy:** [docs/GROWTH_VISIBILITY_PLAYBOOK_2026.md](docs/GROWTH_VISIBILITY_PLAYBOOK_2026.md)
+
+The product site is a static source in this repository. Its quality workflow checks titles, descriptions, headings, structured data, local links and accessibility basics. After this change is merged, enable **Settings → Pages → Build and deployment → Source: GitHub Actions** to publish it. Verify the generated Pages URL before adding canonical URLs, a sitemap or a custom domain. The CRM template contains pseudonymous IDs only; keep contact data in an approved CRM, not in Git.
