@@ -40,6 +40,11 @@ export craft hyrin_axis_normalize(axis, deadzone) {
 # Numpad direction: 7 8 9 / 4 5 6 / 1 2 3.
 # Positive Y points down in logical screen coordinates.
 export craft hyrin_direction_from_axes(axis_x, axis_y, deadzone) {
+    when not hyrin_integer_between(axis_x, -32768, 32767) or
+         not hyrin_integer_between(axis_y, -32768, 32767) or
+         not hyrin_integer_between(deadzone, 0, 32767) {
+        yield 0
+    }
     make nx := hyrin_axis_normalize(axis_x, deadzone)
     make ny := hyrin_axis_normalize(axis_y, deadzone)
     when nx == 0 and ny == 0 { yield 5 }
