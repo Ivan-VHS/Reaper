@@ -2,6 +2,8 @@
 
 The release controller is a normal Reaper .rpr module. It uses the canonical language grammar and semantic rules; this document does not fork or redefine them.
 
+All callable lifecycle operations are exported with `export craft`. Import the module with the canonical unquoted path form, for example `import release/release_lifecycle.rpr as release`, then call an exported operation through `release["release_admission"](...)`.
+
 The controller's supported surface is intentionally small:
 - craft functions with explicit arguments and yield results;
 - make immutable and vary mutable local bindings;

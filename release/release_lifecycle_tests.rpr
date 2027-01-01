@@ -1,6 +1,6 @@
 # Executable contract tests for Reaper release lifecycle policy.
 # Evidence references below are fixtures for rule validation, not release attestations.
-import "release_lifecycle.rpr" as release
+import release/release_lifecycle.rpr as release
 
 assert(size(release["release_stage_order"]()) == 5, "release stage order must contain five stages")
 assert(release["release_stage_contract"]("ALPHA")[0] == "OK", "ALPHA contract missing")
