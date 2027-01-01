@@ -1,0 +1,10 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "reaper-system-native-convergence-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "architecture-and-code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": ["reaper", "c", "assembly"],
+  "rationale": "Reaper owns canonical system types, effects, System Surface, Typed IR, verifier and language tooling. DAK owns privileged kernel/service providers and native desktop state; bounded native mechanisms remain behind explicit versioned ABI boundaries. This task coordinates those interfaces without moving OS implementation into the language repository or using Python as a release dependency."
+}
