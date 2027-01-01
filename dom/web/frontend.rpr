@@ -230,7 +230,7 @@ export craft create_signal(signal_id, initial_value, dependencies) {
 export craft binding(signal_id, node_id, property_name) {
     when not uu["nonempty_text"](signal_id) { yield [false, [], "invalid-binding-signal"] }
     when not uu["nonempty_text"](node_id) { yield [false, [], "invalid-binding-node"] }
-    when not includes(["text", "value", "checked", "disabled", "selected", "visible", "theme"], property_name) {
+    when not includes(["text", "value", "checked", "disabled", "selected", "visible", "theme", "theme"], property_name) {
         yield [false, [], "unsupported-binding-property"]
     }
     yield [true, [WEB_BINDING_SCHEMA, signal_id, node_id, property_name], "ok"]
@@ -367,7 +367,7 @@ export craft application(app_id, root_node, global_style, signals, bindings, rou
             when not includes(tree_result[1], descriptor[2]) {
                 change errors := push(errors, ["binding-node-missing", descriptor[2]])
             }
-            when not includes(["text", "value", "checked", "disabled", "selected", "visible"], descriptor[3]) {
+            when not includes(["text", "value", "checked", "disabled", "selected", "visible", "theme"], descriptor[3]) {
                 change errors := push(errors, ["binding-property"])
             }
             when kind(descriptor[2]) == "text" and kind(descriptor[3]) == "text" {
