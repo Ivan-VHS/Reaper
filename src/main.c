@@ -686,8 +686,8 @@ int main(int argc,char **argv) {
         }
         if (!reaper_source_admission_native_c17_allowed(&admission)) {
             fprintf(stderr,
-                "reaper-c: %s is assigned to %s via %s; this native C17 entry point accepts only canonical .rpr.\\n"
-                "Use the Reaper source admission route before invoking the owning adapter.\\n",
+                "reaper-c: %s is assigned to %s via %s; this native C17 entry point accepts only canonical .rpr.\n"
+                "Use the Reaper source admission route before invoking the owning adapter.\n",
                 path, admission.owner_repository, admission.adapter_id);
             return 2;
         }
