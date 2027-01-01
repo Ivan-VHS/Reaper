@@ -58,7 +58,7 @@ fixture object and the final linked image.
 
 ```sh
 cmake -S . -B build -DREAPER_BUILD_TESTS=ON
-cmake --build build --target reaper-elf64-linker-tests reaper-elf64-limine-linker-tests reaper-dak-kernel-artifact-tests reaper-dak-kernel-image --parallel
+cmake --build build --target reaper-elf64-linker-tests reaper-elf64-limine-linker-tests reaper-dak-kernel-artifact-tests reaper-dak-kernel-image reaper-dak-elf-mark-osabi --parallel
 ctest --test-dir build --output-on-failure -R 'native-(elf64-linker|elf64-limine-linker|dak-kernel-(artifact|image-help|image-roundtrip))'
 ```
 
