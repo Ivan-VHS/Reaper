@@ -26,6 +26,10 @@ typedef struct {
 typedef struct { ReaperToken *items; size_t length; size_t capacity; } ReaperTokenArray;
 typedef struct { char message[256]; size_t line; size_t column; } ReaperLexError;
 int reaper_lex(const char *source, ReaperTokenArray *out, ReaperLexError *error);
+/* Opt-in lexical surface for Reaper expressive syntax v2 (.rpr2). */
+int reaper_lex_expressive_v2(
+    const char *source, ReaperTokenArray *out, ReaperLexError *error
+);
 /* Select one strict source profile; aliases from another surface remain identifiers. */
 int reaper_lex_with_profile(const char *source, ReaperLexProfile profile,
                             ReaperTokenArray *out, ReaperLexError *error);

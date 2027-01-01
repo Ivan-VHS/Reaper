@@ -560,8 +560,9 @@ static int is_pair_operator(const char *source)
     return 0;
 }
 
-int reaper_lex(
+static int reaper_lex_internal(
     const char *source,
+    int expressive_v2,
     ReaperTokenArray *out,
     ReaperLexError *error
 )
@@ -848,49 +849,25 @@ int reaper_lex(
 
         const size_t operator_column = column;
 
-        /*
-         * Resolve known prefix collisions before the generic operator scanner.
-         * Reaper keeps :: as pipeline, ::: as a reserved catalogue token, and
-         * # as a line comment. Unsupported lookalikes must not split into
-         * shorter operators and acquire an accidental meaning.
-         */
-        if (byte == '-' && cursor[1] == '+') {
-            reaper_tokens_free(out);
-            return fail(
-                error, line, operator_column,
-                "unsupported operator sequence '-+'; separate the operators with whitespace"
-            );
-        }
-        if (byte == '|' && cursor[1] == '>') {
-            const char *message = cursor[2] == '>'
-                ? "unsupported operator sequence '|>>'"
-                : "'|>' is not supported; use '::' for data flow";
-            reaper_tokens_free(out);
-            return fail(error, line, operator_column, message);
-        }
-        if (byte == '|' && cursor[1] == '=' && cursor[2] == '>') {
-            reaper_tokens_free(out);
-            return fail(error, line, operator_column,
-                        "unsupported operator sequence '|=>'");
-        }
-        if (byte == '=' && (unsigned char)cursor[1] == 0x24u &&
-            cursor[2] == '=') {
+        if (expressive_v2 && cursor[0] == '.' && cursor[1] == '.') {
+            const size_t range_length =
+                cursor[2] == '<' || cursor[2] == '=' ? 3u : 2u;
             if (!append_token(
                     out,
                     REAPER_TOK_OPERATOR,
                     cursor,
-                    3u,
+                    range_length,
                     (size_t)(cursor - source),
-                    (size_t)(cursor - source) + 3u,
+                    (size_t)(cursor - source) + range_length,
                     line,
                     operator_column,
                     (size_t)(cursor - source),
-                    (size_t)(cursor - source) + 3u,
+                    (size_t)(cursor - source) + range_length,
                     &token_limit_exceeded)) {
                 goto out_of_memory;
             }
-            cursor += 3;
-            column += 3u;
+            cursor += range_length;
+            column += range_length;
             continue;
         }
 
@@ -1037,6 +1014,24 @@ out_of_memory:
         column,
         "out of memory while tokenizing source"
     );
+}
+
+int reaper_lex(
+    const char *source,
+    ReaperTokenArray *out,
+    ReaperLexError *error
+)
+{
+    return reaper_lex_internal(source, 0, out, error);
+}
+
+int reaper_lex_expressive_v2(
+    const char *source,
+    ReaperTokenArray *out,
+    ReaperLexError *error
+)
+{
+    return reaper_lex_internal(source, 1, out, error);
 }
 
 void reaper_tokens_free(ReaperTokenArray *tokens)

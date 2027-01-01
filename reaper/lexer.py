@@ -96,7 +96,7 @@ class Token:
 class Lexer:
     """Convert source text into a profile-aware, position-aware token stream."""
 
-    _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", "..", "+-", "--", "=+"}
+    _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", "..", "??"}
     _ONE_CHAR = set("+-*/%<>(){}[],:;>")
     _GLYPH_CHARS = frozenset(GLYPH_ALPHABET)
 
@@ -223,7 +223,12 @@ class Lexer:
         offset = token.start if token.start is not None else self.index
         mode, locale = self._profile_at(offset)
         self.tokens.append(
-            replace(token, syntax_mode=mode, locale=locale, grammar_id=self.profile.grammar_id)
+            replace(
+                token,
+                syntax_mode=mode,
+                locale=locale,
+                grammar_id=self.profile.grammar_id,
+            )
         )
         delimiter_openers = {"(", "[", "{"}
         delimiter_closers = {")": "(", "]": "[", "}": "{"}
@@ -519,6 +524,16 @@ class Lexer:
             ))
             return
 
+        triplet = self.source[self.index:self.index + 3]
+        if self.profile.grammar_id == "reaper-expressive-v2" and triplet in {"..<", "..="}:
+            for _ in range(3):
+                self._advance()
+            self._append_token(Token(
+                triplet, triplet, start_line, start_column,
+                self._span(start, byte_start, start_line, start_column),
+            ))
+            return
+
         pair = self._peek() + self._peek(1)
         if pair == "-+":
             self._raise_lex_error(
@@ -548,24 +563,6 @@ class Lexer:
                 self._span(start, byte_start, start_line, start_column),
             ))
             return
-
-        if pair == "::":
-            line_start = self.source.rfind("\n", 0, self.index) + 1
-            is_line_step = not self.source[line_start:self.index].strip(" \t")
-            self._advance()
-            self._advance()
-            # The canonical token works inline and as an indented continuation.
-            kind = "PIPE" if is_line_step else "::"
-            self._append_token(Token(
-                kind, "::", start_line, start_column,
-                self._span(start, byte_start, start_line, start_column),
-            ))
-            return
-        if pair == "->":
-            self._raise_lex_error(
-                "'->' is reserved for function return types; use '::' for data flow",
-                start, start + len(pair),
-            )
 
         if pair == "::":
             line_start = self.source.rfind("\n", 0, self.index) + 1

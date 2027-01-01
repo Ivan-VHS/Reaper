@@ -409,7 +409,7 @@ _ALLOWED = {
     "CONST", "LOAD", "DEFINE", "DEFINE_REGISTER", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION",
     "JUMP_IF_FALSE", "JUMP", "ENTER_SCOPE", "EXIT_SCOPE", "ITER_INIT",
     "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "INDEX", "UNARY",
-    "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "MAZA", "EXPORT", "ATTEMPT", "THROW",
+    "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "COALESCE_JUMP", "IMPORT", "MAZA", "EXPORT", "ATTEMPT", "THROW",
 }
 
 
@@ -467,7 +467,7 @@ def verify(module: CanonicalIR) -> None:
 
     binary_operators = {
         "==", "!=", "<", "<=", ">", ">=", "++",
-        "+", "-", "*", "/", "//", "%", "**", "..", "+-", "--", "=+", "=$=",
+        "+", "-", "*", "/", "//", "%", "**", "..", "..<", "..=", "??", "+-", "--", "=+", "=$=",
     }
 
     def require_name(value: Any, label: str) -> None:

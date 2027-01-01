@@ -820,7 +820,7 @@ class Interpreter:
                     f"cannot mix fixed-width integers {fixed_type} and {right.type_name}",
                 )
             fixed_type = right.type_name
-        if operator == "..":
+        if operator in {"..", "..<", "..="}:
             if type(left) is not int or type(right) is not int:
                 raise self._error(token, "integer ranges require whole-number bounds")
             inclusive = operator in {"..", "..="}
