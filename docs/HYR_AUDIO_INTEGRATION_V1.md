@@ -1,18 +1,23 @@
-# HopeYouRise audio integration v1
+# HopeYouRise PCM output boundary v2
 
-HopeYouRise is the canonical C17 game-audio runtime under hyr/. Reaper is consumed by DAK as a complete pinned Git submodule; the engine is not duplicated into the kernel or partially copied into DAK's toolchain mirror.
+HopeYouRise emits deterministic sound-cue intent; it does not contain a mixer, sample renderer, resampler, effects chain or audio-device callback.
 
-## Responsibility split
+## Ownership
 
-- **HYR:** fixed-capacity voice mixer, music/SFX playback, fractional sample-rate conversion, bus routing and bounded DSP.
-- **Reaper:** gameplay-side sound policies, profile/voice validation and the existing backend/game_audio_device.rpr device/stream request contract.
-- **DAK user space:** physical device enumeration, callback/thread lifecycle, device format negotiation, PCM transport, device loss and underrun recovery.
-- **DAK kernel:** process/device isolation and ordinary system scheduling only; no gameplay mixing or per-frame DSP in kernel context.
+- **VentuSample:** sole portfolio owner of audio production, synthesis, editing, effects, mixing, analysis, mastering and PCM-ready content export.
+- **Reaper:** validates the game event, cue identity, sequence and bounded presentation policy. A cue is not a device capability.
+- **DAK user space:** resolves a cue to an immutable PCM asset and uses `dak.hope-you-rise.pcm-output/v2` to stream it to an already-negotiated endpoint.
+- **DAK platform provider:** owns physical device enumeration, stream negotiation, callback scheduling, device-loss handling and recovery.
+- **HYR:** owns simulation and renderer-neutral presentation only.
 
-## DAK bridge
+## PCM output contract
 
-The DAK tree adds integrations/hope_you_rise, a C17 callback bridge named dak_hyr_audio_host. It accepts negotiated float32 or signed 16-bit mono/stereo streams, checks stream generations and callback buffer bounds, owns the open/running/paused/faulted/closed stream state and records realtime-safe counters. The S16 path uses caller-owned scratch. The bridge deliberately does not claim to implement a native device provider.
+The DAK bridge accepts immutable interleaved float32 or signed-16 PCM in mono or stereo. Source sample rate and channel count must match the negotiated output stream. It supports bounded callback periods, stream-generation validation, open/running/paused/faulted/closed states, one-shot or looping source playback, and float32/S16 format conversion.
 
-## Platform qualification
+The bridge deliberately does not decode files, allocate in callbacks, resample, synthesize, mix multiple sources or apply effects. Source memory remains borrowed and immutable until the provider has paused/stopped and joined the callback. A stale generation, missing source, paused stream or finished one-shot emits silence. No audio operation may change combat state or deterministic replay.
 
-A WASAPI, ALSA/PipeWire, CoreAudio or other platform provider must bind the DAK service contract to the bridge, stop and join callbacks before teardown, and qualify callback deadlines, underruns/overruns, output latency, hot-unplug, suspend/resume and recovery on physical target hardware.
+## Asset path
+
+VentuSample project -> offline DSP/render -> immutable PCM export -> DAK asset registration -> DAK PCM output host -> platform provider.
+
+The current boundary does not claim that a packaged asset database, automatic import of arbitrary codecs, hot-reload, multi-stream mixing or a physical audio device driver has been completed. Those require separate versioned contracts and target evidence.
