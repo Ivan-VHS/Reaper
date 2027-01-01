@@ -37,7 +37,6 @@ The CPU renderer and SDL2 accelerated presenter consume the same HyrDrawCommand 
 - Texture pixel memory remains borrowed, immutable and host-owned.
 - SDL2 caches a backend texture by slot generation and the CPU-computed texture content identity.
 - Hosts must not mutate or release a pixel buffer while HYR or a retained rollback snapshot can read it.
-- The HyrAudioEngine borrows immutable float32 sample buffers; the host must keep clip data alive until the corresponding voice is inactive.
 - Scene files store texture content identities, not pointers or device handles. Assets must be registered in the destination world before loading a scene which references them.
 
 ## Simulation and physics
