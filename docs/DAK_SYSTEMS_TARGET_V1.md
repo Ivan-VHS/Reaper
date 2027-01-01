@@ -34,6 +34,13 @@ endianness, ET_REL, x86-64 machine, `.note.dak.abi`, then marks `EI_OSABI=0xD5`.
 This is an assembler bridge, not yet a freestanding compiler-owned object
 writer for the full Reaper language.
 
+The DAK kernel artifact pipeline now accepts DAK-marked ET_REL objects carrying
+a versioned `.note.dak.abi`, links the bounded static image through Reaper's
+ELF64 linker, adds a DAK `PT_NOTE`, and verifies the resulting ET_EXEC with the
+ELF loader's load-plan checks (including entry coverage and W^X). This proves
+object-to-image packaging for the accepted subset only; it does not create a
+Limine handoff entry, compile the complete kernel, or boot DAK.
+
 ## DAK systems ABI bridge
 
 The DAK-side `native/reaper/include/dak/reaper/systems_v1.h` contract provides
@@ -72,11 +79,14 @@ atomics, MMIO, DMA, interrupt handlers or a `syscall` intrinsic to machine
 code. DAK's layout descriptors are ABI metadata and a validator, not evidence
 that these constructs are implemented in the Reaper source language.
 
-The generated object is relocatable and carries target identity. It is not
-linked into the DAK kernel, loaded, or executed in kernel mode by this smoke
-test. Kernel integration requires a compatible linker profile, relocation
-validation, module loader policy, privilege and capability checks, and
-emulator/hardware conformance evidence.
+The `native-dak-systems-elf` smoke test itself still stops at a marked
+relocatable object; it does not load that object or execute it in kernel mode.
+Separately, `reaper_dak_kernel_image_build` now links an explicitly supplied
+bounded object set into a standalone DAK ET_EXEC and verifies its load plan.
+Neither path currently compiles the complete DAK kernel or supplies a Limine
+entry protocol. Kernel boot integration still requires the real Reaper kernel
+modules, freestanding runtime closure, native boot handoff, privilege and
+capability enforcement, and QEMU BIOS/UEFI evidence.
 
 ## Acceptance command
 

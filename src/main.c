@@ -393,6 +393,58 @@ cleanup:
     return result_code;
 }
 
+static int emit_freestanding_stage0_adapter(
+    FILE *output,
+    ReaperCodegenError *error
+) {
+    static const char assembly[] =
+        ".section .text.reaper_adapter,\"ax\",@progbits\n"
+        ".globl reaper_kernel_stage0\n"
+        ".type reaper_kernel_stage0, @function\n"
+        "reaper_kernel_stage0:\n"
+        "    pushq %rbp\n"
+        "    movq %rsp, %rbp\n"
+        "    subq $64, %rsp\n"
+        "    movq $0, -64(%rbp)\n"
+        "    movq $0, -56(%rbp)\n"
+        "    movq $0, -48(%rbp)\n"
+        "    movq $0, -40(%rbp)\n"
+        "    movq $0, -32(%rbp)\n"
+        "    movq $0, -24(%rbp)\n"
+        "    movq $0, -16(%rbp)\n"
+        "    movl $0x49424144, -64(%rbp)\n"
+        "    movw $1, -60(%rbp)\n"
+        "    movl $48, -56(%rbp)\n"
+        "    leaq -64(%rbp), %r10\n"
+        "    leaq -16(%rbp), %r11\n"
+        "    call dak_fn_1\n"
+        "    testl %eax, %eax\n"
+        "    jne .Lreaper_kernel_stage0_failed\n"
+        "    cmpq $0, -16(%rbp)\n"
+        "    jne .Lreaper_kernel_stage0_failed\n"
+        "    cmpl $1, -8(%rbp)\n"
+        "    jne .Lreaper_kernel_stage0_failed\n"
+        "    xorl %eax, %eax\n"
+        "    leave\n"
+        "    ret\n"
+        ".Lreaper_kernel_stage0_failed:\n"
+        "    movl $1, %eax\n"
+        "    leave\n"
+        "    ret\n"
+        ".size reaper_kernel_stage0, .-reaper_kernel_stage0\n";
+
+    if (fwrite(assembly, 1U, sizeof assembly - 1U, output) !=
+        sizeof assembly - 1U) {
+        if (error != NULL) {
+            error->node_index = 0U;
+            (void)snprintf(error->message, sizeof error->message,
+                           "%s", "failed to write freestanding DABI64 adapter");
+        }
+        return 0;
+    }
+    return 1;
+}
+
 static int emit_native_assembly(
     const ReaperTokenArray *tokens,
     const char *source_path,
@@ -414,7 +466,9 @@ static int emit_native_assembly(
         fprintf(stderr, "reaper-c: source tokens, output and target are required\n");
         return 2;
     }
-    if (strcmp(target, "dak-dabi64-v1") != 0) {
+    int freestanding_target =
+        strcmp(target, "reaper-freestanding-x86_64-v1") == 0;
+    if (!freestanding_target && strcmp(target, "dak-dabi64-v1") != 0) {
         fprintf(stderr, "reaper-c: unsupported native target '%s'\n", target);
         return 2;
     }
@@ -438,6 +492,12 @@ static int emit_native_assembly(
             source_path, lir_error.node_index, lir_error.message);
         goto cleanup;
     }
+    if (freestanding_target &&
+        !emit_freestanding_stage0_adapter(output, &codegen_error)) {
+        fprintf(stderr, "%s: freestanding adapter error: %s\n",
+            source_path, codegen_error.message);
+        goto cleanup;
+    }
     if (!reaper_codegen_dak_dabi64_lir(&lir, output, &codegen_error)) {
         fprintf(stderr, "%s: DABI64 codegen error at node %zu: %s\n",
             source_path, codegen_error.node_index, codegen_error.message);
@@ -457,6 +517,7 @@ static void usage(FILE *f) {
     fprintf(f,"Reaper %s — native C17 development runtime\n"
       "Usage: reaper-c [--version] [--evolution-status] [--tokens|--ast-json|--eval-i64|--run-dabi64|--run-dabi64-program|--check-program] <source.rpr>\n"
       "       reaper-c --emit-asm --target dak-dabi64-v1 <source.rpr> [-o output.s]\n"
+      "       reaper-c --emit-asm --target reaper-freestanding-x86_64-v1 <source.rpr> [-o output.s]\n"
       "       reaper-c [--capabilities|--capability MODULE]\n"
       "       reaper-c --compose-extension <pair-a> <pair-b>\n"
       "       reaper-c --extension-code <tagged-source.rpr>\n"
@@ -469,7 +530,7 @@ static void usage(FILE *f) {
       "  --ast-json          Parse one expression and print deterministic AST JSON\n"
       "  --eval-i64          Evaluate one supported integer/bitwise expression\n"\n      "  --run-dabi64-program Compile and run verified HIR/MIR/LIR without Python\n"
       "  --check-program     Verify complete source through native HIR/MIR/LIR\n"
-      "  --emit-asm          Emit scalar DAK DABI64 assembly\n"
+      "  --emit-asm          Emit scalar DAK DABI64 or freestanding x86-64 assembly\n"
       "  --compose-extension Compose two ordered two-letter role codes\n"
       "  --extension-code    Extract the role-code chain from a .rpr filename\n"
       "  --capabilities      List the native capability registry\n"
@@ -672,7 +733,8 @@ int main(int argc,char **argv) {
            check_program||catalog_dump||catalog_lookup||capability_dump||
            capability_lookup||framework_dump||framework_lookup))||
        (emit_assembly&&(!target_selected||target==NULL||
-           strcmp(target,"dak-dabi64-v1")!=0))||
+           (strcmp(target,"dak-dabi64-v1")!=0&&
+            strcmp(target,"reaper-freestanding-x86_64-v1")!=0)))||
        (!emit_assembly&&(output_path!=NULL||target_selected))){usage(stderr);return 2;}
     char *source=read_file(path);
     if(!source){fprintf(stderr,"reaper-c: cannot read %s\n",path);return 2;}

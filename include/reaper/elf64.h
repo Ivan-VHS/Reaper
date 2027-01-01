@@ -24,6 +24,7 @@ typedef enum {
 
 typedef enum {
     REAPER_ELF64_SHT_PROGBITS = 1,
+    REAPER_ELF64_SHT_NOTE = 7,
     REAPER_ELF64_SHT_NOBITS = 8
 } ReaperElf64SectionType;
 

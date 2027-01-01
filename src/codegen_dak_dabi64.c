@@ -25,7 +25,7 @@ static int emit_note(FILE *output) {
     return fprintf(output,
         ".section .note.dak.abi,\"a\",@note\n"
         ".balign 4\n"
-        ".long 7\n"
+        ".long 4\n"
         ".long 16\n"
         ".long 0x%08" PRIx32 "\n"
         ".asciz \"DAK\"\n"

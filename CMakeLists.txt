@@ -635,7 +635,7 @@ else()
 endif()
 
 # Reaper-owned static ELF64 linker: ET_REL objects -> ET_EXEC image.
-add_library(reaper_elf64_linker STATIC src/elf64_link.c)
+add_library(reaper_elf64_linker STATIC src/elf64_link.c src/elf64_limine_link.c)
 target_include_directories(reaper_elf64_linker PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(reaper_elf64_linker PUBLIC reaper_elf64_writer)
 set_target_properties(reaper_elf64_linker PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -643,6 +643,44 @@ if(MSVC)
     target_compile_options(reaper_elf64_linker PRIVATE /W4)
 else()
     target_compile_options(reaper_elf64_linker PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+# ELF64 loader plan and DAK-specific ET_EXEC artifact admission.
+add_library(reaper_elf64_loader STATIC src/elf64_loader.c)
+target_include_directories(reaper_elf64_loader PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_elf64_loader PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_elf64_loader PRIVATE /W4)
+else()
+    target_compile_options(reaper_elf64_loader PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+add_library(reaper_dak_kernel_artifact STATIC src/dak_kernel_artifact.c)
+target_include_directories(reaper_dak_kernel_artifact PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_dak_kernel_artifact PUBLIC
+    reaper_elf64_linker
+    reaper_elf64_loader
+)
+set_target_properties(reaper_dak_kernel_artifact PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_dak_kernel_artifact PRIVATE /W4)
+else()
+    target_compile_options(reaper_dak_kernel_artifact PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+add_executable(reaper-dak-kernel-image tools/dak_kernel_image.c)
+target_link_libraries(reaper-dak-kernel-image PRIVATE reaper_dak_kernel_artifact)
+if(MSVC)
+    target_compile_options(reaper-dak-kernel-image PRIVATE /W4)
+else()
+    target_compile_options(reaper-dak-kernel-image PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+add_executable(reaper-dak-elf-mark-osabi tools/dak_elf_mark_osabi.c)
+if(MSVC)
+    target_compile_options(reaper-dak-elf-mark-osabi PRIVATE /W4)
+else()
+    target_compile_options(reaper-dak-elf-mark-osabi PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
 add_library(reaper_native_x86_64_backend STATIC
@@ -1414,6 +1452,42 @@ if(REAPER_BUILD_TESTS)
  reaper_enable_native_test_assertions(reaper-program-golden-tests)
  add_test(NAME native-program-frontend-golden COMMAND reaper-program-golden-tests)
  add_test(NAME native-program-frontend-golden-json COMMAND reaper-program-golden-tests --json)
+
+ add_executable(reaper-elf64-linker-tests tests/test_elf64_link.c)
+ target_link_libraries(reaper-elf64-linker-tests PRIVATE reaper_elf64_linker)
+ reaper_enable_native_test_assertions(reaper-elf64-linker-tests)
+ add_test(NAME native-elf64-linker COMMAND reaper-elf64-linker-tests)
+
+ add_executable(reaper-elf64-limine-linker-tests tests/test_elf64_limine_link.c)
+ target_link_libraries(reaper-elf64-limine-linker-tests PRIVATE reaper_elf64_linker)
+ reaper_enable_native_test_assertions(reaper-elf64-limine-linker-tests)
+ add_test(NAME native-elf64-limine-linker COMMAND reaper-elf64-limine-linker-tests)
+
+ add_test(NAME native-reaper-freestanding-backend
+    COMMAND ${CMAKE_COMMAND}
+        -DREAPER_C=$<TARGET_FILE:reaper-c>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/targets/dak/freestanding_stage0.rpr
+        -DCC=${CMAKE_C_COMPILER}
+        -DNM=${CMAKE_NM}
+        -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/freestanding-backend-smoke
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/freestanding_backend_smoke.cmake)
+
+ add_executable(reaper-dak-kernel-artifact-tests tests/test_dak_kernel_artifact.c)
+ target_link_libraries(reaper-dak-kernel-artifact-tests PRIVATE reaper_dak_kernel_artifact)
+ reaper_enable_native_test_assertions(reaper-dak-kernel-artifact-tests)
+ add_test(NAME native-dak-kernel-artifact COMMAND reaper-dak-kernel-artifact-tests)
+
+ add_test(NAME native-dak-kernel-image-help COMMAND reaper-dak-kernel-image --help)
+ set_tests_properties(native-dak-kernel-image-help PROPERTIES
+    PASS_REGULAR_EXPRESSION "DAK kernel image tool")
+
+ add_test(NAME native-dak-kernel-image-roundtrip
+    COMMAND ${CMAKE_COMMAND}
+        -DARTIFACT_TEST=$<TARGET_FILE:reaper-dak-kernel-artifact-tests>
+        -DCLI=$<TARGET_FILE:reaper-dak-kernel-image>
+        -DOSABI_MARKER=$<TARGET_FILE:reaper-dak-elf-mark-osabi>
+        -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/dak-kernel-cli-smoke
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/dak_kernel_image_cli_smoke.cmake)
 
  add_executable(reaper-style-fabric-tests tests/test_style_fabric.c)
  target_link_libraries(reaper-style-fabric-tests PRIVATE reaper_core)

@@ -4,9 +4,9 @@ The native C17 track includes a writer for deterministic, little-endian x86-64 r
 
 ## Input model
 
-The caller supplies zero-based arrays of sections, symbols and relocations. Sections support SHT_PROGBITS and SHT_NOBITS. Symbols support local, global and weak binding. Undefined and absolute section sentinels are separate from zero-based user section indices.
+The caller supplies zero-based arrays of sections, symbols and relocations. Sections support SHT_PROGBITS, SHT_NOTE and SHT_NOBITS. Symbols support local, global and weak binding. Undefined and absolute section sentinels are separate from zero-based user section indices.
 
-The output contains a null symbol, local section symbols, user symbols ordered local-before-global, .symtab, .strtab, .shstrtab and one SHT_RELA section for each user section that has relocations.
+The output contains a null symbol, local section symbols, user symbols ordered local-before-global, .symtab, .strtab, .shstrtab and one SHT_RELA section for each user section that has relocations. DAK build targets can include a bounded SHT_NOTE section such as `.note.dak.abi`.
 
 ## Supported x86-64 relocations
 

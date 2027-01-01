@@ -252,8 +252,9 @@ ReaperElf64Status reaper_elf64_write_object(
         const ReaperElf64Section *section = &object->sections[i];
         if (section->name == NULL || section->name[0] == '\0' ||
             (section->type != REAPER_ELF64_SHT_PROGBITS &&
+             section->type != REAPER_ELF64_SHT_NOTE &&
              section->type != REAPER_ELF64_SHT_NOBITS) ||
-            (section->type == REAPER_ELF64_SHT_PROGBITS &&
+            (section->type != REAPER_ELF64_SHT_NOBITS &&
              section->size != 0u && section->data == NULL) ||
             (section->alignment > 1u &&
              (section->alignment & (section->alignment - 1u)) != 0u) ||

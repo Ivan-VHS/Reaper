@@ -92,6 +92,11 @@ Reaper `.rpr` is the canonical language and semantic source. The native C17 back
 - [Interactive module atlas](PROJECT_ATLAS.md)
 - [SPIT framework](docs/SPIT_V1.md)
 - [ImageForge local workflow](docs/IMAGEFORGE_V1.md)
+- [DAK kernel artifact pipeline](docs/DAK_KERNEL_ARTIFACT_PIPELINE_V1.md)
+- [Native DAK ELF OSABI marker](tools/dak_elf_mark_osabi.c)
+- [Limine high-half ELF64 linker profile](docs/ELF64_LINKER.md#limine-high-half-x86-64-profile)
+- [Reaper freestanding DAK stage-zero target](targets/dak/freestanding_stage0.rpr)
+- [DAK kernel image CLI](docs/DAK_KERNEL_ARTIFACT_PIPELINE_V1.md#command-line-delivery-tool)
 
 - [Licensing and collaboration](LICENSING_AND_COLLABORATION.md)
 - [Release history](https://github.com/Ivan-VHS/Reaper/releases)

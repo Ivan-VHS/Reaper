@@ -17,6 +17,7 @@
 #define ELF_SHT_PROGBITS 1u
 #define ELF_SHT_SYMTAB 2u
 #define ELF_SHT_STRTAB 3u
+#define ELF_SHT_NOTE 7u
 #define ELF_SHT_RELA 4u
 #define ELF_SHT_NOBITS 8u
 #define ELF_SHN_UNDEF 0u
@@ -28,6 +29,7 @@
 #define ELF_PF_W 2u
 #define ELF_PF_R 4u
 #define ELF_PT_LOAD 1u
+#define ELF_PT_NOTE 4u
 #define ELF_R_X86_64_64 1u
 #define ELF_R_X86_64_PC32 2u
 #define ELF_R_X86_64_PLT32 4u
@@ -35,6 +37,7 @@
 #define ELF_R_X86_64_32S 11u
 
 typedef struct {
+    const char *name;
     uint32_t type;
     uint32_t link;
     uint32_t info;
@@ -191,8 +194,7 @@ static int parse_object(const ReaperElf64Buffer *input, LinkObject *out) {
         section->alignment = read64(p + 48u);
         section->entry_size = read64(p + 56u);
         uint32_t name_offset = read32(p);
-        const char *unused_name = NULL;
-        if (!string_at(section_names, shstr_size, name_offset, &unused_name))
+        if (!string_at(section_names, shstr_size, name_offset, &section->name))
             return 0;
         if (section->type != 0u && section->type != ELF_SHT_NOBITS &&
             !range_ok(section->offset, section->size, size))
@@ -259,7 +261,8 @@ static int section_symbol_value(const LinkObject *object,
         symbol->section_index >= object->section_count)
         return 0;
     const LinkSection *section = &object->sections[symbol->section_index];
-    if ((section->flags & ELF_SHF_ALLOC) == 0u ||
+    if (section->type == ELF_SHT_NOTE ||
+        (section->flags & ELF_SHF_ALLOC) == 0u ||
         symbol->value >= section->size ||
         !checked_add_u64(section->address, symbol->value, address))
         return 0;
@@ -402,8 +405,10 @@ ReaperElf64Status reaper_elf64_link(
     LinkObject *objects = NULL;
     uint8_t *image = NULL;
     uint64_t image_base, page_size, header_bytes, file_cursor, memory_cursor;
-    uint64_t file_size, entry_address = 0u;
-    uint32_t alloc_count = 0u, program_header_count = 0u;
+    uint64_t file_size, entry_address = 0u, note_cursor = 0u;
+    uint64_t shstr_size = 1u, shstr_offset = 0u, shoff = 0u, final_size = 0u;
+    uint32_t alloc_count = 0u, note_count = 0u, program_header_count = 0u;
+    uint32_t output_section_count = 0u;
     int entry_found = 0;
     ReaperElf64Status status = REAPER_ELF64_OK;
 
@@ -428,8 +433,25 @@ ReaperElf64Status reaper_elf64_link(
         }
         for (uint32_t si = 0u; si < objects[oi].section_count; ++si) {
             const LinkSection *section = &objects[oi].sections[si];
-            if ((section->flags & ELF_SHF_ALLOC) == 0u || section->size == 0u)
+            if (section->size == 0u) continue;
+            if (section->type == ELF_SHT_NOTE) {
+                if (!range_ok(section->offset, section->size,
+                              objects[oi].file_size)) {
+                    status = link_fail(error, si, REAPER_ELF64_RANGE_ERROR,
+                                       "ELF note section is outside its input object");
+                    goto done;
+                }
+                note_count++;
+                size_t name_size = strlen(section->name) + 1u;
+                if (!checked_add_u64(shstr_size, (uint64_t)name_size,
+                                    &shstr_size)) {
+                    status = link_fail(error, si, REAPER_ELF64_RANGE_ERROR,
+                                       "output section-name table size overflows");
+                    goto done;
+                }
                 continue;
+            }
+            if ((section->flags & ELF_SHF_ALLOC) == 0u) continue;
             if (section->type != ELF_SHT_PROGBITS &&
                 section->type != ELF_SHT_NOBITS) {
                 status = link_fail(error, si, REAPER_ELF64_UNSUPPORTED,
@@ -443,6 +465,13 @@ ReaperElf64Status reaper_elf64_link(
                 goto done;
             }
             alloc_count++;
+            size_t name_size = strlen(section->name) + 1u;
+            if (!checked_add_u64(shstr_size, (uint64_t)name_size,
+                                &shstr_size)) {
+                status = link_fail(error, si, REAPER_ELF64_RANGE_ERROR,
+                                   "output section-name table size overflows");
+                goto done;
+            }
         }
     }
     uint32_t bad_object = 0u, bad_symbol = 0u;
@@ -452,10 +481,20 @@ ReaperElf64Status reaper_elf64_link(
                            "duplicate strong symbol definition");
         goto done;
     }
-    if (alloc_count >= UINT16_MAX) {
+    if ((uint64_t)alloc_count + (uint64_t)note_count + 2u > UINT16_MAX) {
         status = link_fail(error, 0u, REAPER_ELF64_RANGE_ERROR,
-                           "too many loadable sections");
+                           "too many output ELF sections");
         goto done;
+    }
+    output_section_count = alloc_count + note_count + 2u;
+    {
+        const size_t shstrtab_name_size = sizeof ".shstrtab";
+        if (!checked_add_u64(shstr_size, (uint64_t)shstrtab_name_size,
+                            &shstr_size) || shstr_size > (uint64_t)SIZE_MAX) {
+            status = link_fail(error, 0u, REAPER_ELF64_RANGE_ERROR,
+                               "output section-name table exceeds addressable memory");
+            goto done;
+        }
     }
 
     image_base = input->image_base == 0u ? 0x400000u : input->image_base;
@@ -465,7 +504,7 @@ ReaperElf64Status reaper_elf64_link(
                            "image base and page size must be page-aligned");
         goto done;
     }
-    program_header_count = alloc_count + 1u;
+    program_header_count = alloc_count + note_count + 1u;
     header_bytes = ELF_EHDR_SIZE + (uint64_t)program_header_count * ELF_PHDR_SIZE;
     if (!checked_align_u64(header_bytes, page_size, &file_cursor)) {
         status = link_fail(error, 0u, REAPER_ELF64_RANGE_ERROR,
@@ -477,7 +516,8 @@ ReaperElf64Status reaper_elf64_link(
     for (uint32_t oi = 0u; oi < input->object_count; ++oi) {
         for (uint32_t si = 0u; si < objects[oi].section_count; ++si) {
             LinkSection *section = &objects[oi].sections[si];
-            if ((section->flags & ELF_SHF_ALLOC) == 0u || section->size == 0u)
+            if (section->type == ELF_SHT_NOTE ||
+                (section->flags & ELF_SHF_ALLOC) == 0u || section->size == 0u)
                 continue;
             uint64_t alignment = section->alignment > page_size ?
                                  section->alignment : page_size;
@@ -631,7 +671,8 @@ ReaperElf64Status reaper_elf64_link(
     for (uint32_t oi = 0u; oi < input->object_count; ++oi) {
         for (uint32_t si = 0u; si < objects[oi].section_count; ++si) {
             const LinkSection *section = &objects[oi].sections[si];
-            if ((section->flags & ELF_SHF_ALLOC) == 0u || section->size == 0u)
+            if (section->type == ELF_SHT_NOTE ||
+                (section->flags & ELF_SHF_ALLOC) == 0u || section->size == 0u)
                 continue;
             uint32_t flags = ELF_PF_R;
             if ((section->flags & ELF_SHF_WRITE) != 0u) flags |= ELF_PF_W;
@@ -652,8 +693,123 @@ ReaperElf64Status reaper_elf64_link(
         }
     }
 
+    /* Add read-only PT_NOTE headers and preserve loadable section names. */
+    note_cursor = file_size;
+    ph_index = 1u + alloc_count;
+    for (uint32_t oi = 0u; oi < input->object_count; ++oi) {
+        for (uint32_t si = 0u; si < objects[oi].section_count; ++si) {
+            LinkSection *section = &objects[oi].sections[si];
+            if (section->type != ELF_SHT_NOTE || section->size == 0u) continue;
+            if (!checked_align_u64(note_cursor, 4u, &note_cursor) ||
+                !checked_add_u64(note_cursor, section->size, &note_cursor)) {
+                status = link_fail(error, si, REAPER_ELF64_RANGE_ERROR,
+                                   "ELF note output range overflows");
+                goto done;
+            }
+            section->image_offset = note_cursor - section->size;
+            ph = image + ELF_EHDR_SIZE + (size_t)ph_index * ELF_PHDR_SIZE;
+            write32(ph, ELF_PT_NOTE);
+            write32(ph + 4u, ELF_PF_R);
+            write64(ph + 8u, section->image_offset);
+            write64(ph + 16u, 0u);
+            write64(ph + 24u, 0u);
+            write64(ph + 32u, section->size);
+            write64(ph + 40u, section->size);
+            write64(ph + 48u, 4u);
+            ph_index++;
+        }
+    }
+
+    if (!checked_align_u64(note_cursor, 1u, &shstr_offset) ||
+        !checked_add_u64(shstr_offset, shstr_size, &shoff) ||
+        !checked_align_u64(shoff, 8u, &shoff) ||
+        !checked_add_u64(shoff,
+                         (uint64_t)output_section_count * ELF_SHDR_SIZE,
+                         &final_size) ||
+        final_size > (uint64_t)SIZE_MAX) {
+        status = link_fail(error, 0u, REAPER_ELF64_RANGE_ERROR,
+                           "output ELF section-header layout overflows");
+        goto done;
+    }
+
+    uint8_t *grown = (uint8_t *)realloc(image, (size_t)final_size);
+    if (grown == NULL) {
+        status = link_fail(error, 0u, REAPER_ELF64_OUT_OF_MEMORY,
+                           "cannot extend linked image with section headers");
+        goto done;
+    }
+    image = grown;
+    memset(image + (size_t)file_size, 0, (size_t)(final_size - file_size));
+
+    uint64_t name_cursor = 1u;
+    uint32_t output_index = 1u;
+    ph_index = 0u;
+    for (uint32_t oi = 0u; oi < input->object_count; ++oi) {
+        for (uint32_t si = 0u; si < objects[oi].section_count; ++si) {
+            const LinkSection *section = &objects[oi].sections[si];
+            int is_note = section->type == ELF_SHT_NOTE && section->size != 0u;
+            int is_loadable = section->type != ELF_SHT_NOTE &&
+                (section->flags & ELF_SHF_ALLOC) != 0u && section->size != 0u;
+            if (!is_note && !is_loadable) continue;
+
+            size_t name_size = strlen(section->name) + 1u;
+            uint8_t *header = image + (size_t)shoff +
+                (size_t)output_index * ELF_SHDR_SIZE;
+            memcpy(image + (size_t)shstr_offset + (size_t)name_cursor,
+                   section->name, name_size);
+            write32(header, (uint32_t)name_cursor);
+            write32(header + 4u, section->type);
+            write64(header + 8u, section->flags);
+            write64(header + 16u, is_note ? 0u : section->address);
+            write64(header + 24u, section->image_offset);
+            write64(header + 32u, section->size);
+            write32(header + 40u, 0u);
+            write32(header + 44u, 0u);
+            write64(header + 48u, section->alignment > 0u ?
+                    section->alignment : 1u);
+            write64(header + 56u, section->entry_size);
+
+            if (is_note) {
+                memcpy(image + (size_t)section->image_offset,
+                       objects[oi].file + (size_t)section->offset,
+                       (size_t)section->size);
+            }
+            name_cursor += (uint64_t)name_size;
+            output_index++;
+            ph_index++;
+        }
+    }
+
+    if (output_index + 1u != output_section_count ||
+        name_cursor + (uint64_t)sizeof ".shstrtab" != shstr_size) {
+        status = link_fail(error, 0u, REAPER_ELF64_INVALID_ARGUMENT,
+                           "internal output section accounting mismatch");
+        goto done;
+    }
+
+    const uint32_t shstr_name_offset = (uint32_t)name_cursor;
+    memcpy(image + (size_t)shstr_offset + (size_t)name_cursor,
+           ".shstrtab", sizeof ".shstrtab");
+    uint8_t *shstr_header = image + (size_t)shoff +
+        (size_t)(output_section_count - 1u) * ELF_SHDR_SIZE;
+    write32(shstr_header, shstr_name_offset);
+    write32(shstr_header + 4u, ELF_SHT_STRTAB);
+    write64(shstr_header + 8u, 0u);
+    write64(shstr_header + 16u, 0u);
+    write64(shstr_header + 24u, shstr_offset);
+    write64(shstr_header + 32u, shstr_size);
+    write32(shstr_header + 40u, 0u);
+    write32(shstr_header + 44u, 0u);
+    write64(shstr_header + 48u, 1u);
+    write64(shstr_header + 56u, 0u);
+
+    write64(image + 40u, shoff);
+    write16(image + 58u, ELF_SHDR_SIZE);
+    write16(image + 60u, (uint16_t)output_section_count);
+    write16(image + 62u, (uint16_t)(output_section_count - 1u));
+
     output->data = image;
-    output->size = file_size;
+    output->size = final_size;
     image = NULL;
 
 done:
