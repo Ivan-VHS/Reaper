@@ -1,0 +1,34 @@
+name: Rift Warden Reaper Policy
+
+on:
+  push:
+    branches:
+      - feat/rift-warden-workstream
+    paths:
+      - "applications/rift_warden/**"
+      - ".github/workflows/rift-warden-policy.yml"
+  pull_request:
+    paths:
+      - "applications/rift_warden/**"
+      - ".github/workflows/rift-warden-policy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Check Reaper policy source
+        run: |
+          python -m reaper --check applications/rift_warden/fixed_duel_policy.rpr
+          python -m reaper --check applications/rift_warden/fixed_duel_policy_tests.rpr
+      - name: Run policy assertions on reference engine
+        run: python -m reaper applications/rift_warden/fixed_duel_policy_tests.rpr
+      - name: Run policy assertions on VM
+        run: python -m reaper --engine vm applications/rift_warden/fixed_duel_policy_tests.rpr
