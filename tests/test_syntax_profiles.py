@@ -44,6 +44,8 @@ class SyntaxProfileTests(unittest.TestCase):
         self.assertEqual(resolve_syntax_profile(filename="main.most-uk").default_locale, "uk")
         self.assertEqual(resolve_syntax_profile(filename="main.ka").profile_id, "ka")
         self.assertEqual(resolve_syntax_profile(filename="main.ka").default_locale, "uk")
+        self.assertTrue(profiles["ka"].unicode_identifiers)
+        self.assertFalse(profiles["reaper"].unicode_identifiers)
 
     def test_explicit_profile_overrides_extension_without_content_guessing(self) -> None:
         profile = resolve_syntax_profile("most-uk", "ordinary.rpr")
