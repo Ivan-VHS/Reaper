@@ -11,7 +11,6 @@ make WEB_EVENT_SCHEMA := "reaper.web.event.v1"
 make WEB_BINDING_SCHEMA := "reaper.web.binding.v1"
 make WEB_ROUTE_SCHEMA := "reaper.web.route.v1"
 make WEB_APP_SCHEMA := "reaper.web.app.v1"
-make WEB_RENDER_PLAN_SCHEMA := "reaper.web.render-plan.v1"
 
 # These limits bound validation work, not the number of features in the API.
 make WEB_MAX_TREE_DEPTH := 128
@@ -36,8 +35,7 @@ craft valid_property_name(name) {
         "text", "label", "value", "placeholder", "alt", "url", "name",
         "input_type", "disabled", "checked", "required", "multiple",
         "selected", "visible", "component", "accessible_name", "role", "min", "max",
-        "step", "tab_index", "busy", "expanded", "pressed", "visible",
-        "title", "read_only", "autofocus"
+        "step", "tab_index", "busy", "expanded", "pressed", "visible"
     ]
     yield includes(names, name)
 }
@@ -48,12 +46,7 @@ craft valid_style_name(name) {
         "width", "height", "min_width", "max_width", "surface", "ink",
         "font_scale", "font_weight", "corner", "border", "overflow",
         "motion", "opacity", "display", "position", "grid_columns",
-        "grid_rows", "z_index", "margin", "border_width", "line_height",
-        "letter_spacing", "flex_grow", "flex_shrink", "grid_column_gap",
-        "grid_row_gap", "aspect_ratio", "order", "outline_width",
-        "overflow_x", "overflow_y", "text_align", "font_style", "text_decoration",
-        "white_space", "flex_wrap", "object_fit", "border_style", "cursor",
-        "visibility", "user_select", "pointer_events", "text_transform", "font_family"
+        "grid_rows", "z_index"
     ]
     yield includes(names, name)
 }
@@ -95,7 +88,7 @@ craft valid_boolean(value) {
 craft valid_property_value(name, value) {
     when includes([
         "disabled", "checked", "required", "multiple", "selected",
-        "busy", "expanded", "pressed", "read_only", "autofocus"
+        "busy", "expanded", "pressed"
     ], name) {
         yield valid_boolean(value)
     }
@@ -114,65 +107,17 @@ craft valid_style_value(name, value) {
     when includes([
         "gap", "padding", "width", "height", "min_width", "max_width",
         "font_scale", "font_weight", "corner", "opacity", "grid_columns",
-        "grid_rows", "z_index", "margin", "border_width", "line_height",
-        "letter_spacing", "flex_grow", "flex_shrink", "grid_column_gap",
-        "grid_row_gap", "aspect_ratio", "order", "outline_width"
+        "grid_rows", "z_index"
     ], name) {
         when kind(value) != "number" { yield false }
-        when value < 0 {
-            when not includes(["order", "margin", "letter_spacing"], name) {
-                yield false
-            }
-        }
-        when name == "order" and (value < -1000 or value > 1000 or value % 1 != 0) {
-            yield false
-        }
-        when name == "line_height" and (value < 0.8 or value > 4) { yield false }
-        when name == "aspect_ratio" and value <= 0 { yield false }
-        when includes(["flex_grow", "flex_shrink"], name) and value > 1000 { yield false }
-        when includes(["border_width", "outline_width"], name) and value > 64 { yield false }
+        when value < 0 { yield false }
         when name == "opacity" and value > 1 { yield false }
         when includes(["grid_columns", "grid_rows"], name) and value < 1 {
             yield false
         }
         yield true
     }
-    when kind(value) != "text" or size(trim(value)) == 0 { yield false }
-    when name == "overflow_x" or name == "overflow_y" {
-        yield includes(["visible", "hidden", "clip", "auto", "scroll"], value)
-    }
-    when name == "text_align" {
-        yield includes(["start", "center", "end", "justify"], value)
-    }
-    when name == "font_style" { yield includes(["normal", "italic"], value) }
-    when name == "text_decoration" {
-        yield includes(["none", "underline", "line_through", "overline"], value)
-    }
-    when name == "white_space" {
-        yield includes(["normal", "nowrap", "pre", "pre_wrap", "pre_line"], value)
-    }
-    when name == "flex_wrap" {
-        yield includes(["nowrap", "wrap", "wrap_reverse"], value)
-    }
-    when name == "object_fit" {
-        yield includes(["contain", "cover", "fill", "none", "scale_down"], value)
-    }
-    when name == "border_style" {
-        yield includes(["none", "solid", "dashed", "dotted", "double"], value)
-    }
-    when name == "cursor" {
-        yield includes(["default", "pointer", "text", "grab", "not_allowed"], value)
-    }
-    when name == "visibility" { yield includes(["visible", "hidden"], value) }
-    when name == "user_select" { yield includes(["auto", "none", "text"], value) }
-    when name == "pointer_events" { yield includes(["auto", "none"], value) }
-    when name == "text_transform" {
-        yield includes(["none", "uppercase", "lowercase", "capitalize"], value)
-    }
-    when name == "font_family" {
-        yield includes(["ui_sans", "ui_serif", "ui_mono"], value)
-    }
-    yield true
+    yield kind(value) == "text" and size(trim(value)) > 0
 }
 
 export craft style(entries) {
@@ -474,351 +419,4 @@ export craft inspect(application_descriptor) {
         ["binding_count", size(application_descriptor[5])],
         ["route_count", size(application_descriptor[6])]
     ], "inspected"]
-}
-
-
-# Convert the validated Reaper application descriptor into a deterministic,
-# JSON-compatible host plan. No HTML, CSS text or executable script is emitted.
-craft compile_node(tree_node, parent_id, instructions) {
-    vary next := push(instructions, ["create_node", tree_node[2], tree_node[1]])
-
-    each property in tree_node[3] {
-        change next := push(next, [
-            "set_property", tree_node[2], property[0], property[1]
-        ])
-    }
-
-    each style_entry in tree_node[4][1] {
-        change next := push(next, [
-            "set_style", tree_node[2], style_entry[0], style_entry[1]
-        ])
-    }
-
-    each event_descriptor in tree_node[5] {
-        change next := push(next, [
-            "bind_event", tree_node[2],
-            event_descriptor[1], event_descriptor[2]
-        ])
-    }
-
-    each child in tree_node[6] {
-        change next := compile_node(child, tree_node[2], next)
-    }
-
-    when parent_id != "" {
-        change next := push(next, ["append_child", parent_id, tree_node[2]])
-    }
-    yield next
-}
-
-export craft render_plan(application_descriptor) {
-    when kind(application_descriptor) != "list" or size(application_descriptor) != 7 {
-        yield [false, [], "invalid-web-application"]
-    }
-    when application_descriptor[0] != WEB_APP_SCHEMA {
-        yield [false, [], "invalid-web-application-schema"]
-    }
-
-    # Re-run the canonical validator at the trust boundary; an application
-    # descriptor may have been loaded from an untrusted serialized source.
-    make checked := application(
-        application_descriptor[1],
-        application_descriptor[2],
-        application_descriptor[3][1],
-        application_descriptor[4],
-        application_descriptor[5],
-        application_descriptor[6]
-    )
-    when not checked[0] {
-        yield [false, [], ["render-plan-validation", checked[2]]]
-    }
-
-    vary instructions := [
-        ["set_global_style", checked[1][3][1]]
-    ]
-    change instructions := compile_node(checked[1][2], "", instructions)
-
-    each binding_descriptor in checked[1][5] {
-        change instructions := push(instructions, [
-            "bind_signal", binding_descriptor[1],
-            binding_descriptor[2], binding_descriptor[3]
-        ])
-    }
-
-    each route_descriptor in checked[1][6] {
-        change instructions := push(instructions, [
-            "register_route", route_descriptor[1], route_descriptor[2]
-        ])
-    }
-
-    yield [true, [
-        WEB_RENDER_PLAN_SCHEMA,
-        checked[1][1],
-        instructions,
-        checked[1][4],
-        checked[1][5],
-        checked[1][6]
-    ], "compiled"]
-}
-
-
-# Action runtime v2: deterministic Reaper-authored event programs.
-# These typed operations execute in the generated host; they are not JS source.
-make WEB_ACTION_SCHEMA := "reaper.web.action.v1"
-make WEB_APP_SCHEMA_V2 := "reaper.web.app.v2"
-make WEB_RENDER_PLAN_SCHEMA_V2 := "reaper.web.render-plan.v2"
-make WEB_MAX_ACTIONS := 512
-make WEB_MAX_ACTION_OPERATIONS := 64
-
-craft valid_action_operation_shape(operation) {
-    when kind(operation) != "list" or size(operation) < 2 or size(operation) > 3 {
-        yield false
-    }
-    when includes(["signal_set", "signal_add", "signal_append", "signal_from_event"], operation[0]) {
-        yield size(operation) == 3
-    }
-    when includes(["signal_toggle", "navigate", "focus"], operation[0]) {
-        yield size(operation) == 2
-    }
-    yield false
-}
-
-export craft action(action_id, operations) {
-    when not valid_handler_symbol(action_id) {
-        yield [false, [], "invalid-action-id"]
-    }
-    when kind(operations) != "list" or size(operations) > WEB_MAX_ACTION_OPERATIONS {
-        yield [false, [], "invalid-action-operations"]
-    }
-    each operation in operations {
-        when not valid_action_operation_shape(operation) {
-            yield [false, [], "unsupported-action-operation"]
-        }
-    }
-    yield [true, [WEB_ACTION_SCHEMA, action_id, operations], "ok"]
-}
-
-craft find_signal(signals, signal_id) {
-    each signal in signals {
-        when kind(signal) == "list" and size(signal) == 5 and signal[0] == signal_id {
-            yield signal
-        }
-    }
-    yield []
-}
-
-craft route_exists(routes, path) {
-    each descriptor in routes {
-        when kind(descriptor) == "list" and size(descriptor) == 3 and descriptor[1] == path {
-            yield true
-        }
-    }
-    yield false
-}
-
-craft find_node_role(tree_node, target_id) {
-    when kind(tree_node) != "list" or size(tree_node) != 7 {
-        yield ""
-    }
-    when tree_node[2] == target_id {
-        yield tree_node[1]
-    }
-    each child in tree_node[6] {
-        make role := find_node_role(child, target_id)
-        when role != "" {
-            yield role
-        }
-    }
-    yield ""
-}
-
-craft validate_action_operations(operations, signals, root_node, routes) {
-    vary errors := []
-    each operation in operations {
-        when not valid_action_operation_shape(operation) {
-            change errors := push(errors, ["operation-shape"])
-        } otherwise {
-            when includes(["signal_set", "signal_add", "signal_toggle", "signal_append", "signal_from_event"], operation[0]) {
-                make signal := find_signal(signals, operation[1])
-                when size(signal) != 5 {
-                    change errors := push(errors, ["action-signal-missing", operation[1]])
-                } otherwise {
-                    when operation[0] == "signal_set" {
-                        when kind(signal[2]) != kind(operation[2]) or not (
-                            kind(operation[2]) == "text" or
-                            kind(operation[2]) == "number" or
-                            valid_boolean(operation[2])
-                        ) {
-                            change errors := push(errors, ["action-signal-set-type", operation[1]])
-                        }
-                    }
-                    when operation[0] == "signal_add" {
-                        when kind(signal[2]) != "number" or kind(operation[2]) != "number" {
-                            change errors := push(errors, ["action-signal-add-type", operation[1]])
-                        }
-                    }
-                    when operation[0] == "signal_toggle" {
-                        when not valid_boolean(signal[2]) {
-                            change errors := push(errors, ["action-signal-toggle-type", operation[1]])
-                        }
-                    }
-                    when operation[0] == "signal_append" {
-                        when kind(signal[2]) != "text" or kind(operation[2]) != "text" {
-                            change errors := push(errors, ["action-signal-append-type", operation[1]])
-                        }
-                    }
-                    when operation[0] == "signal_from_event" {
-                        when operation[2] == "value" and kind(signal[2]) != "text" {
-                            change errors := push(errors, ["action-event-value-type", operation[1]])
-                        }
-                        when operation[2] == "checked" and not valid_boolean(signal[2]) {
-                            change errors := push(errors, ["action-event-checked-type", operation[1]])
-                        }
-                        when operation[2] != "value" and operation[2] != "checked" {
-                            change errors := push(errors, ["action-event-field"])
-                        }
-                    }
-                }
-            }
-            when operation[0] == "navigate" {
-                when kind(operation[1]) != "text" or not route_exists(routes, operation[1]) {
-                    change errors := push(errors, ["action-route-missing", operation[1]])
-                }
-            }
-            when operation[0] == "focus" {
-                make target_role := find_node_role(root_node, operation[1])
-                when kind(operation[1]) != "text" or not includes(["button", "input", "link", "menu_item"], target_role) {
-                    change errors := push(errors, ["action-focus-node-missing-or-not-focusable", operation[1]])
-                }
-            }
-        }
-    }
-    yield [size(errors) == 0, errors]
-}
-
-craft validate_action_table(actions, signals, root_node, routes) {
-    when kind(actions) != "list" or size(actions) > WEB_MAX_ACTIONS {
-        yield [false, [], ["invalid-action-table"]]
-    }
-    vary ids := []
-    vary errors := []
-    each descriptor in actions {
-        when kind(descriptor) != "list" or size(descriptor) != 3 {
-            change errors := push(errors, ["action-descriptor-shape"])
-        } otherwise {
-            when descriptor[0] != WEB_ACTION_SCHEMA or not valid_handler_symbol(descriptor[1]) {
-                change errors := push(errors, ["action-descriptor-schema"])
-            }
-            when kind(descriptor[2]) != "list" or size(descriptor[2]) > WEB_MAX_ACTION_OPERATIONS {
-                change errors := push(errors, ["action-descriptor-operations"])
-            } otherwise {
-                make operation_check := validate_action_operations(
-                    descriptor[2], signals, root_node, routes
-                )
-                when not operation_check[0] {
-                    change errors := push(errors, ["invalid-action-operations", descriptor[1], operation_check[1]])
-                }
-            }
-            change ids := push(ids, descriptor[1])
-        }
-    }
-    when not uu["all_unique"](ids) {
-        change errors := push(errors, ["duplicate-action-id"])
-    }
-    yield [size(errors) == 0, ids, errors]
-}
-
-craft collect_event_symbols(tree_node, found) {
-    vary next := found
-    each descriptor in tree_node[5] {
-        when kind(descriptor) == "list" and size(descriptor) == 3 {
-            change next := push(next, descriptor[2])
-        }
-    }
-    each child in tree_node[6] {
-        change next := collect_event_symbols(child, next)
-    }
-    yield next
-}
-
-export craft application_with_actions(app_id, root_node, global_style, signals, bindings, routes, actions) {
-    make base := application(app_id, root_node, global_style, signals, bindings, routes)
-    when not base[0] {
-        yield [false, [], ["invalid-base-application", base[2]]]
-    }
-    make tree_check := validate_node(root_node, [], 0, 0)
-    when not tree_check[0] {
-        yield [false, [], ["invalid-ui-tree"]]
-    }
-    make action_check := validate_action_table(actions, signals, root_node, routes)
-    when not action_check[0] {
-        yield [false, [], ["invalid-action-table", action_check[2]]]
-    }
-    make handlers := collect_event_symbols(root_node, [])
-    vary missing := []
-    each handler in handlers {
-        when not includes(action_check[1], handler) {
-            when not includes(missing, handler) {
-                change missing := push(missing, handler)
-            }
-        }
-    }
-    when size(missing) > 0 {
-        yield [false, [], ["event-action-missing", missing]]
-    }
-    yield [true, [
-        WEB_APP_SCHEMA_V2,
-        base[1][1],
-        base[1][2],
-        base[1][3],
-        base[1][4],
-        base[1][5],
-        base[1][6],
-        actions
-    ], "validated"]
-}
-
-export craft render_plan_with_actions(application_descriptor) {
-    when kind(application_descriptor) != "list" or size(application_descriptor) != 8 {
-        yield [false, [], "invalid-web-application-v2"]
-    }
-    when application_descriptor[0] != WEB_APP_SCHEMA_V2 {
-        yield [false, [], "invalid-web-application-v2-schema"]
-    }
-    make checked := application_with_actions(
-        application_descriptor[1],
-        application_descriptor[2],
-        application_descriptor[3][1],
-        application_descriptor[4],
-        application_descriptor[5],
-        application_descriptor[6],
-        application_descriptor[7]
-    )
-    when not checked[0] {
-        yield [false, [], ["render-plan-validation", checked[2]]]
-    }
-    make base_app := application(
-        checked[1][1],
-        checked[1][2],
-        checked[1][3][1],
-        checked[1][4],
-        checked[1][5],
-        checked[1][6]
-    )
-    when not base_app[0] {
-        yield [false, [], ["base-render-plan-validation", base_app[2]]]
-    }
-    make base_plan := render_plan(base_app[1])
-    when not base_plan[0] {
-        yield [false, [], ["base-render-plan-failed", base_plan[2]]]
-    }
-    yield [true, [
-        WEB_RENDER_PLAN_SCHEMA_V2,
-        checked[1][1],
-        base_plan[1][2],
-        checked[1][4],
-        checked[1][5],
-        checked[1][6],
-        checked[1][7]
-    ], "compiled"]
 }
