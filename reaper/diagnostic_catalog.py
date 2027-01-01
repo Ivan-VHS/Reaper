@@ -182,7 +182,12 @@ def diagnose_exception(
         code = "RPR-E0110"
     elif isinstance(error, ReaperRuntimeError):
         candidate = getattr(error, "code", None)
-        code = candidate if candidate in _DEFINITIONS else "RPR-E0100"
+        kind_code = FAILURE_KINDS.get(getattr(error, "kind", None), {}).get("code")
+        code = (
+            candidate if candidate in _DEFINITIONS else
+            kind_code if kind_code in _DEFINITIONS else
+            "RPR-E0100"
+        )
     else:
         code = "RPR-E0000"
 

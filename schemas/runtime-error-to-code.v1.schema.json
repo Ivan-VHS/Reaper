@@ -1,0 +1,206 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/runtime-error-to-code.v1.schema.json",
+  "title": "Reaper Runtime Error-to-Code Amplification Report v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "report_id",
+    "operation_id",
+    "input_fingerprint",
+    "diagnostic",
+    "root_cause",
+    "repair",
+    "handler",
+    "regression_test",
+    "retry"
+  ],
+  "properties": {
+    "schema": {
+      "const": "reaper.runtime-error-to-code.v1"
+    },
+    "report_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "operation_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "input_fingerprint": {
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "diagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "kind",
+        "severity",
+        "stage",
+        "retryable",
+        "recommended_action"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^RPR-[A-Z0-9]+$"
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "severity": {
+          "enum": [
+            "error",
+            "warning",
+            "info"
+          ]
+        },
+        "stage": {
+          "type": "string",
+          "minLength": 1
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "recommended_action": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "root_cause": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "summary",
+        "likely_causes"
+      ],
+      "properties": {
+        "summary": {
+          "type": "string"
+        },
+        "likely_causes": {
+          "type": "string"
+        }
+      }
+    },
+    "repair": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "action",
+        "automatic_execution",
+        "human_review_required"
+      ],
+      "properties": {
+        "state": {
+          "const": "review-required"
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1
+        },
+        "automatic_execution": {
+          "const": false
+        },
+        "human_review_required": {
+          "const": true
+        }
+      }
+    },
+    "handler": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "language",
+        "code",
+        "reason"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "generated",
+            "not-generated"
+          ]
+        },
+        "language": {
+          "const": "python"
+        },
+        "code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "regression_test": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "language",
+        "code",
+        "verification_note"
+      ],
+      "properties": {
+        "state": {
+          "const": "scaffold"
+        },
+        "language": {
+          "const": "python"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "verification_note": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "retry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eligible",
+        "max_attempts",
+        "policy"
+      ],
+      "properties": {
+        "eligible": {
+          "type": "boolean"
+        },
+        "max_attempts": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3
+        },
+        "policy": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}
