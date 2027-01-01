@@ -4,7 +4,8 @@
 **Coordinator:** Reaper  
 **Forecast mode:** rolling / evidence-gated  
 **Snapshot:** 2027-01-01  
-**Rule:** a forecast item is not a completed task. Recompute this list after each verified, failed, blocked or superseded result.
+**Canonical portfolio roadmap:** docs/MASTER_ROADMAP_2027.md  
+**Rule:** a forecast item is not a completed task. This file is only the current rolling horizon; portfolio priorities and project ownership are governed by docs/MASTER_ROADMAP_2027.md. Recompute this list after each verified, failed, blocked or superseded result.
 
 ## State model
 
