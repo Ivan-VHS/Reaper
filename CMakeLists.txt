@@ -64,6 +64,10 @@ else()
     target_compile_options(reaper_provider_transport PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+if(UNIX)
+    target_sources(reaper_provider_transport PRIVATE src/provider_transport_posix.c)
+endif()
+
 # Runtime-sized automatic arrays make stack consumption input-dependent.
 # Reject them in every GNU/Clang-family C target to keep native memory bounds explicit.
 if(CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
@@ -2046,6 +2050,14 @@ if(REAPER_BUILD_TESTS)
     target_link_libraries(reaper-provider-transport-tests PRIVATE reaper_provider_transport)
     reaper_enable_native_test_assertions(reaper-provider-transport-tests)
     add_test(NAME native-reaper-local-provider-transport-v1 COMMAND reaper-provider-transport-tests)
+endif()
+
+if(REAPER_BUILD_TESTS AND UNIX)
+    find_package(Threads REQUIRED)
+    add_executable(reaper-provider-posix-tests tests/test_provider_transport_posix.c)
+    target_link_libraries(reaper-provider-posix-tests PRIVATE reaper_provider_transport Threads::Threads)
+    reaper_enable_native_test_assertions(reaper-provider-posix-tests)
+    add_test(NAME native-reaper-local-provider-posix-stream-v1 COMMAND reaper-provider-posix-tests)
 endif()
 
 install(TARGETS reaper_provider_transport ARCHIVE DESTINATION lib)
