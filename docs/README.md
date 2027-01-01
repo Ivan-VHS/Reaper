@@ -94,7 +94,9 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 - [Reaper Project Atlas v1](REAPER_PROJECT_ATLAS_V1.md) — unified repository architecture spine and evidence-backed `.rpr` module/dependency map.
 
 - [Studio Adaptive Experience v1](STUDIO_ADAPTIVE_EXPERIENCE_V1.md) — 25 executable Reaper policy contracts for contextual UI, spatial behavior, multimodal interaction, privacy, snapshots, eco-rendering and WAL-gated rollback.
-- [Studio UI Constructors v1](STUDIO_UI_V1.md) — twenty Reaper-native semantic UI constructors with C17 geometry primitives, accessibility, responsive layout and host capability boundaries.
+- [Studio Dimension Constructors v1](STUDIO_DIMENSION_CONSTRUCTORS_V1.md) — twenty Reaper-native semantic UI constructors with C17 geometry primitives, accessibility, responsive layout and host capability boundaries.
+- [Graphics Minimums v1](GRAPHICS_MINIMUMS_V1.md) — 22 compact Reaper-native visual atoms for renderer-independent scene composition and native-host embedding.
+- [System Graphics Minimums v1](SYSTEM_GRAPHICS_MINIMUMS_V1.md) — 23 system-level Reaper widgets including windows, title bars, rows, text lines, buttons, inputs, menus, dialogs and notifications.
 - [Studio Experience Engine 2026](REAPER_STUDIO_EXPERIENCE_ENGINE_2026.md) — shared Studio shell, semantic view model and evidence-governed experience evolution.
 - [Reaper Loom v1](REAPER_LOOM_V1.md) — a self-contained offline project atlas built from the canonical `.rpr` import graph and static evidence.
 
