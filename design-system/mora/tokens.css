@@ -35,9 +35,9 @@
     --mora-canvas:#F2F5F7; --mora-surface:#fff; --mora-raised:#E9EEF2; --mora-overlay:#fff;
     --mora-text:#17212B; --mora-text-secondary:#35434F; --mora-muted:#5D6B76; --mora-disabled:#687680;
     --mora-border:#C6D0D7; --mora-border-strong:#8999A5; --mora-border-subtle:#DFE5E9;
-    --mora-action:#795B00; --mora-action-hover:#614800; --mora-on-action:#fff; --mora-action-subtle:#F4E8B9;
+    --mora-action:#D7AC00; --mora-action-hover:#E6C447; --mora-on-action:#101010; --mora-action-subtle:#F8EDC2;
     --mora-product-accent:#5746A8; --mora-product-secondary:#176E65;
-    --mora-focus:#155D9B; --mora-selection:#D8E9F7; --mora-selection-text:#17212B;
+    --mora-focus:#8F7000; --mora-selection:#D8E9F7; --mora-selection-text:#17212B;
     --mora-success:#17643E; --mora-success-surface:#E1F2E8;
     --mora-warning:#795B00; --mora-warning-surface:#F8F0D8;
     --mora-error:#A52632; --mora-error-surface:#F9E4E5;
@@ -85,3 +85,6 @@
   [data-mora-theme="light"][data-mora-accent="mora"]{--mora-persona-accent:#5842A1;--mora-persona-deep:#FFFFFF}
   @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 }
+
+/* WORKSPACE ACTION COLOR ALIGNMENT — yellow action remains legible in light mode. */
+[data-mora-theme="light"] { --mora-action:#D7AC00; --mora-action-hover:#E6C447; --mora-on-action:#101010; --mora-action-subtle:#F8EDC2; --mora-focus:#8F7000; }
