@@ -4,6 +4,7 @@
 import "../../../dom/web/frontend.rpr" as web
 import "./experience_shell.rpr" as shell_behavior
 import "./preferences.rpr" as preference_contract
+import "./theme.rpr" as theme_resolver
 
 make canvas_style := web["style"]([
     ["layout", "flex"], ["direction", "column"], ["gap", 16],
@@ -270,6 +271,11 @@ make root := web["node"]("screen", "duck-mora-app",
 
 make search_signal := web["create_signal"]("search_query", "", [])
 make search_binding := web["binding"]("search_query", "desktop-search", "value")
+make theme_tokens := theme_resolver["semantic_theme"]("dark")
+assert(theme_tokens[0], "DAK Mora dark semantic theme resolves from Reaper token contract")
+make theme_root_binding := web["binding"]("mora-theme", "duck-mora-app", "theme")
+assert(theme_root_binding[0], "DAK Mora root theme signal binding validates")
+
 make home_route := web["route"]("/", "home-screen")
 make settings_route := web["route"]("/settings", "settings-screen")
 assert(search_signal[0] and search_binding[0], "DAK desktop search state is valid")
@@ -293,7 +299,7 @@ make app := web["application"](
         contrast_signal[1], dock_signal[1], zoom_signal[1], eco_signal[1]
     ],
     [
-        search_binding[1], theme_binding[1], motion_binding[1],
+        search_binding[1], theme_root_binding[1], motion_binding[1],
         contrast_binding[1], dock_binding[1], zoom_binding[1], eco_binding[1]
     ],
     [home_route[1], settings_route[1]]
