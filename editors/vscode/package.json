@@ -14,13 +14,13 @@
   "contributes": {
     "languages": [
       {
-        "id": "most",
+        "id": "reaper",
         "aliases": [
-          "MOST",
-          "most"
+          "Reaper",
+          "reaper",
+          "Reaper Programming Language"
         ],
         "extensions": [
-          ".most",
           ".rpr",
           ".rpr2"
         ],
@@ -53,7 +53,7 @@
     ],
     "grammars": [
       {
-        "language": "most",
+        "language": "reaper",
         "scopeName": "source.reaper",
         "path": "./syntaxes/reaper.tmLanguage.json"
       },
