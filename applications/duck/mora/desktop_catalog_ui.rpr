@@ -1,0 +1,160 @@
+# DAK Mora Desktop Catalog — Reaper semantic UI.
+# Catalogue content comes from the clean, versioned desktop_catalog.rpr module.
+import "../../../dom/web/frontend.rpr" as web
+import "./desktop_catalog.rpr" as catalog
+
+make canvas_style := web["style"]([
+    ["layout", "flex"], ["direction", "column"], ["gap", 18],
+    ["padding", 22], ["surface", "canvas"], ["ink", "text.primary"]
+])
+make header_style := web["style"]([
+    ["layout", "flex"], ["direction", "row"], ["align", "center"],
+    ["justify", "space_between"], ["gap", 12], ["padding", 14],
+    ["surface", "raised"], ["corner", 12]
+])
+make row_style := web["style"]([
+    ["layout", "flex"], ["direction", "row"], ["align", "center"], ["gap", 10]
+])
+make grid_style := web["style"]([
+    ["layout", "grid"], ["grid_columns", 3], ["grid_rows", 1], ["gap", 12]
+])
+make card_style := web["style"]([
+    ["layout", "flex"], ["direction", "column"], ["gap", 10],
+    ["padding", 14], ["surface", "panel"], ["corner", 12]
+])
+make title_style := web["style"]([
+    ["font_scale", 1.5], ["font_weight", 800], ["ink", "text.primary"]
+])
+make item_style := web["style"]([
+    ["font_scale", 1.0], ["font_weight", 750], ["ink", "text.primary"]
+])
+make category_style := web["style"]([
+    ["font_scale", 0.76], ["font_weight", 700], ["ink", "text.warning"]
+])
+make body_style := web["style"]([
+    ["font_scale", 0.9], ["ink", "text.secondary"]
+])
+make app_button_style := web["style"]([
+    ["surface", "action.secondary"], ["ink", "text.primary"],
+    ["corner", 8], ["padding", 10], ["font_weight", 700]
+])
+make handoff_style := web["style"]([
+    ["surface", "action.primary"], ["ink", "text.on_action"],
+    ["corner", 8], ["padding", 10], ["font_weight", 700]
+])
+
+make search_event := web["event"]("input", "search_catalog")
+make filter_event := web["event"]("click", "filter_catalog")
+make open_event := web["event"]("click", "open_catalog_entry")
+
+make query_signal := web["create_signal"]("dak-mora-catalog-query", "", [])
+make filter_signal := web["create_signal"]("dak-mora-catalog-filter", "all", [])
+make selected_signal := web["create_signal"]("dak-mora-catalog-selected", "", [])
+
+make page_title := web["node"]("heading", "dak-mora-catalog-title",
+    [["text", "Mora Commons"], ["accessible_name", "Mora application and service catalogue"]],
+    title_style[1], [], [])
+make page_copy := web["text_node"](
+    "dak-mora-catalog-copy",
+    "33 panels, 5 native services and 5 ecosystem workbenches. Services are read-only; external workbenches require an allowlisted host and confirmation.",
+    body_style[1]
+)
+make search := web["node"]("input", "dak-mora-catalog-search",
+    [
+        ["input_type", "search"],
+        ["placeholder", "Search apps, services and workbenches"],
+        ["accessible_name", "Search Mora catalogue"]
+    ],
+    app_button_style[1], [search_event[1]], [])
+make search_binding := web["binding"](
+    "dak-mora-catalog-query", "dak-mora-catalog-search", "value"
+)
+make filter_all := web["node"]("button", "dak-mora-filter-all",
+    [["label", "All"], ["accessible_name", "Show all catalogue entries"], ["selected", true]],
+    app_button_style[1], [filter_event[1]], [])
+make filter_apps := web["node"]("button", "dak-mora-filter-apps",
+    [["label", "Apps"], ["accessible_name", "Show application panels"], ["selected", false]],
+    app_button_style[1], [filter_event[1]], [])
+make filter_services := web["node"]("button", "dak-mora-filter-services",
+    [["label", "Services"], ["accessible_name", "Show native service adapters"], ["selected", false]],
+    app_button_style[1], [filter_event[1]], [])
+make filter_workbenches := web["node"]("button", "dak-mora-filter-workbenches",
+    [["label", "Workbenches"], ["accessible_name", "Show ecosystem workbenches"], ["selected", false]],
+    app_button_style[1], [filter_event[1]], [])
+make filter_row := web["node"]("row", "dak-mora-catalog-filters",
+    [["accessible_name", "Catalogue type filters"]],
+    row_style[1], [], [filter_all[1], filter_apps[1], filter_services[1], filter_workbenches[1]])
+make header := web["node"]("stack", "dak-mora-catalog-header",
+    [["accessible_name", "Mora Commons catalogue header"]],
+    card_style[1], [], [page_title[1], page_copy[1], search[1], filter_row[1]])
+
+make catalog_result := catalog["search_entries"]("", "all")
+assert(catalog_result[0], "Mora catalog baseline data validates")
+vary cards := []
+each entry in catalog_result[1] {
+    make route_policy := catalog["route_policy"](entry)
+    make icon := web["text_node"](
+        "dak-mora-catalog-icon-" ++ entry[0],
+        entry[3],
+        category_style[1]
+    )
+    make name := web["node"](
+        "heading",
+        "dak-mora-catalog-name-" ++ entry[0],
+        [["text", entry[1]], ["accessible_name", entry[1]]],
+        item_style[1], [], []
+    )
+    make category := web["text_node"](
+        "dak-mora-catalog-category-" ++ entry[0],
+        entry[2] ++ " · " ++ route_policy[1][0],
+        category_style[1]
+    )
+    make description := web["text_node"](
+        "dak-mora-catalog-description-" ++ entry[0],
+        entry[4],
+        body_style[1]
+    )
+    make open_button := web["node"](
+        "button",
+        "dak-mora-catalog-open-" ++ entry[0],
+        [
+            ["label", "Open"],
+            ["accessible_name", "Open " ++ entry[1]],
+            ["action_id", "dak.mora.catalog.open." ++ entry[0]],
+            ["action_kind", "host_request"],
+            ["capability", route_policy[1][1]],
+            ["confirmation_required", route_policy[1][2]],
+            ["action_target", entry[0]]
+        ],
+        pick(entry[6] == "workbench", handoff_style[1], app_button_style[1]),
+        [open_event[1]],
+        []
+    )
+    make card := web["node"](
+        "stack",
+        "dak-mora-catalog-card-" ++ entry[0],
+        [["accessible_name", entry[1] ++ " catalogue card"]],
+        card_style[1], [], [icon[1], name[1], category[1], description[1], open_button[1]]
+    )
+    assert(card[0], "Mora catalog card validates")
+    change cards := push(cards, card[1])
+}
+make grid := web["node"]("grid", "dak-mora-catalog-grid",
+    [["accessible_name", "Mora Commons catalogue entries"]],
+    grid_style[1], [], cards)
+make root := web["node"]("screen", "dak-mora-desktop-catalog",
+    [["role", "main"], ["accessible_name", "Mora Commons"]],
+    canvas_style[1], [], [header[1], grid[1]])
+make route := web["route"]("/catalog", "dak-mora-desktop-catalog")
+make app := web["application"](
+    "dak.mora.desktop-catalog",
+    root[1],
+    canvas_style[1][1],
+    [query_signal[1], filter_signal[1], selected_signal[1]],
+    [search_binding[1]],
+    [route[1]]
+)
+assert(app[0], "Mora desktop catalog application validates")
+export make compiled_plan := web["render_plan"](app[1])
+assert(compiled_plan[0], "Mora desktop catalog compiles to Reaper render plan")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "Mora catalogue uses canonical render plan")
