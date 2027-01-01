@@ -2050,6 +2050,30 @@ install(FILES include/reaper/kaskad_cascade.h DESTINATION include/reaper)
 install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
 install(TARGETS reaper_compiler_runtime ARCHIVE DESTINATION lib)
 install(FILES include/reaper/compiler_runtime.h DESTINATION include/reaper)
+
+# Bounded C17 stdlib host bindings: file I/O, JSON, subprocess, test runner.
+add_library(reaper_stdlib_host STATIC src/stdlib_host.c)
+target_include_directories(reaper_stdlib_host PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_stdlib_host PRIVATE /W4)
+else()
+    target_compile_options(reaper_stdlib_host PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+if(REAPER_BUILD_TESTS)
+    reaper_add_native_test(
+        reaper-stdlib-host-tests
+        native-stdlib-host-v1
+        tests/test_stdlib_host.c
+        LINK_LIBRARIES reaper_stdlib_host
+    )
+    if(MSVC)
+        target_compile_options(reaper-stdlib-host-tests PRIVATE /W4)
+    else()
+        target_compile_options(reaper-stdlib-host-tests PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    endif()
+endif()
+install(TARGETS reaper_stdlib_host ARCHIVE DESTINATION lib)
+install(FILES include/reaper/stdlib_host.h DESTINATION include/reaper)
 install(TARGETS reaper_strict_types_v1 ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_runtime ARCHIVE DESTINATION lib)

@@ -1,0 +1,26 @@
+# Reaper stdlib::io — bounded file I/O facade over C17 reaper_stdlib_host
+# Host C ABI: include/reaper/stdlib_host.h (rpr_io_*)
+
+craft io_exists(path) {
+    yield host_call("rpr_io_exists", [path])
+}
+
+craft io_file_size(path) {
+    yield host_call("rpr_io_file_size", [path])
+}
+
+craft io_read_file(path, capacity) {
+    yield host_call("rpr_io_read_file", [path, capacity])
+}
+
+craft io_write_file(path, content) {
+    yield host_call("rpr_io_write_file", [path, content])
+}
+
+craft io_append_file(path, content) {
+    yield host_call("rpr_io_append_file", [path, content])
+}
+
+craft io_remove_file(path) {
+    yield host_call("rpr_io_remove_file", [path])
+}

@@ -1,0 +1,22 @@
+# Reaper stdlib::json — bounded JSON facade over C17 reaper_stdlib_host
+# Host C ABI: include/reaper/stdlib_host.h (rpr_json_*)
+
+craft json_validate(text_data) {
+    yield host_call("rpr_json_validate", [text_data])
+}
+
+craft json_escape_string(text_data) {
+    yield host_call("rpr_json_escape_string", [text_data])
+}
+
+craft json_get_string(text_data, key) {
+    yield host_call("rpr_json_get_string_field", [text_data, key])
+}
+
+craft json_get_i64(text_data, key) {
+    yield host_call("rpr_json_get_i64_field", [text_data, key])
+}
+
+craft json_get_bool(text_data, key) {
+    yield host_call("rpr_json_get_bool_field", [text_data, key])
+}

@@ -1,0 +1,6 @@
+# Reaper stdlib::subprocess — bounded process execution facade over C17 reaper_stdlib_host
+# Host C ABI: include/reaper/stdlib_host.h (rpr_proc_*)
+
+craft proc_run_capture(command, max_output_bytes) {
+    yield host_call("rpr_proc_run_capture", [command, max_output_bytes])
+}

@@ -1,0 +1,34 @@
+# Reaper stdlib::test_runner — native test assertion facade over C17 reaper_stdlib_host
+# Host C ABI: include/reaper/stdlib_host.h (rpr_test_*)
+
+craft assert_true(condition, label) {
+    if condition {
+        yield true
+    } else {
+        emit "FAIL: " ++ text(label)
+        yield false
+    }
+}
+
+craft assert_eq(actual, expected, label) {
+    if actual == expected {
+        yield true
+    } else {
+        emit "FAIL: " ++ text(label) ++ " (expected=" ++ text(expected) ++ " actual=" ++ text(actual) ++ ")"
+        yield false
+    }
+}
+
+craft run_suite(name, checks) {
+    vary passed := 0
+    vary failed := 0
+    each ok in checks {
+        if ok {
+            change passed := passed + 1
+        } else {
+            change failed := failed + 1
+        }
+    }
+    emit "[TEST] " ++ text(name) ++ ": passed=" ++ text(passed) ++ " failed=" ++ text(failed)
+    yield failed == 0
+}

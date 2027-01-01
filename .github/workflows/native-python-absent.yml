@@ -2,7 +2,15 @@ name: Native Python-absent build
 
 on:
   push:
-    branches: [migration/reaper-native-python-exit-v1]
+    branches: [main, migration/reaper-native-python-exit-v1]
+    paths:
+      - "CMakeLists.txt"
+      - "include/reaper/stdlib_host.h"
+      - "src/stdlib_host.c"
+      - "tests/test_stdlib_host.c"
+      - "stdlib/**"
+      - "selfhost/**"
+      - ".github/workflows/native-python-absent.yml"
   pull_request:
     branches: [main]
     paths:
@@ -53,7 +61,11 @@ jobs:
       - name: Exercise the Python-free bootstrap evidence tools
         run: |
           build/no-python/reaper-bootstrap-evidence sha256 selfhost/compiler.rpr
+          build/no-python/reaper-bootstrap-evidence sha256 selfhost/compiler_pipeline.rpr
+          build/no-python/reaper-bootstrap-evidence sha256 src/stdlib_host.c
           build/no-python/reaper-bootstrap-evidence --help
+      - name: Run native stdlib host tests explicitly
+        run: build/no-python/reaper-stdlib-host-tests
       - name: Exercise the Reaper-owned compiler while Python is absent
         run: |
           build/no-python/reaper-c --check-program examples/native/program.rpr
