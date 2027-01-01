@@ -264,14 +264,14 @@ jobs:
           grep -q "PASS omni.high_risk_second_confirmation" omni-strict-gates.txt
 
       - name: Validate ecosystem application suite consolidation
-  run: |
-    python -m reaper --check applications/suite_consolidation/domain.rpr
-    python -m reaper --check applications/suite_consolidation/main.rpr
-    python -m reaper --check applications/suite_consolidation/checks.rpr
-    python -m reaper applications/suite_consolidation/checks.rpr | tee suite-consolidation-checks.txt
-    python -m reaper applications/suite_consolidation/generate_projection.rpr
-    git diff --exit-code -- applications/suite_consolidation/suite-catalog.generated.mjs
-    grep -q "PASS suite.consolidation.contract" suite-consolidation-checks.txt
+        run: |
+          python -m reaper --check applications/suite_consolidation/domain.rpr
+          python -m reaper --check applications/suite_consolidation/main.rpr
+          python -m reaper --check applications/suite_consolidation/checks.rpr
+          python -m reaper applications/suite_consolidation/checks.rpr | tee suite-consolidation-checks.txt
+          grep -q "PASS suite.consolidation.contract" suite-consolidation-checks.txt
+          python -m reaper applications/suite_consolidation/generate_projection.rpr
+          git diff --exit-code -- applications/suite_consolidation/suite-catalog.generated.mjs
 
 - name: Validate SaaS Common v1 and all Reaper application integrations
         run: |
