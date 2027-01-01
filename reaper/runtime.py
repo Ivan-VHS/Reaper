@@ -367,12 +367,7 @@ class Interpreter:
             raise ReaperRuntimeError(f"{filename}: continue can only be used inside a loop") from signal
         finally:
             self.resources.close_all()
-            for connection in reversed(self._database_handles):
-                try:
-                    connection.close()
-                except Exception:
-                    pass
-            self._database_handles.clear()
+            self.obscura.close(self.memory)
             for library in reversed(self._ffi_libraries):
                 library.close()
             self._ffi_libraries.clear()
@@ -686,18 +681,6 @@ class Interpreter:
                 return zdmo_member(owner, node.value, self.steps)
             except KeyError as error:
                 raise self._error(node.token, f"unknown member '{node.value}'") from error
-        if node.kind == "safe_member":
-            owner = self._evaluate(children[0], environment)
-            if owner is None:
-                return None
-            if not isinstance(owner, (dict, list, tuple)):
-                raise self._error(node.token, "member access requires a map or sequence")
-            try:
-                return zdmo_member(owner, node.value, self.steps)
-            except KeyError as error:
-                if isinstance(owner, dict):
-                    raise self._error(node.token, f"map has no key '{node.value}'") from error
-                raise self._error(node.token, f"unknown member '{node.value}'") from error
         if node.kind == "index":
             collection = self._evaluate(children[0], environment)
             index = self._evaluate(children[1], environment)
@@ -800,18 +783,83 @@ class Interpreter:
         raise self._error(token, "unary '-' expects a number")
 
     def _binary(self, operator: str, left: Any, right: Any, token: Token) -> Any:
-        left_fixed_type = getattr(left, "type_name", None)
-        right_fixed_type = getattr(right, "type_name", None)
-        if (
-            left_fixed_type is not None
-            and right_fixed_type is not None
-            and left_fixed_type != right_fixed_type
-        ):
-            raise self._error(
-                token,
-                f"fixed-width operands have incompatible types: {left_fixed_type} and {right_fixed_type}",
-            )
-        fixed_type = left_fixed_type or right_fixed_type
+        if operator == "+-":
+            if not (self._is_number(left) and self._is_number(right)):
+                raise self._error(token, "'+-' requires two numeric operands")
+            if (
+                (isinstance(left, float) and not math.isfinite(left))
+                or (isinstance(right, float) and not math.isfinite(right))
+            ):
+                raise self._error(token, "'+-' requires finite numeric operands")
+            left_fixed = getattr(left, "type_name", None)
+            right_fixed = getattr(right, "type_name", None)
+            if left_fixed is not None and right_fixed is not None and left_fixed != right_fixed:
+                raise self._error(token, "'+-' requires matching fixed-width integer types")
+            fixed_type = left_fixed or right_fixed
+            if fixed_type is not None:
+                if left_fixed is None:
+                    if type(left) is not int or not fixed_integer_fits(left, fixed_type):
+                        raise self._error(token, "'+-' requires matching fixed-width integer types")
+                    left = FixedInteger(left, fixed_type)
+                if right_fixed is None:
+                    if type(right) is not int or not fixed_integer_fits(right, fixed_type):
+                        raise self._error(token, "'+-' requires matching fixed-width integer types")
+                    right = FixedInteger(right, fixed_type)
+            if left != right:
+                raise self._error(token, "'+-' cannot reach zero: the two balances differ")
+            if fixed_type is not None:
+                return FixedInteger(0, fixed_type)
+            return 0.0 if isinstance(left, float) or isinstance(right, float) else 0
+        if operator == "--":
+            if not (self._is_number(left) and self._is_number(right)):
+                raise self._error(token, "'--' requires two numeric operands")
+            left_fixed = getattr(left, "type_name", None)
+            right_fixed = getattr(right, "type_name", None)
+            if left_fixed is not None and right_fixed is not None and left_fixed != right_fixed:
+                raise self._error(token, "'--' requires matching fixed-width integer types")
+            fixed_type = left_fixed or right_fixed
+            if fixed_type is not None:
+                if left_fixed is None:
+                    if type(left) is not int or not fixed_integer_fits(left, fixed_type):
+                        raise self._error(token, "'--' requires matching fixed-width integer types")
+                    left = FixedInteger(left, fixed_type)
+                if right_fixed is None:
+                    if type(right) is not int or not fixed_integer_fits(right, fixed_type):
+                        raise self._error(token, "'--' requires matching fixed-width integer types")
+                    right = FixedInteger(right, fixed_type)
+            try:
+                result = left - (right * 2)
+            except (ArithmeticError, TypeError, ValueError) as error:
+                raise self._error(token, f"'--' arithmetic failed: {error}") from error
+            if isinstance(result, float) and not math.isfinite(result):
+                raise self._error(token, "'--' produced a non-finite number")
+            if fixed_type is not None:
+                if not fixed_integer_fits(result, fixed_type):
+                    raise self._error(token, f"'--' result overflows {fixed_type}")
+                return FixedInteger(result, fixed_type)
+            return result
+        if operator == "=+":
+            try:
+                result = issue_medal(
+                    left, right, self.steps,
+                    f"{self.filename}:{token.line}:{token.column}",
+                    self._medal_serial,
+                )
+            except ZDMOError as error:
+                raise self._error(token, str(error)) from error
+            self.memory.track(result)
+            self._medal_serial += 1
+            return result
+        if operator == "=$=":
+            try:
+                result = self.obscura.reserve(left, right, self.steps, self.memory)
+                try:
+                    return self.memory.track(result)
+                except Exception:
+                    self.obscura.release(result.receipt.allocation_id, self.memory)
+                    raise
+            except ZDMOError as error:
+                raise self._error(token, str(error)) from error
         if operator == "..":
             if type(left) is not int or type(right) is not int:
                 raise self._error(token, "integer ranges require whole-number bounds")

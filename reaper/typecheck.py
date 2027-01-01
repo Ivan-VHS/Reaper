@@ -813,17 +813,71 @@ class TypeChecker:
             return f"List[{self._unify_all([self._expression(item) for item in children])}]"
         if node.kind == "map":
             if len(children) % 2:
-                self._report(node, "RPR-T0022", "map literal must contain key/value pairs")
-                return "Map"
+                self._report(node, "RPR-T0008", "map literal must contain key/value pairs")
+                return ANY
             for offset in range(0, len(children), 2):
                 key_type = self._expression(children[offset])
                 self._expression(children[offset + 1])
-                if key_type not in {"Text", "Int", "Float", "Bool", ANY}:
-                    self._report(
-                        children[offset], "RPR-T0023",
-                        f"map key must be a hashable scalar, got {key_type}",
-                    )
+                if key_type not in {"Text", ANY}:
+                    self._report(children[offset], "RPR-T0008", f"map keys must be Text, not {key_type}")
             return "Map"
+        if node.kind == "member":
+            owner_type = self._expression(children[0])
+            parts = self._generic_parts(owner_type)
+            field = str(node.value)
+            if parts and parts[0] == "Medaled" and len(parts[1]) == 1:
+                payload_type = parts[1][0]
+                fields = {
+                    "value": payload_type, "medal": "Medal",
+                    "rank": "Text", "reason": "Text", "medal_id": "Text",
+                }
+                if field in fields:
+                    return fields[field]
+                self._report(node, "RPR-T0008", f"Medaled<{payload_type}> has no member '{field}'")
+                return ANY
+            if parts and parts[0] == "Obscura" and len(parts[1]) == 1:
+                payload_type = parts[1][0]
+                fields = {
+                    "value": payload_type, "receipt": "ObscuraReceipt",
+                    "obscura": "ObscuraReceipt", "live": "Bool",
+                }
+                if field in fields:
+                    return fields[field]
+                payload_parts = self._generic_parts(payload_type)
+                if payload_parts and payload_parts[0] == "Medaled" and len(payload_parts[1]) == 1:
+                    if field == "medal":
+                        return "Medal"
+                    if field in {"rank", "reason", "medal_id"}:
+                        return "Text"
+                self._report(node, "RPR-T0008", f"Obscura<{payload_type}> has no member '{field}'")
+                return ANY
+            if field == "length":
+                if owner_type == "Text" or owner_type == "List" or (
+                    owner_type.startswith("List[") and owner_type.endswith("]")
+                ):
+                    return "Int"
+                if owner_type == "Map":
+                    return ANY
+            if owner_type == "Medal":
+                fields = {"id": "Text", "rank": "Text", "reason": "Text", "source": "Text", "issued_at": "Int"}
+                if field in fields:
+                    return fields[field]
+                self._report(node, "RPR-T0008", f"Medal has no member '{field}'")
+                return ANY
+            if owner_type == "ObscuraReceipt":
+                fields = {
+                    "id": "Int", "bytes": "Int", "tag": "Text",
+                    "created_at": "Int", "expires_at": "Int",
+                    "active": "Bool", "live": "Bool",
+                }
+                if field in fields:
+                    return fields[field]
+                self._report(node, "RPR-T0008", f"ObscuraReceipt has no member '{field}'")
+                return ANY
+            if owner_type in {ANY, "Map"}:
+                return ANY
+            self._report(node, "RPR-T0008", f"member access is not defined for type {owner_type}")
+            return ANY
         if node.kind == "index":
             collection_type = self._expression(children[0])
             index_type = self._expression(children[1])
@@ -949,56 +1003,45 @@ class TypeChecker:
                 return "Bool"
         return ANY
 
-    def _morph_role_type(self, node: Node, role_expression: Node, concept_name: str) -> str:
-        roles = self.morphs.get(concept_name)
-        if roles is None:
-            self._report(node, "RPR-M001", f"unknown morph concept '{concept_name}'")
-            return ANY
-        if role_expression.kind == "call":
-            items = role_expression.children or []
-            if not items or items[0].kind != "name":
-                self._report(role_expression, "RPR-M001", "morph role call needs a role name")
-                return ANY
-            role_name, arguments = items[0].value, items[1:]
-        elif role_expression.kind == "name":
-            role_name, arguments = role_expression.value, None
-        else:
-            self._report(role_expression, "RPR-M001", "morph selector needs a role name")
-            return ANY
-        entry = roles.get(role_name)
-        if entry is None:
-            self._report(role_expression, "RPR-M001", f"concept '{concept_name}' does not declare role '{role_name}'")
-            return ANY
-        role_kind, role_value = entry
-        if role_kind == "value":
-            if arguments is not None:
-                for argument in arguments:
-                    self._expression(argument)
-                self._report(role_expression, "RPR-M005", f"value role '{role_name}' is not callable")
-                return ANY
-            return role_value
-        info: FunctionInfo = role_value
-        if arguments is None:
-            return "Function"
-        actual_types = [self._expression(argument) for argument in arguments]
-        if len(arguments) != info.arity:
-            self._report(role_expression, "RPR-M003", f"{concept_name}::{role_name} expects {info.arity} arguments, got {len(arguments)}")
-        for index, actual in enumerate(actual_types):
-            if index >= len(info.parameter_types):
-                break
-            expected = info.parameter_types[index]
-            if expected is not None and not self._assignable(expected, actual):
-                self._report(role_expression, "RPR-M004", f"argument {index + 1} to {concept_name}::{role_name} expects {expected}, got {actual}")
-        if self.function_stack and self.function_stack[-1].effects is not None:
-            caller_effects = self.function_stack[-1].effects
-            if info.effects is None:
-                self._report(role_expression, "RPR-EFF0003", f"call to {concept_name}::{role_name} has no declared effect contract")
+    def _validate_zdmo_spec(self, node: Node, operator: str) -> None:
+        allowed = {"rank", "reason", "id"} if operator == "=+" else {"bytes", "ttl", "tag"}
+        seen: set[str] = set()
+        children = node.children or []
+        if node.kind != "map" or len(children) % 2:
+            return
+        for offset in range(0, len(children), 2):
+            key_node, value_node = children[offset], children[offset + 1]
+            if key_node.kind != "literal" or not isinstance(key_node.value, str):
+                continue
+            key = key_node.value
+            if key not in allowed:
+                self._report(node, "RPR-T0018", f"operator '{operator}' does not accept specification field '{key}'")
+                continue
+            if key in seen:
+                self._report(key_node, "RPR-T0018", f"duplicate ZDMO specification field '{key}'")
+                continue
+            seen.add(key)
+            if value_node.kind != "literal":
+                continue
+            value = value_node.value
+            if operator == "=+":
+                if key == "rank" and (
+                    not isinstance(value, str)
+                    or value not in {"bronze", "silver", "gold", "obscura", "diamond"}
+                ):
+                    self._report(value_node, "RPR-T0018", "medal rank must be bronze, silver, gold, obscura, or diamond")
+                elif key in {"reason", "id"}:
+                    limit = 256 if key == "reason" else 128
+                    if not isinstance(value, str) or not 1 <= len(value) <= limit:
+                        self._report(value_node, "RPR-T0018", f"medal {key} must contain 1..{limit} characters")
             else:
-                missing = info.effects - caller_effects
-                if missing:
-                    joined = ", ".join(sorted(missing))
-                    self._report(role_expression, "RPR-EFF0002", f"call to {concept_name}::{role_name} requires undeclared effects: {joined}")
-        return info.return_type
+                if key == "bytes" and (type(value) is not int or not 1 <= value <= 64):
+                    self._report(value_node, "RPR-T0018", "Obscura bytes must be a whole number from 1 to 64")
+                elif key == "ttl" and (type(value) is not int or not 1 <= value <= 1_000_000):
+                    self._report(value_node, "RPR-T0018", "Obscura ttl must be a whole number from 1 to 1000000")
+                elif key == "tag" and (not isinstance(value, str) or not 1 <= len(value) <= 128):
+                    self._report(value_node, "RPR-T0018", "Obscura tag must contain 1..128 characters")
+
     def _call(self, node: Node) -> str:
         children = node.children or []
         callee = children[0]

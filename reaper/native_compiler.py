@@ -279,6 +279,17 @@ static inline int64_t rpr_double_dash(int64_t left, int64_t right) {{
     return rpr_sub(left, paired);
 }}
 
+static inline int64_t rpr_zero_balance(int64_t left, int64_t right) {{
+    if (left != right) return rpr_fail("'+-' requires equal balances");
+    return 0;
+}}
+
+static inline int64_t rpr_double_dash(int64_t left, int64_t right) {{
+    int64_t paired = rpr_mul(right, INT64_C(2));
+    if (rpr_failed) return 0;
+    return rpr_sub(left, paired);
+}}
+
 static inline int64_t rpr_floor_div(int64_t a, int64_t b) {{
     int64_t result = 0;
     if (b == 0) return rpr_fail("division by zero");

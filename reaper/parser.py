@@ -70,26 +70,14 @@ MAX_BLOCK_DEPTH = 256
 
 _PRECEDENCE = {
     "::": 1, "->": 1,
-    "??": 2, "=+": 2, "=$=": 2,
-    "OR": 3,
-    "AND": 4,
-    "==": 5, "!=": 5, "<": 5, "<=": 5, ">": 5, ">=": 5, "IN": 5,
-    "..": 6, "..=": 6, "..<": 6,
-    "++": 7,
-    "+": 8, "-": 8, "+-": 8,
-    "*": 9, "/": 9, "//": 9, "%": 9,
-    "**": 10,
-}
-
-_EXPRESSIVE_V2_PRECEDENCE = {
-    "::": 1, "??": 2, "=+": 2, "=$=": 2,
-    "OR": 3, "AND": 4,
-    "==": 5, "!=": 5, "<": 6, "<=": 6, ">": 6, ">=": 6,
-    "..": 7, "..<": 7, "..=": 7,
-    "++": 8,
-    "+": 9, "-": 9, "+-": 9, "--": 9,
-    "*": 10, "/": 10, "//": 10, "%": 10,
-    "**": 11,
+    "OR": 2,
+    "AND": 3,
+    "==": 4, "!=": 4, "<": 4, "<=": 4, ">": 4, ">=": 4,
+    "++": 5, "..": 5,
+    "+": 6, "-": 6, "+-": 6, "--": 6,
+    "=+": 2, "=$=": 2,
+    "*": 7, "/": 7, "//": 7, "%": 7,
+    "**": 8,
 }
 
 
@@ -738,46 +726,9 @@ class Parser:
                 member = self._consume("IDENT", "expected a member name after '.'")
                 left = Node(
                     "member", token, value=member.value, children=[left],
-                    span=SourceSpan.cover(left.span, token.span, member.span),
-                    start_token=left.start_token or left.token,
                     end_token=member,
                 )
                 continue
-
-            if self._match("?."):
-                token = self._previous()
-                if self._match("["):
-                    index_open = self._previous()
-                    index = self._expression()
-                    closing = self._consume("]", "expected ']' after optional index")
-                    left = Node(
-                        "safe_index", token, children=[left, index],
-                        span=SourceSpan.cover(left.span, token.span, index_open.span, index.span, closing.span),
-                        start_token=left.start_token or left.token,
-                        end_token=closing,
-                    )
-                else:
-                    member = self._consume("IDENT", "expected a member name after '?.'")
-                    left = Node(
-                        "safe_member", token, value=member.value, children=[left],
-                        span=SourceSpan.cover(left.span, token.span, member.span),
-                        start_token=left.start_token or left.token,
-                        end_token=member,
-                    )
-                continue
-
-            if self._check("RESERVED_OPERATOR"):
-                token = self._peek()
-                raise self._error(
-                    token,
-                    f"reserved operator '{token.value}' has no executable semantics",
-                )
-            if self._check("META_TAG") or self._check("DOMAIN_TAG"):
-                token = self._peek()
-                raise self._error(
-                    token,
-                    f"directive tag '{token.value}' has no registered grammar context",
-                )
 
             if self._check("CATALOG_OPERATOR"):
                 raise self._error(
@@ -915,15 +866,10 @@ class Parser:
                     self._skip_newlines()
             closing = self._consume("]", "expected ']' after list")
             return Node(
-                "list",
-                token,
-                children=items,
+                "list", token, children=items,
+                span=Span.cover(token.span, closing.span),
                 end_token=closing,
-                span=Span.cover(token.span, *(item.span for item in items), closing.span),
             )
-
-            closing = self._consume("]", "expected ']' after list")
-            return Node("list", token, children=items, end_token=closing)
 
         if self._match("{"):
             token = self._previous()
@@ -932,21 +878,26 @@ class Parser:
 
             if not self._check("}"):
                 while True:
-                    if self._check("IDENT") or self._check("STRING"):
-                        key_token = self._advance()
-                        key = Node("literal", key_token, value=key_token.value)
+                    key_token = self._advance()
+                    if key_token.kind == "IDENT":
+                        key_node = Node("literal", key_token, value=key_token.value)
+                    elif key_token.kind == "STRING":
+                        key_node = Node("literal", key_token, value=key_token.value)
                     else:
-                        key = self._expression()
-                    self._consume(":", "expected ':' between dictionary key and value")
-                    value = self._expression()
-                    entries.extend((key, value))
+                        raise self._error(key_token, "map keys must be names or text literals")
+                    self._consume(":", "expected ':' after map key")
+                    value_node = self._expression()
+                    entries.extend((key_node, value_node))
                     self._skip_newlines()
                     if not self._match(",", ";"):
                         break
                     self._skip_newlines()
-
             closing = self._consume("}", "expected '}' after map")
-            return Node("map", token, children=entries, end_token=closing)
+            return Node(
+                "map", token, children=entries,
+                span=Span.cover(token.span, closing.span),
+                end_token=closing,
+            )
         raise self._error(self._peek(), "expected an expression")
 
     def _statement_end(self) -> None:

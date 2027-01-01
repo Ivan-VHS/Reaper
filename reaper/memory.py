@@ -96,11 +96,13 @@ class MemoryManager:
                 pending.append(current.receipt)
         return value
 
-    def begin_region(self, max_bytes: int | None = None) -> int:
-        if max_bytes is not None and (
-            type(max_bytes) is not int or max_bytes < 1
-        ):
-            raise ValueError("region max_bytes must be a positive whole number")
+    def release(self, value: Any) -> bool:
+        """Release one explicitly owned scratch allocation from the heap ledger."""
+        identity = id(value)
+        allocation = self.allocations.pop(identity, None)
+        return allocation is not None
+
+    def begin_region(self) -> int:
         token = self._next_region
         self._next_region += 1
         self.regions.append(token)
