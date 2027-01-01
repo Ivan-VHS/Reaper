@@ -35,3 +35,15 @@ The current policy bounds sprite dimensions to 4096 pixels and simulation tick r
 ## Acceptance
 
 The Reaper policy must accept valid command shapes and reject bad schema, unknown verb, out-of-range dimensions, stale-generation marker and invalid tick rate. The HYR native bridge test separately verifies ABI version, entity lifecycle, transform history, save/load, render output and world-id rotation. Policy checks and C ABI tests are complementary evidence; neither substitutes for the other.
+
+## Deterministic runtime expansion boundary
+
+The C17 runtime now exposes bounded input, fighting-game, AI, particle, camera and system-scheduling APIs. Reaper policy remains a validation/semantic layer around those native APIs:
+
+- `HyrInputFrame` is a normalized result of host event processing. Reaper may validate command admission and game-specific motion windows, but it does not poll devices.
+- `HyrCombatWorld` is a reusable combat primitive. Reaper/game policy owns legal move transitions, game rules, meter/round decisions and final hit adjudication for each consuming game.
+- `HyrAIPlanner` returns a command mask only. The consuming game revalidates it through the same command path used for player input.
+- Particle and camera output are presentation-only and cannot alter authoritative match state.
+- The system graph orders native phases and resource conflicts; it does not grant a Reaper module permission to dispatch threads, open devices or cross host capabilities.
+
+Native C tests validate memory bounds and deterministic behavior. Reaper conformance tests must independently validate policy semantics; neither test family substitutes for the other.
