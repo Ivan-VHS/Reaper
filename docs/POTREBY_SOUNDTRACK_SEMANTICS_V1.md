@@ -8,13 +8,13 @@
 
 ## Intent
 
-This contract assigns a stable presentation theme to a Potreby screen, arena and campaign state. It does not schedule combat events, add a second simulation clock, or create an audio-processing subsystem in Reaper.
+This contract assigns a stable presentation theme to an active Potreby gameplay match by arena and campaign state. It explicitly excludes menu and transition screens. It does not schedule combat events, add a second simulation clock, or create an audio-processing subsystem in Reaper.
 
 ## Canonical routing
 
 | State | Theme ID |
 |---|---|
-| Title, Training, Gallery | `sambo_arcade_fighting_anthem` |
+| Training match only | `sambo_arcade_fighting_anthem` |
 | Factory Yard | `boss_stage_protocol` |
 | Night Bridge, Tower Rooftop | `slavic_raijin` |
 | Arcade Hall, Neon Dock | `sambo_arcade_fighting_anthem` |
@@ -26,7 +26,7 @@ The selected arena theme stays stable through fighter selection, round planning,
 
 ## Determinism boundary
 
-A theme selection is presentation metadata only. Missing assets, process failure, a muted setting or an unavailable output device must not change:
+A theme selection is active-gameplay presentation metadata only. Missing assets, process failure, a muted setting or an unavailable output device must not change:
 
 - the authoritative 60 Hz combat tick;
 - plan validation, hit confirmation, damage or round state;
