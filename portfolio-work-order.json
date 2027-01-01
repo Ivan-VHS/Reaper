@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "task_id": "2027-01-01-hyr-zig-native-profile",
-  "title": "Converge the HopeYouRise native toolchain and connect its C17 runtime to a C# desktop editor",
+  "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2",
+  "title": "Expand HopeYouRise through the canonical Reaper policy runtime and align all 13 portfolio repositories",
   "state": "implemented",
   "registry_source": "GitHub connected account inventory",
   "inventory_checked_at": "2027-01-01",
@@ -23,184 +23,175 @@
   "repositories": [
     {
       "repository": "Ivan-VHS/Pytyliki",
-      "role": "C11 processor diagnostics, read-only hardware discovery, bounded measurement and native systems workbench.",
-      "contribution": "Provide a reproducible, read-only benchmark and host-provenance protocol for the HYR C# editor and C17 CPU reference viewport; do not tune host devices or claim GPU performance from CPU captures.",
+      "contribution": "Provide role-specific read-only benchmark workload definitions for the expanded HYR runtime: fixed-step simulation, AABB pairs, rollback, draw-list, CPU rendering, asset DAG, frame graph and utility AI. Preserve target provenance and prohibit host tuning or invented timing results.",
       "deliverables": [
-        "docs/HYR_ZIG_CPU_MEASUREMENT_PROFILE_V1.md",
-        "docs/HYR_EDITOR_HOST_BENCHMARK_PROFILE_V1.md"
+        "docs/HYR_RUNTIME_V2_BENCHMARK_PROFILE.md"
       ],
-      "evidence": "Commit c8dac9437c7eecbb54164934896bc8c5e84465cc adds the editor benchmark profile and updates this repository's task record. It defines a three-run, 1,000-frame, p50/p95/p99 capture with exact scene and binary provenance.",
-      "status": "implemented"
+      "evidence": "Artifact commit e525a0a27bd88d59c71a4e559e2c28c57d1db0bc; local task-record commit f8569bac0b85c0049299cffc4a298f6ea153d671. This is a benchmark profile; no hardware measurements are claimed.",
+      "status": "implemented",
+      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2"
     },
     {
       "repository": "Ivan-VHS/Reaper",
-      "role": "Flow-first programming language, compiler/toolchain, runtime and Studio; canonical portfolio task orchestrator.",
-      "contribution": "Maintain Reaper's language/policy authority and the 13-repository portfolio gate; validate versioned HopeYouRise editor command envelopes without executing host, device, file-system or audio effects.",
+      "contribution": "Own the canonical 15-module Reaper policy layer for HYR, integrate its validators into the engine adapter, add a 215-line runtime regression pack, repair the C17 target graph and provide independent reference/VM and C17/Zig CI.",
       "deliverables": [
+        "games/hope_you_rise/runtime/world_runtime.rpr",
+        "games/hope_you_rise/runtime/spatial_partition.rpr",
+        "games/hope_you_rise/runtime/animation_graph.rpr",
+        "games/hope_you_rise/runtime/rollback_timeline.rpr",
+        "games/hope_you_rise/runtime/asset_catalog.rpr",
+        "games/hope_you_rise/runtime/particle_runtime.rpr",
+        "games/hope_you_rise/runtime/frame_graph.rpr",
+        "games/hope_you_rise/runtime/ai_behavior.rpr",
+        "games/hope_you_rise/runtime/input_router.rpr",
+        "games/hope_you_rise/runtime/deterministic_rng.rpr",
+        "games/hope_you_rise/runtime/transform_hierarchy.rpr",
+        "games/hope_you_rise/runtime/navigation_graph.rpr",
+        "games/hope_you_rise/runtime/event_bus.rpr",
+        "games/hope_you_rise/runtime/scene_streaming.rpr",
+        "games/hope_you_rise/runtime/material_pipeline.rpr",
+        "tests/hope_you_rise_runtime_v2.rpr",
+        "hyr/backend/hope_you_rise.rpr",
+        "hyr/zig/src/hyr.zig",
+        "hyr/CMakeLists.txt",
+        ".github/workflows/hope-you-rise-reaper.yml",
+        ".github/workflows/hyr.yml",
+        "hyr/docs/REAPER_NATIVE_RUNTIME_V3.md",
         ".portfolio/task.json",
-        "applications/hope_you_rise/editor_bridge_policy.rpr",
-        "docs/HYR_EDITOR_REAPER_COMMAND_CONTRACT_V1.md",
-        "docs/HYR_PORTFOLIO_ARCHIVE_CONTRACT_V1.md",
-        "docs/HYR_ZIG_TOOLCHAIN_BRIDGE_V1.md",
         "portfolio-work-order.json"
       ],
-      "evidence": "Commit 150522690b281c0c11ca3f59d984d544bebaf4b2 adds the editor policy and contract and updates the canonical 13-repository work order. Policy execution remains subject to the current Reaper compiler/CI run.; added docs/HYR_PORTFOLIO_ARCHIVE_CONTRACT_V1.md and aligned the task-local deliverable record with the canonical 13-repository work order.",
-      "status": "implemented"
+      "evidence": "Runtime adapter commit f92618687cea01876ae7c50dc8b569ba6c00ed07; 215-line regression test commit 5486e07c1dc895f33583b09e14835d66474d0f93; CMake repair commit 0b2c6fafd299c00fcaad01edb11195e3a3e8980d; Reaper reference/VM workflow commit 40d9cd9516c28942642aeba345ddef3d631ddda4; native CI workflow commit 80f3816ccce8c56db242b20a7c8ed55ebab2f61a; docs commit 4741282ee9dd5decea52b81751d976ceaa736d4c; local task record commit e952dfed37c727db7447f032515e85aa9799055b. Actions were pending/queued at last observation; reference, VM, C17, Zig and optional provider passes are not claimed.",
+      "status": "implemented",
+      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2"
     },
     {
       "repository": "Ivan-VHS/OPlague",
-      "role": "Windows device, driver and package inspection with explicit safety and evidence boundaries.",
-      "contribution": "Define read-only GPU/driver inventory and qualification evidence for a future HYR hardware renderer; never convert reported adapter capabilities into permission or a claim that a GPU backend works.",
+      "contribution": "Define a fail-closed graphics backend admission boundary distinguishing Reaper frame-graph descriptors, device discovery, device creation, actual presentation and target qualification.",
       "deliverables": [
-        "docs/HYR_ZIG_BINARY_INTEGRITY_POLICY_V1.md",
-        "docs/HYR_EDITOR_GPU_QUALIFICATION_BOUNDARY_V1.md"
+        "docs/HYR_RUNTIME_V2_BACKEND_ADMISSION.md"
       ],
-      "evidence": "Commit fb6feffea435f13399b81e8eae5844e8bc315bc5 adds the GPU qualification boundary and local task record. It explicitly distinguishes reported, probed and runtime-qualified evidence.",
-      "status": "implemented"
+      "evidence": "Artifact commit 33d7b7d85d26d9fe89e8ac9584be294705c82100; local task-record commit 686bdc4907a2ff70522519fdbe8f0cb9b13311a6. No physical GPU provider or hardware qualification is claimed.",
+      "status": "implemented",
+      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2"
     },
     {
       "repository": "Ivan-VHS/VentuSample",
-      "role": "Sole owner of audio production, sample creation, DSP, offline rendering and music workstation capabilities.",
-      "contribution": "Own semantic game-audio cue mapping, assets, DSP, mixing and offline rendering for the HYR editor audio dock; HYR emits cue IDs only and Duck owns physical output lifecycle.",
+      "contribution": "Define the semantic event-to-audio cue boundary for the expanded event bus and gameplay receipts while keeping all audio assets, authoring, offline DSP, mastering and device work exclusively in VentuSample.",
       "deliverables": [
-        "docs/HYR_ZIG_AUDIO_EXTENSION_BOUNDARY_V1.md",
-        "docs/HYR_EDITOR_AUDIO_CUE_DOCK_HANDOFF_V1.md"
+        "docs/HYR_RUNTIME_V2_GAME_EVENT_AUDIO_BOUNDARY.md"
       ],
-      "evidence": "Commit f1cb150e82d2f70abf7e4e76e4bb388a049912f0 adds the HYR editor audio cue/dock handoff and task record. No audio mixer or DSP implementation is claimed in HYR.",
-      "status": "implemented"
+      "evidence": "Artifact commit 7bc490c34dc473ab3420be32b62536554cb46112; local task-record commit 0b6cb0700f80f3d62189ca0a07ed760d9dd8f4f9. No new audio assets or DSP kernels are claimed.",
+      "status": "implemented",
+      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2"
     },
     {
       "repository": "Ivan-VHS/DAK",
-      "role": "Duck operating-system project: kernel, platform contracts, desktop shell and system integration; repository slug remains DAK.",
-      "contribution": "Own the future user-space host adapter for HYR Studio: session, monotonic clock, input, window/surface, storage streams and device capabilities, with permission-denial and surface-loss handling and no kernel coupling.",
+      "contribution": "Define Duck user-space host-provider contracts for the HYR clock, ordered input, surfaces, graphics adapter, present receipts and device-generation failures without kernel coupling or ambient privileges.",
       "deliverables": [
-        "docs/HYR_ZIG_DUCK_USERSPACE_ABI_V1.md",
-        "docs/HYR_EDITOR_DUCK_HOST_CONTRACT_V1.md"
+        "contracts/hyr-runtime-provider.v1.json"
       ],
-      "evidence": "Commit 5be449580481824e09ca13c41514268c4f9524f9 adds the editor host contract and local task record. It is an adapter contract, not a claim that HYR already uses Duck services.",
-      "status": "implemented"
+      "evidence": "Artifact commit 38de5561f69bfd15a72d4264dcbc127a3dd55b7e; local task-record commit 3190ec01cd2cfcac8d33d64e2647ba9b01f6936f. Provider runtime conformance is not claimed.",
+      "status": "implemented",
+      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2"
     },
     {
       "repository": "Ivan-VHS/Kaskad",
-      "role": "Mathematical research corpus, exact finite arithmetic, formal claims and reproducible computational evidence.",
-      "contribution": "Supply signed Q16.16 editor conversion edge vectors, including half-away-from-zero rounding, int32 extrema and values that overflow after rounding.",
+      "contribution": "Specify reproducible mathematical properties for half-open AABBs, negative floor-to-cell mapping, rational animation remainder, per-player rollback ordering and acyclic asset dependency graphs.",
       "deliverables": [
-        "docs/HYR_ZIG_Q16_16_PROPERTY_PROFILE_V1.md",
-        "docs/HYR_EDITOR_Q16_16_TRANSFORM_VECTORS_V1.csv"
+        "docs/HYR_RUNTIME_V2_DETERMINISM_PROPERTIES.md"
       ],
-      "evidence": "Commit c483f92c9d4e90d0d43990491eaf700c4c2b54ce adds the deterministic transform boundary CSV and task record. These vectors are reference data; the HopeYouRise editor conversion was updated to reject rounded int32 overflow.",
-      "status": "implemented"
+      "evidence": "Artifact commit a5823208563710b7a9530696b0c40a2ea6babc26; local task-record commit bf085b86e1f901b90445404dd5d6f1810cbd8367. Finite fixtures are specified; no exhaustive proof is claimed.",
+      "status": "implemented",
+      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2"
     },
     {
       "repository": "Ivan-VHS/SAM",
-      "role": "Guarded GitHub delivery, pull-request policy, merge queue, audit and repository orchestration.",
-      "contribution": "Gate HopeYouRise editor promotion on exact-SHA C17, ASan/UBSan, CTest, .NET/Avalonia, ABI smoke, artifact digest and 13-repository receipts; pending or stale runs must block promotion.",
+      "contribution": "Define a same-SHA delivery gate across Reaper source/reference/VM checks, C17/CTest, Zig conformance and the 13-repository portfolio receipt; pending or stale checks block promotion.",
       "deliverables": [
-        "docs/engineering/HYR_ZIG_CI_DELIVERY_GATE_V1.md",
-        "docs/engineering/HYR_EDITOR_DELIVERY_GATE_V1.md"
+        "docs/engineering/HYR_RUNTIME_V2_RELEASE_GATE.md"
       ],
-      "evidence": "Commit 8bdfaa20864951d57ef800e794b634066baed9d9908683a15e91e1ed3798f5f8 adds the exact-revision editor delivery gate and local task record. No green status is claimed while runs are queued.",
-      "status": "implemented"
+      "evidence": "Artifact commit 4384e9ad0a17c37ef9cf16c2140d1bcca7354dc653e6684dba36b54a29fcdee0; local task-record commit c71582150397308d58175eceba2fae86bacd98304d2182cedcde1dc9ac73b1f2. This is a gate definition, not a passing release receipt.",
+      "status": "implemented",
+      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2"
     },
     {
       "repository": "Ivan-VHS/Kungen",
-      "role": "Karate school methodology, curriculum, handbook, safeguarding and learning materials.",
-      "contribution": "Provide instructor-reviewed, safety-bounded movement and frame-timing authoring metadata for optional learning timelines; do not turn teaching content into executable game combat rules.",
+      "contribution": "Add an instructor-led, safeguarded movement/timing lesson explaining fixed simulation ticks and presentation frames without importing game combat rules or automated student ranking.",
       "deliverables": [
-        "docs/HYR_FRAME_TIMING_OBSERVATION_MODULE_V1.md",
-        "docs/HYR_EDITOR_MOVEMENT_AUTHORING_MODULE_V1.md"
+        "docs/HYR_RUNTIME_V2_FRAME_TIMING_LESSON.md"
       ],
-      "evidence": "Commit a2236a0a0ef74d6e9b201e2b5c34e9a1f257ed9da3988313afa27df9c71cc0db adds the movement authoring module and task record. It remains instructor-led educational content.",
-      "status": "implemented"
+      "evidence": "Artifact commit dc81abb202e4e99b7ae876a79cf4269134417a4b55f6d3c5b870c37fbbd284bb; local task-record commit 3762e0133dfb0a22dfcca553a831ca4102ea6b4227096c808071ac51f279855a.",
+      "status": "implemented",
+      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2"
     },
     {
       "repository": "Ivan-VHS/Potreby",
-      "role": "Native C++20 fighting-game implementation, gameplay systems, content contracts and deterministic game tests.",
-      "contribution": "Keep Potreby's match state authoritative while exposing only a validated, immutable presentation snapshot to HYR preview; never cast Potreby IDs into HYR handles or mutate the source match.",
+      "contribution": "Define the native C++20 consumer boundary for runtime-v2 proposals, preserving Potreby's independent match state, authoritative hit policy and deterministic replay while treating AI/animation output as non-authoritative.",
       "deliverables": [
-        "docs/engineering/HYR_ZIG_GAME_CONSUMER_BINDING_V1.md",
-        "docs/engineering/HYR_EDITOR_READ_ONLY_GAME_PRESENTATION_BINDING_V1.md"
+        "docs/engineering/HYR_RUNTIME_V2_GAME_CONSUMER.md"
       ],
-      "evidence": "Commit dafe76287473db8f3982ad318c942b6771977a629353d893d193574604126b88 adds the one-way preview binding and local task record. Direct runtime linkage is not claimed.",
-      "status": "implemented"
+      "evidence": "Artifact commit 8b00cb615e7824f9f7b81558883d2239f90abb870e54cc300858643b2a40a352; local task-record commit 33b5dab1447117f7afe98d8074458370db56d27b32ec8592eb8155c734637b93. Direct game link is not claimed.",
+      "status": "implemented",
+      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2"
     },
     {
       "repository": "Ivan-VHS/DIND",
-      "role": "Video and animation production planning, scene/shot manifests, dependency graphs and authorized execution adapters.",
-      "contribution": "Consume deterministic HYR tick/sequence event exports as read-only media timeline markers, keeping shot graphs and media rendering in DIND.",
+      "contribution": "Define deterministic animation/frame receipt metadata from HYR simulation ticks into DIND media timelines, preserving rational rate, order and explicit render-provider boundaries.",
       "deliverables": [
-        "docs/HYR_ZIG_FRAME_EXPORT_HANDOFF_V1.md",
-        "docs/HYR_EDITOR_TIMELINE_EVENT_EXPORT_V1.json"
+        "docs/HYR_RUNTIME_V2_ANIMATION_FRAME_HANDOFF.md"
       ],
-      "evidence": "Commit b1b2a9156011c00e7abe1bc4a92f3cc88a9e36532ed38c63fa4611306b33e3d3 adds the timeline event interchange sample and local task record. It defines a handoff format, not an encoder.",
-      "status": "implemented"
+      "evidence": "Artifact commit 1d2328bfbe0d90def3cf9d3582bc83ab6e6125e43926c4fe93c459fc1585ffa6; local task-record commit 58adb2ef9c54f03078b9529d894887caf43a730d9bb9a6bcea3461acc5ee65df. No renderer/encoder is claimed.",
+      "status": "implemented",
+      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2"
     },
     {
       "repository": "Ivan-VHS/Noi",
-      "role": "Offline-first media playback, visual review, look-development, lens and motion workstation.",
-      "contribution": "Verify raw ARGB8888 viewport captures against exact scene/build hashes and pixel metadata, separating deterministic pixel mismatches from presentation transforms.",
+      "contribution": "Define raw-pixel and frame-graph review protocol for CPU reference output, separating exact pixel evidence from creative grading and descriptors from actual GPU presentation.",
       "deliverables": [
-        "docs/HYR_ZIG_PIXEL_CONFORMANCE_REVIEW_V1.md",
-        "docs/HYR_EDITOR_VIEWPORT_VISUAL_REVIEW_V1.md"
+        "docs/HYR_RUNTIME_V2_FRAME_REVIEW_PROTOCOL.md"
       ],
-      "evidence": "Commit 4e56f11a7be008abeac4c1906bc5455765cdf80582f46c4c0c12c9677e971ff0 adds the viewport review protocol and local task record. It does not claim a GPU visual baseline.",
-      "status": "implemented"
+      "evidence": "Artifact commit 8f5e8c76cc20076428cdb670561dcdf6e4eedca1c4092162217dba5494435dd6; local task-record commit 04fbb3d3ac20ad7ffcd780a58a7c0a230b9a2a392c9a269f7874ab4b09442142. No pixel capture comparison is claimed.",
+      "status": "implemented",
+      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2"
     },
     {
       "repository": "Ivan-VHS/Builder-UPT",
-      "role": "Local build planning, toolchain discovery, guarded execution, receipts and release packaging.",
-      "contribution": "Provide a reviewed, reproducible CMake/CTest plus .NET/Avalonia build and packaging plan with platform bridge names, provenance fields and exact-revision release gates.",
+      "contribution": "Provide a guarded native build plan for all HYR C17 targets, separate audio API families, optional SDL2/codecs, Zig 0.17.1 conformance and Reaper reference/VM execution.",
       "deliverables": [
-        "docs/HYR_ZIG_TOOLCHAIN_EXECUTION_PLAN_V1.md",
-        "docs/HYR_EDITOR_BUILD_RELEASE_PLAN_V1.json"
+        "docs/HYR_RUNTIME_V2_BUILD_PLAN.md"
       ],
-      "evidence": "Commit 7f0e09e678ebfc567634f043717f937a156430ded290e048afc0a6d5b76bc678 adds the editor build/release plan and task record. Windows/macOS target workflows remain separately unconfigured.",
-      "status": "implemented"
+      "evidence": "Artifact commit e0d15cfca719553b804b7876041694b25c692aadba8d1cd87f0a45858277f6a4; local task-record commit 786cd0d4297818d99c6d97153b3e91a480f7e33563ec3c555540e9caf8dd98a4. Plan execution and schema validation remain pending.",
+      "status": "implemented",
+      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2"
     },
     {
       "repository": "Ivan-VHS/HopeYouRise",
-      "role": "Canonical reusable game-engine project: authoritative bounded C17 runtime, Zig numerical conformance and C# / Avalonia desktop authoring editor.",
-      "contribution": "Keep the C17 world authoritative; expose a versioned editor C ABI; provide native bridge tests and a C# desktop authoring slice while preserving Zig conformance and Reaper/Duck/VentuSample/Potreby ownership boundaries.",
+      "contribution": "Keep the C17 world authoritative and mirror all 15 canonical Reaper runtime-v2 modules, their engine adapter and expanded regression fixture as integration snapshots with explicit owner boundaries.",
       "deliverables": [
-        ".github/workflows/contract-evidence-release.yml",
-        ".github/workflows/engine-ci.yml",
-        ".github/workflows/hyr-engine.yml",
-        ".github/workflows/portfolio-bundle.yml",
-        ".github/workflows/zig.yml",
-        ".portfolio/task.json",
-        ".zigversion",
-        "README.md",
-        "docs/ARCHITECTURE_V2.md",
-        "docs/CHAT_DEVELOPMENT_CATALOG.md",
-        "docs/HYR_EDITOR_PORTFOLIO_DELIVERY_V1.md",
-        "docs/HYR_ZIG_NATIVE_PROFILE_V1.md",
-        "docs/PORTFOLIO_ARCHIVE.md",
-        "docs/ROADMAP.md",
-        "docs/TECH_STACK_AND_OWNERSHIP_V1.md",
-        "editor/HyrEditor/App.axaml",
-        "editor/HyrEditor/App.axaml.cs",
-        "editor/HyrEditor/HyrEditor.csproj",
-        "editor/HyrEditor/MainWindow.axaml",
-        "editor/HyrEditor/MainWindow.axaml.cs",
-        "editor/HyrEditor/Native/HyrNative.cs",
-        "editor/HyrEditor/Program.cs",
-        "editor/HyrEditor/README.md",
-        "engine/hyr/CMakeLists.txt",
-        "engine/hyr/include/hyr/hyr_editor_bridge.h",
-        "engine/hyr/src/editor_bridge.c",
-        "engine/hyr/tests/test_editor_bridge.c",
-        "engine/hyr/zig/README.md",
-        "engine/hyr/zig/src/hyr.zig",
-        "portfolio/README.md",
-        "provenance/PORTFOLIO_BUNDLE_INPUTS_V1.tsv",
-        "provenance/source-repositories.v1.json",
-        "scripts/build_portfolio_bundle.py",
-        "scripts/build_portfolio_bundle.sh"
+        "docs/HYR_REAPER_RUNTIME_V3.md",
+        "integrations/reaper/hyr/backend/hope_you_rise.rpr",
+        "integrations/reaper/tests/hope_you_rise_runtime_v2.rpr",
+        "integrations/reaper/games/hope_you_rise/runtime/world_runtime.rpr",
+        "integrations/reaper/games/hope_you_rise/runtime/spatial_partition.rpr",
+        "integrations/reaper/games/hope_you_rise/runtime/animation_graph.rpr",
+        "integrations/reaper/games/hope_you_rise/runtime/rollback_timeline.rpr",
+        "integrations/reaper/games/hope_you_rise/runtime/asset_catalog.rpr",
+        "integrations/reaper/games/hope_you_rise/runtime/particle_runtime.rpr",
+        "integrations/reaper/games/hope_you_rise/runtime/frame_graph.rpr",
+        "integrations/reaper/games/hope_you_rise/runtime/ai_behavior.rpr",
+        "integrations/reaper/games/hope_you_rise/runtime/input_router.rpr",
+        "integrations/reaper/games/hope_you_rise/runtime/deterministic_rng.rpr",
+        "integrations/reaper/games/hope_you_rise/runtime/transform_hierarchy.rpr",
+        "integrations/reaper/games/hope_you_rise/runtime/navigation_graph.rpr",
+        "integrations/reaper/games/hope_you_rise/runtime/event_bus.rpr",
+        "integrations/reaper/games/hope_you_rise/runtime/scene_streaming.rpr",
+        "integrations/reaper/games/hope_you_rise/runtime/material_pipeline.rpr"
       ],
-      "evidence": "HopeYouRise PR #6 merged as b9edbdc7feed9dd0d59e69a0f406c595a317b05a58a60a8892421a6949357a88. Main currently includes the native/editor integration at 9e156b2900068c5c732ff257dab027523fad2c0cc837b7ff95a607a047e47161. Commit 27c82d9aa287db17fe6f251642354cc224d9b6d184d95ece47e469d7f42caa9b wires hyr_editor_bridge as a shared CMake target and registers the editor, physics, replay and rollback tests once while preserving Zig/Jolt targets. The old contract-workflow domain assertion and stale-SHA Windows checkout have been repaired. OmniRepo participation passed on an earlier main revision; the latest C17/Zig/Windows/.NET workflow runs on current main are still queued, so this row remains implemented, not verified. The portfolio packager is expanded to include full source snapshots of all 12 companion repositories, exact pinned commits, recursive submodules/LFS and fail-closed 13-row validation.",
-      "status": "implemented"
+      "evidence": "All 15 Reaper policy module mirrors, adapter and expanded test are committed on main. Integration doc commit fbbbb899b2b4f3bcf0a2c0da2a8e55898824eb698181af5d7cb0b25988ec7aac; expanded test mirror commit 73b3c3b5c00044818670d7454d69730badede730a1e779ad3d648f20946e35ed; adapter mirror commit 05ff63b8d29b9f5a6f74108684f567bde06ac6219b20faf442ce2c4a314207c9; local task-record commit fd077eb3f761abd435e8a3c2a9102528bfab98da80eaaf147813670f080d7125. Reaper/native CI results remain pending at last observation.",
+      "status": "implemented",
+      "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2"
     }
   ],
-  "completion_rule": "Do not mark this task verified until all 13 local records and deliverables are present; the HopeYouRise archive workflow successfully compiles/tests C17 and Zig 0.17.1, confirms the archive contains no Python artifacts, uploads the ZIP+SHA-256 artifact, and the Reaper portfolio validation gate passes on the recorded source heads.",
+  "completion_rule": "Keep this task implemented, not verified, until all 13 local .portfolio/task.json files use this task_id and name existing deliverables; Reaper reference-engine and VM conformance both pass on the same SHA; HYR C17 CTest and Zig 0.17.1 conformance pass on the exact native source SHA; and the Reaper portfolio gate validates the complete 13-row work order. Optional SDL2/image-codec jobs must be reported separately from the dependency-free core.",
   "updated_at": "2027-01-01"
 }
