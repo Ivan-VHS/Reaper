@@ -25,8 +25,14 @@ typedef struct {
 
 static void prepare_response(MockChannel *mock) {
     static const char payload[] =
-        "{\"schema\":\"vhs.module-result.v1\",\"request_id\":\"req-1\",\"ok\":true,\"result\":42}";
-    uint32_t length = (uint32_t)(sizeof(payload) - 1U);
+        "{\\\"schema\\\":\\\"vhs.module-result.v1\\\",\\\"request_id\\\":\\\"req-1\\\",\\\"ok\\\":true,\\\"result\\\":42}";
+    static const char mismatched_payload[] =
+        "{\\\"schema\\\":\\\"vhs.module-result.v1\\\",\\\"request_id\\\":\\\"req-2\\\",\\\"ok\\\":true,\\\"result\\\":42}";
+    const char *selected_payload = mock->force_mismatched_response_id != 0
+        ? mismatched_payload : payload;
+    size_t selected_length = strlen(selected_payload);
+    uint32_t length = (uint32_t)selected_length;
+
     mock->response[0] = (unsigned char)((length >> 24U) & 0xFFU);
     mock->response[1] = (unsigned char)((length >> 16U) & 0xFFU);
     mock->response[2] = (unsigned char)((length >> 8U) & 0xFFU);
