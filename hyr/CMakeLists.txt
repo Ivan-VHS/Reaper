@@ -115,6 +115,8 @@ if(HYR_ENABLE_TESTS)
     add_test(NAME hyr-techniques COMMAND hyr-techniques-tests)
 endif()
 
+include(GNUInstallDirs)
+
 if(HYR_BUILD_IMAGE_CODECS)
     find_package(JPEG REQUIRED)
     find_package(PNG REQUIRED)
@@ -145,7 +147,6 @@ if(HYR_BUILD_SDL_HOST)
     endif()
     install(TARGETS hyr_sdl_host ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
 endif()
-include(GNUInstallDirs)
 install(TARGETS hyr hyr_audio ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
 install(DIRECTORY include/hyr/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/hyr
         FILES_MATCHING PATTERN "*.h")
