@@ -635,7 +635,7 @@ else()
 endif()
 
 # Reaper-owned static ELF64 linker: ET_REL objects -> ET_EXEC image.
-add_library(reaper_elf64_linker STATIC src/elf64_link.c)
+add_library(reaper_elf64_linker STATIC src/elf64_link.c src/elf64_limine_link.c)
 target_include_directories(reaper_elf64_linker PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(reaper_elf64_linker PUBLIC reaper_elf64_writer)
 set_target_properties(reaper_elf64_linker PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -1450,6 +1450,11 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-elf64-linker-tests PRIVATE reaper_elf64_linker)
  reaper_enable_native_test_assertions(reaper-elf64-linker-tests)
  add_test(NAME native-elf64-linker COMMAND reaper-elf64-linker-tests)
+
+ add_executable(reaper-elf64-limine-linker-tests tests/test_elf64_limine_link.c)
+ target_link_libraries(reaper-elf64-limine-linker-tests PRIVATE reaper_elf64_linker)
+ reaper_enable_native_test_assertions(reaper-elf64-limine-linker-tests)
+ add_test(NAME native-elf64-limine-linker COMMAND reaper-elf64-limine-linker-tests)
 
  add_test(NAME native-reaper-freestanding-backend
     COMMAND ${CMAKE_COMMAND}
