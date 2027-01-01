@@ -1,0 +1,47 @@
+name: Reaper portfolio gateway v1
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "backend/portfolio_gateway.v1.rpr"
+      - "tests/portfolio_gateway.v1.rpr"
+      - "docs/REAPER_PORTFOLIO_GATEWAY_V1.md"
+      - "portfolio-work-order.json"
+      - ".portfolio/task.json"
+      - ".github/workflows/reaper-portfolio-gateway.yml"
+  push:
+    branches: [main]
+    paths:
+      - "backend/portfolio_gateway.v1.rpr"
+      - "tests/portfolio_gateway.v1.rpr"
+      - "docs/REAPER_PORTFOLIO_GATEWAY_V1.md"
+      - "portfolio-work-order.json"
+      - ".portfolio/task.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gateway-contract:
+    name: Validate central 13-repository ingress
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check gateway and conformance fixture
+        run: |
+          python -m reaper --check backend/portfolio_gateway.v1.rpr
+          python -m reaper --check tests/portfolio_gateway.v1.rpr
+      - name: Execute fail-closed portfolio gateway tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m reaper tests/portfolio_gateway.v1.rpr | tee portfolio-gateway-v1.txt
+          grep -qx "REAPER_PORTFOLIO_GATEWAY_V1:PASS" portfolio-gateway-v1.txt
