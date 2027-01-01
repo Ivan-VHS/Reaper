@@ -1,0 +1,36 @@
+# Reaper portfolio gateway v1 — fail-closed conformance tests.
+import "../backend/portfolio_gateway.v1.rpr" as gateway
+
+assert(gateway["repository_count_v1"]() == 13, "all 13 accessible repositories must be registered")
+assert(gateway["peer_count_v1"]() == 12, "Reaper plus 12 peer repositories")
+assert(gateway["operation_count_v1"]() == 40, "the initial operation catalogue must contain 40 named routes")
+assert(gateway["validate_portfolio_v1"]()[0], "portfolio catalogue and operation ownership must validate")
+assert(gateway["find_repository_v1"]("Ivan-VHS/HopeYouRise")[0] == "hope-you-rise", "HopeYouRise route must resolve by full name")
+assert(gateway["find_repository_v1"]("kaskad")[1] == "Ivan-VHS/Kaskad", "Kaskad route must resolve by stable ID")
+assert(gateway["find_repository_v1"]("unknown-repository") == nothing, "unknown repositories are not resolved")
+
+make read_plan := gateway["plan_operation_v1"]("oplague", "device.snapshot.validate", ["device.read"], 256, 1024)
+assert(read_plan[0] and read_plan[1] == "plan_only", "read-only evidence contract returns a plan, not execution")
+
+make audio_plan := gateway["plan_operation_v1"]("ventusample", "audio.dsp.render", ["audio.dsp.render"], 4096, 8192)
+assert(audio_plan[0] and audio_plan[1] == "plan_only", "DSP call requires a peer-owned adapter and remains plan-only")
+
+make denied := gateway["plan_operation_v1"]("dak", "kernel.operation.dispatch", [], 64, 1024)
+assert(not denied[0] and denied[1] == "PF-E0105", "privileged kernel request without a grant is denied")
+
+make too_large := gateway["plan_operation_v1"]("noi", "media.asset.validate", [], 2048, 1024)
+assert(not too_large[0] and too_large[1] == "PF-E0104", "payload larger than budget is rejected")
+
+make bad_budget := gateway["plan_operation_v1"]("builder-upt", "build.manifest.validate", [], -1, 1024)
+assert(not bad_budget[0] and bad_budget[1] == "PF-E0103", "negative payload length is rejected")
+
+make unknown_operation := gateway["plan_operation_v1"]("oplague", "driver.package.install", ["driver.install"], 64, 1024)
+assert(not unknown_operation[0] and unknown_operation[1] == "PF-E0102", "unregistered driver install cannot be routed")
+
+make github_action := gateway["plan_operation_v1"]("sam", "github.merge.request", ["github.merge.request"], 128, 1024)
+assert(github_action[0] and github_action[1] == "plan_only", "GitHub mutation remains a SAM-owned plan")
+
+make handbook := gateway["plan_operation_v1"]("kungen", "curriculum.lookup", ["handbook.read"], 128, 1024)
+assert(handbook[0] and handbook[2][2] == "documentation_only", "Kungen remains a content/documentation boundary")
+
+emit "REAPER_PORTFOLIO_GATEWAY_V1:PASS"
