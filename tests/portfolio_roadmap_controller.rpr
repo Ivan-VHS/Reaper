@@ -1,8 +1,13 @@
 import "../automation/portfolio/roadmap_controller.rpr" as ctl
+import "../automation/portfolio/step_executor.rpr" as executor
 
 assert(ctl["portfolio_dependencies_verified"](["verified", "verified"]), "all verified dependencies admit a step")
 assert(not ctl["portfolio_dependencies_verified"](["verified", "blocked"]), "a blocked dependency blocks the step")
 assert(not ctl["portfolio_dependencies_verified"]([]), "an empty dependency list must not imply readiness")
+assert(ctl["portfolio_dependencies_satisfied"]([], true), "root steps require an explicit root marker")
+assert(not ctl["portfolio_dependencies_satisfied"]([], false), "empty dependencies without a root marker are denied")
+assert(ctl["portfolio_dependencies_satisfied"](["verified"], false), "dependent steps require verified predecessors")
+assert(not ctl["portfolio_dependencies_satisfied"](["implemented"], false), "implemented is not a verified dependency")
 
 assert(ctl["portfolio_effect_allowed"]("read", false), "read operations are allowed without mutation approval")
 assert(ctl["portfolio_effect_allowed"]("test", false), "bounded test operations are allowed without mutation approval")
@@ -45,5 +50,74 @@ assert(not ctl["portfolio_receipt_admissible"](true, true, true, true, true, tru
 assert(ctl["portfolio_completion_gate"](13, 13, true, true, true, true), "all repositories and global checks are required")
 assert(not ctl["portfolio_completion_gate"](12, 13, true, true, true, true), "one missing repository blocks portfolio completion")
 assert(not ctl["portfolio_completion_gate"](13, 13, true, true, true, false), "global portfolio gate is mandatory")
+
+make valid_envelope := executor["portfolio_dispatch_envelope"](
+    "2027-01-01-portfolio-roadmap-auto-realization",
+    "P0-inventory",
+    "Ivan-VHS/Reaper",
+    "feat/portfolio-auto",
+    "0123456789012345678901234567890123456789",
+    "branch_write",
+    "0123456789abcdef0123456789abcdef",
+    "approval-2027-01-01",
+    ["docs/PORTFOLIO_ROADMAP_2027.md"],
+    [],
+    true,
+    true,
+    true,
+    true,
+    false,
+    0,
+    2,
+    300,
+    65536
+)
+assert(size(valid_envelope) == 14, "approved root step creates a typed bounded dispatch envelope")
+
+make main_branch_envelope := executor["portfolio_dispatch_envelope"](
+    "2027-01-01-portfolio-roadmap-auto-realization",
+    "P0-inventory",
+    "Ivan-VHS/Reaper",
+    "main",
+    "0123456789012345678901234567890123456789",
+    "branch_write",
+    "0123456789abcdef0123456789abcdef",
+    "approval-2027-01-01",
+    ["docs/PORTFOLIO_ROADMAP_2027.md"],
+    [],
+    true,
+    true,
+    true,
+    true,
+    false,
+    0,
+    2,
+    300,
+    65536
+)
+assert(size(main_branch_envelope) == 0, "main is never an execution target")
+
+make unsafe_path_envelope := executor["portfolio_dispatch_envelope"](
+    "2027-01-01-portfolio-roadmap-auto-realization",
+    "P0-inventory",
+    "Ivan-VHS/Reaper",
+    "feat/portfolio-auto",
+    "0123456789012345678901234567890123456789",
+    "branch_write",
+    "0123456789abcdef0123456789abcdef",
+    "approval-2027-01-01",
+    ["../outside.txt"],
+    [],
+    true,
+    true,
+    true,
+    true,
+    false,
+    0,
+    2,
+    300,
+    65536
+)
+assert(size(unsafe_path_envelope) == 0, "parent traversal is rejected")
 
 emit "PORTFOLIO_ROADMAP_CONTROLLER_V1:PASS"
