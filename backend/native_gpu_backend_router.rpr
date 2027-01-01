@@ -23,7 +23,7 @@ export craft native_gpu_device_valid(device) {
     when device[0] != NATIVE_GPU_DEVICE_SCHEMA or
          not native_gpu_handle_valid(device[1]) or
          not contains(["ready", "degraded"], device[2]) or
-         not contains(["cuda", "vulkan", "d3d12", "d3d12_warp",
+         not contains(["cuda", "hip", "vulkan", "d3d12", "d3d12_warp",
                        "vulkan_cpu", "cpu_simd"], device[3]) or
          not contains(["discrete_gpu", "integrated_gpu", "virtual_gpu",
                        "cpu_software", "software_fallback"], device[4]) or
@@ -37,7 +37,7 @@ export craft native_gpu_device_valid(device) {
         yield false
     }
     when device[9] == false { yield false }
-    when device[3] == "cuda" and device[6] == false { yield false }
+    when contains(["cuda", "hip"], device[3]) and device[6] == false { yield false }
     when device[3] == "d3d12_warp" and device[6] == true { yield false }
     when device[3] == "vulkan_cpu" and device[6] == true { yield false }
     when device[3] == "cpu_simd" and device[6] == true { yield false }
@@ -99,7 +99,7 @@ export craft native_gpu_backend_rank(device, request) {
         yield 999
     }
     when request[2] == "compute" {
-        when device[3] == "cuda" { yield 0 }
+        when contains(["cuda", "hip"], device[3]) { yield 0 }
         when device[3] == "vulkan" and device[6] { yield 1 }
         when device[3] == "d3d12" and device[6] { yield 2 }
         when device[3] == "vulkan_cpu" { yield 3 }
@@ -107,7 +107,7 @@ export craft native_gpu_backend_rank(device, request) {
         when device[3] == "cpu_simd" { yield 5 }
         yield 999
     }
-    when device[3] == "cuda" { yield 0 }
+    when contains(["cuda", "hip"], device[3]) { yield 0 }
     when device[3] == "vulkan" and device[6] { yield 1 }
     when device[3] == "d3d12" and device[6] { yield 2 }
     when device[3] == "vulkan_cpu" { yield 3 }
