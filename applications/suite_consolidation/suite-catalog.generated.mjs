@@ -424,6 +424,11 @@ export const SUITE_GROUPS = [
         "repo:hope-you-rise",
         "HopeYouRise",
         "⚔"
+      ],
+      [
+        "internal:entropy-relay",
+        "ENTROPY RELAY",
+        "E"
       ]
     ]
   },
@@ -2258,6 +2263,20 @@ export const SUITE_MODULES = [
     "source": "Ivan-VHS/HopeYouRise@3a66ce6fe97b7a393c1bc4d063dd30db9b7eb17caa0ca326ea5c68cd053174c0",
     "status": "engine-contract-only",
     "runtime_boundary": "Reusable game engine host bridge; no direct kernel, device-driver or permission authority",
+    "capabilities": [],
+    "summary": "",
+    "group": "DAK Play",
+    "suite_id": "dak-play"
+  },
+  {
+    "id": "internal:entropy-relay",
+    "name": "ENTROPY RELAY",
+    "glyph": "E",
+    "kind": "internal-game",
+    "owner_repository": "Ivan-VHS/DAK",
+    "source": "projects/entropy-relay/",
+    "status": "android-port-required",
+    "runtime_boundary": "Standalone C#/.NET 9 game; deterministic five-phase logic remains a game implementation, not an operating-system service.",
     "capabilities": [],
     "summary": "",
     "group": "DAK Play",
