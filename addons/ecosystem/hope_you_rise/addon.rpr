@@ -1,0 +1,30 @@
+# Reaper Ecosystem Addon: Ivan-VHS/HopeYouRise
+# Layer: deterministic-game-engine | Native target: hyr-c17
+
+make ADDON_SCHEMA := "reaper.ecosystem-addon.v1"
+make ADDON_ID := "reaper.addon.hope_you_rise"
+make SOURCE_REPO := "Ivan-VHS/HopeYouRise"
+make ADDON_LAYER := "deterministic-game-engine"
+make NATIVE_TARGET := "hyr-c17"
+make ADDON_ROLE := "Reusable deterministic game-engine runtime, simulation, CPU rendering, collision, input and replay"
+make CAPABILITIES := ["world-entity-runtime", "fixed-step-simulation", "state-hashing", "cpu-renderer", "collision-primitives", "animation-scenes", "input-timeline", "rollback-replay", "asset-contracts"]
+
+craft capabilities() {
+    yield CAPABILITIES
+}
+
+craft register_backend_extension() {
+    yield {
+        "schema": ADDON_SCHEMA,
+        "id": ADDON_ID,
+        "source_repo": SOURCE_REPO,
+        "layer": ADDON_LAYER,
+        "native_target": NATIVE_TARGET,
+        "capabilities": CAPABILITIES,
+        "parity_required": true
+    }
+}
+
+craft addon_status() {
+    yield ADDON_ID ++ " | target=" ++ NATIVE_TARGET ++ " | layer=" ++ ADDON_LAYER
+}
