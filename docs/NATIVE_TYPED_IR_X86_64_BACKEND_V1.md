@@ -47,6 +47,7 @@ Every input is verified by reaper_typed_ir_verify before lowering. A target mism
 Canonical Typed IR v1
   -> Typed IR verifier
   -> target/ABI/shape gate
+  -> verified x86-64 Machine IR v1
   -> x86-64 SysV instruction encoder
   -> bounded stack-slot layout
   -> checked arithmetic failure edges
@@ -57,7 +58,7 @@ Canonical Typed IR v1
 The native backend is connected in root CMakeLists.txt as:
 
 - reaper_elf64_writer — existing ELF64 writer, now a reusable static target;
-- reaper_native_x86_64_backend — Typed IR to x86-64 machine-code emitter;
+- reaper_native_x86_64_backend — verified Typed IR to x86-64 Machine IR v1 to machine-code emitter;
 - reaper-native-x86-64-backend-tests — focused positive/negative object tests.
 
 ## Explicit exclusions
@@ -75,6 +76,8 @@ This is not yet a complete Reaper compiler or whole-source AOT route. It does no
 - execution/loading of emitted objects.
 
 The repository's existing DABI64 LIR-to-assembly backend remains a separate target-specific path. DABI64 is not SysV AMD64 and must not be selected by this emitter.
+
+**Separate end-to-end consumer:** `reaper_native_compile_expression_elf64` now adapts the existing native expression frontend and verified HIR/MIR/LIR to Canonical Typed IR v1, invokes this backend, emits a startup object, resolves relocations with the in-tree ELF64 linker and produces a runnable static ELF64 ET_EXEC for a bounded signed-i64 expression profile. See [REAPER_NATIVE_AOT_TO_EXECUTABLE_V1.md](REAPER_NATIVE_AOT_TO_EXECUTABLE_V1.md). This consumer does not expand the standalone backend's IR subset or make the whole language native.
 
 ## Verification
 

@@ -110,5 +110,18 @@ class SelfHostingBootstrapTests(unittest.TestCase):
             "SELFHOST_EXECUTION_KERNEL_V2_OK",
         )
 
+    def test_stage_zero_smoke_covers_functions_loops_lists_imports_and_output(self) -> None:
+        self._run_selfhost_program(
+            "selfhost/bootstrap_stage0_smoke.rpr",
+            "BOOTSTRAP_STAGE0_SMOKE_OK",
+        )
+
+    def test_five_domains_share_the_verified_native_codegen_path(self) -> None:
+        self._run_selfhost_program(
+            "selfhost/five_domain_native_codegen.rpr",
+            "REAPER_FIVE_DOMAIN_NATIVE_CODEGEN_OK",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

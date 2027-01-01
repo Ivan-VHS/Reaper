@@ -1,12 +1,11 @@
-# Clo Reaper — Flow-First Language Platform
-
-**Windows release trust:** Reaper Studio tagged releases can Authenticode-sign the Windows application and setup installer. The release workflow retains its GitHub provenance attestation. See [release trust guidance](docs/RELEASE_TRUST.md); this does not bypass SmartScreen or antivirus scanning.
+# Reaper — The Universal Language for Software & Systems Engineering
 
 > **Project Atlas:** [Interactive module explorer](PROJECT_ATLAS.html) · [Architecture map](PROJECT_ATLAS.md) · [Control Center](control-center/index.html)
 
 **English** · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
-<p align="center"><strong>CLO REAPER / LANGUAGE CORE / TOOLCHAIN / STUDIO</strong></p>
+<p align="center"><strong>THE UNIVERSAL NATIVE LANGUAGE</strong></p>
+<p align="center"><strong>One semantic core. Verified compilation. Native execution.</strong></p>
 <p align="center">[English (US)](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)</p>
 <p align="center"><sub>SOVEREIGN EDITION 2027 · CLO REAPER</sub></p>
 
@@ -17,7 +16,9 @@
 - REPL, JSON output, execution limits and optional hash-chained audit logs.
 - Tooling and integrations for editors, frameworks and local project workbenches.
 
-Clo Reaper is the integrated language platform built around the Reaper programming language: editor, compiler, runtime, and integrations form one contract-driven toolchain.
+Reaper is being engineered as one universal programming language and native compiler platform for the whole software stack: product and AI/data systems, cloud and distributed services, full-stack applications and developer tools, operating systems and security software, and enterprise/financial infrastructure. Its defining architectural goal is one coherent semantic core—from types, ownership and effects through verified IR and target-specific code generation—instead of five disconnected languages or runtimes.
+
+The product promise is ambitious; implementation claims stay evidence-based. The current direct native executable path is a bounded signed-i64 expression profile for Linux x86-64/ELF64. It is not yet full-language AOT, a general-purpose target-neutral Machine IR backend, or a direct PE/COFF compiler. The scalar target-specific x86-64 Machine IR v1 is implemented and verified. A public `reaper-native-aot` driver exposes this bounded route; see [the native AOT contract](docs/REAPER_NATIVE_AOT_TO_EXECUTABLE_V1.md) for its exact supported subset and promotion gates.
 
 The Python reference runtime is the primary executable language implementation. Native C17 libraries and integrations are developing alongside it; they do not yet imply full native compiler parity, self-hosting or native ahead-of-time compilation for every language feature.
 

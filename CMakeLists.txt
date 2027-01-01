@@ -473,6 +473,13 @@ reaper_add_source_module(reaper_ir_objects
     src/lower.c
 )
 
+# Keep the standalone compiler-IR implementation in the native core object graph.
+# Canonical HIR/MIR/LIR verification and native AST-to-HIR frontend.
+reaper_add_source_module(reaper_compiler_ir_objects
+    src/compiler_ir.c
+    src/compiler_frontend.c
+)
+
 # Bounded caller-workspace CFG dominance analysis for canonical SSA verification.
 add_library(reaper_cfg_dominance STATIC src/cfg_dominance.c)
 target_sources(reaper_cfg_dominance PRIVATE src/universum_ir_v1.c)
@@ -512,6 +519,44 @@ if(MSVC)
     target_compile_options(reaper_typed_ir_v2 PRIVATE /W4)
 else()
     target_compile_options(reaper_typed_ir_v2 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+# Direct machine-code emission from verified Canonical Typed IR.
+# The serializer and x86-64 target backend are independent static leaves.
+add_library(reaper_elf64_writer STATIC src/elf64.c)
+target_include_directories(reaper_elf64_writer PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_elf64_writer PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_elf64_writer PRIVATE /W4)
+else()
+    target_compile_options(reaper_elf64_writer PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+# Reaper-owned static ELF64 linker: ET_REL objects -> ET_EXEC image.
+add_library(reaper_elf64_linker STATIC src/elf64_link.c)
+target_include_directories(reaper_elf64_linker PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_elf64_linker PUBLIC reaper_elf64_writer)
+set_target_properties(reaper_elf64_linker PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_elf64_linker PRIVATE /W4)
+else()
+    target_compile_options(reaper_elf64_linker PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+add_library(reaper_native_x86_64_backend STATIC
+    src/native_x86_64_backend.c
+    src/machine_ir_x86_64.c
+)
+target_include_directories(reaper_native_x86_64_backend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_native_x86_64_backend PUBLIC
+    reaper_typed_ir
+    reaper_elf64_writer
+)
+set_target_properties(reaper_native_x86_64_backend PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_native_x86_64_backend PRIVATE /W4)
+else()
+    target_compile_options(reaper_native_x86_64_backend PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
 # Independent v1 semantic admission verifier for effects, ownership and budgets.
@@ -701,6 +746,91 @@ target_include_directories(reaper_native_backend PUBLIC
 )
 target_link_libraries(reaper_native_backend PUBLIC reaper_core reaper_dabi64_runtime)
 
+# One supported facade over the existing C17 lexer, parser, typed-IR verifier
+# and bounded expression compiler. The prior source pipeline is now built.
+add_library(reaper_compiler_pipeline STATIC src/compiler_pipeline.c)
+target_include_directories(reaper_compiler_pipeline PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_compiler_pipeline PUBLIC reaper_core)
+
+# Full bounded source-to-process-executable route for Reaper i64 expressions.
+# All source semantics stay in Reaper's verified frontend/IR contracts;
+# x86-64 encoding and ELF64 writing/linking are explicit target components.
+add_library(reaper_native_expression_elf64 STATIC src/native_expression_elf64.c)
+target_include_directories(reaper_native_expression_elf64 PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+target_link_libraries(reaper_native_expression_elf64 PUBLIC
+    reaper_core
+    reaper_native_x86_64_backend
+    reaper_elf64_linker
+)
+set_target_properties(reaper_native_expression_elf64 PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_native_expression_elf64 PRIVATE /W4)
+else()
+    target_compile_options(reaper_native_expression_elf64 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+# User-facing driver for the qualified Reaper source -> static ELF64 AOT slice.
+add_executable(reaper-native-aot src/native_expression_elf64_cli.c)
+target_link_libraries(reaper-native-aot PRIVATE reaper_native_expression_elf64)
+if(MSVC)
+    target_compile_options(reaper-native-aot PRIVATE /W4)
+else()
+    target_compile_options(reaper-native-aot PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+add_library(reaper_facade STATIC src/facade.c)
+target_include_directories(reaper_facade PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_facade PUBLIC reaper_core reaper_compiler_pipeline)
+if(MSVC)
+    target_compile_options(reaper_compiler_pipeline PRIVATE /W4)
+    target_compile_options(reaper_facade PRIVATE /W4)
+else()
+    target_compile_options(reaper_compiler_pipeline PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    target_compile_options(reaper_facade PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+set_target_properties(reaper_native_backend PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_native_backend PRIVATE /W4)
+else()
+    target_compile_options(reaper_native_backend PRIVATE
+        -Wall -Wextra -Wpedantic -Wconversion -Wshadow
+    )
+endif()
+
+# The optional libFuzzer build instruments the real C17 frontend objects.
+# Keep this out of ordinary builds and require upstream Clang's libFuzzer runtime.
+if(REAPER_BUILD_FUZZERS)
+    if(NOT CMAKE_C_COMPILER_ID STREQUAL "Clang")
+        message(FATAL_ERROR "REAPER_BUILD_FUZZERS requires upstream Clang with libFuzzer support")
+    endif()
+
+    foreach(target reaper_frontend_objects reaper_native_backend)
+        target_compile_options(${target} PRIVATE
+            -fsanitize=fuzzer-no-link,address,undefined
+            -fno-omit-frame-pointer
+        )
+    endforeach()
+
+    add_executable(reaper-native-frontend-fuzz tests/fuzz_native_frontend.c)
+    target_link_libraries(reaper-native-frontend-fuzz PRIVATE reaper_native_backend)
+    target_compile_options(reaper-native-frontend-fuzz PRIVATE
+        -fsanitize=fuzzer,address,undefined
+        -fno-omit-frame-pointer
+    )
+    target_link_options(reaper-native-frontend-fuzz PRIVATE
+        -fsanitize=fuzzer,address,undefined
+    )
+endif()
+
+
+# The static core is also linked into the optional shared ABI bridge.
+set_target_properties(reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog reaper_capability_suite reaper_lineage reaper_architecture reaper_snapshot_audit reaper_system_features reaper_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+# The static core is also linked into the optional shared ABI bridge.
+set_target_properties(reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog reaper_capability_suite reaper_lineage reaper_architecture reaper_snapshot_audit reaper_system_features reaper_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+
 # Bounded, capability-gated host platform ABI; OS-specific work stays in adapters.
 add_library(reaper_platform_runtime STATIC src/platform_runtime.c)
 target_include_directories(reaper_platform_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -728,6 +858,88 @@ if(REAPER_BUILD_TESTS)
    target_compile_options(${target} PRIVATE -UNDEBUG)
   endif()
  endfunction()
+
+ # Exercise the public compiler driver, not just its C library API.
+ set(REAPER_NATIVE_AOT_CLI_IMAGE "${CMAKE_CURRENT_BINARY_DIR}/native-aot-cli-answer.elf")
+ add_test(NAME native-reaper-cli-source-to-elf64
+  COMMAND $<TARGET_FILE:reaper-native-aot>
+   "${CMAKE_CURRENT_SOURCE_DIR}/examples/native/aot_answer.rpr"
+   -o "${REAPER_NATIVE_AOT_CLI_IMAGE}")
+ set_tests_properties(native-reaper-cli-source-to-elf64
+  PROPERTIES FIXTURES_SETUP reaper_native_aot_cli_image)
+ 
+ # Verify the complete bounded Reaper source -> x86-64 ELF64 process image.
+ set(REAPER_NATIVE_EXPRESSION_FIXTURE_DIR "${CMAKE_CURRENT_BINARY_DIR}/native-expression-elf64-fixtures")
+ file(MAKE_DIRECTORY "${REAPER_NATIVE_EXPRESSION_FIXTURE_DIR}")
+ add_executable(reaper-native-expression-elf64-tests tests/test_native_expression_elf64.c)
+ target_link_libraries(reaper-native-expression-elf64-tests PRIVATE reaper_native_expression_elf64)
+ add_dependencies(reaper-native-expression-elf64-tests reaper-native-aot)
+ target_compile_definitions(reaper-native-expression-elf64-tests PRIVATE
+  REAPER_NATIVE_EXPRESSION_FIXTURE_DIR=\"${REAPER_NATIVE_EXPRESSION_FIXTURE_DIR}\"
+ )
+ reaper_enable_native_test_assertions(reaper-native-expression-elf64-tests)
+ add_test(NAME native-reaper-source-to-elf64-image
+  COMMAND reaper-native-expression-elf64-tests)
+ set_tests_properties(native-reaper-source-to-elf64-image
+  PROPERTIES FIXTURES_SETUP reaper_native_expression_elf64_images)
+
+ if(CMAKE_SYSTEM_NAME STREQUAL "Linux"
+    AND NOT CMAKE_CROSSCOMPILING
+    AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
+  find_package(Python3 COMPONENTS Interpreter QUIET)
+  if(Python3_Interpreter_FOUND)
+   add_test(NAME native-reaper-cli-executable-runs
+    COMMAND ${Python3_EXECUTABLE}
+     "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_native_aot_cli.py"
+     "${REAPER_NATIVE_AOT_CLI_IMAGE}")
+   set_tests_properties(native-reaper-cli-executable-runs
+    PROPERTIES FIXTURES_REQUIRED reaper_native_aot_cli_image)
+
+   add_test(NAME native-reaper-cli-rejects-unsupported-source
+    COMMAND ${Python3_EXECUTABLE}
+     "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_native_aot_cli_reject.py"
+     "$<TARGET_FILE:reaper-native-aot>"
+     "${CMAKE_CURRENT_SOURCE_DIR}/examples/native/aot_unsupported.rpr"
+     "${CMAKE_CURRENT_BINARY_DIR}/native-aot-cli-unsupported.elf")
+
+   add_test(NAME native-reaper-source-to-elf64-execution
+    COMMAND ${Python3_EXECUTABLE}
+     "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_native_expression_elf64.py"
+     "${REAPER_NATIVE_EXPRESSION_FIXTURE_DIR}")
+   set_tests_properties(native-reaper-source-to-elf64-execution
+    PROPERTIES FIXTURES_REQUIRED reaper_native_expression_elf64_images)
+  endif()
+ endif()
+
+ # The object writer emits an x86-64 ELF fixture on any build host.
+ # Execution of that fixture is qualified only on native Linux x86-64.
+ set(REAPER_NATIVE_X64_FIXTURE_DIR "${CMAKE_CURRENT_BINARY_DIR}/native-x86-64-fixtures")
+ file(MAKE_DIRECTORY "${REAPER_NATIVE_X64_FIXTURE_DIR}")
+ add_executable(reaper-native-x86-64-backend-tests tests/test_native_x86_64_backend.c)
+ target_link_libraries(reaper-native-x86-64-backend-tests PRIVATE reaper_native_x86_64_backend)
+ target_compile_definitions(reaper-native-x86-64-backend-tests PRIVATE
+  REAPER_NATIVE_X64_FIXTURE_DIR=\"${REAPER_NATIVE_X64_FIXTURE_DIR}\"
+ )
+ reaper_enable_native_test_assertions(reaper-native-x86-64-backend-tests)
+ add_test(NAME native-reaper-x86-64-typed-ir-elf64
+  COMMAND reaper-native-x86-64-backend-tests)
+ set_tests_properties(native-reaper-x86-64-typed-ir-elf64
+  PROPERTIES FIXTURES_SETUP reaper_native_x64_objects)
+
+ if(CMAKE_SYSTEM_NAME STREQUAL "Linux"
+    AND NOT CMAKE_CROSSCOMPILING
+    AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
+  find_package(Python3 COMPONENTS Interpreter QUIET)
+  if(Python3_Interpreter_FOUND)
+   add_test(NAME native-reaper-x86-64-emitted-object-execution
+    COMMAND ${Python3_EXECUTABLE}
+     "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_native_x86_64_backend.py"
+     "${CMAKE_C_COMPILER}"
+     "${REAPER_NATIVE_X64_FIXTURE_DIR}")
+   set_tests_properties(native-reaper-x86-64-emitted-object-execution
+    PROPERTIES FIXTURES_REQUIRED reaper_native_x64_objects)
+  endif()
+ endif()
 
     add_executable(reaper2-catalog-tests tests/test_reaper2_catalog.c)
     target_link_libraries(reaper2-catalog-tests PRIVATE reaper2_catalog)

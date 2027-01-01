@@ -1,6 +1,6 @@
 # Typed compiler pipeline v1
 
-**Status: partial foundation.** This milestone adds Reaper-written canonical typed IR, source provenance, generic/interface contracts, a bounded HIR/MIR/LIR pass chain and aggregate ABI planning. It deliberately does not claim a finished native compiler. ELF/PE serialization, linking and executable loading remain planned and fail closed.
+**Status: partial foundation with a separate native executable vertical slice.** This milestone adds Reaper-written canonical typed IR, source provenance, generic/interface contracts, a bounded HIR/MIR/LIR pass chain and aggregate ABI planning. The Reaper-authored selfhost object pipeline remains incomplete. Separately, `reaper_native_compile_expression_elf64` connects the C17 native expression frontend through verified HIR/MIR/LIR, Canonical Typed IR v1, verified target-specific x86-64 Machine IR v1, instruction encoding, ELF64 ET_REL and the in-tree static linker to a runnable Linux x86-64 ELF64 ET_EXEC. That route is limited to signed-i64 expressions and does not establish full-language AOT, target-neutral Machine IR or direct PE/COFF parity.
 
 ## 1. Canonical Typed IR, Span and SourceMap
 
@@ -93,11 +93,11 @@ The `native_abi_lower_aggregate` pass expands the selected policy into explicit 
 
 ## 5. ELF64/PE32+ object writer, linker and loader
 
-Source: `selfhost/object_pipeline_contract.rpr`.
+Source: `selfhost/object_pipeline_contract.rpr` for the Reaper-authored selfhost route. The separate C17 expression-to-ELF64 path is documented in [Direct source-to-executable native AOT v1](REAPER_NATIVE_AOT_TO_EXECUTABLE_V1.md).
 
 The object request requires explicit target identity, matching format, architecture-specific machine identifier (ELF x86_64=62, ELF AArch64=183, PE/COFF AMD64=34404), declared process ABI, section and symbol metadata. Link requests reject mixed targets and unverified object inputs. Loader requests require a linked artifact for the exact target and an independent integrity-verification result.
 
-**Status: planned.** The `object_write_elf64`, `object_write_pe32_plus`, `link_executable` and `load_executable` entrypoints intentionally return stable diagnostics instead of placeholder bytes or unsafe execution. ELF headers/sections/symbols/relocations, PE/COFF sections and relocations, symbol resolution, relocation application, executable serialization, import resolution, memory mapping and entrypoint transfer do not yet exist.
+**Status for this selfhost contract: planned.** The `object_write_elf64`, `object_write_pe32_plus`, `link_executable` and `load_executable` entrypoints intentionally return stable diagnostics instead of placeholder bytes or unsafe execution. The separate C17 native expression route has its own ELF64 writer/linker path; it does not make these selfhost entrypoints executable or implement a Reaper-native PE writer. ELF headers/sections/symbols/relocations, PE/COFF sections and relocations, symbol resolution, relocation application, executable serialization, import resolution, memory mapping and entrypoint transfer do not yet exist.
 
 **Separate host-AOT capability:** the checked C17 AOT subset can produce a Windows x64 PE32+ console executable through an installed MinGW-w64 C compiler/linker (`reaper build source.rpr --target windows-x64 -o app.exe`). The external toolchain owns COFF/PE output and linking; the Reaper-native `object_write_pe32_plus` entrypoint remains planned. The AOT target verifies the PE signature, AMD64 machine, PE32+ optional header and executable-image structure before publishing the file. This does not imply a direct Reaper PE writer or a general Windows machine-code backend.
 

@@ -1,4 +1,5 @@
 #include "reaper/native_x86_64_backend.h"
+#include "reaper/machine_ir_x86_64.h"
 
 #include <assert.h>
 #include <stdint.h>
@@ -80,6 +81,71 @@ static void assert_elf64_relocatable(const ReaperElf64Buffer *buffer) {
     assert(buffer->data[5] == 1u); /* ELFDATA2LSB */
     assert(buffer->data[16] == 1u && buffer->data[17] == 0u); /* ET_REL */
     assert(buffer->data[18] == 62u && buffer->data[19] == 0u); /* EM_X86_64 */
+}
+
+static void test_typed_ir_lowers_to_verified_machine_ir(void) {
+    ReaperTypedIrModule module = make_i64_module();
+    ReaperMachineIrX64Instruction instructions[3] = {{0}};
+    ReaperMachineIrX64Module machine_ir = {0};
+    ReaperMachineIrX64Error error = {0};
+
+    assert(reaper_machine_ir_x64_lower_typed_ir(
+        &module, instructions, 3u, &machine_ir, &error
+    ) == REAPER_MACHINE_IR_X64_OK);
+    assert(reaper_machine_ir_x64_verify(&machine_ir, &error));
+    assert(strcmp(machine_ir.target_triple, "x86_64-unknown-linux-gnu") == 0);
+    assert(strcmp(machine_ir.abi, REAPER_MACHINE_IR_X64_ABI_SYSV_AMD64) == 0);
+    assert(machine_ir.instruction_count == 3u);
+    assert(machine_ir.stack_slot_count == 3u);
+    assert(machine_ir.return_slot == 2u);
+    assert(machine_ir.return_value_id == 2u);
+    assert(machine_ir.return_kind == REAPER_MACHINE_IR_X64_VALUE_I64);
+    assert(instructions[0].opcode == REAPER_MACHINE_IR_X64_OP_MOV_IMM_I64);
+    assert(instructions[0].value_kind == REAPER_MACHINE_IR_X64_VALUE_I64);
+    assert(instructions[0].immediate == 20);
+    assert(instructions[1].opcode == REAPER_MACHINE_IR_X64_OP_MOV_IMM_I64);
+    assert(instructions[1].immediate == 22);
+    assert(instructions[2].opcode == REAPER_MACHINE_IR_X64_OP_ADD_I64_CHECKED);
+    assert(instructions[2].lhs_slot == 0u && instructions[2].rhs_slot == 1u);
+    assert(instructions[2].destination_slot == 2u);
+    assert(instructions[2].source_span_id == 3u);
+
+    instructions[2].lhs_slot = 99u;
+    assert(!reaper_machine_ir_x64_verify(&machine_ir, &error));
+    assert(error.status == REAPER_MACHINE_IR_X64_INVALID_OPERAND);
+    instructions[2].lhs_slot = 0u;
+    assert(reaper_machine_ir_x64_verify(&machine_ir, &error));
+
+    instructions[2].value_kind = REAPER_MACHINE_IR_X64_VALUE_U32;
+    assert(!reaper_machine_ir_x64_verify(&machine_ir, &error));
+    assert(error.status == REAPER_MACHINE_IR_X64_UNSUPPORTED_TYPE);
+    instructions[2].value_kind = REAPER_MACHINE_IR_X64_VALUE_I64;
+
+    instructions[1].value_id = instructions[0].value_id;
+    assert(!reaper_machine_ir_x64_verify(&machine_ir, &error));
+    assert(error.status == REAPER_MACHINE_IR_X64_INVALID_ARGUMENT);
+    instructions[1].value_id = 1u;
+
+    machine_ir.return_slot = 1u;
+    assert(!reaper_machine_ir_x64_verify(&machine_ir, &error));
+    assert(error.status == REAPER_MACHINE_IR_X64_INVALID_OPERAND);
+    machine_ir.return_slot = 2u;
+    assert(reaper_machine_ir_x64_verify(&machine_ir, &error));
+
+    instructions[0].source_span_id = 99u;
+    assert(!reaper_machine_ir_x64_verify(&machine_ir, &error));
+    assert(error.status == REAPER_MACHINE_IR_X64_INVALID_PROVENANCE);
+    instructions[0].source_span_id = 3u;
+    assert(reaper_machine_ir_x64_verify(&machine_ir, &error));
+
+    module.target_triple = "aarch64-unknown-linux-gnu";
+    assert(reaper_machine_ir_x64_lower_typed_ir(
+        &module, instructions, 3u, &machine_ir, &error
+    ) == REAPER_MACHINE_IR_X64_TARGET_MISMATCH);
+
+    assert(reaper_machine_ir_x64_lower_typed_ir(
+        &module, instructions, 3u, &machine_ir, NULL
+    ) == REAPER_MACHINE_IR_X64_TARGET_MISMATCH);
 }
 
 static void test_direct_typed_ir_to_elf_object(void) {
@@ -254,11 +320,85 @@ static void test_checked_failure_objects(void) {
     reaper_elf64_buffer_destroy(&object);
 }
 
+static void test_five_domain_profiles_emit_native_objects(void) {
+    static const char *const source_names[] = {
+        "domains/product_ai_data_canary.rpr",
+        "domains/cloud_backend_canary.rpr",
+        "domains/fullstack_devtools_canary.rpr",
+        "domains/systems_security_canary.rpr",
+        "domains/enterprise_fintech_canary.rpr"
+    };
+    static const char *const object_names[] = {
+        "product-ai-data.o",
+        "cloud-backend.o",
+        "fullstack-devtools.o",
+        "systems-security.o",
+        "enterprise-fintech.o"
+    };
+    static const int64_t operands[][2] = {
+        {19, 23},
+        {128, 128},
+        {31, 42},
+        {2048, 2048},
+        {40000, 60000}
+    };
+    static const unsigned char source_text[] = "domain native codegen canary";
+
+    for (size_t index = 0u; index < sizeof object_names / sizeof object_names[0]; ++index) {
+        ReaperSourceFile source = {
+            7u, source_names[index], source_text, sizeof source_text - 1u, 1u
+        };
+        ReaperSpan span = {
+            3u, 7u, 0u, sizeof source_text - 1u,
+            1u, 1u, 1u, (uint32_t)sizeof source_text
+        };
+        ReaperSourceMap source_map = {&source, 1u, &span, 1u};
+        ReaperTypedIrValue values[] = {
+            {0u, 10u, 1u, REAPER_TIR_OP_CONST_I64,
+             REAPER_TIR_NO_ID, REAPER_TIR_NO_ID, operands[index][0], 3u},
+            {1u, 10u, 1u, REAPER_TIR_OP_CONST_I64,
+             REAPER_TIR_NO_ID, REAPER_TIR_NO_ID, operands[index][1], 3u},
+            {2u, 10u, 1u, REAPER_TIR_OP_ADD_I64, 0u, 1u, 0, 3u}
+        };
+        ReaperTypedIrBlock blocks[] = {
+            {10u, 9u, 0u, 3u, REAPER_TIR_TERM_RETURN, 2u,
+             REAPER_TIR_NO_ID, REAPER_TIR_NO_ID, 3u}
+        };
+        ReaperTypedIrFunction functions[] = {
+            {9u, "main", 1u, 0u, 0u, 0u, 1u, 10u, 3u}
+        };
+        ReaperTypedIrModule module = make_i64_module();
+        ReaperElf64Buffer object = {0};
+        ReaperNativeX64Report report;
+        ReaperNativeX64Error error;
+
+        module.source_map = source_map;
+        module.values = values;
+        module.value_count = sizeof values / sizeof values[0];
+        module.blocks = blocks;
+        module.block_count = sizeof blocks / sizeof blocks[0];
+        module.functions = functions;
+        module.function_count = sizeof functions / sizeof functions[0];
+
+        assert(reaper_typed_ir_verify(&module, NULL));
+        assert(reaper_backend_x86_64_sysv_elf64_emit(
+            &module, &object, &report, &error
+        ) == REAPER_NATIVE_X64_OK);
+        assert(report.machine_code_bytes > 0u);
+        assert(report.object_bytes == object.size);
+        assert_elf64_relocatable(&object);
+        write_fixture(object_names[index], &object);
+        reaper_elf64_buffer_destroy(&object);
+    }
+}
+
 int main(void) {
+    test_typed_ir_lowers_to_verified_machine_ir();
     test_direct_typed_ir_to_elf_object();
     test_unsigned_typed_operations_emit_checked_code();
     test_unsupported_and_malformed_inputs_fail_closed();
     test_checked_failure_objects();
-    puts("native x86-64 typed IR ELF backend tests: 4 groups passed");
+    test_five_domain_profiles_emit_native_objects();
+    puts("native x86-64 Machine IR / Typed IR ELF backend tests: 6 groups passed");
     return 0;
 }

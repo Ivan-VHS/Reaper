@@ -460,6 +460,29 @@
         "docs/NATIVE_AOT_X86_64_LIR_V1.md",
         "docs/NATIVE_AOT_ELF64_V1.md"
       ]
+    },
+    {
+      "id": "compiler.native-expression-to-elf64-executable.v1",
+      "status": "partial",
+      "summary": "A public `reaper-native-aot` CLI and C API provide a bounded native path connecting the C17 Reaper expression frontend through verified HIR/MIR/LIR, an explicit Canonical Typed IR v1 adapter, verified target-specific x86-64 Machine IR v1 and direct instruction emission, ELF64 ET_REL serialization and the in-tree static linker to a runnable Linux x86-64 ELF64 ET_EXEC. Only signed-i64 expressions with literals, unary +/- and +,-,* are qualified; complete .rpr program AOT, target-neutral Machine IR, PE/COFF and other targets remain incomplete.",
+      "evidence": [
+        "include/reaper/native_expression_elf64.h",
+        "src/native_expression_elf64.c",
+        "src/machine_ir_x86_64.c",
+        "include/reaper/machine_ir_x86_64.h",
+        "include/reaper/native_x86_64_backend.h",
+        "src/native_x86_64_backend.c",
+        "src/elf64.c",
+        "src/elf64_link.c",
+        "tests/test_native_expression_elf64.c",
+        "tests/run_native_expression_elf64.py",
+        "docs/REAPER_NATIVE_AOT_TO_EXECUTABLE_V1.md",
+        "src/native_expression_elf64_cli.c",
+        "examples/native/aot_answer.rpr",
+        "tests/run_native_aot_cli.py",
+        "tests/run_native_aot_cli_reject.py",
+        "examples/native/aot_unsupported.rpr"
+      ]
     }
   ],
   "interfaces": [
