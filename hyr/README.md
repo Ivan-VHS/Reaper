@@ -1,6 +1,6 @@
 # HYR — HopeYouRise Engine v4
 
-HYR is a standalone, embeddable C17 game-runtime and software-rendering library. It is built independently from the Reaper language toolchain and can be hosted by Reaper, Duck or another application without granting the engine operating-system privileges.
+HYR is a standalone, embeddable C17 game-runtime and software-rendering library. It is built independently from the Reaper language toolchain and can be hosted by Reaper, DAK or another application without granting the engine operating-system privileges.
 
 - generation-qualified world entities and texture handles;
 - Q16.16 fixed-step simulation with an all-or-nothing catch-up frame;
@@ -14,7 +14,7 @@ HYR is a standalone, embeddable C17 game-runtime and software-rendering library.
 
 The core has no ambient filesystem, network, process, audio-device or privileged operating-system access. Scene storage and simulation buffers are caller-owned and bounded.
 
-The engine library itself is native C17. Reaper's `.rpr` modules define application/game policy and validation. Duck is a host and platform provider; the engine is not a kernel module.
+The engine library itself is native C17. Reaper's `.rpr` modules define application/game policy and validation. DAK is a host and platform provider; the engine is not a kernel module.
 
 HYR deliberately does not ship an audio mixer, DSP runtime, device callback or sound-file decoder. Sound remains a presentation side effect and never changes combat state, simulation ticks or deterministic replay.
 
@@ -33,7 +33,7 @@ Sanitizers can be enabled with `-DHYR_ENABLE_SANITIZERS=ON` on supported GCC/Cla
 
 ## Audio boundary
 
-HYR emits validated gameplay sound-cue intents only. It does not ship a mixer, DSP graph, PCM decoder, streaming engine or audio-device callback. VentuSample owns all audio authoring, rendering and processing modules; Duck owns physical device lifecycle and the trusted platform audio adapter. Audio failure cannot mutate combat or fixed-tick simulation state.
+HYR emits validated gameplay sound-cue intents only. It does not ship a mixer, DSP graph, PCM decoder, streaming engine or audio-device callback. VentuSample owns all audio authoring, rendering and processing modules; DAK owns physical device lifecycle and the trusted platform audio adapter. Audio failure cannot mutate combat or fixed-tick simulation state.
 
 ## Current scope
 
