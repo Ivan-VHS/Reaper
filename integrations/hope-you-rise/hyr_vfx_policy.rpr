@@ -1,3 +1,8 @@
+export craft hyr_vfx_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
 # HopeYouRise VFX policy adapter for Reaper.
 # Reaper owns narrative/game policy. HYR owns only bounded particle simulation.
 
@@ -14,7 +19,7 @@ export craft hyr_vfx_policy_event_valid(event) {
          not hyr_vfx_integer_between(event[2], 0, 9007199254740991) or
          not hyr_vfx_integer_between(event[3], 0, 4294967295) or
          not hyr_vfx_integer_between(event[4], 0, 4294967295) or
-         not hyr_vfx_integer_between(event[5], 0, HYR_VFX_MAX_PARTICLES) or
+         not hyr_vfx_integer_between(event[5], 0, 4294967295) or
          not hyr_vfx_integer_between(event[6], 0, 4294967295) {
         yield false
     }
@@ -25,11 +30,6 @@ export craft hyr_vfx_policy_event_valid(event) {
     when event[3] < HYR_VFX_MAX_EMITTERS and event[4] == 0 { yield false }
     when event[3] != 4294967295 and event[3] >= HYR_VFX_MAX_EMITTERS { yield false }
     yield true
-}
-
-export craft hyr_vfx_integer_between(value, minimum, maximum) {
-    when kind(value) != "number" or value % 1 != 0 { yield false }
-    yield value >= minimum and value <= maximum
 }
 
 # A story/combat system decides when a cue occurs. This adapter only converts
