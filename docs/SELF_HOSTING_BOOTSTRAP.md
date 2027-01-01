@@ -33,21 +33,7 @@ This is an initial compiler-core slice, not a complete semantic analyzer, optimi
 
 `selfhost/bytecode.rpr` now includes an executable interpreter for its verified stack-bytecode v1 profile. `selfhost/native_expression_pipeline.rpr` ties the Reaper-authored tokenizer, Pratt parser, bytecode lowerer/verifier and VM into one source-to-execution API. The VM itself is written in Reaper and supports typed scalar constants/arguments, unary and binary numeric operations, comparisons, boolean operations, string concatenation and return. It enforces per-execution instruction and stack budgets, validates tagged runtime values, rejects division by zero and detects signed i64 overflow. The independent `selfhost/bytecode_vm_tests.rpr` corpus covers success, type/arity errors, overflow and resource limits.
 
-The bytecode v1 verifier now rejects malformed module envelopes and nested records before field access: wrong magic/version, non-list function tables, invalid function/parameter/instruction shapes, non-text opcodes/operators and non-integral parameter indices are covered by negative conformance fixtures. This is structured-record validation, not yet a binary .rbc file decoder or authenticated artifact format.
-
 This is a real Reaper-authored VM slice, but it is still hosted by the current reference interpreter when CI runs the source. The bytecode profile remains expression-oriented: there are no general function calls, branch/loop bytecode, aggregate layouts, async/actor scheduling or host effects. It is not a replacement for the repository's complete runtime yet.
-
-### Frozen bootstrap-subset v1
-### C17 function and array lowering
-
-The compiler's C17 backend now has a bounded vertical slice for direct `craft` calls with `i64` parameters/results, `Array<i64>` literals, indexing, length and `each` loops. Arrays currently use a fixed-capacity (4096 element) value representation; this is not the final dynamic collection ABI. The executable fixture is `selfhost/compiler_functions_c17_smoke.rpr`.
-
-This does not yet compile imported `.rpr` modules into one linked native program, nor does it let the compiler compile its own complete source. Python remains the reference host for these tests.
-
-
-The executable source inventory is now recorded in `selfhost/bootstrap_subset.rpr`, with positive and negative assertions in `selfhost/bootstrap_subset_tests.rpr`. The profile fixes the current compiler-core module order, direct Reaper host builtins (`size`, `push`), source constructs, and scalar operators. Its validator rejects duplicate module names, malformed records, forward/unknown dependencies, and profile growth without a version change. See [Bootstrap Subset v1](BOOTSTRAP_SUBSET_V1.md).
-
-This is an inventory and admission contract for the current Reaper-authored compiler modules. It does not yet inventory or replace all Python modules in `reaper/`, and it does not prove that the profile itself can execute without the Python reference host.
 
 ### Reaper-only bootstrap gate
 
@@ -103,29 +89,7 @@ The Reaper-authored `selfhost/reaper_test_runner.rpr` statically imports six foc
 - Extend the Reaper-written frontend with declarations, function definitions, blocks, conditionals, iteration and loop statements.
 - Define a versioned canonical AST representation and compare parser output with the Python AST over a shared golden corpus.
 - Add differential tests for calls, indexes, list literals, operator precedence, nested blocks and malformed statements.
-- Move the CLI, diagnostics, semantic analysis and compiler pipeline into Reaper in dependency order.
-
-
-### Experimental execution-kernel slice
-
-The branch `feat/selfhost-execution-kernel-v1` adds a Reaper-authored execution slice alongside the earlier bootstrap stages:
-
-- `selfhost/lexer_core.rpr` and `selfhost/program_parser_core.rpr` recognize `break` and `continue`; the self-hosted semantic pass rejects either statement outside a loop with `RPR-E3112`.
-- `selfhost/compiler.rpr` lowers these statements to explicit CFG jumps: `break` to the active loop exit and `continue` to its condition block.
-- `selfhost/runtime_core.rpr` provides checked signed-i64 arithmetic and comparison semantics.
-- `selfhost/vm_core.rpr` interprets verified `reaper.ir.v1` with separate value and storage tables plus instruction/output budgets.
-- `selfhost/native_backend_core.rpr` emits GNU assembler text for x86-64 System V ELF from that same verified IR. A host assembler/linker still creates the executable.
-
-This remains an experimental feature slice, not a complete self-hosted compiler or native object toolchain. Functions/calls, aggregate and text backend lowering, additional architectures, object writing/relocations and a Python-free bootstrap are not claimed. Conformance is wired into CI; a green source-level fixture or a generated assembly string alone is not a completed native qualification.
-
-
-### Experimental execution-kernel v2
-
-The execution-kernel v2 increment extends the same verified-IR path rather than introducing a second parser/runtime:
-- `each` iterates homogeneous fixed `Array<i64>` literals through explicit `array_len`/`array_get` IR operations and CFG edges;
-- `match` supports scalar literal cases and an optional final `otherwise`, lowered to comparisons and branches;
-- `defer` registers lexical cleanup blocks and emits LIFO cleanup on block exit, `yield`, `break` and `continue`;
-- top-level `craft` functions use a module function table, isolated VM frames, up to six `i64` arguments, direct calls and recursion;
-- the native x86-64 System V emitter consumes the same module and emits frame-based argument/return/call and fixed-array operations.
-
-The exact executable limits and conformance fixtures are recorded in [SELFHOST_EXECUTION_KERNEL_V2.md](SELFHOST_EXECUTION_KERNEL_V2.md). This is still an experimental feature slice: the Python interpreter remains the bootstrap host, the native backend emits assembly source rather than object files, and the function/array/match subset is not full language parity.
+- Extend the bytecode VM to general functions, branches, loops, calls, aggregate memory and explicit effect opcodes, while preserving verification and budgets.
+- Extend the Reaper-native ELF writer with multiple sections, relocation records and independent structural verification; add direct instruction selection/encoding, static linking, executable writing and loading without generated C or textual Assembly.
+- Move the CLI, diagnostics, semantic analysis, test runner, package manager and build/release planner into Reaper in dependency order.
+- Prove the stage-0 → stage-1 → stage-2 self-rebuild from a clean host, then remove Python/C toolchains from the final build and release workflows.
