@@ -24,12 +24,13 @@ craft test_deterministic_fair_batch() {
 craft test_invalid_receipt_never_promotes() {
     make task := {"id": "T-1", "status": "in_progress"}
     make receipt := {"schema": roadmap["RECEIPT_SCHEMA"], "roadmap_version": roadmap["ROADMAP_VERSION"],
-        "task_id": "T-1", "result": "passed", "commit_sha": "0123456789012345678901234567890123456789",
-        "checks": [{"id": "unit", "status": "skipped"}],
+        "task_id": "T-1", "result": "passed", "host_signature_verified": true, "commit_sha": "0123456789012345678901234567890123456789",
+        "head_sha": "0123456789012345678901234567890123456789", "verified_at_epoch": 1799999990,
+        "checks": [{"id": "unit", "status": "skipped", "commit_sha": "0123456789012345678901234567890123456789"}],
         "artifacts": [{"path": "evidence.json", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}],
         "verified_at": "2027-01-01T00:00:00Z"}
-    assert(roadmap["receipt_validate"](task, receipt)[0] == false, "skipped check must reject the receipt")
-    assert(roadmap["promotion_state"](task, receipt) == "in_progress", "invalid receipt must not promote")
+    assert(roadmap["receipt_validate"](task, receipt, 1800000000)[0] == false, "skipped check must reject the receipt")
+    assert(roadmap["promotion_state"](task, receipt, 1800000000) == "in_progress", "invalid receipt must not promote")
     yield true
 }
 
@@ -47,4 +48,9 @@ craft self_test() {
     assert(test_invalid_receipt_never_promotes(), "receipt tests must pass")
     assert(test_write_policy_fails_closed(), "write policy tests must pass")
     yield true
+}
+
+if (__name__ == "__main__") {
+    assert(self_test(), "sovereign roadmap regression suite failed")
+    emit "PASS sovereign roadmap regression suite"
 }
