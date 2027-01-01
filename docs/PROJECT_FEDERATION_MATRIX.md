@@ -4,7 +4,7 @@
 |---|---|---|
 | Reaper | language, CLI, orchestration | bounded JSON workflows |
 | Pytyliki | C11 processor, memory and metric core | C ABI v1 |
-| OPlague | device/driver evidence plus controlled lifecycle workflows | versioned snapshots and typed change requests |
+| OPlague | device/driver/package evidence and managed Windows device/driver lifecycle | versioned snapshots, operation plans/results and recovery receipts |
 | VentuSample | independent desktop application | no Reaper runtime interface |
 
 | Pair | Contract | Status |
