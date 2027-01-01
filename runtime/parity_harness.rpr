@@ -1,0 +1,24 @@
+# Paired Parity Harness v1
+# Rule: NO legacy .c/.h/.cpp/.hpp/.rs/.s/.asm/.glsl/.sh file may be deleted
+# until paired execution proves identical exit code and output against its .rpr replacement.
+
+import "reaper_self_exec.rpr" as self_exec
+
+make PARITY_SCHEMA := "reaper.parity-harness.v1"
+
+craft verify_pair(module_name, legacy_path, rpr_path, legacy_exit, rpr_exit, legacy_out, rpr_out) {
+    make exit_match := (legacy_exit == rpr_exit)
+    make out_match := (legacy_out == rpr_out)
+    make passed := (exit_match and out_match)
+    if passed {
+        emit "PARITY PASS: " ++ text(module_name) ++ " (" ++ text(legacy_path) ++ " == " ++ text(rpr_path) ++ ")"
+    } else {
+        emit "PARITY FAIL (keep legacy): " ++ text(module_name)
+    }
+    yield {
+        "schema": PARITY_SCHEMA,
+        "module": module_name,
+        "passed": passed,
+        "can_delete_legacy": passed
+    }
+}
