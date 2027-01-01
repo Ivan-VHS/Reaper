@@ -65,7 +65,7 @@ Progress is shown only when backed by real progress data. Demo values are visibl
 
 ## 3. Product-by-product surface inventory
 
-### 3.1 DAK / Mora — operating-system desktop and application suite
+### 3.1 Duck / Mora — operating-system desktop and application suite
 
 **Shell surfaces:** desktop/home, workspace switcher, launcher/catalogue, search and command palette, task dock, notifications, quick settings, wallpapers/appearance, accessibility, windows overview, snap preview, file manager, window strip, context menus, app detail dialogs and system control panels.
 
@@ -77,7 +77,7 @@ These entries are routed according to their declared surface type. A route card 
 
 **Potreby:** a completely offline 1-v-1 fighting game. Its visual inventory is title, fighter selection, arena/round presentation, fight HUD, pause, training, results and local settings. Do not add matchmaking, online multiplayer, network status, servers or online-dependent panels.
 
-**Audio ownership:** audio creation, sample generation, beat arrangement, mixing, audio effects and audio-production workspaces belong to VentuSample. DAK may expose ordinary system device/volume preferences; it must not grow a second creative audio application or audio-production module.
+**Audio ownership:** audio creation, sample generation, beat arrangement, mixing, audio effects and audio-production workspaces belong to VentuSample. Duck may expose ordinary system device/volume preferences; it must not grow a second creative audio application or audio-production module.
 
 The native shell, browser shell and mobile PWA are separate implementation surfaces. Their visual language can match; their capabilities and available settings must be labelled according to the actual host adapter.
 
@@ -160,7 +160,7 @@ Their product scopes are present in the portfolio index, but their repository tr
 
 | Product | Visual composition | Primary information |
 |---|---|---|
-| DAK / Mora | Spacious desktop shell, calm spatial layout | Workspace, applications, windows and system state |
+| Duck / Mora | Spacious desktop shell, calm spatial layout | Workspace, applications, windows and system state |
 | Reaper | Editor-first, keyboard-oriented IDE | Source, diagnostics, run/debug and compiler target |
 | Pytyliki | Instrument-grade measurement bench | Hardware facts, runs, units, integrity and reports |
 | OPlague | Forensic evidence console | Device identity, package provenance, unknowns and plan review |
