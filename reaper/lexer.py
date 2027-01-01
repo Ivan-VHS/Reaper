@@ -97,6 +97,15 @@ class Lexer:
     """Convert source text into a profile-aware, position-aware token stream."""
 
     _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", "..", "+-", "--", "=+", "??"}
+    _RESERVED_MULTI_CHAR = frozenset({
+        "...", "=>", "|>>", "|=>", "-+", "--", "&&&", "|||",
+        "<<<", ">>>", "::@", "::*", "::?", "::!",
+    })
+    _DOMAIN_TAGS = frozenset({"bus"})
+    _MULTI_CHAR = tuple(sorted(
+        _TWO_CHAR | _RESERVED_MULTI_CHAR | {"?.", "::=", ":::"},
+        key=lambda lexeme: (-len(lexeme), lexeme),
+    ))
     _ONE_CHAR = set("+-*/%<>(){}[],:;>")
     _GLYPH_CHARS = frozenset(GLYPH_ALPHABET)
 
@@ -450,7 +459,11 @@ class Lexer:
                 start, byte_start = self.index, self.byte_index
                 for _ in lexeme:
                     self._advance()
-                kind = "RESERVED_OPERATOR" if lexeme in self._RESERVED_MULTI_CHAR else lexeme
+                kind = (
+                    "CATALOG_OPERATOR" if token_is_reserved(lexeme)
+                    else "RESERVED_OPERATOR" if lexeme in self._RESERVED_MULTI_CHAR
+                    else lexeme
+                )
                 self._append_token(Token(
                     kind, lexeme, start_line, start_column,
                     self._span(start, byte_start, start_line, start_column),

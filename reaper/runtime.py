@@ -73,6 +73,7 @@ from .unicode_text import (
     utf8_text,
 )
 from .token_catalog import token_catalog, token_info, token_is_reserved
+from .file_formats import file_format_registry
 from .streaming import ResultValue, StreamValue
 from .system_functions import OverrideAuthority, ReaperSystemFunctions, WorkerBudgetExceeded
 

@@ -1,6 +1,7 @@
 import os
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from reaper.ui_motion import build_motion_preferences
 
@@ -88,7 +89,8 @@ class MotionTests(unittest.TestCase):
     def test_expressive_and_reduced_profiles_respect_duration_budget(self):
         expressive = MotionPreferences(motion_mode="expressive")
         reduced = MotionPreferences(motion_mode="reduced")
-        self.assertGreater(duration_for("standard", expressive), DURATIONS_MS["standard"])
+        with patch("reaper.ui_motion.reduced_motion_enabled", return_value=False):
+            self.assertGreater(duration_for("standard", expressive), DURATIONS_MS["standard"])
         self.assertLessEqual(duration_for("emphasis", reduced), 80)
 
     def test_spring_converges_after_target_change(self):
