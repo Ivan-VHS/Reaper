@@ -86,6 +86,9 @@ target_include_directories(hyr_audio PUBLIC
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 hyr_configure_target(hyr_audio)
+if(UNIX)
+    target_link_libraries(hyr_audio PUBLIC m)
+endif()
 
 if(HYR_ENABLE_IMAGE_CODECS)
     find_package(PNG REQUIRED)
