@@ -90,11 +90,7 @@ BUILTIN_ARITY: dict[str, tuple[int, int | None]] = {
     "ffi_close": (1, 1), "pytyliki_open": (1, 1),
     "maza_status": (1, 1), "maza_links": (0, 0),
     "maza_refresh": (1, 1), "maza_detach": (1, 1),
-    "functionalitet": (1, 1), "functionalitet_register": (1, 1),
-    "functionalitet_enable": (1, 1), "functionalitet_disable": (1, 1),
-    "functionalitet_get": (1, 1), "functionalitet_list": (0, 0),
-    "functionalitet_supports": (2, 2), "functionalitet_extend": (2, 2),
-    "functionalitet_kinds": (0, 0),
+    "map_contract": (2, 4),
 }
 
 BUILTIN_RETURN: dict[str, str] = {
@@ -140,11 +136,7 @@ BUILTIN_RETURN: dict[str, str] = {
     "ffi_bind": "Function", "ffi_close": "Nothing", "pytyliki_open": "Bridge",
     "maza_status": "Map", "maza_links": "List[Any]",
     "maza_refresh": "Map", "maza_detach": "Bool",
-    "functionalitet": "Map", "functionalitet_register": "Bool",
-    "functionalitet_enable": "Bool", "functionalitet_disable": "Bool",
-    "functionalitet_get": "Optional[Map]", "functionalitet_list": "List[Map]",
-    "functionalitet_supports": "Bool", "functionalitet_extend": "Map",
-    "functionalitet_kinds": "List[Map]",
+    "map_contract": ANY,
 }
 BUILTIN_ARITY.update({name: (1, 2) for name in SHELLFISH_FUNCTION_NAMES})
 BUILTIN_RETURN.update({name: "Map" for name in SHELLFISH_FUNCTION_NAMES})
