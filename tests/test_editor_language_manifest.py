@@ -41,7 +41,7 @@ class EditorLanguageManifestTests(unittest.TestCase):
         self.assertEqual(grammar["scopeName"], "source.most")
         self.assertEqual(grammar["fileTypes"], ["most"])
         comments = grammar["repository"]["comments"]["patterns"]
-        self.assertTrue(any(item.get("match") == "#[^\\\\n]*$" for item in comments))
+        self.assertTrue(any(item.get("match") == "#[^\\n]*$" for item in comments))
 
     def test_ka_and_genreflow_are_registered(self) -> None:
         self.assertEqual(self.languages["ka"]["extensions"], [".ka"])
