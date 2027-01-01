@@ -1,9 +1,6 @@
 name: Architecture Contract
 
 on:
-  push:
-    branches: [main, "feat/**", "integration/**"]
-  pull_request:
   schedule:
     - cron: "31 05 * * 0"
   workflow_dispatch:

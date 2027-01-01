@@ -6,22 +6,29 @@ on:
     paths:
       - "reaper/**"
       - "tests/**"
+      - "**/*.py"
+      - "**/*.c"
+      - "**/*.h"
+      - "**/*.cpp"
+      - "**/*.hpp"
+      - "CMakeLists.txt"
       - "pyproject.toml"
-      - "setup.py"
-      - "setup.cfg"
-      - "requirements*.txt"
       - ".github/workflows/engineering-platform-matrix.yml"
   pull_request:
     branches: [main]
     paths:
       - "reaper/**"
       - "tests/**"
+      - "**/*.py"
+      - "**/*.c"
+      - "**/*.h"
+      - "**/*.cpp"
+      - "**/*.hpp"
+      - "CMakeLists.txt"
       - "pyproject.toml"
-      - "setup.py"
-      - "setup.cfg"
-      - "requirements*.txt"
       - ".github/workflows/engineering-platform-matrix.yml"
   workflow_dispatch:
+
 
 permissions:
   contents: read

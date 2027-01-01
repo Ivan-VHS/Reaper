@@ -3,13 +3,29 @@ name: Repository structure
 on:
   push:
     branches: [main]
+    paths:
+      - "ARCHITECTURE.md"
+      - "REPOSITORY_COMPRESSION_STANDARD.md"
+      - ".architecture/**"
+      - "docs/MODULAR_MONOLITH.md"
+      - ".github/workflows/repository-structure.yml"
   pull_request:
+    paths:
+      - "ARCHITECTURE.md"
+      - "REPOSITORY_COMPRESSION_STANDARD.md"
+      - ".architecture/**"
+      - "docs/MODULAR_MONOLITH.md"
+      - ".github/workflows/repository-structure.yml"
   schedule:
     - cron: "12 05 * * 0"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: reaper-repository-structure-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   structure:

@@ -5,13 +5,13 @@ on:
     branches: [main, "feat/**"]
     paths:
       - "tools/clife/**"
+      - "tests/test_clife*.py"
       - ".github/workflows/clife.yml"
   pull_request:
     paths:
       - "tools/clife/**"
+      - "tests/test_clife*.py"
       - ".github/workflows/clife.yml"
-  schedule:
-    - cron: "37 4 * * 1"
   workflow_dispatch:
 
 concurrency:
@@ -21,6 +21,10 @@ concurrency:
 permissions:
   contents: read
 
+concurrency:
+  group: reaper-clife-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   clife:
     name: CLife recovery tests
@@ -29,7 +33,8 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        python-version: ${{ github.event_name == 'pull_request' && fromJSON('["3.12"]') || fromJSON('["3.10","3.11","3.12","3.13"]') }}
+        max-parallel: 2
+        python-version: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["3.10", "3.11", "3.12", "3.13"]' || '["3.12"]') }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7

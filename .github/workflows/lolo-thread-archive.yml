@@ -3,8 +3,21 @@ name: LoLo Thread Archive v1
 on:
   push:
     branches: [main, "feat/**", "integration/**"]
+    paths:
+      - "applications/lolo/**"
+      - "reaper/**"
+      - "tests/test_lolo*.py"
+      - "tests/lolo/**"
+      - ".github/workflows/lolo-thread-archive.yml"
   pull_request:
+    paths:
+      - "applications/lolo/**"
+      - "reaper/**"
+      - "tests/test_lolo*.py"
+      - "tests/lolo/**"
+      - ".github/workflows/lolo-thread-archive.yml"
   workflow_dispatch:
+
 
 permissions:
   contents: read

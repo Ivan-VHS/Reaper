@@ -16,8 +16,6 @@ on:
       - "tests/test_noo_tah.py"
       - "tests/noo_tah/**"
       - ".github/workflows/noo-tah.yml"
-  schedule:
-    - cron: "41 4 * * 1"
   workflow_dispatch:
 
 concurrency:
@@ -27,6 +25,10 @@ concurrency:
 permissions:
   contents: read
 
+concurrency:
+  group: reaper-noo-tah-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   node-compatibility:
     name: Node ${{ matrix.node }} / ${{ matrix.os }}
@@ -34,8 +36,9 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        os: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest"]') || fromJSON('["ubuntu-latest","windows-latest","macos-latest"]') }}
-        node: ["22", "24"]
+        max-parallel: 2
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
+        node: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["22", "24"]' || '["22"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7

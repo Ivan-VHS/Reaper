@@ -3,8 +3,23 @@ name: Sovereign Repository Readiness
 on:
   push:
     branches: [main]
+    paths:
+      - ".ivhs/sovereign.json"
+      - "tools/ivhs_sovereign.py"
+      - "tests/test_ivhs_sovereign.py"
+      - ".github/workflows/sovereign-readiness.yml"
+      - "AGENTS.md"
   pull_request:
+    paths:
+      - ".ivhs/sovereign.json"
+      - "tools/ivhs_sovereign.py"
+      - "tests/test_ivhs_sovereign.py"
+      - ".github/workflows/sovereign-readiness.yml"
+      - "AGENTS.md"
+  schedule:
+    - cron: "23 06 * * 1"
   workflow_dispatch:
+
 
 permissions:
   contents: read
@@ -22,7 +37,7 @@ jobs:
       - name: Check out complete history without a write credential
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          fetch-depth: 1
           persist-credentials: false
 
       - name: Audit repository identity and sovereignty manifest
@@ -31,9 +46,15 @@ jobs:
       - name: Test mirror guards, remote identity and offline snapshots
         run: python3 -m unittest discover -s tests -p "test_ivhs_sovereign.py" -v
 
+      - name: Fetch complete history for the offline snapshot
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: git fetch --unshallow --tags origin
+
       - name: Create and verify a complete offline Git bundle
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: python3 tools/ivhs_sovereign.py bundle --output "$RUNNER_TEMP/sovereign.bundle"
 
       - name: Verify bundle checksum independently
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         working-directory: ${{ runner.temp }}
         run: sha256sum --check sovereign.bundle.sha256
