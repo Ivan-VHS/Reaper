@@ -123,6 +123,10 @@
             "minLength": 1,
             "maxLength": 128
           }
+        },
+        "source_catalog_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
         }
       }
     },
@@ -135,7 +139,12 @@
       ],
       "properties": {
         "id": {
-          "$ref": "#/$defs/id"
+          "allOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9._-]{0,63}$"
+            }
+          ]
         },
         "title": {
           "type": "string",
@@ -223,7 +232,31 @@
         "source_feature_id": {
           "$ref": "#/$defs/id"
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "anyOf": [
+              {
+                "required": [
+                  "source_tool_id"
+                ]
+              },
+              {
+                "required": [
+                  "source_feature_id"
+                ]
+              }
+            ]
+          },
+          "then": {
+            "required": [
+              "source_tool_id",
+              "source_feature_id"
+            ]
+          }
+        }
+      ]
     },
     "artifact": {
       "type": "object",
