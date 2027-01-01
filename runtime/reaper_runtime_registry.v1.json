@@ -3,7 +3,7 @@
   "primary_language": "reaper",
   "extension": ".rpr",
   "standalone": true,
-  "python_policy": "retired",
+  "python_policy": "NOT_ALLOWED_IN_TARGET_PRODUCTION_PATHS",
   "native_compiler": "reaper-c",
   "self_exec_entry": "runtime/reaper_self_exec.rpr",
   "host_bridge_header": "include/reaper/self_exec.h",
@@ -20,6 +20,11 @@
     "Ivan-VHS/VentuSample",
     "Ivan-VHS/Pytyliki",
     "Ivan-VHS/OPlague",
-    "Ivan-VHS/Potreby"
-  ]
+    "Ivan-VHS/Potreby",
+    "Ivan-VHS/HopeYouRise"
+  ],
+  "migration_status": "IN_PROGRESS",
+  "execution_contract": "stdlib/portfolio_execution.rpr",
+  "execution_maturity": "BUDGETED_REFERENCE_RUNTIME",
+  "execution_policy": "Reaper handlers own application logic; privileged host effects require separate explicit grants"
 }

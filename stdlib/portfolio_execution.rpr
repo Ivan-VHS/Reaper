@@ -1,0 +1,155 @@
+# Reaper Portfolio Execution v1.
+# Every product repository supplies a Reaper handler; this module owns the
+# bounded invocation contract and sequential cross-repository orchestration.
+
+make PORTFOLIO_TASK_SCHEMA := "reaper.portfolio-task.v1"
+make PORTFOLIO_RESULT_SCHEMA := "reaper.portfolio-result.v1"
+make PORTFOLIO_PIPELINE_SCHEMA := "reaper.portfolio-pipeline-result.v1"
+make PORTFOLIO_MAX_BUDGET_MS := 120000
+make PORTFOLIO_MAX_MEMORY_BYTES := 16777216
+make PORTFOLIO_MAX_ARGUMENTS := 256
+make PORTFOLIO_MAX_STAGES := 128
+
+make PORTFOLIO_REPOSITORIES := [
+    "Ivan-VHS/Reaper",
+    "Ivan-VHS/Pytyliki",
+    "Ivan-VHS/OPlague",
+    "Ivan-VHS/VentuSample",
+    "Ivan-VHS/DAK",
+    "Ivan-VHS/Kaskad",
+    "Ivan-VHS/SAM",
+    "Ivan-VHS/Kungen",
+    "Ivan-VHS/Potreby",
+    "Ivan-VHS/DIND",
+    "Ivan-VHS/Noi",
+    "Ivan-VHS/Builder-UPT",
+    "Ivan-VHS/HopeYouRise"
+]
+
+export craft portfolio_repository_supported_v1(repository) {
+    when kind(repository) != "text" { yield false }
+    yield contains(PORTFOLIO_REPOSITORIES, repository)
+}
+
+# Task: [schema, repository, task_id, budget_ms, memory_bytes, arguments, state]
+export craft portfolio_task_validate_v1(task) {
+    when kind(task) != "list" or size(task) != 7 {
+        yield ["ERR", "RPR-E7200 task must contain exactly seven fields"]
+    }
+    when task[0] != PORTFOLIO_TASK_SCHEMA {
+        yield ["ERR", "RPR-E7201 unsupported task schema"]
+    }
+    when not portfolio_repository_supported_v1(task[1]) {
+        yield ["ERR", "RPR-E7202 repository is not registered"]
+    }
+    when kind(task[2]) != "text" or size(task[2]) == 0 or size(task[2]) > 128 {
+        yield ["ERR", "RPR-E7203 task_id must be 1..128 characters"]
+    }
+    when not is_integer(task[3]) or task[3] < 1 or task[3] > PORTFOLIO_MAX_BUDGET_MS {
+        yield ["ERR", "RPR-E7204 budget_ms is outside the 1..120000 range"]
+    }
+    when not is_integer(task[4]) or task[4] < 1 or task[4] > PORTFOLIO_MAX_MEMORY_BYTES {
+        yield ["ERR", "RPR-E7205 memory_bytes is outside the 1..16777216 range"]
+    }
+    when kind(task[5]) != "list" or size(task[5]) > PORTFOLIO_MAX_ARGUMENTS {
+        yield ["ERR", "RPR-E7206 arguments must be a list of at most 256 values"]
+    }
+    yield ["OK", task]
+}
+
+# A handler is a Reaper craft function. Privileged effects are not granted by
+# this function: those still require a separately authorized host adapter.
+export craft portfolio_task_execute_v1(task, handler) {
+    make validation := portfolio_task_validate_v1(task)
+    when validation[0] != "OK" {
+        yield {
+            "schema": PORTFOLIO_RESULT_SCHEMA,
+            "status": "rejected",
+            "repository": nothing,
+            "task_id": nothing,
+            "code": validation[1],
+            "engine": "reaper-reference-runtime"
+        }
+    }
+
+    make outcome := system_worker_budget(
+        task[3], task[4], handler, task[5], task[6]
+    )
+    yield {
+        "schema": PORTFOLIO_RESULT_SCHEMA,
+        "repository": task[1],
+        "task_id": task[2],
+        "status": outcome["status"],
+        "value": outcome["value"],
+        "reason": outcome["reason"],
+        "elapsed_ms": outcome["elapsed_ms"],
+        "steps": outcome["steps"],
+        "memory_budget_bytes": outcome["memory_budget_bytes"],
+        "state_dump": outcome["state_dump"],
+        "isolation": outcome["isolation"],
+        "engine": "reaper-reference-runtime"
+    }
+}
+
+# Stages are [task, handler] pairs. The previous stage's value is appended to
+# the next handler's arguments and passed as its budget-state snapshot.
+export craft portfolio_pipeline_execute_v1(stages, initial_state) {
+    when kind(stages) != "list" or size(stages) > PORTFOLIO_MAX_STAGES {
+        yield {
+            "schema": PORTFOLIO_PIPELINE_SCHEMA,
+            "status": "rejected",
+            "code": "RPR-E7210 pipeline must contain at most 128 stages"
+        }
+    }
+
+    vary state := initial_state
+    vary results := []
+
+    each stage in stages {
+        when kind(stage) != "list" or size(stage) != 2 {
+            yield {
+                "schema": PORTFOLIO_PIPELINE_SCHEMA,
+                "status": "rejected",
+                "code": "RPR-E7211 each stage must contain a task and a Reaper handler",
+                "results": results,
+                "state": state
+            }
+        }
+
+        make task := stage[0]
+        when kind(task) != "list" or size(task) != 7 {
+            yield {
+                "schema": PORTFOLIO_PIPELINE_SCHEMA,
+                "status": "rejected",
+                "code": "RPR-E7212 stage contains a malformed task",
+                "results": results,
+                "state": state
+            }
+        }
+
+        make arguments := push(task[5], state)
+        make stateful_task := [
+            task[0], task[1], task[2], task[3], task[4], arguments, state
+        ]
+        make outcome := portfolio_task_execute_v1(stateful_task, stage[1])
+        change results := push(results, outcome)
+
+        when outcome["status"] != "completed" {
+            yield {
+                "schema": PORTFOLIO_PIPELINE_SCHEMA,
+                "status": outcome["status"],
+                "halted_at": task[2],
+                "results": results,
+                "state": state
+            }
+        }
+        change state := outcome["value"]
+    }
+
+    yield {
+        "schema": PORTFOLIO_PIPELINE_SCHEMA,
+        "status": "completed",
+        "results": results,
+        "state": state
+    }
+}

@@ -17,7 +17,10 @@
         "C11 hardware core",
         "Rust EDAC adapter"
       ],
-      "domain": "hardware inspection, evidence and diagnostics"
+      "domain": "hardware inspection, evidence and diagnostics",
+      "execution_entrypoint": "src/reaper/portfolio_execution_v1.rpr",
+      "execution_maturity": "BUDGETED_REFERENCE_RUNTIME",
+      "execution_status": "ENTRYPOINT_ADDED_PENDING_BEHAVIOR_PARITY"
     },
     {
       "name": "Reaper",
@@ -28,7 +31,10 @@
         "DABI64/ELF"
       ],
       "domain": "language, compiler, standard library and toolchain",
-      "migration_note": "The main tree has zero tracked .py sources and 3,188 .rpr files. However, pyproject.toml still declares Python/setuptools entry points and .github/workflows/ci.yml still runs Python compatibility commands and wheel packaging. The C17 backend is bounded and self-host/bootstrap parity remains partial; do not claim a Python-free production toolchain yet."
+      "migration_note": "The main tree has zero tracked .py sources and 3,188 .rpr files. However, pyproject.toml still declares Python/setuptools entry points and .github/workflows/ci.yml still runs Python compatibility commands and wheel packaging. The C17 backend is bounded and self-host/bootstrap parity remains partial; do not claim a Python-free production toolchain yet.",
+      "execution_entrypoint": "stdlib/portfolio_execution.rpr",
+      "execution_maturity": "BUDGETED_REFERENCE_RUNTIME",
+      "execution_status": "ENTRYPOINT_ADDED_PENDING_BEHAVIOR_PARITY"
     },
     {
       "name": "OPlague",
@@ -38,7 +44,10 @@
         "Rust/Slint desktop",
         "Windows PnP and driver APIs"
       ],
-      "domain": "device and driver workbench workflows"
+      "domain": "device and driver workbench workflows",
+      "execution_entrypoint": "src/reaper/portfolio_execution_v1.rpr",
+      "execution_maturity": "BUDGETED_REFERENCE_RUNTIME",
+      "execution_status": "ENTRYPOINT_ADDED_PENDING_BEHAVIOR_PARITY"
     },
     {
       "name": "VentuSample",
@@ -48,7 +57,10 @@
         "C++20/C11 DSP",
         "Qt desktop"
       ],
-      "domain": "music generation and sample-pack orchestration"
+      "domain": "music generation and sample-pack orchestration",
+      "execution_entrypoint": "src/reaper/portfolio_execution_v1.rpr",
+      "execution_maturity": "BUDGETED_REFERENCE_RUNTIME",
+      "execution_status": "ENTRYPOINT_ADDED_PENDING_BEHAVIOR_PARITY"
     },
     {
       "name": "DAK",
@@ -58,7 +70,10 @@
         "C11 kernel/driver/boot",
         "C++20/Qt desktop"
       ],
-      "domain": "OS policy, service orchestration and system applications"
+      "domain": "OS policy, service orchestration and system applications",
+      "execution_entrypoint": "src/reaper/portfolio_execution_v1.rpr",
+      "execution_maturity": "BUDGETED_REFERENCE_RUNTIME",
+      "execution_status": "ENTRYPOINT_ADDED_PENDING_BEHAVIOR_PARITY"
     },
     {
       "name": "Kaskad",
@@ -67,7 +82,10 @@
       "native_boundary": [
         "optional verified C/C++ compute kernels"
       ],
-      "domain": "mathematical theory and reproducible research"
+      "domain": "mathematical theory and reproducible research",
+      "execution_entrypoint": "src/reaper/portfolio_execution_v1.rpr",
+      "execution_maturity": "BUDGETED_REFERENCE_RUNTIME",
+      "execution_status": "ENTRYPOINT_ADDED_PENDING_BEHAVIOR_PARITY"
     },
     {
       "name": "SAM",
@@ -77,7 +95,10 @@
         "C#/.NET host contracts",
         "authenticated GitHub adapter"
       ],
-      "domain": "delivery policy, merge queues and audit"
+      "domain": "delivery policy, merge queues and audit",
+      "execution_entrypoint": "src/reaper/portfolio_execution_v1.rpr",
+      "execution_maturity": "BUDGETED_REFERENCE_RUNTIME",
+      "execution_status": "ENTRYPOINT_ADDED_PENDING_BEHAVIOR_PARITY"
     },
     {
       "name": "Kungen",
@@ -86,7 +107,10 @@
       "native_boundary": [
         "native desktop/filesystem presentation"
       ],
-      "domain": "handbook reader and curriculum workflows"
+      "domain": "handbook reader and curriculum workflows",
+      "execution_entrypoint": "src/reaper/portfolio_execution_v1.rpr",
+      "execution_maturity": "BUDGETED_REFERENCE_RUNTIME",
+      "execution_status": "ENTRYPOINT_ADDED_PENDING_BEHAVIOR_PARITY"
     },
     {
       "name": "Potreby",
@@ -97,7 +121,10 @@
         "C11 platform primitives"
       ],
       "domain": "game rules, combat, AI and replay",
-      "migration_note": "1,613 Python source files were converted to Reaper (.rpr) by AST transpilation (commit 7b6cbdd); all .py paths are now absent on main. Semantic/runtime parity remains to be qualified across the converted modules."
+      "migration_note": "1,613 Python source files were converted to Reaper (.rpr) by AST transpilation (commit 7b6cbdd); all .py paths are now absent on main. Semantic/runtime parity remains to be qualified across the converted modules.",
+      "execution_entrypoint": "src/reaper/portfolio_execution_v1.rpr",
+      "execution_maturity": "BUDGETED_REFERENCE_RUNTIME",
+      "execution_status": "ENTRYPOINT_ADDED_PENDING_BEHAVIOR_PARITY"
     },
     {
       "name": "DIND",
@@ -106,7 +133,10 @@
       "native_boundary": [
         "native media codecs and rendering providers"
       ],
-      "domain": "animation, compositing and production orchestration"
+      "domain": "animation, compositing and production orchestration",
+      "execution_entrypoint": "src/reaper/portfolio_execution_v1.rpr",
+      "execution_maturity": "BUDGETED_REFERENCE_RUNTIME",
+      "execution_status": "ENTRYPOINT_ADDED_PENDING_BEHAVIOR_PARITY"
     },
     {
       "name": "Noi",
@@ -116,7 +146,10 @@
         "C++20 media/frame kernel",
         "FFmpeg/FFplay adapters"
       ],
-      "domain": "offline media workstation workflows"
+      "domain": "offline media workstation workflows",
+      "execution_entrypoint": "src/reaper/portfolio_execution_v1.rpr",
+      "execution_maturity": "BUDGETED_REFERENCE_RUNTIME",
+      "execution_status": "ENTRYPOINT_ADDED_PENDING_BEHAVIOR_PARITY"
     },
     {
       "name": "Builder-UPT",
@@ -126,7 +159,10 @@
         "OS process-spawn adapter",
         "external compiler/build tools"
       ],
-      "domain": "build graph, execution and release policy"
+      "domain": "build graph, execution and release policy",
+      "execution_entrypoint": "src/reaper/portfolio_execution_v1.rpr",
+      "execution_maturity": "BUDGETED_REFERENCE_RUNTIME",
+      "execution_status": "ENTRYPOINT_ADDED_PENDING_BEHAVIOR_PARITY"
     },
     {
       "name": "HopeYouRise",
@@ -138,7 +174,10 @@
         "optional Zig kernels"
       ],
       "domain": "reusable game engine policy and integration",
-      "migration_note": "The current tree has 53 Reaper source files and 12 tracked legacy Python support/test files. Native Reaper fixture aggregation has been added; retire Python harnesses only after execution and parity gates pass."
+      "migration_note": "The current tree has 53 Reaper source files and 12 tracked legacy Python support/test files. Native Reaper fixture aggregation has been added; retire Python harnesses only after execution and parity gates pass.",
+      "execution_entrypoint": "src/reaper/portfolio_execution_v1.rpr",
+      "execution_maturity": "BUDGETED_REFERENCE_RUNTIME",
+      "execution_status": "ENTRYPOINT_ADDED_PENDING_BEHAVIOR_PARITY"
     }
   ],
   "acceptance_gates": [
