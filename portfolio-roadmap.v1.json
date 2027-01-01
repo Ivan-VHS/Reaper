@@ -9,7 +9,8 @@
     "repository_roadmaps": "docs/PORTFOLIO_ROADMAP_2027.md in each repository",
     "local_task_record": ".portfolio/task.json in each repository",
     "central_work_order": "portfolio-work-order.json in Reaper",
-    "existing_reaper_roadmap": "automation-roadmap.v1.json (preserved; not replaced)"
+    "existing_reaper_roadmap": "automation-roadmap.v1.json (preserved; not replaced)",
+    "master_roadmap": "docs/MASTER_ROADMAP_2027.md"
   },
   "repositories": [
     {
