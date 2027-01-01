@@ -122,13 +122,6 @@ static int kernel_valid(const ReaperRepositoryKernelV1 *kernel) {
         kernel->provider_count <= REAPER_REPOSITORY_PROVIDER_MAX;
 }
 
-static int operation_exists(const ReaperRepositoryProviderV1 *provider, const char *operation_id) {
-    size_t index;
-    for (index = 0U; index < provider->operation_count; ++index) {
-        if (strcmp(provider->operations[index].id, operation_id) == 0) return 1;
-    }
-    return 0;
-}
 
 void reaper_repository_kernel_init_v1(ReaperRepositoryKernelV1 *kernel) {
     if (kernel == NULL) return;
@@ -241,6 +234,11 @@ ReaperRepositoryStatus reaper_repository_call_v1(
     response->provider_status = 0;
     response->value = 0U;
     response->output_bytes = 0U;
+    if ((response->output_capacity > 0U && response->output == NULL) ||
+        response->output_capacity > REAPER_REPOSITORY_PAYLOAD_MAX_BYTES) {
+        response->status = REAPER_REPOSITORY_RESPONSE_LIMIT;
+        return response->status;
+    }
 
     if (!kernel_valid(kernel) || request == NULL) return response->status;
     if (request->abi_version != REAPER_REPOSITORY_KERNEL_ABI_VERSION ||
