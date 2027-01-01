@@ -5,7 +5,7 @@
 **Language:** ISO C17  
 **Current state hash schema:** v3  
 **Runtime:** bounded 2D engine core  
-**Status:** native simulation, bounded AABB physics, float32 real-time audio, scene serialization/editor model, snapshot/input rollback and bounded rendering extensions are implemented; SDL2 presentation/audio and PNG/JPEG/WebP decoding are optional host adapters that require system development libraries.
+**Status:** native simulation, bounded AABB physics, scene serialization/editor model, snapshot/input rollback and bounded rendering extensions are implemented; SDL2 presentation and PNG/JPEG/WebP decoding are optional host adapters that require system development libraries. PCM mixing is owned by VentuSample.
 
 HYR extends the existing hyr/ runtime. It does not introduce a second world model, entity system, sprite renderer or game policy framework. Reaper remains the language/game-policy layer. The host remains responsible for operating-system services, file access, devices, networking, allocation and final application lifecycle.
 
@@ -16,14 +16,14 @@ HYR extends the existing hyr/ runtime. It does not introduce a second world mode
 | Entity/world storage, Q16.16 fixed ticks and deterministic state hash | HYR | hyr/src/hyr.c |
 | Sprite/texture registration and shared render command generation | HYR | hyr/src/render.c, hyr/include/hyr/hyr.h |
 | CPU reference rendering | HYR | hyr_render |
-| Accelerated 2D presentation, window, keyboard/mouse events and audio-device callback | HYR SDL2 host adapter | hyr/src/sdl_host.c, optional hyr-sdl target |
+| Accelerated 2D presentation, window, keyboard/mouse events | HYR SDL2 host adapter | hyr/src/sdl_host.c, optional hyr-sdl target |
 | AABB contact impulses, restitution, friction and positional correction | HYR | hyr/src/physics.c |
-| PCM voice playback/mix and resampling | HYR | hyr/src/audio.c |
+| PCM voice playback/mix and resampling | VentuSample | include/ventusample/game_audio.h; src/game_audio.c |
 | PNG/JPEG/WebP decoding to RGBA8 | HYR codec adapter over established system libraries | hyr/src/codecs.c, optional hyr-codecs target |
 | Scene binary schema and transform undo/redo command model | HYR | hyr/src/scene.c |
 | Snapshot ring and per-player ordered input timeline | HYR | hyr/src/rollback.c |
 | Attack policy, animation/game policy and .rpr orchestration | Reaper | applications/hope_you_rise/, backend/game_*.rpr |
-| File I/O, asset discovery/import UI, audio/GPU device ownership, sockets, authenticated networking and OS/window lifecycle policy | Duck or another trusted host | Platform adapter boundary |
+| File I/O, asset discovery/import UI, audio-device/GPU device ownership, sockets, authenticated networking and OS/window lifecycle policy | Duck or another trusted host | Platform adapter boundary |
 
 ### One render pipeline
 
@@ -65,30 +65,13 @@ The default CPU reference renderer remains available without external dependenci
 - tint and straight-alpha source-over blending;
 - surface clipping and preflight validation.
 
-When SDL2 is available, the optional hyr-sdl target provides an accelerated SDL renderer. It requires the SDL renderer to report the accelerated flag and fails closed otherwise. It creates a resizable native host window, polls keyboard/mouse/wheel/quit input and up to four SDL game controllers (buttons and axes), uploads texture registry entries and presents the same HYR draw list through SDL textures and draw calls. It can open an SDL float32-stereo audio device and call the canonical HyrAudioEngine renderer from its callback.
+When SDL2 is available, the optional hyr-sdl target provides an accelerated SDL renderer. It requires the SDL renderer to report the accelerated flag and fails closed otherwise. It creates a resizable native host window, polls keyboard/mouse/wheel/quit input and up to four SDL game controllers (buttons and axes), uploads texture registry entries and presents the same HYR draw list through SDL textures and draw calls. It does not open audio devices or mix PCM; VentuSample owns the game-audio provider and Duck owns physical device lifecycle.
 
 This target is an accelerated 2D presentation backend. It is not a direct Vulkan, Direct3D 12 or Metal device/queue implementation; it does not provide 3D mesh pipelines, compute shaders, ray tracing, shader compilation, descriptor heaps, explicit GPU fences or GPU resource recovery. SDL2 selects its platform renderer implementation. The CPU renderer remains the deterministic reference path.
 
-## Audio engine
+## Audio provider boundary
 
-The standalone `hyr_audio` target implements the canonical caller-owned `HyrAudioEngine` API in `hyr/include/hyr/audio.h` and `hyr/src/audio.c`. The old PCM16 `HyrAudioMixer` header was never backed by an implementation and is now a deprecated include shim; it does not advertise nonexistent symbols.
-
-Supported API: `hyr_audio_init`, `hyr_audio_play`, `hyr_audio_stop`, `hyr_audio_voice_set`, `hyr_audio_bus_set`, `hyr_audio_profile_set`, `hyr_audio_render_f32` and `hyr_audio_stats_snapshot`.
-
-Implemented behavior:
-
-- up to 64 fixed-capacity voices and 8 gain/mute/solo buses;
-- caller-owned interleaved float32 mono/stereo clip data;
-- fractional Q32.32 sample-rate conversion, pitch, looping and one-shot playback;
-- per-voice gain ramps, fade stops and stereo pan;
-- bounded SPSC command queue with explicit queue-full reporting;
-- master gain, low-pass filtering, soft saturation and bounded bit-depth/profile processing;
-- F32 output and atomic render/voice/queue diagnostics;
-- no heap allocation, device access, blocking locks or filesystem work in the render callback.
-
-The SDL2 host opens a matching float32 stereo device and calls `hyr_audio_render_f32` from its callback. The engine's single-producer rule still applies: serialize control calls before submitting commands. Stop and close the device before destroying the engine or releasing borrowed clip storage. `hyr_sdl_audio_lock` / `hyr_sdl_audio_unlock` are available when the host must temporarily exclude callback execution during an engine-lifetime operation.
-
-This is a bounded game-runtime audio engine, not a DAW. It does not provide spatial/HRTF rendering, a general plugin/effects graph, device-independent stream decoding, sample-bank filesystem, MIDI/sequencer, audio capture or platform-specific low-latency guarantees. Those remain explicit host/production deliverables.
+HYR does not link an audio runtime. Reaper validates cue metadata and event order; VentuSample owns the `ventusample.game-audio/v1` provider; Duck resolves immutable PCM assets and owns device lifecycle. See `HOPE_YOU_RISE_AUDIO_RUNTIME_V1.md`. Audio failures are presentation-only and cannot mutate fixed-tick simulation state.
 
 ## Image codecs and asset path
 
@@ -135,8 +118,8 @@ To build the optional SDL2 accelerated host and PNG/JPEG/WebP decoders on Debian
 
 Optional targets are created only when their development libraries are found:
 
-- hyr — core, texture importer, shared render list, simulation, physics, PCM audio, scenes and rollback.
-- hyr-sdl — SDL2 accelerated 2D presenter, window/event provider and audio output device.
+- hyr — core, texture importer, shared render list, simulation, physics, scenes and rollback.
+- hyr-sdl — SDL2 accelerated 2D presenter, window/event provider.
 - hyr-codecs — PNG/JPEG/WebP to RGBA8 codec adapter.
 
 The integrated Reaper build configures the same targets through add_subdirectory(hyr). Its HYR CI job installs the optional libraries and builds/tests the optional targets as part of the integrated native gate.
@@ -149,7 +132,6 @@ The repository contains native tests for:
 - texture registry lifetime, BMP orientation and textured software rendering;
 - shared draw-list geometry, stable order and capacity handling;
 - AABB contact impulses, static-body integration and contact correction;
-- PCM voice playback, mixing and generation-safe release;
 - scene save/load round trips, CRC rejection and editor undo/redo;
 - rollback snapshots, restoration, input ordering and stale sequence rejection;
 - PNG/JPEG/WebP decode and capacity rejection.
