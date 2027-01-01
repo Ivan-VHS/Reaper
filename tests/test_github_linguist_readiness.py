@@ -46,7 +46,7 @@ class GitHubLinguistReadinessTests(unittest.TestCase):
             self.assertLess(path.stat().st_size, 20000)
             source_bytes = path.read_bytes()
             import hashlib
-            git_blob = hashlib.sha1(f"blob {len(source_bytes)}\\0".encode("ascii") + source_bytes).hexdigest()
+            git_blob = hashlib.sha1(b"blob " + str(len(source_bytes)).encode("ascii") + bytes((0,)) + source_bytes).hexdigest()
             self.assertEqual(git_blob, item["source_blob_sha"], item["local_path"])
 
     def test_source_signature_accepts_real_samples(self) -> None:
