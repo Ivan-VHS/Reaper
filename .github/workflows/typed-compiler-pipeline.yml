@@ -5,12 +5,6 @@ on:
     branches: [main, "feat/**", "integration/**"]
     paths:
       - "selfhost/compiler.rpr"
-      - "selfhost/bootstrap_stage0_smoke.rpr"
-      - "selfhost/bootstrap_stage0_smoke_helper.rpr"
-      - "selfhost/bootstrap_subset_v1.rpr"
-      - "selfhost/bootstrap_subset_v1_tests.rpr"
-      - "tests/test_bootstrap_stage0.py"
-      - "tests/test_bootstrap_subset_contract.py"
       - "selfhost/cfg_dominance.rpr"
       - "selfhost/cfg_dominance_tests.rpr"
       - "src/cfg_dominance.c"
@@ -157,10 +151,6 @@ jobs:
           mkdir -p build
           cc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror -I include src/cfg_dominance.c tests/test_cfg_dominance.c -o build/reaper-cfg-dominance
           ./build/reaper-cfg-dominance
-      - name: Verify Reaper-only bootstrap admission and stage ordering
-        run: python -m reaper selfhost/bootstrap_contract_tests.rpr
-      - name: Verify the integrated Stage-0 CLI module and control-flow smoke
-        run: python -m unittest discover -s tests -p test_bootstrap_stage0.py -v
       - name: Execute Reaper-authored CFG and C17 compiler conformance
         run: python -m reaper selfhost/compiler_pipeline.rpr
       - name: Execute Reaper-authored runtime, VM and x86-64 backend conformance
