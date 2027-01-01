@@ -1,34 +1,21 @@
 # UTKA OpenAI 34 — Reaper registry
 
-**Release:** 1.0.0  
-**Language:** Reaper (`.rpr`)  
-**Count:** 34 independent private ChatGPT Agent Plugin packages
+**Version:** 1.0.0  
+**Language:** Reaper (.rpr)  
+**Count:** 34 private ChatGPT Agent Plugin packages
 
-## What is included
-
-- `registry.rpr` — deterministic registry, lookup, category filter, and action-admission policy.
-- `catalog.v1.json` — machine-readable index of all 34 private plugin packages.
-- `tests/conformance.rpr` — Reaper-language conformance fixture.
-
-Each ChatGPT plugin package contains one focused `SKILL.md` instruction skill. The skills cover answering, research, brainstorming, tutoring, notes, summarization, translation, editing, email drafting, documents, presentations, decision support, data analysis, calculations, planning, knowledge organization, software engineering, security, GitHub PR review, automation design, diagrams, UX, creative work, visual prompts, audio, film, productivity, and release readiness.
+This directory contains the canonical Reaper catalogue and action-admission policy for the 34 separately packaged ChatGPT skills. Each plugin archive includes one focused SKILL.md. The registry provides deterministic count, exact ID lookup, catalogue validation, and action policy.
 
 ## Execution boundary
 
-The 34 uploaded entries are private ChatGPT Agent Plugins with instruction skills. They do **not** constitute 34 hosted MCP servers or 34 live third-party API adapters. Skill instructions execute in ChatGPT's plugin runtime. Reaper source owns the versioned catalogue and safe-action classification; ChatGPT does not execute `.rpr` source directly.
+The skills execute in ChatGPT's plugin runtime. Reaper source owns the catalogue and policy metadata; ChatGPT does not execute .rpr source directly. These packages are skill plugins, not 34 hosted MCP servers or 34 live third-party API adapters. The existing integrations/openai-tools package is a separate MCP contract preview and its provider adapters are documented as unconfigured.
 
-The existing `integrations/openai-tools/` MCP package is a separate 50-tool preview. Its current manifest marks provider adapters as unconfigured and its transport as STDIO. A real Reaper-backed remote tool service still requires independently deployed/authenticated Streamable HTTP or a secure tunnel, plus genuine provider adapters and per-provider tests.
+A Reaper-backed live tool endpoint requires a separately deployed and authenticated Streamable HTTP MCP server or secure tunnel, plus real provider adapters and integration tests. No live external API capability is implied here.
 
-## Safety contract
+## Safety
 
-Pure assistant work is classified `ALLOW`. Actions such as writing source, creating PRs, merging, publishing, deploying, installing, sending messages, deleting, and changing devices or systems are classified `CONFIRM`. Unknown host actions are `DENY`. This registry is a policy helper, not a substitute for ChatGPT's host authorization.
+Pure assistant work is classified ALLOW. Source writes, PR creation, merge, publishing, deployment, installation, messages, deletion, and system/device changes are CONFIRM actions. Unknown actions are DENY. The policy helper does not replace ChatGPT host authorization.
 
-## Verify
+## Verification
 
-From the Reaper repository root:
-
-```sh
-python -m reaper integrations/openai-34/tests/conformance.rpr
-python -m json.tool integrations/openai-34/catalog.v1.json > /dev/null
-```
-
-Passing the registry fixture does not establish native AOT execution or a deployed remote MCP endpoint.
+Run the Reaper conformance fixture, the Python reference-runtime unittest, and JSON validation from the repository root. Passing reference-runtime tests does not establish native AOT execution or remote MCP deployment.
