@@ -1,0 +1,8 @@
+# Proposal fragment only; validate against Linguist's current extension-disambiguation API.
+# Do not upstream without maintainer review and regex-compatibility tests.
+- extensions: ['.rpr']
+  rules:
+  - language: Reaper
+    and:
+    - pattern: '(?m)^[ \\t]*(?:export[ \\t]+)?craft[ \\t]+[A-Za-z_][A-Za-z0-9_]*[ \\t]*\\('
+    - pattern: '(?m)^[ \\t]*yield\\b'
