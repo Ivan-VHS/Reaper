@@ -4,7 +4,6 @@
 #include <stdio.h>
 #include <string.h>
 static int parse(const char *s,ReaperAst *a,ReaperParseError *e){ReaperTokenArray t={0};ReaperLexError le={{0},0,0};assert(reaper_lex(s,&t,&le));int ok=reaper_parse_expression(&t,a,e);reaper_tokens_free(&t);return ok;}
-static int parse_v2(const char *s,ReaperAst *a,ReaperParseError *e){ReaperTokenArray t={0};ReaperLexError le={{0},0,0};assert(reaper_lex_expressive_v2(s,&t,&le));int ok=reaper_parse_expression_expressive_v2(&t,a,e);reaper_tokens_free(&t);return ok;}
 static int parse_in_arena(
     const char *source,
     ReaperArena *arena,
@@ -126,20 +125,6 @@ static void arena_parse_rejects_uninitialized_arena(void)
     assert(strstr(error.message, "invalid arena state") != NULL);
 }
 
-static void invalid_input_clears_ast_test(void)
-{
-    ReaperAst ast = {0};
-    ReaperParseError error = {{0}, 0u, 0u};
-
-    assert(!reaper_parse_expression(NULL, &ast, &error));
-    assert(ast.items == NULL);
-    assert(ast.length == 0u);
-    assert(ast.capacity == 0u);
-    assert(ast.root == REAPER_AST_NO_NODE);
-    assert(ast.source_bytes == 0u);
-    assert(error.message[0] != '\\0');
-}
-
 static void precedence_test(void){ReaperAst a;ReaperParseError e;assert(parse("1 + 2 * 3",&a,&e));assert(a.length==5);assert(!strcmp(a.items[a.root].text,"+"));assert(!strcmp(a.items[a.items[a.root].right].text,"*"));reaper_ast_free(&a);}
 static void power_test(void){ReaperAst a;ReaperParseError e;assert(parse("2 ** 3 ** 4",&a,&e));assert(!strcmp(a.items[a.root].text,"**"));assert(!strcmp(a.items[a.items[a.root].right].text,"**"));reaper_ast_free(&a);}
 static void bridge_test(void){ReaperAst a;ReaperParseError e;assert(parse("значение :: обработать ?? 7",&a,&e));assert(a.items[a.root].kind==REAPER_AST_BINARY);assert(!strcmp(a.items[a.root].text,"::"));reaper_ast_free(&a);}
@@ -217,4 +202,4 @@ static void json_test(void){
  assert(strstr(b,"\"source_bytes\":"));assert(strstr(b,"\"byte_start\":"));assert(strstr(b,"\"byte_end\":"));
  fclose(f);reaper_ast_free(&a);
 }
-int main(void){precedence_test();power_test();bridge_test();legacy_flow_test();literal_test();trailing_test();paren_test();nesting_limit_test();byte_span_test();json_test();puts("native parser tests: 10 groups passed");return 0;}
+int main(void){precedence_test();power_test();bridge_test();legacy_flow_test();literal_test();most_boolean_operator_test();trailing_test();paren_test();nesting_limit_test();arena_backed_parse_test();arena_parse_failure_rolls_back();arena_capacity_failure_rolls_back();arena_parse_rejects_uninitialized_arena();byte_span_test();json_test();puts("native parser tests: 15 groups passed");return 0;}
