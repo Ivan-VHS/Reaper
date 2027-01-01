@@ -33,6 +33,27 @@ export craft impact_preview_status() {
     yield "Impact flash previewed. No combat state, health or simulation data was changed."
 }
 
+export craft mode_transition(mode) {
+    make next := mode_descriptor(mode)
+    when not next[0] { yield [false, [], next[2]] }
+    yield [true, [
+        mode,
+        next[1],
+        next[2],
+        mode == "arcade",
+        mode == "versus",
+        mode == "dojo"
+    ], "preview-state-only"]
+}
+
+export craft select_arcade() { yield mode_transition("arcade") }
+export craft select_versus() { yield mode_transition("versus") }
+export craft select_dojo() { yield mode_transition("dojo") }
+
+export craft preview_impact() {
+    yield [true, impact_preview_status(), "visual-only-no-combat-state-change"]
+}
+
 export craft fighter_record(id, label, type_name, stance, description, integrity) {
     when kind(id) != "text" or kind(label) != "text" or
          kind(type_name) != "text" or kind(stance) != "text" or
@@ -215,7 +236,6 @@ make mode_buttons := web["node"]("row", "potreby-mode-buttons",
     row_style[1], [], [arcade_button[1], versus_button[1], dojo_button[1]])
 
 make initial_mode := mode_descriptor("arcade")
-make mode_signal := web["create_signal"]("potreby-showcase-mode", "arcade", [])
 make mode_description_signal := web["create_signal"](
     "potreby-mode-description", initial_mode[1], []
 )
@@ -275,13 +295,12 @@ make root := web["node"]("screen", "potreby-visual-showcase",
     [["role", "main"], ["accessible_name", "Potreby visual showcase"]],
     canvas_style[1], [], [header[1], hero[1], stage_panel[1], specification_panel[1]])
 
-make mode_binding := web["binding"]("potreby-showcase-mode", "potreby-mode-description", "text")
 make description_binding := web["binding"]("potreby-mode-description", "potreby-mode-description", "text")
 make status_binding := web["binding"]("potreby-showcase-status", "potreby-status-note", "text")
 make arcade_binding := web["binding"]("potreby-arcade-selected", "potreby-mode-arcade", "selected")
 make versus_binding := web["binding"]("potreby-versus-selected", "potreby-mode-versus", "selected")
 make dojo_binding := web["binding"]("potreby-dojo-selected", "potreby-mode-dojo", "selected")
-assert(mode_binding[0] and description_binding[0] and status_binding[0], "Potreby mode/status bindings validate")
+assert(description_binding[0] and status_binding[0], "Potreby mode/status bindings validate")
 assert(arcade_binding[0] and versus_binding[0] and dojo_binding[0], "Potreby mode selection bindings validate")
 
 make home_route := web["route"]("/", "potreby-visual-showcase")
@@ -291,7 +310,7 @@ make app := web["application"](
     root[1],
     canvas_style[1][1],
     [
-        mode_signal[1], mode_description_signal[1], status_signal[1],
+        mode_description_signal[1], status_signal[1],
         arcade_selected_signal[1], versus_selected_signal[1], dojo_selected_signal[1]
     ],
     [
