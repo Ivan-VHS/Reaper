@@ -25,7 +25,7 @@ GitHub Code Search API queries were checked on 2027-01-01. The evidence and repo
 |---|---:|---|
 | `extension:rpr -is:fork` | **1,996** | Global non-fork snapshot; four below the 2,000 ordinary-extension threshold. |
 | `extension:rpr user:Ivan-VHS` | **1,816** | Results attributed to the language owner's account, concentrated in `Ivan-VHS/Reaper`. |
-| `extension:rpr -user:Ivan-VHS` | **109** | External `.rpr` files across **43 repositories**; these are not verified Reaper programs. |
+| `extension:rpr -is:fork -user:Ivan-VHS` | **109** | External `.rpr` files across **43 repositories**; these are not verified Reaper programs. |
 | `extension:rpr craft -user:Ivan-VHS` | **0** | No external results containing the Reaper function keyword probe. |
 | `extension:rpr yield -user:Ivan-VHS` | **0** | No external results containing the Reaper return keyword probe. |
 
@@ -33,7 +33,7 @@ The extension results outside `Ivan-VHS` include unrelated formats: an ILWIS rep
 
 The current Reaper git tree also contains 2,122 `.rpr` paths in one repository. That is a useful project corpus, but it cannot substitute for independent adoption or broad distribution. Generated, duplicated, or placeholder files are not a legitimate way to satisfy Linguist's usage requirement.
 
-Search links: [global non-fork `.rpr`](https://github.com/search?q=extension%3Arpr+-is%3Afork&type=code) · [outside Ivan-VHS](https://github.com/search?q=extension%3Arpr+-user%3AIvan-VHS&type=code) · [external `craft` probe](https://github.com/search?q=extension%3Arpr+craft+-user%3AIvan-VHS&type=code) · [external `yield` probe](https://github.com/search?q=extension%3Arpr+yield+-user%3AIvan-VHS&type=code).
+Search links: [global non-fork `.rpr`](https://github.com/search?q=extension%3Arpr+-is%3Afork&type=code) · [outside Ivan-VHS](https://github.com/search?q=extension%3Arpr+-is%3Afork+-user%3AIvan-VHS&type=code) · [external `craft` probe](https://github.com/search?q=extension%3Arpr+craft+-is%3Afork+-user%3AIvan-VHS&type=code) · [external `yield` probe](https://github.com/search?q=extension%3Arpr+yield+-is%3Afork+-user%3AIvan-VHS&type=code).
 
 ## Extension ambiguity
 
