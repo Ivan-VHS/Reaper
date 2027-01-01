@@ -4,12 +4,13 @@
   "repository": "Ivan-VHS/Reaper",
   "contribution": "Coordinate the 13-repository HopeYouRise native-toolchain and editor integration: preserve the C17 runtime and Zig numerical conformance, add Reaper semantic editor policy, and bind all role-specific contracts, tests and evidence to one exact task ID.",
   "deliverables": [
-    "docs/HYR_ZIG_TOOLCHAIN_BRIDGE_V1.md",
-    "portfolio-work-order.json",
     ".portfolio/task.json",
     "applications/hope_you_rise/editor_bridge_policy.rpr",
-    "docs/HYR_EDITOR_REAPER_COMMAND_CONTRACT_V1.md"
+    "docs/HYR_EDITOR_REAPER_COMMAND_CONTRACT_V1.md",
+    "docs/HYR_PORTFOLIO_ARCHIVE_CONTRACT_V1.md",
+    "docs/HYR_ZIG_TOOLCHAIN_BRIDGE_V1.md",
+    "portfolio-work-order.json"
   ],
-  "evidence": "HopeYouRise PR #6 merged as b9edbdc7feed9dd0d59e69a0f406c595a317b05a58a60a8892421a6949357a88. Commit 3d296c7d7d84efa92a08b399186ffeda788e95ee9dacdef35453b30b8d35a99e aligns the release contract domain with the new engine role and makes legacy Windows matrix checkout use the advertised branch/PR ref. OmniRepo portfolio participation passed; native, Zig and desktop editor build checks are being verified.",
+  "evidence": "HopeYouRise PR #6 merged as b9edbdc7feed9dd0d59e69a0f406c595a317b05a58a60a8892421a6949357a88. Commit 3d296c7d7d84efa92a08b399186ffeda788e95ee9dacdef35453b30b8d35a99e aligns the release contract domain with the new engine role and makes legacy Windows matrix checkout use the advertised branch/PR ref. OmniRepo portfolio participation passed; native, Zig and desktop editor build checks are being verified. The archive contract now defines full work-order coverage, task-record parity, pinned source commits, license preservation, ZIP verification and fail-closed packaging.",
   "status": "implemented"
 }

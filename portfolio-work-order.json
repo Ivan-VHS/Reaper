@@ -37,13 +37,14 @@
       "role": "Flow-first programming language, compiler/toolchain, runtime and Studio; canonical portfolio task orchestrator.",
       "contribution": "Maintain Reaper's language/policy authority and the 13-repository portfolio gate; validate versioned HopeYouRise editor command envelopes without executing host, device, file-system or audio effects.",
       "deliverables": [
-        "docs/HYR_ZIG_TOOLCHAIN_BRIDGE_V1.md",
-        "portfolio-work-order.json",
         ".portfolio/task.json",
         "applications/hope_you_rise/editor_bridge_policy.rpr",
-        "docs/HYR_EDITOR_REAPER_COMMAND_CONTRACT_V1.md"
+        "docs/HYR_EDITOR_REAPER_COMMAND_CONTRACT_V1.md",
+        "docs/HYR_PORTFOLIO_ARCHIVE_CONTRACT_V1.md",
+        "docs/HYR_ZIG_TOOLCHAIN_BRIDGE_V1.md",
+        "portfolio-work-order.json"
       ],
-      "evidence": "Commit 150522690b281c0c11ca3f59d984d544bebaf4b2 adds the editor policy and contract and updates the canonical 13-repository work order. Policy execution remains subject to the current Reaper compiler/CI run.",
+      "evidence": "Commit 150522690b281c0c11ca3f59d984d544bebaf4b2 adds the editor policy and contract and updates the canonical 13-repository work order. Policy execution remains subject to the current Reaper compiler/CI run.; added docs/HYR_PORTFOLIO_ARCHIVE_CONTRACT_V1.md and aligned the task-local deliverable record with the canonical 13-repository work order.",
       "status": "implemented"
     },
     {
