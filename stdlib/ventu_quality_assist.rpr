@@ -1,0 +1,167 @@
+# Reaper policy for measured VentuSample quality reports.
+# This module proposes deterministic offline settings; it never processes audio,
+# accesses devices, writes projects or runs model inference.
+import "ai_primitives.rpr" as ai
+
+export make VENTU_AUDIO_QUALITY_SCHEMA := "ventusample.audio-quality.v1"
+export make VENTU_AUDIO_QUALITY_ALGORITHM := "ventu.sample-quality.v1"
+export make VENTU_MAX_IMPROVEMENT_ROUNDS := 8
+
+export craft audio_quality_integer(value, minimum, maximum) {
+    yield kind(value) == "number" and value == value and
+        value >= minimum and value <= maximum and value % 1 == 0
+}
+
+export craft audio_quality_report_valid(report) {
+    when kind(report) != "map" or size(report) != 20 { yield false }
+    when not ("schema" in report) or not ("algorithm" in report) or
+         not ("sample_rate_hz" in report) or not ("channels" in report) or
+         not ("frames" in report) or not ("technical_score" in report) or
+         not ("passed" in report) or not ("sample_peak_mdbfs" in report) or
+         not ("true_peak_mdbtp" in report) or not ("rms_mdbfs" in report) or
+         not ("dc_offset_ppm" in report) or not ("clipping_ppm" in report) or
+         not ("attack_body_ratio_milli" in report) or
+         not ("stereo_valid" in report) or
+         not ("stereo_correlation_milli" in report) or
+         not ("mono_fold_down_ratio_milli" in report) or
+         not ("spectrum_valid" in report) or
+         not ("low_band_energy_milli" in report) or
+         not ("upper_mid_energy_milli" in report) or
+         not ("centroid_hz" in report) {
+        yield false
+    }
+    when report.schema != VENTU_AUDIO_QUALITY_SCHEMA or
+         report.algorithm != VENTU_AUDIO_QUALITY_ALGORITHM {
+        yield false
+    }
+    when not audio_quality_integer(report.sample_rate_hz, 8000, 192000) or
+         not audio_quality_integer(report.channels, 1, 2) or
+         not audio_quality_integer(report.frames, 1, 20000000) or
+         not audio_quality_integer(report.technical_score, 0, 100) {
+        yield false
+    }
+    when kind(report.passed) != "boolean" or
+         kind(report.stereo_valid) != "boolean" or
+         kind(report.spectrum_valid) != "boolean" {
+        yield false
+    }
+    when not audio_quality_integer(report.sample_peak_mdbfs, -120000, 24000) or
+         not audio_quality_integer(report.true_peak_mdbtp, -120000, 24000) or
+         not audio_quality_integer(report.rms_mdbfs, -120000, 24000) or
+         not audio_quality_integer(report.dc_offset_ppm, 0, 1000000) or
+         not audio_quality_integer(report.clipping_ppm, 0, 1000000) or
+         not audio_quality_integer(report.attack_body_ratio_milli, 0, 10000) {
+        yield false
+    }
+    when not audio_quality_integer(report.stereo_correlation_milli, -1000, 1000) or
+         not audio_quality_integer(report.mono_fold_down_ratio_milli, 0, 2000) or
+         not audio_quality_integer(report.low_band_energy_milli, 0, 1000) or
+         not audio_quality_integer(report.upper_mid_energy_milli, 0, 1000) or
+         not audio_quality_integer(report.centroid_hz, 0, 96000) {
+        yield false
+    }
+    when report.centroid_hz > report.sample_rate_hz / 2 {
+        yield false
+    }
+    when report.channels == 1 and report.stereo_valid {
+        yield false
+    }
+    yield true
+}
+
+# Returns [accepted, status, [warmth%, punch%, width%, deHarsh%, noise%, ceiling/1000],
+#          [masterGainMilliDb, ceilingMilliDbtp, lookaheadMs, releaseMs, oversampling],
+#          maximumReviewRounds]. Every value maps to a documented Ventu control.
+export craft audio_quality_enhancement_plan(report) {
+    when not audio_quality_report_valid(report) {
+        yield [false, "INVALID_MEASURED_REPORT", [], [], 0]
+    }
+
+    make warmth := 6
+    when report.low_band_energy_milli < 140 {
+        change warmth := 18
+    }
+
+    make punch := 4
+    when report.attack_body_ratio_milli < 650 {
+        change punch := 15
+    }
+
+    make width := 0
+    when report.channels == 2 and report.stereo_valid and
+         report.stereo_correlation_milli >= 100 and
+         report.mono_fold_down_ratio_milli >= 850 {
+        change width := 6
+    }
+
+    make de_harsh := 5
+    when report.upper_mid_energy_milli >= 300 or report.centroid_hz >= 4500 {
+        change de_harsh := 14
+    }
+
+    # Do not synthesize noise to make a render sound "alive".
+    make noise := 0
+    make ceiling := 950
+
+    make mastering_gain_mdb := 0
+    when report.rms_mdbfs <= -28000 and
+         report.sample_peak_mdbfs <= -6500 and
+         report.true_peak_mdbtp <= -5000 {
+        change mastering_gain_mdb := 1000
+    }
+
+    yield [
+        true,
+        "CANDIDATE_ONLY",
+        [warmth, punch, width, de_harsh, noise, ceiling],
+        [mastering_gain_mdb, -1000, 5, 80, 4],
+        VENTU_MAX_IMPROVEMENT_ROUNDS
+    ]
+}
+
+# The output is never auto-published. It only passes to a human review state.
+export craft audio_quality_candidate_gate(before, after) {
+    when not audio_quality_report_valid(before) or
+         not audio_quality_report_valid(after) {
+        yield [false, "REJECT_INVALID_REPORT"]
+    }
+    when before.sample_rate_hz != after.sample_rate_hz or
+         before.channels != after.channels or before.frames != after.frames {
+        yield [false, "REJECT_RENDER_SHAPE_CHANGED"]
+    }
+    when not after.passed {
+        yield [false, "REJECT_QUALITY_GATE"]
+    }
+    when after.technical_score < before.technical_score {
+        yield [false, "REJECT_TECHNICAL_REGRESSION"]
+    }
+    when after.clipping_ppm > 0 {
+        yield [false, "REJECT_CLIPPING"]
+    }
+    when after.true_peak_mdbtp > -1000 {
+        yield [false, "REJECT_TRUE_PEAK"]
+    }
+    when after.dc_offset_ppm > before.dc_offset_ppm + 10 {
+        yield [false, "REJECT_DC_REGRESSION"]
+    }
+    when after.channels == 2 and
+         (not after.stereo_valid or
+          after.mono_fold_down_ratio_milli < 500 or
+          after.stereo_correlation_milli < -250) {
+        yield [false, "REJECT_STEREO_COMPATIBILITY"]
+    }
+    yield [true, "ACCEPT_FOR_HUMAN_REVIEW"]
+}
+
+export craft audio_quality_round_budget(requested_rounds) {
+    when not audio_quality_integer(requested_rounds, 1, VENTU_MAX_IMPROVEMENT_ROUNDS) {
+        yield [false, "REJECT_ROUND_BUDGET", VENTU_MAX_IMPROVEMENT_ROUNDS]
+    }
+    yield [true, "ROUND_BUDGET_ACCEPTED", requested_rounds]
+}
+
+# Uses Reaper's deterministic bounded vector primitive on measured features.
+# This is feature similarity, not a trained neural model or style classifier.
+export craft audio_feature_similarity(measured_features, target_features) {
+    yield ai["cosine_similarity"](measured_features, target_features)
+}
