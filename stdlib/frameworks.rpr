@@ -1,4 +1,4 @@
-# Reaper standard-library facade for the canonical six-framework Jora suite.
+# Reaper standard-library facade for the eleven-framework suite.
 import "../frameworks/family.rpr" as suite
 import "../frameworks/environment_modifier_plus.rpr" as environment_modifier_plus
 
