@@ -142,3 +142,39 @@ export craft composition_valid(genre, composition) {
     }
     yield true
 }
+
+# Cross-repository catalogue admission only. VentuSample owns the actual
+# Music Style Atlas rows and rendering profiles; this contract validates the
+# stable interchange record without copying the catalogue into Reaper.
+export craft style_atlas_entry_valid(entry) {
+    when kind(entry) != "list" or size(entry) != 9 {
+        yield false
+    }
+    when entry[0] != "genreflow.style-atlas-entry.v1" or
+         kind(entry[1]) != "text" or kind(entry[2]) != "text" or
+         kind(entry[3]) != "text" or kind(entry[4]) != "text" or
+         kind(entry[5]) != "text" or kind(entry[6]) != "text" or
+         kind(entry[7]) != "text" or kind(entry[8]) != "text" {
+        yield false
+    }
+    when entry[1] == "" or entry[2] == "" or entry[3] == "" or
+         entry[4] == "" or entry[5] == "" or entry[6] == "" or entry[8] == "" {
+        yield false
+    }
+    when entry[5] != "musicbrainz" and entry[5] != "ventusample-native" {
+        yield false
+    }
+    when entry[7] != "catalog_only" and entry[7] != "native_profile" {
+        yield false
+    }
+    when entry[7] == "catalog_only" and entry[8] != "none" {
+        yield false
+    }
+    when entry[7] == "native_profile" and entry[8] == "none" {
+        yield false
+    }
+    when entry[5] == "ventusample-native" and entry[7] != "native_profile" {
+        yield false
+    }
+    yield true
+}

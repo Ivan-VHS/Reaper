@@ -28,6 +28,10 @@ implement serialized HIR/MIR ABIs, DSP LIR, synthesis, sample rendering,
 WAV/FLAC output, realtime playback, plugin hosting, genre blending or
 inheritance. Those are roadmap items, not current capabilities.
 
+## VentuSample style atlas boundary
+
+VentuSample owns the versioned [Universal Music Style Atlas](https://github.com/Ivan-VHS/VentuSample/blob/main/docs/MUSIC_STYLE_ATLAS_V1.md). Reaper validates the normalized `genreflow.style-atlas-entry.v1` interchange record and deliberately does not maintain a duplicate catalogue or claim that catalog-only labels have native rendering support.
+
 ## Example program
 
 `examples/harlem_after_dark.gen` is the canonical source example used by the VentuSample MIDI interoperability fixture. It fixes the seed and declares the East Coast genre envelope, four sections, meter, tempo and harmonic center.

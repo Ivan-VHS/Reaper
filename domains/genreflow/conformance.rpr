@@ -36,6 +36,29 @@ make invalid_section_count := [
     ["nine", 1, 0.2, 0.2]
 ]
 
+make valid_musicbrainz_style_atlas_entry := [
+    "genreflow.style-atlas-entry.v1", "mb:54c01942-22fd-4184-9877-1db0089b18f1",
+    "Electronic & Dance", "House", "Acid House",
+    "musicbrainz", "54c01942-22fd-4184-9877-1db0089b18f1",
+    "catalog_only", "none"
+]
+make valid_native_style_atlas_entry := [
+    "genreflow.style-atlas-entry.v1", "ventusample:harlem_dip_trap",
+    "Hip-Hop & Rap", "East Coast Hip-Hop", "Harlem Dip-Trap",
+    "ventusample-native", "native:harlem_dip_trap",
+    "native_profile", "harlem_dip_trap"
+]
+make invalid_style_atlas_source := [
+    "genreflow.style-atlas-entry.v1", "mb:broken",
+    "Electronic & Dance", "House", "Acid House",
+    "untrusted-source", "broken", "catalog_only", "none"
+]
+make invalid_style_atlas_support := [
+    "genreflow.style-atlas-entry.v1", "mb:broken",
+    "Hip-Hop & Rap", "Trap", "Unknown Renderer Style",
+    "musicbrainz", "broken", "catalog_only", "modern_trap"
+]
+
 assert(genreflow["genre_contract_valid"](east_coast), "valid genre contract")
 assert(genreflow["composition_valid"](east_coast, valid_composition), "valid composition passes")
 assert(not genreflow["composition_valid"](east_coast, invalid_swing), "swing outside genre range is rejected")
@@ -49,5 +72,24 @@ assert(not genreflow["genre_contract_valid"]([
     "genreflow.genre.v1", "broken", 98, 88, 0.54, 0.64,
     4, 4, 0.1, 0.9, 0.1, 0.9, ["kick"]
 ]), "inverted tempo range is rejected")
+
+
+make invalid_style_atlas_empty_family := [
+    "genreflow.style-atlas-entry.v1", "mb:broken",
+    "", "House", "Acid House",
+    "musicbrainz", "broken", "catalog_only", "none"
+]
+
+assert(genreflow["style_atlas_entry_valid"](valid_musicbrainz_style_atlas_entry),
+       "MusicBrainz catalog-only style atlas row passes")
+assert(genreflow["style_atlas_entry_valid"](valid_native_style_atlas_entry),
+       "Ventu native style atlas row passes")
+assert(not genreflow["style_atlas_entry_valid"](invalid_style_atlas_source),
+       "unknown style atlas source is rejected")
+assert(not genreflow["style_atlas_entry_valid"](invalid_style_atlas_support),
+       "catalog-only rows cannot claim an active renderer profile")
+
+assert(not genreflow["style_atlas_entry_valid"](invalid_style_atlas_empty_family),
+       "empty family labels are rejected")
 
 emit "GENREFLOW_REAPER_CONTRACT:PASS"
