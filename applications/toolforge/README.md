@@ -22,10 +22,17 @@ Toolforge replaces the deleted system-tool layer with one coherent Reaper-owned 
 - `authority.rpr` — capability minimization and trusted approval receipt checks.
 - `transaction.rpr` — transaction and compensation state machine.
 - `packages.rpr` — semantic versions, package admission and dependency resolution.
+- `free_sdk_registry.rpr` — license-aware third-party SDK intake, candidate status and Qt-shaped coverage map; it never downloads or links dependencies.
 - `compatibility.rpr` — PE/runtime/game/hardware/image/ABI policy.
 - `workspace.rpr` — desktop geometry, workspace tiling, theme and command routing.
 - `evidence.rpr` — evidence-chain and quality-gate validation.
 - `include/reaper/toolforge_*.h`, `src/toolforge_*.c` — bounded C17 graph planner and System Host bridge.
+
+## Free SDK adoption
+
+The reviewed seed registry is documented in [`docs/FREE_SDK_ADOPTION_V1.md`](../../docs/FREE_SDK_ADOPTION_V1.md). Candidate registration is not installation: every SDK must be pinned to an exact upstream release, file-level license and NOTICE materials audited, and its owning host/application tests passed before it is linked or distributed. Unknown and commercial terms fail closed; copyleft requires a separate review.
+
+The Qt-shaped coverage table records current maturity only. It does not claim Qt 6 source, API, ABI, multimedia, SQL, networking or Test compatibility.
 
 ## Run and verify
 

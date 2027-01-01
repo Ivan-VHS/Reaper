@@ -1,8 +1,10 @@
 import "registry.rpr" as registry
 import "workflow.rpr" as workflow
+import "free_sdk_registry.rpr" as free_sdks
 
 make domains := registry["toolforge_domain_catalog"]()
 make migration := registry["toolforge_migration_map"]()
+make sdk_report := free_sdks["free_sdk_registry_report"]()
 
 emit "REAPER TOOLFORGE v1"
 emit "Engineering domains: " ++ text(size(domains))
@@ -13,3 +15,5 @@ emit "Plan IR limit: " ++ text(workflow["TOOLFORGE_MAX_PLAN_NODES"])
 emit "Execution policy: deterministic DAG / least authority / staged transactions"
 emit "Native boundary: bounded C17 planner and explicit System Host dispatch"
 emit "No ambient shell, filesystem, network, process or device authority"
+emit "Free SDK registry: " ++ text(sdk_report[2]) ++ " candidates; valid=" ++ text(sdk_report[3])
+emit "Qt-shaped surfaces: " ++ text(sdk_report[4]) ++ " (capability map, not Qt API/ABI parity)"
