@@ -216,9 +216,8 @@ HyrAudioStatus hyr_audio_mix_i16(
             {
                 const uint64_t loop_length = clip->frame_count << 32;
                 if (voice->looping != 0u) {
-                    /* Reduce the step before adding. A valid but unusually low
-                       mixer rate can make step_q32 larger than uint64_t's safe
-                       accumulation window over a long-running voice. */
+                    /* Reduce the step before adding to avoid Q32 overflow in
+                       long-running voices at extreme source/mixer rate ratios. */
                     const uint64_t step = voice->step_q32 % loop_length;
                     if (step != 0u && voice->phase_q32 >= loop_length - step) {
                         voice->phase_q32 -= loop_length - step;

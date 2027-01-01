@@ -315,6 +315,16 @@ static void test_audio_capacity_pan_and_saturation(void) {
     assert(hyr_audio_play(&mixer, &clip, -1, 0, 0u, &untouched) == HYR_AUDIO_INVALID);
     assert(hyr_audio_play(&mixer, &clip, INT16_MAX, INT16_MAX + 1, 0u, &untouched)
         == HYR_AUDIO_INVALID);
+
+    HyrAudioVoiceHandle panned;
+    assert(hyr_audio_play(&mixer, &clip, INT16_MAX, INT16_MIN, 1u, &panned)
+        == HYR_AUDIO_OK);
+    assert(hyr_audio_mix_i16(&mixer, output, 1u) == HYR_AUDIO_OK);
+    assert(output[0] == INT16_MAX && output[1] == 0);
+    assert(hyr_audio_voice_set_mix(&mixer, panned, INT16_MAX, INT16_MAX)
+        == HYR_AUDIO_OK);
+    assert(hyr_audio_mix_i16(&mixer, output, 1u) == HYR_AUDIO_OK);
+    assert(output[0] == 0 && output[1] == INT16_MAX);
 }
 
 static void test_audio_rate_conversion_loop_and_stereo(void) {
@@ -356,6 +366,10 @@ int main(void) {
     test_aabb_impulse_and_position_correction();
     test_physics_advance_solves_after_each_fixed_tick();
     test_static_body_is_not_integrated();
+    test_audio_mixer_and_voice_generations();
+    test_audio_capacity_pan_and_saturation();
+    test_audio_rate_conversion_loop_and_stereo();
+    test_audio_long_running_extreme_rate_loop_does_not_wrap();
     test_scene_save_load_and_editor_history();
     test_rollback_snapshots_and_network_input_timeline();
     test_network_packet_round_trip_and_rejection();
