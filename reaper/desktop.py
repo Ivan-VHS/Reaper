@@ -39,7 +39,7 @@ from reaper.codex66_ui import Codex66Window
 from reaper.studio_native import NativeStudioWorkbench
 from reaper.ui_motion import DraperyAccent, MotionController, MotionPreferences
 from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, toggle_theme
-from reaper.input_modes_ui import JoystickStudio
+from reaper.studio_portfolio import PortfolioWorkspaceWindow, detect_workspace_root
 
 APP_TITLE = "Reaper Studio · Ivan-VHS"
 EDITOR_FONT_MIN = 10
@@ -535,9 +535,21 @@ class ReaperStudio(tk.Tk):
             label="Открыть Kaskad Research Workbench…",
             command=self.open_kaskad_workspace,
         )
-        menu.add_cascade(label="Инструменты", menu=tools_menu)
-        menu.add_cascade(label="Математические исследования", menu=research_menu)
-        view_menu = tk.Menu(menu, tearoff=False)
+        tools_menu.add_command(
+            label="Открыть Portfolio Workspace…",
+            command=self.open_portfolio_workspace,
+            accelerator="Ctrl+Shift+P",
+        )
+        menu.add_cascade(label="Инструменты и автоматизация", menu=tools_menu)
+
+        extensions_menu = tk.Menu(menu, tearoff=False)
+        extensions_menu.add_command(
+            label="Показать зарегистрированные плагины…",
+            command=self.show_plugins,
+        )
+        menu.add_cascade(label="Расширения и ресурсы", menu=extensions_menu)
+
+        settings_menu = tk.Menu(menu, tearoff=False)
         for mode, label in (
             ("system", "Системная"), ("light", "Светлая"), ("dark", "Тёмная"),
             ("dawn", "Рассвет"), ("sunset", "Закат"), ("night", "Ночь"),
@@ -934,6 +946,7 @@ class ReaperStudio(tk.Tk):
             ("Сбросить размер текста", self.reset_editor_font),
             ("Профили встроенной C", self.embedded_show_targets),
             ("Открыть Kaskad Research Workbench", self.open_kaskad_workspace),
+            ("Portfolio Workspace · все проекты", self.open_portfolio_workspace),
             ("Профили встроенной C", self.embedded_show_targets),
             ("Проверить профиль MCU", self.embedded_inspect_project),
             ("Менеджер плагинов", self.show_plugins),
@@ -1522,7 +1535,7 @@ class ReaperStudio(tk.Tk):
             "<Control-minus>": lambda: self.adjust_editor_font(-1),
             "<Control-0>": self.reset_editor_font,
             "<Control-comma>": self.show_motion_settings,
-            "<Control-Alt-j>": self.open_joystick_mode,
+            "<Control-Shift-p>": self.open_portfolio_workspace,
         }
         for sequence, callback in bindings.items():
             self.bind_all(sequence, lambda _event, fn=callback: (fn(), "break")[1])
@@ -2107,6 +2120,22 @@ class ReaperStudio(tk.Tk):
         if hasattr(self, "architecture_tree"):
             self.refresh_architecture_inspector()
         return True
+
+    def open_portfolio_workspace(self) -> None:
+        """Open the native, capability-aware workspace for linked repositories."""
+        existing = getattr(self, "_portfolio_workspace_window", None)
+        if existing is not None:
+            try:
+                if existing.window.winfo_exists():
+                    existing.window.lift()
+                    existing.window.focus_force()
+                    return
+            except tk.TclError:
+                self._portfolio_workspace_window = None
+        self._portfolio_workspace_window = PortfolioWorkspaceWindow(
+            self,
+            workspace_root=detect_workspace_root(),
+        )
 
     def open_kaskad_workspace(self) -> None:
         """Open a Kaskad research repository through Reaper's canonical .rpr frontend."""
