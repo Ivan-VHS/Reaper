@@ -14,7 +14,7 @@
     ".portfolio/task.json",
     ".github/workflows/reaper-portfolio-gateway.yml"
   ],
-  "evidence": "The canonical ingress, 40-operation catalogue, fail-closed tests, reciprocal peer profiles, branch-aware portfolio verifier and dedicated CI workflow are committed on feat/reaper-portfolio-federation-2027-01-01. Runtime and CI execution remain pending; no peer-native operation is claimed as executed.",
+  "evidence": "The canonical 13-repository ingress, 40-operation catalogue, fail-closed planner, pure reference-call dispatch for existing validators in seven peer repositories, reciprocal peer contracts/tests, branch-aware work-order verifier and dedicated CI workflow are committed on feat/reaper-portfolio-federation-2027-01-01. Native/provider calls remain gated; runtime and CI execution are pending.",
   "status": "implemented",
   "verification": {
     "status": "pending",
