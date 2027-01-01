@@ -111,3 +111,15 @@ This is a first executable conversion batch, not completion of the 1,331-file in
 A shared semantic builder `stdlib/ivhs_product_site.rpr` and twelve product-specific sources under `applications/*/product_site.rpr` now re-author the main product-site content for Pytyliki, OPlague, VentuSample, DAK, Kaskad, SAM, Kungen, Potreby, DIND, Noi, Builder-UPT and Reaper. These sources preserve the first-release hero statement, capability cards, workflow stages, explicit scope boundaries, repository and README links. Layout is expressed through Reaper semantic layout, spacing, surface, type and responsive grid tokens rather than copied CSS selectors.
 
 The exact original HTML/CSS files remain present. This first product-site source pass preserves the primary information architecture, not every decorative detail, embedded style declaration, animation, or external link in each legacy page. Visual comparison and per-surface refinement are still required. The corresponding `examples/web_migration_product_site_smoke.rpr` fixture is included in the Reaper CI gate.
+
+
+### DAK / Mora behavior conversion batch
+
+The Reaper branch now contains two DAK-owned semantic modules:
+
+- `applications/duck/mora/experience_shell.rpr` re-authors bounded UI-state normalization, privacy-scoped semantic snapshots, owner/workspace validation, a value-based 64-entry undo/redo journal, preview-first intent planning, stale-preview/session/approval admission and adaptive-render policy.
+- `applications/duck/mora/preferences.rpr` re-authors the version-2 presentation preference contract, time validation, day/night and overnight theme scheduling, bounded zoom, reduced-motion/high-contrast/dock preferences, 24-item pinned list normalization and profile presets.
+
+The Reaper Mora desktop descriptor now contains signals and bindings for theme, reduced motion, high contrast, dock auto-hide, zoom and economy mode, plus explicit snapshot/undo/redo controls. The `examples/dak_mora_behavior_smoke.rpr` and `examples/dak_mora_ui_smoke.rpr` fixtures exercise these rules and compile the desktop descriptor.
+
+The DAK browser JavaScript still contains additional behavior such as modal focus trapping, file-backed settings import/export, dynamic application registry rendering and actual host session integration. Those remain separately inventoried migration units; the Reaper behavior module does not claim to replace those host services yet.
