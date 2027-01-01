@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/ventu.delivery-profile.v1.schema.json",
+  "title": "Ventu delivery profile v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema", "version", "profile_id", "asset_kind", "destination",
+    "required_sample_rate_hz", "required_channels", "required_bit_depth",
+    "required_encoding", "maximum_true_peak_dbtp", "maximum_absolute_dc_offset",
+    "require_zero_clipped_samples", "require_manifest_readback", "require_sha256_match",
+    "require_rights_for_redistribution", "require_derivative_rights",
+    "require_human_review", "require_mono_compatibility_review",
+    "loop"
+  ],
+  "properties": {
+    "schema": { "const": "ventu.delivery-profile.v1" },
+    "version": { "const": 1 },
+    "profile_id": { "type": "string", "pattern": "^[A-Za-z0-9_.-]{1,96}$" },
+    "asset_kind": { "enum": ["one_shot", "loop", "stem"] },
+    "destination": { "enum": ["universal", "splice_sounds"] },
+    "required_sample_rate_hz": { "enum": [44100, 48000, 88200, 96000] },
+    "required_channels": { "enum": [1, 2] },
+    "required_bit_depth": { "const": 24 },
+    "required_encoding": { "const": "integer_pcm" },
+    "maximum_true_peak_dbtp": { "type": "number", "minimum": -12, "maximum": -0.1 },
+    "maximum_absolute_dc_offset": { "type": "number", "exclusiveMinimum": 0, "maximum": 0.01 },
+    "require_zero_clipped_samples": { "const": true },
+    "require_manifest_readback": { "const": true },
+    "require_sha256_match": { "const": true },
+    "require_rights_for_redistribution": { "const": true },
+    "require_derivative_rights": { "const": true },
+    "require_human_review": { "const": true },
+    "require_mono_compatibility_review": { "type": "boolean" },
+    "loop": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tempo_milli_bpm", "time_signature_numerator",
+        "time_signature_denominator", "bar_count", "grid_tolerance_frames"
+      ],
+      "properties": {
+        "tempo_milli_bpm": { "type": "integer", "minimum": 20000, "maximum": 300000 },
+        "time_signature_numerator": { "type": "integer", "minimum": 1, "maximum": 16 },
+        "time_signature_denominator": { "type": "integer", "minimum": 1, "maximum": 16 },
+        "bar_count": { "type": "integer", "minimum": 1, "maximum": 256 },
+        "grid_tolerance_frames": { "const": 1 }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "asset_kind": { "const": "loop" } } },
+      "then": {
+        "properties": { "loop": { "required": ["tempo_milli_bpm", "time_signature_numerator", "time_signature_denominator", "bar_count"] } }
+      }
+    }
+  ]
+}

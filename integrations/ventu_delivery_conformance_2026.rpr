@@ -1,0 +1,152 @@
+# Reaper is the policy plane; VentuSample owns DSP and file evidence.
+
+export craft delivery_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 14 { yield false }
+    when profile[0] != "ventu.delivery-profile.v1" or profile[1] != 1 { yield false }
+    when kind(profile[2]) != "text" or
+         kind(profile[3]) != "number" or
+         kind(profile[4]) != "number" or
+         kind(profile[5]) != "text" or
+         kind(profile[6]) != "number" or
+         kind(profile[7]) != "number" or
+         kind(profile[8]) != "boolean" or
+         kind(profile[9]) != "boolean" or
+         kind(profile[10]) != "boolean" or
+         kind(profile[11]) != "text" or
+         kind(profile[12]) != "text" or
+         kind(profile[13]) != "boolean" {
+        yield false
+    }
+    when not contains(["one_shot", "loop", "stem"], profile[2]) { yield false }
+    when not contains([44100, 48000, 88200, 96000], profile[3]) { yield false }
+    when profile[4] != 24 or profile[5] != "integer_pcm" { yield false }
+    when profile[6] < -12.0 or profile[6] > -0.1 { yield false }
+    when profile[7] <= 0 or profile[7] > 0.01 { yield false }
+    when profile[8] != true or profile[9] != true or profile[10] != true { yield false }
+    when profile[11] != "preserve_source_dynamics" and
+         profile[11] != "preserve_relative_stem_balance" { yield false }
+    when not contains(["universal", "splice_sounds"], profile[12]) { yield false }
+    when profile[12] == "splice_sounds" and profile[13] != true { yield false }
+    when profile[12] == "universal" and profile[13] == true { yield false }
+    yield true
+}
+
+export craft delivery_evidence_valid(evidence) {
+    when kind(evidence) != "list" or size(evidence) != 28 { yield false }
+    when evidence[0] != "ventu.delivery-evidence.v1" or evidence[1] != 1 { yield false }
+    when kind(evidence[2]) != "text" or
+         kind(evidence[3]) != "number" or
+         kind(evidence[4]) != "number" or
+         kind(evidence[5]) != "number" or
+         kind(evidence[6]) != "text" or
+         kind(evidence[7]) != "number" or
+         kind(evidence[8]) != "number" or
+         kind(evidence[9]) != "number" or
+         kind(evidence[10]) != "text" or
+         kind(evidence[11]) != "number" or
+         kind(evidence[12]) != "number" or
+         kind(evidence[13]) != "boolean" or
+         kind(evidence[14]) != "boolean" or
+         kind(evidence[15]) != "text" or
+         kind(evidence[16]) != "boolean" or
+         kind(evidence[17]) != "boolean" or
+         kind(evidence[18]) != "boolean" or
+         kind(evidence[19]) != "boolean" or
+         kind(evidence[20]) != "boolean" or
+         kind(evidence[21]) != "text" or
+         kind(evidence[22]) != "text" or
+         kind(evidence[23]) != "boolean" or
+         kind(evidence[24]) != "number" or
+         kind(evidence[25]) != "boolean" or
+         kind(evidence[26]) != "text" or
+         kind(evidence[27]) != "text" {
+        yield false
+    }
+    when not contains(["one_shot", "loop", "stem"], evidence[2]) { yield false }
+    when evidence[3] < 8000 or evidence[3] > 192000 { yield false }
+    when evidence[4] != 1 and evidence[4] != 2 { yield false }
+    when evidence[5] != 16 and evidence[5] != 24 and evidence[5] != 32 { yield false }
+    when not contains(["integer_pcm", "float_pcm"], evidence[6]) { yield false }
+    when evidence[7] % 1 != 0 or evidence[7] <= 0 { yield false }
+    when evidence[8] < -160 or evidence[8] > 6 { yield false }
+    when evidence[9] < -160 or evidence[9] > 6 { yield false }
+    when evidence[11] < 0 or evidence[11] > 1 { yield false }
+    when evidence[12] % 1 != 0 or evidence[12] < 0 { yield false }
+    when not contains(["original", "licensed", "public_domain", "user_confirmed", "unknown", "restricted"], evidence[15]) {
+        yield false
+    }
+    when not contains([
+        "human_recorded", "procedural", "licensed_sample", "ai_generated", "unknown"
+    ], evidence[22]) { yield false }
+    when evidence[24] < 0 or evidence[24] > 1 { yield false }
+    when not contains(["universal", "splice_sounds"], evidence[26]) { yield false }
+    when evidence[27] != "wav" { yield false }
+    yield true
+}
+
+# The policy consumes evidence produced by VentuSample. It never analyzes or mutates audio.
+# Array layout is versioned by ventu.delivery-profile.v1 / ventu.delivery-evidence.v1.
+export craft delivery_release_decision(profile, evidence) {
+    when not delivery_profile_valid(profile) { yield "FAIL_INVALID_PROFILE" }
+    when not delivery_evidence_valid(evidence) { yield "FAIL_INVALID_EVIDENCE" }
+
+    when profile[2] != evidence[2] or profile[12] != evidence[26] {
+        yield "FAIL_PROFILE_IDENTITY_MISMATCH"
+    }
+    when profile[3] != evidence[3] or profile[4] != evidence[5] or
+         profile[5] != evidence[6] {
+        yield "FAIL_DELIVERY_FORMAT_MISMATCH"
+    }
+    when evidence[12] > 0 or evidence[8] > 0.0 {
+        yield "FAIL_CLIPPING"
+    }
+    when evidence[9] > profile[6] {
+        yield "FAIL_TRUE_PEAK_LIMIT"
+    }
+    when evidence[11] > profile[7] {
+        yield "FAIL_DC_OFFSET"
+    }
+    when evidence[10] != "itu-bs1770-6-annex2-4x" {
+        yield "HOLD_TRUE_PEAK_METHOD_UNQUALIFIED"
+    }
+    when evidence[13] != true or evidence[14] != true {
+        yield "FAIL_FILE_IDENTITY_OR_METADATA"
+    }
+    when not contains(["original", "licensed", "public_domain"], evidence[15]) or
+         evidence[16] != true or evidence[17] != true {
+        yield "FAIL_RIGHTS_NOT_CLEARED"
+    }
+    when evidence[22] == "unknown" {
+        yield "FAIL_SOURCE_PROVENANCE_UNKNOWN"
+    }
+    when profile[13] == true and evidence[23] == true {
+        yield "FAIL_DESTINATION_AI_CONTENT_POLICY"
+    }
+    when evidence[21] != profile[11] {
+        yield "FAIL_LOUDNESS_POLICY_MISMATCH"
+    }
+    when profile[2] == "loop" and evidence[19] != true {
+        yield "FAIL_LOOP_GRID"
+    }
+    when profile[2] == "stem" and evidence[20] != true {
+        yield "FAIL_STEM_ALIGNMENT"
+    }
+    when evidence[4] == 2 and evidence[24] < 0.25 and evidence[25] != true {
+        yield "HOLD_MONO_COMPATIBILITY_REVIEW"
+    }
+    when profile[10] == true and evidence[18] != true {
+        yield "HOLD_HUMAN_LISTENING_REVIEW"
+    }
+    yield "READY_FOR_RELEASE"
+}
+
+# R128 belongs to a separate full-programme delivery class, never to individual samples.
+export craft broadcast_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 6 { yield false }
+    when profile[0] != "ventu.broadcast-profile.v1" or profile[1] != 1 { yield false }
+    when profile[2] != "EBU R 128" or profile[3] != -23.0 or profile[4] != -1.0 {
+        yield false
+    }
+    when profile[5] != "full_programme_only" { yield false }
+    yield true
+}

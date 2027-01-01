@@ -14,16 +14,19 @@ set(CMAKE_C_EXTENSIONS OFF)
 add_library(reaper_sha256 STATIC src/sha256.c)
 target_include_directories(reaper_sha256 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-# Explicit-path, hash-pinned native module loader for DLL/SO/dylib host extensions.
-add_library(reaper_native_module STATIC src/native_module.c)
-target_include_directories(reaper_native_module PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_native_module PUBLIC reaper_sha256 ${CMAKE_DL_LIBS})
-if(MSVC)
-    target_compile_options(reaper_native_module PRIVATE /W4)
-else()
-    target_compile_options(reaper_native_module PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+# Host-neutral delivery evidence gate. Audio decoding and DSP remain owned by
+# VentuSample; this module validates the re-opened file/measurement attestations.
+add_library(reaper_ventu_delivery STATIC src/ventu_delivery.c)
+target_include_directories(reaper_ventu_delivery PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_ventu_delivery PUBLIC reaper_sha256)
+if(UNIX)
+    target_link_libraries(reaper_ventu_delivery PUBLIC m)
 endif()
-
+if(MSVC)
+    target_compile_options(reaper_ventu_delivery PRIVATE /W4)
+else()
+    target_compile_options(reaper_ventu_delivery PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
 
 # Shared portable Castagnoli CRC32C framing for HARW and Workframe WFRL.
 add_library(reaper_crc32c STATIC src/crc32c.c)
@@ -1872,26 +1875,15 @@ if(REAPER_BUILD_TESTS)
     add_test(NAME reaper-fundamental-atoms-v1 COMMAND reaper-fundamental-atoms-tests)
 endif()
 
-
 if(REAPER_BUILD_TESTS)
-    add_library(reaper-test-native-module SHARED tests/fixtures/native_module_fixture.c)
-    set_target_properties(reaper-test-native-module PROPERTIES
-        C_VISIBILITY_PRESET hidden
-        VISIBILITY_INLINES_HIDDEN YES
-    )
-    add_executable(reaper-native-module-tests tests/test_native_module.c)
-    target_link_libraries(reaper-native-module-tests PRIVATE reaper_native_module reaper_sha256)
-    reaper_enable_native_test_assertions(reaper-native-module-tests)
-    add_dependencies(reaper-native-module-tests reaper-test-native-module)
-    add_test(
-        NAME native-module-hash-pinned-load
-        COMMAND reaper-native-module-tests "$<TARGET_FILE:reaper-test-native-module>"
-    )
+    add_executable(reaper-ventu-delivery-tests tests/test_ventu_delivery.c)
+    target_link_libraries(reaper-ventu-delivery-tests PRIVATE reaper_ventu_delivery)
+    reaper_enable_native_test_assertions(reaper-ventu-delivery-tests)
+    add_test(NAME native-ventusample-delivery-assurance-v1 COMMAND reaper-ventu-delivery-tests)
 endif()
 
-install(TARGETS reaper_native_module ARCHIVE DESTINATION lib)
-install(FILES include/reaper/native_module.h DESTINATION include/reaper)
-
+install(TARGETS reaper_ventu_delivery ARCHIVE DESTINATION lib)
+install(FILES include/reaper/ventu_delivery.h DESTINATION include/reaper)
 install(TARGETS reaper_fundamental_atoms ARCHIVE DESTINATION lib)
 install(TARGETS reaper_win32_fabric ARCHIVE DESTINATION lib)
 install(FILES include/reaper/win32_fabric.h DESTINATION include/reaper)

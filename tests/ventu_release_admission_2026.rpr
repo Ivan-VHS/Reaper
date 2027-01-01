@@ -1,0 +1,77 @@
+import "../integrations/ventu_release_admission_2026.rpr" as delivery
+
+make one_shot_profile := [
+    "ventu.delivery-profile.v1", 1, "one_shot", 48000, 24, "integer_pcm",
+    -1.0, 0.001, true, true, true, "preserve_source_dynamics",
+    "universal", false
+]
+make native_pass := [
+    "reaper.ventu-native-delivery-report.v1", 1, "PASS", 12, 0, 0,
+    true, true, true, true, true, true, true, true, true, true
+]
+make native_hold_peak := [
+    "reaper.ventu-native-delivery-report.v1", 1, "HOLD", 12, 0, 1,
+    true, true, true, false, true, true, true, true, true, true
+]
+make native_fail_hash := [
+    "reaper.ventu-native-delivery-report.v1", 1, "FAIL", 12, 2, 0,
+    true, false, true, true, true, true, true, true, true, true
+]
+
+assert(delivery["profile_valid"](one_shot_profile),
+       "versioned 2026 one-shot profile is valid")
+assert(delivery["native_report_valid"](native_pass),
+       "native C17 PASS report is accepted")
+assert(delivery["delivery_release_decision"](one_shot_profile, native_pass) == "READY_FOR_RELEASE",
+       "all validated evidence admits the release")
+assert(delivery["export_admission"](one_shot_profile, native_pass)[0] == "ADMIT_EXPORT",
+       "Desktop Export receives an affirmative admission token only after PASS")
+
+assert(delivery["delivery_release_decision"](one_shot_profile, native_hold_peak) == "HOLD_NATIVE_EVIDENCE_INCOMPLETE",
+       "unqualified true peak cannot pass")
+assert(delivery["export_admission"](one_shot_profile, native_hold_peak)[0] == "BLOCK_EXPORT",
+       "HOLD blocks export")
+assert(delivery["delivery_release_decision"](one_shot_profile, native_fail_hash) == "FAIL_NATIVE_QUALITY_GATE",
+       "native manifest or hash failure cannot be overridden in Reaper")
+assert(delivery["export_admission"](one_shot_profile, native_fail_hash)[0] == "BLOCK_EXPORT",
+       "FAIL blocks export")
+
+make loop_profile := [
+    "ventu.delivery-profile.v1", 1, "loop", 48000, 24, "integer_pcm",
+    -1.0, 0.001, true, true, true, "preserve_source_dynamics",
+    "universal", false
+]
+make stem_profile := [
+    "ventu.delivery-profile.v1", 1, "stem", 48000, 24, "integer_pcm",
+    -1.0, 0.001, true, true, true, "preserve_relative_stem_balance",
+    "universal", false
+]
+make bad_structure := [
+    "reaper.ventu-native-delivery-report.v1", 1, "FAIL", 12, 1, 0,
+    true, true, true, true, true, false, true, true, true, true
+]
+assert(delivery["delivery_release_decision"](loop_profile, bad_structure) == "FAIL_NATIVE_QUALITY_GATE",
+       "failed native loop checks block")
+assert(delivery["delivery_release_decision"](stem_profile, bad_structure) == "FAIL_NATIVE_QUALITY_GATE",
+       "failed native stem checks block")
+
+make missing_receipt := [
+    "reaper.ventu-native-delivery-report.v1", 1, "PASS", 12, 0, 0,
+    true, true, true, true, true, true, true, true, false, false
+]
+assert(delivery["delivery_release_decision"](one_shot_profile, missing_receipt) == "HOLD_EVIDENCE_RECEIPT_MISSING_OR_INVALID",
+       "receipt generation and validation are mandatory before admission")
+
+assert(not delivery["profile_valid"]([
+    "ventu.delivery-profile.v1", 1, "one_shot", 48000, 16, "integer_pcm",
+    -1.0, 0.001, true, true, true, "preserve_source_dynamics",
+    "universal", false
+]), "PCM16 cannot silently replace the selected PCM24 release profile")
+assert(not delivery["native_report_valid"]([
+    "reaper.ventu-native-delivery-report.v1", 1, "PASS", 12, -1, 0,
+    true, true, true, true, true, true, true, true, true, true
+]), "negative error counts are rejected")
+assert(delivery["export_admission"]([], native_pass)[0] == "BLOCK_EXPORT",
+       "invalid profile fails closed")
+
+emit "REAPER_VENTU_RELEASE_ADMISSION_2026:PASS"

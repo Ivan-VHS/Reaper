@@ -1,0 +1,99 @@
+name: Reaper VentuSample delivery assurance 2026
+
+on:
+  push:
+    branches: [main, "feature/**"]
+    paths:
+      - "include/reaper/ventu_delivery.h"
+      - "src/ventu_delivery.c"
+      - "tests/test_ventu_delivery.c"
+      - "integrations/ventu_release_admission_2026.rpr"
+      - "tests/ventu_release_admission_2026.rpr"
+      - "schemas/ventu.delivery-profile.v1.schema.json"
+      - "schemas/reaper.ventu-native-delivery-report.v1.schema.json"
+      - "schemas/ventusample.quality-receipt.v1.schema.json"
+      - "tests/test_ventu_delivery_schemas.py"
+      - "CMakeLists.txt"
+      - ".github/workflows/ventu-delivery-assurance-2026.yml"
+  pull_request:
+    paths:
+      - "include/reaper/ventu_delivery.h"
+      - "src/ventu_delivery.c"
+      - "tests/test_ventu_delivery.c"
+      - "integrations/ventu_release_admission_2026.rpr"
+      - "tests/ventu_release_admission_2026.rpr"
+      - "schemas/ventu.delivery-profile.v1.schema.json"
+      - "schemas/reaper.ventu-native-delivery-report.v1.schema.json"
+      - "schemas/ventusample.quality-receipt.v1.schema.json"
+      - "tests/test_ventu_delivery_schemas.py"
+      - "CMakeLists.txt"
+      - ".github/workflows/ventu-delivery-assurance-2026.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  native-delivery-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install JSON Schema validator
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check "jsonschema>=4.23,<5"
+      - name: Validate delivery schemas and examples
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s tests -p 'test_ventu_delivery_schemas.py' -v
+      - name: Configure Reaper native build
+        run: |
+          set -euo pipefail
+          cmake -S . -B build -DREAPER_BUILD_TESTS=ON -DREAPER_BUILD_FUZZERS=OFF
+      - name: Build native delivery evidence gate
+        run: |
+          set -euo pipefail
+          cmake --build build --target reaper-ventu-delivery-tests --parallel 2
+      - name: Run native C17 delivery tests
+        run: |
+          set -euo pipefail
+          ctest --test-dir build --output-on-failure -R '^native-ventusample-delivery-assurance-v1
+        run: |
+          set -euo pipefail
+          python -m reaper --check integrations/ventu_release_admission_2026.rpr
+          python -m reaper --check tests/ventu_release_admission_2026.rpr
+      - name: Run reference-runtime release admission tests
+        run: |
+          set -euo pipefail
+          python -m reaper tests/ventu_release_admission_2026.rpr | tee delivery-admission.txt
+          grep -qx "REAPER_VENTU_RELEASE_ADMISSION_2026:PASS" delivery-admission.txt
+      - name: Run bytecode-VM release admission tests
+        run: |
+          set -euo pipefail
+          python -m reaper --engine vm tests/ventu_release_admission_2026.rpr | tee delivery-admission-vm.txt
+          grep -qx "REAPER_VENTU_RELEASE_ADMISSION_2026:PASS" delivery-admission-vm.txt
+
+      - name: Validate receipt emitted by the native C17 test
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s tests -p 'test_ventu_delivery_schemas.py' -v
+      - name: Check Reaper release policy and fixture
+        run: |
+          set -euo pipefail
+          python -m reaper --check integrations/ventu_release_admission_2026.rpr
+          python -m reaper --check tests/ventu_release_admission_2026.rpr
+      - name: Run reference-runtime release admission tests
+        run: |
+          set -euo pipefail
+          python -m reaper tests/ventu_release_admission_2026.rpr | tee delivery-admission.txt
+          grep -qx "REAPER_VENTU_RELEASE_ADMISSION_2026:PASS" delivery-admission.txt
+      - name: Run bytecode-VM release admission tests
+        run: |
+          set -euo pipefail
+          python -m reaper --engine vm tests/ventu_release_admission_2026.rpr | tee delivery-admission-vm.txt
+          grep -qx "REAPER_VENTU_RELEASE_ADMISSION_2026:PASS" delivery-admission-vm.txt

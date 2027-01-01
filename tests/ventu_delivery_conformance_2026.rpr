@@ -1,0 +1,115 @@
+import "../integrations/ventu_delivery_conformance_2026.rpr" as delivery
+
+make one_shot_profile := [
+    "ventu.delivery-profile.v1", 1, "one_shot", 48000, 24, "integer_pcm",
+    -1.0, 0.001, true, true, true, "preserve_source_dynamics",
+    "universal", false
+]
+make clean_one_shot := [
+    "ventu.delivery-evidence.v1", 1, "one_shot", 48000, 2, 24, "integer_pcm",
+    24000, -4.0, -1.4, "itu-bs1770-6-annex2-4x", 0.0001, 0,
+    true, true, "original", true, true, true,
+    true, true, "preserve_source_dynamics", "procedural", false,
+    0.91, true, "universal", "wav"
+]
+
+assert(delivery["delivery_profile_valid"](one_shot_profile),
+       "valid PCM24 one-shot profile is accepted")
+assert(delivery["delivery_evidence_valid"](clean_one_shot),
+       "complete technical, metadata, rights and listening evidence is accepted")
+assert(delivery["delivery_release_decision"](one_shot_profile, clean_one_shot) == "READY_FOR_RELEASE",
+       "clean asset reaches release only with qualified true peak and human approval")
+
+make estimated_peak := [
+    "ventu.delivery-evidence.v1", 1, "one_shot", 48000, 2, 24, "integer_pcm",
+    24000, -4.0, -1.4, "ventu_inter_sample_estimate", 0.0001, 0,
+    true, true, "original", true, true, true,
+    true, true, "preserve_source_dynamics", "procedural", false,
+    0.91, true, "universal", "wav"
+]
+assert(delivery["delivery_release_decision"](one_shot_profile, estimated_peak) == "HOLD_TRUE_PEAK_METHOD_UNQUALIFIED",
+       "an estimate cannot be promoted as a qualified true-peak measurement")
+
+make clipped := [
+    "ventu.delivery-evidence.v1", 1, "one_shot", 48000, 2, 24, "integer_pcm",
+    24000, 0.0, -0.2, "itu-bs1770-6-annex2-4x", 0.0001, 12,
+    true, true, "original", true, true, true,
+    true, true, "preserve_source_dynamics", "procedural", false,
+    0.91, true, "universal", "wav"
+]
+assert(delivery["delivery_release_decision"](one_shot_profile, clipped) == "FAIL_CLIPPING",
+       "clipping is a hard release failure")
+
+make rights_unknown := [
+    "ventu.delivery-evidence.v1", 1, "one_shot", 48000, 2, 24, "integer_pcm",
+    24000, -4.0, -1.4, "itu-bs1770-6-annex2-4x", 0.0001, 0,
+    true, true, "unknown", false, false, true,
+    true, true, "preserve_source_dynamics", "procedural", false,
+    0.91, true, "universal", "wav"
+]
+assert(delivery["delivery_release_decision"](one_shot_profile, rights_unknown) == "FAIL_RIGHTS_NOT_CLEARED",
+       "unknown rights cannot pass a commercial release gate")
+
+make no_review := [
+    "ventu.delivery-evidence.v1", 1, "one_shot", 48000, 2, 24, "integer_pcm",
+    24000, -4.0, -1.4, "itu-bs1770-6-annex2-4x", 0.0001, 0,
+    true, true, "original", true, true, false,
+    true, true, "preserve_source_dynamics", "procedural", false,
+    0.91, true, "universal", "wav"
+]
+assert(delivery["delivery_release_decision"](one_shot_profile, no_review) == "HOLD_HUMAN_LISTENING_REVIEW",
+       "technical checks do not replace human listening approval")
+
+make loop_profile := [
+    "ventu.delivery-profile.v1", 1, "loop", 48000, 24, "integer_pcm",
+    -1.0, 0.001, true, true, true, "preserve_source_dynamics",
+    "universal", false
+]
+make loop_without_grid := [
+    "ventu.delivery-evidence.v1", 1, "loop", 48000, 2, 24, "integer_pcm",
+    384000, -4.0, -1.4, "itu-bs1770-6-annex2-4x", 0.0001, 0,
+    true, true, "original", true, true, true,
+    false, true, "preserve_source_dynamics", "human_recorded", false,
+    0.91, true, "universal", "wav"
+]
+assert(delivery["delivery_release_decision"](loop_profile, loop_without_grid) == "FAIL_LOOP_GRID",
+       "loops need verified musical-grid metadata")
+
+make stem_profile := [
+    "ventu.delivery-profile.v1", 1, "stem", 48000, 24, "integer_pcm",
+    -1.0, 0.001, true, true, true, "preserve_relative_stem_balance",
+    "universal", false
+]
+make stem_unaligned := [
+    "ventu.delivery-evidence.v1", 1, "stem", 48000, 2, 24, "integer_pcm",
+    384000, -4.0, -1.4, "itu-bs1770-6-annex2-4x", 0.0001, 0,
+    true, true, "original", true, true, true,
+    true, false, "preserve_relative_stem_balance", "procedural", false,
+    0.91, true, "universal", "wav"
+]
+assert(delivery["delivery_release_decision"](stem_profile, stem_unaligned) == "FAIL_STEM_ALIGNMENT",
+       "stem bundles must preserve exact frame alignment")
+
+make splice_profile := [
+    "ventu.delivery-profile.v1", 1, "one_shot", 48000, 24, "integer_pcm",
+    -1.0, 0.001, true, true, true, "preserve_source_dynamics",
+    "splice_sounds", true
+]
+make ai_asset_for_splice := [
+    "ventu.delivery-evidence.v1", 1, "one_shot", 48000, 2, 24, "integer_pcm",
+    24000, -4.0, -1.4, "itu-bs1770-6-annex2-4x", 0.0001, 0,
+    true, true, "original", true, true, true,
+    true, true, "preserve_source_dynamics", "ai_generated", true,
+    0.91, true, "splice_sounds", "wav"
+]
+assert(delivery["delivery_release_decision"](splice_profile, ai_asset_for_splice) == "FAIL_DESTINATION_AI_CONTENT_POLICY",
+       "Splice destination must enforce its 2026 AI-origin restriction")
+
+make broadcast_profile := ["ventu.broadcast-profile.v1", 1, "EBU R 128", -23.0, -1.0, "full_programme_only"]
+assert(delivery["broadcast_profile_valid"](broadcast_profile),
+       "broadcast loudness contract is valid")
+assert(not delivery["broadcast_profile_valid"]([
+    "ventu.broadcast-profile.v1", 1, "EBU R 128", -14.0, -1.0, "sample_pack_default"
+]), "broadcast target cannot be applied as the sample-pack default")
+
+emit "REAPER_VENTU_DELIVERY_CONFORMANCE_2026:PASS"
