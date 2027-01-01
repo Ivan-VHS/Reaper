@@ -1,0 +1,22 @@
+# Converted from PowerShell: scripts/remove-reaper-studio-keepalive.ps1
+# Target language: Reaper (.rpr)
+
+# ps1: [CmdletBinding()]
+# ps1: param()
+
+# ps1: $ErrorActionPreference = "Stop"
+# ps1: $TaskName = "Reaper Studio Keepalive"
+# ps1: $StateRoot = Join-Path $env:LOCALAPPDATA "Reaper"
+# ps1: $StopFile = Join-Path $StateRoot "stop-studio-watchdog"
+
+# ps1: New-Item -ItemType Directory -Path $StateRoot -Force | Out-Null
+# ps1: New-Item -ItemType File -Path $StopFile -Force | Out-Null
+
+# ps1: $Task = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+# ps1: if ($Task) {
+    # ps1: Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+    # ps1: Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false
+}
+
+emit "Reaper Studio keepalive has been removed."
+emit "The current Studio window is left open; it will not be restarted."

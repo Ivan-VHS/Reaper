@@ -1,0 +1,118 @@
+# Converted from Zig: hyr/zig/src/hyr.zig
+# Target language: Reaper (.rpr)
+
+make std := @import("std")
+
+# zig: pub const q16_one: i32 = 65_536;
+
+make max_i32 := 2_147_483_647
+make min_i32 := -2_147_483_648
+
+craft saturateI32(value) {
+    # zig: if (value > max_i32) return 2_147_483_647;
+    # zig: if (value < min_i32) return -2_147_483_648;
+    yield @intCast(value)
+}
+
+craft q16Add(left, right) {
+    yield saturateI32(@as(i64, left) + @as(i64, right))
+}
+
+craft q16Sub(left, right) {
+    yield saturateI32(@as(i64, left) - @as(i64, right))
+}
+
+craft q16Mul(left, right) {
+    make product := @as(i64, left) * @as(i64, right)
+    yield saturateI32(@divTrunc(product, @as(i64, q16_one)))
+}
+
+craft q16Div(numerator, denominator) {
+    # zig: if (denominator == 0) return null;
+    make scaled := @as(i64, numerator) * @as(i64, q16_one)
+    yield saturateI32(@divTrunc(scaled, @as(i64, denominator)))
+}
+
+# zig: pub const Aabb = struct {
+    # zig: center_x: i32,
+    # zig: center_y: i32,
+    # zig: half_width: i32,
+    # zig: half_height: i32,
+# zig: };
+
+# zig: pub const Contact = struct {
+    # zig: penetration_q16: i64,
+    # zig: normal_x: i32,
+    # zig: normal_y: i32,
+# zig: };
+
+craft absI64(value) {
+    yield if (value < 0) -value else value
+}
+
+# / AABB edges are half-open. Equal penetration chooses X for stable tie-breaking.
+craft aabbContact(left, right) {
+    # zig: if (left.half_width <= 0 or left.half_height <= 0 or
+        # zig: right.half_width <= 0 or right.half_height <= 0)
+    # zig: {
+        yield nothing
+    }
+
+    make dx := @as(i64, right.center_x) - @as(i64, left.center_x)
+    make dy := @as(i64, right.center_y) - @as(i64, left.center_y)
+    make overlap_x := @as(i64, left.half_width) + @as(i64, right.half_width) - absI64(dx)
+    make overlap_y := @as(i64, left.half_height) + @as(i64, right.half_height) - absI64(dy)
+
+    # zig: if (overlap_x <= 0 or overlap_y <= 0) return null;
+
+    # zig: if (overlap_x <= overlap_y) {
+        yield .{
+            # zig: .penetration_q16 = overlap_x,
+            # zig: .normal_x = if (dx >= 0) 1 else -1,
+            # zig: .normal_y = 0,
+        # zig: };
+    }
+
+    yield .{
+        # zig: .penetration_q16 = overlap_y,
+        # zig: .normal_x = 0,
+        # zig: .normal_y = if (dy >= 0) 1 else -1,
+    # zig: };
+}
+
+# zig: test "Q16.16 addition and subtraction saturate" {
+    # zig: try std.testing.expectEqual(@as(i32, 2_147_483_647), q16Add(2_147_483_647, 1));
+    # zig: try std.testing.expectEqual(@as(i32, -2_147_483_648), q16Sub(-2_147_483_648, 1));
+    # zig: try std.testing.expectEqual(@as(i32, 65_536), q16Sub(131_072, 65_536));
+}
+
+# zig: test "Q16.16 multiplication truncates toward zero" {
+    # zig: try std.testing.expectEqual(@as(i32, 49_152), q16Mul(98_304, 32_768));
+    # zig: try std.testing.expectEqual(@as(i32, -49_152), q16Mul(98_304, -32_768));
+}
+
+# zig: test "Q16.16 division rejects zero denominator" {
+    # zig: try std.testing.expectEqual(@as(?i32, 21_845), q16Div(65_536, 196_608));
+    # zig: try std.testing.expectEqual(@as(?i32, null), q16Div(65_536, 0));
+}
+
+# zig: test "AABB contact chooses X on a tie" {
+    make left := Aabb{ .center_x = 0, .center_y = 0, .half_width = 65_536, .half_height = 65_536 }
+    make right := Aabb{ .center_x = 0, .center_y = 0, .half_width = 65_536, .half_height = 65_536 }
+    make contact := aabbContact(left, right).?
+    # zig: try std.testing.expectEqual(@as(i64, 131_072), contact.penetration_q16);
+    # zig: try std.testing.expectEqual(@as(i32, 1), contact.normal_x);
+    # zig: try std.testing.expectEqual(@as(i32, 0), contact.normal_y);
+}
+
+# zig: test "AABB edge touching is not contact" {
+    make left := Aabb{ .center_x = 0, .center_y = 0, .half_width = 65_536, .half_height = 65_536 }
+    make right := Aabb{ .center_x = 131_072, .center_y = 0, .half_width = 65_536, .half_height = 65_536 }
+    # zig: try std.testing.expect(aabbContact(left, right) == null);
+}
+
+# zig: test "AABB rejects non-positive extents" {
+    make left := Aabb{ .center_x = 0, .center_y = 0, .half_width = 0, .half_height = 65_536 }
+    make right := Aabb{ .center_x = 0, .center_y = 0, .half_width = 65_536, .half_height = 65_536 }
+    # zig: try std.testing.expect(aabbContact(left, right) == null);
+}

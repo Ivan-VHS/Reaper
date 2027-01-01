@@ -1,0 +1,114 @@
+# Converted from TypeScript: editors/monaco/reaper.ts
+# Target language: Reaper (.rpr)
+
+# /* Reaper Spectrum Monarch grammar and theme registration for Monaco Editor. */
+# ts: export type MonacoLike = typeof import("monaco-editor");
+
+craft registerReaper(monaco) {
+  # ts: monaco.languages.register({
+    # ts: id: "reaper",
+    # ts: extensions: [".rpr", ".most"],
+    # ts: aliases: ["Reaper", "reaper", "RPR", "MOST"]
+  # ts: });
+
+  # ts: monaco.languages.setMonarchTokensProvider("reaper", {
+    # ts: defaultToken: "identifier",
+    # ts: tokenPostfix: ".reaper",
+    # ts: keywords: [
+      # ts: "make", "vary", "change", "craft", "reg", "scenario", "yield", "emit",
+      # ts: "when", "otherwise", "each", "in", "loop", "while", "continue", "and",
+      # ts: "or", "not", "import", "export", "as", "attempt", "recover", "finally",
+      # ts: "throw", "raise", "fail", "match", "case",
+      # ts: "пусть", "переменная", "изменить", "функция", "вернуть", "вывести",
+      # ts: "если", "иначе", "для", "в", "цикл", "пока", "продолжить", "импорт",
+      # ts: "экспорт", "как", "попытка", "обработать", "наконец", "бросить"
+    # ts: ],
+    # ts: declarationKeywords: ["make", "vary", "change", "craft", "reg", "scenario", "пусть", "переменная", "изменить", "функция"],
+    # ts: controlKeywords: ["yield", "emit", "when", "otherwise", "each", "in", "loop", "while", "continue", "and", "or", "not", "attempt", "recover", "finally", "throw", "raise", "fail", "match", "case", "вернуть", "вывести", "если", "иначе", "для", "в", "цикл", "пока", "продолжить", "попытка", "обработать", "наконец", "бросить"],
+    # ts: importKeywords: ["import", "export", "as", "импорт", "экспорт", "как"],
+    # ts: reservedKeywords: ["module", "pub", "fn", "struct", "enum", "trait", "impl", "type", "const", "let", "mut", "return", "if", "else", "region", "raw", "arena", "signal", "async", "await", "test", "comptime", "requires", "ensures", "unsafe", "extern", "drop", "where", "for", "break", "defer"],
+    # ts: typeKeywords: ["i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "isize", "usize", "f32", "f64", "bool", "string", "unit", "option", "result", "Int", "Float", "Number", "Text", "Bool", "Unit", "Result", "Option", "List", "Map", "String"],
+    # ts: builtins: ["absolute_path", "accumulate", "aggregate", "amplify", "analysis_empty", "angle_between", "app_run", "ask", "assert", "calculate", "contains", "filter", "first", "flatten", "fold", "get", "has_key", "join", "len", "lower", "map", "max", "min", "none", "ok", "err", "some", "range", "reduce", "say", "split", "sum", "text", "to_float", "to_int", "to_str", "trim", "upper", "write_json", "read_json"],
+    # ts: operators: [":=", "==", "!=", "<=", ">=", "//", "**", "++", "..", "->", "+", "-", "*", "/", "%", "<", ">", "=", "!"],
+    # ts: tokenizer: {
+      # ts: root: [
+        # ts: [/#.*$/, "comment"],
+        # ts: [/"(?:\\.|[^"\\])*"/, "string"],
+        # ts: [/@[A-Za-z_][\w]*/, "annotation"],
+        # ts: [/[A-Z][A-Z0-9_]*/, "constant"],
+        # ts: [/[0-9]+(?:\.[0-9]+)?/, "number"],
+        # ts: [/[a-zA-Z_\u00C0-\uFFFF][\w\u00C0-\uFFFF]*/, {
+          # ts: cases: {
+            # ts: "@declarationKeywords": "keyword.declaration",
+            # ts: "@controlKeywords": "keyword.control",
+            # ts: "@importKeywords": "keyword.import",
+            # ts: "@reservedKeywords": "keyword.reserved",
+            # ts: "@typeKeywords": "type",
+            # ts: "@builtins": "function.builtin",
+            # ts: "true|false|nothing|истина|ложь|ничего": "constant",
+            # ts: "@default": "identifier"
+          }
+        # ts: }],
+        # ts: [/::/, "operator.pipeline"],
+        # ts: [/@operators/, "operator"],
+        # ts: [/[()[\]{}.,;:]/, "delimiter"]
+      # ts: ]
+    }
+  # ts: });
+
+  # ts: monaco.editor.defineTheme("reaper-spectrum-dark", {
+    # ts: base: "vs-dark",
+    # ts: inherit: true,
+    # ts: rules: [
+      # ts: { token: "keyword.declaration", foreground: "C792EA", fontStyle: "bold" },
+      # ts: { token: "keyword.control", foreground: "FF9E64", fontStyle: "bold" },
+      # ts: { token: "keyword.import", foreground: "B4A0F5" },
+      # ts: { token: "keyword.reserved", foreground: "B7A1C8", fontStyle: "italic" },
+      # ts: { token: "type", foreground: "56D6C9" },
+      # ts: { token: "function.builtin", foreground: "4FC1FF" },
+      # ts: { token: "identifier", foreground: "E7EDF5" },
+      # ts: { token: "constant", foreground: "FFCB6B", fontStyle: "bold" },
+      # ts: { token: "string", foreground: "C3E88D" },
+      # ts: { token: "number", foreground: "F78C6C" },
+      # ts: { token: "operator", foreground: "D6DEEB" },
+      # ts: { token: "operator.pipeline", foreground: "56D6C9", fontStyle: "bold" },
+      # ts: { token: "delimiter", foreground: "AEB9C5" },
+      # ts: { token: "comment", foreground: "A1ADB8", fontStyle: "italic" },
+      # ts: { token: "annotation", foreground: "D9A5ED" }
+    # ts: ],
+    # ts: colors: {
+      # ts: "editor.background": "#101010",
+      # ts: "editor.foreground": "#E7EDF5",
+      # ts: "editorCursor.foreground": "#FFD700",
+      # ts: "editor.selectionBackground": "#3B3000"
+    }
+  # ts: });
+
+  # ts: monaco.editor.defineTheme("reaper-spectrum-light", {
+    # ts: base: "vs",
+    # ts: inherit: true,
+    # ts: rules: [
+      # ts: { token: "keyword.declaration", foreground: "70409B", fontStyle: "bold" },
+      # ts: { token: "keyword.control", foreground: "A94D20", fontStyle: "bold" },
+      # ts: { token: "keyword.import", foreground: "5B4A9E" },
+      # ts: { token: "keyword.reserved", foreground: "73577F", fontStyle: "italic" },
+      # ts: { token: "type", foreground: "08766F" },
+      # ts: { token: "function.builtin", foreground: "006D9E" },
+      # ts: { token: "identifier", foreground: "17212B" },
+      # ts: { token: "constant", foreground: "875C00", fontStyle: "bold" },
+      # ts: { token: "string", foreground: "426E1D" },
+      # ts: { token: "number", foreground: "A64D20" },
+      # ts: { token: "operator", foreground: "34465D" },
+      # ts: { token: "operator.pipeline", foreground: "08766F", fontStyle: "bold" },
+      # ts: { token: "delimiter", foreground: "52606A" },
+      # ts: { token: "comment", foreground: "596A73", fontStyle: "italic" },
+      # ts: { token: "annotation", foreground: "744F8C" }
+    # ts: ],
+    # ts: colors: {
+      # ts: "editor.background": "#FFFFFF",
+      # ts: "editor.foreground": "#17212B",
+      # ts: "editorCursor.foreground": "#155D9B",
+      # ts: "editor.selectionBackground": "#D8E9F7"
+    }
+  # ts: });
+}

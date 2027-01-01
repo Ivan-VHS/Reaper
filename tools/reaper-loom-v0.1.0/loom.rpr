@@ -1,0 +1,7 @@
+# Converted from Windows Batch: tools/reaper-loom-v0.1.0/loom.cmd
+# Target language: Reaper (.rpr)
+
+# cmd: @echo off
+# cmd: setlocal
+# cmd: python "%~dp0reaper_loom.py" %*
+# cmd: exit /b %ERRORLEVEL%

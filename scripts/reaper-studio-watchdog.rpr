@@ -1,0 +1,94 @@
+# Converted from PowerShell: scripts/reaper-studio-watchdog.ps1
+# Target language: Reaper (.rpr)
+
+# ps1: [CmdletBinding()]
+# ps1: param(
+    # ps1: [Parameter(Mandatory = $true)]
+    # ps1: [string]$RepoRoot
+# ps1: )
+
+# ps1: $ErrorActionPreference = "Stop"
+# ps1: $RepoRoot = (Resolve-Path -LiteralPath $RepoRoot).Path
+# ps1: $Pythonw = Join-Path $RepoRoot ".venv\Scripts\pythonw.exe"
+# ps1: $StudioEntry = Join-Path $RepoRoot "reaper_desktop.py"
+# ps1: $StateRoot = Join-Path $env:LOCALAPPDATA "Reaper"
+# ps1: $StopFile = Join-Path $StateRoot "stop-studio-watchdog"
+# ps1: $LogRoot = Join-Path $StateRoot "logs"
+# ps1: $LogFile = Join-Path $LogRoot "studio-watchdog.log"
+
+# ps1: New-Item -ItemType Directory -Path $LogRoot -Force | Out-Null
+
+craft Write_WatchdogLog() {
+    # ps1: param([string]$Message)
+    # ps1: $line = "{0:O} {1}" -f [DateTimeOffset]::Now, $Message
+    # ps1: Add-Content -LiteralPath $LogFile -Value $line -Encoding UTF8
+}
+
+# ps1: if (-not (Test-Path -LiteralPath $Pythonw -PathType Leaf)) {
+    # ps1: Write-WatchdogLog "pythonw.exe is missing; install the runtime again."
+    # ps1: exit 2
+}
+# ps1: if (-not (Test-Path -LiteralPath $StudioEntry -PathType Leaf)) {
+    # ps1: Write-WatchdogLog "reaper_desktop.py is missing; refusing to start."
+    # ps1: exit 2
+}
+
+# ps1: Write-WatchdogLog "Reaper Studio watchdog started for $RepoRoot."
+
+# ps1: while (-not (Test-Path -LiteralPath $StopFile)) {
+    # ps1: $StudioProcess = $null
+
+    # ps1: try {
+        # ps1: $Existing = $null
+        # ps1: try {
+            # ps1: $Existing = Get-CimInstance Win32_Process -Filter "Name = 'pythonw.exe'" |
+                # ps1: Where-Object {
+                    # ps1: $_.CommandLine -and
+                    # ps1: $_.CommandLine.IndexOf($StudioEntry, [StringComparison]::OrdinalIgnoreCase) -ge 0
+                # ps1: } |
+                # ps1: Select-Object -First 1
+        }
+        # ps1: catch {
+            # ps1: Write-WatchdogLog "Could not inspect existing Python processes: $($_.Exception.Message)"
+        }
+
+        # ps1: if ($Existing) {
+            # ps1: $StudioProcess = Get-Process -Id $Existing.ProcessId -ErrorAction SilentlyContinue
+        }
+
+        # ps1: if (-not $StudioProcess) {
+            # ps1: $StudioProcess = Start-Process -FilePath $Pythonw -ArgumentList ('"{0}"' -f $StudioEntry) -WorkingDirectory $RepoRoot -PassThru
+            # ps1: Write-WatchdogLog "Started Reaper Studio (PID $($StudioProcess.Id))."
+        }
+        # ps1: else {
+            # ps1: Write-WatchdogLog "Attached to existing Reaper Studio (PID $($StudioProcess.Id))."
+        }
+
+        # ps1: while (-not $StudioProcess.HasExited -and -not (Test-Path -LiteralPath $StopFile)) {
+            # ps1: Start-Sleep -Seconds 3
+            # ps1: $StudioProcess.Refresh()
+        }
+
+        # ps1: if (Test-Path -LiteralPath $StopFile) {
+            # ps1: break
+        }
+
+        # ps1: $ExitCode = "unknown"
+        # ps1: try {
+            # ps1: $ExitCode = $StudioProcess.ExitCode
+        }
+        # ps1: catch {
+            # The process may have exited between Refresh and the status read.
+        }
+        # ps1: Write-WatchdogLog "Reaper Studio exited (code $ExitCode); restarting in 5 seconds."
+    }
+    # ps1: catch {
+        # ps1: Write-WatchdogLog "Launch or supervision failed: $($_.Exception.Message)"
+    }
+
+    # ps1: if (-not (Test-Path -LiteralPath $StopFile)) {
+        # ps1: Start-Sleep -Seconds 5
+    }
+}
+
+# ps1: Write-WatchdogLog "Reaper Studio watchdog stopped."

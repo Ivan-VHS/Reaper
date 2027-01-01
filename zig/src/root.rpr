@@ -1,0 +1,327 @@
+# Converted from Zig: zig/src/root.zig
+# Target language: Reaper (.rpr)
+
+make std := @import("std")
+
+make AtomicOrder := std.lang.AtomicOrder
+make STATUS_OK := 0
+make STATUS_INVALID_OUTPUT := 1
+make STATUS_OVERFLOW := 2
+make STATUS_INVALID_ARGUMENT := 3
+
+# / Version of the stable Reaper-to-Zig C ABI.
+# zig: pub const abi_version: u32 = 1;
+
+# / C ABI version handshake. No allocation or runtime state is created.
+# zig: export fn ivhs_reaper_zig_abi_version() callconv(.c) u32 {
+    yield abi_version
+}
+
+craft checkedAdd(comptime, left, right) {
+    make sum := @addWithOverflow(left, right)
+    # zig: if (sum[1] != 0) return error.Overflow;
+    yield sum[0]
+}
+
+craft checkedSubtract(comptime, left, right) {
+    make difference := @subWithOverflow(left, right)
+    # zig: if (difference[1] != 0) return error.Overflow;
+    yield difference[0]
+}
+
+craft checkedMultiply(comptime, left, right) {
+    make product := @mulWithOverflow(left, right)
+    # zig: if (product[1] != 0) return error.Overflow;
+    yield product[0]
+}
+
+craft alignForward(value, alignment) {
+    # zig: if (alignment == 0 or (alignment & (alignment - 1)) != 0) {
+        yield error.InvalidAlignment
+    }
+    make padded := try checkedAdd(usize, value, alignment - 1)
+    yield padded & ~(alignment - 1)
+}
+
+craft checkedSliceEnd(length, start, count) {
+    # zig: if (start > length or count > length - start) return error.OutOfRange;
+    yield try checkedAdd(usize, start, count)
+}
+
+craft duplicateBytes(allocator, source) {
+    make copy := try allocator.alloc(u8, source.len)
+    # zig: errdefer allocator.free(copy);
+    # zig: @memcpy(copy, source);
+    yield copy
+}
+
+# / Checked size arithmetic for the native Reaper memory kernel.
+# / Status: 0 success, 1 null output, 2 overflow.
+# zig: export fn ivhs_reaper_size_add(left: usize, right: usize, out: ?*usize) callconv(.c) u8 {
+    make destination := out orelse return STATUS_INVALID_OUTPUT
+    make sum := checkedAdd(usize, left, right) catch return STATUS_OVERFLOW
+    # zig: destination.* = sum;
+    yield STATUS_OK
+}
+
+# zig: export fn ivhs_reaper_size_multiply(left: usize, right: usize, out: ?*usize) callconv(.c) u8 {
+    make destination := out orelse return STATUS_INVALID_OUTPUT
+    make product := checkedMultiply(usize, left, right) catch return STATUS_OVERFLOW
+    # zig: destination.* = product;
+    yield STATUS_OK
+}
+
+# zig: export fn ivhs_reaper_size_align_forward(value: usize, alignment: usize, out: ?*usize) callconv(.c) u8 {
+    make destination := out orelse return STATUS_INVALID_OUTPUT
+    make aligned := alignForward(value, alignment) catch |failure| {
+        yield switch (failure) {
+            # zig: error.InvalidAlignment => STATUS_INVALID_ARGUMENT,
+            # zig: error.Overflow => STATUS_OVERFLOW,
+        # zig: };
+    # zig: };
+    # zig: destination.* = aligned;
+    yield STATUS_OK
+}
+
+# zig: export fn ivhs_reaper_slice_end(length: usize, start: usize, count: usize, out: ?*usize) callconv(.c) u8 {
+    make destination := out orelse return STATUS_INVALID_OUTPUT
+    make end := checkedSliceEnd(length, start, count) catch |failure| {
+        yield switch (failure) {
+            # zig: error.OutOfRange => STATUS_INVALID_ARGUMENT,
+            # zig: error.Overflow => STATUS_OVERFLOW,
+        # zig: };
+    # zig: };
+    # zig: destination.* = end;
+    yield STATUS_OK
+}
+
+# zig: export fn ivhs_reaper_i64_add_checked(left: i64, right: i64, out: ?*i64) callconv(.c) u8 {
+    make destination := out orelse return STATUS_INVALID_OUTPUT
+    make sum := checkedAdd(i64, left, right) catch return STATUS_OVERFLOW
+    # zig: destination.* = sum;
+    yield STATUS_OK
+}
+
+# zig: export fn ivhs_reaper_i64_subtract_checked(left: i64, right: i64, out: ?*i64) callconv(.c) u8 {
+    make destination := out orelse return STATUS_INVALID_OUTPUT
+    make difference := checkedSubtract(i64, left, right) catch return STATUS_OVERFLOW
+    # zig: destination.* = difference;
+    yield STATUS_OK
+}
+
+# zig: export fn ivhs_reaper_i64_multiply_checked(left: i64, right: i64, out: ?*i64) callconv(.c) u8 {
+    make destination := out orelse return STATUS_INVALID_OUTPUT
+    make product := checkedMultiply(i64, left, right) catch return STATUS_OVERFLOW
+    # zig: destination.* = product;
+    yield STATUS_OK
+}
+
+# zig: export fn ivhs_reaper_i64_add_wrapping(left: i64, right: i64, out: ?*i64) callconv(.c) u8 {
+    make destination := out orelse return STATUS_INVALID_OUTPUT
+    # zig: destination.* = left +% right;
+    yield STATUS_OK
+}
+
+# zig: export fn ivhs_reaper_i64_add_saturating(left: i64, right: i64, out: ?*i64) callconv(.c) u8 {
+    make destination := out orelse return STATUS_INVALID_OUTPUT
+    # zig: destination.* = left +| right;
+    yield STATUS_OK
+}
+
+# / Portable vector operation. The compiler selects the target's legal lowering.
+# zig: export fn ivhs_reaper_f32x4_add(
+    # zig: left: ?*const [4]f32,
+    # zig: right: ?*const [4]f32,
+    # zig: out: ?*[4]f32,
+# zig: ) callconv(.c) u8 {
+    make lhs := left orelse return STATUS_INVALID_OUTPUT
+    make rhs := right orelse return STATUS_INVALID_OUTPUT
+    make destination := out orelse return STATUS_INVALID_OUTPUT
+
+    make a := .{ lhs.*[0], lhs.*[1], lhs.*[2], lhs.*[3] }
+    make b := .{ rhs.*[0], rhs.*[1], rhs.*[2], rhs.*[3] }
+    make sum := a + b
+    # zig: destination.* = .{ sum[0], sum[1], sum[2], sum[3] };
+    yield STATUS_OK
+}
+
+craft atomicFetchAdd(comptime, value, operand) {
+    yield @atomicRmw(i64, value, .Add, operand, ordering)
+}
+
+# / Memory-order ABI values: 0 monotonic, 1 acquire, 2 release, 3 acq_rel, 4 seq_cst.
+# zig: export fn ivhs_reaper_atomic_fetch_add_i64(
+    # zig: value: ?*i64,
+    # zig: operand: i64,
+    # zig: memory_order: u8,
+    # zig: previous: ?*i64,
+# zig: ) callconv(.c) u8 {
+    make target := value orelse return STATUS_INVALID_OUTPUT
+    make previous_out := previous orelse return STATUS_INVALID_OUTPUT
+    make old_value := switch (memory_order) {
+        # zig: 0 => atomicFetchAdd(.monotonic, target, operand),
+        # zig: 1 => atomicFetchAdd(.acquire, target, operand),
+        # zig: 2 => atomicFetchAdd(.release, target, operand),
+        # zig: 3 => atomicFetchAdd(.acq_rel, target, operand),
+        # zig: 4 => atomicFetchAdd(.seq_cst, target, operand),
+        # zig: else => return STATUS_INVALID_ARGUMENT,
+    # zig: };
+    # zig: previous_out.* = old_value;
+    yield STATUS_OK
+}
+
+# zig: pub const IvhsReaperTypeLayout = extern struct {
+    # zig: size: usize,
+    # zig: alignment: usize,
+    # zig: bit_width: usize,
+# zig: };
+
+craft describeType(comptime) {
+    make bit_width := switch (@typeInfo(T)) {
+        # zig: .int => |info| info.bits,
+        # zig: .float => |info| info.bits,
+        # zig: else => @sizeOf(T) * 8,
+    # zig: };
+    yield .{
+        # zig: .size = @sizeOf(T),
+        # zig: .alignment = @alignOf(T),
+        # zig: .bit_width = bit_width,
+    # zig: };
+}
+
+# / Type IDs are fixed by ivhs_reaper_zig.h; unknown IDs are rejected.
+# zig: export fn ivhs_reaper_type_layout(type_id: u32, out: ?*IvhsReaperTypeLayout) callconv(.c) u8 {
+    make destination := out orelse return STATUS_INVALID_OUTPUT
+    make layout := switch (type_id) {
+        # zig: 1 => describeType(u8),
+        # zig: 2 => describeType(i16),
+        # zig: 3 => describeType(u32),
+        # zig: 4 => describeType(i64),
+        # zig: 5 => describeType(usize),
+        # zig: 6 => describeType(f32),
+        # zig: 7 => describeType(f64),
+        # zig: 8 => describeType(*anyopaque),
+        # zig: else => return STATUS_INVALID_ARGUMENT,
+    # zig: };
+    # zig: destination.* = layout;
+    yield STATUS_OK
+}
+
+# zig: export fn ivhs_reaper_pointer_width_bits() callconv(.c) u32 {
+    yield @intCast(@sizeOf(usize) * 8)
+}
+
+craft setOnScopeExit(value) {
+    # zig: defer value.* = 42;
+}
+
+craft setOnError(value) {
+    # zig: errdefer value.* = 7;
+    yield error.Expected
+}
+
+# zig: test "ABI version is stable" {
+    # zig: try std.testing.expectEqual(@as(u32, 1), ivhs_reaper_zig_abi_version());
+}
+
+# zig: test "checked size addition and multiplication preserve output on overflow" {
+    vary result := 0
+    # zig: try std.testing.expectEqual(@as(u8, 0), ivhs_reaper_size_add(20, 22, &result));
+    # zig: try std.testing.expectEqual(@as(usize, 42), result);
+    # zig: try std.testing.expectEqual(@as(u8, 2), ivhs_reaper_size_add(std.math.maxInt(usize), 1, &result));
+    # zig: try std.testing.expectEqual(@as(usize, 42), result);
+    # zig: try std.testing.expectEqual(@as(u8, 1), ivhs_reaper_size_add(1, 1, null));
+
+    # zig: try std.testing.expectEqual(@as(u8, 0), ivhs_reaper_size_multiply(6, 7, &result));
+    # zig: try std.testing.expectEqual(@as(usize, 42), result);
+    # zig: try std.testing.expectEqual(@as(u8, 2), ivhs_reaper_size_multiply(std.math.maxInt(usize), 2, &result));
+    # zig: try std.testing.expectEqual(@as(usize, 42), result);
+}
+
+# zig: test "alignment and slice bounds are checked before output mutation" {
+    vary result := 999
+    # zig: try std.testing.expectEqual(@as(u8, 0), ivhs_reaper_size_align_forward(13, 8, &result));
+    # zig: try std.testing.expectEqual(@as(usize, 16), result);
+    # zig: try std.testing.expectEqual(@as(u8, 3), ivhs_reaper_size_align_forward(13, 3, &result));
+    # zig: try std.testing.expectEqual(@as(usize, 16), result);
+    # zig: try std.testing.expectEqual(@as(u8, 2), ivhs_reaper_size_align_forward(std.math.maxInt(usize), 8, &result));
+    # zig: try std.testing.expectEqual(@as(u8, 0), ivhs_reaper_slice_end(10, 4, 6, &result));
+    # zig: try std.testing.expectEqual(@as(usize, 10), result);
+    # zig: try std.testing.expectEqual(@as(u8, 3), ivhs_reaper_slice_end(10, 9, 2, &result));
+    # zig: try std.testing.expectEqual(@as(usize, 10), result);
+}
+
+# zig: test "fixed-width checked, wrapping and saturating integer operations" {
+    vary result := 123
+    # zig: try std.testing.expectEqual(@as(u8, 0), ivhs_reaper_i64_add_checked(20, 22, &result));
+    # zig: try std.testing.expectEqual(@as(i64, 42), result);
+    # zig: try std.testing.expectEqual(@as(u8, 2), ivhs_reaper_i64_add_checked(std.math.maxInt(i64), 1, &result));
+    # zig: try std.testing.expectEqual(@as(i64, 42), result);
+    # zig: try std.testing.expectEqual(@as(u8, 2), ivhs_reaper_i64_subtract_checked(std.math.minInt(i64), 1, &result));
+    # zig: try std.testing.expectEqual(@as(u8, 2), ivhs_reaper_i64_multiply_checked(std.math.maxInt(i64), 2, &result));
+    # zig: try std.testing.expectEqual(@as(u8, 0), ivhs_reaper_i64_add_wrapping(std.math.maxInt(i64), 1, &result));
+    # zig: try std.testing.expectEqual(std.math.minInt(i64), result);
+    # zig: try std.testing.expectEqual(@as(u8, 0), ivhs_reaper_i64_add_saturating(std.math.maxInt(i64), 1, &result));
+    # zig: try std.testing.expectEqual(std.math.maxInt(i64), result);
+}
+
+# zig: test "vector and atomic operations keep their ABI boundaries explicit" {
+    make left := [4]f32{ 1, 2, 3, 4 }
+    make right := [4]f32{ 10, 20, 30, 40 }
+    vary sum := undefined
+    # zig: try std.testing.expectEqual(@as(u8, 0), ivhs_reaper_f32x4_add(&left, &right, &sum));
+    # zig: try std.testing.expectEqualSlices(f32, &.{ 11, 22, 33, 44 }, &sum);
+    # zig: try std.testing.expectEqual(@as(u8, 1), ivhs_reaper_f32x4_add(null, &right, &sum));
+
+    vary counter := 10
+    vary previous := 0
+    # zig: try std.testing.expectEqual(@as(u8, 0), ivhs_reaper_atomic_fetch_add_i64(&counter, 5, 3, &previous));
+    # zig: try std.testing.expectEqual(@as(i64, 10), previous);
+    # zig: try std.testing.expectEqual(@as(i64, 15), counter);
+    # zig: try std.testing.expectEqual(@as(u8, 3), ivhs_reaper_atomic_fetch_add_i64(&counter, 1, 99, &previous));
+    # zig: try std.testing.expectEqual(@as(i64, 15), counter);
+}
+
+# zig: test "compile-time type layout uses target size and alignment" {
+    vary layout := undefined
+    # zig: try std.testing.expectEqual(@as(u8, 0), ivhs_reaper_type_layout(4, &layout));
+    # zig: try std.testing.expectEqual(@sizeOf(i64), layout.size);
+    # zig: try std.testing.expectEqual(@alignOf(i64), layout.alignment);
+    # zig: try std.testing.expectEqual(@bitSizeOf(i64), layout.bit_width);
+    # zig: try std.testing.expectEqual(@as(u8, 3), ivhs_reaper_type_layout(99, &layout));
+    # zig: try std.testing.expectEqual(@as(u32, @sizeOf(usize) * 8), ivhs_reaper_pointer_width_bits());
+}
+
+# zig: test "explicit allocation and reverse-order cleanup use caller-owned allocator" {
+    make source := "Reaper"
+    make copy := try duplicateBytes(std.testing.allocator, source)
+    # zig: defer std.testing.allocator.free(copy);
+    # zig: try std.testing.expectEqualSlices(u8, source, copy);
+}
+
+# zig: test "fixed-buffer and arena allocators report bounded allocation behavior" {
+    vary storage := [_]u8{0} ** 16
+    vary fixed := std.heap.FixedBufferAllocator.init(&storage)
+    make fixed_allocator := fixed.allocator()
+
+    make full := try fixed_allocator.alloc(u8, storage.len)
+    # zig: defer fixed_allocator.free(full);
+    # zig: try std.testing.expectError(error.OutOfMemory, fixed_allocator.alloc(u8, 1));
+
+    vary arena := std.heap.ArenaAllocator.init(std.testing.allocator)
+    # zig: defer arena.deinit();
+    make first := try duplicateBytes(arena.allocator(), "owned by arena")
+    make second := try duplicateBytes(arena.allocator(), "same lifetime")
+    # zig: try std.testing.expectEqualStrings("owned by arena", first);
+    # zig: try std.testing.expectEqualStrings("same lifetime", second);
+}
+
+# zig: test "defer and errdefer run on their specified exit paths" {
+    vary value := 0
+    # zig: setOnScopeExit(&value);
+    # zig: try std.testing.expectEqual(@as(u8, 42), value);
+
+    # zig: value = 0;
+    # zig: try std.testing.expectError(error.Expected, setOnError(&value));
+    # zig: try std.testing.expectEqual(@as(u8, 7), value);
+}

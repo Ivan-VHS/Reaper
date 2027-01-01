@@ -1,0 +1,78 @@
+# Converted from PowerShell: scripts/install-reaper-studio-keepalive.ps1
+# Target language: Reaper (.rpr)
+
+# ps1: [CmdletBinding()]
+# ps1: param(
+    # ps1: [string]$RepoRoot = (Split-Path -Parent $PSScriptRoot)
+# ps1: )
+
+# ps1: $ErrorActionPreference = "Stop"
+# ps1: $TaskName = "Reaper Studio Keepalive"
+# ps1: $RepoRoot = (Resolve-Path -LiteralPath $RepoRoot).Path
+# ps1: $Venv = Join-Path $RepoRoot ".venv"
+# ps1: $Python = Join-Path $Venv "Scripts\python.exe"
+# ps1: $Pythonw = Join-Path $Venv "Scripts\pythonw.exe"
+# ps1: $StudioEntry = Join-Path $RepoRoot "reaper_desktop.py"
+# ps1: $Watchdog = Join-Path $PSScriptRoot "reaper-studio-watchdog.ps1"
+# ps1: $StateRoot = Join-Path $env:LOCALAPPDATA "Reaper"
+# ps1: $StopFile = Join-Path $StateRoot "stop-studio-watchdog"
+
+# ps1: if (-not (Get-Command py -ErrorAction SilentlyContinue)) {
+    # ps1: throw "Python 3.12 and the Windows py launcher are required."
+}
+# ps1: if (-not (Test-Path -LiteralPath $StudioEntry -PathType Leaf)) {
+    # ps1: throw "Reaper desktop entry point was not found: $StudioEntry"
+}
+
+# ps1: New-Item -ItemType Directory -Path $StateRoot -Force | Out-Null
+# ps1: Remove-Item -LiteralPath $StopFile -Force -ErrorAction SilentlyContinue
+
+# ps1: if (-not (Test-Path -LiteralPath $Python -PathType Leaf)) {
+    # ps1: & py -3.12 -m venv $Venv
+    # ps1: if ($LASTEXITCODE -ne 0) {
+        # ps1: throw "Python virtual-environment creation failed."
+    }
+}
+
+# ps1: & $Python -m pip install --disable-pip-version-check --upgrade pip setuptools
+# ps1: if ($LASTEXITCODE -ne 0) {
+    # ps1: throw "pip/setuptools bootstrap failed."
+}
+
+# ps1: & $Python -m pip install --disable-pip-version-check --no-deps --editable $RepoRoot
+# ps1: if ($LASTEXITCODE -ne 0) {
+    # ps1: throw "Reaper package installation failed."
+}
+
+# ps1: & $Python -m reaper --check (Join-Path $RepoRoot "examples\flow.rpr")
+# ps1: if ($LASTEXITCODE -ne 0) {
+    # ps1: throw "Reaper language runtime smoke check failed."
+}
+
+# ps1: & $Python -c "from reaper.desktop import APP_TITLE; print(APP_TITLE)"
+# ps1: if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $Pythonw -PathType Leaf)) {
+    # ps1: throw "Reaper Studio desktop package could not be loaded."
+}
+
+# ps1: $Identity = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+# ps1: $PowerShellExe = Join-Path $PSHOME "powershell.exe"
+# ps1: $ActionArguments = '-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "{0}" -RepoRoot "{1}"' -f $Watchdog, $RepoRoot
+
+# ps1: $ExistingTask = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+# ps1: if ($ExistingTask) {
+    # ps1: Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+    # ps1: Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false
+}
+
+# ps1: $Action = New-ScheduledTaskAction -Execute $PowerShellExe -Argument $ActionArguments -WorkingDirectory $RepoRoot
+# ps1: $Trigger = New-ScheduledTaskTrigger -AtLogOn -User $Identity
+# ps1: $Principal = New-ScheduledTaskPrincipal -UserId $Identity -LogonType Interactive -RunLevel Limited
+# ps1: $Settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero)
+
+# ps1: Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger $Trigger -Principal $Principal -Settings $Settings -Description "Keeps Reaper Studio open in the signed-in Windows desktop session." -Force | Out-Null
+# ps1: Start-ScheduledTask -TaskName $TaskName
+
+emit "Reaper Studio keepalive is installed for $Identity."
+emit "It starts at sign-in and relaunches Studio after an exit or crash."
+emit "Watchdog log: $(Join-Path $StateRoot 'logs\studio-watchdog.log')"
+emit "Remove it with: .\scripts\remove-reaper-studio-keepalive.ps1"

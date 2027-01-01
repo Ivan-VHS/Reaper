@@ -1,0 +1,58 @@
+# Converted from Ruby: editors/rouge/reaper.rb
+# Target language: Reaper (.rpr)
+
+# frozen_string_literal: true
+
+# Reaper Spectrum lexer for Rouge-compatible hosts (including GitLab server-side
+# syntax highlighting when this lexer is installed and registered upstream).
+# rb: module Rouge
+  # rb: module Lexers
+    # rb: class Reaper < RegexLexer
+      # rb: title "Reaper"
+      # rb: desc "Reaper language source with Spectrum semantic token roles"
+      # rb: tag "reaper"
+      # rb: aliases "rpr", "most"
+      # rb: filenames "*.rpr", "*.most"
+      # rb: mimetypes "text/x-reaper"
+
+      # rb: KEYWORD_DECLARATIONS = %w[make vary change craft reg scenario пусть переменная изменить функция].freeze
+      # rb: KEYWORD_CONTROL = %w[yield emit when otherwise each in loop while continue and or not attempt recover finally throw raise fail match case вернуть вывести если иначе для в цикл пока продолжить попытка обработать наконец бросить].freeze
+      # rb: KEYWORD_IMPORTS = %w[import export as импорт экспорт как].freeze
+      # rb: KEYWORD_RESERVED = %w[module pub fn struct enum trait impl type const let mut return if else region raw arena signal async await test comptime requires ensures unsafe extern drop where for break defer модуль публичный процедура структура перечисление типаж реализация тип константа связать изменяемый возврат условие альтернатива выбор область сырой арена сигнал асинхронно ожидать тест вычислить_при_сборке требует гарантирует небезопасно внешний где уничтожить для_каждого прервать отложить].freeze
+      # rb: KEYWORD_TYPES = %w[i8 i16 i32 i64 u8 u16 u32 u64 isize usize f32 f64 bool string unit option result Int Float Number Text Bool Unit Result Option List Map String].freeze
+      # rb: KEYWORD_BUILTINS = %w[absolute_path accumulate aggregate amplify analysis_empty angle_between app_run ask assert calculate contains filter first flatten fold get has_key join len lower map max min none ok err some range reduce say split sum text to_float to_int to_str trim upper write_json read_json].freeze
+      # rb: KEYWORD_CONSTANTS = %w[true false nothing истина ложь ничего].freeze
+
+      # rb: state :root do
+        # rb: rule %r/\s+/, Text
+        # rb: rule %r/#[^\r\n]*/, Comment::Single
+        # rb: rule %r/"/, Str::Double, :string
+        # rb: rule %r/(?:0x[0-9A-Fa-f]+|[0-9]+(?:\.[0-9]+)?)/, Num
+        # rb: rule %r/::/, Operator
+        # rb: rule %r/(?::=|==|!=|<=|>=|\/\/|\*\*|\+\+|\.\.|->|[+\-*\/%<>=!])/, Operator
+        # rb: rule %r/[()[\]{}.,;:]/, Punctuation
+
+        # rb: rule words(KEYWORD_CONSTANTS), Keyword::Constant
+        # rb: rule words(KEYWORD_DECLARATIONS), Keyword::Declaration
+        # rb: rule words(KEYWORD_CONTROL), Keyword::Control
+        # rb: rule words(KEYWORD_IMPORTS), Keyword::Namespace
+        # rb: rule words(KEYWORD_RESERVED), Keyword::Reserved
+        # rb: rule words(KEYWORD_TYPES), Keyword::Type
+        # rb: rule words(KEYWORD_BUILTINS), Name::Builtin
+
+        # rb: rule %r/[\p{L}_][\p{L}\p{N}_]*(?=\s*\()/, Name::Function
+        # rb: rule %r/[\p{L}_][\p{L}\p{N}_]*/, Name::Variable
+        # rb: rule %r/./, Text
+      }
+
+      # rb: state :string do
+        # rb: rule %r/\\[nrt"\\]/, Str::Escape
+        # rb: rule %r/\\./, Error
+        # rb: rule %r/[^"\\\r\n]+/, Str::Double
+        # rb: rule %r/"/, Str::Double, :pop!
+        # rb: rule %r/\\/, Error
+        # rb: rule %r/[\r\n]/, Error, :pop!
+      }
+    }
+  }
+}
