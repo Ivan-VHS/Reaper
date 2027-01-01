@@ -8,6 +8,18 @@ This first target is static Linux x86-64. It does not implement PT_INTERP, dynam
 
 The static linker consumes the in-memory ET_REL object model. Reaper's scalar AOT compiler still emits C17 and calls the host compiler, so direct source-to-ELF lowering is not yet connected.
 
+The linked ET_EXEC now retains an ELF section-header table and section-name
+string table for each allocated input section plus SHT_NOTE metadata. Note
+payloads are preserved in their own read-only PT_NOTE segments; they are not
+folded into PT_LOAD. This lets downstream inspection see Limine request section
+names rather than receiving a deliberately section-header-free image.
+
+The generic profile still uses the same address for p_vaddr and p_paddr and
+retains a header PT_LOAD. This is not yet the dedicated high-half Limine kernel
+profile; that profile must additionally support a distinct physical load base,
+a request-section layout beginning at the kernel virtual base, and the linker
+symbols required by the DAK linker script.
+
 
 ## DAK kernel artifact admission
 
