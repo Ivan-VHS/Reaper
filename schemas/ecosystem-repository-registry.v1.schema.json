@@ -95,9 +95,7 @@
           "reaper_relationship",
           "local_authority",
           "primary_stack",
-          "runtime_boundary",
-          "access_state",
-          "access_observed_at"
+          "runtime_boundary"
         ],
         "properties": {
           "id": {
@@ -152,16 +150,6 @@
           "runtime_boundary": {
             "type": "string",
             "minLength": 1
-          },
-          "access_state": {
-            "enum": [
-              "available",
-              "unavailable"
-            ]
-          },
-          "access_observed_at": {
-            "type": "string",
-            "format": "date"
           }
         }
       }

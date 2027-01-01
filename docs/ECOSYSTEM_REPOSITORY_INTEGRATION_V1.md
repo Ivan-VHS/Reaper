@@ -10,7 +10,7 @@
 See the [portfolio alignment audit](ECOSYSTEM_ALIGNMENT_AUDIT_V1.md) for the inspected repository inventory, current integration maturity and remaining source-modernization work.
 
 
-This document defines how the ten registered Ivan-VHS repository relationships share language policy, code quality and integration contracts without collapsing their separate products into one codebase. It sits above the narrower [Reaper Backend Federation v1](REAPER_BACKEND_FEDERATION_V1.md): the backend federation covers only repositories with a real backend or adapter relationship; this portfolio registry also records source-contract, CI-conformance and documentation-governance relationships.
+This document defines how the ten currently connected Ivan-VHS repositories share language policy, code quality and integration contracts without collapsing their separate products into one codebase. It sits above the narrower [Reaper Backend Federation v1](REAPER_BACKEND_FEDERATION_V1.md): the backend federation covers only repositories with a real backend or adapter relationship; this portfolio registry also records source-contract, CI-conformance and documentation-governance relationships.
 
 ## Authority and ownership
 
@@ -20,7 +20,7 @@ Reaper is the canonical owner of Reaper language semantics, compiler policy, sha
 |---|---|---|
 | Reaper | Canonical language and contract authority | Language semantics, compiler/runtime policy and federation |
 | Pytyliki | Delegated native provider | Bounded native mechanisms, ABI and target-specific services |
-| DAK | OS contract consumer | DAK OS kernel/user-space boundaries, IPC, VFS and storage |
+| DAK | OS contract consumer | Duck OS kernel/user-space boundaries, IPC, VFS and storage |
 | OPlague | Device-evidence adapter | Read-only device/package inspection and approved reversible local transactions |
 | VentuSample | Audio-domain adapter | Offline DSP, rendering, presets and audio-domain behavior |
 | Kaskad | Optional research support | Mathematical sources, definitions, proofs and claim status |
@@ -41,7 +41,7 @@ The standard requires readable idiomatic code, clear ownership, cohesive functio
 
 - **Reaper** owns new general product logic, shared policy semantics and cross-domain orchestration. Canonical Reaper source uses `.rpr` and the documented grammar; do not present unsupported syntax as compilable.
 - **Pytyliki** owns bounded native mechanisms and target-specific work. The existing C11 core remains its actual native baseline until a replacement toolchain demonstrates parity.
-- **DAK** owns DAK OS services and operating-system policy. Hardware, MMIO, DMA and IRQ operations require an OS-issued capability and a verified native adapter.
+- **DAK** owns Duck OS services and operating-system policy. Hardware, MMIO, DMA and IRQ operations require an OS-issued capability and a verified native adapter.
 - **OPlague** keeps OPL and OPLAG declarative surfaces distinct and inspection read-only by default. Device evidence is not authorization to mutate a driver or device.
 - **VentuSample** owns offline audio algorithms, graphs and rendering. Its existing C++20 implementation remains authoritative; new product functionality must not be implemented in Python. Real-time callbacks never inherit general control-plane I/O or blocking behavior.
 - **Kaskad** remains mathematics-first. Reaper may support typed records and reproducible reports, but it cannot change axioms, proofs, theorem statements or epistemic status. No mandatory third-language tooling or runtime dependency is added.
@@ -81,17 +81,3 @@ A `.rpr` file, binding manifest, registry entry or layout-only workflow is not, 
 ## Completion criteria
 
 Portfolio alignment is complete only when every repository has an explicit owner, an honest Reaper relationship, a link to the shared code standard, a local refinement where needed, and verification appropriate to its own stack. Backend integration is complete only for the specific capability that passes its adapter-level tests; documentation or source declarations do not promote it to runtime status.
-
-
-## Application routing and ownership
-
-The portfolio-level mapping of repository-owned systems into their primary product applications is maintained in [Portfolio Application Routing v1](PORTFOLIO_APPLICATION_ROUTING_V1.md), with the machine-readable registry at [portfolio-application-routing.v1.json](../federation/portfolio-application-routing.v1.json) and its [schema](../schemas/portfolio-application-routing.v1.schema.json). This map names application-level routes while preserving each repository's actual implementation and existing public symbols. A route is not evidence that an adapter or runtime call has already been implemented.
-
-
-## Repository access observation — 2026-12-25
-
-The registry retains ten portfolio relationships. During the 2026-12-25 GitHub API observation, eight repositories were resolvable by the connected integration: Reaper, Pytyliki, DAK, OPlague, VentuSample, Kaskad, SAM and Kungen. The API returned HTTP 404 for Ynifed and MEMENTO.
-
-Those two entries remain in the portfolio because a 404 does not distinguish deletion from a private repository, rename, permission boundary or other unresolved access condition. Their access state is `unavailable`; do not treat them as verified active repositories or enable automated writes against them until a later observation succeeds. Their documented relationship maturity remains separate from repository accessibility.
-
-The portfolio catalogue deliberately keeps the ten registered identities while the SAM automation allow-list controls which repositories are actively scanned. Access observations are timestamped and must be refreshed before restoring automation.

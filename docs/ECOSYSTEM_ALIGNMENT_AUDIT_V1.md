@@ -21,7 +21,7 @@ The counts below are the paths returned by each repository's recursive Git tree 
 | Pytyliki | 1,362 | 27 | Backend federation / tested path | Native provider; current C11 core and explicit C ABI/DABI64 adapters remain evidence-gated. |
 | OPlague | 816 | 12 | Backend federation / tested path | OPL and OPLAG remain distinct; read-only device/package evidence and guarded local transactions. |
 | VentuSample | 793 | 10 | Backend federation / tested path | Audio-domain owner; existing C++20 DSP/offline render path remains authoritative. |
-| DAK | 3,338 | 235 | Backend federation / tested path | DAK service/IPC/VFS/storage consumer; privileged mechanisms remain capability-gated. |
+| DAK | 3,338 | 235 | Backend federation / tested path | Duck OS service/IPC/VFS/storage consumer; privileged mechanisms remain capability-gated. |
 | Kaskad | 705 | 13 | Optional research support | Mathematics-first; optional relationship is not an enabled runtime dependency. |
 | Ynifed | 293 | 28 | Source contracts only | Reaper owns general policy; Ynifed owns decision archive and bounded YNI manifest semantics. |
 | MEMENTO | 189 | 10 | Source contracts only | Reaper source-level RIFT policies coexist with the C/C++/Qt application; no runtime dependency claimed. |
@@ -65,10 +65,3 @@ Each pass must capture a baseline, change a narrow module, run the same native t
 ## Pull-request status
 
 The alignment changes are open as draft pull requests. The current source branch is ahead of `main` in all ten repositories and no branch is behind at the time of this snapshot. GitHub Actions checks were observed as queued or pending during this pass; no build/test pass is claimed until the checks complete.
-
-
-## Current repository access reconciliation — 2026-12-25
-
-The 2026-12-18 inventory above is retained as a historical snapshot. A subsequent GitHub API observation on 2026-12-25 resolved eight of the ten registered repositories: Reaper, Pytyliki, DAK, OPlague, VentuSample, Kaskad, SAM and Kungen. Requests for Ynifed and MEMENTO returned HTTP 404. This does not establish deletion; privacy, rename, access permissions or unresolved repository visibility remain possible explanations.
-
-The portfolio registry and Reaper-native catalogue retain both references with access state `unavailable`. SAM's fleet automation allow-list disables those two entries pending a successful access recheck. Their source-contract relationship labels are not upgraded or downgraded solely because the API lookup was unavailable.
