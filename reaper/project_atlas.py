@@ -128,16 +128,18 @@ def build_project_atlas(manifest_path: str | Path) -> dict[str, Any]:
                 if not module_id.startswith("reaper-stdlib/")
                 else stdlib_root / module_id.removeprefix("reaper-stdlib/")
             )
+            readable = True
             try:
                 size_bytes = source_path.stat().st_size
             except OSError as error:
                 graph_errors.append(f"{module_id}: cannot inspect source size: {error}")
                 size_bytes = 0
+                readable = False
             record = {
                 "path": module_id,
                 "source_sha256": str(module.get("source_sha256", "")),
                 "size_bytes": size_bytes,
-                "ok": bool(module.get("ok", False)) and size_bytes > 0,
+                "ok": bool(module.get("ok", False)) and readable,
                 "local_effects": sorted(set(module.get("local_effects", []))),
                 "imports": sorted(set(import_ids)),
                 "exports": sorted(
@@ -182,7 +184,8 @@ def build_project_atlas(manifest_path: str | Path) -> dict[str, Any]:
     module_records = [modules[key] for key in sorted(modules)]
     manifest_bytes = manifest.resolve().read_bytes()
     manifest_sha256 = hashlib.sha256(manifest_bytes).hexdigest()
-    ok = bool(check.get("ok", False)) and not graph_errors
+    failed_modules = sum(not item["ok"] for item in module_records)
+    ok = bool(check.get("ok", False)) and not graph_errors and failed_modules == 0
 
     identity_payload = {
         "schema": ATLAS_SCHEMA,
@@ -609,6 +612,11 @@ def write_project_atlas(
         module_path = module.get("path", "")
         if not str(module_path).startswith("reaper-stdlib/"):
             protected.add((manifest_target.parent / str(module_path)).resolve())
+    stdlib_root = (Path(__file__).resolve().parent / "stdlib").resolve()
+    if _inside(html_target, stdlib_root) or _inside(json_target, stdlib_root):
+        raise ProjectAtlasError(
+            "Atlas output must not overwrite an installed Reaper standard-library module"
+        )
     stdlib_root = (Path(__file__).resolve().parent / "stdlib").resolve()
     if _inside(html_target, stdlib_root) or _inside(json_target, stdlib_root):
         raise ProjectAtlasError(
