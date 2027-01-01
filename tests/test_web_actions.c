@@ -276,6 +276,7 @@ int main(void) {
     test_rejects_unknown_handlers_and_wrong_event_shapes();
     test_rejects_malformed_payloads();
     test_table_validation_and_failure_propagation();
+    test_pointer_move_dispatch();
     puts("Reaper web native action tests passed.");
     return 0;
 }
