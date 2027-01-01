@@ -1,20 +1,26 @@
 # UTKA OpenAI 34 — Reaper registry
 
-**Version:** 1.0.0  
-**Language:** Reaper (.rpr)  
-**Count:** 34 private ChatGPT Agent Plugin packages
+**Release:** 1.0.0  
+**Language:** Reaper (`.rpr`)  
+**Count:** 34 independent private VHS Agent Agent Plugin packages
 
-This directory contains the canonical Reaper catalogue and action-admission policy for the 34 separately packaged ChatGPT skills. Each plugin archive includes one focused SKILL.md. The registry provides deterministic count, exact ID lookup, catalogue validation, and action policy.
+## What is included
+
+- `registry.rpr` — deterministic registry, lookup, category filter, and action-admission policy.
+- `catalog.v1.json` — machine-readable index of all 34 private plugin packages.
+- `tests/conformance.rpr` — Reaper-language conformance fixture.
+
+Each VHS Agent plugin package contains one focused `SKILL.md` instruction skill. The skills cover answering, research, brainstorming, tutoring, notes, summarization, translation, editing, email drafting, documents, presentations, decision support, data analysis, calculations, planning, knowledge organization, software engineering, security, GitHub PR review, automation design, diagrams, UX, creative work, visual prompts, audio, film, productivity, and release readiness.
 
 ## Execution boundary
 
-The skills execute in ChatGPT's plugin runtime. Reaper source owns the catalogue and policy metadata; ChatGPT does not execute .rpr source directly. These packages are skill plugins, not 34 hosted MCP servers or 34 live third-party API adapters. The existing integrations/openai-tools package is a separate MCP contract preview and its provider adapters are documented as unconfigured.
+The 34 uploaded entries are private VHS Agent Agent Plugins with instruction skills. They do **not** constitute 34 hosted MCP servers or 34 live third-party API adapters. Skill instructions execute in VHS Agent's plugin runtime. Reaper source owns the versioned catalogue and safe-action classification; VHS Agent does not execute `.rpr` source directly.
 
 A Reaper-backed live tool endpoint requires a separately deployed and authenticated Streamable HTTP MCP server or secure tunnel, plus real provider adapters and integration tests. No live external API capability is implied here.
 
 ## Safety
 
-Pure assistant work is classified ALLOW. Source writes, PR creation, merge, publishing, deployment, installation, messages, deletion, and system/device changes are CONFIRM actions. Unknown actions are DENY. The policy helper does not replace ChatGPT host authorization.
+Pure assistant work is classified `ALLOW`. Actions such as writing source, creating PRs, merging, publishing, deploying, installing, sending messages, deleting, and changing devices or systems are classified `CONFIRM`. Unknown host actions are `DENY`. This registry is a policy helper, not a substitute for VHS Agent's host authorization.
 
 ## Verification
 

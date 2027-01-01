@@ -345,12 +345,12 @@ else()
 endif()
 
 add_library(reaper_capability_suite STATIC src/capability_suite.c)
-add_library(reaper_chatgpt_github_fabric STATIC src/chatgpt_github_fabric_policy.c)
-target_include_directories(reaper_chatgpt_github_fabric PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+add_library(reaper_vhs_agent_github_fabric STATIC src/vhs_agent_github_fabric_policy.c)
+target_include_directories(reaper_vhs_agent_github_fabric PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 if(MSVC)
-    target_compile_options(reaper_chatgpt_github_fabric PRIVATE /W4)
+    target_compile_options(reaper_vhs_agent_github_fabric PRIVATE /W4)
 else()
-    target_compile_options(reaper_chatgpt_github_fabric PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    target_compile_options(reaper_vhs_agent_github_fabric PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 target_include_directories(reaper_capability_suite PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 if(UNIX)
@@ -661,7 +661,7 @@ else()
 endif()
 
 set(_reaper_static_leaf_targets
-    reaper_locale_tag reaper_capability_suite reaper_chatgpt_github_fabric reaper_hardware
+    reaper_varint reaper_semantic_gate reaper_locale_tag reaper_capability_suite reaper_vhs_agent_github_fabric reaper_hardware
     reaper_system_features reaper_evolution reaper_lineage
     reaper_architecture reaper_snapshot_audit reaper_repo_rule_host_contract
 )
@@ -1426,10 +1426,10 @@ if(REAPER_BUILD_TESTS)
  add_executable(reaper-typed-registry-tests tests/test_typed_registry.c)
  target_link_libraries(reaper-typed-registry-tests PRIVATE reaper_typed_registry)
  add_test(NAME native-typed-registry COMMAND reaper-typed-registry-tests)
- add_executable(reaper-chatgpt-github-fabric-tests tests/test_chatgpt_github_fabric.c)
- target_link_libraries(reaper-chatgpt-github-fabric-tests PRIVATE reaper_chatgpt_github_fabric)
- reaper_enable_native_test_assertions(reaper-chatgpt-github-fabric-tests)
- add_test(NAME native-chatgpt-github-fabric-policy COMMAND reaper-chatgpt-github-fabric-tests)
+ add_executable(reaper-vhs-agent-github-fabric-tests tests/test_vhs_agent_github_fabric.c)
+ target_link_libraries(reaper-vhs-agent-github-fabric-tests PRIVATE reaper_vhs_agent_github_fabric)
+ reaper_enable_native_test_assertions(reaper-vhs-agent-github-fabric-tests)
+ add_test(NAME native-vhs-agent-github-fabric-policy COMMAND reaper-vhs-agent-github-fabric-tests)
 
  add_executable(reaper-capability-tests tests/test_capability_suite.c)
  target_link_libraries(reaper-capability-tests PRIVATE reaper_core)

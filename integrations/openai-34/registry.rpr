@@ -1,5 +1,7 @@
-# UTKA OpenAI 34 — canonical Reaper registry.
-# ChatGPT skills run in ChatGPT; this module owns deterministic registry and policy metadata.
+# UTKA OpenAI 34 — canonical Reaper registry and admission policy.
+# Reaper owns deterministic catalog and policy metadata.
+# It does not claim that VHS Agent executes .rpr or that providers are configured.
+
 export make OP34_SCHEMA := "reaper.openai-plugin-registry.v1"
 export make OP34_VERSION := "1.0.0"
 export make OP34_PLUGINS := [
@@ -68,5 +70,13 @@ export craft op34_admit_action(action) {
 export craft op34_plugin_contract(plugin_id) {
     make found := op34_find(plugin_id)
     when found[0] != "OK" { yield found }
-    yield {"schema": OP34_SCHEMA, "version": OP34_VERSION, "plugin": found[1], "execution_plane": "ChatGPT skill runtime", "Reaper_role": "catalog-and-admission-policy", "mcp_server_included": false, "provider_adapter_configured": false}
+    yield {
+        "schema": OP34_SCHEMA,
+        "registry_version": OP34_VERSION,
+        "plugin": found[1],
+        "execution_plane": "VHS Agent skill runtime",
+        "Reaper_role": "catalog-and-admission-policy",
+        "provider_adapter": false,
+        "external_effects": "host-tools-only-with-explicit-authorization"
+    }
 }

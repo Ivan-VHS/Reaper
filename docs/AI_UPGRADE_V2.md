@@ -4,7 +4,7 @@
 
 ## Current baseline
 
-The repository contains versioned neural contract material, `integrations/chatgpt/agent/agent_runtime.rpr`, a native assistant guard, and Kontexa deterministic cognition. The contract documentation explicitly distinguishes these foundations from a trained model runtime. Kontexa signals and prompt planning must not be described as model inference.
+The repository contains versioned neural contract material, `integrations/vhs-agent/agent/agent_runtime.rpr`, a native assistant guard, and Kontexa deterministic cognition. The contract documentation explicitly distinguishes these foundations from a trained model runtime. Kontexa signals and prompt planning must not be described as model inference.
 
 ## Target architecture
 

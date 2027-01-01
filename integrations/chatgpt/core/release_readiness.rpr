@@ -1,8 +1,0 @@
-# Release readiness is an advisory gate, not publishing authority.
-craft chatgpt_release_gates() {
-    yield ["clean_build", "required_tests", "security_checks", "dependency_audit", "release_notes", "license_review", "artifact_provenance", "rollback_plan", "human_approval"]
-}
-
-craft chatgpt_release_mutations_forbidden() {
-    yield ["tag_release", "publish_package", "upload_asset", "deploy_production", "change_version_on_main"]
-}

@@ -7,10 +7,10 @@
   "registry": "registry.rpr",
   "conformance": "tests/conformance.rpr",
   "plugin_count": 34,
-  "plugin_format": "34 independent private ChatGPT Agent Plugin packages with one SKILL.md each",
+  "plugin_packages": "34 independent private VHS Agent Agent Plugin archives",
   "execution_model": {
-    "skills": "ChatGPT plugin runtime",
-    "reaper_source": "deterministic catalogue and action-admission policy",
+    "skills": "VHS Agent plugin runtime",
+    "reaper_source": "deterministic catalogue and action admission policy",
     "mcp_server_included": false,
     "provider_adapters_configured": 0
   },

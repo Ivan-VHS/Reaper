@@ -7,7 +7,7 @@
     "Exclude bytecode caches and compiled binaries.",
     "Keep optional/experimental toolchains isolated; do not make them alternate canonical frontends.",
     "Do not expose the optional MCP adapter publicly by default; its host now defaults to loopback.",
-    "Do not copy private ChatGPT plugin account identifiers or private URLs."
+    "Do not copy private VHS Agent plugin account identifiers or private URLs."
   ],
   "source_archives": [
     {
@@ -36,7 +36,7 @@
       "sha256": "e1519128754839ce0f4c1a5a04736b619279aa619e4cee7c59ca69245b04688b"
     },
     {
-      "name": "Reaper-ChatGPT-50-Plugins.zip",
+      "name": "Reaper-VHS Agent-50-Plugins.zip",
       "size_bytes": 168520,
       "sha256": "615889a4004b23f001d1d0b90d05079e4a9db7dbecbd5a12ebade08315093081"
     },
@@ -69,7 +69,7 @@
     },
     {
       "name": "Reaper Pro Workbench 50",
-      "destination_prefix": "integrations/chatgpt/workbench-50/",
+      "destination_prefix": "integrations/vhs-agent/workbench-50/",
       "file_count": 257
     },
     {
@@ -83,7 +83,7 @@
     "generated_indexes": 1,
     "special_safety_edits": 1,
     "skipped": 3,
-    "nested_chatgpt_plugins": 50
+    "nested_vhs_agent_plugins": 50
   },
   "already_covered_by_open_prs": [
     {

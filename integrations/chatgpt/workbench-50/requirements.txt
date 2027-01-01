@@ -1,3 +1,0 @@
-# Reference transport for the ChatGPT custom MCP app.
-# Reaper .rpr files remain the canonical plugin identity and policy surface.
-mcp==1.30.0

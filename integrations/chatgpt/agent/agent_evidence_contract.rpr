@@ -1,8 +1,0 @@
-# Every autonomous change is accompanied by verifiable evidence.
-craft chatgpt_agent_evidence_fields() {
-    yield ["repository", "event", "issue_or_pr_number", "agent_branch", "base_sha", "changed_paths", "commit_sha", "tests_run", "workflow_run_ids", "check_status", "pull_request_url", "unknowns"]
-}
-
-craft chatgpt_agent_claim_states() {
-    yield ["verified", "observed_but_not_verified", "inferred", "not_run", "pending", "blocked", "unknown"]
-}

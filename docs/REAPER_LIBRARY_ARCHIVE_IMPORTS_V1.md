@@ -11,8 +11,8 @@ This import extracts source-oriented Reaper archives into explicit integration b
 - **RIL 0.1.0:** unpacked under `integrations/ril/` as an optional low-level instruction-language toolchain and host bridge. It is not the canonical Reaper grammar and is not automatically enabled by the compiler.
 - **Reaper Loom v0.1.0:** unpacked under `tools/reaper-loom-v0.1.0/`; the older MVP and bytecode caches were excluded.
 - **OpenAI 34 source integration:** placed under `integrations/openai-34/`.
-- **Reaper Pro Workbench 50:** source, descriptors and tests placed under `integrations/chatgpt/workbench-50/`. Its local MCP adapter defaults to loopback and is not automatically started.
-- **ChatGPT 50 skill packages:** recursively unpacked under `integrations/chatgpt/workbench-50/packages/`; private account plugin IDs and private URLs are omitted from the catalogue.
+- **Reaper Pro Workbench 50:** source, descriptors and tests placed under `integrations/vhs-agent/workbench-50/`. Its local MCP adapter defaults to loopback and is not automatically started.
+- **VHS Agent 50 skill packages:** recursively unpacked under `integrations/vhs-agent/workbench-50/packages/`; private account plugin IDs and private URLs are omitted from the catalogue.
 - **Universal language Reaper port:** retained under `experiments/universal-language-v1/`, isolated from the canonical compiler path.
 
 ## Avoided duplicates and ownership leaks

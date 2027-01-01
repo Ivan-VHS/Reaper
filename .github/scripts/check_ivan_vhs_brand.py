@@ -1,4 +1,27 @@
-from __future__ import annotations
+from __future__ import annotaTECHNICAL_INTEGRATION_FILES = frozenset({
+    "CodeMentor_v2.rpr",
+    ".github/workflows/vhs-agent-github-fabric.yml",
+    ".github/workflows/vhs-agent-github-fabric-events.yml",
+    ".github/workflows/vhs-agent-github-assistant.yml",
+    ".github/workflows/vhs-agent-command-gateway.yml",
+    ".github/workflows/vhs-agent-code-helper.yml",
+    "tests/openai_plugin_fabric_smoke.rpr",
+    "tests/vhs_agent_github_fabric.rpr",
+    "tests/test_kontexa.py",
+    "scripts/verify_ivhs_brand.py",
+    "integrations/openai_plugin_fabric.rpr",
+    "integrations/vhs_agent_github_fabric.rpr",
+    "integrations/openai-tools/server.rpr",
+    "docs/VHS_AGENT_GITHUB_FABRIC_V1.md",
+    "docs/OPENAI_PLUGIN_CAPABILITY_FABRIC_V1.md",
+    "docs/IVAN_VHS_README_CATALOG.md",
+    "schemas/vhs-agent-github-profile.v1.schema.json",
+})
+TECHNICAL_INTEGRATION_PREFIXES = (
+    "integrations/vhs-agent/",
+    "integrations/openai-tools/",
+    "applications/vhs_agent_code_helper/",
+)
 
 import json
 import os
@@ -30,6 +53,21 @@ VISIBLE_BRAND_CONTEXT = re.compile(
     r"brand identity|brand lockup|assistant identity",
     re.IGNORECASE,
 )
+VISIBLE_BRAND_PATH = re.compile(r"logo|wordmark|brand|lockup|sponsor|identity", re.IGNORECASE)
+TECHNICAL_INTEGRATION_FILES = frozenset({
+    "CodeMentor_v2.rpr", ".github/workflows/vhs-agent-github-fabric.yml",
+    ".github/workflows/vhs-agent-github-fabric-events.yml", ".github/workflows/vhs-agent-github-assistant.yml",
+    ".github/workflows/vhs-agent-command-gateway.yml", ".github/workflows/vhs-agent-code-helper.yml",
+    "tests/openai_plugin_fabric_smoke.rpr", "tests/vhs_agent_github_fabric.rpr", "tests/test_kontexa.py",
+    "scripts/verify_ivhs_brand.py", "integrations/openai_plugin_fabric.rpr",
+    "integrations/vhs_agent_github_fabric.rpr", "integrations/openai-tools/server.rpr",
+    "docs/VHS_AGENT_GITHUB_FABRIC_V1.md", "docs/OPENAI_PLUGIN_CAPABILITY_FABRIC_V1.md",
+    "docs/IVAN_VHS_README_CATALOG.md", "schemas/vhs-agent-github-profile.v1.schema.json",
+})
+TECHNICAL_INTEGRATION_PREFIXES = (
+    "integrations/vhs-agent/", "integrations/openai-tools/", "applications/vhs_agent_code_helper/",
+)
+
 SKIP_DIRS = {
     ".git", ".hg", ".svn", ".venv", "venv", ".tox", "__pycache__",
     "node_modules", "vendor", "third_party", "third-party", "upstream",
