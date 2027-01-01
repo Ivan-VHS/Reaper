@@ -1,18 +1,18 @@
 # Audio-domain ownership boundary
 
-VentuSample remains the canonical audio-production and offline DSP-authoring project. The game engine adds a narrowly scoped playback exception; it does not move general audio production back into Reaper.
+VentuSample is the only repository-level owner of audio production and audio runtime modules across this portfolio.
 
 ## Ownership
 
-- **VentuSample** owns offline music/SFX generation, DSP authoring and rendering, loudness analysis, pack manifests, genre profiles and PCM-ready content exports.
-- **HopeYouRise / HYR Audio** owns game-runtime voice playback, bounded PCM streaming consumption, game mix buses, voice priority, gain/pan and real-time sonic profiles for game effects/music. The mixer is a separate optional C17 library and is not part of the deterministic world tick.
-- **Reaper** owns language syntax/runtime and game cue/event policy. It does not become a DAW, audio device host, codec decoder or general-purpose audio renderer.
-- **DAK or another trusted platform host** owns device enumeration/open/start/pause/submit/drain/close, callback scheduling, PCM output conversion and device-loss recovery. Physical devices are never opened by the HYR library.
+- **VentuSample** owns sample generation, recording/import, DSP authoring, editing, mixing, mastering, playback/audition, loudness analysis, routing, audio plug-ins, pack manifests and rendered audio exports.
+- **HopeYouRise / HYR** owns deterministic game simulation, collision, presentation, scene transforms and content metadata. It does not ship a mixer, player, DSP chain, audio callback, audio-device adapter or game audio-policy module.
+- **Reaper** owns language syntax/runtime and non-audio application policy. It does not become a DAW, audio renderer, device host, codec decoder or playback subsystem.
+- **Duck and other platform services** may expose ordinary system media capabilities to applications, but no second application-level audio engine is introduced in Reaper or HopeYouRise.
 
-The C17 audio callback consumes bounded commands from one SPSC queue and PCM from caller-owned rings. It must not allocate, access files/devices, lock, wait, log or call host services. Decoding, file I/O and asset access run in host workers before PCM is submitted.
+## Integration boundary
 
-## Compatibility
+VentuSample exports authored media and a versioned content manifest. Other products may store those outputs as opaque assets and refer to them by stable identifiers. They must not duplicate VentuSample's DSP, mixing, mastering, sample playback or project-editing modules. Any platform playback requirement remains an explicit host/platform integration decision and is not implemented as a second repository-owned audio subsystem.
 
-The historic Reaper audio frontends and duplicate VentuSample tooling remain removed. The game-only mixer is not a replacement for VentuSample and does not duplicate its offline DSP graph, sample authoring or pack tooling. A content pack produced by VentuSample can be resolved by the game host and played through HYR Audio after decoding.
+## Verification
 
-The general-purpose Reaper runtime remains free of a global audio callback, sample renderer, plugin host, or audio device subsystem. The standalone HopeYouRise/HYR game runtime is the explicit bounded exception: it owns game-specific PCM mixing and DSP in user space. DAK owns the PCM endpoint; VentuSample continues to own offline generation, mastering and asset preparation.
+Repository CI must reject newly introduced audio engine targets, audio-device callbacks and embedded DSP modules outside VentuSample. Product-specific non-audio test suites must remain buildable without audio SDKs or audio runtimes.
