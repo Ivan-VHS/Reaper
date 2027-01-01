@@ -169,4 +169,17 @@ The Python reference runtime defines current behavioral semantics. The native C1
 
 ## Contributing and license
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing syntax, semantics, IR, runtime or backend contracts. Report security issues through [SECURITY.md](SECURITY.md). Reaper is distributed under [Apache-2.0](LICENSE).
+## Shared visual system
+
+This repository follows the [IVHS Triad 22 color system](design-system/IVHS_COLOR_SYSTEM_V1.md). Validate the canonical 22-color token contract with `python design-system/validate_palette.py`.
+
+
+## New contributor resources
+
+- [Getting started](GETTING_STARTED.md) — build, run, and verify the first supported workflow.
+- [FAQ](FAQ.md) — answers to common beginner questions and project boundaries.
+
+
+## Covenant Core
+
+The Covenant Core architecture and implementation boundaries are documented in [Covenant Core Vision](docs/COVENANT_CORE_VISION.md), [Stage 1 report](docs/COVENANT_CORE_STAGE1.md), and [ADR-0001](docs/decisions/ADR-0001-reaper-native-boundary.md). The first increment adds a Reaper-native inventory model, a revision-pinned JSON fixture and optional durable Capsule snapshots; it does not claim a live scanner, queryable embedded database or web deployment.
