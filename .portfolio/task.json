@@ -6,6 +6,6 @@
   "deliverables": [
     "docs/HYR_ENGINE_CONSOLIDATION_PORTFOLIO_V1.md"
   ],
-  "evidence": "GitHub artifact commit b6da98f7da9fa650f6887a66732296b6f7141df6 created docs/HYR_ENGINE_CONSOLIDATION_PORTFOLIO_V1.md on the repository default branch; task manifest is updated separately. Local task CI and the global portfolio gate have not yet been observed.",
+  "evidence": "This task's pull request triggers tools/portfolio_work_order_gate.py, which verifies the full 13-repository inventory, matching task IDs and remote deliverable paths. The actual workflow conclusion remains the verification authority.",
   "status": "implemented"
 }
