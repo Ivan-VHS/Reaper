@@ -1,0 +1,116 @@
+# Portfolio roadmap controller v1.
+# Pure policy: host adapters perform bounded Git/build/test/storage effects.
+# This module never accesses GitHub, filesystem, processes, devices or deployment targets.
+
+export make PORTFOLIO_CONTROLLER_SCHEMA := "ivhs.portfolio-step-controller/v1"
+export make PORTFOLIO_EXPECTED_REPOSITORIES := 13
+export make PORTFOLIO_MAX_RETRIES := 3
+
+export craft portfolio_dependencies_verified(states) {
+    when kind(states) != "list" {
+        yield false
+    }
+    each state in states {
+        when state != "verified" {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft portfolio_effect_allowed(effect_class, approval_granted) {
+    when effect_class == "read" or effect_class == "test" {
+        yield true
+    }
+    when effect_class == "branch_write" or
+         effect_class == "artifact_write" or
+         effect_class == "open_pull_request" {
+        yield approval_granted
+    }
+    # Main-branch mutation, merge, deployment, publication, driver/firmware
+    # installation, secret rotation and destructive cleanup are never admitted.
+    yield false
+}
+
+export craft portfolio_step_admissible(plan_valid, dependencies_ready,
+    adapter_ready, base_sha_pinned, workspace_clean, approval_granted,
+    duplicate_receipt_present, attempts, retry_limit, effect_class) {
+    when not plan_valid or not dependencies_ready or not adapter_ready or
+         not base_sha_pinned or not workspace_clean or duplicate_receipt_present {
+        yield false
+    }
+    when kind(attempts) != "number" or kind(retry_limit) != "number" {
+        yield false
+    }
+    when attempts % 1 != 0 or retry_limit % 1 != 0 or
+         attempts < 0 or retry_limit < 1 or
+         retry_limit > PORTFOLIO_MAX_RETRIES or attempts >= retry_limit {
+        yield false
+    }
+    yield portfolio_effect_allowed(effect_class, approval_granted)
+}
+
+export craft portfolio_retry_admissible(attempts, retry_limit,
+    operation_idempotent, workspace_reset_verified) {
+    when kind(attempts) != "number" or kind(retry_limit) != "number" {
+        yield false
+    }
+    when attempts % 1 != 0 or retry_limit % 1 != 0 or
+         attempts < 0 or retry_limit < 1 or
+         retry_limit > PORTFOLIO_MAX_RETRIES or attempts >= retry_limit {
+        yield false
+    }
+    yield operation_idempotent or workspace_reset_verified
+}
+
+export craft portfolio_step_transition(current_state, execution_succeeded,
+    evidence_present, acceptance_gate_passed) {
+    when current_state != "in_progress" {
+        yield "blocked"
+    }
+    when not execution_succeeded {
+        yield "blocked"
+    }
+    when not evidence_present or not acceptance_gate_passed {
+        yield "implemented"
+    }
+    yield "verified"
+}
+
+export craft portfolio_replan_required(step_state, source_changed,
+    dependency_changed, retry_limit_reached) {
+    yield source_changed or dependency_changed or retry_limit_reached or
+        step_state == "blocked" or step_state == "superseded"
+}
+
+export craft portfolio_human_gate_required(effect_class) {
+    yield effect_class == "merge" or
+        effect_class == "production_deploy" or
+        effect_class == "release" or
+        effect_class == "publish" or
+        effect_class == "driver_install" or
+        effect_class == "firmware_flash" or
+        effect_class == "secret_rotation" or
+        effect_class == "destructive_cleanup"
+}
+
+export craft portfolio_receipt_admissible(task_matches, step_matches,
+    repository_matches, base_sha_pinned, head_sha_present,
+    changed_paths_present, commands_recorded, exit_codes_recorded,
+    evidence_digest_present) {
+    yield task_matches and step_matches and repository_matches and
+        base_sha_pinned and head_sha_present and changed_paths_present and
+        commands_recorded and exit_codes_recorded and evidence_digest_present
+}
+
+export craft portfolio_completion_gate(repository_count, expected_count,
+    local_records_present, deliverables_present, local_checks_passed,
+    global_portfolio_gate_passed) {
+    when kind(repository_count) != "number" or kind(expected_count) != "number" {
+        yield false
+    }
+    yield repository_count == expected_count and
+        expected_count == PORTFOLIO_EXPECTED_REPOSITORIES and
+        local_records_present and deliverables_present and
+        local_checks_passed and global_portfolio_gate_passed
+}
