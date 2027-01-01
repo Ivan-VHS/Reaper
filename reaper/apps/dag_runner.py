@@ -9,9 +9,6 @@ from .application_input import ApplicationInputError, require_array, require_obj
 _MAX_TASKS = 256
 _RECURSIVE_HANDLERS = {"dag_runner", "api_gateway"}
 
-_MAX_TASKS = 256
-_RECURSIVE_HANDLERS = {"dag_runner", "api_gateway"}
-
 
 def run(payload: dict[str, Any]) -> dict[str, Any]:
     raw_tasks = require_array(payload, "tasks")

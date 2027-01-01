@@ -4,13 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from reaper.errors import ReaperError
-from reaper.runtime import Interpreter
-
-from .application_input import ApplicationInputError, optional_number, require_object
-
-
-_SOURCE_PATH = Path(__file__).with_suffix(".rpr")
+from .application_input import optional_number, require_object
 
 
 def run(payload: dict[str, Any]) -> dict[str, Any]:

@@ -2,7 +2,7 @@
 
 ## Native build decomposition
 
-The C17 build now separates nine focused static libraries (division, locale tags, capability suite, hardware descriptors, system features, evolution, lineage, architecture registry and snapshot audit). The remaining compiler stages are built as four OBJECT groups: frontend, IR, language services and command-palette architecture services. Focused native tests link to the owning static target or object group; CLI and FFI consumers retain the `reaper_core` aggregate. See [Native source decomposition v2](SOURCE_DECOMPOSITION_V1.md) for the exact ownership map and migration gates.
+The current CMake graph compiles five responsibility groups as OBJECT targets: frontend, IR, data/HARW, language services and architecture services. The `reaper_core` STATIC aggregate composes those groups and preserves the downstream link contract while native ownership is extracted incrementally.
 
 Eight extracted native leaf libraries are grouped in `_reaper_static_leaf_targets`: hardware descriptors, locale tags, capability suite, system features, evolution, lineage, architecture registry and snapshot audit. `reaper_division` is an additional independent leaf under `modules/division/`. Other independently owned targets cover token catalog, execution trace, VOLT//15, intrinsics, typed IR, strict types, system ABI and FFI. The optional `reaper_ffi_shared` target exposes the opt-in shared ABI bridge. These target families do not imply that every language feature has native parity.
 
