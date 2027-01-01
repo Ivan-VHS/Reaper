@@ -1,0 +1,267 @@
+{
+  "schema": "ivan-vhs.reaper-ecosystem-adoption.v2",
+  "version": 2,
+  "captured_on": "2027-01-01",
+  "owner_repository": "Ivan-VHS/Reaper",
+  "canonical_language": "Reaper",
+  "canonical_source_extension": ".rpr",
+  "migration_status": "IN_PROGRESS",
+  "implementation_policy": {
+    "runtime": "Reaper only",
+    "compiler_and_codegen": "Reaper only; direct target instruction and binary object emission",
+    "standard_library": "Reaper only",
+    "first_party_tooling_tests_build_and_release": "Reaper only",
+    "python": "FORBIDDEN_IN_ALL_TARGET_PATHS",
+    "c_and_cpp": "FORBIDDEN_IN_ALL_TARGET_PATHS",
+    "other_foreign_languages": "FORBIDDEN_AS_IMPLEMENTATION_OR_TOOLING",
+    "cmake": "FORBIDDEN_AS_BUILD_TEST_PACKAGE_OR_RELEASE_SYSTEM",
+    "native_boundary": "Versioned OS, CPU ISA, executable-format, firmware and device binary/protocol contracts only",
+    "adapter_rule": "All parsers, serializers, adapters, validation, error mapping, capability checks and lifecycle orchestration are authored in Reaper."
+  },
+  "platform_contracts": [
+    "CPU instruction sets and calling conventions",
+    "Operating-system process, syscall, filesystem, memory, window and device ABIs",
+    "ELF, PE/COFF and Mach-O object/executable format specifications",
+    "Firmware handoff, device registers and hardware protocol contracts",
+    "External service wire protocols such as HTTPS, GitHub REST/GraphQL and OAuth/OIDC",
+    "Document, scientific-data, package, media-container and codec interchange specifications"
+  ],
+  "qualifications": [
+    "Tracked file counts describe filename extensions only; they do not prove idiomatic Reaper, executable coverage or semantic parity.",
+    "A transpiled .rpr module is not considered migrated until behavior, diagnostics, resource limits and recovery match the defined conformance corpus.",
+    "Foreign implementation libraries and host-language shims are migration debt, not permitted native exceptions.",
+    "External data formats and binary protocols remain contracts; their parsing, encoding, validation and policy implementations are Reaper-owned."
+  ],
+  "repositories": [
+    {
+      "name": "Pytyliki",
+      "rpr_files": 364,
+      "python_files": 0,
+      "domain": "hardware inspection, evidence and diagnostics",
+      "legacy_implementation_debt": [
+        "C11 processor/memory/hardware core",
+        "Rust EDAC provider adapter",
+        "native probing and benchmark orchestration"
+      ],
+      "platform_contracts": [
+        "CPU/processor identification",
+        "OS hardware enumeration",
+        "device registers and memory map",
+        "process/filesystem/system telemetry ABI"
+      ]
+    },
+    {
+      "name": "Reaper",
+      "rpr_files": 3188,
+      "python_files": 0,
+      "domain": "language, compiler, standard library and toolchain",
+      "legacy_implementation_debt": [
+        "C17 compiler/runtime libraries and C-backed helpers",
+        "CMake/CTest build graph",
+        "C17 generated-source path inside compiler.rpr",
+        "GAS assembly emission requiring external assembler/linker",
+        "Python package metadata, Python-oriented CI steps and compatibility-host paths",
+        "translated .rpr modules with Python host-language escape markers"
+      ],
+      "platform_contracts": [
+        "CPU ISA and calling conventions",
+        "OS process/syscall/memory/loading ABI",
+        "DABI64 and ELF/PE/Mach-O binary format contracts",
+        "firmware and device-register interfaces"
+      ]
+    },
+    {
+      "name": "OPlague",
+      "rpr_files": 471,
+      "python_files": 0,
+      "domain": "device and driver workbench workflows",
+      "legacy_implementation_debt": [
+        "Rust/Slint desktop host and UI implementation",
+        "foreign-language Windows PnP/driver workflow and packaging logic"
+      ],
+      "platform_contracts": [
+        "Windows PnP and driver ABI",
+        "OS process/filesystem/device-handle interfaces",
+        "firmware/device-register contracts"
+      ]
+    },
+    {
+      "name": "VentuSample",
+      "rpr_files": 346,
+      "python_files": 0,
+      "domain": "music generation and sample-pack orchestration",
+      "legacy_implementation_debt": [
+        "C++20/C11 DSP, mixing and rendering implementations",
+        "Qt desktop host",
+        "native plugin and real-time callback implementations"
+      ],
+      "platform_contracts": [
+        "audio device/realtime scheduling ABI",
+        "audio container and codec specifications",
+        "filesystem/clock/process ABI",
+        "device stream protocols"
+      ]
+    },
+    {
+      "name": "DAK",
+      "rpr_files": 6258,
+      "python_files": 0,
+      "domain": "OS policy, service orchestration and system applications",
+      "legacy_implementation_debt": [
+        "C11 kernel/syscall/driver/boot implementations",
+        "C++20/Qt desktop and user-space services",
+        "foreign-language package/build/release scripts"
+      ],
+      "platform_contracts": [
+        "CPU ISA and boot entry",
+        "firmware handoff and device registers",
+        "OS syscall/process/memory/driver ABI",
+        "ELF/PE executable formats"
+      ]
+    },
+    {
+      "name": "Kaskad",
+      "rpr_files": 295,
+      "python_files": 0,
+      "domain": "mathematical theory and reproducible research",
+      "legacy_implementation_debt": [
+        "optional C/C++ numerical and compute kernels",
+        "foreign-language research notebooks and computational harnesses",
+        "native research-tooling helpers"
+      ],
+      "platform_contracts": [
+        "numeric representation and floating-point ABI",
+        "OS filesystem/process/clock/entropy interfaces",
+        "scientific data interchange specifications"
+      ]
+    },
+    {
+      "name": "SAM",
+      "rpr_files": 302,
+      "python_files": 0,
+      "domain": "delivery policy, merge queues and audit",
+      "legacy_implementation_debt": [
+        "C#/.NET host and business-rule implementations",
+        "foreign-language GitHub transport/orchestration helpers",
+        "desktop/control-center host logic"
+      ],
+      "platform_contracts": [
+        "GitHub REST/GraphQL/webhook wire protocols",
+        "HTTPS and OAuth/OIDC",
+        "OS process/filesystem/cryptographic ABI"
+      ]
+    },
+    {
+      "name": "Kungen",
+      "rpr_files": 201,
+      "python_files": 0,
+      "domain": "handbook reader and curriculum workflows",
+      "legacy_implementation_debt": [
+        "native desktop presentation and filesystem implementation",
+        "foreign-language reader/search/document helpers"
+      ],
+      "platform_contracts": [
+        "OS filesystem/document-picker ABI",
+        "windowing/input/accessibility/display contracts",
+        "document and text interchange formats"
+      ]
+    },
+    {
+      "name": "Potreby",
+      "rpr_files": 4066,
+      "python_files": 0,
+      "domain": "game rules, combat, AI and replay",
+      "legacy_implementation_debt": [
+        "C++20 combat and rendering implementation",
+        "C11 platform and asset primitives",
+        "1,613 Python sources AST-transpiled to .rpr; semantic/runtime parity remains unqualified"
+      ],
+      "platform_contracts": [
+        "OS process/filesystem/input/graphics ABI",
+        "GPU command/presentation/window protocols",
+        "asset serialization formats",
+        "CPU ISA and executable format contracts"
+      ],
+      "migration_note": "Main reports 1,613 Python source files AST-transpiled to Reaper (.rpr) in commit 7b6cbdd. No .py paths remain, but broad semantic/runtime parity is not yet qualified."
+    },
+    {
+      "name": "DIND",
+      "rpr_files": 402,
+      "python_files": 0,
+      "domain": "animation, compositing and production orchestration",
+      "legacy_implementation_debt": [
+        "native media codec/rendering providers",
+        "foreign-language compositing/animation workflows",
+        "desktop/presentation implementation"
+      ],
+      "platform_contracts": [
+        "OS file/process/memory/display ABI",
+        "media container/codec/color-space specifications",
+        "GPU presentation and frame synchronization"
+      ]
+    },
+    {
+      "name": "Noi",
+      "rpr_files": 97,
+      "python_files": 0,
+      "domain": "offline media workstation workflows",
+      "legacy_implementation_debt": [
+        "C++20 media/frame-analysis kernel",
+        "FFmpeg/FFplay integration and playback implementation outside Reaper",
+        "foreign-language import/render/review/release tools"
+      ],
+      "platform_contracts": [
+        "OS filesystem/display/audio-device ABI",
+        "codec/container/pixel-format specifications",
+        "GPU and audio stream binary protocols",
+        "timebase/clock/synchronization contracts"
+      ]
+    },
+    {
+      "name": "Builder-UPT",
+      "rpr_files": 63,
+      "python_files": 0,
+      "domain": "build graph, execution and release policy",
+      "legacy_implementation_debt": [
+        "external compiler and build-tool orchestration",
+        "foreign-language process wrappers and build scripts",
+        "CMake/Python/shell-driven build/test/package entry points"
+      ],
+      "platform_contracts": [
+        "OS process/pipe/job-control ABI",
+        "CPU ISA and executable/linker format specifications",
+        "archive/package container formats",
+        "cryptographic signature/digest protocols"
+      ]
+    },
+    {
+      "name": "HopeYouRise",
+      "rpr_files": 53,
+      "python_files": 12,
+      "domain": "reusable game engine policy and integration",
+      "legacy_implementation_debt": [
+        "C17 engine runtime and C ABI implementation",
+        "C#/.NET editor and host",
+        "optional Zig native kernels",
+        "12 tracked Python compatibility/tool files"
+      ],
+      "platform_contracts": [
+        "OS window/input/process/filesystem ABI",
+        "GPU command/shader-binary/swapchain/presentation protocols",
+        "CPU ISA and executable formats",
+        "controller/device input binary contracts"
+      ],
+      "migration_note": "HopeYouRise is the reusable engine; Potreby is a separate consuming game. The 12 tracked Python files and C17/C# implementations remain blockers."
+    }
+  ],
+  "acceptance_gates": [
+    "Every product behavior has a canonical Reaper source module.",
+    "No C/C++, Python or other foreign-language implementation remains in target runtime, tooling, tests, build, package or release paths.",
+    "CMake and external source compilers/assemblers/linkers are not required by the target build or delivery graph.",
+    "Every platform boundary is a versioned binary/protocol contract with a Reaper-authored adapter.",
+    "Golden fixtures prove observable parity for each migrated capability.",
+    "Reaper-native build, test, package, install, rollback and release work on a clean host.",
+    "Reaper builds and verifies itself from a signed stage-0 executable with deterministic stage-1/stage-2 evidence.",
+    "Legacy sources are removed only after all consumers, failure paths and rollback gates are verified."
+  ]
+}
