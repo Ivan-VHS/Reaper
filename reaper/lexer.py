@@ -453,6 +453,8 @@ class Lexer:
         # The glyph alphabet has its own scanner path. Apply the same longest
         # match here before recognizing a shorter registered glyph run.
         for lexeme in self._MULTI_CHAR:
+            if lexeme in {"??", "..=", "..<"} and self.profile.grammar_id != "reaper-expressive-v2":
+                continue
             if self.source.startswith(lexeme, self.index):
                 start_line, start_column = self.line, self.column
                 start, byte_start = self.index, self.byte_index
@@ -503,6 +505,8 @@ class Lexer:
         start_line, start_column = self.line, self.column
         start, byte_start = self.index, self.byte_index
         for lexeme in self._MULTI_CHAR:
+            if lexeme in {"??", "..=", "..<"} and self.profile.grammar_id != "reaper-expressive-v2":
+                continue
             if self.source.startswith(lexeme, self.index):
                 start_line, start_column = self.line, self.column
                 start, byte_start = self.index, self.byte_index
