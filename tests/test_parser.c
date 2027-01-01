@@ -253,6 +253,12 @@ static void expressive_v2_parser_test(void)
     assert(strcmp(ast.items[ast.items[ast.root].right].text, "??") == 0);
     reaper_ast_free(&ast);
 
+    assert(parse_v2("-2 ** 2", &ast, &error));
+    assert(ast.items[ast.root].kind == REAPER_AST_UNARY);
+    assert(ast.items[ast.items[ast.root].left].kind == REAPER_AST_BINARY);
+    assert(strcmp(ast.items[ast.items[ast.root].left].text, "**") == 0);
+    reaper_ast_free(&ast);
+
     assert(!parse("1 ..< 4", &ast, &error));
     assert(!parse_v2("1 ..< 2 ..= 3", &ast, &error));
 }

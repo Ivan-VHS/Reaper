@@ -279,7 +279,7 @@ static uint32_t parse_primary(Parser *parser)
 
         memcpy(operation, token->text, operation_length + 1u);
         ++parser->pos;
-        right = parse_bp(parser, parser->expressive_v2 ? 16 : 10);
+        right = parse_bp(parser, parser->expressive_v2 ? 15 : 10);
         if (right == REAPER_AST_NO_NODE) {
             return right;
         }
