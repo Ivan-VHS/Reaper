@@ -3,6 +3,10 @@
 
 # Reaper package entry point.
 # py-import: import sys
+if ((len(sys["argv"]) > 1) and (sys["argv"][1] == "portfolio")) {
+    # py-import: from .portfolio_cli import main as portfolio_main
+    # py-stmt: raise SystemExit(portfolio_main(sys.argv[2:]))
+}
 if ((len(sys["argv"]) > 1) and (sys["argv"][1] == "ui-import-flow")) {
     # py-import: from .gui_builder_flow_import import main as flow_import_main
     # py-stmt: raise SystemExit(flow_import_main(sys.argv[2:]))
