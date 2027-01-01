@@ -45,6 +45,28 @@ ImageForge runs only when a compatible local backend and model are installed. A 
 - [Releases](https://github.com/Ivan-VHS/Reaper/releases)
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [License](LICENSE)
 
+
+## HopeYouRise deterministic runtime integration
+
+Reaper provides the .rpr policy and validation layer for the HopeYouRise engine. The current integration contains deterministic contracts for world/entity command envelopes, spatial queries, animation graphs, rollback input, asset dependency DAGs, particles, render frame graphs, utility AI, input normalization, independent RNG streams, affine transform hierarchies, navigation, event dispatch, scene-chunk residency and PBR material descriptors.
+
+The mutable simulation world remains owned by the native C17 HYR runtime. Reaper validates deterministic policy and command envelopes; it does not create a second world, poll hardware, submit GPU commands, stream files or mint native combat-hit receipts.
+
+- HYR Reaper runtime architecture: hyr/docs/REAPER_NATIVE_RUNTIME_V3.md
+- Canonical runtime policy modules: games/hope_you_rise/runtime/
+- 215-line regression pack: tests/hope_you_rise_runtime_v2.rpr
+
+Verify the Reaper source and both execution engines:
+
+```sh
+python -m reaper --check tests/hope_you_rise_runtime_v2.rpr
+python -m reaper tests/hope_you_rise_runtime_v2.rpr
+python -m reaper --engine vm tests/hope_you_rise_runtime_v2.rpr
+```
+
+The standalone HYR export remains C17 + Zig and excludes Python artifacts. Python is used above only to launch Reaper's existing language toolchain in its own repository CI.
+
+
 ## Search terms
 
 Reaper programming language · flow-first language · `.rpr` source editor · programming language diagnostics · Python language tooling · CLI and desktop IDE · deterministic framework planning · NEKO binary container · .NET dependency analysis
