@@ -101,7 +101,7 @@ class Lexer:
         ":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", "..",
         "+-", "--", "=+", "??", "?.",
     }
-    _ONE_CHAR = set("+-*/%<>(){}[],:;>")
+    _ONE_CHAR = set("+-*/%<>(){}[],:;>=.&")
     _GLYPH_CHARS = frozenset(GLYPH_ALPHABET)
     _DOMAIN_TAGS = frozenset({"bus"})
     _RESERVED_MULTI_CHAR = frozenset({
@@ -119,8 +119,6 @@ class Lexer:
         },
         key=lambda value: (-len(value), value),
     ))
-    _ONE_CHAR = set("+-*/%<>(){}[],:;>")
-    _GLYPH_CHARS = frozenset(GLYPH_ALPHABET)
 
     def __init__(self, source: str, filename: str = "<memory>", syntax: str | None = None) -> None:
         self.original_source = source
