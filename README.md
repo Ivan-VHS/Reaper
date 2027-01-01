@@ -58,11 +58,17 @@ The mutable simulation world remains owned by the native C17 HYR runtime. Reaper
 
 Verify the Reaper source and both execution engines:
 
-```sh
-python -m reaper --check tests/hope_you_rise_runtime_v2.rpr
-python -m reaper tests/hope_you_rise_runtime_v2.rpr
-python -m reaper --engine vm tests/hope_you_rise_runtime_v2.rpr
-```
+| Concern | Canonical reference |
+|---|---|
+| Source syntax, types and semantics | [Semantic Core v1](docs/REAPER_SEMANTIC_CORE_V1.md) |
+| Supported features and limitations | [Feature matrix](docs/FEATURES.md) |
+| Conformance cases and expected behavior | [Conformance corpus](conformance/README.md) |
+| Compiler/runtime stage ownership | [Architecture](docs/ARCHITECTURE.md) |
+| Reaper-authored CFG compiler and host C17 candidate profile | [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md) · [Release candidate scope](docs/REAPER_COMPILER_RELEASE_CANDIDATE_V1.md) |
+| Execution evidence and stage traces | [Execution Trace v1](docs/REAPER_EXECUTION_TRACE_V1.md) |
+| Windows developer environment | [Studio / IDE](docs/REAPER_IDE.md) |
+| Architectural decisions | [ADRs](docs/adr/README.md) |
+| VOLT//15 native runtime/backend | [Backend integration](docs/VOLT15_REAPER_INTEGRATION.md) · [Intrinsic catalogue](docs/SYSTEM_INTRINSICS_BACKEND_V1.md) |
 
 The standalone HYR export remains C17 + Zig and excludes Python artifacts. Python is used above only to launch Reaper's existing language toolchain in its own repository CI.
 
