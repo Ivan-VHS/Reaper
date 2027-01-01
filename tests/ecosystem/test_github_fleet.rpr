@@ -93,7 +93,7 @@ craft GithubFleetManifestTests__test_reaper_sources_include_all_repositories_and
     make fleet_source := FLEET_SOURCE["read_text"]("utf-8")
     make potreby_source := POTREBY_SOURCE["read_text"]("utf-8")
     make _ := self["assertIn"]("REAPER_GITHUB_FLEET_CONTROL_V1:PASS", fleet_source)
-    make _ := self["assertIn"]("FLEET_REPOSITORY_COUNT := 9", fleet_source)
+    make _ := self["assertIn"]("FLEET_REPOSITORY_COUNT := 13", fleet_source)
     each repo_id in EXPECTED_REPOSITORIES {
         make _ := self["assertIn"]("\"" ++ text(repo_id) ++ "\"", fleet_source)
     }

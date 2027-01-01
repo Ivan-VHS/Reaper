@@ -1,0 +1,49 @@
+# Reaper Portfolio Gateway v1 — conformance tests.
+import "../../ecosystem/portfolio_gateway.v1.rpr" as gateway
+
+make expected_ids := [
+    "reaper", "dak", "hopeyourise", "potreby", "ventusample", "pytyliki",
+    "oplague", "sam", "kaskad", "kungen", "dind", "noi", "builder-upt"
+]
+
+assert(gateway["portfolio_gateway_validate"](), "all portfolio repositories and action routes must be valid")
+make inventory := gateway["portfolio_gateway_inventory"]()
+assert(inventory["repository_count"] == 13, "gateway must expose all 13 current repositories")
+assert(size(inventory["repositories"]) == 13, "inventory row count must match the connected fleet")
+
+each repo_id in expected_ids {
+    make product := gateway["portfolio_gateway_repository"](repo_id)
+    assert(product != nothing, "every connected repository must resolve")
+    assert(size(product[5]) > 0, "every connected repository must expose capabilities")
+    assert(size(gateway["portfolio_gateway_available_actions"](repo_id)) > 0, "every repository must have at least one documented action")
+}
+
+make pytyliki_plan := gateway["portfolio_gateway_resolve"]("pytyliki", "test", "/workspace")
+assert(pytyliki_plan["status"] == "plan_ready", "Pytyliki test plan must resolve")
+assert(pytyliki_plan["working_directory"] == "/workspace/Pytyliki", "repository checkout path must be deterministic")
+assert(pytyliki_plan["dispatch_mode"] == "argv_array_only", "process dispatch must use argument arrays")
+assert(pytyliki_plan["shell_allowed"] == false, "shell execution must remain disabled")
+assert(pytyliki_plan["execution_performed"] == false, "plan resolution must not claim execution")
+assert(pytyliki_plan["steps"][0]["argv"][0] == "cmake", "native checks use the documented CMake entrypoint")
+
+make hyr_plan := gateway["portfolio_gateway_resolve"]("hopeyourise", "test", "/workspace")
+assert(hyr_plan["status"] == "plan_ready", "HopeYouRise integration plan must resolve")
+assert(hyr_plan["steps"][3]["argv"][1] == "integrations/reaper/tests/portfolio_conformance.rpr", "HopeYouRise Reaper conformance entrypoint must remain wired")
+
+make pot_plan := gateway["portfolio_gateway_resolve"]("potreby", "check", "/workspace")
+assert(pot_plan["steps"][0]["argv"][1] == "reaper/tools/validate_project_data.rpr", "Potreby data validator must be routed")
+
+make dind_plan := gateway["portfolio_gateway_resolve"]("dind", "run", "/workspace")
+assert(dind_plan["status"] == "plan_ready", "DIND production-plan command must resolve")
+assert(dind_plan["steps"][0]["argv"][1] == "DIND.rpr", "DIND plan entrypoint must remain explicit")
+
+make denied := gateway["portfolio_gateway_resolve"]("pytyliki", "run", "/workspace")
+assert(denied["status"] == "action_not_available", "undocumented actions must fail closed")
+
+make unknown := gateway["portfolio_gateway_resolve"]("not-a-repository", "test", "/workspace")
+assert(unknown["status"] == "repository_not_found", "unknown repositories must fail closed")
+
+make invalid := gateway["portfolio_gateway_resolve"]("reaper", "test", "")
+assert(invalid["status"] == "invalid_request", "empty workspace roots must fail closed")
+
+emit "REAPER_PORTFOLIO_GATEWAY_V1:PASS"

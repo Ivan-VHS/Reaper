@@ -1,15 +1,20 @@
-# Independent check for the nine-repository native portfolio catalogue.
+# Independent check for the current 13-repository Studio portfolio.
 import "../../frameworks/studio_portfolio.rpr" as portfolio
+import "../../ecosystem/portfolio_gateway.v1.rpr" as gateway
 
 assert(portfolio["studio_portfolio_contract_valid"](), "portfolio registry must be valid")
-assert(portfolio["studio_portfolio_count"]() == 9, "all nine repositories must be registered")
+assert(portfolio["studio_portfolio_count"]() == 13, "all 13 connected repositories must be registered")
+assert(gateway["portfolio_gateway_validate"](), "every repository must have a valid gateway route")
 
-make expected_ids := ["reaper", "dak", "pytyliki", "oplague", "ventusample", "kaskad", "ynifed", "memento", "sam"]
+make expected_ids := ["reaper", "dak", "hopeyourise", "potreby", "ventusample", "pytyliki", "oplague", "sam", "kaskad", "kungen", "dind", "noi", "builder-upt"]
 each product_id in expected_ids {
     make product := portfolio["studio_portfolio_product"](product_id)
-    assert(product != nothing, "every registered product must be discoverable")
-    assert(size(product[5]) > 0, "every product must expose a feature catalogue")
-    assert(size(portfolio["studio_portfolio_features"](product_id)) == size(product[5]), "feature lookup must return the product's feature list")
+    assert(product != nothing, "every current repository must be discoverable")
+    assert(size(product[5]) > 0, "every repository must expose its capability catalogue")
+    assert(size(portfolio["studio_portfolio_features"](product_id)) == size(product[5]), "feature lookup must return the complete repository feature list")
+    assert(size(gateway["portfolio_gateway_available_actions"](product_id)) > 0, "every repository must have a documented gateway action")
 }
-assert(portfolio["studio_portfolio_product"]("unknown") == nothing, "unknown projects must not receive a fabricated profile")
-emit "REAPER_STUDIO_PORTFOLIO_OK"
+assert(portfolio["studio_portfolio_product"]("ynifed") == nothing, "historical unavailable repositories must not appear as current fleet members")
+assert(portfolio["studio_portfolio_product"]("memento") == nothing, "historical unavailable repositories must not appear as current fleet members")
+assert(portfolio["studio_portfolio_product"]("unknown") == nothing, "unknown projects must not receive fabricated profiles")
+emit "REAPER_STUDIO_PORTFOLIO_V2_OK"

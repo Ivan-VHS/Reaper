@@ -1,0 +1,82 @@
+# Reaper Portfolio Gateway — single command entrypoint.
+# Usage:
+#   reaper applications/portfolio_gateway/main.rpr --program-args-json '["list"]'
+#   reaper applications/portfolio_gateway/main.rpr --program-args-json '["inspect","potreby"]'
+#   reaper applications/portfolio_gateway/main.rpr --program-args-json '["plan","pytyliki","test","/workspace"]'
+import "../../ecosystem/portfolio_gateway.v1.rpr" as gateway
+
+craft render_inventory() {
+    make products := gateway["portfolio_gateway_inventory"]()["repositories"]
+    emit "REAPER PORTFOLIO GATEWAY v1"
+    emit "Repositories: " ++ text(size(products))
+    emit "Execution: argv-plan-only; shell disabled"
+    each product in products {
+        emit product["id"] ++ " | " ++ product["name"] ++ " | " ++ text(product["actions"])
+        emit "  " ++ text(product["capabilities"])
+    }
+}
+
+craft render_inspect(repo_id) {
+    make product := gateway["portfolio_gateway_repository"](repo_id)
+    when product == nothing {
+        emit "repository_not_found: " ++ repo_id
+    }
+    when product != nothing {
+        emit product[1] ++ " (" ++ product[0] ++ ")"
+        emit product[3]
+        emit "Maturity: " ++ product[4]
+        emit "Capabilities:"
+        each feature in product[5] {
+            emit "  " ++ feature[0] ++ " | " ++ feature[1] ++ " | " ++ feature[3]
+        }
+        emit "Actions: " ++ text(gateway["portfolio_gateway_available_actions"](repo_id))
+    }
+}
+
+craft render_plan(repo_id, action_id, workspace_root) {
+    make plan := gateway["portfolio_gateway_resolve"](repo_id, action_id, workspace_root)
+    emit "Status: " ++ plan["status"]
+    when plan["status"] == "plan_ready" {
+        emit "Repository: " ++ plan["repository"]
+        emit "Action: " ++ plan["action_id"]
+        emit "Working directory: " ++ plan["working_directory"]
+        emit "Executor: " ++ plan["executor_abi"]
+        emit "Dispatch: " ++ plan["dispatch_mode"]
+        emit "Shell allowed: false"
+        emit "User confirmation required: " ++ text(plan["requires_user_confirmation"])
+        emit "Execution performed: false"
+        each step in plan["steps"] {
+            emit "  " ++ step["id"] ++ " => " ++ text(step["argv"])
+        }
+    }
+    when plan["status"] != "plan_ready" {
+        emit text(plan)
+    }
+}
+
+craft main() {
+    make arguments := program_args()
+    vary command := "list"
+    when size(arguments) > 0 {
+        change command := arguments[0]
+    }
+    if (command == "list") {
+        render_inventory()
+    } else if (command == "inspect") {
+        if (size(arguments) < 2) {
+            emit "usage: inspect <repository-id>"
+        } else {
+            render_inspect(arguments[1])
+        }
+    } else if (command == "plan") {
+        if (size(arguments) < 4) {
+            emit "usage: plan <repository-id> <check|test|run> <workspace-root>"
+        } else {
+            render_plan(arguments[1], arguments[2], arguments[3])
+        }
+    } else {
+        emit "unknown command; available: list, inspect, plan"
+    }
+}
+
+make _ := main()

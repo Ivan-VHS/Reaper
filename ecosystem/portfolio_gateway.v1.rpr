@@ -1,0 +1,308 @@
+# Reaper Portfolio Gateway v1.
+# One Reaper-native catalogue and action-plan resolver for the 13 connected repositories.
+# This module resolves only repository-owned, documented operations. It does not shell out.
+import "../frameworks/studio_portfolio.rpr" as portfolio
+
+export make PORTFOLIO_GATEWAY_SCHEMA := "reaper.portfolio-gateway.v1"
+export make PORTFOLIO_GATEWAY_VERSION := 1
+export make PORTFOLIO_GATEWAY_REPOSITORY_COUNT := 13
+export make PORTFOLIO_GATEWAY_EXECUTOR_ABI := "reaper.native.argv.v1"
+export make PORTFOLIO_GATEWAY_MAX_OUTPUT_BYTES := 65536
+export make PORTFOLIO_GATEWAY_DEFAULT_TIMEOUT_MS := 120000
+
+# Action row: [action_id, description, ordered process steps, effects, confirmation_required].
+# Each step uses argv arrays. No command string, shell interpolation or inferred executable is accepted.
+export craft portfolio_gateway_routes() {
+    yield [
+        ["reaper", [
+            ["check", "Check the canonical Reaper adoption profile.", [
+                {"id": "profile", "argv": ["reaper", "--check", "reaper/portfolio_adoption_v1.rpr"], "timeout_ms": 30000}
+            ], ["filesystem_read"], false],
+            ["test", "Run Reaper portfolio, Studio and gateway conformance tests.", [
+                {"id": "adoption", "argv": ["reaper", "reaper/tests/portfolio_adoption_v1_tests.rpr"], "timeout_ms": 60000},
+                {"id": "studio", "argv": ["reaper", "applications/studio_experience/portfolio_checks.rpr"], "timeout_ms": 60000},
+                {"id": "gateway", "argv": ["reaper", "tests/ecosystem/portfolio_gateway_v1_tests.rpr"], "timeout_ms": 60000}
+            ], ["filesystem_read"], false],
+            ["run", "Open the Reaper interactive language runtime.", [
+                {"id": "repl", "argv": ["reaper", "--repl"], "timeout_ms": 3600000}
+            ], ["process_launch"], true]
+        ]],
+        ["dak", [
+            ["test", "Run documented host tests and native kernel/service build checks.", [
+                {"id": "npm", "argv": ["npm", "test"], "timeout_ms": 300000},
+                {"id": "configure", "argv": ["cmake", "-S", ".", "-B", "build", "-DCMAKE_BUILD_TYPE=Debug", "-DBUILD_TESTING=ON"], "timeout_ms": 180000},
+                {"id": "build", "argv": ["cmake", "--build", "build", "--parallel"], "timeout_ms": 600000},
+                {"id": "ctest", "argv": ["ctest", "--test-dir", "build", "--output-on-failure"], "timeout_ms": 300000},
+                {"id": "native", "argv": ["make", "-C", "native", "kernel", "initramfs", "test", "services-test"], "timeout_ms": 600000},
+                {"id": "compat", "argv": ["make", "-C", "native", "compat-test"], "timeout_ms": 300000}
+            ], ["filesystem_read", "filesystem_write", "process_launch", "native_build"], true]
+        ]],
+        ["hopeyourise", [
+            ["test", "Build/test the reusable C17 engine and run its Reaper integration conformance suite.", [
+                {"id": "configure", "argv": ["cmake", "-S", ".", "-B", "build", "-DHYR_ENABLE_TESTS=ON", "-DCMAKE_BUILD_TYPE=Release"], "timeout_ms": 180000},
+                {"id": "build", "argv": ["cmake", "--build", "build", "--parallel"], "timeout_ms": 600000},
+                {"id": "ctest", "argv": ["ctest", "--test-dir", "build", "--output-on-failure"], "timeout_ms": 300000},
+                {"id": "reaper-integration", "argv": ["reaper", "integrations/reaper/tests/portfolio_conformance.rpr"], "timeout_ms": 120000}
+            ], ["filesystem_read", "filesystem_write", "process_launch", "native_build"], true]
+        ]],
+        ["potreby", [
+            ["check", "Validate the game-domain data and asset manifests through Reaper.", [
+                {"id": "project-data", "argv": ["reaper", "reaper/tools/validate_project_data.rpr"], "timeout_ms": 120000},
+                {"id": "asset-manifests", "argv": ["reaper", "reaper/tools/validate_asset_manifests.rpr"], "timeout_ms": 120000}
+            ], ["filesystem_read"], false],
+            ["test", "Run the documented Reaper data and asset validation suite.", [
+                {"id": "project-data", "argv": ["reaper", "reaper/tools/validate_project_data.rpr"], "timeout_ms": 120000},
+                {"id": "asset-manifests", "argv": ["reaper", "reaper/tools/validate_asset_manifests.rpr"], "timeout_ms": 120000}
+            ], ["filesystem_read"], false]
+        ]],
+        ["ventusample", [
+            ["test", "Build and test the native offline audio engine.", [
+                {"id": "configure", "argv": ["cmake", "-S", ".", "-B", "build", "-DCMAKE_BUILD_TYPE=Release", "-DVENTU_BUILD_TESTS=ON"], "timeout_ms": 180000},
+                {"id": "build", "argv": ["cmake", "--build", "build", "--parallel"], "timeout_ms": 600000},
+                {"id": "ctest", "argv": ["ctest", "--test-dir", "build", "--output-on-failure"], "timeout_ms": 300000}
+            ], ["filesystem_read", "filesystem_write", "process_launch", "native_build"], true]
+        ]],
+        ["pytyliki", [
+            ["test", "Build and test the bounded C11 processor and memory workbench.", [
+                {"id": "configure", "argv": ["cmake", "-S", ".", "-B", "build", "-DCMAKE_BUILD_TYPE=Release", "-DBUILD_TESTING=ON"], "timeout_ms": 180000},
+                {"id": "build", "argv": ["cmake", "--build", "build", "--parallel"], "timeout_ms": 600000},
+                {"id": "ctest", "argv": ["ctest", "--test-dir", "build", "--output-on-failure"], "timeout_ms": 300000}
+            ], ["filesystem_read", "filesystem_write", "process_launch", "native_build"], true]
+        ]],
+        ["oplague", [
+            ["run", "Launch the documented Rust/Slint device-inspection workbench.", [
+                {"id": "desktop", "argv": ["cargo", "run", "--manifest-path", "apps/desktop/Cargo.toml"], "timeout_ms": 3600000}
+            ], ["filesystem_read", "filesystem_write", "process_launch", "desktop_launch"], true]
+        ]],
+        ["sam", [
+            ["check", "Run the Reaper policy core and command-shell checks.", [
+                {"id": "policy", "argv": ["reaper", "reaper/application_core.rpr"], "timeout_ms": 120000},
+                {"id": "shell", "argv": ["reaper", "cmd/mq-orchestrator/console_shell.rpr"], "timeout_ms": 120000}
+            ], ["filesystem_read"], false],
+            ["test", "Run SAM's documented Reaper and fleet-audit checks.", [
+                {"id": "policy", "argv": ["reaper", "reaper/application_core.rpr"], "timeout_ms": 120000},
+                {"id": "shell", "argv": ["reaper", "cmd/mq-orchestrator/console_shell.rpr"], "timeout_ms": 120000},
+                {"id": "fleet-audit", "argv": ["make", "fleet-audit"], "timeout_ms": 300000},
+                {"id": "ecosystem-audit", "argv": ["make", "test-ecosystem-audit"], "timeout_ms": 300000}
+            ], ["filesystem_read", "process_launch"], false],
+            ["run", "Launch the SAM Reaper command shell; remote writes remain governed by SAM and GitHub.", [
+                {"id": "console", "argv": ["reaper", "cmd/mq-orchestrator/console_shell.rpr"], "timeout_ms": 3600000}
+            ], ["filesystem_read", "process_launch", "network_effects"], true]
+        ]],
+        ["kaskad", [
+            ["check", "Check the canonical K3 arithmetic module and its fixtures.", [
+                {"id": "arithmetic", "argv": ["reaper", "--check", "reaper/k3_radix_arithmetic.rpr"], "timeout_ms": 60000},
+                {"id": "tests", "argv": ["reaper", "--check", "reaper/k3_radix_arithmetic_tests.rpr"], "timeout_ms": 60000}
+            ], ["filesystem_read"], false],
+            ["test", "Run exact finite K3 arithmetic conformance tests.", [
+                {"id": "tests", "argv": ["reaper", "reaper/k3_radix_arithmetic_tests.rpr"], "timeout_ms": 120000}
+            ], ["filesystem_read"], false],
+            ["run", "Run the K3 arithmetic research module.", [
+                {"id": "arithmetic", "argv": ["reaper", "reaper/k3_radix_arithmetic.rpr"], "timeout_ms": 120000}
+            ], ["filesystem_read", "process_launch"], true]
+        ]],
+        ["kungen", [
+            ["run", "Open the Kungen handbook through its Reaper reader workflow.", [
+                {"id": "handbook", "argv": ["reaper", "kungen_app.rpr"], "timeout_ms": 3600000}
+            ], ["filesystem_read", "process_launch"], true]
+        ]],
+        ["dind", [
+            ["check", "Statically check the DIND Studio and production-plan entrypoints.", [
+                {"id": "studio", "argv": ["reaper", "--check", "dind_studio.rpr"], "timeout_ms": 60000},
+                {"id": "project", "argv": ["reaper", "--check", "DIND.rpr"], "timeout_ms": 60000}
+            ], ["filesystem_read"], false],
+            ["test", "Run the documented DIND Studio and ImageForge contract tests.", [
+                {"id": "studio", "argv": ["reaper", "tests/test_dind_studio.rpr"], "timeout_ms": 120000},
+                {"id": "imageforge", "argv": ["reaper", "tests/test_dind_imageforge.rpr"], "timeout_ms": 120000}
+            ], ["filesystem_read"], false],
+            ["run", "Generate and report a DIND production plan; this does not render media.", [
+                {"id": "plan", "argv": ["reaper", "DIND.rpr"], "timeout_ms": 120000}
+            ], ["filesystem_read", "process_launch"], true]
+        ]],
+        ["noi", [
+            ["check", "Statically check the Noi workstation entrypoint.", [
+                {"id": "app", "argv": ["reaper", "--check", "app.rpr"], "timeout_ms": 60000}
+            ], ["filesystem_read"], false],
+            ["test", "Run the documented Noi ecosystem, application-core and self-check programs.", [
+                {"id": "ecosystem", "argv": ["reaper", "reaper/noi_ecosystem.rpr"], "timeout_ms": 120000},
+                {"id": "core", "argv": ["reaper", "reaper/application_core.rpr"], "timeout_ms": 120000},
+                {"id": "self-check", "argv": ["reaper", "app.rpr", "--self-check"], "timeout_ms": 120000},
+                {"id": "adoption", "argv": ["reaper", "reaper/tests/portfolio_adoption_v1_tests.rpr"], "timeout_ms": 120000}
+            ], ["filesystem_read"], false],
+            ["run", "Launch the offline-first Noi workstation.", [
+                {"id": "app", "argv": ["reaper", "app.rpr"], "timeout_ms": 3600000}
+            ], ["filesystem_read", "process_launch", "media_access"], true]
+        ]],
+        ["builder-upt", [
+            ["check", "Statically check the Builder-UPT Reaper application entrypoint.", [
+                {"id": "entrypoint", "argv": ["reaper", "--check", "builder_upt/__main__.rpr"], "timeout_ms": 60000}
+            ], ["filesystem_read"], false],
+            ["test", "Run Builder-UPT application diagnostics.", [
+                {"id": "entrypoint", "argv": ["reaper", "tests/application_core.rpr"], "timeout_ms": 120000},
+                {"id": "doctor", "argv": ["builder-upt", "doctor"], "timeout_ms": 120000}
+            ], ["filesystem_read", "process_launch"], false],
+            ["run", "Launch the Builder-UPT Reaper application entrypoint.", [
+                {"id": "application", "argv": ["reaper", "builder_upt/__main__.rpr"], "timeout_ms": 3600000}
+            ], ["filesystem_read", "process_launch"], true]
+        ]]
+    ]
+}
+
+export craft portfolio_gateway_inventory() {
+    vary repositories := []
+    each product in portfolio["studio_portfolio_products"]() {
+        vary capabilities := []
+        each feature in product[5] {
+            change capabilities := push(capabilities, feature[0])
+        }
+        change repositories := push(repositories, {
+            "id": product[0],
+            "name": product[1],
+            "checkout": product[2],
+            "capabilities": capabilities,
+            "actions": portfolio_gateway_available_actions(product[0])
+        })
+    }
+    yield {
+        "schema": PORTFOLIO_GATEWAY_SCHEMA,
+        "version": PORTFOLIO_GATEWAY_VERSION,
+        "repository_count": size(repositories),
+        "executor_abi": PORTFOLIO_GATEWAY_EXECUTOR_ABI,
+        "execution_mode": "argv_plan_only",
+        "repositories": repositories
+    }
+}
+
+export craft portfolio_gateway_repository(repo_id) {
+    yield portfolio["studio_portfolio_product"](repo_id)
+}
+
+export craft portfolio_gateway_route(repo_id) {
+    each route in portfolio_gateway_routes() {
+        when route[0] == repo_id {
+            yield route[1]
+        }
+    }
+    yield nothing
+}
+
+export craft portfolio_gateway_available_actions(repo_id) {
+    make routes := portfolio_gateway_route(repo_id)
+    when routes == nothing {
+        yield []
+    }
+    vary available := []
+    each route in routes {
+        change available := push(available, route[0])
+    }
+    yield available
+}
+
+export craft portfolio_gateway_resolve(repo_id, action_id, workspace_root) {
+    when kind(repo_id) != "text" or size(repo_id) == 0 {
+        yield {"status": "invalid_request", "reason": "repo_id_must_be_nonempty_text"}
+    }
+    when kind(action_id) != "text" or size(action_id) == 0 {
+        yield {"status": "invalid_request", "reason": "action_id_must_be_nonempty_text"}
+    }
+    when kind(workspace_root) != "text" or size(workspace_root) == 0 {
+        yield {"status": "invalid_request", "reason": "workspace_root_must_be_nonempty_text"}
+    }
+    make product := portfolio["studio_portfolio_product"](repo_id)
+    when product == nothing {
+        yield {"status": "repository_not_found", "repo_id": repo_id}
+    }
+    make routes := portfolio_gateway_route(repo_id)
+    when routes == nothing {
+        yield {"status": "route_registry_missing", "repo_id": repo_id}
+    }
+    vary selected := nothing
+    each route in routes {
+        when route[0] == action_id {
+            change selected := route
+        }
+    }
+    when selected == nothing {
+        yield {
+            "status": "action_not_available",
+            "repo_id": repo_id,
+            "action_id": action_id,
+            "available_actions": portfolio_gateway_available_actions(repo_id)
+        }
+    }
+    yield {
+        "schema": PORTFOLIO_GATEWAY_SCHEMA,
+        "status": "plan_ready",
+        "repo_id": repo_id,
+        "repository": product[2],
+        "action_id": action_id,
+        "description": selected[1],
+        "workspace_root": workspace_root,
+        "working_directory": workspace_root ++ "/" ++ product[2],
+        "executor_abi": PORTFOLIO_GATEWAY_EXECUTOR_ABI,
+        "dispatch_mode": "argv_array_only",
+        "shell_allowed": false,
+        "arbitrary_commands_allowed": false,
+        "requires_user_confirmation": selected[4],
+        "effects": selected[3],
+        "max_output_bytes": PORTFOLIO_GATEWAY_MAX_OUTPUT_BYTES,
+        "execution_performed": false,
+        "steps": selected[2]
+    }
+}
+
+export craft portfolio_gateway_validate() {
+    when not portfolio["studio_portfolio_contract_valid"]() {
+        yield false
+    }
+    make products := portfolio["studio_portfolio_products"]()
+    make routes := portfolio_gateway_routes()
+    when size(products) != PORTFOLIO_GATEWAY_REPOSITORY_COUNT or size(routes) != PORTFOLIO_GATEWAY_REPOSITORY_COUNT {
+        yield false
+    }
+    vary seen := []
+    each route in routes {
+        when kind(route) != "list" or size(route) != 2 {
+            yield false
+        }
+        when portfolio["studio_portfolio_product"](route[0]) == nothing {
+            yield false
+        }
+        when contains(seen, route[0]) {
+            yield false
+        }
+        when kind(route[1]) != "list" or size(route[1]) == 0 {
+            yield false
+        }
+        vary action_ids := []
+        each action in route[1] {
+            when kind(action) != "list" or size(action) != 5 {
+                yield false
+            }
+            when kind(action[0]) != "text" or kind(action[2]) != "list" or kind(action[3]) != "list" or kind(action[4]) != "boolean" {
+                yield false
+            }
+            when contains(action_ids, action[0]) {
+                yield false
+            }
+            when size(action[2]) == 0 {
+                yield false
+            }
+            each step in action[2] {
+                when kind(step["get"]("argv")) != "list" or size(step["get"]("argv")) == 0 {
+                    yield false
+                }
+                when step["get"]("argv")[0] == "sh" or step["get"]("argv")[0] == "cmd" or step["get"]("argv")[0] == "powershell" {
+                    yield false
+                }
+            }
+            change action_ids := push(action_ids, action[0])
+        }
+        change seen := push(seen, route[0])
+    }
+    when size(unique(seen)) != PORTFOLIO_GATEWAY_REPOSITORY_COUNT {
+        yield false
+    }
+    yield true
+}
+emit "REAPER_PORTFOLIO_GATEWAY_V1:READY"
