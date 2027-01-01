@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/hyr/contracts/hyr-ecosystem-adapter.v1.schema.json",
+  "title": "HopeYouRise Ecosystem Adapter v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "product",
+    "repository",
+    "role",
+    "status",
+    "capabilities",
+    "consumes",
+    "produces",
+    "authority_boundary",
+    "implementation",
+    "verification"
+  ],
+  "properties": {
+    "schema": {
+      "const": "hope-you-rise.ecosystem-adapter.v1"
+    },
+    "version": {
+      "const": 1
+    },
+    "product": {
+      "const": "HopeYouRise"
+    },
+    "repository": {
+      "type": "string",
+      "pattern": "^Ivan-VHS/[A-Za-z0-9._-]+$"
+    },
+    "role": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 96
+    },
+    "status": {
+      "enum": [
+        "implemented",
+        "contract-only",
+        "planned"
+      ]
+    },
+    "capabilities": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 96
+      }
+    },
+    "consumes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 160
+      }
+    },
+    "produces": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 160
+      }
+    },
+    "authority_boundary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "world_authority",
+        "can_mutate_hyr_world",
+        "can_execute_model_output",
+        "device_access",
+        "network_access"
+      ],
+      "properties": {
+        "world_authority": {
+          "enum": [
+            "HYR",
+            "DAK",
+            "Potreby",
+            "application-owned",
+            "none"
+          ]
+        },
+        "can_mutate_hyr_world": {
+          "type": "boolean"
+        },
+        "can_execute_model_output": {
+          "const": false
+        },
+        "device_access": {
+          "enum": [
+            "none",
+            "host-capability-broker",
+            "explicit-user-session"
+          ]
+        },
+        "network_access": {
+          "const": false
+        }
+      }
+    },
+    "implementation": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 200
+      }
+    },
+    "verification": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 200
+      }
+    }
+  }
+}
