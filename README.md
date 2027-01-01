@@ -23,7 +23,13 @@ Open the **Native Workbench** from View, the toolbar, or **Ctrl+Alt+W** for a li
 - **Source-aware diagnostics.** Language tools retain source locations and structured diagnostic identity.
 - **Conformance-led compatibility.** Backend parity is claimed only for cases covered by the shared conformance corpus.
 
-## Toolchain status
+- **Flow composition:** the :: operator composes transformations in an explicit order.
+- **Contracts:** supported constructs express preconditions, postconditions and state invariants.
+- **Effects:** I/O, state changes and privileged operations have explicit boundaries.
+- **Diagnostics:** stable diagnostic codes and source locations serve CLI and editor workflows.
+- **Functionalitet:** versioned, declarative language-capability descriptors with validated parameters, dependency activation, inheritance and capability introspection.
+- **Execution:** the Python reference runtime is the behavioral reference for the supported language slice.
+- **KA profile:** Ukrainian keywords and Unicode identifiers map to the same canonical semantics.
 
 The project is actively evolving. The distinctions below matter when choosing Reaper for a task.
 

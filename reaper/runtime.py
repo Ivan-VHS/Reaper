@@ -63,7 +63,7 @@ from .resources import ResourceError, ResourceHandle, ResourceManager
 from .source import SourceMap
 from .token_catalog import token_catalog, token_info, token_is_reserved
 from .streaming import ResultValue, StreamValue
-from .system_functions import OverrideAuthority, ReaperSystemFunctions, WorkerBudgetExceeded
+from .functionalitet import FunctionalitetRegistry, build_functionalitet, functionalitet_kinds
 
 
 def _is_register_number(value: Any) -> bool:
@@ -1047,46 +1047,17 @@ class Interpreter:
         register("maza_refresh", self.maza.refresh, 1, 1)
         register("maza_detach", self.maza.detach, 1, 1)
 
-        def require_failure_context(value: Any) -> FailureContext:
-            if not isinstance(value, FailureContext):
-                raise TypeError("expected a failure value bound by a recover clause")
-            return value
-
-        def raise_failure(kind: str, message: Any) -> Any:
-            spec = FAILURE_KINDS[kind]
-            token = self._active_token or Token("BUILTIN", kind, 1, 1)
-            raise self._error(
-                token,
-                f"{kind}: {self._display(message)}",
-                kind=kind,
-                code=spec["code"],
-                retryable=spec["retryable"],
-                severity=spec["severity"],
-                action=spec["action"],
-            )
-
-        for failure_kind in FAILURE_KINDS:
-            register(
-                failure_kind,
-                lambda message, selected=failure_kind: raise_failure(selected, message),
-                1,
-                1,
-            )
-
-        register("error_kind", lambda value: require_failure_context(value).kind, 1, 1)
-        register("error_code", lambda value: require_failure_context(value).code, 1, 1)
-        register("error_retryable", lambda value: require_failure_context(value).retryable, 1, 1)
-        register("error_severity", lambda value: require_failure_context(value).severity, 1, 1)
-        register("error_action", lambda value: require_failure_context(value).action, 1, 1)
-
-        def make_stream(value: Any) -> StreamValue:
-            source = sequence(value)
-            token = self._active_token or Token("BUILTIN", "stream", 1, 1)
-            return StreamValue(
-                source,
-                max_items=self.max_collection_items,
-                on_step=lambda: self._tick(token),
-            )
+        # Functionalitet is a declarative capability model. Registering or enabling
+        # descriptors never executes host code or mutates the parser/compiler.
+        register("functionalitet", build_functionalitet, 1, 1)
+        register("functionalitet_register", self.functionalitet.register, 1, 1)
+        register("functionalitet_enable", self.functionalitet.enable, 1, 1)
+        register("functionalitet_disable", self.functionalitet.disable, 1, 1)
+        register("functionalitet_get", self.functionalitet.get, 1, 1)
+        register("functionalitet_list", self.functionalitet.list, 0, 0)
+        register("functionalitet_supports", self.functionalitet.supports, 2, 2)
+        register("functionalitet_extend", self.functionalitet.extend, 2, 2)
+        register("functionalitet_kinds", functionalitet_kinds, 0, 0)
 
         def sequence(value: Any) -> Any:
             if not isinstance(value, (list, tuple, str, range)):
