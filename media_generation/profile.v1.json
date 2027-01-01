@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "project": "Reaper",
+  "creative_focus": "Typed, reproducible workflows for authoring, orchestrating and validating AI-assisted images, animation, video and sound without coupling workflow policy to a single model vendor.",
+  "modalities": {
+    "image": {
+      "min_long_edge_px": 1536,
+      "preferred_formats": [
+        "png",
+        "webp"
+      ],
+      "preferred_quality": "xhigh or max for final assets",
+      "alpha_policy": "preserve when required"
+    },
+    "gif": {
+      "min_frames": 8,
+      "max_frames": 16,
+      "min_short_edge_px": 640,
+      "frame_duration_ms": 80,
+      "loop_policy": "seamless only when explicitly requested"
+    },
+    "video": {
+      "min_width_px": 1920,
+      "min_height_px": 1080,
+      "min_fps": 24,
+      "preferred_video_codecs": [
+        "h264",
+        "hevc",
+        "prores"
+      ],
+      "require_audio": false,
+      "inspect_with": "ffprobe"
+    },
+    "audio": {
+      "min_sample_rate_hz": 48000,
+      "min_channels": 2,
+      "min_bit_depth": 24,
+      "preferred_format": "wav",
+      "peak_ceiling_dbfs": -1,
+      "inspect_with": "ffprobe or Python wave"
+    }
+  },
+  "provider_capabilities": {
+    "image": "Use GPT Image 2.6 for image generation and edits; isolate provider-specific request/response code behind versioned adapters.",
+    "gif": "GPT Image 2.6 supports direct animated GIF output with 2–16 frames and 20–2,000 ms per frame.",
+    "video": "Sora Web/App and Sora API were discontinued in 2026; video providers must be configured independently behind a Reaper adapter.",
+    "audio": "ChatGPT Work sound generation is interactive, not a public API; it supports instrumentals, SFX, ambience and speech. Keep provider capabilities explicit."
+  },
+  "modality_directions": {
+    "image": "Represent the desired output as typed input constraints: composition, references, palette, camera, lighting, exclusions and acceptance checks.",
+    "gif": "Model motion as a sequence of discrete state transitions; require temporal continuity, stable identity and a declared loop policy.",
+    "video": "Decompose the brief into shots with timing, action, camera, continuity and transition contracts; dispatch only through a configured provider.",
+    "audio": "Describe tempo, duration, tonal center, instrumentation, dynamics, stems and delivery format; avoid vendor-specific fields in the shared contract."
+  },
+  "project_guardrails": [
+    "The Reaper semantic core owns validation and workflow policy; provider adapters perform external effects.",
+    "Every request and result must have a versioned schema, explicit capability declaration and reproducible receipt.",
+    "Never log API keys or silently upload reference media; human review gates final creative acceptance."
+  ],
+  "privacy": {
+    "default": "local-first",
+    "upload": "only with explicit provider authorization",
+    "secrets": "environment variables or approved secret storage"
+  }
+}
