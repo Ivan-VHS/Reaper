@@ -11,7 +11,7 @@ EXPECTED_MODULES = {
     "pytyliki": "ecosystem/pytyliki.rpr",
     "oplague": "ecosystem/oplague.rpr",
     "ventusample": "ecosystem/ventusample.rpr",
-    "duck": "ecosystem/duck.rpr",
+    "dak": "ecosystem/dak.rpr",
     "kaskad": "ecosystem/kaskad.rpr",
     "ynifed": "ecosystem/ynifed.rpr",
     "memento": "ecosystem/memento.rpr",
