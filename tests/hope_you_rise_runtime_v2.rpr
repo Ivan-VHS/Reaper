@@ -31,7 +31,7 @@ assert(not world["hyrw_handle_valid"](reused[1], spawned[2]), "stale generation 
 # Stable broad-phase candidate ordering and negative grid coordinates.
 make bound_a := [1, 1, -65536, -65536, 0, 0]
 make bound_b := [2, 4, -32768, -32768, 32768, 32768]
-make bound_c := [3, 1, 0, 0, 65536, 65536]
+make bound_c := [3, 1, 32768, 32768, 65536, 65536]
 make pair_result := spatial["hyrsp_pair_candidates"]([bound_a, bound_b, bound_c], 16)
 assert(pair_result[0] == "OK" and size(pair_result[1]) == 1, "only the overlapping pair is emitted")
 assert(pair_result[1][0] == [1, 1, 2, 4], "pair order is stable by entity slot")
