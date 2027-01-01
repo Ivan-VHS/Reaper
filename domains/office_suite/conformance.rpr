@@ -1,0 +1,31 @@
+# Office product invariants: catalog, feature ownership and honest release status.
+import "domains/office_suite/contract.rpr" as office
+import "domains/office_suite/feature_matrix.rpr" as matrix
+
+make catalog := office.office_suite_catalog()
+make writer := office.office_suite_find("writer")
+make sheets := office.office_suite_find("sheets")
+make slides := office.office_suite_find("slides")
+make pdf := office.office_suite_find("pdf")
+make audio := office.office_suite_find("audio")
+make collaboration := office.office_suite_find("collaboration")
+
+assert(office.OFFICE_SUITE_SCHEMA == "reaper.office-suite/v1", "office contract is versioned")
+assert(size(catalog) == 8, "the eight office workstreams are registered")
+assert(office.office_suite_catalog_valid(), "office catalog is structurally valid")
+assert(matrix.OFFICE_FEATURE_MATRIX_SCHEMA == "reaper.office-feature-matrix/v1", "feature ledger is versioned")
+assert(matrix.office_feature_matrix_valid(), "every office module has a unique feature record")
+assert(writer[2] == "reaper+publish", "Writer composes the canonical Publish domain")
+assert(sheets[2] == "reaper+foundry", "Sheets composes the Foundry data domain")
+assert(slides[2] == "reaper+publish", "Slides composes the Publish domain")
+assert(pdf[2] == "reaper+publish", "PDF workflows compose the Publish domain")
+assert(collaboration[3] == "blocked", "collaboration remains blocked until identity and sync exist")
+assert(not office.office_suite_ready_for_release(), "a planned or blocked module cannot be certified for release")
+assert(matrix.office_feature_supported("writer", "docx-import-export"), "DOCX interoperability remains a tracked requirement")
+assert(matrix.office_feature_supported("sheets", "formula-recalc"), "spreadsheet formula evaluation remains a tracked requirement")
+assert(matrix.office_feature_supported("slides", "pptx-import-export"), "PPTX interoperability remains a tracked requirement")
+assert(matrix.office_feature_supported("pdf", "verified-redaction"), "verified redaction remains a tracked security requirement")
+assert(not matrix.office_feature_supported("audio", "dsp"), "the office suite does not acquire VentuSample audio ownership")
+assert(office.office_suite_find("unknown") == nothing, "unknown modules do not resolve")
+
+emit "OFFICE_SUITE_CONTRACT:PASS"

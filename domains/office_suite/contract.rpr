@@ -1,0 +1,107 @@
+# Reaper-governed office product contract v1.
+# The suite composes existing Publish and Foundry domains; it does not fork their engines.
+import "domains/content_suite/backend_records.rpr" as common
+
+export make OFFICE_SUITE_SCHEMA := "reaper.office-suite/v1"
+export make OFFICE_SUITE_VERSION := 1
+export make OFFICE_SUITE_MODULE_COUNT := 8
+export make OFFICE_SUITE_MODULE_IDS := [
+    "writer", "sheets", "slides", "pdf", "forms", "notes", "automation", "collaboration"
+]
+export make OFFICE_SUITE_MATURITY := [
+    "planned", "prototype", "partial", "implemented", "blocked"
+]
+export make OFFICE_SUITE_OWNERS := [
+    "reaper+publish", "reaper+foundry", "dak+mora", "shared+platform"
+]
+
+# Module record:
+# [module_id, display_name, owner, maturity, feature_ids, release_gates]
+export craft office_suite_catalog() {
+    yield [
+        ["writer", "Mora Writer", "reaper+publish", "planned",
+            ["word-processing", "rich-text", "styles", "page-layout", "review", "references", "accessibility", "export"],
+            ["format-fidelity", "autosave-recovery", "document-security", "keyboard-accessibility"]],
+        ["sheets", "Mora Sheets", "reaper+foundry", "planned",
+            ["workbooks", "formulas", "named-ranges", "tables", "charts", "pivot-analysis", "data-validation", "csv-interop"],
+            ["formula-conformance", "large-sheet-performance", "import-export-fidelity", "formula-security"]],
+        ["slides", "Mora Slides", "reaper+publish", "planned",
+            ["slide-canvas", "masters-layouts", "themes", "speaker-notes", "presenter-view", "transitions", "media-placement", "export"],
+            ["render-determinism", "font-substitution", "media-compatibility", "presenter-accessibility"]],
+        ["pdf", "Mora PDF", "reaper+publish", "planned",
+            ["view", "search", "annotations", "forms", "signatures", "redaction", "metadata", "pdf-a"],
+            ["pdf-2.0-conformance", "redaction-verification", "signature-validation", "pdf-a-validation"]],
+        ["forms", "Mora Forms", "reaper+foundry", "planned",
+            ["form-authoring", "field-validation", "conditional-fields", "accessible-labels", "offline-collection", "csv-export"],
+            ["schema-validation", "privacy-review", "accessible-interaction", "export-integrity"]],
+        ["notes", "Mora Notes", "reaper+foundry", "planned",
+            ["markdown", "backlinks", "local-search", "attachments", "tags", "templates", "portable-vault"],
+            ["vault-integrity", "search-index-rebuild", "safe-attachment-handling", "portable-export"]],
+        ["automation", "Mora Automation", "reaper+foundry", "planned",
+            ["document-templates", "mail-merge", "batch-export", "repeatable-workflows", "accessibility-checks", "reaper-scripts"],
+            ["permission-scoping", "dry-run", "rollback", "audit-trail"]],
+        ["collaboration", "Mora Collaboration", "shared+platform", "blocked",
+            ["comments", "suggestions", "coauthor-presence", "concurrent-editing", "version-history", "conflict-resolution"],
+            ["identity-provider", "sync-protocol", "end-to-end-security", "offline-conflict-tests"]]
+    ]
+}
+
+export craft office_suite_module_valid(module) {
+    when kind(module) != "list" or size(module) != 6 {
+        yield false
+    }
+    when not contains(OFFICE_SUITE_MODULE_IDS, module[0]) or
+         not common.content_text_valid(module[1], 96) or
+         not contains(OFFICE_SUITE_OWNERS, module[2]) or
+         not contains(OFFICE_SUITE_MATURITY, module[3]) {
+        yield false
+    }
+    when kind(module[4]) != "list" or size(module[4]) < 1 or size(module[4]) > 32 or
+         kind(module[5]) != "list" or size(module[5]) < 1 or size(module[5]) > 24 {
+        yield false
+    }
+    each feature in module[4] {
+        when not common.content_text_valid(feature, 96) {
+            yield false
+        }
+    }
+    each gate in module[5] {
+        when not common.content_text_valid(gate, 96) {
+            yield false
+        }
+    }
+    yield size(unique(module[4])) == size(module[4]) and size(unique(module[5])) == size(module[5])
+}
+
+export craft office_suite_catalog_valid() {
+    make catalog := office_suite_catalog()
+    when kind(catalog) != "list" or size(catalog) != OFFICE_SUITE_MODULE_COUNT {
+        yield false
+    }
+    vary ids := []
+    each module in catalog {
+        when not office_suite_module_valid(module) {
+            yield false
+        }
+        change ids := push(ids, module[0])
+    }
+    yield size(unique(ids)) == OFFICE_SUITE_MODULE_COUNT
+}
+
+export craft office_suite_find(module_id) {
+    each module in office_suite_catalog() {
+        when module[0] == module_id {
+            yield module
+        }
+    }
+    yield nothing
+}
+
+export craft office_suite_ready_for_release() {
+    each module in office_suite_catalog() {
+        when module[3] != "implemented" {
+            yield false
+        }
+    }
+    yield true
+}
