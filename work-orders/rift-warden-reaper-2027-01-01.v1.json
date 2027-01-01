@@ -31,7 +31,14 @@
         "docs/RIFT_WARDEN_TIMING_EVIDENCE_V1.md",
         ".portfolio/task.json"
       ],
-      "status": "implemented-source-pending-runtime-verification"
+      "status": "implemented-source-pending-runtime-verification",
+      "pull_request": {
+        "number": 960,
+        "url": "https://github.com/Ivan-VHS/Pytyliki/pull/960",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      }
     },
     {
       "repository": "Ivan-VHS/Reaper",
@@ -44,7 +51,14 @@
         "work-orders/rift-warden-reaper-2027-01-01.v1.json",
         ".portfolio/task.json"
       ],
-      "status": "implemented-source-pending-runtime-verification"
+      "status": "implemented-source-pending-runtime-verification",
+      "pull_request": {
+        "number": 1538,
+        "url": "https://github.com/Ivan-VHS/Reaper/pull/1538",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      }
     },
     {
       "repository": "Ivan-VHS/OPlague",
@@ -56,7 +70,14 @@
         "docs/RIFT_WARDEN_ASSET_TRUST_V1.md",
         ".portfolio/task.json"
       ],
-      "status": "implemented-source-pending-runtime-verification"
+      "status": "implemented-source-pending-runtime-verification",
+      "pull_request": {
+        "number": 795,
+        "url": "https://github.com/Ivan-VHS/OPlague/pull/795",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      }
     },
     {
       "repository": "Ivan-VHS/VentuSample",
@@ -68,7 +89,14 @@
         "docs/RIFT_WARDEN_AUDIO_HANDOFF_V1.md",
         ".portfolio/task.json"
       ],
-      "status": "implemented-source-pending-runtime-verification"
+      "status": "implemented-source-pending-runtime-verification",
+      "pull_request": {
+        "number": 824,
+        "url": "https://github.com/Ivan-VHS/VentuSample/pull/824",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      }
     },
     {
       "repository": "Ivan-VHS/DAK",
@@ -83,7 +111,14 @@
         "src/applications/illidia/games/README.md",
         ".portfolio/task.json"
       ],
-      "status": "implemented-source-pending-runtime-verification"
+      "status": "implemented-source-pending-runtime-verification",
+      "pull_request": {
+        "number": 1311,
+        "url": "https://github.com/Ivan-VHS/DAK/pull/1311",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      }
     },
     {
       "repository": "Ivan-VHS/Kaskad",
@@ -95,7 +130,14 @@
         "docs/RIFT_WARDEN_COMBAT_ARITHMETIC_V1.md",
         ".portfolio/task.json"
       ],
-      "status": "implemented-source-pending-runtime-verification"
+      "status": "implemented-source-pending-runtime-verification",
+      "pull_request": {
+        "number": 681,
+        "url": "https://github.com/Ivan-VHS/Kaskad/pull/681",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      }
     },
     {
       "repository": "Ivan-VHS/SAM",
@@ -107,7 +149,14 @@
         "docs/RIFT_WARDEN_RELEASE_GATE_V1.md",
         ".portfolio/task.json"
       ],
-      "status": "implemented-source-pending-runtime-verification"
+      "status": "implemented-source-pending-runtime-verification",
+      "pull_request": {
+        "number": 394,
+        "url": "https://github.com/Ivan-VHS/SAM/pull/394",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      }
     },
     {
       "repository": "Ivan-VHS/Kungen",
@@ -119,7 +168,14 @@
         "docs/RIFT_WARDEN_TIMING_LESSON_V1.md",
         ".portfolio/task.json"
       ],
-      "status": "implemented-source-pending-runtime-verification"
+      "status": "implemented-source-pending-runtime-verification",
+      "pull_request": {
+        "number": 376,
+        "url": "https://github.com/Ivan-VHS/Kungen/pull/376",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      }
     },
     {
       "repository": "Ivan-VHS/Potreby",
@@ -131,7 +187,14 @@
         "docs/RIFT_WARDEN_INPUT_BOUNDARY_V1.md",
         ".portfolio/task.json"
       ],
-      "status": "implemented-source-pending-runtime-verification"
+      "status": "implemented-source-pending-runtime-verification",
+      "pull_request": {
+        "number": 222,
+        "url": "https://github.com/Ivan-VHS/Potreby/pull/222",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      }
     },
     {
       "repository": "Ivan-VHS/DIND",
@@ -143,7 +206,14 @@
         "docs/RIFT_WARDEN_PRESENTATION_TIMELINE_V1.md",
         ".portfolio/task.json"
       ],
-      "status": "implemented-source-pending-runtime-verification"
+      "status": "implemented-source-pending-runtime-verification",
+      "pull_request": {
+        "number": 180,
+        "url": "https://github.com/Ivan-VHS/DIND/pull/180",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      }
     },
     {
       "repository": "Ivan-VHS/Noi",
@@ -155,7 +225,14 @@
         "docs/RIFT_WARDEN_CAPTURE_PROVENANCE_V1.md",
         ".portfolio/task.json"
       ],
-      "status": "implemented-source-pending-runtime-verification"
+      "status": "implemented-source-pending-runtime-verification",
+      "pull_request": {
+        "number": 119,
+        "url": "https://github.com/Ivan-VHS/Noi/pull/119",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      }
     },
     {
       "repository": "Ivan-VHS/Builder-UPT",
@@ -167,7 +244,14 @@
         "docs/RIFT_WARDEN_PACKAGE_CONTRACT_V1.md",
         ".portfolio/task.json"
       ],
-      "status": "implemented-source-pending-runtime-verification"
+      "status": "implemented-source-pending-runtime-verification",
+      "pull_request": {
+        "number": 112,
+        "url": "https://github.com/Ivan-VHS/Builder-UPT/pull/112",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      }
     },
     {
       "repository": "Ivan-VHS/HopeYouRise",
@@ -179,7 +263,14 @@
         "docs/RIFT_WARDEN_ENGINE_BRIDGE_V1.md",
         ".portfolio/task.json"
       ],
-      "status": "implemented-source-pending-runtime-verification"
+      "status": "implemented-source-pending-runtime-verification",
+      "pull_request": {
+        "number": 53,
+        "url": "https://github.com/Ivan-VHS/HopeYouRise/pull/53",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      }
     }
   ],
   "verification": {
@@ -190,7 +281,9 @@
     "asset_package_and_signature": "pending",
     "device_qualification": "pending",
     "screenshot_visual_review": "pending",
-    "release_authorization": "blocked"
+    "release_authorization": "blocked",
+    "ci_status": "pending-or-mixed",
+    "ci_note": "Some workflows are queued. A Pytyliki Reaper-toolchain job failed before checkout/build because the workflow attempted to install a non-existent 'scripts/cmake' package; that workflow was corrected to install and invoke cmake. An OPlague regression scan failed during actions/checkout because the root .gitmodules mapping for src/ecosystem/Reaper was missing; the canonical mapping was restored. New branch heads require fresh workflow runs. Other pre-existing workflow failures remain visible and must not be treated as passing."
   },
   "completion_rule": "Do not mark the game launchable or merge the portfolio until every repository task record and source artifact is present on the task branch, all Reaper fixtures pass on the pinned Reaper runtime, host presentation and asset package checks pass, capture provenance is reviewed, exact target qualification and rollback evidence exist, and the aggregate PR checks are green."
 }
