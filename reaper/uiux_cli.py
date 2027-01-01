@@ -84,11 +84,9 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         if args.command == "run":
-            import tkinter as tk
-            root = tk.Tk()
-            root.title(manifest["name"])
-            root.geometry("1120x760")
-            mount_tk(root, manifest, theme=args.theme)
+            from reaper.desktop import ReaperStudio
+            root = ReaperStudio()
+            root.after_idle(lambda: root.show_uiux_manifest(manifest, theme=args.theme))
             root.mainloop()
             return 0
 

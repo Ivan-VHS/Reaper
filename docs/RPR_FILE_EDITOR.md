@@ -1,11 +1,10 @@
 # Reaper Studio — RPR File Editor
 
-The RPR File Editor is a dedicated multi-document source editor hosted inside Reaper Studio. It edits Reaper language `.rpr` source files; it is not an editor for unrelated DAW session formats.
+The RPR File Editor is an embedded multi-document source page inside the single Reaper Studio main window. It edits Reaper language `.rpr` source files; it is not an editor for unrelated DAW session formats.
 
 ## Open
 
-- Start Reaper Studio and choose **Internal Products → RPR File Editor**.
-- Use the **RPR Editor** toolbar action.
+- Start Reaper Studio and choose **Workspace → RPR Files** (or the **RPR Editor** toolbar action).
 - Press `Ctrl+Shift+R` to open the editor.
 - When the active Studio document is a `.rpr` file, the editor opens that file after saving any pending changes in the main Studio buffer.
 
