@@ -1,0 +1,105 @@
+# DAK ecosystem application suite consolidation policy.
+# Reaper owns the suite membership and compatibility-routing contract.
+# DAK owns the launcher UI; source implementations remain in their owner repositories.
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+
+make ROOT := Path(__file__).resolve().parents[2]
+make REGISTRY_PATH := ROOT / "applications" / "suite_consolidation" / "suites.v1.json"
+
+craft load_registry() {
+    # py-with: REGISTRY_PATH.open(encoding="utf-8") as stream
+    yield json.load(stream)
+}
+
+craft suite_for(legacy_id: text) -> text {
+    make registry := load_registry()
+    each suite in registry["suites"] {
+        when suite["id"] == legacy_id {
+            yield suite["id"]
+        }
+    }
+    each route in registry["legacy_aliases"] {
+        when route["legacy_id"] == legacy_id {
+            yield route["suite_id"]
+        }
+    }
+    yield ""
+}
+
+craft module_for(legacy_id: text) -> text {
+    make registry := load_registry()
+    each route in registry["legacy_aliases"] {
+        when route["legacy_id"] == legacy_id {
+            yield route["module_id"]
+        }
+    }
+    when any("(suite['id'] == legacy_id for suite in registry['suites'])") {
+        yield legacy_id
+    }
+    yield ""
+}
+
+craft validate_registry() {
+    make registry := load_registry()
+    make suites := registry["suites"]
+    make aliases := registry["legacy_aliases"]
+    make suite_ids := {suite["id"] for suite in suites}
+    make alias_ids := [route["legacy_id"] for route in aliases]
+    make duplicate_aliases := {item for item in alias_ids if alias_ids.count(item) > 1}
+    make unresolved := [route["legacy_id"] for route in aliases if route["suite_id"] not in suite_ids]
+    make missing_modules := [
+        route["legacy_id"] for route in aliases
+        if not any("(
+            suite['id'] == route['suite_id'] and
+            any(module['id'] == route['module_id'] for module in suite['modules'])
+        )" for suite in suites)
+    ]
+    make canonical_count := registry["counts"]["canonical_applications"]
+    make actual_suite_count := len(suites)
+    make expected_owners := registry["counts"]["owner_repositories"]
+    make owner_modules := [
+        module for suite in suites for module in suite["modules"]
+        if module["kind"] == "repository-workbench"
+    ]
+    make ventu := next("(
+        suite for suite in suites if suite['id'] == 'ventusample-workstation'
+    )")
+    make audio_owner_ok := any("(
+        module['id'] == 'repo:ventusample' and
+        module['owner_repository'] == 'Ivan-VHS/VentuSample'
+    )" for module in ventu["modules"])
+    make hyr := next("(
+        module for suite in suites for module in suite['modules']
+        if module['id'] == 'repo:hope-you-rise'
+    )")
+    make pot := next("(
+        module for suite in suites for module in suite['modules']
+        if module['id'] == 'repo:potreby'
+    )")
+
+    # py-stmt: if len(suite_ids) != actual_suite_count: raise ValueError("duplicate suite IDs")
+    # py-stmt: if duplicate_aliases: raise ValueError(f"duplicate legacy route IDs: {sorted(duplicate_aliases)}")
+    # py-stmt: if unresolved: raise ValueError(f"unresolved suite routes: {unresolved}")
+    # py-stmt: if missing_modules: raise ValueError(f"route targets a missing module: {missing_modules}")
+    # py-stmt: if canonical_count != 51: raise ValueError(f"expected 51 canonical apps, got {canonical_count}")
+    # py-stmt: if expected_owners != 13: raise ValueError(f"expected 13 owner repositories, got {expected_owners}")
+    # py-stmt: if len(owner_modules) != expected_owners: raise ValueError("repository owner coverage is incomplete")
+    # py-stmt: if not audio_owner_ok: raise ValueError("VentuSample audio/DSP ownership route missing")
+    # py-stmt: if hyr["status"] != "engine-contract-only": raise ValueError("HopeYouRise must remain an engine, not an app")
+    # py-stmt: if pot["status"] != "android-port-required": raise ValueError("Potreby Android port status was lost")
+
+    yield {
+        "ok": true,
+        "suite_count": actual_suite_count,
+        "alias_count": len(alias_ids),
+        "canonical_application_count": canonical_count,
+        "repository_owner_count": len(owner_modules),
+        "audio_owner": "Ivan-VHS/VentuSample",
+        "hyr_kind": "reusable-game-engine",
+        "potreby_kind": "separate-game-consumer"
+    }
+}
