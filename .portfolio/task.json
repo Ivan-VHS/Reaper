@@ -15,7 +15,8 @@
     "automation/portfolio/host-adapter-contract.v1.json",
     "tests/portfolio_roadmap_controller.rpr",
     "docs/PORTFOLIO_AUTOMATIC_STEP_EXECUTION_V1.md",
-    ".portfolio/task.json"
+    ".portfolio/task.json",
+    "portfolio-work-order.json"
   ],
   "evidence": "Canonical master roadmap is committed at docs/MASTER_ROADMAP_2027.md on the feature branch; the former Reaper portfolio roadmap file is now only a compatibility index. PR/CI and cross-repository main-branch reconciliation remain pending.",
   "status": "implemented"
