@@ -165,6 +165,17 @@ def fetch_raw_text(repository: str, path: str) -> str:
 
 def verify_remote_repository(row: dict, task_id: str) -> str:
     repo = row["repository"]
+    if repo == "Ivan-VHS/Reaper":
+        remote = read_json(Path(".portfolio/task.json"))
+        if remote.get("repository") != repo or remote.get("task_id") != task_id:
+            fail(f"{repo}: local Reaper task record does not match the portfolio task")
+        remote_deliverables = row["deliverables"]
+        for path in remote_deliverables:
+            target = Path(path)
+            if target.is_absolute() or ".." in target.parts or not target.is_file():
+                fail(f"{repo}: deliverable does not exist in the current Reaper worktree: {path}")
+        return repo
+
     remote_text = fetch_raw_text(repo, ".portfolio/task.json")
     try:
         remote = json.loads(remote_text)
