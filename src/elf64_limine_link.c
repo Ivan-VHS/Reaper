@@ -211,8 +211,9 @@ static ReaperElf64Status apply_limine_profile(
     }
     shstr_offset = read64(old_shstr_header + 24u);
     shstr_size = read64(old_shstr_header + 32u);
-    if (shstr_size == 0u || !range_ok(shstr_offset, shstr_size, old_size) ||
-        shstr_offset > shoff) {
+    if (shstr_size == 0u || shstr_size > UINT32_MAX ||
+        !range_ok(shstr_offset, shstr_size, old_size) ||
+        shstr_offset > shoff || shstr_offset + shstr_size > shoff) {
         return fail(error, shstrndx, REAPER_ELF64_RANGE_ERROR,
                     "ELF section-name string table is outside the linked image");
     }
@@ -403,13 +404,13 @@ static ReaperElf64Status apply_limine_profile(
         !checked_align(shstr_offset, group_alignment, &request_file_offset) ||
         !checked_add(request_file_offset, group_size, &new_shstr_offset) ||
         new_shstr_offset < shstr_offset ||
-        new_shstr_offset > UINT32_MAX * UINT64_C(0x1000000)) {
+        request_memory_end == 0u ||
+        !canonical_x86_64(request_virtual_end - 1u) ||
+        request_physical_end > (UINT64_C(1) << 52u)) {
         status = fail(error, 0u, REAPER_ELF64_RANGE_ERROR,
                       "Limine request segment placement overflows");
         goto done;
     }
-    (void)request_virtual_end;
-    (void)request_physical_end;
     const uint64_t insertion_size = new_shstr_offset - shstr_offset;
     if (!checked_add(old_size, insertion_size, &new_size) ||
         !checked_add(shoff, insertion_size, &new_shoff) ||
