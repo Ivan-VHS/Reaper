@@ -4,7 +4,7 @@
 **Schema:** `language-fabric/universum/v1/ir.schema.json`  
 **Opcode registry:** `language-fabric/universum/v1/opcode-registry.v1.json`  
 **Semantic owner:** Reaper  
-**Status:** canonical format and scalar reference adapter introduced; non-scalar execution remains profile-gated.
+**Status:** canonical format, scalar reference adapter and experimental native C17 normalized CFG verifier introduced; non-scalar execution remains profile-gated.
 
 ## 1. Decision
 
@@ -101,6 +101,12 @@ Currently executable:
 - SSA identity, fixed-width range, block-argument, dominance, source-span, effect-declaration and execution-budget checks.
 
 The adapter is `reaper/universum_ir_v1.py`; execution is delegated to the existing `reaper/vhs_ir_v2.py` engine after strict profile checks and an internal compatibility normalization. Universum-facing diagnostics use the `UNIV-IR` / `UNIV-XR` code families.
+
+### Experimental native C17 verifier
+
+`src/universum_ir_v1.c` adds a native verifier for a **normalized in-memory projection** of this same scalar/CFG subset. It reuses the existing C17 CFG dominance analysis and checks reachability, dominance-based SSA availability, block arguments, scalar operation signatures, fixed-width integer ranges, panic effects and UTF-8 byte-span bounds. Its records use caller-interned numeric IDs while the adapter remains responsible for canonical schema identities and source provenance.
+
+This verifier is not a JSON parser or serializer, does not perform semantic analysis or execute IR, and is not yet fed by the Reaper source frontend. The full envelope/profile gate and executable reference remain with the Python adapter. See [Universum IR v1 Native C17 CFG Verifier](UNIVERSUM_IR_V1_NATIVE_CFG.md) for resource bounds and the remaining acceptance gates.
 
 Not yet executable in this profile: floating point, strings, aggregates, collections, memory/resource operations, effect-token chains, async/concurrency, SQL, audio, SIMD/tensors, graphics, spatial and hardware operations. These are represented by the canonical model and registered contracts only; each needs its own verified vertical slice.
 

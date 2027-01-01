@@ -404,6 +404,7 @@ reaper_add_source_module(reaper_ir_objects
 
 # Bounded caller-workspace CFG dominance analysis for canonical SSA verification.
 add_library(reaper_cfg_dominance STATIC src/cfg_dominance.c)
+target_sources(reaper_cfg_dominance PRIVATE src/universum_ir_v1.c)
 target_include_directories(reaper_cfg_dominance PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 set_target_properties(reaper_cfg_dominance PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)

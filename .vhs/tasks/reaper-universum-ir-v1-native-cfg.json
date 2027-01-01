@@ -1,0 +1,10 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "reaper-universum-ir-v1-native-cfg",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": ["reaper", "c", "python"],
+  "rationale": "Reaper owns canonical semantics and Universum IR v1; C17 adds a bounded native CFG verifier for its normalized scalar projection, while the Python adapter remains the executable reference until differential parity and native envelope production are qualified."
+}
