@@ -1,0 +1,195 @@
+{
+  "schema_version": 1,
+  "task_id": "2027-01-01-all-repositories-zero-na-rollout",
+  "title": "Install mandatory ALL-REPOSITORIES / ZERO-N/A execution mechanism",
+  "state": "implemented",
+  "registry_source": "GitHub connected account inventory",
+  "inventory_checked_at": "2027-01-01",
+  "required_repositories": [
+    "Ivan-VHS/Pytyliki",
+    "Ivan-VHS/Reaper",
+    "Ivan-VHS/OPlague",
+    "Ivan-VHS/VentuSample",
+    "Ivan-VHS/DAK",
+    "Ivan-VHS/Kaskad",
+    "Ivan-VHS/SAM",
+    "Ivan-VHS/Kungen",
+    "Ivan-VHS/Potreby",
+    "Ivan-VHS/DIND",
+    "Ivan-VHS/Noi",
+    "Ivan-VHS/Builder-UPT",
+    "Ivan-VHS/HopeYouRise"
+  ],
+  "repositories": [
+    {
+      "repository": "Ivan-VHS/Pytyliki",
+      "role": "C11 processor diagnostics, read-only hardware discovery, bounded measurement and native systems workbench.",
+      "contribution": "Adopt and enforce the portfolio execution standard in the context and workflow of Pytyliki; establish a role-specific participation lens and require a verifiable per-task deliverable.",
+      "deliverables": [
+        "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
+        "SYSTEM_CONTEXT.prompt",
+        ".portfolio/task.json",
+        ".github/workflows/portfolio-task.yml"
+      ],
+      "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
+      "status": "implemented"
+    },
+    {
+      "repository": "Ivan-VHS/Reaper",
+      "role": "Flow-first programming language, compiler/toolchain, runtime and Studio; canonical portfolio task orchestrator.",
+      "contribution": "Adopt and enforce the portfolio execution standard in the context and workflow of Reaper; establish a role-specific participation lens and require a verifiable per-task deliverable.",
+      "deliverables": [
+        "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
+        "SYSTEM_CONTEXT.prompt",
+        ".portfolio/task.json",
+        ".github/workflows/portfolio-task.yml"
+      ],
+      "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
+      "status": "implemented"
+    },
+    {
+      "repository": "Ivan-VHS/OPlague",
+      "role": "Windows device, driver and package inspection with explicit safety and evidence boundaries.",
+      "contribution": "Adopt and enforce the portfolio execution standard in the context and workflow of OPlague; establish a role-specific participation lens and require a verifiable per-task deliverable.",
+      "deliverables": [
+        "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
+        "SYSTEM_CONTEXT.prompt",
+        ".portfolio/task.json",
+        ".github/workflows/portfolio-task.yml"
+      ],
+      "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
+      "status": "implemented"
+    },
+    {
+      "repository": "Ivan-VHS/VentuSample",
+      "role": "Sole owner of audio production, sample creation, DSP, offline rendering and music workstation capabilities.",
+      "contribution": "Adopt and enforce the portfolio execution standard in the context and workflow of VentuSample; establish a role-specific participation lens and require a verifiable per-task deliverable.",
+      "deliverables": [
+        "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
+        "SYSTEM_CONTEXT.prompt",
+        ".portfolio/task.json",
+        ".github/workflows/portfolio-task.yml"
+      ],
+      "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
+      "status": "implemented"
+    },
+    {
+      "repository": "Ivan-VHS/DAK",
+      "role": "Duck operating-system project: kernel, platform contracts, desktop shell and system integration; repository slug remains DAK.",
+      "contribution": "Adopt and enforce the portfolio execution standard in the context and workflow of DAK; establish a role-specific participation lens and require a verifiable per-task deliverable.",
+      "deliverables": [
+        "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
+        "SYSTEM_CONTEXT.prompt",
+        ".portfolio/task.json",
+        ".github/workflows/portfolio-task.yml"
+      ],
+      "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
+      "status": "implemented"
+    },
+    {
+      "repository": "Ivan-VHS/Kaskad",
+      "role": "Mathematical research corpus, exact finite arithmetic, formal claims and reproducible computational evidence.",
+      "contribution": "Adopt and enforce the portfolio execution standard in the context and workflow of Kaskad; establish a role-specific participation lens and require a verifiable per-task deliverable.",
+      "deliverables": [
+        "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
+        "SYSTEM_CONTEXT.prompt",
+        ".portfolio/task.json",
+        ".github/workflows/portfolio-task.yml"
+      ],
+      "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
+      "status": "implemented"
+    },
+    {
+      "repository": "Ivan-VHS/SAM",
+      "role": "Guarded GitHub delivery, pull-request policy, merge queue, audit and repository orchestration.",
+      "contribution": "Adopt and enforce the portfolio execution standard in the context and workflow of SAM; establish a role-specific participation lens and require a verifiable per-task deliverable.",
+      "deliverables": [
+        "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
+        "SYSTEM_CONTEXT.prompt",
+        ".portfolio/task.json",
+        ".github/workflows/portfolio-task.yml"
+      ],
+      "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
+      "status": "implemented"
+    },
+    {
+      "repository": "Ivan-VHS/Kungen",
+      "role": "Karate school methodology, curriculum, handbook, safeguarding and learning materials.",
+      "contribution": "Adopt and enforce the portfolio execution standard in the context and workflow of Kungen; establish a role-specific participation lens and require a verifiable per-task deliverable.",
+      "deliverables": [
+        "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
+        "SYSTEM_CONTEXT.prompt",
+        ".portfolio/task.json",
+        ".github/workflows/portfolio-task.yml"
+      ],
+      "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
+      "status": "implemented"
+    },
+    {
+      "repository": "Ivan-VHS/Potreby",
+      "role": "Native C++20 fighting-game implementation, gameplay systems, content contracts and deterministic game tests.",
+      "contribution": "Adopt and enforce the portfolio execution standard in the context and workflow of Potreby; establish a role-specific participation lens and require a verifiable per-task deliverable.",
+      "deliverables": [
+        "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
+        "SYSTEM_CONTEXT.prompt",
+        ".portfolio/task.json",
+        ".github/workflows/portfolio-task.yml"
+      ],
+      "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
+      "status": "implemented"
+    },
+    {
+      "repository": "Ivan-VHS/DIND",
+      "role": "Video and animation production planning, scene/shot manifests, dependency graphs and authorized execution adapters.",
+      "contribution": "Adopt and enforce the portfolio execution standard in the context and workflow of DIND; establish a role-specific participation lens and require a verifiable per-task deliverable.",
+      "deliverables": [
+        "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
+        "SYSTEM_CONTEXT.prompt",
+        ".portfolio/task.json",
+        ".github/workflows/portfolio-task.yml"
+      ],
+      "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
+      "status": "implemented"
+    },
+    {
+      "repository": "Ivan-VHS/Noi",
+      "role": "Offline-first media playback, visual review, look-development, lens and motion workstation.",
+      "contribution": "Adopt and enforce the portfolio execution standard in the context and workflow of Noi; establish a role-specific participation lens and require a verifiable per-task deliverable.",
+      "deliverables": [
+        "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
+        "SYSTEM_CONTEXT.prompt",
+        ".portfolio/task.json",
+        ".github/workflows/portfolio-task.yml"
+      ],
+      "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
+      "status": "implemented"
+    },
+    {
+      "repository": "Ivan-VHS/Builder-UPT",
+      "role": "Local build planning, toolchain discovery, guarded execution, receipts and release packaging.",
+      "contribution": "Adopt and enforce the portfolio execution standard in the context and workflow of Builder-UPT; establish a role-specific participation lens and require a verifiable per-task deliverable.",
+      "deliverables": [
+        "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
+        "SYSTEM_CONTEXT.prompt",
+        ".portfolio/task.json",
+        ".github/workflows/portfolio-task.yml"
+      ],
+      "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
+      "status": "implemented"
+    },
+    {
+      "repository": "Ivan-VHS/HopeYouRise",
+      "role": "Portfolio coordination, repository bootstrap and cross-repository integration evidence until a product brief establishes a narrower product domain.",
+      "contribution": "Adopt and enforce the portfolio execution standard in the context and workflow of HopeYouRise; establish a role-specific participation lens and require a verifiable per-task deliverable.",
+      "deliverables": [
+        "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
+        "SYSTEM_CONTEXT.prompt",
+        ".portfolio/task.json",
+        ".github/workflows/portfolio-task.yml"
+      ],
+      "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
+      "status": "implemented"
+    }
+  ],
+  "completion_rule": "Do not mark a future task complete until all 13 local records and deliverables are verified and this matrix passes the portfolio gate."
+}
