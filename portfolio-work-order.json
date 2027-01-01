@@ -24,17 +24,18 @@
     {
       "repository": "Ivan-VHS/Pytyliki",
       "role": "C11 processor diagnostics, read-only hardware discovery, bounded measurement and native systems workbench.",
-      "contribution": "Add a read-only Zig CPU benchmark intake profile with target provenance and bounded non-mutating measurement rules; no hardware result is fabricated.",
+      "contribution": "Provide a reproducible, read-only benchmark and host-provenance protocol for the HYR C# editor and C17 CPU reference viewport; do not tune host devices or claim GPU performance from CPU captures.",
       "deliverables": [
-        "docs/HYR_ZIG_CPU_MEASUREMENT_PROFILE_V1.md"
+        "docs/HYR_ZIG_CPU_MEASUREMENT_PROFILE_V1.md",
+        "docs/HYR_EDITOR_HOST_BENCHMARK_PROFILE_V1.md"
       ],
-      "evidence": "Artifact commit a98c159000d6ec5f05aa122001a2c1e32010be9c and local task-record commit def4c476a7ec3aab9e4adda3f094fca4ddfa836f are on main; a target benchmark run remains pending.",
+      "evidence": "Commit c8dac9437c7eecbb54164934896bc8c5e84465cc adds the editor benchmark profile and updates this repository's task record. It defines a three-run, 1,000-frame, p50/p95/p99 capture with exact scene and binary provenance.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/Reaper",
       "role": "Flow-first programming language, compiler/toolchain, runtime and Studio; canonical portfolio task orchestrator.",
-      "contribution": "Maintain Reaper's language/policy authority and the 13-repository portfolio gate; add a versioned semantic editor-command policy that validates HopeYouRise authoring intent without executing host, device, file or audio effects.",
+      "contribution": "Maintain Reaper's language/policy authority and the 13-repository portfolio gate; validate versioned HopeYouRise editor command envelopes without executing host, device, file-system or audio effects.",
       "deliverables": [
         "docs/HYR_ZIG_TOOLCHAIN_BRIDGE_V1.md",
         "portfolio-work-order.json",
@@ -42,113 +43,123 @@
         "applications/hope_you_rise/editor_bridge_policy.rpr",
         "docs/HYR_EDITOR_REAPER_COMMAND_CONTRACT_V1.md"
       ],
-      "evidence": "Reaper source-policy and portfolio coordinator artifacts are on main. The editor command envelope is defined in editor_bridge_policy.rpr and documented in docs/HYR_EDITOR_REAPER_COMMAND_CONTRACT_V1.md; executable policy conformance must be run with the current Reaper toolchain.",
+      "evidence": "Commit 150522690b281c0c11ca3f59d984d544bebaf4b2 adds the editor policy and contract and updates the canonical 13-repository work order. Policy execution remains subject to the current Reaper compiler/CI run.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/OPlague",
       "role": "Windows device, driver and package inspection with explicit safety and evidence boundaries.",
-      "contribution": "Define compiler/toolchain provenance, authenticated Zig archive admission, digest recording and privilege boundaries for native build artifacts.",
+      "contribution": "Define read-only GPU/driver inventory and qualification evidence for a future HYR hardware renderer; never convert reported adapter capabilities into permission or a claim that a GPU backend works.",
       "deliverables": [
-        "docs/HYR_ZIG_BINARY_INTEGRITY_POLICY_V1.md"
+        "docs/HYR_ZIG_BINARY_INTEGRITY_POLICY_V1.md",
+        "docs/HYR_EDITOR_GPU_QUALIFICATION_BOUNDARY_V1.md"
       ],
-      "evidence": "Artifact commit b6853a0f55499e7db47df1e7069d72a20738ce76 and local task-record commit eeb5c588fb1c4acd34fbd5c9a365bcdfd466df46 are on main; no device probe or release-signing event is claimed.",
+      "evidence": "Commit fb6feffea435f13399b81e8eae5844e8bc315bc5 adds the GPU qualification boundary and local task record. It explicitly distinguishes reported, probed and runtime-qualified evidence.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/VentuSample",
       "role": "Sole owner of audio production, sample creation, DSP, offline rendering and music workstation capabilities.",
-      "contribution": "Define the optional Zig DSP extension and C ABI boundary while keeping all audio runtime, DSP, sample and device ownership in VentuSample.",
+      "contribution": "Own semantic game-audio cue mapping, assets, DSP, mixing and offline rendering for the HYR editor audio dock; HYR emits cue IDs only and Duck owns physical output lifecycle.",
       "deliverables": [
-        "docs/HYR_ZIG_AUDIO_EXTENSION_BOUNDARY_V1.md"
+        "docs/HYR_ZIG_AUDIO_EXTENSION_BOUNDARY_V1.md",
+        "docs/HYR_EDITOR_AUDIO_CUE_DOCK_HANDOFF_V1.md"
       ],
-      "evidence": "Artifact commit 8d2952837781b3bb886c76e3c0bbef5424d76706 and local task-record commit 815c0afedad447566c81eb76ce450574b8434af9 are on main; no DSP kernel is claimed as ported.",
+      "evidence": "Commit f1cb150e82d2f70abf7e4e76e4bb388a049912f0 adds the HYR editor audio cue/dock handoff and task record. No audio mixer or DSP implementation is claimed in HYR.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/DAK",
       "role": "Duck operating-system project: kernel, platform contracts, desktop shell and system integration; repository slug remains DAK.",
-      "contribution": "Define a constrained Duck user-space C ABI for Zig-built adapters, including ownership, capability and failure requirements without kernel coupling.",
+      "contribution": "Own the future user-space host adapter for HYR Studio: session, monotonic clock, input, window/surface, storage streams and device capabilities, with permission-denial and surface-loss handling and no kernel coupling.",
       "deliverables": [
-        "docs/HYR_ZIG_DUCK_USERSPACE_ABI_V1.md"
+        "docs/HYR_ZIG_DUCK_USERSPACE_ABI_V1.md",
+        "docs/HYR_EDITOR_DUCK_HOST_CONTRACT_V1.md"
       ],
-      "evidence": "Artifact commit 01f593877cc5ae9a22bb0e6a1312d0d19de2d976 and local task-record commit bbb6d449dbb897a756c6901a8e6f815f18b2b37d are on main; provider conformance is not claimed.",
+      "evidence": "Commit 5be449580481824e09ca13c41514268c4f9524f9 adds the editor host contract and local task record. It is an adapter contract, not a claim that HYR already uses Duck services.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/Kaskad",
       "role": "Mathematical research corpus, exact finite arithmetic, formal claims and reproducible computational evidence.",
-      "contribution": "Specify Q16.16 scaling, saturating bounds, truncation toward zero and deterministic AABB contact invariants for C17/Zig cross-checks.",
+      "contribution": "Supply signed Q16.16 editor conversion edge vectors, including half-away-from-zero rounding, int32 extrema and values that overflow after rounding.",
       "deliverables": [
-        "docs/HYR_ZIG_Q16_16_PROPERTY_PROFILE_V1.md"
+        "docs/HYR_ZIG_Q16_16_PROPERTY_PROFILE_V1.md",
+        "docs/HYR_EDITOR_Q16_16_TRANSFORM_VECTORS_V1.csv"
       ],
-      "evidence": "Artifact commit 5415b68dc4aef8b35a04cf618db876302493f51f and local task-record commit b0258a8399e76e2006617a077ea8d8c12089904e are on main; no exhaustive proof is claimed.",
+      "evidence": "Commit c483f92c9d4e90d0d43990491eaf700c4c2b54ce adds the deterministic transform boundary CSV and task record. These vectors are reference data; the HopeYouRise editor conversion was updated to reject rounded int32 overflow.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/SAM",
       "role": "Guarded GitHub delivery, pull-request policy, merge queue, audit and repository orchestration.",
-      "contribution": "Define a delivery receipt gate that binds Zig compiler version, source SHA, formatter/test outcomes and artifact digests before release promotion.",
+      "contribution": "Gate HopeYouRise editor promotion on exact-SHA C17, ASan/UBSan, CTest, .NET/Avalonia, ABI smoke, artifact digest and 13-repository receipts; pending or stale runs must block promotion.",
       "deliverables": [
-        "docs/engineering/HYR_ZIG_CI_DELIVERY_GATE_V1.md"
+        "docs/engineering/HYR_ZIG_CI_DELIVERY_GATE_V1.md",
+        "docs/engineering/HYR_EDITOR_DELIVERY_GATE_V1.md"
       ],
-      "evidence": "Artifact commit da1a625806d80d85e551572e5683923b856e7fc56c0beb3ae3c286067dab65ec and local task-record commit 17f6eda919a936b137175676d1eaf436c77b0836609518a0e4a41980ddb89b21 are on main; no successful workflow run is claimed.",
+      "evidence": "Commit 8bdfaa20864951d57ef800e794b634066baed9d9908683a15e91e1ed3798f5f8 adds the exact-revision editor delivery gate and local task record. No green status is claimed while runs are queued.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/Kungen",
       "role": "Karate school methodology, curriculum, handbook, safeguarding and learning materials.",
-      "contribution": "Add an instructor-led integer-frame timing observation module with uncertainty and safeguarding, without gamifying instruction or requiring a development toolchain.",
+      "contribution": "Provide instructor-reviewed, safety-bounded movement and frame-timing authoring metadata for optional learning timelines; do not turn teaching content into executable game combat rules.",
       "deliverables": [
-        "docs/HYR_FRAME_TIMING_OBSERVATION_MODULE_V1.md"
+        "docs/HYR_FRAME_TIMING_OBSERVATION_MODULE_V1.md",
+        "docs/HYR_EDITOR_MOVEMENT_AUTHORING_MODULE_V1.md"
       ],
-      "evidence": "Artifact commit 516a604e9b2b5b4d78976e283651dc5c230aeda3edbc1cdc00e39623149e05d5 and local task-record commit 298ae2de4ce2289038f65dd21cb837d5e95e3afbf7c620a63736749b74b47707 are on main; lesson delivery is not asserted.",
+      "evidence": "Commit a2236a0a0ef74d6e9b201e2b5c34e9a1f257ed9da3988313afa27df9c71cc0db adds the movement authoring module and task record. It remains instructor-led educational content.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/Potreby",
       "role": "Native C++20 fighting-game implementation, gameplay systems, content contracts and deterministic game tests.",
-      "contribution": "Define the C++20 consumer boundary for HYR C ABI and future Zig helpers while preserving game-state authority, stale-handle checks and deterministic replay.",
+      "contribution": "Keep Potreby's match state authoritative while exposing only a validated, immutable presentation snapshot to HYR preview; never cast Potreby IDs into HYR handles or mutate the source match.",
       "deliverables": [
-        "docs/engineering/HYR_ZIG_GAME_CONSUMER_BINDING_V1.md"
+        "docs/engineering/HYR_ZIG_GAME_CONSUMER_BINDING_V1.md",
+        "docs/engineering/HYR_EDITOR_READ_ONLY_GAME_PRESENTATION_BINDING_V1.md"
       ],
-      "evidence": "Artifact commit a921c87e358e798dfe301e9cf62cb4e259bc9a694cd5c56bdcf283fd7886c702 and local task-record commit 597cb4ed00d1ac279d6c02d375e23f5736fdcbf3b9cd63bda694079f40c3302a are on main; a direct consumer link is not claimed.",
+      "evidence": "Commit dafe76287473db8f3982ad318c942b6771977a629353d893d193574604126b88 adds the one-way preview binding and local task record. Direct runtime linkage is not claimed.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/DIND",
       "role": "Video and animation production planning, scene/shot manifests, dependency graphs and authorized execution adapters.",
-      "contribution": "Define a deterministic, bounded frame-export handoff for future Zig-built media utilities with explicit dimensions, paths, frame rate and ownership.",
+      "contribution": "Consume deterministic HYR tick/sequence event exports as read-only media timeline markers, keeping shot graphs and media rendering in DIND.",
       "deliverables": [
-        "docs/HYR_ZIG_FRAME_EXPORT_HANDOFF_V1.md"
+        "docs/HYR_ZIG_FRAME_EXPORT_HANDOFF_V1.md",
+        "docs/HYR_EDITOR_TIMELINE_EVENT_EXPORT_V1.json"
       ],
-      "evidence": "Artifact commit 995aa4f98f7024604f76a486b8ce54705ce565c3b41faf78a4aa5a77eebb72d5 and local task-record commit 17de986a9d3eff75c23252d2c98d2ff1e0bb46b853b16facd8be03352b0b2463 are on main; no frame encoder is claimed.",
+      "evidence": "Commit b1b2a9156011c00e7abe1bc4a92f3cc88a9e36532ed38c63fa4611306b33e3d3 adds the timeline event interchange sample and local task record. It defines a handoff format, not an encoder.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/Noi",
       "role": "Offline-first media playback, visual review, look-development, lens and motion workstation.",
-      "contribution": "Specify raw-pixel conformance review that separates HYR ARGB8888 evidence from creative look-development and defines deterministic metadata requirements.",
+      "contribution": "Verify raw ARGB8888 viewport captures against exact scene/build hashes and pixel metadata, separating deterministic pixel mismatches from presentation transforms.",
       "deliverables": [
-        "docs/HYR_ZIG_PIXEL_CONFORMANCE_REVIEW_V1.md"
+        "docs/HYR_ZIG_PIXEL_CONFORMANCE_REVIEW_V1.md",
+        "docs/HYR_EDITOR_VIEWPORT_VISUAL_REVIEW_V1.md"
       ],
-      "evidence": "Artifact commit 44bdf5dcc7ab365048ce39a92f44cadb516d0366fb8733198811c84a7f8db957 and local task-record commit 36e3378cc97d4b938cacb7db5b12e3c51410800be9f80d0b5d5656223bc0fc3f are on main; no Zig pixel verifier is claimed.",
+      "evidence": "Commit 4e56f11a7be008abeac4c1906bc5455765cdf80582f46c4c0c12c9677e971ff0 adds the viewport review protocol and local task record. It does not claim a GPU visual baseline.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/Builder-UPT",
       "role": "Local build planning, toolchain discovery, guarded execution, receipts and release packaging.",
-      "contribution": "Add a guarded C17 + Zig 0.17.1 execution plan with explicit formatting, test, CTest and fail-closed toolchain discovery commands.",
+      "contribution": "Provide a reviewed, reproducible CMake/CTest plus .NET/Avalonia build and packaging plan with platform bridge names, provenance fields and exact-revision release gates.",
       "deliverables": [
-        "docs/HYR_ZIG_TOOLCHAIN_EXECUTION_PLAN_V1.md"
+        "docs/HYR_ZIG_TOOLCHAIN_EXECUTION_PLAN_V1.md",
+        "docs/HYR_EDITOR_BUILD_RELEASE_PLAN_V1.json"
       ],
-      "evidence": "Artifact commit a5c070cf81b624b135272a9bac604460e233564c6a752d8092430f2ed597ed48 and local task-record commit a1f73fce11329e5ce14a672b7b86cc20cd1d42c3804907af2af2d14dc9025994 are on main; plan execution/schema validation remain pending.",
+      "evidence": "Commit 7f0e09e678ebfc567634f043717f937a156430ded290e048afc0a6d5b76bc678 adds the editor build/release plan and task record. Windows/macOS target workflows remain separately unconfigured.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/HopeYouRise",
-      "role": "Canonical reusable game-engine project: bounded C17 runtime, Zig numerical conformance and C# / Avalonia desktop authoring editor.",
-      "contribution": "Keep the C17 world authoritative; expose a versioned editor C ABI; add native bridge conformance tests and a C# desktop authoring slice while preserving Zig conformance and Duck/Reaper/VentuSample ownership boundaries.",
+      "role": "Canonical reusable game-engine project: authoritative bounded C17 runtime, Zig numerical conformance and C# / Avalonia desktop authoring editor.",
+      "contribution": "Keep the C17 world authoritative; expose a versioned editor C ABI; provide native bridge tests and a C# desktop authoring slice while preserving Zig conformance and Reaper/Duck/VentuSample/Potreby ownership boundaries.",
       "deliverables": [
         "engine/hyr/zig/src/hyr.zig",
         "engine/hyr/zig/README.md",
@@ -172,9 +183,10 @@
         "docs/HYR_EDITOR_PORTFOLIO_DELIVERY_V1.md",
         ".github/workflows/hyr-engine.yml"
       ],
-      "evidence": "The canonical C17 runtime and Zig 0.17.1 conformance module are on main. The editor bridge and C# / Avalonia authoring shell are in HopeYouRise PR #6 (current editor branch head 6ff604f77fac7e2478237d1e59e6a29988d7f6b54ccc21a50a50248fe7f13ac9); exact-commit CMake/CTest/.NET CI and Reaper portfolio gate remain pending.",
+      "evidence": "PR #6 branch feat/hyr-editor-avalonia currently contains C17 bridge, native conformance test and C# / Avalonia editor. Latest branch SHA before this Reaper work-order update is 90eb17f4312e854a0f415f28360f2ed33771baa7bb8af3e26a5bce03d904b2c5. Exact-commit CI and editor runtime smoke test are pending; status remains implemented, not verified.",
       "status": "implemented"
     }
   ],
-  "completion_rule": "Do not mark this task verified until all 13 local records and deliverables are present; the HopeYouRise archive workflow successfully compiles/tests C17 and Zig 0.17.1, confirms the archive contains no Python artifacts, uploads the ZIP+SHA-256 artifact, and the Reaper portfolio validation gate passes on the recorded source heads."
+  "completion_rule": "Do not mark this task verified until all 13 local records and deliverables are present; the HopeYouRise archive workflow successfully compiles/tests C17 and Zig 0.17.1, confirms the archive contains no Python artifacts, uploads the ZIP+SHA-256 artifact, and the Reaper portfolio validation gate passes on the recorded source heads.",
+  "updated_at": "2027-01-01"
 }
