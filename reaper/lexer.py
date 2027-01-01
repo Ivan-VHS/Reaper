@@ -97,16 +97,15 @@ class Lexer:
     """Convert source text into a profile-aware, position-aware token stream."""
 
     _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", "..", "+-", "--", "=+", "??"}
+    _ONE_CHAR = set("+-*/%<>(){}[],:;>.")
+    _MULTI_CHAR = (
+        "...", "..=", "..<", "|>>", "|=>", "&&&", "|||", "<<<", ">>>",
+        "::@", "::*", "::?", "::!", "?.", "??", "=>", "-+", "--",
+    )
     _RESERVED_MULTI_CHAR = frozenset({
-        "...", "=>", "|>>", "|=>", "-+", "--", "&&&", "|||",
-        "<<<", ">>>", "::@", "::*", "::?", "::!",
+        "...", "|>>", "|=>", "&&&", "|||", "<<<", ">>>",
+        "::@", "::*", "::?", "::!", "=>", "-+", "--",
     })
-    _DOMAIN_TAGS = frozenset({"bus"})
-    _MULTI_CHAR = tuple(sorted(
-        _TWO_CHAR | _RESERVED_MULTI_CHAR | {"?.", "::=", ":::"},
-        key=lambda lexeme: (-len(lexeme), lexeme),
-    ))
-    _ONE_CHAR = set("+-*/%<>(){}[],:;>")
     _GLYPH_CHARS = frozenset(GLYPH_ALPHABET)
 
     def __init__(self, source: str, filename: str = "<memory>", syntax: str | None = None) -> None:

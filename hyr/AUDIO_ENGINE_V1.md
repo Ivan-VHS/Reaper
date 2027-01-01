@@ -1,10 +1,12 @@
-# HYR Audio Engine v1
+# Audio runtime moved
 
-The canonical audio implementation and contract are maintained in
-[docs/AUDIO_ENGINE_V1.md](docs/AUDIO_ENGINE_V1.md).
+This file is retained as a compatibility pointer. The PCM mixer and public C API have been consolidated into VentuSample.
 
-Use the public C17 API in `include/hyr/audio.h` and implementation in
-`src/audio.c`. The supported runtime is `HyrAudioEngine`, which renders
-caller-owned interleaved float32 buffers through `hyr_audio_render_f32`.
+Canonical provider:
+- Repository: `Ivan-VHS/VentuSample`
+- Public header: `include/ventusample/game_audio.h`
+- Implementation: `src/game_audio.c`
+- API: `ventusample.game-audio/v1`
+- Tests: `tests/test_game_audio.c`
 
-This file is retained as a stable documentation entry point for existing links.
+Reaper retains gameplay cue policy; HYR contains no mixer, DSP callback or audio-device code. See the repository `docs/HOPE_YOU_RISE_AUDIO_RUNTIME_V1.md` and VentuSample's `docs/GAME_AUDIO_RUNTIME_V1.md`.

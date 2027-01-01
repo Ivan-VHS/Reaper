@@ -33,9 +33,10 @@
       "path": "presentation_policy.rpr"
     },
     {
-      "id": "audio-policy",
-      "owner": "reaper",
-      "path": "audio_policy.rpr"
+      "id": "audio-runtime",
+      "owner": "VentuSample",
+      "repository": "Ivan-VHS/VentuSample",
+      "api_schema": "ventusample.game-audio/v1"
     }
   ],
   "capabilities_required": [

@@ -9,7 +9,7 @@ else()
 endif()
 
 option(HYR_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
-option(HYR_ENABLE_SDL2_HOST "Build the optional SDL2 window, input and audio host" OFF)
+option(HYR_ENABLE_SDL2_HOST "Build the optional SDL2 window, input and rendering host" OFF)
 option(HYR_ENABLE_IMAGE_CODECS "Build the optional PNG, JPEG and WebP decoder adapter" OFF)
 
 include(GNUInstallDirs)
@@ -47,8 +47,8 @@ function(hyr_configure_target target)
     endif()
 endfunction()
 
-# Canonical engine core. Platform, image decoding and audio are separate
-# adapters so hosts can consume only the capabilities they actually provide.
+# Canonical engine core. Platform and image decoding are separate adapters;
+# VentuSample owns game-audio processing and the trusted host owns the device.
 add_library(hyr STATIC
     src/hyr.c
     src/render.c
@@ -69,17 +69,6 @@ target_include_directories(hyr PUBLIC
 hyr_configure_target(hyr)
 if(UNIX)
     target_link_libraries(hyr PUBLIC m)
-endif()
-
-add_library(hyr_audio STATIC src/audio.c)
-add_library(HopeYouRise::Audio ALIAS hyr_audio)
-target_include_directories(hyr_audio PUBLIC
-    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
-)
-hyr_configure_target(hyr_audio)
-if(UNIX)
-    target_link_libraries(hyr_audio PUBLIC m)
 endif()
 
 if(HYR_ENABLE_IMAGE_CODECS)
@@ -118,7 +107,7 @@ if(HYR_ENABLE_SDL2_HOST)
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
     )
-    target_link_libraries(hyr-sdl PUBLIC hyr hyr_audio ${_HYR_SDL2_TARGET})
+    target_link_libraries(hyr-sdl PUBLIC hyr ${_HYR_SDL2_TARGET})
     hyr_configure_target(hyr-sdl)
 endif()
 
@@ -138,7 +127,6 @@ if(HYR_ENABLE_TESTS)
     endfunction()
 
     hyr_add_test(hyr-tests tests/test_hyr.c hyr)
-    hyr_add_test(hyr-audio-tests tests/test_audio.c hyr_audio)
     hyr_add_test(hyr-render-plus-tests tests/test_render_plus.c hyr)
     hyr_add_test(hyr-services-tests tests/test_hyr_services.c hyr)
     hyr_add_test(hyr-systems-tests tests/test_hyr_systems.c hyr)
@@ -150,7 +138,7 @@ if(HYR_ENABLE_TESTS)
     endif()
 endif()
 
-set(_HYR_INSTALL_TARGETS hyr hyr_audio)
+set(_HYR_INSTALL_TARGETS hyr)
 if(TARGET hyr-codecs)
     list(APPEND _HYR_INSTALL_TARGETS hyr-codecs)
 endif()

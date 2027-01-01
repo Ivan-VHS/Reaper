@@ -11,7 +11,6 @@ HYR is a standalone, embeddable C17 game-runtime and software-rendering library.
 - deterministic CPU reference rendering for solid/textured sprites;
 - canonical field-by-field world hash schema v3;
 - caller-owned scene serialization, an edit-command/undo model, snapshot rollback ring and per-player input timeline;
-- bounded float32 real-time audio engine with 64 voices and 8 buses;
 
 - Caller-owned fixed-capacity world storage; no heap allocation in the core.
 - World-scoped, generation-checked entity handles; stale and cross-world handles fail closed.
@@ -42,9 +41,9 @@ The standalone target has no Python, graphics SDK or device-driver dependency. C
 - `include/hyr/hyr_collision.h` — validated 3D AABB intersection and deterministic minimum-translation contact evidence.
 - `include/hyr/hyr_animation.h` — tick-based once/loop/ping-pong clip clock and frame-event delivery.
 
-## Current limitations
+## Audio ownership
 
-The C17 audio module provides 64 fixed voice slots, 8 buses, fractional sample-rate conversion, looping/one-shot float32 playback, pitch and pan, gain ramps, bus mute/solo, low-pass filtering, soft saturation, bit-depth reduction and sample-rate character profiles. The callback allocates no memory and takes no blocking locks. See [Audio Engine v1](docs/AUDIO_ENGINE_V1.md) for the API, tests and qualification limits.
+HYR contains no PCM mixer, DSP callback or audio-device provider. Reaper owns deterministic gameplay cue policy; VentuSample owns the `ventusample.game-audio/v1` PCM voice provider; DAK or another trusted host owns physical device lifecycle and callback submission. Audio is presentation-only and cannot mutate simulation state.
 
 HYR does not contain an audio mixer, DSP suite, codec stack, filesystem loader, process launcher, network client or hardware device interface. Those responsibilities stay in the consuming game and its trusted host/providers.
 
