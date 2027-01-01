@@ -14,6 +14,7 @@ The source compiler remains a bounded scalar subset. The new artifact layer does
 
 - Every input must be little-endian ELF64, x86-64, ET_REL, and carry `EI_OSABI=0xD5`.
 - Every object must contain exactly one `.note.dak.abi` SHT_NOTE with the exact DAK name, DABI64 version, x86-64 target identifier and flags.
+- Allocatable input note sections are treated as metadata by the generic static linker and are not mapped into PT_LOAD; the DAK image layer emits one canonical read-only PT_NOTE.
 - The existing static ELF linker resolves symbols and applies the supported x86-64 relocations. Undefined strong symbols and writable-executable sections remain rejected.
 - The final ET_EXEC receives a DAK `PT_NOTE` and the DAK OSABI marker.
 - The result is passed through the existing ELF loader planner. Entry-in-executable-segment, segment bounds, overlap, alignment and W^X rules must pass before the artifact is returned.
