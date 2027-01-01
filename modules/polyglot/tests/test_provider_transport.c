@@ -17,6 +17,7 @@ typedef struct {
     uint64_t now_ns;
     int cancelled;
     int force_oversize_response;
+    int force_mismatched_response_id;
     unsigned waits;
     unsigned blocked_writes;
     unsigned blocked_reads;
@@ -38,8 +39,8 @@ static void prepare_response(MockChannel *mock) {
         mock->response_size = 4U;
         return;
     }
-    memcpy(mock->response + 4U, payload, sizeof(payload) - 1U);
-    mock->response_size = 4U + sizeof(payload) - 1U;
+    memcpy(mock->response + 4U, selected_payload, selected_length);
+    mock->response_size = 4U + selected_length;
 }
 
 static ReaperProviderIoStatus mock_write(
@@ -267,6 +268,21 @@ static void test_reaper_polyglot_provider_dispatch(void) {
         assert(mocks[index].request_size == mocks[index].expected_request_size);
         assert(mocks[index].waits == 2U);
     }
+
+    memset(&mocks[0], 0, sizeof(mocks[0]));
+    channels[0] = make_channel(&mocks[0]);
+    contexts[0].channel = &channels[0];
+    mocks[0].now_ns = UINT64_C(100);
+    mocks[0].expected_request_size = 4U + sizeof(request_json) - 1U;
+    mocks[0].force_mismatched_response_id = 1;
+    response_size = 99U;
+    assert(reaper_polyglot_dispatch(
+        &registry, "reaper", runtime_ids[0], &request,
+        response, sizeof(response), &response_size,
+        diagnostic, sizeof(diagnostic)
+    ) == REAPER_POLYGLOT_ADAPTER_FAILURE);
+    assert(response_size == 0U);
+    assert(mocks[0].cancelled == 1);
 }
 
 static void test_frame_limit_and_bad_channel(void) {
