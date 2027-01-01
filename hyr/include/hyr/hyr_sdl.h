@@ -74,7 +74,7 @@ HyrSdlStatus hyr_sdl_host_present(
     HyrCamera camera,
     uint32_t clear_argb);
 HyrSdlStatus hyr_sdl_audio_start(HyrSdlHost *host, HyrAudioEngine *engine);
-/* Use around engine-control calls made while the SDL audio callback is active. */
+/* Exclude callback execution during engine teardown or borrowed-buffer replacement. */
 void hyr_sdl_audio_lock(HyrSdlHost *host);
 void hyr_sdl_audio_unlock(HyrSdlHost *host);
 /* Interactive viewport: click selects the topmost sprite, arrows/controller
