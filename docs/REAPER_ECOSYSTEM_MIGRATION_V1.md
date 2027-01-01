@@ -111,7 +111,7 @@ The initial ten-repository table above is historical. The current connected port
 | DIND | 402 | 0 | animation, compositing and production orchestration | native media/rendering providers |
 | Noi | 97 | 0 | offline media workstation and look-development policy | C++20 media kernel; FFmpeg/FFplay |
 | Builder-UPT | 63 | 0 | build graph, execution, safety and packaging | OS process adapter; external toolchains |
-| HopeYouRise | 51 | 12 | engine integration and game-domain policy | C17 engine; C# editor; optional Zig |
+| HopeYouRise | 53 | 12 | engine integration and game-domain policy | C17 engine; C# editor; optional Zig |
 
 These are tracked filename counts, not implementation-completeness scores. A zero Python-file count does not prove Python independence: packaging metadata, CI actions, shell launchers, external generators or Reaper's own transitional host may still require it. Potreby now has zero tracked `.py` paths after the AST migration; the open gate is behavior parity. HopeYouRise still has 12 tracked `.py` paths and is the remaining source-level migration target.
 
