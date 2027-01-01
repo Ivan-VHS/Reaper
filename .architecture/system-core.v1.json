@@ -169,7 +169,8 @@
       "docs/REAPER_ARCHITECTURE_FOUNDATION_66.md",
       "docs/REAPER_BACKEND_66_IMPLEMENTATION.md",
       "docs/REAPER_GAME_ENGINE_ROADMAP_100_V1.md",
-      "backend/game_engine_roadmap_100.rpr"
+      "backend/game_engine_roadmap_100.rpr",
+      "docs/REAPER_ARCHITECTURAL_CONSOLIDATION_100_V1.md"
     ],
     "policy": "The architecture graph is the active source of subsystem ownership and dependency truth. Legacy numeric registers remain historical evidence only; they are not runtime backlogs, completion scores, or independent authorities."
   },
