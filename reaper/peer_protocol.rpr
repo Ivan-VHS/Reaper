@@ -36,6 +36,13 @@ export craft peer_request_plan(schema, repository, operation, effect_grants, run
     when capability[1] != repository {
         yield ["rejected", "RPR-PEER-0107", "operation is not owned by the requested repository"]
     }
+    make peer := reaper.portfolio_gateway["portfolio_repository_find"](repository)
+    when peer == nothing {
+        yield ["rejected", "RPR-PEER-0110", "repository is not registered"]
+    }
+    when peer[5] != "qualified" and peer[5] != "canonical" {
+        yield ["blocked", "RPR-PEER-0111", "peer adapter is contract-only or otherwise unqualified"]
+    }
     make missing := []
     each effect in capability[2][3] {
         when effect not in effect_grants {
@@ -55,7 +62,7 @@ export craft peer_receipt_completed_valid(adapter_state, execution_enabled, veri
 assert(PEER_PROTOCOL_VERSION == 1, "peer protocol version must be stable")
 assert(PEER_DEFAULT_EXECUTION == false, "peer execution must default to deny")
 assert(peer_request_plan(PEER_REQUEST_SCHEMA, "Ivan-VHS/VentuSample", "audio.beat.generate", [], 30000, 4096, 4096)[0] == "blocked", "audio writes require explicit effects")
-assert(peer_request_plan(PEER_REQUEST_SCHEMA, "Ivan-VHS/Potreby", "game.combat.simulate", ["game.simulate"], 30000, 4096, 4096)[0] == "plan_only", "qualified route planning does not claim execution")
+assert(peer_request_plan(PEER_REQUEST_SCHEMA, "Ivan-VHS/Potreby", "game.combat.simulate", ["game.simulate"], 30000, 4096, 4096)[0] == "blocked", "contract-only peer must not become invokable")
 assert(peer_request_plan(PEER_REQUEST_SCHEMA, "Ivan-VHS/DAK", "github.merge.request", ["github.read","github.write","operator.approval"], 30000, 4096, 4096)[0] == "rejected", "operation must route only to its owner")
 assert(peer_request_plan("wrong.schema", "Ivan-VHS/Reaper", "language.check", [], 1000, 1024, 1024)[0] == "rejected", "unknown schema must be rejected")
 assert(peer_request_plan(PEER_REQUEST_SCHEMA, "Ivan-VHS/Reaper", "language.check", [], 0, 1024, 1024)[0] == "rejected", "zero runtime budget must be rejected")
