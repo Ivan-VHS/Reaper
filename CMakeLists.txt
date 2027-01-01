@@ -1223,7 +1223,7 @@ else()
 endif()
 
 add_executable(reaper-c src/main.c)
-target_link_libraries(reaper-c PRIVATE reaper_native_backend)
+target_link_libraries(reaper-c PRIVATE reaper_native_backend reaper_source_admission)
 add_executable(reaper-source-route src/source_admission_cli.c)
 target_link_libraries(reaper-source-route PRIVATE reaper_source_admission)
 if(MSVC)
