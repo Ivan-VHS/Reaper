@@ -7,7 +7,7 @@
 
 ## Responsibility split
 
-Reaper owns deterministic domain policy, command admission, graph validation, asset dependency ordering, AI decision rules and replay-window policy. HYR C17 owns the authoritative mutable world, fixed-tick execution, collision resolution, renderer and native resource storage. Zig adds independent numerical/geometry conformance and may later implement narrow C ABI helpers. Duck owns host services and OS/device integration. VentuSample owns authored/generated audio assets and offline DSP; game-runtime playback remains a separately selected HYR provider.
+Reaper owns deterministic domain policy, command admission, graph validation, asset dependency ordering, AI decision rules and replay-window policy. HYR C17 owns the authoritative mutable world, fixed-tick execution, collision resolution, renderer and native resource storage. Zig adds independent numerical/geometry conformance and may later implement narrow C ABI helpers. DAK owns host services and OS/device integration. VentuSample owns authored/generated audio assets and offline DSP; game-runtime playback remains a separately selected HYR provider.
 
 The Reaper modules are not a duplicate world runtime. They produce validated policy results and versioned commands that the native owner must validate again before mutation.
 
