@@ -1451,6 +1451,15 @@ if(REAPER_BUILD_TESTS)
  reaper_enable_native_test_assertions(reaper-elf64-linker-tests)
  add_test(NAME native-elf64-linker COMMAND reaper-elf64-linker-tests)
 
+ add_test(NAME native-reaper-freestanding-backend
+    COMMAND ${CMAKE_COMMAND}
+        -DREAPER_C=$<TARGET_FILE:reaper-c>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/targets/dak/freestanding_stage0.rpr
+        -DCC=${CMAKE_C_COMPILER}
+        -DNM=${CMAKE_NM}
+        -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/freestanding-backend-smoke
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/freestanding_backend_smoke.cmake)
+
  add_executable(reaper-dak-kernel-artifact-tests tests/test_dak_kernel_artifact.c)
  target_link_libraries(reaper-dak-kernel-artifact-tests PRIVATE reaper_dak_kernel_artifact)
  reaper_enable_native_test_assertions(reaper-dak-kernel-artifact-tests)
