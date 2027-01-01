@@ -151,20 +151,26 @@ HyrSceneStatus hyr_projection_perspective(
 {
     HyrMat4 staged;
     int32_t horizontal_scale;
+    int32_t depth_q16;
+    int32_t depth_scale;
+    int32_t near_far_product;
+    int32_t depth_offset;
     int64_t depth = (int64_t)far_plane - near_plane;
     if (output == NULL || vertical_scale <= 0 || aspect <= 0 ||
-        near_plane <= 0 || depth <= 0) return HYR_SCENE_INVALID;
-    if (!q16_multiply(vertical_scale, aspect, &horizontal_scale)) {
+        near_plane <= 0 || depth <= 0 || depth > INT32_MAX) return HYR_SCENE_INVALID;
+    depth_q16 = (int32_t)depth;
+    if (!q16_divide(vertical_scale, aspect, &horizontal_scale) ||
+        !q16_divide(far_plane, depth_q16, &depth_scale) ||
+        !q16_multiply(near_plane, far_plane, &near_far_product) ||
+        !q16_divide(near_far_product, depth_q16, &depth_offset) ||
+        depth_offset == INT32_MIN) {
         return HYR_SCENE_OVERFLOW;
     }
     memset(&staged, 0, sizeof(staged));
     staged.m[0] = horizontal_scale;
     staged.m[5] = vertical_scale;
-    if (!q16_ratio(far_plane, depth, &staged.m[10]) ||
-        !q16_ratio(-((int64_t)near_plane * far_plane),
-                   depth * HYR_Q16_ONE, &staged.m[11])) {
-        return HYR_SCENE_OVERFLOW;
-    }
+    staged.m[10] = depth_scale;
+    staged.m[11] = -depth_offset;
     staged.m[14] = HYR_Q16_ONE;
     *output = staged;
     return HYR_SCENE_OK;
