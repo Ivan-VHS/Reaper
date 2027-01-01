@@ -755,8 +755,6 @@ ReaperElf64Status reaper_elf64_link(
             size_t name_size = strlen(section->name) + 1u;
             uint8_t *header = image + (size_t)shoff +
                 (size_t)output_index * ELF_SHDR_SIZE;
-            write32(image + (size_t)shstr_offset + (size_t)name_cursor,
-                    0u);
             memcpy(image + (size_t)shstr_offset + (size_t)name_cursor,
                    section->name, name_size);
             write32(header, (uint32_t)name_cursor);
