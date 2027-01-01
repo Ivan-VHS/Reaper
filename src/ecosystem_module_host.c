@@ -9,6 +9,18 @@ static void set_error(char *error, size_t capacity, const char *message) {
     }
 }
 
+static int absolute_module_path_valid(const char *path) {
+    if (path == NULL || path[0] == '\0') return 0;
+#if defined(_WIN32)
+    if (path[0] == '\\' && path[1] == '\\') return 1;
+    return (((path[0] >= 'A' && path[0] <= 'Z') ||
+             (path[0] >= 'a' && path[0] <= 'z')) &&
+            path[1] == ':' && (path[2] == '\\' || path[2] == '/'));
+#else
+    return path[0] == '/';
+#endif
+}
+
 static int repository_id_valid(const char *repository_id) {
     const ReaperEcosystemPeerInfoV1 *peer;
     size_t length;
@@ -57,7 +69,7 @@ ReaperEcosystemStatus rpr_ecosystem_provider_module_load_v1(
         registry->struct_size < (uint32_t)sizeof(*registry) ||
         registry->provider_count > REAPER_ECOSYSTEM_MAX_PROVIDERS ||
         !repository_id_valid(repository_id) ||
-        absolute_path == NULL || absolute_path[0] != '/' ||
+        !absolute_module_path_valid(absolute_path) ||
         expected_sha256 == NULL || initializer_symbol == NULL ||
         initializer_symbol[0] == '\0') {
         set_error(error, error_capacity, "invalid module host, registry, repository, path or initializer");
