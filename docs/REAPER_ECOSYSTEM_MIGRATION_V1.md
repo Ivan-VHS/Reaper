@@ -1,126 +1,120 @@
-# Reaper Ecosystem Migration v1
+# Reaper ecosystem migration — Reaper-only v2
 
 **Coordinator:** Ivan-VHS/Reaper  
-**Canonical language:** Reaper (`.rpr`)  
-**Scope:** 29 source languages, query languages, target artifacts and interchange/build formats across the 13-repository portfolio  
-**Status:** migration policy and inventory are introduced; per-language conversion and execution remain unimplemented until their evidence gates pass.
+**Canonical implementation language:** Reaper (.rpr)  
+**Portfolio scope:** 13 repositories; 29 legacy source/query/interchange/build formats  
+**Status:** MIGRATION_IN_PROGRESS  
+**Machine-readable baseline:** migration/reaper-ecosystem-adoption.v1.json  
+**Reaper-only cutover:** migration/reaper-only-cutover.v1.json
 
 ## Decision
 
-All general application behavior, business rules, orchestration, validation, compiler-facing policy and new product logic converge on **Reaper**. The language is developed alongside the migration: when a real source example exposes a missing Reaper capability, implement the smallest versioned language/runtime feature, add a regression fixture, and only then use it in the migrated module.
+Reaper is the only implementation language for all 13 repositories. Product behavior, domain policy, compiler/runtime logic, application workflows, UI behavior, validation, generators, tests, build/package/install/release orchestration and repository automation must be implemented in Reaper.
 
-This is a semantic migration, not a file-extension campaign. An unchanged source filename is not proof of conversion; a new `.rpr` wrapper is not proof that the wrapped foreign program has been migrated.
+This is a semantic migration, not a file-extension campaign. An unchanged source filename is not proof of conversion; a new .rpr wrapper is not proof that a wrapped foreign program has been migrated; a transpiled module is not proof of semantic parity.
 
-## Included surfaces
+The project-specific role of each repository is preserved. The implementation language is not. Existing C/C++, Python, C#, Rust, Zig, JavaScript/TypeScript, Java/Kotlin, Swift, Go, Lua, Ruby, shell, CMake and other foreign implementations are migration debt, not allowed native exceptions.
 
-Python, C, C++, C#, JavaScript, TypeScript, Rust, Go, Java, Kotlin, Swift, PHP, Ruby, Lua, Zig, Haskell, Erlang, Elixir, SQL, Bash, PowerShell, Assembly, HTML, CSS, JSON, YAML, Markdown, Dockerfile and Malbolge are registered in:
+## What remains outside Reaper
 
-- `language-fabric/v2/reaper-ecosystem-migration.v1.json`
-- `language-fabric/v2/reaper-ecosystem-migration.v1.schema.json`
+The following are platform or interoperability contracts, not implementation languages:
 
-The registry records source extensions, source role, owning repositories, a migration strategy and the semantic properties that must survive. Every entry is currently `planned`, disabled and not executable through this migration surface. Cataloguing is not conversion.
+- CPU instruction sets, calling conventions and register/exception conventions.
+- Operating-system process, syscall, filesystem, memory, window, input, graphics and device ABIs.
+- ELF, PE/COFF and Mach-O object/executable format specifications.
+- Firmware handoff, interrupt entry, device registers and hardware wire protocols.
+- Service wire protocols such as HTTPS, GitHub REST/GraphQL and OAuth/OIDC.
+- Data/editorial/interchange formats such as JSON, YAML, HTML, CSS, Markdown, SQL schemas, media containers, image/audio codecs and package archive formats.
 
-## What “everything to Reaper” means
+Reaper owns every parser, serializer, generator, validator, protocol client, effect/capability policy, error mapping and adapter used with those contracts. Media and device format specifications may be consumed; their foreign implementation libraries are not accepted target runtime dependencies. Assembly may be emitted as an intermediate or target artifact by Reaper, but no external assembler/linker may be needed by the final toolchain.
 
-- **Executable application logic** is rewritten in Reaper, using Reaper's own types, functions, contracts, effects, modules and tests.
-- **Language-specific behavior** is preserved, not guessed away. Examples include Rust ownership/drop behavior, Swift ARC, Go channel ordering, Haskell laziness, Erlang supervision, JavaScript coercion/prototypes, SQL NULL and transaction semantics, shell expansion, and C/C++ ABI and lifetime rules.
-- **SQL** becomes a typed query/transaction contract owned by Reaper; database dialect, relational behavior and transaction guarantees remain explicit.
-- **HTML/CSS** remain interoperable document and style formats. Reaper owns generators, validators, UI logic and application behavior; it does not replace the browser's DOM or CSS engine.
-- **JSON/YAML** remain data-exchange formats. Reaper owns parsing policy, validation, schema contracts and transformation behavior; serialized data remains serializable.
-- **Markdown** remains editorial and documentation content. Reaper owns documentation tooling and structured checks, not the human prose itself.
-- **Dockerfile** remains a build/deployment descriptor until a compatible Reaper build planner can reproduce build stages and image behavior.
-- **Assembly** remains a target artifact where the target ABI, boot path, interrupt entry or hardware boundary requires it. Reaper owns its generation and verification.
-- **Malbolge** is handled as an isolated, deterministic compatibility VM with strict instruction and resource limits. It is never executed as ambient host code.
+## Source surfaces and migration semantics
 
-## Repository ownership
+The legacy inventory includes Python, C/C++, C#, JavaScript, TypeScript, Rust, Go, Java, Kotlin, Swift, PHP, Ruby, Lua, Zig, Haskell, Erlang, Elixir, SQL, Bash, PowerShell, Assembly, HTML, CSS, JSON, YAML, Markdown, Dockerfile and Malbolge.
 
-| Repository | Reaper migration responsibility | Retained boundary |
-|---|---|---|
-| Reaper | Canonical language, compiler, runtime, IR, standard library and orchestration | Python/C17 bootstrap stays until clean self-hosting and parity evidence |
-| Pytyliki | Product policy moves to Reaper; native mechanisms are called through versioned contracts | Bounded memory, ABI, processor and device mechanisms |
-| OPlague | Device/driver inspection policy, workflow and package rules | Explicit native Windows device and driver service boundary |
-| VentuSample | Project, preset, sample and offline-render orchestration | DSP kernels until numerical and real-time parity is measured |
-| DAK | Duck OS applications, user-space services and system policy | Kernel, boot, drivers and ISA-specific code until target parity |
-| Kaskad | Research tooling, computation orchestration and report generation | Formulas, proof evidence, citations and source provenance |
-| Ynifed | Decision and lifecycle workflows | Durable snapshots and audit data |
-| MEMENTO | RIFT/application workflow and typed persistence contracts | Transactional database and native persistence boundaries |
-| SAM | Adapter coordination and canonical conformance policy | Foreign samples retained as fixtures until their adapters pass |
-| Kungen | Executable catalog transforms, validators and publishing workflows | Martial-arts methodology, lesson plans and editorial Markdown remain content |
+- Executable application logic is rewritten in Reaper using Reaper's own types, functions, modules, effects, ownership and tests.
+- Language-specific semantics must be preserved rather than guessed away: ownership/drop behavior, ARC, exceptions, evaluation order, integer overflow, floating-point behavior, coercions, prototype/dispatch rules, async ordering, actor scheduling, database NULL/transaction semantics, shell argument boundaries, concurrency and error propagation.
+- SQL becomes a typed Reaper query/transaction contract. Database dialect and transaction guarantees remain explicit protocol/data semantics.
+- HTML/CSS remain document/style interchange formats. Reaper owns generators, validators, UI behavior and application policy; the browser is an OS/platform provider, not a source-language implementation host.
+- JSON/YAML remain serializable data formats. Reaper owns their parsing policy, schema validation, transformations and generators.
+- Markdown remains editorial/documentation content. Reaper owns structured checks and documentation tooling, not human prose.
+- Dockerfile/container image formats remain delivery interchange until the Reaper build planner can reproduce the required image behavior without a foreign build engine.
+- Assembly and machine code are target artifacts emitted/verified by Reaper. No hand-maintained assembler implementation or external assembler is a valid compiler backend.
+- Malbolge remains an isolated, deterministic compatibility VM implemented in Reaper, with strict instruction and resource limits; it is never ambient host code.
+
+The migration intake is inspect-only. It never invokes a discovered compiler, shell, package manager, foreign runtime, database statement or native library. Execution is admitted only through an explicit Reaper semantic model, verified IR, target backend, capability grant and resource budget.
+
+## 13-repository ownership and legacy debt
+
+| Repository | Reaper-owned responsibility | Current legacy debt to replace | Allowed external contracts |
+|---|---|---|---|
+| [Reaper](https://github.com/Ivan-VHS/Reaper) | Language, compiler, IR, VM, standard library, toolchain and orchestration | C17 runtime/compiler helpers, CMake/CTest, C-derived emitter, GAS/external assembler route, Python metadata/workflow and translation markers | CPU ISA, OS ABI, executable formats, firmware/device protocols |
+| [Pytyliki](https://github.com/Ivan-VHS/Pytyliki) | Hardware inspection policy, benchmark orchestration, diagnostics and evidence validation | C11 hardware core and Rust EDAC adapter | Processor, memory, OS device and hardware-register contracts |
+| [OPlague](https://github.com/Ivan-VHS/OPlague) | Device workbench, driver lifecycle, inspection admission and package policy | Rust/Slint desktop host and foreign-language PnP/driver workflow code | Windows PnP, driver, process and device-handle ABI |
+| [VentuSample](https://github.com/Ivan-VHS/VentuSample) | Audio authoring, DSP, mixing, generation, manifests, quality gates and delivery | C++20/C11 DSP, Qt host and native plugin callbacks | Audio-device, real-time scheduling, stream and media-format contracts |
+| [DAK](https://github.com/Ivan-VHS/DAK) | OS policy, package/image manifests, services, system automation and applications | C11 kernel/driver/boot code and C++20/Qt desktop/services | CPU ISA, boot/firmware, syscall, driver and executable-format ABI |
+| [Kaskad](https://github.com/Ivan-VHS/Kaskad) | Mathematical definitions, exact models, reproducible experiments and research workbench | C/C++ numerical kernels and foreign research harnesses | Numeric representation, filesystem/time and scientific interchange contracts |
+| [SAM](https://github.com/Ivan-VHS/SAM) | Merge eligibility, queues, audit, reconciliation and GitHub action admission | C#/.NET host and foreign-language GitHub workflow helpers | GitHub REST/GraphQL/webhooks, HTTPS and OAuth/OIDC protocols |
+| [Kungen](https://github.com/Ivan-VHS/Kungen) | Curriculum, handbook semantics, reader state, learning policy and offline workflows | Native desktop/filesystem implementation and foreign reader/document helpers | OS filesystem, windowing, input, accessibility and document formats |
+| [Potreby](https://github.com/Ivan-VHS/Potreby) | Game rules, combat, fighter/arena data, AI, match flow, progression and replay | C++20 combat/rendering and C11 primitives; AST-transpiled modules still need parity proof | OS process/input/graphics, GPU presentation and asset format contracts |
+| [DIND](https://github.com/Ivan-VHS/DIND) | Animation, compositing, storyboard, shot plans, AI job policy and production orchestration | Native codecs/rendering providers and foreign compositing workflows | Media codec/container/color-space formats, GPU and frame-sync protocols |
+| [Noi](https://github.com/Ivan-VHS/Noi) | Offline media workstation, media library, look development, review and export | C++20 media/frame kernel, FFmpeg/FFplay integration and foreign workflow tools | OS file/display/audio ABI, codec and GPU presentation protocols |
+| [Builder-UPT](https://github.com/Ivan-VHS/Builder-UPT) | Build graph, dependency planning, execution admission, safety, receipts and release policy | External compiler/build-tool orchestration and foreign process/build scripts | OS process/pipe/job ABI, executable formats and package/signature formats |
+| [HopeYouRise](https://github.com/Ivan-VHS/HopeYouRise) | Reusable game-engine policy, deterministic simulation, rendering/input integration and engine validation | C17 engine runtime, C#/.NET editor, optional Zig kernels and 12 Python compatibility/tool files | OS window/input, GPU/presentation, CPU ISA and device protocols |
+
+**Identity boundaries:** HopeYouRise is the reusable game engine; Potreby is a separate consuming game. VentuSample owns audio authoring/DSP/playback; HopeYouRise must not duplicate an audio engine. Each repository keeps its own domain responsibility while the implementation, runtime and tooling converge on Reaper.
+
+## Tracked inventory baseline — 2027-01-01
+
+The current machine-readable register records tracked-file counts from each repository's main tree:
+
+| Repository | .rpr | .py |
+|---|---:|---:|
+| Pytyliki | 364 | 0 |
+| Reaper | 3,170 | 0 |
+| OPlague | 471 | 0 |
+| VentuSample | 346 | 0 |
+| DAK | 6,258 | 0 |
+| Kaskad | 295 | 0 |
+| SAM | 302 | 0 |
+| Kungen | 201 | 0 |
+| Potreby | 4,066 | 0 |
+| DIND | 402 | 0 |
+| Noi | 97 | 0 |
+| Builder-UPT | 63 | 0 |
+| HopeYouRise | 51 | 12 |
+
+These are extension counts, not implementation-completeness scores. Potreby reports 1,613 Python source files converted to Reaper (.rpr) by AST transpilation in commit 7b6cbdd. The .py paths are absent on main, but semantic/runtime parity across the converted modules remains unqualified. HopeYouRise still has 12 tracked Python files. Reaper itself has 3,170 .rpr files but also substantial C/C++/CMake legacy and a partial self-host backend.
 
 ## Execution and safety contract
 
-The migration intake is **inspect-only**. It does not invoke discovered compilers, shells, package managers, foreign runtimes, database statements or native libraries. There is no implicit filesystem, network, process, device or hardware authority.
-
-A source format may become executable only after all relevant gates pass:
+A source format becomes an executable Reaper capability only after all relevant gates pass:
 
 1. Inventory the complete tracked surface, owner, build path, behavior and existing tests.
-2. Build a bounded frontend with exact file identity, diagnostics and source spans.
+2. Build a bounded Reaper frontend or importer with exact file identity, diagnostics and source spans.
 3. Specify and implement types, evaluation order, numeric behavior, memory/lifetime rules, concurrency, errors and effects.
-4. Lower into verified typed VHS IR with SourceMap, ownership/effect facts and resource bounds.
-5. Use a qualified Reaper backend or a reviewed opaque ABI artifact. Unsupported constructs must fail closed or remain opaque.
+4. Lower into verified typed Reaper IR with source maps, ownership/effect facts and resource bounds.
+5. Emit target binary artifacts through Reaper or use a documented external protocol/opaque data artifact—not a foreign language runtime.
 6. Pass positive, negative, malformed-input, boundary, deterministic replay, fuzz and differential tests against the legacy baseline.
-7. Retire the old implementation only after a clean checkout builds and verifies without it.
+7. Retire the old implementation only after a clean checkout builds, tests, installs, runs and releases without it.
 
-A language is not “migrated” merely because it has an extension entry, syntax highlighting, a parser, an installed compiler, a generated wrapper, or a successful compile of one sample.
+A language is not migrated merely because it has an extension entry, syntax highlighting, a parser, an installed compiler, a generated wrapper, a successful compile of one sample or a zero file-extension count.
 
-## NEXT-10 execution horizon
+## Portfolio cutover horizon
 
-1. Freeze the 29-language / 10-repository inventory and validate every entry against the schema.
-2. Implement source intake and migration-surface diagnostics with stable codes, exact paths and source digests.
-3. Add frontends incrementally, starting with the actual languages found in each repository; use compiler-native AST/IR APIs where available.
-4. Complete typed VHS IR v2 verification for types, control flow, dominance, effects, ownership and resource bounds.
-5. Migrate pure, deterministic modules first and compare their outputs with the legacy implementation.
-6. Add managed/dynamic language semantics, including exceptions, coercions, garbage collection, ownership, async and actor scheduling.
-7. Add SQL query/transaction contracts and effect-gated shell/process workflows.
-8. Add HTML/CSS and JSON/YAML/Markdown/Dockerfile readers, validators and generators without destroying their interchange formats.
-9. Build the bounded Malbolge compatibility VM and target-assembly emit/verify path.
-10. Run cross-repository parity, packaging, clean-checkout and retirement checks; remove bootstrap code only when evidence allows it.
+1. Freeze the 13-repository / 29-format inventory and validate each entry against the schemas.
+2. Implement Reaper-native intake and diagnostics with stable codes, exact paths and source digests.
+3. Convert actual application behavior per owning repository, starting with the largest semantic debt; compare output against the old behavior.
+4. Complete typed Reaper IR verification for types, control flow, dominance, effects, ownership, concurrency and resource bounds.
+5. Replace compiler/runtime/tooling/build/test/package/release implementations with Reaper modules.
+6. Implement direct binary target code generation, object/executable writers, linker/loader and platform ABI adapters in Reaper.
+7. Bootstrap Reaper from a signed stage-0 artifact and prove deterministic stage-1/stage-2 rebuilds.
+8. Execute cross-repository parity, packaging, clean-checkout and retirement checks; remove legacy code only when evidence allows it.
 
-Each stage is refreshed from repository evidence. Work advances only on the owning repository's branch and through a reviewable change. No main-branch protection, independent review, required CI or license boundary is bypassed.
+Each stage is refreshed from repository evidence. Work advances on each owning repository's reviewable branch. No branch protection, independent review, required CI or licensing boundary is bypassed.
 
 ## Reaper-native migration surface
 
-`language-fabric/v2/migration_surface.rpr` is the first executable intake catalogue written in Reaper. It lists all 29 requested surfaces, resolves a canonical extension/filename token to its source identity, preserves the explicit C/C++ ambiguity for `.h`, and returns disabled for every planned adapter. The conformance example exercises all 29 entries and the fail-closed cases.
+The JSON registry remains the versioned interchange manifest. The Reaper-authored adoption profiles in each repository define domain ownership and target policy. Reaper's source-side inventory classifier is located at selfhost/reaper_only_cutover.rpr, with conformance cases in selfhost/reaper_only_cutover_tests.rpr. The current classifier checks supplied tracked path/content records; the Reaper-native Git tree enumerator and clean-room invocation remain implementation work.
 
-The JSON registry remains the versioned interchange manifest; this .rpr catalogue is the executable language-side view. They must be reconciled by repository validation before adapters are promoted. No second-language classifier or helper is added by this workstream.
-
-## First executable policy
-
-`language-fabric/v2/examples/reaper_migration_policy.rpr` codifies the migration admission rule in Reaper: a foreign source may execute only when its frontend, semantic bridge, IR verifier, backend, conformance evidence, explicit capability grant and resource budget are all present. Its negative cases are conformance examples, not an execution engine.
-
-The migration inventory and executable intake catalogue are implemented in Reaper source. No C classifier or foreign-language helper is part of this workstream. Existing C/Python components elsewhere in Reaper remain legacy bootstrap dependencies that must be replaced before the final self-contained release gate passes.
-
-
----
-
-## Current 13-repository execution baseline — 2027-01-01
-
-The initial ten-repository table above is historical. The current connected portfolio contains **13 repositories**. The machine-readable, current baseline is `migration/reaper-ecosystem-adoption.v1.json`; it supersedes the original ten-repository ownership table and records tracked `.rpr` / `.py` extension counts.
-
-| Repository | Tracked `.rpr` | Tracked `.py` | Reaper-owned responsibility | Retained native boundary |
-|---|---:|---:|---|---|
-| Pytyliki | 362 | 0 | hardware workflows, evidence, diagnostics | C11 core; Rust EDAC |
-| Reaper | 3,164 | 0 | language, compiler, standard library, toolchain | C17 runtime/ABI; DABI64/ELF |
-| OPlague | 469 | 0 | device workbench and driver/package policy | Rust/Slint; Windows device APIs |
-| VentuSample | 344 | 0 | beat/pack generation, manifests, QA | C++20/C11 DSP; Qt |
-| DAK | 6,256 | 0 | system policy, services and application integration | C11 kernel; C++20/Qt |
-| Kaskad | 293 | 0 | theory, exact models and research evidence | optional verified C/C++ kernels |
-| SAM | 300 | 0 | merge policy, queues, audit and reconciliation | C#/.NET; GitHub transport |
-| Kungen | 199 | 0 | handbook/reader workflow and learning policy | native presentation/filesystem adapters |
-| Potreby | 2,451 | 1,618 | game rules, combat, AI, replay and validation | C++20 combat/rendering; C11 primitives |
-| DIND | 400 | 0 | animation, compositing and production orchestration | native media/rendering providers |
-| Noi | 95 | 0 | offline media workstation and look-development policy | C++20 media kernel; FFmpeg/FFplay |
-| Builder-UPT | 61 | 0 | build graph, execution, safety and packaging | OS process adapter; external toolchains |
-| HopeYouRise | 49 | 12 | engine integration and game-domain policy | C17 engine; C# editor; optional Zig |
-
-These are tracked filename counts, not implementation-completeness scores. A zero Python-file count does not prove Python independence: packaging metadata, CI actions, shell launchers, external generators or Reaper's own transitional host may still require it. Potreby and HopeYouRise have 1,630 tracked Python files between them and are the first source-level migration priorities after the ownership contracts.
-
-### Per-repository executable ownership contracts
-
-Each repository now has the same three inspectable artifacts, with a domain-specific role and native boundary:
-
-- `reaper/portfolio_adoption_v1.rpr` — machine-readable ownership profile.
-- `reaper/tests/portfolio_adoption_v1_tests.rpr` — executable policy/conformance test.
-- `docs/REAPER_FIRST_ARCHITECTURE_V1.md` — migration and acceptance policy.
-
-All 13 profiles intentionally report `IN_PROGRESS`. Creating an adapter or profile is not proof that every legacy implementation has been replaced. The remaining waves are source behavior migration, native Reaper bootstrap completion, Python-free CI/tooling, and release-level parity verification.
+The per-repository profile/test/doc trio is policy and ownership evidence, not proof that the tracked foreign source has already been rewritten. All 13 profiles intentionally remain MIGRATION_IN_PROGRESS.
