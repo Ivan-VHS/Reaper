@@ -21,14 +21,14 @@
     },
     {
       "name": "Reaper",
-      "rpr_files": 3170,
+      "rpr_files": 3188,
       "python_files": 0,
       "native_boundary": [
         "C17 runtime/ABI",
         "DABI64/ELF"
       ],
       "domain": "language, compiler, standard library and toolchain",
-      "migration_note": "Native C17 coverage and self-hosted bootstrap remain partial; compatibility-host retirement is a hard gate."
+      "migration_note": "The main tree has zero tracked .py sources and 3,188 .rpr files. However, pyproject.toml still declares Python/setuptools entry points and .github/workflows/ci.yml still runs Python compatibility commands and wheel packaging. The C17 backend is bounded and self-host/bootstrap parity remains partial; do not claim a Python-free production toolchain yet."
     },
     {
       "name": "OPlague",
