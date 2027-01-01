@@ -31,8 +31,10 @@ craft valid_relative_path(path) {
     yield true
 }
 
-craft valid_sha1(value) {
-    when kind(value) != "text" or size(value) != 40 { yield false }
+craft valid_git_blob_id(value) {
+    when kind(value) != "text" or not contains([40, 64], size(value)) {
+        yield false
+    }
     vary index := 0
     loop while index < size(value) {
         when not contains("0123456789abcdef", value[index]) { yield false }
@@ -69,7 +71,7 @@ export craft source_record(path, source_kind, source_sha, target_path, state, ev
     when not valid_source_kind(path, source_kind) {
         yield [false, [], "source-kind-extension-mismatch"]
     }
-    when not valid_sha1(source_sha) { yield [false, [], "invalid-source-blob-sha"] }
+    when not valid_git_blob_id(source_sha) { yield [false, [], "invalid-source-blob-sha"] }
     when not valid_relative_path(target_path) or not ends_with(target_path, ".rpr") {
         yield [false, [], "invalid-reaper-target-path"]
     }
