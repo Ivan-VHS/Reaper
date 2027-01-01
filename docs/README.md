@@ -64,7 +64,9 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 
 - [Reaper Game Script Sandbox Admission Policy v1](REAPER_GAME_SCRIPT_SANDBOX_POLICY_V1.md) — exact gameplay capability allowlist and bounded memory/instruction/stack/command/host-call admission; sandbox executor remains a separate implementation gate.
 - [Reaper Game Engine Policy v1](REAPER_GAME_ENGINE_POLICY_V1.md) — pure validation for DAK game-runtime commands, Q16.16 values, bounded batches, world generations and fixed-step admission; native simulation remains DAK-owned.
-- [Понбл Fighter Profile v1](PONBL_FIGHTER_PROFILE_V1.md) — simultaneous two-fighter action admission, deterministic presentation ordering and bounded visual cue records; no renderer or combat outcome resolver is claimed.
+
+- [Reaper Unified Sprite Forge v1](REAPER_UNIFIED_SPRITE_FORGE_V1.md) — deterministic shared-palette sprite normalization, RGBA8 batch processing and the `sprite.set` asset-assignment boundary; renderer and file decoders remain host-owned.
+
 - [DAK AETHER-PULSE policy profile v1](DAK_AETHER_PULSE_POLICY_PROFILE_V1.md) — DAK-owned pure Reaper policy over bounded local performance aggregates; no new language syntax or ambient system effects.
 - [Reaper Game Forge v1](REAPER_GAME_FORGE_V1.md) — 24 game-domain contracts, deterministic dependency validation, bounded tick/profile policies and explicit Pytyliki/platform-host ownership; not a game-engine runtime.
 - [HopeYouRise Real-Time Combat v1](HOPE_YOU_RISE_COMBAT_V1.md) — Reaper-owned online fighter decision policy, continuous Q16.16 sensor model, attack windows and contact adjudication; collision physics and presentation remain delegated.
