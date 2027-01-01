@@ -3,9 +3,7 @@ import "../../stdlib/saas_common.rpr" as saas
 import "../../frameworks/studio_experience.rpr" as design
 import "../../frameworks/studio_evolution.rpr" as evolution
 import "../../frameworks/studio_view_model.rpr" as view
-import "../../frameworks/studio_adaptive_experience.rpr" as adaptive
-import "../../frameworks/studio_dimension_constructors.rpr" as dimensions
-import "../../frameworks/studio_portfolio.rpr" as portfolio
+import "../../studio/experience_shell.rpr" as shell
 
 export craft product_count() {
     yield size(design["studio_product_profiles"]())
