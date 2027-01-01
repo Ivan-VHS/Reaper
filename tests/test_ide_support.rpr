@@ -67,6 +67,22 @@ craft HighlightTests__test_rpr2_files_are_indexed_and_highlighted(self) {
     make _ := self["assertIn"](["keyword", "emit"], values)
 }
 
+craft HighlightTests__test_ka_extension_uses_the_ukrainian_reaper_profile(self) {
+    make source := "нехай значення := 7\nвивести значення"
+    make spans := highlight_spans(source, "sample.ka")
+    make values := "[(span.kind, source[span.start:span.end]) for span in spans]"
+    make _ := self["assertIn"](["keyword", "нехай"], values)
+    make _ := self["assertIn"](["keyword", "вивести"], values)
+}
+
+craft HighlightTests__test_foreign_grammars_are_not_coloured_as_reaper(self) {
+    each extension in [".gdr", ".ptl", ".opl"] {
+        make source := "make target := 7"
+        make spans := highlight_spans(source, "sample" ++ extension)
+        make _ := self["assertEqual"](len(spans), 0)
+    }
+}
+
 craft HighlightTests__test_russian_keywords_and_unicode_identifiers(self) {
     make source := "пусть значение := 7"
     make spans := highlight_spans(source)
