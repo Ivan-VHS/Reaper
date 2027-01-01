@@ -61,6 +61,18 @@ class GitHubLinguistReadinessTests(unittest.TestCase):
         for fixture in fixtures:
             self.assertFalse(all(pattern.search(fixture) for pattern in patterns))
 
+    def test_textmate_profiles_have_distinct_scopes_and_extensions(self) -> None:
+        cases = (
+            ("Reaper.tmLanguage.json", "source.reaper", ["rpr", "rpr2"]),
+            ("Most.tmLanguage.json", "source.most", ["most"]),
+            ("KA.tmLanguage.json", "source.ka", ["ka"]),
+        )
+        for filename, scope, extensions in cases:
+            grammar = json.loads((ROOT / "editors" / "textmate" / filename).read_text(encoding="utf-8"))
+            self.assertEqual(grammar["scopeName"], scope, filename)
+            self.assertEqual(grammar["fileTypes"], extensions, filename)
+            self.assertTrue(grammar["patterns"], filename)
+
     def test_readiness_report_does_not_claim_external_adoption(self) -> None:
         report = MODULE.analyze(ROOT)
         self.assertTrue(report["static_package_valid"], report["static_errors"])
