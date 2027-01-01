@@ -1,19 +1,10 @@
 <!-- Reaper README · English (US) · project maintainer: Ivan-VHS -->
+<!-- Reaper / editorial README identity 2027 -->
 <div align="center">
-<img src="assets/reaper-hero.svg" alt="Reaper language and toolchain hero artwork" width="100%" />
-<img src="assets/reaper-architecture.svg" alt="Reaper source-to-runtime architecture diagram" width="49%" />
-<img src="assets/screenshots/reaper-studio.png" alt="Reaper Studio desktop screenshot" width="49%" />
-
-# Reaper — Flow-First Programming Language
-
-**One semantic core. Typed FlowIR. Verified lowering. Predictable execution.**
-
-[English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
-
-<img src="https://img.shields.io/badge/Language-.rpr-161616?style=for-the-badge" alt="Reaper .rpr language" />
-<img src="https://img.shields.io/badge/Pipeline-typed_FlowIR-f0c94a?style=for-the-badge" alt="Typed FlowIR" />
-<img src="https://img.shields.io/badge/Tooling-CLI%20%7C%20Studio-161616?style=for-the-badge" alt="CLI and Studio tooling" />
-<img src="https://img.shields.io/badge/README-4_languages-f0c94a?style=for-the-badge" alt="Four languages" />
+<img src="docs/brand/readme-cover-2027.svg" alt="Reaper editorial identity cover" width="100%" />
+<h1>Reaper — Flow-First Programming Language</h1>
+<p><strong>One semantic core. Typed FlowIR. Verified lowering. Predictable execution.</strong></p>
+<p><a href="README.md">English</a> · <a href="README.uk.md">Українська</a> · <a href="README.ru.md">Русский</a> · <a href="README.zh-CN.md">简体中文</a></p>
 </div>
 
 ## About
@@ -96,7 +87,6 @@ Reaper `.rpr` is the canonical language and semantic source. The native C17 back
 - [Licensing and collaboration](LICENSING_AND_COLLABORATION.md)
 - [Release history](https://github.com/Ivan-VHS/Reaper/releases)
 
-
 The native C17 backend and self-host bootstrap are not yet feature-complete. The broad compatibility host is transitional; no native/self-hosting claim is made until the Python-absent acceptance gates pass.
 
 - [Portfolio-wide Reaper migration — 13 repositories](docs/REAPER_ECOSYSTEM_MIGRATION_V1.md)
@@ -108,3 +98,11 @@ Reaper (`.rpr`) is the canonical language for this repository's application logi
 ## Maintainer
 
 [ Ivan-VHS ](https://github.com/Ivan-VHS) · [License](LICENSE)
+
+## Visual identity and evidence
+
+The cover is an editorial brand asset, not a product screenshot. The previously committed `assets/screenshots/reaper-studio.png` is a Windows host desktop with runner logs, not a Reaper Studio capture, so it is intentionally excluded from the visual showcase. A real product screenshot must be captured from a named build and tied to its commit, platform and capture context.
+
+---
+
+> 以简驭繁，以法成形。
