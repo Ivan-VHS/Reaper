@@ -40,6 +40,7 @@
       "contribution": "Implement the portfolio roadmap and Reaper source controller, including typed dispatch-envelope generation, host adapter envelopes, conformance tests and the 13-repository evidence matrix.",
       "deliverables": [
         "docs/PORTFOLIO_ROADMAP_2027.md",
+        "docs/NEXT10_PORTFOLIO_FORECAST_2027-01-01.md",
         "portfolio-roadmap.v1.json",
         "portfolio-roadmap.v1.schema.json",
         "automation/portfolio/roadmap_controller.rpr",
