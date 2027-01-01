@@ -1,0 +1,299 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Ivan-VHS/Reaper/main/schemas/application-modules.v1.schema.json",
+  "title": "Ivan-VHS Application Modules Manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "schema_uri",
+    "product",
+    "modules",
+    "canonical_records",
+    "compatibility",
+    "migration",
+    "invariants"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "schema_uri": {
+      "type": "string",
+      "format": "uri"
+    },
+    "product": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "user_visible_surfaces",
+        "canonical_entry_points"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2
+        },
+        "kind": {
+          "enum": [
+            "native_workbench",
+            "programming_language_toolchain",
+            "operating_system_family",
+            "research_corpus",
+            "delivery_control_plane",
+            "handbook",
+            "game_application",
+            "creative_production_studio",
+            "media_workstation",
+            "build_release_workbench",
+            "reusable_game_engine"
+          ]
+        },
+        "user_visible_surfaces": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 2
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "canonical_entry_points": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 2
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "non_goals": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "modules": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "responsibility",
+          "owns",
+          "public_contracts",
+          "implementation_roots"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]*$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 2
+          },
+          "responsibility": {
+            "type": "string",
+            "minLength": 24
+          },
+          "owns": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 2
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "public_contracts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 2
+            }
+          },
+          "implementation_roots": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "depends_on": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9._-]*$"
+            }
+          }
+        }
+      }
+    },
+    "canonical_records": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "api_contracts",
+        "domain_data",
+        "settings",
+        "project_history",
+        "provenance"
+      ],
+      "properties": {
+        "api_contracts": {
+          "type": "string",
+          "minLength": 20
+        },
+        "domain_data": {
+          "type": "string",
+          "minLength": 20
+        },
+        "settings": {
+          "type": "string",
+          "minLength": 20
+        },
+        "project_history": {
+          "type": "string",
+          "minLength": 20
+        },
+        "provenance": {
+          "type": "string",
+          "minLength": 20
+        }
+      }
+    },
+    "compatibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "policy",
+        "aliases",
+        "preserve_public_contracts"
+      ],
+      "properties": {
+        "policy": {
+          "enum": [
+            "temporary_facade_until_migration_complete"
+          ]
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "legacy_name",
+              "canonical_target",
+              "status",
+              "removal_gate"
+            ],
+            "properties": {
+              "legacy_name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "canonical_target": {
+                "type": "string",
+                "minLength": 1
+              },
+              "status": {
+                "enum": [
+                  "inventory_required",
+                  "facade_required",
+                  "active",
+                  "retired_after_verification"
+                ]
+              },
+              "removal_gate": {
+                "type": "string",
+                "minLength": 24
+              }
+            }
+          }
+        },
+        "preserve_public_contracts": {
+          "const": true
+        }
+      }
+    },
+    "migration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "current_phase",
+        "phases",
+        "cleanup_gate",
+        "destructive_cleanup_authorized"
+      ],
+      "properties": {
+        "current_phase": {
+          "enum": [
+            "inventory_and_target_mapping",
+            "module_extraction",
+            "compatibility_routing",
+            "parity_verification",
+            "legacy_cleanup",
+            "complete"
+          ]
+        },
+        "phases": {
+          "type": "array",
+          "minItems": 5,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "exit_criteria"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "exit_criteria": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 12
+                },
+                "minItems": 1
+              }
+            }
+          }
+        },
+        "cleanup_gate": {
+          "type": "array",
+          "minItems": 5,
+          "items": {
+            "type": "string",
+            "minLength": 18
+          }
+        },
+        "destructive_cleanup_authorized": {
+          "const": false
+        }
+      }
+    },
+    "invariants": {
+      "type": "array",
+      "minItems": 5,
+      "items": {
+        "type": "string",
+        "minLength": 18
+      }
+    }
+  }
+}

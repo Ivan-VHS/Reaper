@@ -1,18 +1,18 @@
 {
   "schema_version": 1,
-  "task_id": "2027-01-01-hyr-replay-zig-foundation",
+  "task_id": "2027-01-01-application-modularization",
   "repository": "Ivan-VHS/Reaper",
-  "contribution": "Add Reaper-owned game/runtime/policy revision admission, replay-frame and checkpoint ordering validators, explicit replay module/flow ownership and tests, remove the stale HYR audio-runtime assignment, and coordinate the 13-repository work order.",
+  "contribution": "Establish a repository-specific modular application target map for Reaper: keep its complete user-facing product, give each internal capability one canonical module owner, preserve APIs and all persisted user/project records, and gate legacy deletion on caller inventory, compatibility, parity and rollback evidence.",
   "deliverables": [
-    "applications/hope_you_rise/replay_policy.rpr",
-    "tests/hope_you_rise_replay_policy.rpr",
-    "docs/HYR_REPLAY_REAPER_POLICY_V1.md",
+    "docs/APPLICATION_MODULARIZATION_V1.md",
+    "config/application-modules.v1.json",
+    ".portfolio/history/2027-01-01-hyr-replay-zig-foundation.json",
+    "schemas/application-modules.v1.schema.json",
+    "docs/APPLICATION_MODULARIZATION_PORTFOLIO_STANDARD_V1.md",
+    "portfolio-work-orders/2027-01-01-hyr-replay-zig-foundation.json",
     "portfolio-work-order.json",
-    ".portfolio/task.json",
-    "applications/hope_you_rise/manifest.v1.json",
-    "applications/hope_you_rise/architecture_policy.rpr",
-    "tests/hope_you_rise_architecture.rpr"
+    ".portfolio/task.json"
   ],
-  "evidence": "Reaper replay policy/test source and architecture/manifest integration are present on feat/hyr-replay-foundation-2027-01-01. The stale HYR audio-runtime assignment and audio output capability have been removed; the application manifest now points to Reaper replay policy, while audio implementation remains with VentuSample and file access remains with DAK. Reaper policy tests and global portfolio gate remain pending.",
+  "evidence": "Canonical module schema and portfolio migration standard committed on feat/modular-apps-20270101; the prior portfolio work order and Reaper task record are archived; the new work order lists all 13 repositories with distinct role-fit contributions, manifests, documentation and archived history. Source extraction, alias inventory, parity, global gate and physical cleanup remain later gated phases. Twelve repositories also retain their existing config/.portfolio/task.json path as an active compatibility mirror with an archived prior record; Reaper uses only the canonical root .portfolio task record.",
   "status": "implemented"
 }
