@@ -1,6 +1,7 @@
 # Master Reaper Ecosystem Addons Index v1
 # Embeds all 11 sibling repositories as Reaper language, backend, and native extensions.
 
+import "reaper/addon.rpr" as addon_reaper
 import "dak/addon.rpr" as addon_dak
 import "dind/addon.rpr" as addon_dind
 import "builder_upt/addon.rpr" as addon_builder_upt
@@ -12,12 +13,14 @@ import "ventusample/addon.rpr" as addon_ventusample
 import "pytyliki/addon.rpr" as addon_pytyliki
 import "oplague/addon.rpr" as addon_oplague
 import "potreby/addon.rpr" as addon_potreby
+import "hope_you_rise/addon.rpr" as addon_hyr
 
 make ECOSYSTEM_ADDONS_SCHEMA := "reaper.ecosystem-addons-index.v1"
-make EMBEDDED_ADDON_COUNT := 11
+make EMBEDDED_ADDON_COUNT := 13
 
 craft list_registered_extensions() {
     yield [
+        addon_reaper["register_backend_extension"](),
         addon_dak["register_backend_extension"](),
         addon_dind["register_backend_extension"](),
         addon_builder_upt["register_backend_extension"](),
@@ -28,7 +31,8 @@ craft list_registered_extensions() {
         addon_ventusample["register_backend_extension"](),
         addon_pytyliki["register_backend_extension"](),
         addon_oplague["register_backend_extension"](),
-        addon_potreby["register_backend_extension"]()
+        addon_potreby["register_backend_extension"](),
+        addon_hyr["register_backend_extension"]()
     ]
 }
 

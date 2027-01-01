@@ -1,18 +1,25 @@
 {
   "schema_version": 1,
-  "task_id": "2027-01-01-hyr-replay-zig-foundation",
+  "task_id": "2027-01-01-unified-reaper-ecosystem-kernel",
   "repository": "Ivan-VHS/Reaper",
-  "contribution": "Add Reaper-owned game/runtime/policy revision admission, replay-frame and checkpoint ordering validators, explicit replay module/flow ownership and tests, remove the stale HYR audio-runtime assignment, and coordinate the 13-repository work order.",
+  "contribution": "Implement Reaper's unified 13-repository kernel: one C17 provider registry and dispatch entrypoint, explicit ABI/effect/resource checks, language-level catalogue, 13 add-on/core registrations, native conformance tests and portfolio work order. Reaper coordinates and owns shared language/policy/dispatch; domain implementation and privileges remain with their owner repositories.",
   "deliverables": [
-    "applications/hope_you_rise/replay_policy.rpr",
-    "tests/hope_you_rise_replay_policy.rpr",
-    "docs/HYR_REPLAY_REAPER_POLICY_V1.md",
+    "include/reaper/repository_kernel.h",
+    "src/repository_kernel.c",
+    "tests/test_repository_kernel.c",
+    "core/repository_kernel.rpr",
+    "core/repository_kernel.v1.json",
+    "core/ecosystem_core.v2.json",
+    "addons/ecosystem/registry.v2.json",
+    "addons/ecosystem/index.rpr",
+    "src/ecosystem_addons.c",
+    "src/ecosystem_core.c",
+    "CMakeLists.txt",
+    "docs/REAPER_ECOSYSTEM_CORE.md",
+    "docs/ECOSYSTEM_ADDONS.md",
     "portfolio-work-order.json",
-    ".portfolio/task.json",
-    "applications/hope_you_rise/manifest.v1.json",
-    "applications/hope_you_rise/architecture_policy.rpr",
-    "tests/hope_you_rise_architecture.rpr"
+    ".portfolio/task.json"
   ],
-  "evidence": "Reaper replay policy/test source and architecture/manifest integration are present on feat/hyr-replay-foundation-2027-01-01. The stale HYR audio-runtime assignment and audio output capability have been removed; the application manifest now points to Reaper replay policy, while audio implementation remains with VentuSample and file access remains with DAK. Reaper policy tests and global portfolio gate remain pending.",
+  "evidence": "C17 dispatch kernel, CMake/CTest target, 13-entry core/add-on registries, Reaper-language catalogues, and cross-repository provider contracts have been committed on feat/reaper-unified-ecosystem-kernel-2027-01-01. Build/CTest and remote provider runtime registration are pending; no native provider execution or full parity is claimed.",
   "status": "implemented"
 }

@@ -55,6 +55,19 @@ add_library(reaper_repo_fabric STATIC src/repo_fabric.c)
 target_include_directories(reaper_repo_fabric PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(reaper_repo_fabric PUBLIC reaper_sha256)
 
+# Canonical C17 dispatch kernel for the 13-repository Reaper ecosystem.
+add_library(reaper_repository_kernel STATIC
+    src/repository_kernel.c
+    src/ecosystem_addons.c
+    src/ecosystem_core.c
+)
+target_include_directories(reaper_repository_kernel PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_repository_kernel PRIVATE /W4)
+else()
+    target_compile_options(reaper_repository_kernel PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 # Runtime-sized automatic arrays make stack consumption input-dependent.
 # Reject them in every GNU/Clang-family C target to keep native memory bounds explicit.
 if(CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
@@ -1293,6 +1306,11 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-federation-gate-tests PRIVATE reaper_federation_gate)
  reaper_enable_native_test_assertions(reaper-federation-gate-tests)
  add_test(NAME native-federation-admission-gate COMMAND reaper-federation-gate-tests)
+
+    add_executable(reaper-repository-kernel-tests tests/test_repository_kernel.c)
+    target_link_libraries(reaper-repository-kernel-tests PRIVATE reaper_repository_kernel)
+    reaper_enable_native_test_assertions(reaper-repository-kernel-tests)
+    add_test(NAME native-reaper-repository-kernel-v1 COMMAND reaper-repository-kernel-tests)
 
  add_executable(reaper-strict-types-v1-tests tests/test_strict_types_v1.c)
  target_link_libraries(reaper-strict-types-v1-tests PRIVATE reaper_strict_types_v1)

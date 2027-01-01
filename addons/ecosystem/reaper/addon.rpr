@@ -1,0 +1,30 @@
+# Reaper Ecosystem Addon: canonical language and compiler core
+# Layer: language-and-toolchain | Native target: reaper-c17-subset
+
+make ADDON_SCHEMA := "reaper.ecosystem-addon.v1"
+make ADDON_ID := "reaper.addon.reaper"
+make SOURCE_REPO := "Ivan-VHS/Reaper"
+make ADDON_LAYER := "language-and-toolchain"
+make NATIVE_TARGET := "reaper-c17-subset"
+make ADDON_ROLE := "Canonical Reaper language semantics, compiler graph, typed FlowIR, verifier, runtime and Studio"
+make CAPABILITIES := ["language-semantics", "compiler-facade", "typed-flowir", "effect-gate", "verified-lowering", "stdlib", "studio", "lsp-dap", "package-tooling", "portfolio-orchestration"]
+
+craft capabilities() {
+    yield CAPABILITIES
+}
+
+craft register_backend_extension() {
+    yield {
+        "schema": ADDON_SCHEMA,
+        "id": ADDON_ID,
+        "source_repo": SOURCE_REPO,
+        "layer": ADDON_LAYER,
+        "native_target": NATIVE_TARGET,
+        "capabilities": CAPABILITIES,
+        "parity_required": true
+    }
+}
+
+craft addon_status() {
+    yield ADDON_ID ++ " | target=" ++ NATIVE_TARGET ++ " | layer=" ++ ADDON_LAYER
+}

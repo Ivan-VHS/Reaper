@@ -1,0 +1,1030 @@
+{
+  "schema": "reaper.repository-kernel.v1",
+  "version": 1,
+  "host_repository": "Ivan-VHS/Reaper",
+  "canonical_language": "Reaper",
+  "canonical_source_extension": ".rpr",
+  "repository_count": 13,
+  "operation_count": 102,
+  "native_entrypoint": "reaper_repository_call_v1",
+  "registration_entrypoint": "reaper_repository_provider_register_v1",
+  "abi": {
+    "name": "ReaperRepositoryProviderV1",
+    "version": 1,
+    "contract_version": 1,
+    "language_boundary": "Reaper policy and typed requests -> bounded C17 host ABI -> repository-owned provider"
+  },
+  "runtime_state": {
+    "registered_external_providers": 0,
+    "external_provider_contracts": 12,
+    "dispatcher": "implemented",
+    "complete_domain_runtime_federation": false
+  },
+  "execution_model": {
+    "provider_callbacks": "trusted native code; never treated as a sandbox",
+    "registration": "explicit startup registration only",
+    "effect_policy": "per-repository allowlist and per-call explicit grant",
+    "unavailable_provider": "fail closed with provider-unavailable",
+    "import_policy": "inspection and contract loading do not auto-execute imported source",
+    "ownership": "one authoritative implementation owner per domain capability"
+  },
+  "repositories": [
+    {
+      "id": "reaper",
+      "repository": "Ivan-VHS/Reaper",
+      "role": "canonical-language-and-toolchain",
+      "authoritative_runtime": "Reaper language/compiler/FlowIR/VM/Studio",
+      "native_target": "reaper-c17-subset",
+      "provider_contract": "core/repository_kernel.rpr",
+      "provider_state": "in_process_core",
+      "capabilities": [
+        "language semantics",
+        "compiler and typed FlowIR",
+        "effect analysis and verification",
+        "verified lowering",
+        "standard library",
+        "Studio/LSP/DAP",
+        "package and project tooling"
+      ],
+      "operations": [
+        {
+          "id": "language.source.resolve",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 4096
+        },
+        {
+          "id": "language.parse",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 65536
+        },
+        {
+          "id": "language.compile",
+          "required_effects": [
+            "build"
+          ],
+          "max_payload_bytes": 65536
+        },
+        {
+          "id": "language.flowir.verify",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 65536
+        },
+        {
+          "id": "language.lower",
+          "required_effects": [
+            "build"
+          ],
+          "max_payload_bytes": 65536
+        },
+        {
+          "id": "language.debug.query",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 16384
+        },
+        {
+          "id": "studio.project.open",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 16384
+        },
+        {
+          "id": "package.resolve",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "portfolio.verify",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 32768
+        }
+      ]
+    },
+    {
+      "id": "dak",
+      "repository": "Ivan-VHS/DAK",
+      "role": "operating-system-kernel",
+      "authoritative_runtime": "DAK C/C++ kernel, DABI64 and platform services",
+      "native_target": "dak-dabi64-v1",
+      "provider_contract": "integrations/reaper/provider.v1.json",
+      "provider_state": "contract_only",
+      "capabilities": [
+        "boot and kernel handoff",
+        "DABI64 and syscalls",
+        "memory and process model",
+        "VFS and package system",
+        "device lifecycle",
+        "service supervision and IPC",
+        "Mora desktop"
+      ],
+      "operations": [
+        {
+          "id": "kernel.boot.inspect",
+          "required_effects": [
+            "state.read",
+            "hardware.read"
+          ],
+          "max_payload_bytes": 4096
+        },
+        {
+          "id": "kernel.memory.inspect",
+          "required_effects": [
+            "hardware.read"
+          ],
+          "max_payload_bytes": 4096
+        },
+        {
+          "id": "process.snapshot.read",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 16384
+        },
+        {
+          "id": "service.status.read",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 16384
+        },
+        {
+          "id": "vfs.file.read",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 65536
+        },
+        {
+          "id": "package.plan.validate",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "package.apply",
+          "required_effects": [
+            "state.write",
+            "kernel.privilege"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "device.lifecycle.apply",
+          "required_effects": [
+            "hardware.write",
+            "kernel.privilege"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "desktop.session.launch",
+          "required_effects": [
+            "process.execute"
+          ],
+          "max_payload_bytes": 16384
+        }
+      ]
+    },
+    {
+      "id": "pytyliki",
+      "repository": "Ivan-VHS/Pytyliki",
+      "role": "native-hardware-and-compute",
+      "authoritative_runtime": "Pytyliki C11 native core and versioned C ABI",
+      "native_target": "elf64",
+      "provider_contract": "integrations/reaper/provider.v1.json",
+      "provider_state": "contract_only",
+      "capabilities": [
+        "processor and ISA discovery",
+        "CPU and memory measurements",
+        "bounded matrix workloads",
+        "SIMD and hardware IR",
+        "arenas and pools",
+        "source diagnostics"
+      ],
+      "operations": [
+        {
+          "id": "processor.profile.read",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 8192
+        },
+        {
+          "id": "isa.capabilities.read",
+          "required_effects": [
+            "hardware.read"
+          ],
+          "max_payload_bytes": 8192
+        },
+        {
+          "id": "cpu.measure.run",
+          "required_effects": [
+            "hardware.read",
+            "research.compute"
+          ],
+          "max_payload_bytes": 16384
+        },
+        {
+          "id": "memory.measure.run",
+          "required_effects": [
+            "hardware.read",
+            "research.compute"
+          ],
+          "max_payload_bytes": 16384
+        },
+        {
+          "id": "matrix.measure.run",
+          "required_effects": [
+            "research.compute"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "arena.budget.inspect",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 8192
+        },
+        {
+          "id": "source.diagnose",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 65536
+        },
+        {
+          "id": "abi.profile.validate",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 8192
+        }
+      ]
+    },
+    {
+      "id": "oplague",
+      "repository": "Ivan-VHS/OPlague",
+      "role": "device-and-driver-safety",
+      "authoritative_runtime": "OPlague device workbench and qualified Windows management adapters",
+      "native_target": "elf64",
+      "provider_contract": "integrations/reaper/provider.v1.json",
+      "provider_state": "contract_only",
+      "capabilities": [
+        "PnP inventory",
+        "INF/ZIP/UDRV inspection",
+        "manifest and hash verification",
+        "Authenticode evidence",
+        "driver compatibility review",
+        "guarded install and recovery"
+      ],
+      "operations": [
+        {
+          "id": "device.inventory.read",
+          "required_effects": [
+            "hardware.read"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "device.snapshot.read",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "driver.package.inspect",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 65536
+        },
+        {
+          "id": "driver.package.verify",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "driver.compatibility.assess",
+          "required_effects": [
+            "hardware.read",
+            "research.compute"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "driver.install",
+          "required_effects": [
+            "state.write",
+            "hardware.write"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "driver.recover",
+          "required_effects": [
+            "state.write",
+            "hardware.write"
+          ],
+          "max_payload_bytes": 32768
+        }
+      ]
+    },
+    {
+      "id": "ventusample",
+      "repository": "Ivan-VHS/VentuSample",
+      "role": "audio-and-dsp",
+      "authoritative_runtime": "VentuSample C++20 audio, signal graph and DSP engine",
+      "native_target": "x86_64",
+      "provider_contract": "integrations/reaper/provider.v1.json",
+      "provider_state": "contract_only",
+      "capabilities": [
+        "beat and loop generation",
+        "samples and one-shots",
+        "chopping and arrangement",
+        "DSP and signal graphs",
+        "analysis and mastering",
+        "offline rendering",
+        "WAV/MIDI/pack export",
+        "playback"
+      ],
+      "operations": [
+        {
+          "id": "audio.project.open",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "audio.generation.run",
+          "required_effects": [
+            "state.write"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "audio.arrangement.apply",
+          "required_effects": [
+            "state.write"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "audio.dsp.render",
+          "required_effects": [
+            "audio.render"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "audio.analyze",
+          "required_effects": [
+            "state.read",
+            "research.compute"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "audio.master",
+          "required_effects": [
+            "audio.render"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "audio.export",
+          "required_effects": [
+            "state.write",
+            "audio.render"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "audio.playback.start",
+          "required_effects": [
+            "audio.render"
+          ],
+          "max_payload_bytes": 8192
+        }
+      ]
+    },
+    {
+      "id": "kaskad",
+      "repository": "Ivan-VHS/Kaskad",
+      "role": "exact-mathematics-and-research",
+      "authoritative_runtime": "Kaskad exact arithmetic and formal research corpus",
+      "native_target": "x86_64",
+      "provider_contract": "integrations/reaper/provider.v1.json",
+      "provider_state": "contract_only",
+      "capabilities": [
+        "base-1000 cascade arithmetic",
+        "exact calculations",
+        "formal definitions and proofs",
+        "counterexamples",
+        "reproducible experiments",
+        "research publication"
+      ],
+      "operations": [
+        {
+          "id": "math.exact.evaluate",
+          "required_effects": [
+            "research.compute"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "math.cascade.transform",
+          "required_effects": [
+            "research.compute"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "research.claim.validate",
+          "required_effects": [
+            "state.read",
+            "research.compute"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "research.proof.link",
+          "required_effects": [
+            "state.write"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "research.counterexample.record",
+          "required_effects": [
+            "state.write"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "research.experiment.run",
+          "required_effects": [
+            "research.compute"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "research.artifact.publish",
+          "required_effects": [
+            "state.write"
+          ],
+          "max_payload_bytes": 32768
+        }
+      ]
+    },
+    {
+      "id": "sam",
+      "repository": "Ivan-VHS/SAM",
+      "role": "guarded-git-delivery",
+      "authoritative_runtime": "SAM merge-policy control plane and single GitHub actuator",
+      "native_target": "x86_64",
+      "provider_contract": "integrations/reaper/provider.v1.json",
+      "provider_state": "contract_only",
+      "capabilities": [
+        "PR eligibility",
+        "review and CI evidence",
+        "merge queues",
+        "decision receipts",
+        "guarded auto-merge",
+        "remote reconciliation",
+        "audit"
+      ],
+      "operations": [
+        {
+          "id": "git.review.assess",
+          "required_effects": [
+            "state.read",
+            "network"
+          ],
+          "max_payload_bytes": 16384
+        },
+        {
+          "id": "git.queue.plan",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "git.receipt.read",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 16384
+        },
+        {
+          "id": "git.automerge.request",
+          "required_effects": [
+            "git.actuation",
+            "network"
+          ],
+          "max_payload_bytes": 16384
+        },
+        {
+          "id": "git.remote.reconcile",
+          "required_effects": [
+            "network"
+          ],
+          "max_payload_bytes": 16384
+        },
+        {
+          "id": "git.audit.export",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 32768
+        }
+      ]
+    },
+    {
+      "id": "kungen",
+      "repository": "Ivan-VHS/Kungen",
+      "role": "curriculum-and-knowledge",
+      "authoritative_runtime": "Kungen curriculum corpus and editorial/publishing workflow",
+      "native_target": "dak-dabi64-v1",
+      "provider_contract": "integrations/reaper/provider.v1.json",
+      "provider_state": "contract_only",
+      "capabilities": [
+        "karate curriculum",
+        "technical reference",
+        "lesson planning",
+        "assessment",
+        "instructor development",
+        "safeguarding",
+        "editorial governance"
+      ],
+      "operations": [
+        {
+          "id": "curriculum.search",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "curriculum.validate",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "training.progress.read",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 16384
+        },
+        {
+          "id": "lesson.plan",
+          "required_effects": [
+            "state.write"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "assessment.build",
+          "required_effects": [
+            "state.write"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "safeguarding.check",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 16384
+        },
+        {
+          "id": "curriculum.publish",
+          "required_effects": [
+            "state.write",
+            "publish"
+          ],
+          "max_payload_bytes": 32768
+        }
+      ]
+    },
+    {
+      "id": "potreby",
+      "repository": "Ivan-VHS/Potreby",
+      "role": "fighting-game-runtime",
+      "authoritative_runtime": "Potreby C++20 deterministic combat/gameplay runtime",
+      "native_target": "x86_64",
+      "provider_contract": "integrations/reaper/provider.v1.json",
+      "provider_state": "contract_only",
+      "capabilities": [
+        "eight-cell round plans",
+        "Hand/Foot/Guard actions",
+        "deterministic combat",
+        "fighters and arenas",
+        "hitbox/hurtbox/pushbox",
+        "asset integrity",
+        "replay evidence"
+      ],
+      "operations": [
+        {
+          "id": "game.match.initialize",
+          "required_effects": [
+            "state.write"
+          ],
+          "max_payload_bytes": 16384
+        },
+        {
+          "id": "game.round.plan",
+          "required_effects": [
+            "simulation"
+          ],
+          "max_payload_bytes": 16384
+        },
+        {
+          "id": "game.round.resolve",
+          "required_effects": [
+            "simulation"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "game.roster.read",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 16384
+        },
+        {
+          "id": "game.assets.validate",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "game.replay.capture",
+          "required_effects": [
+            "state.write"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "game.replay.export",
+          "required_effects": [
+            "state.read",
+            "publish"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "game.render.frame",
+          "required_effects": [
+            "media.render"
+          ],
+          "max_payload_bytes": 32768
+        }
+      ]
+    },
+    {
+      "id": "dind",
+      "repository": "Ivan-VHS/DIND",
+      "role": "creative-production-orchestration",
+      "authoritative_runtime": "DIND creative plans and explicit media-provider orchestration",
+      "native_target": "x86_64",
+      "provider_contract": "integrations/reaper/provider.v1.json",
+      "provider_state": "contract_only",
+      "capabilities": [
+        "brief-to-plan",
+        "storyboards and shots",
+        "timeline and job graphs",
+        "provider dispatch",
+        "compositing",
+        "temporal QC",
+        "delivery"
+      ],
+      "operations": [
+        {
+          "id": "production.brief.compile",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "production.storyboard.plan",
+          "required_effects": [
+            "state.write"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "production.shot.plan",
+          "required_effects": [
+            "state.write"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "production.timeline.plan",
+          "required_effects": [
+            "state.write"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "production.job.plan",
+          "required_effects": [
+            "state.write"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "production.provider.dispatch",
+          "required_effects": [
+            "process.execute",
+            "network",
+            "media.render"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "production.render.verify",
+          "required_effects": [
+            "media.render"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "production.delivery.publish",
+          "required_effects": [
+            "state.write",
+            "publish"
+          ],
+          "max_payload_bytes": 32768
+        }
+      ]
+    },
+    {
+      "id": "noi",
+      "repository": "Ivan-VHS/Noi",
+      "role": "local-media-review-and-image-pipeline",
+      "authoritative_runtime": "Noi local media review and desktop tools",
+      "native_target": "x86_64",
+      "provider_contract": "integrations/reaper/provider.v1.json",
+      "provider_state": "contract_only",
+      "capabilities": [
+        "local video playback",
+        "image/frame review",
+        "timecode and metadata",
+        "LUT/look profiles",
+        "lens profiles",
+        "motion tools",
+        "offline workflows"
+      ],
+      "operations": [
+        {
+          "id": "media.playback.open",
+          "required_effects": [
+            "process.execute"
+          ],
+          "max_payload_bytes": 16384
+        },
+        {
+          "id": "media.frame.inspect",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "media.image.review",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "media.look.apply",
+          "required_effects": [
+            "media.render"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "media.lut.catalog",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 16384
+        },
+        {
+          "id": "media.lens.profile.read",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 16384
+        },
+        {
+          "id": "media.motion.review",
+          "required_effects": [
+            "media.render"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "media.export",
+          "required_effects": [
+            "state.write",
+            "media.render"
+          ],
+          "max_payload_bytes": 32768
+        }
+      ]
+    },
+    {
+      "id": "builder-upt",
+      "repository": "Ivan-VHS/Builder-UPT",
+      "role": "build-toolchain-and-artifact-delivery",
+      "authoritative_runtime": "Builder-UPT toolchain inventory, guarded build planner and host executor",
+      "native_target": "elf64",
+      "provider_contract": "integrations/reaper/provider.v1.json",
+      "provider_state": "contract_only",
+      "capabilities": [
+        "toolchain discovery",
+        "project detection",
+        "build graphs",
+        "target selection",
+        "execution review",
+        "guarded execution",
+        "artifact hashing",
+        "packaging"
+      ],
+      "operations": [
+        {
+          "id": "toolchain.inventory",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 16384
+        },
+        {
+          "id": "build.project.discover",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "build.plan.validate",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "build.execute",
+          "required_effects": [
+            "process.execute",
+            "build"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "artifact.verify",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "artifact.package",
+          "required_effects": [
+            "state.write",
+            "build"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "build.receipt.read",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 16384
+        }
+      ]
+    },
+    {
+      "id": "hope-you-rise",
+      "repository": "Ivan-VHS/HopeYouRise",
+      "role": "deterministic-game-engine",
+      "authoritative_runtime": "HopeYouRise reusable engine runtime: fixed-step simulation, state hashing, CPU rendering, replay",
+      "native_target": "hyr-c17",
+      "provider_contract": "src/integrations/reaper/hyr/provider.v1.json",
+      "provider_state": "contract_only",
+      "capabilities": [
+        "world and entities",
+        "Q16.16 fixed-step simulation",
+        "deterministic state hash",
+        "CPU renderer",
+        "collision",
+        "animation and scene serialization",
+        "input timeline",
+        "snapshots and replay",
+        "asset integrity"
+      ],
+      "operations": [
+        {
+          "id": "hyr.world.initialize",
+          "required_effects": [
+            "state.write",
+            "simulation"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "hyr.simulation.step",
+          "required_effects": [
+            "simulation"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "hyr.snapshot.capture",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "hyr.replay.reconstruct",
+          "required_effects": [
+            "simulation"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "hyr.renderer.cpu",
+          "required_effects": [
+            "media.render"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "hyr.input.poll",
+          "required_effects": [
+            "hardware.read"
+          ],
+          "max_payload_bytes": 8192
+        },
+        {
+          "id": "hyr.asset.validate",
+          "required_effects": [
+            "state.read"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "hyr.combat.resolve",
+          "required_effects": [
+            "simulation"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "hyr.scene.serialize",
+          "required_effects": [
+            "state.write"
+          ],
+          "max_payload_bytes": 32768
+        },
+        {
+          "id": "hyr.animation.advance",
+          "required_effects": [
+            "simulation"
+          ],
+          "max_payload_bytes": 32768
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "schema": "reaper.ecosystem-core.v2",
+  "version": "2.0.0",
+  "language": "Reaper",
+  "repository_count": 13,
+  "core_subsystem_count": 13,
+  "entrypoint": "core/reaper_ecosystem_core.rpr",
+  "addon_index": "addons/ecosystem/index.rpr",
+  "c_api": {
+    "header": "include/reaper/ecosystem_core.h",
+    "source": "src/ecosystem_core.c"
+  },
+  "subsystems": [
+    {
+      "id": "language_toolchain",
+      "addon_id": "reaper.addon.reaper",
+      "source_repo": "Ivan-VHS/Reaper",
+      "native_target": "reaper-c17-subset",
+      "role": "Canonical language, compiler, typed FlowIR, verifier and Studio"
+    },
+    {
+      "id": "kernel_abi",
+      "addon_id": "reaper.addon.dak",
+      "source_repo": "Ivan-VHS/DAK",
+      "native_target": "dak-dabi64-v1",
+      "role": "OS kernel and DABI64 syscall/process/memory boundary"
+    },
+    {
+      "id": "pipeline",
+      "addon_id": "reaper.addon.dind",
+      "source_repo": "Ivan-VHS/DIND",
+      "native_target": "x86_64",
+      "role": "Creative production plans and job orchestration"
+    },
+    {
+      "id": "builder",
+      "addon_id": "reaper.addon.builder_upt",
+      "source_repo": "Ivan-VHS/Builder-UPT",
+      "native_target": "elf64",
+      "role": "Toolchain, build graph, guarded execution and packaging"
+    },
+    {
+      "id": "graphics",
+      "addon_id": "reaper.addon.noi",
+      "source_repo": "Ivan-VHS/Noi",
+      "native_target": "x86_64",
+      "role": "Media/visual review and surface/shader boundaries"
+    },
+    {
+      "id": "stdlib_learning",
+      "addon_id": "reaper.addon.kungen",
+      "source_repo": "Ivan-VHS/Kungen",
+      "native_target": "dak-dabi64-v1",
+      "role": "Curriculum, education and standards reference"
+    },
+    {
+      "id": "control_plane",
+      "addon_id": "reaper.addon.sam",
+      "source_repo": "Ivan-VHS/SAM",
+      "native_target": "x86_64",
+      "role": "Safe delivery policy and merge control"
+    },
+    {
+      "id": "math_ir",
+      "addon_id": "reaper.addon.kaskad",
+      "source_repo": "Ivan-VHS/Kaskad",
+      "native_target": "x86_64",
+      "role": "Exact math and research verification"
+    },
+    {
+      "id": "audio_dsp",
+      "addon_id": "reaper.addon.ventusample",
+      "source_repo": "Ivan-VHS/VentuSample",
+      "native_target": "x86_64",
+      "role": "Audio generation and DSP"
+    },
+    {
+      "id": "hardware_ir",
+      "addon_id": "reaper.addon.pytyliki",
+      "source_repo": "Ivan-VHS/Pytyliki",
+      "native_target": "elf64",
+      "role": "Native hardware and bounded processor/memory operations"
+    },
+    {
+      "id": "device_safety",
+      "addon_id": "reaper.addon.oplague",
+      "source_repo": "Ivan-VHS/OPlague",
+      "native_target": "elf64",
+      "role": "Device and driver safety"
+    },
+    {
+      "id": "simulation",
+      "addon_id": "reaper.addon.potreby",
+      "source_repo": "Ivan-VHS/Potreby",
+      "native_target": "x86_64",
+      "role": "Deterministic fighting-game simulation"
+    },
+    {
+      "id": "game_engine",
+      "addon_id": "reaper.addon.hope_you_rise",
+      "source_repo": "Ivan-VHS/HopeYouRise",
+      "native_target": "hyr-c17",
+      "role": "Reusable deterministic game-engine runtime"
+    }
+  ]
+}

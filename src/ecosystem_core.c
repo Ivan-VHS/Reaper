@@ -3,6 +3,7 @@
 #include <string.h>
 
 static const rpr_core_subsystem kCoreSubsystems[] = {
+    { "language_toolchain", "reaper.addon.reaper", "Ivan-VHS/Reaper", "reaper-c17-subset" },
     { "kernel_abi", "reaper.addon.dak", "Ivan-VHS/DAK", "dak-dabi64-v1" },
     { "pipeline", "reaper.addon.dind", "Ivan-VHS/DIND", "x86_64" },
     { "builder", "reaper.addon.builder_upt", "Ivan-VHS/Builder-UPT", "elf64" },
@@ -13,7 +14,8 @@ static const rpr_core_subsystem kCoreSubsystems[] = {
     { "audio_dsp", "reaper.addon.ventusample", "Ivan-VHS/VentuSample", "x86_64" },
     { "hardware_ir", "reaper.addon.pytyliki", "Ivan-VHS/Pytyliki", "elf64" },
     { "device_safety", "reaper.addon.oplague", "Ivan-VHS/OPlague", "elf64" },
-    { "simulation", "reaper.addon.potreby", "Ivan-VHS/Potreby", "x86_64" }
+    { "simulation", "reaper.addon.potreby", "Ivan-VHS/Potreby", "x86_64" },
+    { "game_engine", "reaper.addon.hope_you_rise", "Ivan-VHS/HopeYouRise", "hyr-c17" }
 };
 
 static const size_t kCoreSubsystemCount =

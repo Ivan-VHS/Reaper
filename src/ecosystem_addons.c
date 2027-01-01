@@ -3,6 +3,7 @@
 #include <string.h>
 
 static const rpr_ecosystem_addon kReaperEcosystemAddons[] = {
+    { "reaper.addon.reaper", "Ivan-VHS/Reaper", "language-and-toolchain", "reaper-c17-subset", "addons/ecosystem/reaper/addon.rpr" },
     { "reaper.addon.dak", "Ivan-VHS/DAK", "kernel-and-os-abi", "dak-dabi64-v1", "addons/ecosystem/dak/addon.rpr" },
     { "reaper.addon.dind", "Ivan-VHS/DIND", "pipeline-and-orchestration", "x86_64", "addons/ecosystem/dind/addon.rpr" },
     { "reaper.addon.builder_upt", "Ivan-VHS/Builder-UPT", "native-build-system", "elf64", "addons/ecosystem/builder_upt/addon.rpr" },
@@ -13,7 +14,8 @@ static const rpr_ecosystem_addon kReaperEcosystemAddons[] = {
     { "reaper.addon.ventusample", "Ivan-VHS/VentuSample", "audio-dsp-native", "x86_64", "addons/ecosystem/ventusample/addon.rpr" },
     { "reaper.addon.pytyliki", "Ivan-VHS/Pytyliki", "hardware-and-low-level-ir", "elf64", "addons/ecosystem/pytyliki/addon.rpr" },
     { "reaper.addon.oplague", "Ivan-VHS/OPlague", "device-safety-and-drivers", "elf64", "addons/ecosystem/oplague/addon.rpr" },
-    { "reaper.addon.potreby", "Ivan-VHS/Potreby", "game-and-asset-runtime", "x86_64", "addons/ecosystem/potreby/addon.rpr" }
+    { "reaper.addon.potreby", "Ivan-VHS/Potreby", "game-and-asset-runtime", "x86_64", "addons/ecosystem/potreby/addon.rpr" },
+    { "reaper.addon.hope_you_rise", "Ivan-VHS/HopeYouRise", "deterministic-game-engine", "hyr-c17", "addons/ecosystem/hope_you_rise/addon.rpr" }
 };
 
 static const size_t kReaperEcosystemAddonCount =
