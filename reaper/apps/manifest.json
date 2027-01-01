@@ -166,6 +166,14 @@
       "description": "Run an explicit allow-listed Python, Rust, CMake/CTest or Node build/test preset in a trusted local workspace after plan-bound approval.",
       "input": "workspace_root, scaffold, approval, preset",
       "scope": "explicit-plan-bound-build-test-execution-not-sandboxed"
+    },
+    {
+      "id": "motion_studio",
+      "title": "Motion Studio",
+      "category": "creative-tools",
+      "description": "Validate DIND motion projects and produce a declarative render plan without launching render processes.",
+      "input": "task: catalog|validate|plan; project: schema, timeline, render",
+      "scope": "offline-project-validation-and-render-plan-no-side-effects"
     }
   ]
 }
