@@ -12,13 +12,13 @@ Reaper's System Runtime operation catalogue supplies stable operation IDs and ca
 
 The canonical frame below is independent of the instruction used to enter the kernel. DABI64 v1 currently defines these two transport profiles separately:
 
-### Interrupt-gate transport (the current Duck bootstrap)
+### Interrupt-gate transport (the current DAK bootstrap)
 
 - User code invokes the DPL3 IDT vector 0x80 with INT.
 - The CPU pushes the privilege-return frame: RIP, CS, RFLAGS, RSP and SS.
 - The assembly stub saves the general registers and converts this hardware layout into the canonical DABI64 frame.
 - The dispatcher returns through IRETQ using the validated hardware frame.
-- The current Duck first-process bootstrap uses this profile. Interrupts remain disabled in that single-shot smoke process until a qualified timer/IRQ path exists.
+- The current DAK first-process bootstrap uses this profile. Interrupts remain disabled in that single-shot smoke process until a qualified timer/IRQ path exists.
 
 ### SYSCALL transport (a separate future adapter)
 
