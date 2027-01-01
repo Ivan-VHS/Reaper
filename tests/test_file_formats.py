@@ -76,7 +76,7 @@ class FileFormatRegistryTests(unittest.TestCase):
             'emit file_is_generated("generated/client.pb.go")\n'
             'emit file_is_secret("release/signing.pem")\n'
             'emit file_is_test("tests/test_runtime.py")\n'
-            'emit file_format_registry() :: len()\n'
+            'emit size(file_format_registry())\n'
         )
         Interpreter(output=output.append).run(source)
         self.assertEqual(
