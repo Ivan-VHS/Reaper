@@ -1,14 +1,16 @@
 # Reaper language facade for NEKO Runtime requests.
 #
-# This module is deliberately pure. It constructs launch/package requests;
-# only the explicit host command "reaper neko run" can start a process.
+# This module is deliberately pure. It constructs package/launch request data.
+# The universal foreign-language dispatcher is not qualified; request values do
+# not authorize child-process execution, and no raw-runtime fallback is permitted.
 
 export craft neko_runtime_profile() {
     yield {
         "schema": "reaper.neko.runtime.v1",
         "package_command": "reaper neko package",
         "inspect_command": "reaper neko inspect",
-        "run_command": "reaper neko run",
+        "run_command": "NOT_QUALIFIED",
+        "foreign_execution": "DENY_UNTIL_REAPER_DISPATCH",
         "environment_command": "reaper neko env",
         "automatic_execution": false,
         "integrity": "sha256",
