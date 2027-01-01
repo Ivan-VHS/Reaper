@@ -79,7 +79,7 @@ class GithubFleetManifestTests(unittest.TestCase):
                       domains["audio-production"]["restriction"])
         self.assertIn("dak", domains["os-platform"]["owners"])
         dak = next(item for item in load_manifest()["repositories"] if item["id"] == "dak")
-        self.assertIn("DAK OS", dak["native_authority"])
+        self.assertIn("Duck OS", dak["native_authority"])
 
     def test_legacy_federation_is_not_misrepresented_as_current_fleet(self):
         legacy = load_manifest()["legacy_registry_compatibility"]["legacy_federation"]
