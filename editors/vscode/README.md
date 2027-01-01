@@ -1,46 +1,31 @@
-<p align="center"><img src="../../assets/readme/hero-banner-dark.svg" alt="Інструменти мови Reaper" width="720"></p>
+# Reaper language support for Visual Studio Code
 
-# Підтримка мов Reaper у Visual Studio Code
+This folder provides TextMate syntax support and language registration for Reaper source and its related surface profiles.
 
-Ця тека містить синтаксичну підтримку VS Code для `.ka`, `.rpr`, `.most` і `.gen`: реєстрацію мов, дужки, коментарі, рядки, відступи та граматики TextMate.
+## Language identifiers
 
-**KA (Код українською)** має окремий ідентифікатор `ka`, розширення `.ka`, українські ключові слова й власну граматику TextMate. KA використовує спільний парсер і семантику Reaper.
-
-GENREFLOW має окремий ідентифікатор `genreflow`, розширення `.gen` та граматику для музичних структур. Реєстрація Reaper/MOST продовжує обслуговувати `.rpr` і `.most`.
-
-[Головний README Reaper](../../README.md) · [Контракт Studio та IDE](../../docs/REAPER_IDE.md) · [Матриця можливостей](../../docs/FEATURES.md) · [Профіль KA](../../docs/KA_UKRAINIAN_CODING_PROFILE_V1.md) · [GENREFLOW](../../domains/genreflow/README.md)
-
-## Підтримка KA
-
-Файли `.ka` підсвічуються як україномовний профіль Reaper. Граматика розпізнає коментарі, рядки, числа, типи, оператори та українські ключові слова. Підтримка редактора відповідає за підсвічування й редагування; вона не є окремим компілятором і не запускає код автоматично.
-
-## Підтримка GENREFLOW
-
-Граматика GENREFLOW підсвічує оголошення жанрів, секції композиції, часові й акустичні одиниці, музичні ролі, назви ладів, зерна та оператори потоку. Це лише редакторське представлення. C17-компілятор початкового рівня й доменний контракт Reaper розміщено в `domains/genreflow/`; граматика не заявляє про повний семантичний аналіз, живу діагностику чи генерацію MIDI у VS Code.
-
-## Встановлення та розробка
-
-Відкрийте цю теку як каталог розробки розширень у VS Code. Перед пакуванням перевірте `package.json` і налаштування граматик. Публікація в Marketplace не заявляється.
-
-## Межі можливостей
-
-| Поверхня | Доступно | Не входить до цього розширення |
+| VS Code ID | File extensions | Purpose |
 |---|---|---|
-| Реєстрація мов | `.ka`, `.rpr`, `.most`, `.gen` | Виконання програм |
-| Синтаксичне представлення | Коментарі, рядки, дужки, відступи, граматики TextMate | Семантичний AST і міжфайловий аналіз типів |
-| Інструменти мови | Окремі служби Reaper через stdio | Автоматично активований VS Code LSP-клієнт |
+| `reaper` | `.rpr`, `.rpr2` | Canonical Reaper and opt-in expressive-v2 source |
+| `most` | `.most` | Russian МОСТ surface profile sharing Reaper semantics |
+| `ka` | `.ka` | Ukrainian KA surface profile sharing Reaper semantics |
+| `genreflow` | `.gen` | Separate GENREFLOW domain format |
 
-## Служби Reaper
+`.rpr` and `.rpr2` are registered under the stable `reaper` language ID. `.most` and `.ka` keep separate editor identifiers because they select localized keyword surfaces; they are not separate language runtimes.
 
-Основний пакет Reaper надає локальні служби через stdio:
+Each language ID has a matching TextMate grammar and scope. Reaper comments use `#`; the MOST grammar follows the same source comment convention.
 
-- `reaper-lsp` — діагностика документа, доповнення, підказки, символи, лексична навігація та форматування в реалізованому піднаборі.
-- `reaper-dap` — підтримувані точки зупинки на рядках і покрокове виконання операторів.
+## Capabilities and boundaries
 
-Ці служби не упаковані як клієнт VS Code у цій теці та не активуються автоматично. Не слід заявляти міжфайлове виведення типів, рефакторинг AST, умовні точки зупинки, обчислення довільних виразів, профілювання або повну паритетність нативного C17.
+Syntax highlighting and editor registration do not execute source code and do not provide semantic analysis. The extension package does not claim an activated VS Code LSP or DAP client. Reaper's separately available services remain documented in the main language repository.
 
-## Безпека та доступність
+## GitHub Linguist
 
-Підсвічування синтаксису не надає дозволів на виконання, обладнання чи драйвери. Правила граматики мають відповідати канонічному контракту мови. Зберігайте доступність клавіатурної навігації, тем і допоміжних технологій; не запускайте файли проєкту під час синтаксичного підсвічування.
+VS Code/TextMate support is independent from GitHub.com language-bar recognition. The upstream Linguist contribution is not yet accepted. Current usage evidence, maintainer thresholds, and the exact upstream submission gate are documented in [GitHub Linguist readiness](../../docs/GITHUB_LINGUIST_READINESS.md). Do not claim that GitHub already classifies `.rpr` as Reaper.
 
-**Правило супроводу:** фактичну поверхню розширення визначають вихідний код, маніфест і тести. Пункти дорожньої карти не розширюють наявні можливості.
+## References
+
+- [Reaper language canon](../../docs/LANGUAGE_CANON.md)
+- [Implemented grammar profile](../../docs/REAPER_LANGUAGE_GRAMMAR_V1.md)
+- [GitHub Linguist readiness](../../docs/GITHUB_LINGUIST_READINESS.md)
+- [Main Reaper README](../../README.md)
