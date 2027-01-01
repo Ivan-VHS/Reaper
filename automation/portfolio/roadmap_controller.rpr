@@ -7,7 +7,7 @@ export make PORTFOLIO_EXPECTED_REPOSITORIES := 13
 export make PORTFOLIO_MAX_RETRIES := 3
 
 export craft portfolio_dependencies_verified(states) {
-    when kind(states) != "list" {
+    when kind(states) != "list" or size(states) < 1 {
         yield false
     }
     each state in states {
