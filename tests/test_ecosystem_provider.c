@@ -244,12 +244,101 @@ static void test_descriptor_validation(void) {
     CHECK(rpr_ecosystem_provider_register(&registry, &provider) == REAPER_ECOSYSTEM_INVALID_ARGUMENT, "unknown effect bits are rejected");
 }
 
+static ReaperHostGatewayGrantV1 host_grant(void) {
+    ReaperHostGatewayGrantV1 grant;
+    memset(&grant, 0, sizeof(grant));
+    grant.abi_version = REAPER_HOST_GATEWAY_ABI_VERSION;
+    grant.struct_size = (uint32_t)sizeof(grant);
+    grant.grant_id = UINT64_C(9001);
+    grant.allowed_profiles = REAPER_HOST_PROFILE_HOSTED;
+    grant.max_timeout_ms = 1000U;
+    grant.max_payload_bytes = 64U;
+    return grant;
+}
+
+static void test_host_gateway_grant_bridge(void) {
+    ReaperEcosystemRegistryV1 registry;
+    ReaperHostGatewayGrantV1 grant = host_grant();
+    ReaperEcosystemProviderDescriptorV1 provider = descriptor(
+        "ventusample",
+        REAPER_ECOSYSTEM_CAP_VENTUSAMPLE_AUDIO,
+        REAPER_ECOSYSTEM_EFFECT_FILESYSTEM_READ,
+        echo_provider
+    );
+    const char input[] = "host-gateway-bridge";
+    char output[64] = {0};
+    ReaperEcosystemRequestV1 call = request(
+        REAPER_ECOSYSTEM_CAP_VENTUSAMPLE_AUDIO,
+        REAPER_ECOSYSTEM_EFFECT_FILESYSTEM_READ,
+        input,
+        sizeof(input)
+    );
+    ReaperEcosystemResponseV1 result = response(output, sizeof(output));
+
+    rpr_ecosystem_registry_init(&registry);
+    grant.effects = REAPER_HOST_EFFECT_FILESYSTEM_READ |
+        REAPER_HOST_EFFECT_RESOURCE_ACQUIRE;
+    grant.capabilities = REAPER_HOST_CAP_FILESYSTEM_READ |
+        REAPER_HOST_CAP_FILESYSTEM_ROOTED |
+        REAPER_HOST_CAP_RESOURCE_ACQUIRE;
+    grant.adapters = REAPER_HOST_ADAPTER_FILESYSTEM;
+    CHECK(rpr_ecosystem_provider_register(&registry, &provider) == REAPER_ECOSYSTEM_OK,
+        "filesystem provider registers for host grant bridge");
+    CHECK(rpr_ecosystem_invoke_with_host_grant_v1(
+        &registry, "ventusample", &call, &grant, &result
+    ) == REAPER_ECOSYSTEM_OK, "filesystem access maps through existing Reaper host grant");
+    CHECK(result.output_bytes == sizeof(input), "host-grant provider returns its bounded output");
+
+    grant.effects = 0U;
+    result = response(output, sizeof(output));
+    CHECK(rpr_ecosystem_invoke_with_host_grant_v1(
+        &registry, "ventusample", &call, &grant, &result
+    ) == REAPER_ECOSYSTEM_EFFECT_DENIED, "missing host filesystem effect is denied");
+
+    grant = host_grant();
+    grant.effects = REAPER_HOST_EFFECT_NETWORK_CONNECT |
+        REAPER_HOST_EFFECT_NETWORK_SEND |
+        REAPER_HOST_EFFECT_NETWORK_RECEIVE;
+    grant.capabilities = REAPER_HOST_CAP_NETWORK_CONNECT |
+        REAPER_HOST_CAP_NETWORK_SEND |
+        REAPER_HOST_CAP_NETWORK_RECEIVE;
+    grant.adapters = REAPER_HOST_ADAPTER_HTTPS;
+    provider = descriptor("sam", REAPER_ECOSYSTEM_CAP_SAM_DELIVERY,
+        REAPER_ECOSYSTEM_EFFECT_NETWORK, echo_provider);
+    CHECK(rpr_ecosystem_provider_register(&registry, &provider) == REAPER_ECOSYSTEM_OK,
+        "network provider registers for host grant bridge");
+    call = request(REAPER_ECOSYSTEM_CAP_SAM_DELIVERY,
+        REAPER_ECOSYSTEM_EFFECT_NETWORK, input, sizeof(input));
+    result = response(output, sizeof(output));
+    CHECK(rpr_ecosystem_invoke_capability_with_host_grant_v1(
+        &registry, &call, &grant, &result
+    ) == REAPER_ECOSYSTEM_OK, "capability dispatch maps HTTPS grant through the host gateway");
+
+    provider = descriptor("builder-upt", REAPER_ECOSYSTEM_CAP_BUILDER_BUILD,
+        REAPER_ECOSYSTEM_EFFECT_PROCESS, echo_provider);
+    CHECK(rpr_ecosystem_provider_register(&registry, &provider) == REAPER_ECOSYSTEM_OK,
+        "process provider registers with explicit declared boundary");
+    call = request(REAPER_ECOSYSTEM_CAP_BUILDER_BUILD,
+        REAPER_ECOSYSTEM_EFFECT_PROCESS, input, sizeof(input));
+    result = response(output, sizeof(output));
+    CHECK(rpr_ecosystem_invoke_with_host_grant_v1(
+        &registry, "builder-upt", &call, &grant, &result
+    ) == REAPER_ECOSYSTEM_EFFECT_DENIED, "process effect stays denied without a host policy");
+
+    grant.abi_version = 99U;
+    result = response(output, sizeof(output));
+    CHECK(rpr_ecosystem_invoke_with_host_grant_v1(
+        &registry, "sam", &call, &grant, &result
+    ) == REAPER_ECOSYSTEM_ABI_MISMATCH, "host grant ABI mismatch is rejected");
+}
+
 int main(void) {
     test_inventory();
     test_register_and_dispatch();
     test_fail_closed_routing_and_effects();
     test_limits_and_provider_failures();
     test_descriptor_validation();
+    test_host_gateway_grant_bridge();
 
     if (failures != 0) {
         (void)fprintf(stderr, "%d ecosystem provider test(s) failed\n", failures);
