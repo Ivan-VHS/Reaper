@@ -1,0 +1,75 @@
+{
+  "schema": "reaper.only-cutover.v1",
+  "status": "MIGRATION_REQUIRED",
+  "canonical_implementation_language": "Reaper",
+  "canonical_source_extension": ".rpr",
+  "implementation_policy": {
+    "runtime": "Reaper",
+    "compiler": "Reaper",
+    "standard_library": "Reaper",
+    "developer_tooling": "Reaper",
+    "tests_and_conformance": "Reaper",
+    "native_codegen_and_object_writers": "Reaper",
+    "build_package_install_release": "Reaper",
+    "platform_boundary": "versioned OS binary ABI only"
+  },
+  "forbidden_implementation_families": [
+    "Python (.py, .pyi, pyproject.toml, Python runtime, packaging and test harnesses)",
+    "C/C++ (.c, .h, .cc, .cpp, .cxx, .hh, .hpp, .hxx)",
+    "CMake (CMakeLists.txt, .cmake, CMake build/test/release dependency)",
+    "foreign-language implementation and orchestration scripts"
+  ],
+  "translated_reaper_markers": [
+    "# py-import:",
+    "# py-stmt:",
+    "# py-ann:",
+    "# py-assign:"
+  ],
+  "initial_inventory": {
+    "snapshot": "main branch tree inspected 2027-01-01",
+    "tracked_blobs": 6568,
+    "reaper_sources": 3164,
+    "c_sources": 528,
+    "c_headers": 247,
+    "additional_cpp_family_files": 4,
+    "cmake_build_definitions": 23,
+    "python_sources": 0,
+    "important_caveat": "Zero .py/.pyi files does not prove Python independence; package metadata, Python-oriented CI steps and translated host-language escape markers remain."
+  },
+  "cutover_phases": [
+    {
+      "id": "R0_INVENTORY",
+      "goal": "Freeze source/build inventory and identify host-language translation debt."
+    },
+    {
+      "id": "R1_CANONICAL_RUNTIME",
+      "goal": "Consolidate semantic authority, runtime, VM and standard library in idiomatic Reaper."
+    },
+    {
+      "id": "R2_NATIVE_TOOLCHAIN",
+      "goal": "Implement direct target code generation, object writing, linking and loading in Reaper."
+    },
+    {
+      "id": "R3_DEVELOPER_DELIVERY",
+      "goal": "Replace CLI, Studio, LSP/DAP, build, tests, packages, installers and release logic with Reaper."
+    },
+    {
+      "id": "R4_VERIFIED_BOOTSTRAP",
+      "goal": "Prove signed stage-0 provenance and deterministic stage-1/stage-2 self-hosting without foreign toolchains."
+    },
+    {
+      "id": "R5_RETIREMENT",
+      "goal": "Delete foreign implementations and build systems only after parity and clean-room evidence."
+    }
+  ],
+  "executable_gate": {
+    "source": "selfhost/reaper_only_cutover.rpr",
+    "tests": "selfhost/reaper_only_cutover_tests.rpr",
+    "report_schema": "reaper.only-cutover-report.v1",
+    "pass_conditions": [
+      "foreign_implementation_count == 0",
+      "host_translation_debt_count == 0"
+    ]
+  },
+  "retirement_rule": "No C/C++ or Python source, runtime, toolchain, or CMake build dependency may remain in the final Reaper implementation. Data assets and documented platform ABIs are not implementation languages."
+}
