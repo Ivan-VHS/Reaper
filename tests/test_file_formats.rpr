@@ -13,6 +13,14 @@ craft FileFormatRegistryTests__test_compound_suffixes_take_precedence(self) {
     make _ := self["assertEqual"](classify_file("schema.sjd.json")["format_id"], "reaper.sjd-json")
 }
 
+craft FileFormatRegistryTests__test_godra_exchange_has_data_kind(self) {
+    make descriptor := file_format("math/proof.gdx")
+    make _ := self["assertTrue"](descriptor["known"])
+    make _ := self["assertEqual"](descriptor["format_id"], "god-ra.exchange")
+    make _ := self["assertEqual"](descriptor["kind"], "data")
+    make _ := self["assertEqual"](file_backend("math/proof.gdx"), "reaper-godra")
+}
+
 craft FileFormatRegistryTests__test_required_polyglot_sources_have_explicit_backends(self) {
     make expected := [
         [".ka", "reaper.source-ukrainian", "reaper"],
