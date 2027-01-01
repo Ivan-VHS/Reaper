@@ -1,0 +1,171 @@
+# HopeYouRise deterministic animation state graph v2.
+# This is presentation policy; animation never creates physics contacts or gameplay authority.
+
+export make HYRAG_SCHEMA := "hope-you-rise.animation-graph/v2"
+export make HYRAG_INSTANCE_SCHEMA := "hope-you-rise.animation-instance/v1"
+export make HYRAG_MAX_STATES := 4096
+export make HYRAG_MAX_TRANSITIONS := 16384
+
+export craft hyrag_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+# State: [state_id, clip_id, frame_count, loop, rate_num, rate_den].
+export craft hyrag_state_valid(state) {
+    when kind(state) != "list" or size(state) != 6 or
+         kind(state[0]) != "text" or size(state[0]) == 0 or
+         kind(state[1]) != "text" or size(state[1]) == 0 or
+         not hyrag_integer_between(state[2], 1, 65536) or
+         kind(state[3]) != "boolean" or
+         not hyrag_integer_between(state[4], 1, 1024) or
+         not hyrag_integer_between(state[5], 1, 1024) {
+        yield false
+    }
+    yield true
+}
+
+# Transition: [from_state, to_state, trigger_kind, trigger_value, priority].
+export craft hyrag_transition_valid(transition, states) {
+    when kind(transition) != "list" or size(transition) != 5 or
+         kind(transition[0]) != "text" or kind(transition[1]) != "text" or
+         transition[0] == transition[1] or
+         kind(transition[3]) != "text" or
+         not hyrag_integer_between(transition[4], 0, 65535) {
+        yield false
+    }
+    when not contains(["event", "flag", "finished", "interrupt"], transition[2]) {
+        yield false
+    }
+    vary has_from := false
+    vary has_to := false
+    each state in states {
+        when state[0] == transition[0] { change has_from := true }
+        when state[0] == transition[1] { change has_to := true }
+    }
+    yield has_from and has_to
+}
+
+# Graph: [schema, start_state, states, transitions].
+export craft hyrag_graph_valid(graph) {
+    when kind(graph) != "list" or size(graph) != 4 or
+         graph[0] != HYRAG_SCHEMA or
+         kind(graph[1]) != "text" or
+         kind(graph[2]) != "list" or kind(graph[3]) != "list" or
+         size(graph[2]) == 0 or size(graph[2]) > HYRAG_MAX_STATES or
+         size(graph[3]) > HYRAG_MAX_TRANSITIONS {
+        yield false
+    }
+    vary state_ids := []
+    vary start_found := false
+    each state in graph[2] {
+        when not hyrag_state_valid(state) or contains(state_ids, state[0]) {
+            yield false
+        }
+        change state_ids := push(state_ids, state[0])
+        when state[0] == graph[1] { change start_found := true }
+    }
+    when not start_found { yield false }
+    each transition in graph[3] {
+        when not hyrag_transition_valid(transition, graph[2]) { yield false }
+    }
+    yield true
+}
+
+export craft hyrag_state_find(graph, state_id) {
+    when not hyrag_graph_valid(graph) { yield [] }
+    each state in graph[2] {
+        when state[0] == state_id { yield state }
+    }
+    yield []
+}
+
+export craft hyrag_transition_choose(graph, current_state, trigger_kind, trigger_value) {
+    when not hyrag_graph_valid(graph) or
+         kind(trigger_kind) != "text" or kind(trigger_value) != "text" or
+         size(hyrag_state_find(graph, current_state)) != 6 {
+        yield []
+    }
+    vary selected := []
+    vary selected_priority := -1
+    each transition in graph[3] {
+        when transition[0] == current_state and
+             transition[2] == trigger_kind and
+             (transition[3] == trigger_value or transition[2] == "finished") {
+            when transition[4] > selected_priority {
+                change selected := transition
+                change selected_priority := transition[4]
+            }
+        }
+    }
+    yield selected
+}
+
+# Instance: [schema, state_id, frame, rate_remainder, elapsed_ticks].
+export craft hyrag_instance_valid(graph, instance) {
+    when not hyrag_graph_valid(graph) or
+         kind(instance) != "list" or size(instance) != 5 or
+         instance[0] != HYRAG_INSTANCE_SCHEMA or
+         size(hyrag_state_find(graph, instance[1])) != 6 {
+        yield false
+    }
+    make state := hyrag_state_find(graph, instance[1])
+    yield hyrag_integer_between(instance[2], 0, state[2] - 1) and
+        hyrag_integer_between(instance[3], 0, state[5] - 1) and
+        hyrag_integer_between(instance[4], 0, 9007199254740991)
+}
+
+export craft hyrag_instance_start(graph) {
+    when not hyrag_graph_valid(graph) { yield [] }
+    yield [HYRAG_INSTANCE_SCHEMA, graph[1], 0, 0, 0]
+}
+
+export craft hyrag_instance_step(graph, instance) {
+    when not hyrag_instance_valid(graph, instance) { yield ["ERR", "HYRAG-E0001"] }
+    make state := hyrag_state_find(graph, instance[1])
+    make accumulated := instance[3] + state[4]
+    make frame_steps := accumulated // state[5]
+    make remainder := accumulated % state[5]
+    make next_frame := instance[2] + frame_steps
+    when next_frame >= state[2] {
+        when state[3] {
+            change next_frame := next_frame % state[2]
+        } otherwise {
+            change next_frame := state[2] - 1
+            change remainder := 0
+        }
+    }
+    yield ["OK", [instance[0], instance[1], next_frame, remainder, instance[4] + 1]]
+}
+
+export craft hyrag_instance_transition(graph, instance, transition) {
+    when not hyrag_instance_valid(graph, instance) or
+         not hyrag_transition_valid(transition, graph[2]) or
+         transition[0] != instance[1] {
+        yield ["ERR", "HYRAG-E0002"]
+    }
+    yield ["OK", [HYRAG_INSTANCE_SCHEMA, transition[1], 0, 0, 0]]
+}
+
+export craft hyrag_contract_valid() {
+    make graph := [
+        HYRAG_SCHEMA,
+        "idle",
+        [
+            ["idle", "fighter_idle", 8, true, 1, 1],
+            ["attack", "fighter_attack", 6, false, 1, 1],
+            ["recover", "fighter_recover", 10, false, 1, 1]
+        ],
+        [
+            ["idle", "attack", "event", "attack_pressed", 10],
+            ["attack", "recover", "finished", "animation_end", 1],
+            ["recover", "idle", "finished", "animation_end", 1]
+        ]
+    ]
+    when not hyrag_graph_valid(graph) { yield false }
+    make instance := hyrag_instance_start(graph)
+    when not hyrag_instance_valid(graph, instance) { yield false }
+    make choice := hyrag_transition_choose(graph, "idle", "event", "attack_pressed")
+    yield choice[1] == "attack" and
+        hyrag_instance_transition(graph, instance, choice)[0] == "OK"
+}
