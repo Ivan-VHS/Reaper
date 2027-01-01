@@ -58,6 +58,23 @@ ctest --test-dir build --output-on-failure -R 'native-dak-kernel-(artifact|image
 
 Tests cover a successful ET_REL-to-ET_EXEC build, allocatable assembler-style DAK ABI notes, incompatible ABI versions, missing notes, W^X rejection and linked-image identity validation. The CLI round-trip test writes a fixture ET_REL object, builds the image through the executable, and verifies the on-disk result.
 
+## Reaper freestanding x86-64 target slice
+
+The native Reaper CLI exposes `reaper-freestanding-x86_64-v1`. It emits a
+SysV-callable `reaper_kernel_stage0` adapter around the verified scalar
+DABI64 program entry. The adapter builds the fixed 48-byte DABI64 call frame,
+calls `dak_program`, and returns a bounded status to a C kernel caller.
+It uses only the stack and direct calls; it does not import libc, allocate
+memory, or perform implicit host I/O.
+
+The current acceptance fixture is
+`targets/dak/freestanding_stage0.rpr`. CTest compiles that source through
+the native Reaper frontend, assembles the emitted source into an ELF64 object,
+and inspects undefined symbols. This proves one bounded freestanding Reaper
+module can be produced; it does not claim that the whole DAK kernel is written
+in Reaper or that pointers, records, MMIO, interrupts and the complete runtime
+are supported by the language backend.
+
 ## Remaining gates before a loaded DAK desktop
 
 This artifact pipeline is an enabling compiler/toolchain slice, not a bootable kernel. The next required Reaper/DAK milestones remain:
