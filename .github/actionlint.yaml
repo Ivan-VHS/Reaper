@@ -1,5 +1,4 @@
-# Custom runner labels used by this repository's verified E2K build workflow.
-# Keep this list exact so actionlint still catches misspelled hosted runner names.
+# Custom labels assigned to the repository's native Elbrus E2K self-hosted runner.
 self-hosted-runner:
   labels:
     - e2k
