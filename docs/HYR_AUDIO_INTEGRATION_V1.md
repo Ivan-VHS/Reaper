@@ -1,18 +1,24 @@
-# HopeYouRise audio integration v1
+# HopeYouRise audio boundary v1
 
-HopeYouRise is the canonical C17 game-audio runtime under hyr/. Reaper is consumed by DAK as a complete pinned Git submodule; the engine is not duplicated into the kernel or partially copied into DAK's toolchain mirror.
+**Product:** HopeYouRise  
+**Gameplay policy:** Reaper `audio_policy.rpr`  
+**Audio authoring/rendering/processing:** VentuSample  
+**Physical device and process lifecycle:** Duck host services
 
-## Responsibility split
+## Contract split
 
-- **HYR:** fixed-capacity voice mixer, music/SFX playback, fractional sample-rate conversion, bus routing and bounded DSP.
-- **Reaper:** gameplay-side sound policies, profile/voice validation and the existing backend/game_audio_device.rpr device/stream request contract.
-- **DAK user space:** physical device enumeration, callback/thread lifecycle, device format negotiation, PCM transport, device loss and underrun recovery.
-- **DAK kernel:** process/device isolation and ordinary system scheduling only; no gameplay mixing or per-frame DSP in kernel context.
+HopeYouRise emits a bounded, versioned sound-cue intent containing a gameplay event identity, cue/asset key, bounded gain/pan metadata and simulation tick. Reaper validates cue shape, ownership, ordering and the rule that audio failures never affect combat state.
 
-## DAK bridge
+HopeYouRise and HYR do not contain or package an audio mixer, DSP graph, PCM decoder, stream ring, sample-rate converter, audio callback or device driver. Audio creation, offline rendering, processing, sample-pack management and supported playback-engine modules remain in VentuSample. Duck supplies the platform device lifecycle and any explicitly qualified host adapter.
 
-The DAK tree adds integrations/hope_you_rise, a C17 callback bridge named dak_hyr_audio_host. It accepts negotiated float32 or signed 16-bit mono/stereo streams, checks stream generations and callback buffer bounds, owns the open/running/paused/faulted/closed stream state and records realtime-safe counters. The S16 path uses caller-owned scratch. The bridge deliberately does not claim to implement a native device provider.
+## Required behavior
 
-## Platform qualification
+- Cue production is deterministic with respect to the identified simulation event.
+- Dropped, delayed, unavailable or rejected cues never roll back, pause or mutate a simulation tick.
+- The game passes asset keys and bounded metadata, not raw device handles or ambient filesystem paths.
+- Audio execution is an explicit host capability; no device access is implied by a Reaper policy.
+- Audio modules are not part of the HYR CMake target, installed headers or game-runtime package.
 
-A WASAPI, ALSA/PipeWire, CoreAudio or other platform provider must bind the DAK service contract to the bridge, stop and join callbacks before teardown, and qualify callback deadlines, underruns/overruns, output latency, hot-unplug, suspend/resume and recovery on physical target hardware.
+## Qualification boundary
+
+This document defines the game-to-audio ownership contract. It does not claim a Duck hardware provider, low-latency device callback, codec support or physical latency qualification. Those require a separately tested Duck host integration and VentuSample audio artifacts.
