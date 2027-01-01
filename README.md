@@ -14,6 +14,7 @@ Reaper is a language and tooling project for readable systems and application co
 - Explicit language syntax and typed program structures.
 - Diagnostics and conformance tests for language behavior.
 - Command-line workflows and a desktop Studio environment.
+- **NEKO:** universal byte-exact joining of any two files, with a four-letter extension formed from the first two extension letters of each input; supports arbitrary binary formats and a safe streaming CLI/API.
 - **RPR File Editor:** a multi-document `.rpr` source workbench integrated into Reaper Studio, with canonical syntax/type diagnostics, syntax highlighting, safe saves and formatting.
 - Shared contracts and integrations across the Ivan-VHS project family.
 - **ImageForge:** offline local AI image generation, model registry, inference runtime, embedded Reaper Studio page and loopback API for Duck, Potreby and DIND.
@@ -39,4 +40,10 @@ Open the embedded editor from **Reaper Studio → Workspace → RPR Files**, the
 
 Compiler, runtime, self-hosting, and desktop-package maturity are tracked separately. Check the feature documentation and Releases before assuming a capability or binary is available.
 
-**Explore:** [Language overview](LANGUAGE.md) · [Architecture](ARCHITECTURE.md) · [Getting started](GETTING_STARTED.md) · [Releases](https://github.com/Ivan-VHS/Reaper/releases) · [License](LICENSE)
+**Explore:** [NEKO](docs/NEKO_V1.md) · [ImageForge](docs/IMAGEFORGE_V1.md) · [Language overview](LANGUAGE.md) · [Architecture](ARCHITECTURE.md) · [Getting started](GETTING_STARTED.md) · [Releases](https://github.com/Ivan-VHS/Reaper/releases) · [License](LICENSE) · [Licensing & collaboration](LICENSING_AND_COLLABORATION.md)
+
+## Repository Intelligence v1
+
+[frameworks/ecosystem/repo_intelligence.rpr](frameworks/ecosystem/repo_intelligence.rpr) · [Integration contract](docs/REAPER_REPOSITORY_INTELLIGENCE_V1.md)
+
+Reusable bounded project analysis, dependency graph review, path drift and review-only refactor planning.

@@ -29,6 +29,12 @@ from typing import Any, Iterable
 from .ir import lower, verify
 from .parser import Node, parse
 from .runtime import Interpreter
+from .neko import (
+    NekoError as _NekoError,
+    compose_extension_codes as _neko_compose_extension_codes,
+    extract_rpr_code as _neko_extract_rpr_code,
+    normalize_pair as _neko_normalize_pair,
+)
 
 DEFAULT_NEURO_THRESHOLD = 0.60
 MAX_MODULE_BYTES = 2_000_000
@@ -128,42 +134,43 @@ class _ParsedModule:
 
 
 def parse_extension_filename(path: str | Path) -> ParsedExtensionName:
-    """Parse ``name.rpr``, ``name.ne.rpr`` and ``name.neka.rpr``.
-
-    A composite suffix is exactly two registered two-character tokens. Their
-    order is preserved: ``neka`` and ``kane`` are intentionally distinct.
-    """
+    """Parse semantic Reaper role tags through the shared NEKO code parser."""
     source_path = Path(path)
     if source_path.suffix.casefold() != ".rpr":
         return ParsedExtensionName(source_path, source_path.stem, False)
 
     stem = source_path.stem
-    head, separator, tag = stem.rpartition(".")
-    if not separator:
+    composite = _neko_extract_rpr_code(source_path)
+    if composite is None:
         return ParsedExtensionName(source_path, stem, True)
 
-    normalized = tag.casefold()
-    if len(normalized) == 2 and normalized in KNOWN_PARTS:
-        return ParsedExtensionName(source_path, head, True, (normalized,))
-    if len(normalized) == 4:
-        left, right = normalized[:2], normalized[2:]
-        if left in KNOWN_PARTS and right in KNOWN_PARTS:
-            return ParsedExtensionName(
-                source_path, head, True, (left, right), normalized
-            )
-    # Unknown two/four-character segments are ordinary basename text.
+    parts = tuple(composite[index:index + 2] for index in range(0, len(composite), 2))
+    base_name = stem.rpartition(".")[0]
+    if len(parts) == 1 and parts[0] in KNOWN_PARTS:
+        return ParsedExtensionName(source_path, base_name, True, parts)
+    if len(parts) == 2 and all(part in KNOWN_PARTS for part in parts):
+        return ParsedExtensionName(source_path, base_name, True, parts, composite)
+    # NEKO recognizes the generic code chain; this module assigns meaning only
+    # to its registered semantic roles.
     return ParsedExtensionName(source_path, stem, True)
 
 
 def compose_extension(first: str, second: str) -> str:
-    left = first.strip().lstrip(".").casefold()
-    right = second.strip().lstrip(".").casefold()
+    """Compose two semantic roles using NEKO, then enforce this module's role set."""
+    try:
+        left = _neko_normalize_pair(first.strip().lstrip("."))
+        right = _neko_normalize_pair(second.strip().lstrip("."))
+    except (AttributeError, _NekoError) as error:
+        raise ExtensionError(str(error)) from error
     if left not in KNOWN_PARTS or right not in KNOWN_PARTS:
         raise ExtensionError(
-            f"expected registered two-letter parts from {sorted(KNOWN_PARTS)}, "
+            f"expected registered semantic roles from {sorted(KNOWN_PARTS)}, "
             f"got {first!r} and {second!r}"
         )
-    return left + right
+    try:
+        return _neko_compose_extension_codes(left, right)
+    except _NekoError as error:
+        raise ExtensionError(str(error)) from error
 
 
 def _walk(node: Node) -> Iterable[Node]:

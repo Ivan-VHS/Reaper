@@ -21,13 +21,17 @@ static void test_extension_composition_and_filename(void) {
     assert(compound[0] == '\0');
 }
 
-static void test_extension_rejects_unknown_and_duplicate_atoms(void) {
-    const char *unknown[] = {"xx"};
-    const char *duplicate[] = {"ne", "ne"};
+static void test_extension_accepts_open_codes_and_repeated_pairs(void) {
+    const char *custom[] = {"qz", "NE", "qz"};
+    const char *repeated[] = {"ne", "ne"};
+    const char *invalid[] = {"n3"};
     char suffix[REAPER_FILE_EXTENSION_MAX_BYTES];
     ReaperComposeError error;
-    assert(reaper_file_extension_compose(unknown, 1u, suffix, sizeof suffix, &error) == REAPER_COMPOSE_UNSUPPORTED_ATOM);
-    assert(reaper_file_extension_compose(duplicate, 2u, suffix, sizeof suffix, &error) == REAPER_COMPOSE_DUPLICATE_ATOM);
+    assert(reaper_file_extension_compose(custom, 3u, suffix, sizeof suffix, &error) == REAPER_COMPOSE_OK);
+    assert(strcmp(suffix, "qzneqz") == 0);
+    assert(reaper_file_extension_compose(repeated, 2u, suffix, sizeof suffix, &error) == REAPER_COMPOSE_OK);
+    assert(strcmp(suffix, "nene") == 0);
+    assert(reaper_file_extension_compose(invalid, 1u, suffix, sizeof suffix, &error) == REAPER_COMPOSE_UNSUPPORTED_ATOM);
 }
 
 static void test_content_classification(void) {
@@ -93,7 +97,7 @@ static void test_conflicts_missing_dependencies_cycles_and_bounds(void) {
 
 int main(void) {
     test_extension_composition_and_filename();
-    test_extension_rejects_unknown_and_duplicate_atoms();
+    test_extension_accepts_open_codes_and_repeated_pairs();
     test_content_classification();
     test_dependency_order_and_compound_suffix();
     test_conflicts_missing_dependencies_cycles_and_bounds();

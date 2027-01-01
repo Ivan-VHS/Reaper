@@ -10,6 +10,12 @@ from pathlib import Path
 from typing import Callable, Iterable
 
 from .parser import parse
+from .neko import (
+    NekoError as _NekoError,
+    compose_extension_codes as _neko_compose_extension_codes,
+    extract_rpr_code as _neko_extract_rpr_code,
+    normalize_pair as _neko_normalize_pair,
+)
 
 _PAIR = re.compile(r"^[a-z]{2}$", re.ASCII | re.IGNORECASE)
 _CHAIN = re.compile(r"^(?:[a-z]{2})+$", re.ASCII | re.IGNORECASE)
@@ -57,9 +63,10 @@ DEFAULT_ESSENCE_RULES = (
 
 def assign_two_letter_by_essence(code_2: str) -> str:
     """Validate and lowercase one caller-selected two-letter ASCII role code."""
-    if not isinstance(code_2, str) or not _PAIR.fullmatch(code_2):
-        raise SourceExtensionError(f"expected exactly two ASCII letters, got {code_2!r}")
-    return code_2.lower()
+    try:
+        return _neko_normalize_pair(code_2)
+    except _NekoError as error:
+        raise SourceExtensionError(str(error)) from error
 
 
 def infer_two_letter_by_essence(
@@ -107,13 +114,7 @@ def infer_two_letter_by_essence(
 
 def get_composition_extension(filepath: str | Path) -> str | None:
     """Extract an even-length role-code chain immediately before final .rpr."""
-    path = Path(filepath)
-    if path.suffix.casefold() != ".rpr":
-        return None
-    _base, dot, chain = path.name[:-4].rpartition(".")
-    if not dot or not _base or len(chain) > MAX_ROLE_CODE_LENGTH or not _CHAIN.fullmatch(chain):
-        return None
-    return chain.lower()
+    return _neko_extract_rpr_code(filepath)
 
 
 def get_two_letter_ext(filepath: str | Path) -> str | None:
@@ -127,17 +128,10 @@ def get_extension_pairs(filepath: str | Path) -> tuple[str, ...] | None:
 
 
 def compose_extension_codes(*codes: str) -> str:
-    if len(codes) < 2:
-        raise SourceExtensionError("composition requires at least two role-code chains")
-    normalized = []
-    for code in codes:
-        if not isinstance(code, str) or not _CHAIN.fullmatch(code):
-            raise SourceExtensionError(f"invalid role-code chain: {code!r}")
-        normalized.append(code.lower())
-    combined = "".join(normalized)
-    if len(combined) > MAX_ROLE_CODE_LENGTH:
-        raise SourceExtensionError(f"role-code chain exceeds {MAX_ROLE_CODE_LENGTH} letters")
-    return combined
+    try:
+        return _neko_compose_extension_codes(*codes)
+    except _NekoError as error:
+        raise SourceExtensionError(str(error)) from error
 
 
 def sum_two_exts_into_four(ext_first: str, ext_second: str) -> str:
