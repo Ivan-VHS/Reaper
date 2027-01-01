@@ -148,6 +148,11 @@ ReaperProviderTransportStatus reaper_provider_transport_exchange_v1(
     if (response_bytes == NULL) return REAPER_PROVIDER_TRANSPORT_INVALID_ARGUMENT;
     *response_bytes = 0U;
 
+    if (channel == NULL) return REAPER_PROVIDER_TRANSPORT_INVALID_ARGUMENT;
+    if (channel->abi_version != REAPER_PROVIDER_TRANSPORT_ABI_VERSION ||
+        channel->struct_size < (uint32_t)sizeof(*channel)) {
+        return REAPER_PROVIDER_TRANSPORT_ABI_MISMATCH;
+    }
     if (!valid_channel(channel) || request_json == NULL || request_bytes == 0U ||
         response_json == NULL || response_capacity == 0U ||
         deadline_monotonic_ns == 0U || max_frame_bytes == 0U) {
@@ -243,7 +248,8 @@ int reaper_polyglot_provider_dispatch_v1(
         ? provider->channel->monotonic_now_ns(provider->channel->context)
         : 0U;
     duration = (uint64_t)request->wall_time_ms * UINT64_C(1000000);
-    if (now == 0U || now > UINT64_MAX - duration) {
+    if (request->wall_time_ms > UINT64_MAX / UINT64_C(1000000) ||
+        now > UINT64_MAX - duration) {
         write_diagnostic(diagnostic, diagnostic_capacity,
                          "provider monotonic clock or deadline is invalid");
         return -1;
