@@ -31,7 +31,7 @@ The initial registry includes 30 language and project profiles: Reaper, Python, 
 | Pytyliki | Processor diagnostics and bounded measurement | C, Python, optional Rust |
 | OPlague | Read-only hardware and driver-package inspection | Python, Rust, Slint |
 | VentuSample | Deterministic audio generation and DSP | C, C++, Python |
-| DAK | Duck platform foundations and desktop surfaces | C, C++, Python, JavaScript, HTML, CSS |
+| DAK | DAK platform foundations and desktop surfaces | C, C++, Python, JavaScript, HTML, CSS |
 | Kaskad | K3 research and exact computational tools | Python, C, HTML, CSS |
 | Ynifed | Decision archive, federation and typed data/proof tools | Python, C, Reaper, SQL |
 | MEMENTO | Local-first task and context contracts | C, Python, C++, Reaper |

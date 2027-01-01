@@ -13,7 +13,7 @@ make app5 := ui["menu_item"]("dak.apps.settings", "System settings", 12, 210, 30
 make launch_title := ui["text"]("dak.launcher.title", "Launcher title", 18, 270, 280, 22, "APP LAUNCHER", "secondary", "bold")
 make launcher := ui["panel"]("dak.launcher", "Mora application launcher", 24, 100, 330, 680, "elevated", [app1[1], app2[1], app3[1], app4[1], app5[1], launch_title[1]])
 
-make desk_title := ui["text"]("dak.desktop.title", "Desktop title", 18, 18, 720, 30, "DUCK OS · WORKSPACE 01", "primary", "bold")
+make desk_title := ui["text"]("dak.desktop.title", "Desktop title", 18, 18, 720, 30, "DAK OS · WORKSPACE 01", "primary", "bold")
 make desk1 := ui["text"]("dak.desktop.wallpaper", "Desktop identity", 18, 68, 720, 34, "MORA / QUIET DESKTOP / INSTANT LAUNCH", "info", "semibold")
 make desk2 := ui["text"]("dak.desktop.description", "Desktop description", 18, 116, 720, 56, "A calm native desktop surface with a clear workspace, a compact dock and fast access to system tools.", "secondary", "regular")
 make desk3 := ui["button"]("dak.desktop.open", "Open application launcher", 18, 204, 260, 44, "dak.launcher.open", "primary")
