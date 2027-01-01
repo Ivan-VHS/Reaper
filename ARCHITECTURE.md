@@ -52,15 +52,9 @@ This unifies the supported reference semantic path only. Language Platform v2, Q
 - Target profiles are validated inputs, not hidden machine probes.
 - Exact language name: **Reaper**.
 
+This document defines the target architecture, not a claim that all paths already conform.
 
-## Modular-monolith realization contract
 
-Reaper is one compiler and language-toolchain product with one canonical compiler graph. The frontend, resolver, typed FlowIR, verifier, lowering and target pack are internal stages of one compiler—not parallel compilers or separately authoritative language services.
+## Ivan-VHS portfolio architecture
 
-- Keep grammar, type/effect semantics, diagnostics, FlowIR and target contracts in one canonical implementation.
-- Studio, CLI, LSP, DAP, package tooling and integrations are clients/adapters over shared compiler services; they must not fork parsing, type checking or lowering rules.
-- Keep target-specific code behind explicit backend/ABI boundaries. Cross-repository integrations consume versioned contracts and never become a second owner of Reaper semantics.
-- Compose native code through the existing root CMake graph and Reaper-native build/test entrypoints. Each implementation source has one build owner; avoid duplicate compilation and shadow runtimes.
-- Retire legacy paths only after differential tests, diagnostics/API compatibility checks and deterministic artifact comparisons pass.
-
-A monolithization change is complete only when all compiler frontends and tools exercise the same semantic core and the supported target suites pass without a parallel implementation path.
+This repository follows the [Ivan-VHS System Architecture v1](https://github.com/Ivan-VHS/Reaper/blob/main/docs/IVAN_VHS_SYSTEM_ARCHITECTURE_V1.md). Its local layer and ownership map is recorded in [docs/REAPER_ARCHITECTURE_PROFILE_V1.md](docs/REAPER_ARCHITECTURE_PROFILE_V1.md), with the machine-readable profile at [.vhs/repository-architecture.v1.json](.vhs/repository-architecture.v1.json). These are architecture and path maps, not claims that every planned capability is already implemented.
