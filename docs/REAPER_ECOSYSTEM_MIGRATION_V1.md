@@ -124,3 +124,10 @@ Each repository now has the same three inspectable artifacts, with a domain-spec
 - `docs/REAPER_FIRST_ARCHITECTURE_V1.md` — migration and acceptance policy.
 
 All 13 profiles intentionally report `IN_PROGRESS`. Creating an adapter or profile is not proof that every legacy implementation has been replaced. The remaining waves are source behavior migration, native Reaper bootstrap completion, Python-free CI/tooling, and release-level parity verification.
+
+
+## Mandatory Reaper execution authority v1 — 2027-01-01
+
+All 13 connected repositories now carry a repository-local executable Reaper admission contract, positive/negative tests, a pinned CI workflow and matching engineering instructions. Reaper is the sole control and dispatch authority for application logic and foreign-language child execution. Direct raw interpreter/shell/foreign-CLI launch is denied. Each foreign adapter remains disabled until the Reaper dispatcher, frontend, semantic bridge, typed IR verification, backend, source maps, differential tests, capabilities, operator approval and resource limits pass. Native C/C++/Rust/Zig and platform mechanisms remain valid only behind each repository's declared, versioned ABI and Reaper admission; data/interchange formats remain data.
+
+**Runtime truth:** the 29-language migration catalog remains disabled by default. The current NEKO source does not expose a universal `run` command; NEKO v2 only stores and recovers opaque payloads. Therefore the shared foreign-process dispatcher is NOT_QUALIFIED and foreign execution remains blocked until a real Reaper dispatch implementation is delivered and verified. CI currently tests the policy through the pinned transitional Reaper reference host; it does not certify native self-hosting or any foreign runtime.
