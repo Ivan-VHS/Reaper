@@ -55,6 +55,16 @@ add_library(reaper_repo_fabric STATIC src/repo_fabric.c)
 target_include_directories(reaper_repo_fabric PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(reaper_repo_fabric PUBLIC reaper_sha256)
 
+# Single in-process dispatch ABI for first-party portfolio capabilities.
+# Registration is explicit; missing providers and undeclared effects fail closed.
+add_library(reaper_ecosystem_provider STATIC src/ecosystem_provider.c)
+target_include_directories(reaper_ecosystem_provider PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_ecosystem_provider PRIVATE /W4)
+else()
+    target_compile_options(reaper_ecosystem_provider PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 # Runtime-sized automatic arrays make stack consumption input-dependent.
 # Reject them in every GNU/Clang-family C target to keep native memory bounds explicit.
 if(CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
@@ -1226,6 +1236,12 @@ add_executable(wf-cli src/workframe_cli.c)
 target_link_libraries(wf-cli PRIVATE reaper_workframe_rollback)
 if(REAPER_BUILD_TESTS)
  enable_testing()
+ reaper_add_native_test(
+     "reaper-ecosystem-provider-tests"
+     "native-ecosystem-provider-v1"
+     "tests/test_ecosystem_provider.c"
+     LINK_LIBRARIES "reaper_ecosystem_provider"
+ )
  add_executable(reaper-markdown-tests tests/test_markdown.c)
  target_link_libraries(reaper-markdown-tests PRIVATE reaper_markdown)
  reaper_enable_native_test_assertions(reaper-markdown-tests)
@@ -2098,6 +2114,8 @@ if(REAPER_BUILD_TESTS)
         LINK_LIBRARIES reaper_self_exec reaper_stdlib_host
     )
 endif()
+install(TARGETS reaper_ecosystem_provider ARCHIVE DESTINATION lib)
+install(FILES include/reaper/ecosystem_provider.h DESTINATION include/reaper)
 install(TARGETS reaper_self_exec ARCHIVE DESTINATION lib)
 install(TARGETS reaper-exec RUNTIME DESTINATION bin)
 install(FILES include/reaper/self_exec.h DESTINATION include/reaper)
