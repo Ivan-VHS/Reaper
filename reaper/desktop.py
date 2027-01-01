@@ -131,6 +131,21 @@ class ReaperStudio(tk.Tk):
         self.after(900, self._refresh_runtime_badges)
         self.protocol("WM_DELETE_WINDOW", self._on_close)
 
+    def set_appearance(self, theme_name: str) -> None:
+        """Apply one of the repository's supported semantic Studio palettes."""
+        available = {"mora", "dawn", "sunset", "night", "dark", "light"}
+        if theme_name not in available:
+            messagebox.showerror("Unknown appearance", "The selected appearance is not supported.", parent=self)
+            return
+        try:
+            self._theme_name = apply_theme(self, "reaper-studio", theme_name)
+        except (tk.TclError, OSError, ValueError) as exc:
+            messagebox.showerror("Cannot apply appearance", str(exc), parent=self)
+            self._theme_mode.set(self._theme_name)
+            return
+        self._theme_mode.set(self._theme_name)
+        self._configure_styles()
+        self._apply_editor_visuals()
     def _configure_styles(self) -> None:
         """Apply the shared 2027 shell system plus Studio-specific component roles."""
         self._studio_palette = apply_studio_surface(self, self._theme_name)
@@ -336,20 +351,39 @@ class ReaperStudio(tk.Tk):
         edit_menu.add_command(label="Повторить", command=lambda: self.editor.edit_redo(), accelerator="Ctrl+Y")
         menu.add_cascade(label="Правка", menu=edit_menu)
 
-        run_menu = tk.Menu(menu, tearoff=False)
-        run_menu.add_command(label="Проверить синтаксис и типы", command=self.check_source, accelerator="Shift+F5")
-        run_menu.add_command(label="Инспекция AST", command=self.inspect_ast, accelerator="Ctrl+Shift+A")
-        run_menu.add_command(label="Запустить", command=self.run_source, accelerator="F5")
-        run_menu.add_command(label="Отладка с первого шага", command=self.debug_source)
-        run_menu.add_command(label="Точка останова", command=self.toggle_breakpoint, accelerator="F9")
-        run_menu.add_command(label="Продолжить", command=self.continue_debug)
-        run_menu.add_command(label="Шаг", command=self.step_debug)
-        run_menu.add_command(label="Остановить", command=self.stop_debug)
-        run_menu.add_separator()
-        run_menu.add_command(label="Запустить JavaScript", command=self.run_node_source)
-        run_menu.add_command(label="Проверить JavaScript", command=self.check_node_source)
-        run_menu.add_command(label="Node.js diagnostics", command=self.noo_tah_doctor)
-        menu.add_cascade(label="Выполнение", menu=run_menu)
+        view_menu = tk.Menu(menu, tearoff=False)
+        view_menu.add_command(
+            label="Увеличить текст редактора",
+            command=lambda: self.adjust_editor_font(1),
+            accelerator="Ctrl++",
+        )
+        view_menu.add_command(
+            label="Уменьшить текст редактора",
+            command=lambda: self.adjust_editor_font(-1),
+            accelerator="Ctrl+-",
+        )
+        view_menu.add_command(
+            label="Сбросить размер текста",
+            command=self.reset_editor_font,
+            accelerator="Ctrl+0",
+        )
+        appearance_menu = tk.Menu(view_menu, tearoff=False)
+        for theme_name, label in (
+            ("mora", "Mora 2027 · графит / жёлтый"),
+            ("dawn", "Dawn · светлая бумага"),
+            ("sunset", "Sunset · тёплая бумага"),
+            ("night", "Night · глубокий синий"),
+            ("dark", "Dark · нейтральная тёмная"),
+            ("light", "Light · нейтральная светлая"),
+        ):
+            appearance_menu.add_radiobutton(
+                label=label,
+                variable=self._theme_mode,
+                value=theme_name,
+                command=lambda selected=theme_name: self.set_appearance(selected),
+            )
+        view_menu.add_cascade(label="Оформление", menu=appearance_menu)
+        menu.add_cascade(label="Вид и навигация", menu=view_menu)
 
         design_menu = tk.Menu(menu, tearoff=False)
         design_menu.add_command(label="UI/UX Builder", command=self.show_uiux_builder)
