@@ -154,3 +154,10 @@ The central Reaper branch now includes `applications/duck/mora/system_app_contra
 - validates backup snapshot schema, preference booleans/scale and a deduplicated bounded request queue.
 
 `applications/duck/mora/system_apps.rpr` turns that registry into a ten-entry Reaper semantic screen with search state, categories, descriptions and one stable, capability-labelled host request per application. `examples/dak_mora_system_app_smoke.rpr` tests the command and data contracts; `examples/dak_mora_system_apps_ui_smoke.rpr` verifies the compiled UI contains ten action controls. Neither the descriptor nor its manifest grants kernel/device authority or performs the native app launch; DAK's host must validate the request again when dispatching it.
+
+
+### DAK Mora accessibility and modal-focus conversion
+
+`applications/duck/mora/accessibility.rpr` re-authors the pure policy behind the legacy focus helper: visible/focusable element filtering, `aria-hidden`/`aria-disabled`/disabled/tabindex exclusion, cyclic Tab and Shift+Tab behavior, initial fallback to the dialog container when no controls exist, Escape dismissal, backdrop-only dismissal and safe restoration of the previously focused element. It also emits a versioned labelled-modal contract with a stable label and initial-focus target.
+
+`examples/dak_mora_accessibility_smoke.rpr` covers the keyboard and focus boundary cases. The native/browser host still owns actual DOM/native focus calls, focus visibility and screen-reader integration; the Reaper module supplies the deterministic policy and validated target IDs.
