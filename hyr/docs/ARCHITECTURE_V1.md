@@ -1,62 +1,37 @@
-# HopeYouRise / HYR engine integration v1
+# HopeYouRise / HYR engine integration v2
 
 ## Decision
-
-HopeYouRise is the game and HYR is its standalone engine runtime. Reaper and Duck are consumers/providers around the engine, not owners of the HYR simulation core.
+HopeYouRise is the game product; HYR is its deterministic 2D engine foundation. Reaper owns game-domain policy. DAK supplies platform services. VentuSample is the only audio production and DSP owner in the portfolio.
 
 ## Responsibility map
-
 | Layer | Canonical owner | Contract |
 |---|---|---|
-| World, entity lifecycle, fixed tick, AABB pair query, software rendering | HYR | C17 library API |
-| Combat decision rules, attack/cancel windows, contact adjudication, AI policy | Reaper | C17 bounded domain library plus `.rpr` policy contracts |
-| Sprite atlas/clip timing, animation events and presentation policy | Reaper + HYR renderer | bounded atlas/presentation adapter |
-| Device input, monotonic clock, window/surface lifecycle, present, session rights | Duck host services | versioned host callback ABI |
-| Privileged device access, memory isolation and process lifecycle | Duck kernel, when implemented | kernel-owned capability and process services |
+| World/entity lifecycle, fixed ticks, AABB collision, physics, scene state and rollback | HYR | Bounded C17 engine API |
+| Combat decisions, attack/cancel windows, AI rules and deterministic sound-cue intent | Reaper | `.rpr` policy plus tested bounded adapters |
+| Animation/presentation policy and renderer-neutral draw commands | Reaper + HYR | Versioned policy and C17 presentation API |
+| Sound production, synthesis, DSP, mixing, editing and PCM export | VentuSample | Canonical audio project/render pipeline |
+| PCM output, device negotiation, callback lifecycle and device-loss recovery | DAK user space | `dak.hope-you-rise.pcm-output/v2` |
+| Privileged device isolation and process lifecycle | DAK kernel, when implemented | Kernel capability/process services |
 
-## Frame pipeline
-
+## Data paths
 ```text
-Duck host clock + input provider
-            |
-            v
-ordered / generation-bound input batch
-            |
-            v
-Reaper policy admission and fixed-tick decisions
-            |
-            v
-HYR world advance / collision candidate query
-            |
-            v
-Reaper combat resolution against trusted contact evidence
-            |
-            v
-HYR software render or qualified future renderer
-            |
-            v
-Duck-owned surface presentation
+DAK clock/input provider
+        |
+        v
+Reaper game policy -> HYR fixed-step simulation -> deterministic event stream
+        |                                         |
+        +-> presentation policy -> HYR draw list -> DAK renderer/window host
+        |
+        +-> sound cue intent -> host asset lookup
+                                  ^
+                                  |
+VentuSample project -> DSP/offline render -> immutable PCM assets
+                                  |
+                                  v
+                  DAK PCM-output host -> negotiated device stream
 ```
 
-The simulation must not read keyboard/controller state, open files, allocate OS objects, create windows or make network requests. Those operations belong to explicit host adapters.
+The PCM-output bridge performs format conversion only. Sample-rate conversion, mixing, effects, file decoding and asset preparation remain outside HYR and belong to VentuSample's production pipeline or a separately qualified host facility. Audio failure degrades to silence and must not mutate game state.
 
-## Current delivery
-
-- HYR is independently buildable through its own CMake project and has a native C17 static library target.
-- Reaper composes HYR with independently tested combat and sprite-presentation libraries and ships `.rpr` combat/presentation policy modules.
-- The state hash is a deterministic replay diagnostic. It is not a cryptographic attestation.
-- Duck has a user-space host bridge contract and conformance tests. It does not load HYR into the kernel or claim a running native game session.
-
-## Maturity
-
-| Capability | Status |
-|---|---|
-| Fixed-step world and entity lifecycle | implemented in HYR |
-| AABB candidate query | implemented in HYR; no response solver |
-| Software rectangle fallback renderer | implemented in HYR; no texture backend |
-| Canonical world-state hash | implemented in HYR |
-| Combat decision/contact policy | implemented as Reaper native policy library; trusted physics evidence remains a host obligation |
-| Sprite clip/presentation policy | implemented as Reaper native policy library; pixel decoding/provider remains separate |
-| Duck input/window/present host adapter | host bridge only; concrete providers remain required |
-| Native GPU, audio, scene/save, asset manager, editor, online PvP/rollback | roadmap / not claimed |
-
+## Verification and maturity
+HYR builds independently as a C17 static library. Optional adapters are isolated behind explicit CMake options. The default engine build requires no SDL2 or image-codec packages. The game remains foundation-stage until a complete frontend, production assets, renderer qualification, persistent sessions and target-device evidence exist.

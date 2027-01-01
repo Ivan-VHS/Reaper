@@ -2,13 +2,11 @@
 # Reaper owns game-domain policy; the C17 module owns bounded runtime execution.
 import "../../stdlib/game_engine.rpr" as game_engine
 import "../../backend/game_forge.rpr" as game_forge
-import "../../applications/hope_you_rise/audio_policy.rpr" as game_audio
 
 export make HYR_SCHEMA := "hope-you-rise.engine/v1"
 export make HYR_SUPPORTED_MODULES := [
     "world.identity", "entity.lifecycle", "simulation.fixed_tick",
-    "physics.aabb_pairs", "render.software_argb8888",
-    "audio.cue_policy", "audio.ventusample_provider", "audio.presentation_only"
+    "physics.aabb_pairs", "render.software_argb8888"
 ]
 
 export craft hyr_contract_valid() {

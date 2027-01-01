@@ -1,14 +1,14 @@
 # HopeYouRise application composition
 
-HopeYouRise composes the standalone HYR runtime with Reaper-owned game, presentation and audio policy.
+HopeYouRise composes the HYR C17 deterministic game runtime with Reaper-owned gameplay, combat and presentation policy.
 
-- `../../hyr/` — independently buildable HYR engine runtime.
+- `../../hyr/` — independently buildable simulation, physics, scene, animation, rollback and rendering engine.
 - `combat.rpr` — versioned command, attack-profile and trusted-contact policy.
 - `presentation_policy.rpr` — bounded sprite/animation presentation policy.
-- `audio_policy.rpr` — versioned five-bus scene, platform-profile, event and command policy.
-- Native C17 libraries `reaper_hope_you_rise_combat` and `reaper_hope_you_rise_presentation` provide tested policy and presentation adapters.
-- DAK's `dak_game_audio` C17 user-space library owns PCM mixing and the allocation-free callback renderer.
+- `architecture_policy.rpr` — owner, event-flow, fixed-tick and replay-scope policy.
+- `audio_policy.rpr` — deterministic sound-cue intent only; it does not process samples or call a device.
+- Reaper's native mirrors expose tested combat, presentation and architecture adapters.
 
-The game audio implementation is owned by VentuSample through the versioned `ventusample.game-audio/v1` API (`Ivan-VHS/VentuSample`). Reaper validates gameplay cue metadata and sequence ordering; HYR emits no PCM and contains no mixer or audio-device callback. A trusted DAK host resolves approved cue IDs to immutable decoded buffers and handles physical device lifecycle. Audio remains presentation-only and never changes combat or simulation state.
+Audio ownership is deliberately external to HYR: VentuSample produces and processes all sound assets; DAK resolves immutable PCM assets and streams them to the negotiated platform output. The DAK bridge is a bounded PCM output adapter only. Audio failures degrade to silence and cannot change combat results, simulation ticks or replay state.
 
-The simulation and game-audio runtime do not require a network service or server dependency. This composition remains an unprivileged user-space application; no game code is loaded into the Duck kernel.
+The application contract remains foundation-stage. A complete game release still requires production assets, a packaged frontend, qualified accelerated rendering, persistent session/replay flows and platform-device verification. The game runs offline and does not execute inside the DAK kernel.

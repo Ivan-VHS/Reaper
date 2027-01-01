@@ -2,7 +2,7 @@
   "schema": "reaper.application.foundation.v1",
   "id": "reaper.hope_you_rise",
   "name": "HopeYouRise",
-  "purpose": "Deterministic real-time combat simulation with bounded CPU sprite and frame-animation presentation. Gameplay audio cues are validated by Reaper and rendered by the VentuSample game-audio provider.",
+  "purpose": "Deterministic real-time combat simulation with bounded CPU sprite and frame-animation presentation. Reaper owns game sound-cue policy; VentuSample owns audio production and DSP; DAK owns platform PCM output.",
   "source_language": "Reaper",
   "source_format": ".rpr",
   "source_files": [
@@ -20,9 +20,7 @@
     "bounded opponent behavior decisions and short-term action memory",
     "deterministic combat event stream",
     "bounded ARGB8888 sprite-atlas rendering with nearest-neighbour sampling",
-    "deterministic tick-driven animation clips and atomic frame-event delivery",
-    "versioned gameplay audio cue validation and monotonic event sequencing",
-    "bounded dispatch contract to the VentuSample provider; audio failure never mutates simulation state"
+    "deterministic tick-driven animation clips and atomic frame-event delivery"
   ],
   "native_implementation": {
     "language": "C17",
@@ -44,8 +42,9 @@
     "asset package streaming, resource residency and signed content pipeline; bounded PNG/JPEG/WebP memory decoding is implemented",
     "persistent game-level combat replay and versioned save/snapshot format",
     "native Reaper source conformance and cross-target numeric qualification",
-    "platform-qualified DAK PCM device transport, loopback, xrun/underrun and latency qualification",
-    "playable standalone game executable and authored vertical-slice content"
+    "platform-qualified DAK PCM provider, loopback, xrun/underrun and latency qualification",
+    "VentuSample-to-DAK PCM asset-package interoperability and immutable asset registration",
+    "platform-qualified DAK PCM output provider, loopback, underrun and latency evidence"
   ],
   "presentation_implementation": {
     "language": "C17",
@@ -58,13 +57,10 @@
     "sampling": "nearest-neighbour",
     "ownership": "caller-owned atlas, animation and destination buffers"
   },
-  "native_audio_provider": {
-    "repository": "Ivan-VHS/VentuSample",
-    "api_schema": "ventusample.game-audio/v1",
-    "header": "include/ventusample/game_audio.h",
-    "source": "src/game_audio.c",
-    "test": "tests/test_game_audio.c",
-    "device_provider": "DAK or another trusted host",
-    "real_time_contract": "single-producer/single-consumer command queue; immutable caller-owned PCM; no render-callback allocation, blocking locks, filesystem or device I/O"
+  "audio_ownership": {
+    "production_and_dsp": "VentuSample",
+    "game_cue_policy": "Reaper",
+    "platform_output": "DAK",
+    "hyr_runtime_audio": false
   }
 }

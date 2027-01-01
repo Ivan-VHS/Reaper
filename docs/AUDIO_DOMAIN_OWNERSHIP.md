@@ -1,13 +1,16 @@
 # Reaper audio-domain ownership boundary
 
-Reaper is the general-purpose language, compiler, runtime and tooling project. It no longer ships its own native C17 music-genre frontend, audio-loudness report consumer, or duplicate VentuSample pack auditor.
+VentuSample is the sole audio production and DSP owner across the portfolio.
 
-Ownership after consolidation:
+- **VentuSample** owns audio generation, sound design, synthesis, DSP graphs, editing, mixing, loudness analysis, mastering, offline rendering and PCM asset export.
+- **Reaper** owns language/runtime and deterministic game sound-cue policy. It validates event semantics and may produce cue intent; it does not render samples or own audio-device state.
+- **HopeYouRise / HYR** owns simulation, physics, rendering and animation only. The former HYR mixer/DSP runtime is retired.
+- **DAK** owns physical device enumeration, stream negotiation, callback scheduling, device-loss recovery and output-format conversion. The HopeYouRise PCM bridge consumes immutable prepared PCM; it is not a mixer or renderer.
 
-- VentuSample owns offline audio generation, DSP, loudness analysis, pack manifests, genre profiles, and the retained Reaper-language loudness compatibility adapter under integrations/reaper/compat/.
-- Reaper owns language syntax/runtime and the generic ability to execute .rpr contracts. The GENREFLOW directory is retained as a language-domain fixture and MIDI interoperability example, not as an audio renderer or DSP backend.
-- Pytyliki owns bounded processor/system discovery and generic metrics. Its old audio-analysis implementation is no longer a capability of Pytyliki or a dependency of Reaper.
+## Data boundary
 
-Removed from Reaper: src/music_genre.c, include/reaper/music_genre.h, its native test and schema, the reaper/ventusample.py duplicate pack auditor, the duplicate pack schema/test, and the loudness policy copy. The Reaper-specific loudness adapter and historical report schema are retained by VentuSample as integration compatibility assets.
+VentuSample project -> offline render -> immutable PCM asset -> DAK asset registration -> negotiated platform output stream.
 
-The general-purpose Reaper runtime remains free of an audio callback, sample renderer, plugin host, or audio device subsystem.
+The platform callback performs bounded copying and float32/S16 format conversion only. It does not allocate, decode files, resample, synthesize, mix sources or apply effects. Source memory remains immutable until callbacks are stopped and joined.
+
+Game sound is presentation-only. Missing assets, stale stream generations, finished clips, paused devices or provider failures degrade to silence; they must never change combat results, simulation ticks or replay hashes.

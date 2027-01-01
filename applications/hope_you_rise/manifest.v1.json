@@ -33,10 +33,9 @@
       "path": "presentation_policy.rpr"
     },
     {
-      "id": "audio-runtime",
-      "owner": "VentuSample",
-      "repository": "Ivan-VHS/VentuSample",
-      "api_schema": "ventusample.game-audio/v1"
+      "id": "sound-cue-policy",
+      "owner": "reaper",
+      "path": "audio_policy.rpr"
     }
   ],
   "capabilities_required": [
@@ -44,8 +43,7 @@
     "game.simulation.advance",
     "graphics.surface.acquire",
     "graphics.surface.present",
-    "audio.asset.read",
-    "audio.stream.submit"
+    "audio.output.pcm.v2"
   ],
   "kernel_loading": false,
   "automatic_execution": false,
