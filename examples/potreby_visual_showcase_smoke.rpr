@@ -1,0 +1,35 @@
+# Potreby visual showcase Reaper behavior conformance.
+import "../applications/potreby/visual_showcase.rpr" as showcase
+
+make arcade := showcase["mode_descriptor"]("arcade")
+make versus := showcase["mode_descriptor"]("versus")
+make dojo := showcase["mode_descriptor"]("dojo")
+assert(arcade[0] and versus[0] and dojo[0], "all showcase modes are declared")
+assert(arcade[1] == "STORY ROUTE / NINE STAGES / ONE DESTINY", "arcade copy is preserved")
+assert(versus[1] == "LOCAL DUEL / TWO SIDES / ONE SHARED SCREEN", "versus copy is preserved")
+assert(dojo[1] == "TRAINING STUDY / READ THE SHAPE / STUDY THE IMPACT", "dojo copy is preserved")
+assert(not showcase["mode_descriptor"]("ranked")[0], "unknown showcase mode is rejected")
+
+make selected_versus := showcase["select_versus"]()
+assert(selected_versus[0], "versus mode transition is generated")
+assert(selected_versus[1][0] == "versus", "selected mode identity is preserved")
+assert(selected_versus[1][3] == false and selected_versus[1][4] == true and selected_versus[1][5] == false, "mode selection flags are mutually exclusive")
+assert(selected_versus[1][2] == versus[2], "status message is preserved")
+
+make selected_dojo := showcase["select_dojo"]()
+assert(selected_dojo[0] and selected_dojo[1][0] == "dojo", "dojo mode transition is generated")
+
+make impact := showcase["preview_impact"]()
+assert(impact[0], "impact preview request is valid")
+assert(impact[2] == "visual-only-no-combat-state-change", "impact preview cannot mutate combat state")
+
+make axis := showcase["fighter_record"]("AXIS-7", "AXIS-7", "MINERAL TYPE", "OBELISK", "Five asymmetric plates.", 100)
+assert(axis[0], "valid AXIS-7 display record is accepted")
+make invalid_axis := showcase["fighter_record"]("AXIS-7", "AXIS-7", "MINERAL TYPE", "OBELISK", "Five asymmetric plates.", 120)
+assert(not invalid_axis[0], "fighter integrity is bounded")
+
+make plan := showcase["compiled_plan"]
+assert(plan[0], "Potreby visual showcase compiles from Reaper")
+assert(plan[1][0] == "reaper.web.render-plan.v1", "Potreby uses canonical Reaper render plan")
+
+emit "Potreby Reaper visual showcase checks passed"
