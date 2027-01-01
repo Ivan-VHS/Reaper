@@ -99,21 +99,21 @@ The initial ten-repository table above is historical. The current connected port
 
 | Repository | Tracked `.rpr` | Tracked `.py` | Reaper-owned responsibility | Retained native boundary |
 |---|---:|---:|---|---|
-| Pytyliki | 362 | 0 | hardware workflows, evidence, diagnostics | C11 core; Rust EDAC |
-| Reaper | 3,164 | 0 | language, compiler, standard library, toolchain | C17 runtime/ABI; DABI64/ELF |
-| OPlague | 469 | 0 | device workbench and driver/package policy | Rust/Slint; Windows device APIs |
-| VentuSample | 344 | 0 | beat/pack generation, manifests, QA | C++20/C11 DSP; Qt |
-| DAK | 6,256 | 0 | system policy, services and application integration | C11 kernel; C++20/Qt |
-| Kaskad | 293 | 0 | theory, exact models and research evidence | optional verified C/C++ kernels |
-| SAM | 300 | 0 | merge policy, queues, audit and reconciliation | C#/.NET; GitHub transport |
-| Kungen | 199 | 0 | handbook/reader workflow and learning policy | native presentation/filesystem adapters |
-| Potreby | 2,451 | 1,618 | game rules, combat, AI, replay and validation | C++20 combat/rendering; C11 primitives |
-| DIND | 400 | 0 | animation, compositing and production orchestration | native media/rendering providers |
-| Noi | 95 | 0 | offline media workstation and look-development policy | C++20 media kernel; FFmpeg/FFplay |
-| Builder-UPT | 61 | 0 | build graph, execution, safety and packaging | OS process adapter; external toolchains |
-| HopeYouRise | 49 | 12 | engine integration and game-domain policy | C17 engine; C# editor; optional Zig |
+| Pytyliki | 364 | 0 | hardware workflows, evidence, diagnostics | C11 core; Rust EDAC |
+| Reaper | 3,170 | 0 | language, compiler, standard library, toolchain | C17 runtime/ABI; DABI64/ELF |
+| OPlague | 471 | 0 | device workbench and driver/package policy | Rust/Slint; Windows device APIs |
+| VentuSample | 346 | 0 | beat/pack generation, manifests, QA | C++20/C11 DSP; Qt |
+| DAK | 6,258 | 0 | system policy, services and application integration | C11 kernel; C++20/Qt |
+| Kaskad | 295 | 0 | theory, exact models and research evidence | optional verified C/C++ kernels |
+| SAM | 302 | 0 | merge policy, queues, audit and reconciliation | C#/.NET; GitHub transport |
+| Kungen | 201 | 0 | handbook/reader workflow and learning policy | native presentation/filesystem adapters |
+| Potreby | 4,066 | 0 | game rules, combat, AI, replay and validation | C++20 combat/rendering; C11 primitives |
+| DIND | 402 | 0 | animation, compositing and production orchestration | native media/rendering providers |
+| Noi | 97 | 0 | offline media workstation and look-development policy | C++20 media kernel; FFmpeg/FFplay |
+| Builder-UPT | 63 | 0 | build graph, execution, safety and packaging | OS process adapter; external toolchains |
+| HopeYouRise | 51 | 12 | engine integration and game-domain policy | C17 engine; C# editor; optional Zig |
 
-These are tracked filename counts, not implementation-completeness scores. A zero Python-file count does not prove Python independence: packaging metadata, CI actions, shell launchers, external generators or Reaper's own transitional host may still require it. Potreby and HopeYouRise have 1,630 tracked Python files between them and are the first source-level migration priorities after the ownership contracts.
+These are tracked filename counts, not implementation-completeness scores. A zero Python-file count does not prove Python independence: packaging metadata, CI actions, shell launchers, external generators or Reaper's own transitional host may still require it. Potreby now has zero tracked `.py` paths after the AST migration; the open gate is behavior parity. HopeYouRise still has 12 tracked `.py` paths and is the remaining source-level migration target.
 
 ### Per-repository executable ownership contracts
 
