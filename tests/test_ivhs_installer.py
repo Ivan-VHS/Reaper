@@ -1,265 +1,211 @@
 from __future__ import annotations
 
-import hashlib
+import io
 import json
-import stat
-import subprocess
-import sys
+import tarfile
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
 
-from reaper import ivhs_installer as installer
+from ivhs_installer.core import (
+    HostPlatform,
+    InstallerError,
+    Product,
+    _read_optional_app_manifest,
+    _read_release_checksum,
+    _validate_github_download_url,
+    asset_matches_platform,
+    choose_compatible_asset,
+    detect_host,
+    extract_archive,
+    load_catalog,
+    select_release,
+)
+
+PRODUCT = Product("demo-app", "Demo App", "Ivan-VHS/Demo", "Test application")
 
 
-class CatalogAndHostTests(unittest.TestCase):
-    def setUp(self) -> None:
-        self.catalog = installer.load_catalog()
+class PlatformTests(unittest.TestCase):
+    def test_windows_x64_aliases(self):
+        self.assertEqual(detect_host("Windows", "AMD64"), HostPlatform("windows", "x86_64"))
 
-    def test_first_party_catalog_is_valid_and_unique(self) -> None:
-        installer.validate_catalog(self.catalog)
-        projects = self.catalog["projects"]
-        self.assertGreaterEqual(len(projects), 7)
-        self.assertEqual(len({item["id"] for item in projects}), len(projects))
-        self.assertTrue(all(item["release_api"].startswith("https://api.github.com/repos/Ivan-VHS/") for item in projects))
+    def test_macos_arm64_aliases(self):
+        self.assertEqual(detect_host("Darwin", "aarch64"), HostPlatform("macos", "arm64"))
 
-    def test_host_profile_is_well_formed(self) -> None:
-        host = installer.detect_host(use_native_probe=False)
-        self.assertEqual(host.schema, "ivhs.host.v1")
-        self.assertEqual(host.target, f"{host.os}-{host.arch}")
-        self.assertGreater(host.pointer_bits, 0)
-        self.assertIn(host.endianness, {"little", "big"})
-
-    def test_architecture_aliases_are_normalised(self) -> None:
-        self.assertEqual(installer._normalise_arch("AMD64"), "x86_64")
-        self.assertEqual(installer._normalise_arch("arm64"), "aarch64")
-        self.assertEqual(installer._normalise_arch("i686"), "x86")
-        self.assertEqual(installer._normalise_arch("not-a-cpu"), "unknown")
-
-    def test_dependency_closure_is_dependency_first(self) -> None:
-        graph = {"app": ["runtime"], "runtime": ["base"], "base": []}
-        self.assertEqual(installer._dependency_order(graph, ["app"]), ["base", "runtime", "app"])
-
-    def test_dependency_cycle_and_unknown_are_rejected(self) -> None:
-        with self.assertRaises(installer.InstallerError):
-            installer._dependency_order({"a": ["b"], "b": ["a"]}, ["a"])
-        with self.assertRaises(installer.InstallerError):
-            installer._dependency_order({"a": ["missing"]}, ["a"])
-
-    def test_catalog_rejects_duplicate_ids(self) -> None:
-        broken = json.loads(json.dumps(self.catalog))
-        broken["projects"].append(json.loads(json.dumps(broken["projects"][0])))
-        with self.assertRaises(installer.InstallerError):
-            installer.validate_catalog(broken)
-
-    def test_standalone_zipapp_runs_catalog_cli(self) -> None:
-        repository_root = Path(__file__).resolve().parents[1]
-        builder = repository_root / "tools" / "build_ivhs_installer_zipapp.py"
-        with tempfile.TemporaryDirectory() as temporary:
-            bundle = Path(temporary) / "ivhs-installer.pyz"
-            build = subprocess.run(
-                [sys.executable, str(builder), "--output", str(bundle)],
-                cwd=repository_root,
-                check=False,
-                capture_output=True,
-                text=True,
-                timeout=30,
-            )
-            self.assertEqual(build.returncode, 0, build.stderr)
-            self.assertTrue(bundle.is_file())
-            executed = subprocess.run(
-                [sys.executable, str(bundle), "catalog", "--json"],
-                cwd=repository_root,
-                check=False,
-                capture_output=True,
-                text=True,
-                timeout=30,
-            )
-            self.assertEqual(executed.returncode, 0, executed.stderr)
-            standalone_catalog = json.loads(executed.stdout)
-            self.assertEqual(len(standalone_catalog["projects"]), 7)
+    def test_other_python_supported_hosts_keep_their_native_identity(self):
+        self.assertEqual(detect_host("FreeBSD", "riscv64"), HostPlatform("freebsd", "riscv64"))
 
 
-class ReleaseSelectionTests(unittest.TestCase):
-    def setUp(self) -> None:
-        catalog = installer.load_catalog()
-        self.project = next(item for item in catalog["projects"] if item["id"] == "reaper-studio")
-        self.asset_url = (
-            "https://github.com/Ivan-VHS/Reaper/releases/download/v1.0.0/"
-            "Reaper-Studio-windows-x64.zip"
-        )
-        self.releases = [
-            {
-                "id": 12001,
-                "tag_name": "v1.0.0",
-                "draft": False,
-                "prerelease": False,
-                "assets": [{
-                    "name": "Reaper-Studio-windows-x64.zip",
-                    "browser_download_url": self.asset_url,
-                    "digest": "sha256:" + "a" * 64,
-                    "size": 1234,
-                }],
-            },
-            {
-                "tag_name": "preview-1",
-                "draft": False,
-                "prerelease": True,
-                "assets": [],
-            },
+class CatalogAndReleaseTests(unittest.TestCase):
+    def test_catalog_contains_only_ivan_vhs_repositories(self):
+        products = load_catalog()
+        self.assertGreaterEqual(len(products), 8)
+        self.assertTrue(all(item.repository.startswith("Ivan-VHS/") for item in products))
+
+    def test_asset_requires_platform_and_architecture_markers(self):
+        host = HostPlatform("windows", "x86_64")
+        self.assertTrue(asset_matches_platform({
+            "name": "ivhs-reaper-studio-windows-x64.zip",
+            "size": 1024,
+            "browser_download_url": "https://github.com/Ivan-VHS/Reaper/releases/download/v1/file.zip",
+        }, host))
+        self.assertFalse(asset_matches_platform({
+            "name": "Reaper-Studio.zip",
+            "size": 1024,
+            "browser_download_url": "https://github.com/Ivan-VHS/Reaper/releases/download/v1/file.zip",
+        }, host))
+
+    def test_generic_python_host_requires_its_exact_platform_marker(self):
+        host = HostPlatform("freebsd", "riscv64")
+        self.assertTrue(asset_matches_platform({
+            "name": "Demo-freebsd-riscv64.tar.gz",
+            "size": 1024,
+            "browser_download_url": "https://github.com/Ivan-VHS/Demo/releases/download/v1/demo.tar.gz",
+        }, host))
+        self.assertFalse(asset_matches_platform({
+            "name": "Demo-linux-riscv64.tar.gz",
+            "size": 1024,
+            "browser_download_url": "https://github.com/Ivan-VHS/Demo/releases/download/v1/demo.tar.gz",
+        }, host))
+
+    def test_choose_exact_architecture_asset(self):
+        host = HostPlatform("macos", "arm64")
+        assets = [
+            {"name": "App-macos-universal.zip", "size": 1024, "browser_download_url": "https://github.com/a"},
+            {"name": "App-macos-arm64.zip", "size": 2048, "browser_download_url": "https://github.com/b", "digest": "sha256:" + "a" * 64},
         ]
+        chosen = choose_compatible_asset(assets, host)
+        self.assertIsNotNone(chosen)
+        self.assertEqual(chosen.name, "App-macos-arm64.zip")
 
-    def test_stable_release_asset_is_selected(self) -> None:
-        plan = installer.resolve_release(self.project, "windows-x86_64", releases=self.releases)
-        self.assertTrue(plan.available)
-        self.assertEqual(plan.version, "v1.0.0")
-        self.assertEqual(plan.sha256, "a" * 64)
-        self.assertEqual(plan.archive_format, "zip")
-        self.assertEqual(plan.release_sequence, 12001)
-        self.assertEqual(plan.entrypoint, "Reaper-Studio.exe")
-        request = installer.build_dak_install_request(self.project, plan)
-        self.assertEqual(request["schema"], "dak.ivhs.app-install-request.v1")
-        self.assertEqual(request["target"], "windows-x86_64")
-        self.assertEqual(request["release_sequence"], 12001)
-
-    def test_prereleases_are_excluded_by_default(self) -> None:
-        preview_only = [{
-            "id": 12002,
-            "tag_name": "preview-1",
-            "draft": False,
-            "prerelease": True,
-            "assets": self.releases[0]["assets"],
-        }]
-        plan = installer.resolve_release(self.project, "windows-x86_64", releases=preview_only)
-        self.assertFalse(plan.available)
-        self.assertEqual(plan.reason, "no-stable-release")
-
-    def test_preview_can_be_selected_explicitly(self) -> None:
-        preview_only = [{
-            "id": 12003,
-            "tag_name": "preview-1",
-            "draft": False,
-            "prerelease": True,
-            "assets": self.releases[0]["assets"],
-        }]
-        plan = installer.resolve_release(
-            self.project,
-            "windows-x86_64",
-            include_prerelease=True,
-            releases=preview_only,
-        )
-        self.assertTrue(plan.available)
-        self.assertEqual(plan.version, "preview-1")
-
-    def test_digest_is_mandatory(self) -> None:
-        bad = json.loads(json.dumps(self.releases))
-        del bad[0]["assets"][0]["digest"]
-        plan = installer.resolve_release(self.project, "windows-x86_64", releases=bad)
-        self.assertFalse(plan.available)
-        self.assertEqual(plan.reason, "sha256-digest-unavailable")
-
-    def test_untrusted_download_host_is_rejected(self) -> None:
-        bad = json.loads(json.dumps(self.releases))
-        bad[0]["assets"][0]["browser_download_url"] = "https://evil.example/package.zip"
-        plan = installer.resolve_release(self.project, "windows-x86_64", releases=bad)
-        self.assertFalse(plan.available)
-        self.assertEqual(plan.reason, "asset-url-outside-trusted-release")
-
-    def test_release_without_monotonic_id_is_unavailable(self) -> None:
-        release = json.loads(json.dumps(self.releases[0]))
-        del release["id"]
-        plan = installer.resolve_release(self.project, "windows-x86_64", releases=[release])
-        self.assertFalse(plan.available)
-        self.assertEqual(plan.reason, "release-sequence-unavailable")
-
-    def test_unpublished_target_is_unavailable(self) -> None:
-        plan = installer.resolve_release(self.project, "freebsd-x86_64", releases=self.releases)
-        self.assertFalse(plan.available)
-        self.assertEqual(plan.reason, "target-not-packaged")
+    def test_select_release_skips_draft_and_prerelease_by_default(self):
+        host = HostPlatform("windows", "x86_64")
+        asset = {"name": "App-windows-x64.zip", "size": 100, "browser_download_url": "https://github.com/a"}
+        checksum = {"name": "SHA256SUMS.txt", "size": 80, "browser_download_url": "https://github.com/a/SHA256SUMS.txt"}
+        releases = [
+            {"tag_name": "v3", "draft": True, "prerelease": False, "published_at": "2026-12-03", "assets": [asset, checksum]},
+            {"tag_name": "v2-preview", "draft": False, "prerelease": True, "published_at": "2026-12-02", "assets": [asset, checksum]},
+            {"tag_name": "v1", "draft": False, "prerelease": False, "published_at": "2026-12-01", "assets": [asset, checksum]},
+        ]
+        selected = select_release(PRODUCT, releases, host)
+        self.assertEqual(selected.tag, "v1")
+        self.assertEqual(selected.checksum_asset.name, "SHA256SUMS.txt")
+        preview = select_release(PRODUCT, releases, host, include_prereleases=True)
+        self.assertEqual(preview.tag, "v2-preview")
 
 
-class ArchiveAndTransactionTests(unittest.TestCase):
-    def _make_zip(self, path: Path, *, payload: bytes = b"hello", name: str = "bin/app.txt") -> None:
-        with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-            archive.writestr(name, payload)
+class ArchiveSafetyTests(unittest.TestCase):
+    def test_extract_zip_and_preserve_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            archive = root / "app.zip"
+            with zipfile.ZipFile(archive, "w") as zf:
+                zf.writestr("Demo/App.txt", "hello")
+            destination = root / "out"
+            extracted = extract_archive(archive, destination)
+            self.assertEqual(extracted, 5)
+            self.assertEqual((destination / "Demo" / "App.txt").read_text(), "hello")
 
-    def test_extracts_regular_zip_entries(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            archive_path = root / "package.zip"
-            destination = root / "unpacked"
-            self._make_zip(archive_path)
-            count = installer.extract_archive(archive_path, destination, "zip")
-            self.assertEqual(count, 1)
-            self.assertEqual((destination / "bin" / "app.txt").read_bytes(), b"hello")
+    def test_reject_zip_path_traversal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            archive = root / "bad.zip"
+            with zipfile.ZipFile(archive, "w") as zf:
+                zf.writestr("../escape.txt", "no")
+            with self.assertRaises(InstallerError):
+                extract_archive(archive, root / "out")
+            self.assertFalse((root / "escape.txt").exists())
 
-    def test_rejects_zip_path_traversal(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            archive_path = root / "unsafe.zip"
-            with zipfile.ZipFile(archive_path, "w") as archive:
-                archive.writestr("../outside.txt", b"no")
-            with self.assertRaises(installer.InstallerError):
-                installer.extract_archive(archive_path, root / "unpacked", "zip")
-            self.assertFalse((root / "outside.txt").exists())
-
-    def test_rejects_zip_symlink(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            archive_path = root / "link.zip"
-            info = zipfile.ZipInfo("bin/link")
+    def test_reject_zip_symlink(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            archive = root / "link.zip"
+            info = zipfile.ZipInfo("link")
             info.create_system = 3
-            info.external_attr = (stat.S_IFLNK | 0o777) << 16
-            with zipfile.ZipFile(archive_path, "w") as archive:
-                archive.writestr(info, "target")
-            with self.assertRaises(installer.InstallerError):
-                installer.extract_archive(archive_path, root / "unpacked", "zip")
+            info.external_attr = (0o120777 << 16)
+            with zipfile.ZipFile(archive, "w") as zf:
+                zf.writestr(info, "../outside")
+            with self.assertRaises(InstallerError):
+                extract_archive(archive, root / "out")
 
-    def test_rejects_invalid_digest_before_writing_install(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            archive_path = root / "package.zip"
-            self._make_zip(archive_path)
-            project = {"id": "sample-app", "name": "Sample App"}
-            with self.assertRaises(installer.InstallerError):
-                installer.install_verified_archive(
-                    project,
-                    archive_path,
-                    root=root / "install",
-                    target="linux-x86_64",
-                    version="1.0.0",
-                    expected_sha256="0" * 64,
-                    archive_format="zip",
-                )
-            self.assertFalse((root / "install" / "apps").exists())
+    def test_reject_tar_path_traversal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            archive = root / "bad.tar"
+            data = b"blocked"
+            info = tarfile.TarInfo("../../escape.txt")
+            info.size = len(data)
+            with tarfile.open(archive, "w") as tf:
+                tf.addfile(info, io.BytesIO(data))
+            with self.assertRaises(InstallerError):
+                extract_archive(archive, root / "out")
 
-    def test_install_upgrade_list_and_rollback(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary) / "install"
-            project = {"id": "sample-app", "name": "Sample App"}
-            for version, payload in (("1.0.0", b"first"), ("2.0.0", b"second")):
-                archive_path = Path(temporary) / f"{version}.zip"
-                self._make_zip(archive_path, payload=payload)
-                digest = hashlib.sha256(archive_path.read_bytes()).hexdigest()
-                result = installer.install_verified_archive(
-                    project,
-                    archive_path,
-                    root=root,
-                    target="linux-x86_64",
-                    version=version,
-                    expected_sha256=digest,
-                    archive_format="zip",
-                )
-                self.assertEqual(result["status"], "installed")
+    def test_optional_manifest_requires_matching_product_and_existing_entrypoint(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "app.exe").write_bytes(b"binary")
+            manifest = {
+                "schema": "ivhs.application-release",
+                "schema_version": 1,
+                "publisher": "Ivan-VHS",
+                "product_id": "demo-app",
+                "repository": "Ivan-VHS/Demo",
+                "version": "v1",
+                "platform": {"os": "windows", "architecture": "x86_64", "id": "windows-x64"},
+                "entrypoints": {"windows": "app.exe"},
+            }
+            (root / "ivhs-app.json").write_text(json.dumps(manifest), encoding="utf-8")
+            self.assertEqual(
+                _read_optional_app_manifest(root, PRODUCT, HostPlatform("windows", "x86_64"), "v1", True),
+                "app.exe",
+            )
 
-            listing = installer.list_installed(root)
-            self.assertEqual(listing[0]["current"], "2.0.0")
-            rolled_back = installer.rollback_package("sample-app", root)
-            self.assertEqual(rolled_back["current"], "1.0.0")
-            self.assertEqual(installer.list_installed(root)[0]["current"], "1.0.0")
-            marker = Path(rolled_back["install_path"]) / ".ivhs-package.json"
-            self.assertTrue(marker.is_file())
+    def test_standard_manifest_rejects_wrong_host_architecture(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "app.exe").write_bytes(b"binary")
+            manifest = {
+                "schema": "ivhs.application-release",
+                "schema_version": 1,
+                "publisher": "Ivan-VHS",
+                "product_id": "demo-app",
+                "repository": "Ivan-VHS/Demo",
+                "version": "v1",
+                "platform": {"os": "windows", "architecture": "arm64", "id": "windows-arm64"},
+                "entrypoints": {"windows": "app.exe"},
+            }
+            (root / "ivhs-app.json").write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaises(InstallerError):
+                _read_optional_app_manifest(root, PRODUCT, HostPlatform("windows", "x86_64"), "v1", True)
+
+    def test_standard_package_requires_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(InstallerError):
+                _read_optional_app_manifest(Path(tmp), PRODUCT, HostPlatform("windows", "x86_64"), "v1", True)
+
+    def test_release_checksum_sidecar_matches_exact_asset_name(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "SHA256SUMS.txt"
+            digest = "a" * 64
+            path.write_text(f"{digest}  ivhs-demo-windows-x64.zip\\n", encoding="ascii")
+            self.assertEqual(_read_release_checksum(path, "ivhs-demo-windows-x64.zip"), digest)
+
+    def test_release_checksum_sidecar_rejects_missing_or_duplicate_entries(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "SHA256SUMS.txt"
+            path.write_text(("a" * 64) + "  app.zip\\n", encoding="ascii")
+            with self.assertRaises(InstallerError):
+                _read_release_checksum(path, "missing.zip")
+            path.write_text(("a" * 64) + "  app.zip\\n" + ("b" * 64) + "  app.zip\\n", encoding="ascii")
+            with self.assertRaises(InstallerError):
+                _read_release_checksum(path, "app.zip")
+
+    def test_reject_untrusted_download_urls(self):
+        with self.assertRaises(InstallerError):
+            _validate_github_download_url("https://example.com/payload.zip")
+        with self.assertRaises(InstallerError):
+            _validate_github_download_url("http://github.com/payload.zip")
 
 
 if __name__ == "__main__":
