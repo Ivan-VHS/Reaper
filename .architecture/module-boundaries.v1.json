@@ -101,8 +101,7 @@
     "src/lower.c",
     "src/command_palette.c",
     "src/godra.c",
-    "src/linguistic_system.c",
-    "src/music_genre.c"
+    "src/linguistic_system.c"
   ],
   "core_public_dependencies": [
     "reaper_division",
