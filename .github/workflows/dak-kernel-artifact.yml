@@ -16,6 +16,7 @@ on:
       - "tests/test_dak_codegen.c"
       - "tests/test_codegen_dak_lir.c"
       - "tests/test_dak_kernel_artifact.c"
+      - "tests/dak_kernel_image_cli_smoke.cmake"
       - "CMakeLists.txt"
       - ".github/workflows/dak-kernel-artifact.yml"
   pull_request:
