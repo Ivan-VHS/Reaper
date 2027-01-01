@@ -9,5 +9,5 @@
     "reaper",
     "c"
   ],
-  "rationale": "Reaper owns game-domain policy; C17 supplies the required bounded native simulation anchor and regression suite. Python is excluded from implementation and verification."
+  "rationale": "Reaper owns combat domain policy and command contracts; C17 provides the required bounded native implementation anchor. Python is excluded."
 }

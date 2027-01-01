@@ -49,6 +49,10 @@ This increment does not provide a native DAK GUI, persistent storage, DOM servic
 
 System effects must be introduced through versioned DOM/DAK host contracts with explicit capabilities, user consent, quotas, diagnostics and failure handling. No application may fall back to ambient filesystem, network, process, device or privilege access. MEMENTO's browser shell uses browser-scoped local storage and a Service Worker cache; it does not provide native DAK UI, scheduled notifications while the browser is closed, or a push delivery service.
 
+## Adjacent game-engine domain project
+
+[HopeYouRise](hope_you_rise/README.md) is maintained as a separate game-engine domain project, not as a seventh entry in the six-application foundation suite above. Its real-time combat slice has its own Reaper source contract and C17 native policy core.
+
 ## Validation status
 
 The foundation `checks.rpr` files define smoke-check scenarios; their execution state must be recorded by CI, not inferred from their presence. MEMENTO has separate Node policy tests and a Chromium interaction smoke record; its Reaper `.rpr` policy still requires reference-runtime CI evidence. Uploading source is not compiler, test or product-completeness evidence.
