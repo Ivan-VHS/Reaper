@@ -1,0 +1,32 @@
+# Noi — Reaper product-site semantic source.
+import "../../stdlib/ivhs_product_site.rpr" as site
+
+export make compiled_plan := site["build_product_site"](
+    "noi.product-site",
+    "Noi",
+    "Noi — Offline Video Review & Look Development",
+    "Review the image. Keep the footage local.",
+    "Built around a specific job. Clear about the boundaries.",
+    "Noi brings local video playback, visual review, LUT look development and lens-profile resources into a focused desktop workspace. Keep the footage on your machine while moving between Player, Image, Look, Lens, Motion and Tools.",
+    "https://github.com/Ivan-VHS/Noi",
+    "https://github.com/Ivan-VHS/Noi/blob/main/README.md",
+    [
+        ["playback", "Offline-first playback", "Use the local FFplay/FFmpeg path to review supported video without a hosted media service."],
+        ["looks", "Look development", "Explore included local LUT resources across documented categories."],
+        ["profiles", "Lens and image profiles", "Review local optical profiles and image tools."],
+        ["command", "Unified command deck", "Find the same application actions and catalogs across six workspaces using Ctrl+K."]
+    ],
+    [
+        ["01", "Open", "Choose a local clip or image from the workstation."],
+        ["02", "Review", "Inspect playback, source metadata and the visual material."],
+        ["03", "Look", "Compare LUTs, lens profiles and image adjustments locally."],
+        ["04", "Complete", "Save review notes and keep media and project context on the local machine."]
+    ],
+    [
+        ["offline", "Local media handling", "Source footage is not silently uploaded to a hosted media library."],
+        ["scope", "Not a full NLE", "No claim of complete nonlinear-editing or finishing-suite parity."],
+        ["native", "Native playback path", "Decoding and playback remain owned by the native media host and FFmpeg/FFplay providers."]
+    ]
+)
+assert(compiled_plan[0], "Noi product-site compiles from Reaper source")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "Noi product-site uses canonical render-plan schema")
