@@ -10,6 +10,6 @@ HopeYouRise composes the HYR C17 runtime with Reaper-owned game and combat polic
 - [HopeYouRise Architecture Standard](../../docs/HOPE_YOU_RISE_ARCHITECTURE_STANDARD_V1.md) defines the repository, ownership, test and delivery contracts.
 - Native C17 libraries `reaper_hope_you_rise_combat` and `reaper_hope_you_rise_presentation` provide tested policy and presentation adapters.
 
-The game audio module is separate from fixed-step simulation. The canonical HyrAudioEngine API provides up to 64 fixed voices, eight buses, float32 PCM playback, pitch/pan, looping, gain ramps, bounded SPSC command admission and runtime signal-character profiles. VentuSample remains the offline authoring, generation, DSP and mastering owner. Duck or another trusted host owns physical audio-device operations, decoded-asset workers, callback scheduling and device lifecycle.
+The game audio implementation is owned by VentuSample through the versioned `ventusample.game-audio/v1` API (`Ivan-VHS/VentuSample`). Reaper validates gameplay cue metadata and sequence ordering; HYR emits no PCM and contains no mixer or audio-device callback. Duck or another trusted host resolves approved cue IDs to immutable decoded buffers and handles physical device lifecycle. Audio remains presentation-only and never changes combat or simulation state.
 
 The simulation and game-audio runtime do not require a network service or server dependency. This composition remains an unprivileged user-space application; no game code is loaded into the Duck kernel.
