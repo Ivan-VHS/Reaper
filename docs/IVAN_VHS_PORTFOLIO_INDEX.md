@@ -12,7 +12,7 @@
 | [Reaper](https://github.com/Ivan-VHS/Reaper) | Flow-first language/toolchain, Studio and canonical portfolio orchestration. |
 | [OPlague](https://github.com/Ivan-VHS/OPlague) | Windows device/driver/package inspection and safety evidence. |
 | [VentuSample](https://github.com/Ivan-VHS/VentuSample) | Sole audio-production owner: sample creation, DSP, rendering and workstation. |
-| [DAK](https://github.com/Ivan-VHS/DAK) | Duck operating-system project; DAK is the repository slug. |
+| [DAK](https://github.com/Ivan-VHS/DAK) | DAK operating-system project, native platform and Mora desktop. |
 | [Kaskad](https://github.com/Ivan-VHS/Kaskad) | K3 mathematical research corpus and exact reference implementation. |
 | [SAM](https://github.com/Ivan-VHS/SAM) | Guarded GitHub PR, merge-queue and delivery control plane. |
 | [Kungen](https://github.com/Ivan-VHS/Kungen) | Karate school methodology, curriculum and governance handbook. |
