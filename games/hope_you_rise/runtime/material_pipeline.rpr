@@ -1,0 +1,86 @@
+# HopeYouRise bounded physically based material descriptors v2.
+# This module validates renderer intent; shader compilation and GPU resource creation remain host-owned.
+
+export make HYRMP_SCHEMA := "hope-you-rise.material-pipeline/v2"
+export make HYRMP_MAX_MATERIALS := 8192
+export make HYRMP_Q16_ONE := 65536
+export make HYRMP_MIN_ROUGHNESS := 2621
+export make HYRMP_ALPHA_MODES := ["opaque", "mask", "blend"]
+export make HYRMP_WORKFLOWS := ["metallic_roughness", "unlit", "emissive"]
+
+export craft hyrmp_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+# Material:
+# [id, workflow, base_r, base_g, base_b, base_a, metallic, roughness,
+#  ambient_occlusion, emissive_r, emissive_g, emissive_b, alpha_mode,
+#  alpha_cutoff, double_sided, base_texture, normal_texture, orm_texture].
+export craft hyrmp_material_valid(material, texture_ids) {
+    when kind(material) != "list" or size(material) != 18 or
+         not hyrmp_integer_between(material[0], 1, 9007199254740991) or
+         not contains(HYRMP_WORKFLOWS, material[1]) {
+        yield false
+    }
+    each index in [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13] {
+        when not hyrmp_integer_between(material[index], 0, HYRMP_Q16_ONE) {
+            yield false
+        }
+    }
+    when material[7] < HYRMP_MIN_ROUGHNESS or
+         not contains(HYRMP_ALPHA_MODES, material[12]) or
+         kind(material[14]) != "boolean" {
+        yield false
+    }
+    each texture_id in [material[15], material[16], material[17]] {
+        when not hyrmp_integer_between(texture_id, 0, 9007199254740991) {
+            yield false
+        }
+        when texture_id != 0 and not contains(texture_ids, texture_id) {
+            yield false
+        }
+    }
+    when material[1] == "unlit" and material[6] != 0 { yield false }
+    yield true
+}
+
+export craft hyrmp_material_batch_valid(materials, texture_ids, maximum_count) {
+    when kind(materials) != "list" or kind(texture_ids) != "list" or
+         not hyrmp_integer_between(maximum_count, 1, HYRMP_MAX_MATERIALS) or
+         size(materials) > maximum_count or
+         size(unique(texture_ids)) != size(texture_ids) {
+        yield false
+    }
+    vary ids := []
+    each material in materials {
+        when not hyrmp_material_valid(material, texture_ids) or contains(ids, material[0]) {
+            yield false
+        }
+        change ids := push(ids, material[0])
+    }
+    yield true
+}
+
+# Opaque/mask materials can be front-to-back sorted; blended items require back-to-front depth.
+export craft hyrmp_sort_class_valid(alpha_mode, sort_class) {
+    when not contains(HYRMP_ALPHA_MODES, alpha_mode) or
+         not contains(["front_to_back", "back_to_front"], sort_class) {
+        yield false
+    }
+    when alpha_mode == "blend" { yield sort_class == "back_to_front" }
+    yield sort_class == "front_to_back"
+}
+
+export craft hyrmp_contract_valid() {
+    make textures := [10, 11, 12]
+    make material := [1, "metallic_roughness",
+        65536, 65536, 65536, 65536,
+        0, 32768, 65536,
+        0, 0, 0,
+        "opaque", 32768, false, 10, 11, 12]
+    yield hyrmp_material_valid(material, textures) and
+        not hyrmp_material_valid([1, "unlit", 65536, 65536, 65536, 65536, 32768, 32768, 65536, 0, 0, 0, "opaque", 32768, false, 10, 11, 12], textures) and
+        hyrmp_sort_class_valid("blend", "back_to_front") and
+        not hyrmp_sort_class_valid("blend", "front_to_back")
+}
