@@ -1,0 +1,18 @@
+# Noi Control Center — Reaper-authored offline media review surface.
+import "../../stdlib/ivhs_control_center.rpr" as shell
+
+export make compiled_plan := shell["build_control_center"](
+    "noi.control-center",
+    "Noi",
+    "OFFLINE MEDIA · PLAYBACK AND LOOK DEVELOPMENT",
+    "A local review desk for footage playback, image inspection, visual looks, LUTs, lens profiles, motion references and review notes. Reaper owns workflow and review state; the native C++20 media host owns decoding, playback and frame processing.",
+    [
+        ["player", "Media player", "open_media_player", "Open local footage and review playback state supplied by the native media host."],
+        ["image", "Image inspection", "open_image_inspector", "Inspect still images, dimensions, color information and source metadata."],
+        ["looks", "Look library", "open_look_library", "Browse local visual looks and LUT metadata without uploading source footage."],
+        ["lens", "Lens profiles", "open_lens_profiles", "Compare optical profiles and their declared parameters."],
+        ["review", "Review session", "open_review_session", "Record local review notes, markers and selected references."]
+    ]
+)
+assert(compiled_plan[0], "Noi control center compiles from Reaper source")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "Noi render-plan schema is canonical")
