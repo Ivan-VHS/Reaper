@@ -77,14 +77,15 @@
     {
       "repository": "Ivan-VHS/VentuSample",
       "role": "Exclusive audio generation and DSP workbench",
-      "contribution": "Publish peer contracts for beat generation, sample packs, offline rendering and audio analysis while retaining all audio authority in VentuSample.",
+      "contribution": "Publish peer contracts for beat generation, sample packs, offline rendering and audio analysis while retaining all audio authority in VentuSample. Fix the native DSP/Qt CI matrix and CMake invocation discovered by the integration PR.",
       "deliverables": [
         "integrations/reaper/participant.v1.json",
         "integrations/reaper/adapter.rpr",
         "integrations/reaper/tests/adapter_conformance.rpr",
-        ".portfolio/task.json"
+        ".portfolio/task.json",
+        ".github/workflows/native-validation.yml"
       ],
-      "evidence": "The listed peer contract and Reaper endpoint are present on feat/reaper-unified-portfolio-entry-2027-01-01. Adapter conformance fixtures have been authored but have not been executed in this connected GitHub session. Provider execution remains contract-only pending owner-repository binding, CI qualification and a reconciled receipt.",
+      "evidence": "The listed peer contract and Reaper endpoint are present on feat/reaper-unified-portfolio-entry-2027-01-01. Adapter conformance fixtures have been authored but have not been executed in this connected GitHub session. Provider execution remains contract-only pending owner-repository binding, CI qualification and a reconciled receipt. The Native DSP and Qt workflow's malformed matrix key and non-executable scripts/cmake path have been corrected; rerun pending.",
       "status": "implemented"
     },
     {
