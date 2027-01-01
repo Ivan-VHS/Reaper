@@ -1,124 +1,222 @@
-# Reaper-native bytecode VM conformance.
+# Reaper-authored expression bytecode VM v1 conformance.
 import "bytecode.rpr" as bytecode
+import "bytecode_vm.rpr" as vm
 
-make sum_module := ["REAPER_BC", 1, [
-    ["FUNCTION", "sum", [["PARAM", "left", 0], ["PARAM", "right", 1]], [
-        ["PUSH_ARG", 0],
-        ["PUSH_ARG", 1],
-        ["BINARY", "+"],
+make arithmetic_ast := ["OK", ["binary", "+",
+    ["literal", "NUMBER", "10", 1, 1],
+    ["binary", "*",
+        ["literal", "NUMBER", "3", 1, 6],
+        ["literal", "NUMBER", "4", 1, 10],
+        1, 8
+    ],
+    1, 4
+]]
+make arithmetic_bc := bytecode["bc_compile_expression"](arithmetic_ast, [])
+assert(arithmetic_bc[0] == "OK", "arithmetic expression should compile to verified bytecode")
+make arithmetic_result := vm["bytecode_vm_execute"](arithmetic_bc[1], "expression", [])
+assert(arithmetic_result[0] == "OK", "verified arithmetic bytecode should execute")
+assert(arithmetic_result[1] == ["VM_VALUE_V1", "i64", 22], "arithmetic VM result mismatch")
+
+make parameter_ast := ["OK", ["binary", "+",
+    ["name", "left", 1, 1],
+    ["name", "right", 1, 8],
+    1, 6
+]]
+make parameter_bc := bytecode["bc_compile_expression"](
+    parameter_ast,
+    [["PARAM", "left", 0], ["PARAM", "right", 1]]
+)
+assert(parameter_bc[0] == "OK", "typed parameter expression should compile")
+make parameter_result := vm["bytecode_vm_execute"](
+    parameter_bc[1],
+    "expression",
+    [["VM_VALUE_V1", "i64", 20], ["VM_VALUE_V1", "i64", 22]]
+)
+assert(parameter_result[0] == "OK" and parameter_result[1][2] == 42, "typed argument dispatch failed")
+
+make string_ast := ["OK", ["binary", "++",
+    ["literal", "STRING", "Rea", 1, 1],
+    ["literal", "STRING", "per", 1, 7],
+    1, 5
+]]
+make string_bc := bytecode["bc_compile_expression"](string_ast, [])
+make string_result := vm["bytecode_vm_execute"](string_bc[1], "expression", [])
+assert(string_result == ["OK", ["VM_VALUE_V1", "string", "Reaper"]], "string concatenation result mismatch")
+
+make compare_ast := ["OK", ["binary", "<",
+    ["literal", "NUMBER", "2", 1, 1],
+    ["literal", "NUMBER", "3", 1, 5],
+    1, 3
+]]
+make compare_bc := bytecode["bc_compile_expression"](compare_ast, [])
+make compare_result := vm["bytecode_vm_execute"](compare_bc[1], "expression", [])
+assert(compare_result == ["OK", ["VM_VALUE_V1", "bool", true]], "comparison must return a boolean VM value")
+
+make bool_ast := ["OK", ["literal", "TRUE", "true", 1, 1]]
+make bool_bc := bytecode["bc_compile_expression"](bool_ast, [])
+make bool_result := vm["bytecode_vm_execute"](bool_bc[1], "expression", [])
+assert(bool_result == ["OK", ["VM_VALUE_V1", "bool", true]], "boolean literal decoding mismatch")
+
+make not_ast := ["OK", ["unary", "not", ["literal", "TRUE", "true", 1, 1], 1, 1]]
+make not_bc := bytecode["bc_compile_expression"](not_ast, [])
+make not_result := vm["bytecode_vm_execute"](not_bc[1], "expression", [])
+assert(not_result == ["OK", ["VM_VALUE_V1", "bool", false]], "boolean not operator mismatch")
+
+make float_ast := ["OK", ["literal", "NUMBER", "1.5", 1, 1]]
+assert(bytecode["bc_compile_expression"](float_ast, [])[0] == "ERROR", "floating-point constants must fail closed in bytecode v1")
+
+make signed_min_ast := ["OK", ["unary", "-",
+    ["literal", "NUMBER", "9223372036854775808", 1, 2],
+    1, 1
+]]
+make signed_min_bc := bytecode["bc_compile_expression"](signed_min_ast, [])
+assert(signed_min_bc[0] == "OK", "INT64_MIN must lower without a positive overflow intermediate")
+make signed_min_result := vm["bytecode_vm_execute"](signed_min_bc[1], "expression", [])
+assert(signed_min_result == ["OK", ["VM_VALUE_V1", "i64", -9223372036854775808]], "INT64_MIN changed during execution")
+
+make maximum_unsigned := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", [], [
+        ["PUSH_CONST", "u64", "18446744073709551615"],
         ["RETURN"]
     ]]
 ]]
-make sum_result := bytecode["bc_execute_function"](
-    sum_module, "sum", [["i64", 20], ["i64", 22]], 16, 2
-)
-assert(sum_result[0] == "OK", "Reaper VM must execute a verified arithmetic function")
-assert(sum_result[1] == ["i64", 42], "Reaper VM arithmetic result mismatch")
-assert(sum_result[2] == 4, "Reaper VM instruction accounting mismatch")
+make maximum_unsigned_result := vm["bytecode_vm_execute"](maximum_unsigned, "expression", [])
+assert(maximum_unsigned_result == ["OK", ["VM_VALUE_V1", "u64", 18446744073709551615]], "UINT64_MAX must be representable")
 
-make unary_module := ["REAPER_BC", 1, [
-    ["FUNCTION", "negate", [["PARAM", "value", 0]], [
-        ["PUSH_ARG", 0],
-        ["UNARY", "-"],
-        ["RETURN"]
-    ]]
-]]
-make unary_result := bytecode["bc_execute_function"](
-    unary_module, "negate", [["i64", 9]], 8, 1
+make bad_argument := vm["bytecode_vm_execute"](
+    parameter_bc[1],
+    "expression",
+    [["VM_VALUE_V1", "string", "not-an-integer"], ["VM_VALUE_V1", "i64", 1]]
 )
-assert(unary_result[0] == "OK" and unary_result[1] == ["i64", -9],
-    "Reaper VM unary lowering mismatch")
+assert(bad_argument[0] == "ERR" and bad_argument[1] == "RPR-VM-0003", "invalid typed argument must fail closed")
 
-make text_module := ["REAPER_BC", 1, [
-    ["FUNCTION", "join", [["PARAM", "left", 0], ["PARAM", "right", 1]], [
-        ["PUSH_ARG", 0],
-        ["PUSH_ARG", 1],
-        ["BINARY", "++"],
-        ["RETURN"]
-    ]]
-]]
-make text_result := bytecode["bc_execute_function"](
-    text_module, "join", [["string", "Rea"], ["string", "per"]], 8, 2
-)
-assert(text_result[0] == "OK" and text_result[1] == ["string", "Reaper"],
-    "Reaper VM text concatenation mismatch")
-
-make bool_module := ["REAPER_BC", 1, [
-    ["FUNCTION", "invert", [["PARAM", "flag", 0]], [
-        ["PUSH_ARG", 0],
-        ["UNARY", "not"],
-        ["RETURN"]
-    ]]
-]]
-make bool_result := bytecode["bc_execute_function"](
-    bool_module, "invert", [["bool", true]], 8, 1
-)
-assert(bool_result[0] == "OK" and bool_result[1] == ["bool", false],
-    "Reaper VM boolean operation mismatch")
-
-make division_module := ["REAPER_BC", 1, [
-    ["FUNCTION", "half", [], [
-        ["PUSH_CONST", "i64", "1"],
-        ["PUSH_CONST", "i64", "2"],
-        ["BINARY", "/"],
-        ["RETURN"]
-    ]]
-]]
-make division_result := bytecode["bc_execute_function"](
-    division_module, "half", [], 8, 2
-)
-assert(division_result[0] == "OK" and division_result[1] == ["f64", 0.5],
-    "Reaper VM floating division mismatch")
-
-make overflow_result := bytecode["bc_execute_function"](
-    sum_module, "sum",
-    [["i64", 9223372036854775807], ["i64", 1]], 8, 2
-)
-assert(overflow_result[0] == "ERROR" and overflow_result[1] == "RPR-BCX-0035",
-    "Reaper VM must reject signed addition overflow")
-
-make zero_module := ["REAPER_BC", 1, [
-    ["FUNCTION", "divide", [["PARAM", "left", 0], ["PARAM", "right", 1]], [
-        ["PUSH_ARG", 0],
-        ["PUSH_ARG", 1],
+make floor_division := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", [], [
+        ["PUSH_CONST", "i64", "-7"],
+        ["PUSH_CONST", "i64", "3"],
         ["BINARY", "//"],
         ["RETURN"]
     ]]
 ]]
-make zero_result := bytecode["bc_execute_function"](
-    zero_module, "divide", [["i64", 7], ["i64", 0]], 8, 2
-)
-assert(zero_result[0] == "ERROR" and zero_result[1] == "RPR-BCX-0034",
-    "Reaper VM must reject division by zero")
+make floor_division_result := vm["bytecode_vm_execute"](floor_division, "expression", [])
+assert(floor_division_result == ["OK", ["VM_VALUE_V1", "i64", -3]], "signed floor division must follow Reaper semantics")
 
-make step_result := bytecode["bc_execute_function"](
-    sum_module, "sum", [["i64", 1], ["i64", 2]], 3, 2
-)
-assert(step_result[0] == "ERROR" and step_result[1] == "RPR-BCX-0057",
-    "Reaper VM must enforce its instruction budget")
+make floor_modulo := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", [], [
+        ["PUSH_CONST", "i64", "-7"],
+        ["PUSH_CONST", "i64", "3"],
+        ["BINARY", "%"],
+        ["RETURN"]
+    ]]
+]]
+make floor_modulo_result := vm["bytecode_vm_execute"](floor_modulo, "expression", [])
+assert(floor_modulo_result == ["OK", ["VM_VALUE_V1", "i64", 2]], "signed modulo must follow Reaper floor semantics")
 
-make stack_result := bytecode["bc_execute_function"](
-    sum_module, "sum", [["i64", 1], ["i64", 2]], 8, 1
-)
-assert(stack_result[0] == "ERROR" and stack_result[1] == "RPR-BCX-0056",
-    "Reaper VM must enforce the verified stack budget")
+make division_by_zero := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", [], [
+        ["PUSH_CONST", "i64", "9"],
+        ["PUSH_CONST", "i64", "0"],
+        ["BINARY", "//"],
+        ["RETURN"]
+    ]]
+]]
+make division_result := vm["bytecode_vm_execute"](division_by_zero, "expression", [])
+assert(division_result[0] == "ERR" and division_result[1] == "RPR-VM-0024", "integer division by zero must be diagnosed")
 
-make bad_type_result := bytecode["bc_execute_function"](
-    sum_module, "sum", [["i64", 1], ["text", "two"]], 8, 2
-)
-assert(bad_type_result[0] == "ERROR" and bad_type_result[1] == "RPR-BCX-0007",
-    "Reaper VM must reject unregistered runtime value types")
+make overflow_module := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", [], [
+        ["PUSH_CONST", "i64", "9223372036854775807"],
+        ["PUSH_CONST", "i64", "1"],
+        ["BINARY", "+"],
+        ["RETURN"]
+    ]]
+]]
+make overflow_result := vm["bytecode_vm_execute"](overflow_module, "expression", [])
+assert(overflow_result[0] == "ERR" and overflow_result[1] == "RPR-VM-0026", "signed overflow must be diagnosed")
 
-make arity_result := bytecode["bc_execute_function"](
-    sum_module, "sum", [["i64", 1]], 8, 2
-)
-assert(arity_result[0] == "ERROR" and arity_result[1] == "RPR-BCX-0055",
-    "Reaper VM must reject argument-count mismatch")
+make unsigned_underflow := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", [], [
+        ["PUSH_CONST", "u64", "0"],
+        ["PUSH_CONST", "u64", "1"],
+        ["BINARY", "-"],
+        ["RETURN"]
+    ]]
+]]
+make unsigned_result := vm["bytecode_vm_execute"](unsigned_underflow, "expression", [])
+assert(unsigned_result[0] == "ERR" and unsigned_result[1] == "RPR-VM-0027", "unsigned underflow must be diagnosed")
 
-make missing_result := bytecode["bc_execute_function"](
-    sum_module, "missing", [], 8, 2
-)
-assert(missing_result[0] == "ERROR" and missing_result[1] == "RPR-BCX-0054",
-    "Reaper VM must reject unknown function names")
+make division_ast := ["OK", ["binary", "/",
+    ["literal", "NUMBER", "8", 1, 1],
+    ["literal", "NUMBER", "2", 1, 5],
+    1, 3
+]]
+assert(bytecode["bc_compile_expression"](division_ast, [])[0] == "ERROR", "untyped division must not enter bytecode v1")
+
+make short_circuit_ast := ["OK", ["binary", "and",
+    ["literal", "TRUE", "true", 1, 1],
+    ["literal", "FALSE", "false", 1, 8],
+    1, 5
+]]
+assert(bytecode["bc_compile_expression"](short_circuit_ast, [])[0] == "ERROR", "eager bytecode must reject short-circuit operators")
+
+make or_ast := ["OK", ["binary", "or",
+    ["literal", "TRUE", "true", 1, 1],
+    ["literal", "FALSE", "false", 1, 8],
+    1, 5
+]]
+assert(bytecode["bc_compile_expression"](or_ast, [])[0] == "ERROR", "eager bytecode must reject eager logical-or substitution")
+
+make pipeline_ast := ["OK", ["binary", "::",
+    ["literal", "NUMBER", "1", 1, 1],
+    ["name", "operation", 1, 6],
+    1, 3
+]]
+assert(bytecode["bc_compile_expression"](pipeline_ast, [["PARAM", "operation", 0]])[0] == "ERROR", "pipeline composition is not part of expression bytecode v1")
+
+make malformed_opcode := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", [], [
+        ["PUSH_CONST", "i64", "1"],
+        ["BINARY", "and"],
+        ["RETURN"]
+    ]]
+]]
+assert(vm["bytecode_vm_execute"](malformed_opcode, "expression", [])[0] == "ERR", "unsupported bytecode opcode must fail verification")
+
+make absent_function := vm["bytecode_vm_execute"](arithmetic_bc[1], "missing", [])
+assert(absent_function[0] == "ERR" and absent_function[1] == "RPR-VM-0033", "unknown bytecode function must fail explicitly")
+
+make boolean_payload := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", [], [
+        ["PUSH_CONST", "bool", true],
+        ["RETURN"]
+    ]]
+]]
+make boolean_payload_result := vm["bytecode_vm_execute"](boolean_payload, "expression", [])
+assert(boolean_payload_result == ["OK", ["VM_VALUE_V1", "bool", true]], "native boolean payload must remain a boolean")
+
+make bad_arity := vm["bytecode_vm_execute"](parameter_bc[1], "expression", [["VM_VALUE_V1", "i64", 42]])
+assert(bad_arity[0] == "ERR" and bad_arity[1] == "RPR-VM-0035", "argument arity mismatch must be rejected")
+
+make typed_mismatch := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", [], [
+        ["PUSH_CONST", "i64", "1"],
+        ["PUSH_CONST", "string", "one"],
+        ["BINARY", "+"],
+        ["RETURN"]
+    ]]
+]]
+make typed_mismatch_result := vm["bytecode_vm_execute"](typed_mismatch, "expression", [])
+assert(typed_mismatch_result[0] == "ERR" and typed_mismatch_result[1] == "RPR-VM-0023", "mixed-type arithmetic must fail explicitly")
+
+make signed_division_overflow := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", [], [
+        ["PUSH_CONST", "i64", "-9223372036854775808"],
+        ["PUSH_CONST", "i64", "-1"],
+        ["BINARY", "//"],
+        ["RETURN"]
+    ]]
+]]
+make signed_division_overflow_result := vm["bytecode_vm_execute"](signed_division_overflow, "expression", [])
+assert(signed_division_overflow_result[0] == "ERR" and signed_division_overflow_result[1] == "RPR-VM-0026", "INT64_MIN divided by negative one must overflow explicitly")
 
 emit "SELFHOST_BYTECODE_VM_OK"
