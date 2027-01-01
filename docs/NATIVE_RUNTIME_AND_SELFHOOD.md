@@ -43,18 +43,18 @@ Calls are synchronous. The engine does not retain caller pointers. Source is cap
 
 The API uses stable status codes and does not grant filesystem, network, process, hardware or plugin permissions. Reaper expression evaluation is not an OS sandbox.
 
-## Python's remaining role and self-hosting boundary
+## Transitional compatibility host and self-hosting boundary
 
-Python remains the compatibility reference for the complete language, IDE services, debugger, extended runtime and tooling. The C17 engine is now independently executable for the documented integer-expression slice, but it is not yet a replacement for the full Python runtime.
+The broad compatibility host still contains legacy Python-based implementation paths for the complete language surface, IDE services, debugger, extended runtime and tooling. Those paths are migration scaffolding, not Reaper's target runtime or a product architecture to extend. The C17 engine is independently executable for the documented integer-expression slice, but it is not yet a replacement for the complete Reaper runtime.
 
-The Reaper-written lexer and Pratt parser in `selfhost/` remain bootstrap components. Their current conformance harness still runs through the Python reference runtime. A full self-hosting claim requires the Reaper compiler to parse, compile and reproducibly rebuild the required Reaper compiler sources without Python. That acceptance gate remains open.
+The Reaper-written lexer and Pratt parser in `selfhost/` remain bootstrap components. Their current conformance harness still runs through the transitional compatibility host. A full self-hosting claim requires the Reaper compiler to parse, compile and reproducibly rebuild the required Reaper compiler sources without any legacy interpreter dependency. That acceptance gate remains open.
 
 The transition rule is therefore:
 
-1. Implement semantics in the versioned native core where parity and safety can be proven.
-2. Keep Python as a compatibility oracle for language features not yet supported natively.
-3. Differential-test native and reference behavior before promoting a feature.
-4. Remove a Python dependency only after a native implementation and clean-checkout acceptance tests exist.
+1. Implement semantics in Reaper source and the versioned native core where parity and safety can be proven.
+2. Keep the compatibility host only as a temporary differential oracle for features not yet supported natively.
+3. Differential-test native and compatibility behavior before promoting a feature.
+4. Remove each legacy-host dependency only after a Reaper-native implementation and clean-checkout acceptance tests exist.
 
 ## Selfhood and autonomy vocabulary
 
@@ -80,7 +80,7 @@ The C test suite verifies order, uniqueness, exact wording and the 20-entry coun
 Reaper is the shared expression engine, not a reason to replace each repository's specialist implementation:
 
 - Pytyliki may link the Reaper C ABI when `REAPER_SOURCE_DIR` points to a sibling Reaper checkout. Its existing C11 compute/DSP implementation remains the host.
-- OPlague can load a caller-selected Reaper ABI library through an explicit-path Python bridge. Its Python product logic and existing Pytyliki bridge remain independent.
+- OPlague can load a caller-selected Reaper ABI library through an explicit, versioned Reaper/native host adapter. Device inspection policy belongs in Reaper; Rust owns the platform provider.
 - VentuSample may link the same ABI from its C++20 DSP/plugin host. Audio rendering, Qt and real-time DSP stay in C++; Reaper is an optional deterministic control-expression engine.
 
 No repository downloads or loads a native library implicitly. The default builds remain usable without a sibling Reaper checkout.
