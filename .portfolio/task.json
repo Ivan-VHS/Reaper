@@ -11,9 +11,10 @@
     "docs/superpowers/plans/2027-01-01-reaper-portfolio-gateway.md",
     "tools/portfolio_work_order_gate.rpr",
     "portfolio-work-order.json",
-    ".portfolio/task.json"
+    ".portfolio/task.json",
+    ".github/workflows/reaper-portfolio-gateway.yml"
   ],
-  "evidence": "The Reaper ingress, tests, design/plan, branch-aware cross-repository work-order validator and all 12 peer gateway profiles/tests/task records are committed on feat/reaper-portfolio-federation-2027-01-01. The catalog deliberately marks documentation-only, contract-only, native-adapter-required and provider-owned routes; no peer execution or test pass is claimed. CI and runtime verification remain pending.",
+  "evidence": "The canonical ingress, 40-operation catalogue, fail-closed tests, reciprocal peer profiles, branch-aware portfolio verifier and dedicated CI workflow are committed on feat/reaper-portfolio-federation-2027-01-01. Runtime and CI execution remain pending; no peer-native operation is claimed as executed.",
   "status": "implemented",
   "verification": {
     "status": "pending",
