@@ -332,6 +332,10 @@ static ReaperEcosystemStatus host_grant_effects(
         grant->max_payload_bytes == 0U || grant->allowed_profiles == 0U) {
         return REAPER_ECOSYSTEM_INVALID_ARGUMENT;
     }
+    if ((grant->allowed_profiles &
+         ~(REAPER_HOST_PROFILE_HOSTED | REAPER_HOST_PROFILE_SIMULATOR)) != 0U) {
+        return REAPER_ECOSYSTEM_EFFECT_DENIED;
+    }
     if (grant->max_payload_bytes > REAPER_ECOSYSTEM_MAX_MESSAGE_BYTES ||
         request->input_bytes > (size_t)grant->max_payload_bytes ||
         response->output_capacity > (size_t)grant->max_payload_bytes) {
