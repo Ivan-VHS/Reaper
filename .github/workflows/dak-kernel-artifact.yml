@@ -1,0 +1,47 @@
+name: DAK kernel artifact pipeline
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "include/reaper/dak_kernel_artifact.h"
+      - "include/reaper/elf64.h"
+      - "src/dak_kernel_artifact.c"
+      - "src/elf64.c"
+      - "src/elf64_link.c"
+      - "src/elf64_loader.c"
+      - "src/codegen_dak_dabi64.c"
+      - "src/codegen_dak_lir.c"
+      - "tests/test_dak_kernel_artifact.c"
+      - "CMakeLists.txt"
+      - ".github/workflows/dak-kernel-artifact.yml"
+  pull_request:
+    paths:
+      - "include/reaper/dak_kernel_artifact.h"
+      - "include/reaper/elf64.h"
+      - "src/dak_kernel_artifact.c"
+      - "src/elf64.c"
+      - "src/elf64_link.c"
+      - "src/elf64_loader.c"
+      - "src/codegen_dak_dabi64.c"
+      - "src/codegen_dak_lir.c"
+      - "tests/test_dak_kernel_artifact.c"
+      - "CMakeLists.txt"
+      - ".github/workflows/dak-kernel-artifact.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kernel-artifact:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Configure native Reaper tests
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DREAPER_BUILD_TESTS=ON
+      - name: Build the DAK artifact pipeline
+        run: cmake --build build --target reaper-dak-kernel-artifact-tests --parallel 2
+      - name: Verify DAK object-to-image contracts
+        run: ctest --test-dir build --output-on-failure -R "^native-dak-kernel-artifact$"
