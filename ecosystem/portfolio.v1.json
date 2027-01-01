@@ -33,7 +33,7 @@
     {
       "id": "reaper",
       "repository": "Ivan-VHS/Reaper",
-      "role": "canonical language, compiler, runtime, package and portfolio gateway",
+      "role": "Canonical Reaper language, compiler, runtime, standard library, developer tools and 13-repository portfolio coordinator",
       "adapter": "reaper/portfolio_gateway.rpr",
       "participant": "ecosystem/reaper-participant.v1.json",
       "state": "canonical",
@@ -46,7 +46,7 @@
         ],
         [
           "language.check",
-          "Run type/effect and semantic checks.",
+          "Run type, effect and semantic checks.",
           "reaper-native",
           []
         ],
@@ -74,7 +74,7 @@
         ],
         [
           "portfolio.discover",
-          "Discover installed peer adapters and report qualification state.",
+          "Discover repository participants and report qualification state.",
           "reaper-native",
           [
             "filesystem.read"
