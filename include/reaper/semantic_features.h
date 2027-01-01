@@ -20,11 +20,7 @@ typedef enum {
     REAPER_SEMANTIC_PERMISSION_DENIED,
     REAPER_SEMANTIC_INVALID_STATE,
     REAPER_SEMANTIC_NOT_FOUND,
-    REAPER_SEMANTIC_CAPACITY,
-    /* Appended to preserve the numeric values of the existing public status ABI. */
-    REAPER_SEMANTIC_EVIDENCE_REQUIRED,
-    REAPER_SEMANTIC_TARGET_UNSUPPORTED,
-    REAPER_SEMANTIC_INVALID_CONTRACT
+    REAPER_SEMANTIC_CAPACITY
 } ReaperSemanticStatus;
 
 const char *reaper_semantic_status_name(ReaperSemanticStatus status);
