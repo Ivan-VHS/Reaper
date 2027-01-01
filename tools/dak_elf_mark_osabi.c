@@ -48,7 +48,12 @@ static int note_valid(const uint8_t *note, uint64_t size) {
     }
     return read32(note) == 4u &&
         read32(note + 4u) == 16u &&
-        memcmp(note + 12u, "DAK\0", 4u) == 0;
+        read32(note + 8u) == DAK_DABI64_NOTE_TYPE &&
+        memcmp(note + 12u, "DAK\0", 4u) == 0 &&
+        read32(note + 16u) == 1u &&
+        read32(note + 20u) == 0u &&
+        read32(note + 24u) == 1u &&
+        read32(note + 28u) == 0u;
 }
 
 static int validate_elf(
