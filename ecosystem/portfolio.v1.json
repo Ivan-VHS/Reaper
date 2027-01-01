@@ -35,7 +35,7 @@
       "repository": "Ivan-VHS/Reaper",
       "role": "canonical language, compiler, runtime, package and portfolio gateway",
       "adapter": "reaper/portfolio_gateway.rpr",
-      "participant": "ecosystem/portfolio.v1.json",
+      "participant": "ecosystem/reaper-participant.v1.json",
       "state": "canonical",
       "capabilities": [
         [
