@@ -29,9 +29,11 @@
         "docs/APPLICATION_MODULARIZATION_V1.md",
         "config/application-modules.v1.json",
         ".portfolio/history/2027-01-01-dak-anthem-mobile-os-platform.json",
-        ".portfolio/task.json"
+        ".portfolio/task.json",
+        "config/.portfolio/history/2027-01-01-pre-application-modularization-2027-01-01-hyr-reaper-runtime-expansion-v2.json",
+        "config/.portfolio/task.json"
       ],
-      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 6 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases.",
+      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 6 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases. The repository's legacy config/.portfolio task record is retained as a compatibility mirror and its previous contents are archived.",
       "status": "implemented"
     },
     {
@@ -61,9 +63,11 @@
         "docs/APPLICATION_MODULARIZATION_V1.md",
         "config/application-modules.v1.json",
         ".portfolio/history/2027-01-01-dak-anthem-mobile-os-platform.json",
-        ".portfolio/task.json"
+        ".portfolio/task.json",
+        "config/.portfolio/history/2027-01-01-pre-application-modularization-2027-01-01-hyr-reaper-runtime-expansion-v2.json",
+        "config/.portfolio/task.json"
       ],
-      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 6 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases.",
+      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 6 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases. The repository's legacy config/.portfolio task record is retained as a compatibility mirror and its previous contents are archived.",
       "status": "implemented"
     },
     {
@@ -75,9 +79,11 @@
         "docs/APPLICATION_MODULARIZATION_V1.md",
         "config/application-modules.v1.json",
         ".portfolio/history/2027-01-01-dak-anthem-mobile-os-platform.json",
-        ".portfolio/task.json"
+        ".portfolio/task.json",
+        "config/.portfolio/history/2027-01-01-pre-application-modularization-2027-01-01-hyr-reaper-runtime-expansion-v2.json",
+        "config/.portfolio/task.json"
       ],
-      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 6 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases.",
+      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 6 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases. The repository's legacy config/.portfolio task record is retained as a compatibility mirror and its previous contents are archived.",
       "status": "implemented"
     },
     {
@@ -89,9 +95,11 @@
         "docs/APPLICATION_MODULARIZATION_V1.md",
         "config/application-modules.v1.json",
         ".portfolio/history/2027-01-01-dak-anthem-mobile-os-platform.json",
-        ".portfolio/task.json"
+        ".portfolio/task.json",
+        "config/.portfolio/history/2027-01-01-pre-application-modularization-2027-01-01-hyr-replay-zig-foundation.json",
+        "config/.portfolio/task.json"
       ],
-      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 6 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases.",
+      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 6 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases. The repository's legacy config/.portfolio task record is retained as a compatibility mirror and its previous contents are archived.",
       "status": "implemented"
     },
     {
@@ -103,9 +111,11 @@
         "docs/APPLICATION_MODULARIZATION_V1.md",
         "config/application-modules.v1.json",
         ".portfolio/history/2027-01-01-dak-anthem-mobile-os-platform.json",
-        ".portfolio/task.json"
+        ".portfolio/task.json",
+        "config/.portfolio/history/2027-01-01-pre-application-modularization-2027-01-01-hyr-reaper-runtime-expansion-v2.json",
+        "config/.portfolio/task.json"
       ],
-      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 6 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases.",
+      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 6 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases. The repository's legacy config/.portfolio task record is retained as a compatibility mirror and its previous contents are archived.",
       "status": "implemented"
     },
     {
@@ -117,9 +127,11 @@
         "docs/APPLICATION_MODULARIZATION_V1.md",
         "config/application-modules.v1.json",
         ".portfolio/history/2027-01-01-dak-anthem-mobile-os-platform.json",
-        ".portfolio/task.json"
+        ".portfolio/task.json",
+        "config/.portfolio/history/2027-01-01-pre-application-modularization-2027-01-01-hyr-reaper-runtime-expansion-v2.json",
+        "config/.portfolio/task.json"
       ],
-      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 6 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases.",
+      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 6 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases. The repository's legacy config/.portfolio task record is retained as a compatibility mirror and its previous contents are archived.",
       "status": "implemented"
     },
     {
@@ -131,9 +143,11 @@
         "docs/APPLICATION_MODULARIZATION_V1.md",
         "config/application-modules.v1.json",
         ".portfolio/history/2027-01-01-dak-anthem-mobile-os-platform.json",
-        ".portfolio/task.json"
+        ".portfolio/task.json",
+        "config/.portfolio/history/2027-01-01-pre-application-modularization-2027-01-01-hyr-reaper-runtime-expansion-v2.json",
+        "config/.portfolio/task.json"
       ],
-      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 6 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases.",
+      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 6 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases. The repository's legacy config/.portfolio task record is retained as a compatibility mirror and its previous contents are archived.",
       "status": "implemented"
     },
     {
@@ -145,9 +159,11 @@
         "docs/APPLICATION_MODULARIZATION_V1.md",
         "config/application-modules.v1.json",
         ".portfolio/history/2027-01-01-dak-anthem-mobile-os-platform.json",
-        ".portfolio/task.json"
+        ".portfolio/task.json",
+        "config/.portfolio/history/2027-01-01-pre-application-modularization-2027-01-01-hyr-reaper-runtime-expansion-v2.json",
+        "config/.portfolio/task.json"
       ],
-      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 6 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases.",
+      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 6 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases. The repository's legacy config/.portfolio task record is retained as a compatibility mirror and its previous contents are archived.",
       "status": "implemented"
     },
     {
@@ -159,9 +175,11 @@
         "docs/APPLICATION_MODULARIZATION_V1.md",
         "config/application-modules.v1.json",
         ".portfolio/history/2027-01-01-dak-anthem-mobile-os-platform.json",
-        ".portfolio/task.json"
+        ".portfolio/task.json",
+        "config/.portfolio/history/2027-01-01-pre-application-modularization-2027-01-01-hyr-reaper-runtime-expansion-v2.json",
+        "config/.portfolio/task.json"
       ],
-      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 6 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases.",
+      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 6 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases. The repository's legacy config/.portfolio task record is retained as a compatibility mirror and its previous contents are archived.",
       "status": "implemented"
     },
     {
@@ -173,9 +191,11 @@
         "docs/APPLICATION_MODULARIZATION_V1.md",
         "config/application-modules.v1.json",
         ".portfolio/history/2027-01-01-dak-anthem-mobile-os-platform.json",
-        ".portfolio/task.json"
+        ".portfolio/task.json",
+        "config/.portfolio/history/2027-01-01-pre-application-modularization-2027-01-01-hyr-reaper-runtime-expansion-v2.json",
+        "config/.portfolio/task.json"
       ],
-      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 6 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases.",
+      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 6 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases. The repository's legacy config/.portfolio task record is retained as a compatibility mirror and its previous contents are archived.",
       "status": "implemented"
     },
     {
@@ -187,9 +207,11 @@
         "docs/APPLICATION_MODULARIZATION_V1.md",
         "config/application-modules.v1.json",
         ".portfolio/history/2027-01-01-dak-anthem-mobile-os-platform.json",
-        ".portfolio/task.json"
+        ".portfolio/task.json",
+        "config/.portfolio/history/2027-01-01-pre-application-modularization-2027-01-01-hyr-reaper-runtime-expansion-v2.json",
+        "config/.portfolio/task.json"
       ],
-      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 7 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases.",
+      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 7 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases. The repository's legacy config/.portfolio task record is retained as a compatibility mirror and its previous contents are archived.",
       "status": "implemented"
     },
     {
@@ -201,9 +223,11 @@
         "docs/APPLICATION_MODULARIZATION_V1.md",
         "config/application-modules.v1.json",
         ".portfolio/history/2027-01-01-dak-anthem-mobile-os-platform.json",
-        ".portfolio/task.json"
+        ".portfolio/task.json",
+        "config/.portfolio/history/2027-01-01-pre-application-modularization-2027-01-01-hyr-reaper-runtime-expansion-v2.json",
+        "config/.portfolio/task.json"
       ],
-      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 8 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases.",
+      "evidence": "Role-specific application module map, machine-readable module manifest, preservation/migration document and archived previous task record committed on feat/modular-apps-20270101; 8 canonical modules mapped. Source extraction and parity/cleanup remain later gated phases. The repository's legacy config/.portfolio task record is retained as a compatibility mirror and its previous contents are archived.",
       "status": "implemented"
     }
   ]
