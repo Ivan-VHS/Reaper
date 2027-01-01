@@ -1,8 +1,8 @@
 # Reaper — Flow-First Programming Language & Toolchain
 
-> A source-first programming language project with a CLI, desktop Studio, diagnostics, safe editing workflows, and versioned integration contracts.
+![Reaper — Ivan-VHS portfolio hero](docs/uiux/hero.svg)
 
-[English (US)](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
+**IVAN-VHS / IMPERIAL NOIR & GLASS.** This repository is part of an evidence-led engineering portfolio. The shared parent layer unifies contrast, typography and a restrained gold signal; the product's own identity, technical scope and maturity remain authoritative. [Portfolio brand standard](docs/IVAN_VHS_PORTFOLIO_BRAND_STANDARD_V1.md).
 
 Reaper is a language and toolchain for expressing program intent in structured `.rpr` source. Its editor, frontend, runtime, command-line tools, and integrations are separate stages of one contract-driven system. The current project emphasizes readable workflows, explicit boundaries, and diagnostics that retain useful context.
 
