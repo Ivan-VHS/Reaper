@@ -35,10 +35,10 @@ jobs:
           persist-credentials: false
 
       - name: Configure standalone engine and tests
-        run: cmake -S hyr -B build/hyr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+        run: cmake -S hyr -B build/hyr -DBUILD_TESTING=ON
 
       - name: Build engine and test executables
         run: cmake --build build/hyr --config Release --parallel 2
 
       - name: Run engine conformance tests
-        run: ctest --test-dir build/hyr --config Release --output-on-failure
+        run: ctest --test-dir build/hyr -C Release --output-on-failure
