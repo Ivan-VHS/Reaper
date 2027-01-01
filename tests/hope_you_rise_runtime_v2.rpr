@@ -1,0 +1,128 @@
+# HopeYouRise Reaper runtime v2 conformance.
+import "../games/hope_you_rise/runtime/world_runtime.rpr" as world
+import "../games/hope_you_rise/runtime/spatial_partition.rpr" as spatial
+import "../games/hope_you_rise/runtime/animation_graph.rpr" as animation
+import "../games/hope_you_rise/runtime/rollback_timeline.rpr" as rollback
+import "../games/hope_you_rise/runtime/asset_catalog.rpr" as assets
+import "../games/hope_you_rise/runtime/particle_runtime.rpr" as particles
+import "../games/hope_you_rise/runtime/frame_graph.rpr" as frame_graph
+import "../games/hope_you_rise/runtime/ai_behavior.rpr" as ai
+import "../hyr/backend/hope_you_rise.rpr" as engine
+
+assert(world["hyrw_contract_valid"](), "world lifecycle and generation reuse must pass")
+assert(spatial["hyrsp_contract_valid"](), "spatial partition and half-open AABB rules must pass")
+assert(animation["hyrag_contract_valid"](), "animation graph and rational playback must pass")
+assert(rollback["hyrtb_contract_valid"](), "rollback timeline and replay window must pass")
+assert(assets["hyrac_contract_valid"](), "asset dependency ordering and package budgets must pass")
+assert(particles["hyrpt_contract_valid"](), "fixed-step particle emission and expiry must pass")
+assert(frame_graph["hyrfg_contract_valid"](), "render frame graph dependencies and hazards must pass")
+assert(ai["hyrai_contract_valid"](), "bounded deterministic utility AI must pass")
+assert(engine["hyr_policy_runtime_valid"](), "the engine adapter must expose all Reaper modules")
+
+# Generation-qualified world lifecycle.
+make created_world := world["hyrw_world_create"](77, 16)
+make spawned := world["hyrw_entity_create"](created_world[1])
+make destroyed := world["hyrw_entity_destroy"](spawned[1], spawned[2])
+make reused := world["hyrw_entity_create"](destroyed[1])
+assert(spawned[2] == [0, 1], "new world begins with slot zero generation one")
+assert(reused[2] == [0, 2], "slot reuse increments generation")
+assert(not world["hyrw_handle_valid"](reused[1], spawned[2]), "stale generation must fail")
+
+# Stable broad-phase candidate ordering and negative grid coordinates.
+make bound_a := [1, 1, -65536, -65536, 0, 0]
+make bound_b := [2, 4, -32768, -32768, 32768, 32768]
+make bound_c := [3, 1, 0, 0, 65536, 65536]
+make pair_result := spatial["hyrsp_pair_candidates"]([bound_a, bound_b, bound_c], 16)
+assert(pair_result[0] == "OK" and size(pair_result[1]) == 1, "only the overlapping pair is emitted")
+assert(pair_result[1][0] == [1, 1, 2, 4], "pair order is stable by entity slot")
+assert(not spatial["hyrsp_aabb_overlaps"](bound_a, bound_c), "touching edges are not a hit")
+make grid_result := spatial["hyrsp_grid_cells"](bound_a, 65536, 8)
+assert(grid_result[0] == "OK" and grid_result[1] == [[-1, -1, 1, 1]], "negative coordinates map to floor cells")
+
+# Rational animation speed and priority-based state transitions.
+make anim_graph := [
+    animation["HYRAG_SCHEMA"],
+    "idle",
+    [
+        ["idle", "fighter_idle", 8, true, 1, 1],
+        ["attack", "fighter_attack", 4, false, 1, 2],
+        ["recover", "fighter_recover", 6, false, 1, 1]
+    ],
+    [
+        ["idle", "attack", "event", "attack_pressed", 10],
+        ["attack", "recover", "finished", "animation_end", 1]
+    ]
+]
+make anim_instance := animation["hyrag_instance_start"](anim_graph)
+make anim_choice := animation["hyrag_transition_choose"](anim_graph, "idle", "event", "attack_pressed")
+make anim_changed := animation["hyrag_instance_transition"](anim_graph, anim_instance, anim_choice)
+make anim_step_one := animation["hyrag_instance_step"](anim_graph, anim_changed[1])
+make anim_step_two := animation["hyrag_instance_step"](anim_graph, anim_step_one[1])
+assert(anim_changed[0] == "OK" and anim_changed[1][1] == "attack", "event transition changes state")
+assert(anim_step_one[1][2] == 0 and anim_step_one[1][3] == 1, "half-rate clip retains rational remainder")
+assert(anim_step_two[1][2] == 1 and anim_step_two[1][3] == 0, "second tick advances exactly one frame")
+
+# Rollback window admission and deterministic resimulation bounds.
+make digest := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+make replay_header := [rollback["HYRTB_SCHEMA"], 1, 60, 12, 2, digest]
+make input_records := [[0, 1, 10, 1, 0, 0], [1, 1, 10, 2, 0, 0], [0, 2, 11, 4, 0, 0]]
+assert(rollback["hyrtb_header_valid"](replay_header), "replay header must be versioned and digest-bound")
+assert(rollback["hyrtb_input_batch_valid"](input_records, 2, 16), "per-player input sequences must be ordered")
+assert(rollback["hyrtb_input_disposition"](15, 8, 4, 12, 12) == "rollback", "late unconfirmed input is replayable")
+assert(rollback["hyrtb_input_disposition"](15, 12, 4, 12, 12) == "confirmed_conflict", "confirmed input cannot be rewritten")
+make replay_plan := rollback["hyrtb_resimulation_plan"](15, 12, 10, 4, 12)
+assert(replay_plan[0] == "OK" and replay_plan[1] == [10, 12, 15, 4], "resimulation is bounded to the selected snapshot")
+
+# Content graph: dependency before consumer, no partial packages.
+make asset_digest := digest
+make asset_texture := [assets["HYRAC_ASSET_SCHEMA"], 1, "texture", "textures/fighter/body.ktx2", asset_digest, 4096, 1, []]
+make asset_material := [assets["HYRAC_ASSET_SCHEMA"], 2, "material", "materials/fighter/body.mat", asset_digest, 256, 1, [1]]
+make asset_catalog := [assets["HYRAC_SCHEMA"], 1, [asset_texture, asset_material]]
+make cook_order := assets["hyrac_cook_order"](asset_catalog)
+assert(cook_order[0] == "OK" and cook_order[1] == [1, 2], "asset cooking follows dependency order")
+assert(not assets["hyrac_package_budget_valid"](asset_catalog, [2], 8192), "omitted dependencies reject a package")
+assert(assets["hyrac_package_budget_valid"](asset_catalog, [1, 2], 8192), "complete package fits its budget")
+make cycle_a := [assets["HYRAC_ASSET_SCHEMA"], 10, "mesh", "mesh/a.bin", asset_digest, 64, 1, [11]]
+make cycle_b := [assets["HYRAC_ASSET_SCHEMA"], 11, "mesh", "mesh/b.bin", asset_digest, 64, 1, [10]]
+assert(assets["hyrac_cook_order"]([assets["HYRAC_SCHEMA"], 1, [cycle_a, cycle_b]])[0] == "ERR", "dependency cycles fail closed")
+
+# Fixed-step particles are deterministic and expire without leaking capacity.
+make particle_system := particles["hyrpt_system_create"](32, 7)
+make particle_emit := particles["hyrpt_emit"](particle_system[1], [3, 0, 0, 65536, 0, 5, 1024, 4294967295, 16])
+make particle_step := particles["hyrpt_step"](particle_emit[1], 0, -1024, 990)
+assert(particle_emit[0] == "OK" and size(particle_emit[1][5]) == 3, "bounded emitter appends three particles")
+assert(particle_step[0] == "OK" and particle_step[1][5][0][5] == 4, "fixed step reduces lifetime once")
+
+# Frame graph is topologically ordered; cycles are rejected.
+make frame_resources := [
+    [frame_graph["HYRFG_RESOURCE_SCHEMA"], "scene", 640, 360, "rgba8", 921600, true],
+    [frame_graph["HYRFG_RESOURCE_SCHEMA"], "depth", 640, 360, "depth24", 691200, false],
+    [frame_graph["HYRFG_RESOURCE_SCHEMA"], "lit", 640, 360, "rgba16f", 1843200, false]
+]
+make frame_passes := [
+    ["geometry", "graphics", ["scene"], ["depth"], []],
+    ["lighting", "compute", ["scene", "depth"], ["lit"], ["geometry"]],
+    ["present", "graphics", ["lit"], [], ["lighting"]]
+]
+assert(frame_graph["hyrfg_graph_valid"]([frame_graph["HYRFG_SCHEMA"], frame_resources, frame_passes, 67108864]), "resource graph validates")
+assert(frame_graph["hyrfg_topological_order"](frame_passes)[1] == ["geometry", "lighting", "present"], "frame pass order is stable")
+make cycle_passes := [
+    ["a", "graphics", [], ["depth"], ["b"]],
+    ["b", "graphics", [], ["lit"], ["a"]]
+]
+assert(frame_graph["hyrfg_topological_order"](cycle_passes)[0] == "ERR", "frame graph cycles fail closed")
+
+# Utility AI scoring is deterministic and respects stamina/meter/work budgets.
+make ai_agent := [1, 800, 1000, 80, 100, 20, 100, 0, 0, 1, 7, "neutral"]
+make ai_target := [2, 120, 1000, 100, 0, 50, "standing"]
+make ai_actions := [
+    ["wait", 0, 1000000, 0, 0, 100, 1, 0, 0, 0, 0, 0],
+    ["strike", 0, 65536, 20, 0, 120, 3, 40, 200, 300, 100, 7],
+    ["super", 0, 65536, 80, 100, 250, 9, 60, 200, 400, 200, 7]
+]
+make ai_profile := [ai["HYRAI_SCHEMA"], 16, 1024, true]
+make ai_result := ai["hyrai_choose_action"](ai_agent, ai_target, ai_actions, ai_profile)
+assert(ai_result[0] == "OK" and ai_result[1] == "strike", "AI selects the highest eligible deterministic score")
+assert(ai_result[4] == 3, "AI decision work is explicitly counted")
+
+emit "HOPE_YOU_RISE_REAPER_RUNTIME_V2:PASS"
