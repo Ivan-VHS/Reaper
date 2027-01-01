@@ -44,7 +44,13 @@
     "text.secondary": "var(--rpr-color-text-secondary)",
     "text.muted": "var(--rpr-color-text-muted)",
     "text.inverse": "var(--rpr-color-text-inverse)",
-    "text.on_action": "var(--rpr-color-text-on-action)"
+    "text.on_action": "var(--rpr-color-text-on-action)",
+    "text.warning": "var(--rpr-color-text-warning)",
+    "text.success": "var(--rpr-color-text-success)",
+    "text.danger": "var(--rpr-color-text-danger)",
+    "text.info": "var(--rpr-color-text-info)",
+    "text.identity": "var(--rpr-color-text-identity)",
+    "text.brand_signal": "var(--rpr-color-text-brand-signal)"
   });
   const TOKEN_VALUES = Object.freeze({
     layout: new Set(["flow", "block", "flex", "grid"]),
