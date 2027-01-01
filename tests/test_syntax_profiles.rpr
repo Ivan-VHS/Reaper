@@ -81,22 +81,24 @@ craft SyntaxProfileTests__test_unicode_profile_is_recorded_in_machine_readable_l
 craft SyntaxProfileTests__test_reaper_source_router_enforces_extension_owned_profiles(self) {
     make router := SyntaxRouter()
     each pair in [["sample.ka", "ka"], ["sample.most", "most-ru"], ["sample.most-uk", "most-uk"]] {
-        make source := SourceBuffer.from_text("make answer := 42", filename, "classic")
-        make selection := router["route"](source, filename, nothing)
+        make filename := pair[0]
+        make expected := pair[1]
+        make selected_source := SourceBuffer.from_text("make answer := 42", filename, "classic")
+        make selection := router["route"](selected_source, filename, nothing)
         make _ := self["assertEqual"](selection["profile"]["mode_id"], expected)
     }
     # py-with: self.assertRaises(SyntaxSelectionError)
-    make source := SourceBuffer.from_text("make answer := 42", "sample.ka", "classic")
-    make _ := router["route"](source, "sample.ka", "most")
+    make conflict_source := SourceBuffer.from_text("make answer := 42", "sample.ka", "classic")
+    make _ := router["route"](conflict_source, "sample.ka", "most")
     # py-with: self.assertRaises(SyntaxSelectionError)
-    make source := SourceBuffer.from_text("module target", "sample.ptl", "classic")
-    make _ := router["route"](source, "sample.ptl", nothing)
+    make ptl_source := SourceBuffer.from_text("module target", "sample.ptl", "classic")
+    make _ := router["route"](ptl_source, "sample.ptl", nothing)
     # py-with: self.assertRaises(SyntaxSelectionError)
-    make source := SourceBuffer.from_text("inspect {}", "sample.opl", "classic")
-    make _ := router["route"](source, "sample.opl", nothing)
+    make opl_source := SourceBuffer.from_text("inspect {}", "sample.opl", "classic")
+    make _ := router["route"](opl_source, "sample.opl", nothing)
     # py-with: self.assertRaises(SyntaxSelectionError)
-    make source := SourceBuffer.from_text("section proof", "sample.gdr", "classic")
-    make _ := router["route"](source, "sample.gdr", nothing)
+    make gdr_source := SourceBuffer.from_text("section proof", "sample.gdr", "classic")
+    make _ := router["route"](gdr_source, "sample.gdr", nothing)
 }
 
 craft SyntaxProfileTests__test_explicit_profile_overrides_extension_without_content_guessing(self) {
