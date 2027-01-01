@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "task_id": "2027-01-01-hyr-zig-native-profile",
-  "title": "Add native Zig conformance to HopeYouRise and exclude Python from the HopeYouRise bundle",
+  "title": "Converge the HopeYouRise native toolchain and connect its C17 runtime to a C# desktop editor",
   "state": "implemented",
   "registry_source": "GitHub connected account inventory",
   "inventory_checked_at": "2027-01-01",
@@ -34,13 +34,15 @@
     {
       "repository": "Ivan-VHS/Reaper",
       "role": "Flow-first programming language, compiler/toolchain, runtime and Studio; canonical portfolio task orchestrator.",
-      "contribution": "Define the Reaper-to-Zig native toolchain bridge, preserve Reaper semantic ownership, and coordinate the 13-repository HopeYouRise C17+Zig Python-free bundle and its verification gates.",
+      "contribution": "Maintain Reaper's language/policy authority and the 13-repository portfolio gate; add a versioned semantic editor-command policy that validates HopeYouRise authoring intent without executing host, device, file or audio effects.",
       "deliverables": [
         "docs/HYR_ZIG_TOOLCHAIN_BRIDGE_V1.md",
         "portfolio-work-order.json",
-        ".portfolio/task.json"
+        ".portfolio/task.json",
+        "applications/hope_you_rise/editor_bridge_policy.rpr",
+        "docs/HYR_EDITOR_REAPER_COMMAND_CONTRACT_V1.md"
       ],
-      "evidence": "Toolchain bridge commit 11faae758488075288e29d90ed43dd70fc0919ec; portfolio work-order commit 0a75f1773c6b8301545a9a6de34f6997d15aa8b7; Reaper local task-record update follows this work-order revision. Global portfolio gate result remains pending.",
+      "evidence": "Reaper source-policy and portfolio coordinator artifacts are on main. The editor command envelope is defined in editor_bridge_policy.rpr and documented in docs/HYR_EDITOR_REAPER_COMMAND_CONTRACT_V1.md; executable policy conformance must be run with the current Reaper toolchain.",
       "status": "implemented"
     },
     {
@@ -145,8 +147,8 @@
     },
     {
       "repository": "Ivan-VHS/HopeYouRise",
-      "role": "Reusable game-engine project: authoritative bounded C17 runtime, deterministic simulation, CPU reference rendering and staged 2D/2.5D/3D foundations.",
-      "contribution": "Maintain the authoritative bounded C17 engine and add Zig 0.17.1 numerical/AABB conformance, optional CMake wiring, a dedicated Zig workflow, and a Python-excluding ZIP builder that packages the full HopeYouRise source plus role-fit artifacts and records from all 12 companion repositories.",
+      "role": "Canonical reusable game-engine project: bounded C17 runtime, Zig numerical conformance and C# / Avalonia desktop authoring editor.",
+      "contribution": "Keep the C17 world authoritative; expose a versioned editor C ABI; add native bridge conformance tests and a C# desktop authoring slice while preserving Zig conformance and Duck/Reaper/VentuSample ownership boundaries.",
       "deliverables": [
         "engine/hyr/zig/src/hyr.zig",
         "engine/hyr/zig/README.md",
@@ -159,9 +161,18 @@
         "provenance/PORTFOLIO_BUNDLE_INPUTS_V1.tsv",
         "portfolio/README.md",
         ".github/workflows/portfolio-bundle.yml",
-        ".portfolio/task.json"
+        ".portfolio/task.json",
+        "engine/hyr/include/hyr/hyr_editor_bridge.h",
+        "engine/hyr/src/editor_bridge.c",
+        "engine/hyr/tests/test_editor_bridge.c",
+        "editor/HyrEditor/HyrEditor.csproj",
+        "editor/HyrEditor/MainWindow.axaml",
+        "editor/HyrEditor/MainWindow.axaml.cs",
+        "editor/HyrEditor/Native/HyrNative.cs",
+        "docs/HYR_EDITOR_PORTFOLIO_DELIVERY_V1.md",
+        ".github/workflows/hyr-engine.yml"
       ],
-      "evidence": "Zig conformance source/tests formatted commit b8875a446cbb4a8c7aa27b8abf34f82cb0ce67df5f20e6b8be9dd2e0d323f166; CMake integration commit e8803a3f9f7f4e09fbc52bbd166c0b9ace89d17f96710f8b53ba789af32196e2; Python-excluding bundle script final sparse-checkout fix commit c9c2a70b2d061c11a496e870c99daaefb48f5f0ef621a28fbaf4e6890cf10ddd; input manifest commit d9a32baa569c8e5eb81a28f0a3a018299a5377e6f22acaa1c4ce90b284bc58d6; bundle workflow commit ae8693bfeec629ddcc029f5aa885854139aed915667f7e73df288804d9bd4ac4; local task record final commit fbc3f3301aef8eee8b8d1b200c5db9272073b2f2abb6db51846a49548d593613. GitHub Actions latest C17/Zig/archive runs are pending; no passing CI or published ZIP is claimed yet.",
+      "evidence": "The canonical C17 runtime and Zig 0.17.1 conformance module are on main. The editor bridge and C# / Avalonia authoring shell are in HopeYouRise PR #6 (current editor branch head 6ff604f77fac7e2478237d1e59e6a29988d7f6b54ccc21a50a50248fe7f13ac9); exact-commit CMake/CTest/.NET CI and Reaper portfolio gate remain pending.",
       "status": "implemented"
     }
   ],

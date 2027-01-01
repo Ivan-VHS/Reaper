@@ -2,12 +2,14 @@
   "schema_version": 1,
   "task_id": "2027-01-01-hyr-zig-native-profile",
   "repository": "Ivan-VHS/Reaper",
-  "contribution": "Coordinate the 13-repository HopeYouRise C17+Zig native profile, maintain the Reaper toolchain bridge and canonical portfolio work order, and gate the Python-free archive on build/test and provenance evidence.",
+  "contribution": "Coordinate all 13 repository roles for HopeYouRise native toolchain and editor integration; preserve Reaper as the semantic policy authority and validate the editor command contract without duplicating the C17 simulation runtime.",
   "deliverables": [
     "docs/HYR_ZIG_TOOLCHAIN_BRIDGE_V1.md",
     "portfolio-work-order.json",
-    ".portfolio/task.json"
+    ".portfolio/task.json",
+    "applications/hope_you_rise/editor_bridge_policy.rpr",
+    "docs/HYR_EDITOR_REAPER_COMMAND_CONTRACT_V1.md"
   ],
-  "evidence": "Toolchain bridge commit 11faae758488075288e29d90ed43dd70fc0919ec and current canonical portfolio work-order revision are on main; Reaper coordinates the same task_id across all 13 repositories. HopeYouRise's archive builder is committed but C17/Zig test conclusions, ZIP publication and the final global portfolio validation are pending.",
+  "evidence": "The portfolio work order now connects the existing Zig-native profile to the HopeYouRise C17 editor ABI/C# Avalonia slice. Reaper's semantic authoring envelope is in applications/hope_you_rise/editor_bridge_policy.rpr. Native/editor CI and the global 13-repository gate remain pending; status is implemented, not verified.",
   "status": "implemented"
 }
