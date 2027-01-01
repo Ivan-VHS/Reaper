@@ -6,12 +6,15 @@ This is an additive kit. It does not rewrite existing code, replace the reposito
 
 ## Included
 
-- `include/vhs_polyglot.h`: stable C ABI and versioned module descriptor.
-- `src/vhs_polyglot.c`: ABI negotiation, descriptor checks and stable status names. No allocation or mutable global state.
-- `cpp/vhs_polyglot.hpp`: thin C++ convenience wrapper; C++ types never cross the ABI.
-- `csharp/`: .NET 8 P/Invoke consumer for the same native boundary.
-- `tests/`: C and C++ positive, negative and layout checks.
-- `.github/workflows/polyglot-contract.yml`: C/C++/C# smoke matrix for Windows, Linux and macOS.
+- include/vhs_polyglot.h: stable C ABI and versioned module descriptor.
+- src/vhs_polyglot.c: ABI negotiation, descriptor checks and stable status names. No allocation or mutable global state.
+- cpp/vhs_polyglot.hpp: thin C++ convenience wrapper; C++ types never cross the ABI.
+- csharp/: .NET 10 / C# 14 P/Invoke consumer for the same native boundary.
+- csharp/spit/: the single-assembly `Reaper.SPIT` managed C# framework.
+- csharp/spit-smoke/: dependency-free executable conformance smoke checks for .SPIT.
+- csharp/spit-cli/: the `spit doctor`, `spit impact` and `spit plan` command-line client over the same assembly.
+- tests/: C and C++ positive, negative and layout checks.
+- .github/workflows/polyglot-contract.yml: C/C++/C# smoke matrix for Windows, Linux and macOS.
 
 ## Boundary contract
 
@@ -33,6 +36,25 @@ This is an additive kit. It does not rewrite existing code, replace the reposito
 | C# / .NET 8+ | Managed consumer via P/Invoke; NativeAOT exports only after target-specific publishing and ABI tests |
 
 A managed C# assembly is not an ordinary native DLL. Use P/Invoke for managed-to-native calls, or verified NativeAOT shared-library exports for native-to-C# calls. Otherwise use a versioned out-of-process protocol.
+
+## .SPIT — one managed C# framework
+
+`.SPIT` is the unified C# framework for Reaper, shipped as one `Reaper.SPIT` assembly targeting .NET 10 / C# 14. Its signature capability is **Project Compass & Impact Radar**: inspect a .NET workspace as data, map project/package dependencies, trace direct and transitive blast radius, detect statically visible package-version drift and missing project references, then create a deterministic digest-bound evolution plan. **Atomic State Weave** supplies the immutable graph, optimistic generation-checked transactions, snapshots, diffs and restore.
+
+The earlier Conclone, Sobessiod, Bare Pare FE, Palm Tree Tree and Sensitive Injury concepts are internal responsibilities in this one assembly, not separate runtime products. The catalog detects project references to ASP.NET Core, Blazor, WPF, Windows Forms, WinUI 3, .NET MAUI, Avalonia, Uno Platform, Entity Framework Core and Microsoft Orleans. Detection is metadata-only; it is not framework implementation or API parity.
+
+Project inspection treats `.csproj` as untrusted XML data (DTD disabled, resolver disabled and a 2 MB limit). The official `dotnet` command runner uses argument arrays, bounded output, timeouts and a deny-by-default authorization interface. Process supervision is not an OS sandbox. The native UI surface is an immutable description plus a host-provided backend contract; no cross-platform renderer is claimed.
+
+See [the .SPIT v1 specification](../docs/SPIT_V1.md).
+
+Build the framework and CLI, run the package-free smoke suite, and inspect the C# workspace:
+
+~~~sh
+dotnet build polyglot/csharp/spit/Reaper.SPIT.csproj --configuration Release
+dotnet run --project polyglot/csharp/spit-smoke/Reaper.SPIT.Smoke.csproj --configuration Release
+dotnet build polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj --configuration Release
+dotnet run --project polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj -- doctor polyglot/csharp
+~~~
 
 ## Build and test
 

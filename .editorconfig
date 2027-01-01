@@ -5,14 +5,12 @@ charset = utf-8
 end_of_line = lf
 insert_final_newline = true
 trim_trailing_whitespace = true
+
+[*.{c,h,cc,cpp,cxx,hpp,hxx,cs,py,rpr,sh,js,mjs,ts,tsx}]
 indent_style = space
 indent_size = 4
 
-[*.{c,h,cc,cpp,cxx,hpp,hxx,rs,py,pyi,rpr,sh,cs,csproj,tex,bib,cff,ptl,qcs,vti}]
-indent_style = space
-indent_size = 4
-
-[*.{json,jsonc,yml,yaml,toml,xml,css,html,js,mjs,jsx,ts,tsx,svg,sql,md,mmd,ini}]
+[*.{json,jsonc,yml,yaml,toml,xml,csproj}]
 indent_style = space
 indent_size = 2
 
