@@ -97,4 +97,9 @@ make constrained_result := portfolio["portfolio_task_execute_v1"](
 assert(constrained_result["status"] == "halted", "worker memory budget did not halt allocation")
 assert(constrained_result["isolation"] == "cooperative_reference_runtime", "worker isolation boundary was overstated")
 
+make malformed_result := portfolio["portfolio_task_execute_v1"](
+    "not-a-task", portfolio_test_plus_one
+)
+assert(malformed_result["status"] == "rejected", "non-list task was not rejected safely")
+
 emit "REAPER_PORTFOLIO_EXECUTION_V1_OK"
