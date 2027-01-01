@@ -1,9 +1,9 @@
 # Reaper Ecosystem Addon: Ivan-VHS/HopeYouRise
 # Layer: deterministic-game-engine | Native target: x86_64
 #
-# This module registers the provider contract and ownership boundary.
-# It does not claim the C17 engine is callable until the native ABI adapter
-# and pair-level conformance evidence are shipped by the owning repository.
+# This add-on describes the native provider module and ownership boundary.
+# The adapter is built in the peer review branch; Reaper registration and
+# pair-level conformance are still pending.
 
 make ADDON_SCHEMA := "reaper.ecosystem-addon.v1"
 make ADDON_ID := "reaper.addon.hope_you_rise"
