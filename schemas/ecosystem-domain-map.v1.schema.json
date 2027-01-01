@@ -108,6 +108,39 @@
           },
           "minItems": 4,
           "uniqueItems": true
+        },
+        "repository_embedding": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "mechanism",
+            "compatible_object_formats",
+            "incompatible_object_formats",
+            "upstream_commit",
+            "note"
+          ],
+          "properties": {
+            "mechanism": {
+              "type": "string",
+              "minLength": 10
+            },
+            "compatible_object_formats": {
+              "type": "string",
+              "minLength": 10
+            },
+            "incompatible_object_formats": {
+              "type": "string",
+              "minLength": 10
+            },
+            "upstream_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "note": {
+              "type": "string",
+              "minLength": 20
+            }
+          }
         }
       }
     },
@@ -158,8 +191,8 @@
     },
     "repositories": {
       "type": "array",
-      "minItems": 9,
-      "maxItems": 9,
+      "minItems": 12,
+      "maxItems": 12,
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -194,7 +227,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^std\\.[a-z0-9.]+$"
+              "pattern": "^std\\.[a-z0-9._-]+$"
             },
             "minItems": 1,
             "uniqueItems": true
@@ -230,7 +263,7 @@
               "properties": {
                 "id": {
                   "type": "string",
-                  "pattern": "^[a-z0-9.]+$"
+                  "pattern": "^[a-z0-9._-]+$"
                 },
                 "maturity": {
                   "enum": [

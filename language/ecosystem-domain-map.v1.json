@@ -1,7 +1,7 @@
 {
   "schema": "reaper.ecosystem-domain-map.v1",
   "version": "1.0.0",
-  "snapshot_date": "2026-12-11",
+  "snapshot_date": "2026-12-30",
   "repository_scope": "Ivan-VHS",
   "language": {
     "name": "Reaper",
@@ -22,7 +22,14 @@
       "partial",
       "contract-only",
       "planned"
-    ]
+    ],
+    "repository_embedding": {
+      "mechanism": "pinned full Reaper checkout at ecosystem/Reaper",
+      "compatible_object_formats": "Git submodule gitlink pinned to the Reaper commit",
+      "incompatible_object_formats": "separate pinned checkout in the integration workflow; never coerce Git object IDs",
+      "upstream_commit": "feb5293fcedcd3c987ce2ec32b7ffb8259902f6e",
+      "note": "The checkout supplies the complete Reaper repository source; it does not assert native/self-hosted compiler parity."
+    }
   },
   "effect_vocabulary": [
     "pure",
@@ -416,105 +423,199 @@
       ]
     },
     {
-      "repository": "Ivan-VHS/Ynifed",
-      "role": "engineering decision archive, typed repository graph and contract-proof prototype",
+      "repository": "Ivan-VHS/Kungen",
+      "role": "authored karate methodology, curriculum, lesson references and offline handbook",
       "source_languages": [
-        "C11",
-        "Python",
-        "YNI",
-        "YNF"
+        "Reaper",
+        "Markdown",
+        "JSON"
       ],
       "namespaces": [
-        "std.repository",
-        "std.decision",
-        "std.contract"
+        "std.knowledge",
+        "std.learning",
+        "std.reference"
       ],
       "adapter_maturity": "contract-only",
       "source_anchors": [
         "README.md",
-        "language/",
-        "src/",
-        "native/",
-        "integrations/",
-        "examples/"
+        "docs/",
+        "mkdocs.yml",
+        "kungen_app.py"
       ],
       "capabilities": [
         {
-          "id": "repository.graph",
-          "maturity": "contract-only",
-          "effects": [
-            "pure",
-            "filesystem.read"
-          ],
-          "contract": "YNI validates bounded identities and typed graph relations; it does not fetch or mutate remote repositories"
-        },
-        {
-          "id": "decision.archive",
-          "maturity": "contract-only",
-          "effects": [
-            "database.local",
-            "filesystem.read",
-            "filesystem.write"
-          ],
-          "contract": "SQLite-backed decisions, revisions and append-only hash-chain integrity; hash chain is not a digital signature"
-        },
-        {
-          "id": "contract.proof",
+          "id": "knowledge.curriculum_records",
           "maturity": "contract-only",
           "effects": [
             "pure"
           ],
-          "contract": "supported .ynf contract checking is a prototype with optional SMT integration, not a general proof guarantee"
+          "contract": "typed curriculum and lesson records preserve provenance and separate source references from authorial synthesis"
+        },
+        {
+          "id": "knowledge.navigation_index",
+          "maturity": "contract-only",
+          "effects": [
+            "filesystem.read"
+          ],
+          "contract": "offline reader navigation/search metadata can be generated from the canonical Markdown hierarchy"
+        },
+        {
+          "id": "learning.assessment_records",
+          "maturity": "planned",
+          "effects": [
+            "pure"
+          ],
+          "contract": "bounded assessment and lesson-progress records; no combat simulation or external accreditation claim"
         }
       ]
     },
     {
-      "repository": "Ivan-VHS/MEMENTO",
-      "role": "local-first typed task, memo, alert and workspace lifecycle records (RIFT)",
+      "repository": "Ivan-VHS/Potreby",
+      "role": "native tactical fighting game, deterministic round simulation and versioned fighter/arena content",
       "source_languages": [
-        "C11",
-        "C++17",
-        "Python",
-        "RIFT"
+        "Reaper",
+        "C++20"
       ],
       "namespaces": [
-        "std.records.rift",
+        "std.game",
+        "std.content",
+        "std.asset"
+      ],
+      "adapter_maturity": "contract-only",
+      "source_anchors": [
+        "README.md",
+        "02-Current-Source/",
+        "src/",
+        "tests/",
+        "tools/"
+      ],
+      "capabilities": [
+        {
+          "id": "game.round_policy",
+          "maturity": "contract-only",
+          "effects": [
+            "pure"
+          ],
+          "contract": "validate each side's eight ordered Hand/Foot/Guard plan slots without moving the deterministic simulation off its native fixed-step path"
+        },
+        {
+          "id": "game.roster_content",
+          "maturity": "contract-only",
+          "effects": [
+            "pure"
+          ],
+          "contract": "validate versioned fighter, arena and resource catalogs; roster presence does not imply completed animation coverage"
+        },
+        {
+          "id": "asset.pipeline",
+          "maturity": "planned",
+          "effects": [
+            "filesystem.read"
+          ],
+          "contract": "asset assembly and release metadata are bounded data workflows with native renderer compatibility"
+        }
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/DIND",
+      "role": "Reaper-native AI video, animation and cinematic production workflow studio",
+      "source_languages": [
+        "Reaper",
+        "C++",
+        "Python",
+        "host media providers"
+      ],
+      "namespaces": [
+        "std.media",
+        "std.animation",
+        "std.pipeline",
+        "std.generation"
+      ],
+      "adapter_maturity": "partial",
+      "source_anchors": [
+        "DIND.rpr",
+        "dind_studio.rpr",
+        "src/",
+        "tests/",
+        "pipeline/",
+        "render/"
+      ],
+      "capabilities": [
+        {
+          "id": "media.production_plan",
+          "maturity": "partial",
+          "effects": [
+            "pure"
+          ],
+          "contract": "existing Reaper entrypoints define typed scene, shot, timeline and production plans; a plan is not rendered media"
+        },
+        {
+          "id": "media.acceptance_programs",
+          "maturity": "partial",
+          "effects": [
+            "pure"
+          ],
+          "contract": "DIND acceptance programs are run through the pinned Reaper reference toolchain"
+        },
+        {
+          "id": "media.provider_dispatch",
+          "maturity": "planned",
+          "effects": [
+            "process.spawn",
+            "network.client"
+          ],
+          "contract": "provider/render execution requires a separately configured, explicit host adapter and artifact receipt"
+        }
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/Noi",
+      "role": "offline-first video playback and look-development workstation",
+      "source_languages": [
+        "Reaper",
+        "Python",
+        "C++20",
+        "FFplay/FFmpeg"
+      ],
+      "namespaces": [
+        "std.media",
+        "std.image",
+        "std.color",
         "std.workspace"
       ],
       "adapter_maturity": "contract-only",
       "source_anchors": [
         "README.md",
+        "app.py",
+        "application.py",
+        "ui_runtime.py",
         "native/",
-        "rift/",
-        "apps/",
         "tests/"
       ],
       "capabilities": [
         {
-          "id": "rift.sticker",
+          "id": "media.workspace_records",
           "maturity": "contract-only",
           "effects": [
             "pure"
           ],
-          "contract": "typed task/memo/alert records with bounded fields and schema versions"
+          "contract": "workspace, review and local media references use versioned bounded records"
         },
         {
-          "id": "rift.workspace_state",
+          "id": "color.look_metadata",
           "maturity": "contract-only",
           "effects": [
-            "database.local",
-            "filesystem.read",
-            "filesystem.write"
+            "pure"
           ],
-          "contract": "local snapshots, bounded history, graph links, revisions and explicit lifecycle transitions"
+          "contract": "look, lens, LUT and color metadata validation does not render or alter image pixels"
         },
         {
-          "id": "rift.notifications",
-          "maturity": "contract-only",
+          "id": "media.playback_host",
+          "maturity": "planned",
           "effects": [
-            "clock.read"
+            "process.spawn"
           ],
-          "contract": "deterministic notification projection; scheduling and delivery require a separate host effect adapter"
+          "contract": "FFplay/FFmpeg remains the playback host until a separately qualified Reaper backend proves timing and format parity"
         }
       ]
     },
@@ -566,6 +667,63 @@
             "pure"
           ],
           "contract": "bounded deterministic neural model contracts remain separate from provider execution, device access and host orchestration"
+        }
+      ]
+    },
+    {
+      "repository": "Ivan-VHS/Builder-UPT",
+      "role": "local build orchestration, toolchain discovery, deterministic plans and verified release packaging",
+      "source_languages": [
+        "Reaper",
+        "Python"
+      ],
+      "namespaces": [
+        "std.build",
+        "std.delivery",
+        "std.repository"
+      ],
+      "adapter_maturity": "partial",
+      "source_anchors": [
+        "README.md",
+        "builder_upt/",
+        "reaper-ops/",
+        "schemas/",
+        "tests/",
+        "builder-upt.json"
+      ],
+      "capabilities": [
+        {
+          "id": "build.graph_planning",
+          "maturity": "partial",
+          "effects": [
+            "pure"
+          ],
+          "contract": "existing Reaper build-graph planning source is migrated toward canonical policy and validation"
+        },
+        {
+          "id": "build.toolchain_discovery",
+          "maturity": "contract-only",
+          "effects": [
+            "filesystem.read"
+          ],
+          "contract": "tool discovery is a bounded host inventory; Reaper policy does not execute discovered binaries"
+        },
+        {
+          "id": "delivery.artifact_integrity",
+          "maturity": "contract-only",
+          "effects": [
+            "filesystem.read"
+          ],
+          "contract": "expected artifacts, path containment, symlink and SHA-256 packaging evidence remain explicit"
+        },
+        {
+          "id": "build.reviewed_execution",
+          "maturity": "planned",
+          "effects": [
+            "process.spawn",
+            "filesystem.write"
+          ],
+          "contract": "actual commands require explicit approval, direct argv, timeout and output capability"
         }
       ]
     }

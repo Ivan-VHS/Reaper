@@ -35,9 +35,7 @@ The Python reference runtime is the primary executable language implementation. 
 - **NEKO:** one language/runtime namespace for legacy byte joining and the lossless NEKO v2 indexed container; neko.pack, neko.verify, neko.inspect and neko.unpack are available from Reaper source and the reaper-neko CLI.
 - **RPR File Editor:** a multi-document `.rpr` source workbench integrated into Clo Reaper Studio, with canonical syntax/type diagnostics, syntax highlighting, safe saves and formatting.
 - **Hyter:** a Reaper-native framework unifier with deterministic semantic pruning, `workframe.lock`, verified `wfplan.bin`, and explicit promote/rollback snapshots. v1 compiles bounded framework descriptors into plans; it does not claim universal cross-language source fusion or native executable code generation.
-- **.SPIT:** one managed C# 14 / .NET 10 assembly whose signature capability is **Project Compass & Impact Radar**. It maps a .NET workspace, follows project dependencies transitively, identifies NuGet version drift and structural risks, then produces a deterministic, digest-bound evolution plan. Use the `spit doctor`, `spit impact` and `spit plan` commands. Atomic State Weave backs its immutable graph and compare-and-commit snapshots. The report is static and read-only; it never runs project code or edits files. [Specification](docs/SPIT_V1.md).
-- **NuGet distribution:** prepared as `Reaper.SPIT` (C# library) and `Reaper.SPIT.Tool` (global `spit` command). Public publication is gated on the reviewed release, NuGet package-ID availability and the `NUGET_API_KEY` Actions secret. [Release guide](docs/SPIT_NUGET.md).
-- Shared contracts and integrations across the Ivan-VHS project family.
+- Shared contracts and integrations across the Ivan-VHS project family; see [Reaper ecosystem embedding v1](docs/REAPER_ECOSYSTEM_EMBEDDING_V1.md) for the pinned full-repository rollout across all 12 connected repositories.
 - **ImageForge:** offline local AI image generation, model registry, inference runtime, Reaper Studio UI and loopback API for DAK, Potreby and DIND.
 
 ~~~bash
@@ -57,7 +55,7 @@ Run a Reaper program:
 python -m reaper path/to/program.rpr
 ~~~
 
-**Explore:** [NEKO v2 container and language API](docs/NEKO_V2.md) · [NEKO compatibility](docs/NEKO_V1.md) · [ImageForge](docs/IMAGEFORGE_V1.md) · [.SPIT C# Framework](docs/SPIT_V1.md) · [Language overview](LANGUAGE.md) · [Architecture](ARCHITECTURE.md) · [Getting started](GETTING_STARTED.md) · [Releases](https://github.com/Ivan-VHS/Reaper/releases) · [License](LICENSE) · [Licensing & collaboration](LICENSING_AND_COLLABORATION.md)
+**Explore:** [NEKO v2 container and language API](docs/NEKO_V2.md) · [NEKO compatibility](docs/NEKO_V1.md) · [ImageForge](docs/IMAGEFORGE_V1.md) · [Language overview](LANGUAGE.md) · [Architecture](ARCHITECTURE.md) · [Getting started](GETTING_STARTED.md) · [Releases](https://github.com/Ivan-VHS/Reaper/releases) · [License](LICENSE) · [Licensing & collaboration](LICENSING_AND_COLLABORATION.md)
 
 The repository also contains C17 components and CMake configuration. Build the native targets with a C17-capable toolchain:
 
