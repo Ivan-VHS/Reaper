@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <limits.h>
 int main(void) {
-    HyrWorld w; HyrHandle a,b; HyrReport report; HyrPair pairs[4]; size_t count=0;
+    HyrWorld w; HyrHandle a={0},b={0}; HyrReport report; HyrPair pairs[4]; size_t count=0;
     assert(hyr_world_init(&w,UINT64_C(42),60)==HYR_OK);
     uint64_t initial_hash=0u, copied_hash=0u, advanced_hash=0u;
     assert(hyr_world_state_hash(&w,&initial_hash)==HYR_OK);
