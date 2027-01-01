@@ -4,6 +4,7 @@
 #include "reaper/lir.h"
 #include "reaper/codegen_dak_lir.h"
 #include "reaper/dabi64_program.h"
+#include "reaper/dabi64_lir.h"
 #include "reaper/evolution.h"
 #include "reaper/frameworks.h"
 #include "reaper/token_catalog.h"
@@ -289,6 +290,109 @@ cleanup:
     return result;
 }
 
+static int run_dabi64_lir_file(
+    const char *path,
+    const ReaperTokenArray *tokens
+) {
+    ReaperAst ast = {0};
+    ReaperHirModule hir = {0};
+    ReaperMirModule mir = {0};
+    ReaperLirModule lir = {0};
+    ReaperDabiLirProgram program = {0};
+    ReaperParseError parse_error = {{0}, 0U, 0U};
+    ReaperHirError hir_error = {0U, {0}};
+    ReaperMirError mir_error = {0U, {0}};
+    ReaperLirError lir_error = {0U, {0}};
+    ReaperDabiLirError dabi_error = {0U, 0U, REAPER_DABI_OK, {0}};
+    ReaperDabiRuntime runtime = {0};
+    ReaperDabiValue result = reaper_dabi_unit();
+    const ReaperDabiHostV1 host = {
+        REAPER_DABI64_VERSION,
+        (uint32_t)sizeof(ReaperDabiHostV1),
+        NULL,
+        native_stdout_write,
+        NULL,
+        NULL,
+        NULL
+    };
+    int runtime_initialized = 0;
+    int result_code = 1;
+
+    if (!reaper_parse_program(tokens, &ast, &parse_error)) {
+        fprintf(stderr, "%s:%zu:%zu: program parser error: %s\n",
+            path, parse_error.line, parse_error.column, parse_error.message);
+        goto cleanup;
+    }
+    if (!reaper_hir_build(&ast, &hir, &hir_error)) {
+        fprintf(stderr, "%s: HIR error at node %zu: %s\n",
+            path, hir_error.node_index, hir_error.message);
+        goto cleanup;
+    }
+    if (!reaper_mir_build(&hir, &mir, &mir_error) ||
+        !reaper_mir_verify(&mir, &mir_error)) {
+        fprintf(stderr, "%s: MIR verification error at node %zu: %s\n",
+            path, mir_error.node_index, mir_error.message);
+        goto cleanup;
+    }
+    if (!reaper_lir_build(&hir, &mir, &lir, &lir_error) ||
+        !reaper_lir_verify(&lir, &lir_error)) {
+        fprintf(stderr, "%s: LIR verification error at node %zu: %s\n",
+            path, lir_error.node_index, lir_error.message);
+        goto cleanup;
+    }
+
+    {
+        ReaperDabiStatus status = reaper_dabi_lower_lir(
+            &lir, REAPER_DABI_LIR_DEFAULT_STEP_LIMIT,
+            REAPER_DABI_LIR_DEFAULT_CALL_DEPTH, &program, &dabi_error);
+        if (status != REAPER_DABI_OK) {
+            fprintf(stderr, "%s: DABI64 LIR lowering error at instruction %" PRIu64
+                " in function %" PRIu32 ": %s\n",
+                path, dabi_error.instruction_index, dabi_error.function_id,
+                dabi_error.message);
+            goto cleanup;
+        }
+    }
+    {
+        ReaperDabiStatus status = reaper_dabi_runtime_init(&runtime, &host, NULL);
+        if (status != REAPER_DABI_OK) {
+            fprintf(stderr, "%s: DABI64 runtime initialization failed: %s\n",
+                path, reaper_dabi_status_name(status));
+            goto cleanup;
+        }
+        runtime_initialized = 1;
+        status = reaper_dabi_lir_program_execute(
+            &runtime, &program, &result, &dabi_error);
+        if (status != REAPER_DABI_OK) {
+            fprintf(stderr, "%s: DABI64 execution error at instruction %" PRIu64
+                " in function %" PRIu32 ": %s\n",
+                path, dabi_error.instruction_index, dabi_error.function_id,
+                dabi_error.message);
+            goto cleanup;
+        }
+    }
+    result_code = 0;
+
+cleanup:
+    if (runtime_initialized) {
+        reaper_dabi_value_drop(&runtime, &result);
+        {
+            ReaperDabiStatus status = reaper_dabi_runtime_destroy(&runtime);
+            if (status != REAPER_DABI_OK) {
+                fprintf(stderr, "%s: DABI64 runtime cleanup failed: %s\n",
+                    path, reaper_dabi_status_name(status));
+                result_code = 1;
+            }
+        }
+    }
+    reaper_dabi_lir_program_free(&program);
+    reaper_lir_free(&lir);
+    reaper_mir_free(&mir);
+    reaper_hir_free(&hir);
+    reaper_ast_free(&ast);
+    return result_code;
+}
+
 static int emit_native_assembly(
     const ReaperTokenArray *tokens,
     const char *source_path,
@@ -351,7 +455,7 @@ cleanup:
 
 static void usage(FILE *f) {
     fprintf(f,"Reaper %s — native C17 development runtime\n"
-      "Usage: reaper-c [--version] [--evolution-status] [--tokens|--ast-json|--eval-i64|--run-dabi64|--check-program] <source.rpr>\n"
+      "Usage: reaper-c [--version] [--evolution-status] [--tokens|--ast-json|--eval-i64|--run-dabi64|--run-dabi64-program|--check-program] <source.rpr>\n"
       "       reaper-c --emit-asm --target dak-dabi64-v1 <source.rpr> [-o output.s]\n"
       "       reaper-c [--capabilities|--capability MODULE]\n"
       "       reaper-c --compose-extension <pair-a> <pair-b>\n"
@@ -363,7 +467,9 @@ static void usage(FILE *f) {
       "  --framework NAME   Inspect one framework profile and evidence gates\n"
       "  --tokens            Print lexical tokens\n"
       "  --ast-json          Parse one expression and print deterministic AST JSON\n"
-      "  --eval-i64          Evaluate one supported integer/bitwise expression\n"\n      "  --check-program     Verify complete source through native HIR/MIR/LIR\n"
+      "  --eval-i64          Evaluate one supported integer/bitwise expression\n"\n      "  --run-dabi64-program Compile and run verified HIR/MIR/LIR without Python\n"
+      "  --check-program     Verify complete source through native HIR/MIR/LIR\n"
+      "  --emit-asm          Emit scalar DAK DABI64 assembly\n"
       "  --compose-extension Compose two ordered two-letter role codes\n"
       "  --extension-code    Extract the role-code chain from a .rpr filename\n"
       "  --capabilities      List the native capability registry\n"
@@ -400,7 +506,18 @@ static void print_framework(const ReaperFrameworkManifest *manifest) {
         printf("  extension-point: %s\n",manifest->extension_points[i]);
 }
 int main(int argc,char **argv) {
-    int dump=0,ast_json=0,eval_i64=0,check_program=0,catalog_dump=0,capability_dump=0,extension_code=0; const char *compose_first=NULL; const char *compose_second=NULL; const char *catalog_lookup=NULL; const char *capability_lookup=NULL; const char *path=NULL;
+    int dump=0, ast_json=0, eval_i64=0, run_dabi64=0;
+    int run_dabi64_program=0, check_program=0, catalog_dump=0;
+    int capability_dump=0, extension_code=0, framework_dump=0;
+    int emit_assembly=0, target_selected=0;
+    const char *compose_first=NULL;
+    const char *compose_second=NULL;
+    const char *catalog_lookup=NULL;
+    const char *capability_lookup=NULL;
+    const char *framework_lookup=NULL;
+    const char *target=NULL;
+    const char *output_path=NULL;
+    const char *path=NULL;
     for(int i=1;i<argc;++i) {
         if(strcmp(argv[i],"--version")==0){puts("Reaper " REAPER_VERSION " (C17 native core)");return 0;}
         if(strcmp(argv[i],"--evolution-status")==0){reaper_evolution_print_status();return 0;}
@@ -409,7 +526,18 @@ int main(int argc,char **argv) {
         if(strcmp(argv[i],"--tokens")==0){dump=1;continue;}
         if(strcmp(argv[i],"--ast-json")==0){ast_json=1;continue;}
         if(strcmp(argv[i],"--eval-i64")==0){eval_i64=1;continue;}
+        if(strcmp(argv[i],"--run-dabi64")==0){run_dabi64=1;continue;}
+        if(strcmp(argv[i],"--run-dabi64-program")==0){run_dabi64_program=1;continue;}
         if(strcmp(argv[i],"--check-program")==0){check_program=1;continue;}
+        if(strcmp(argv[i],"--emit-asm")==0){emit_assembly=1;continue;}
+        if(strcmp(argv[i],"--target")==0){
+            if(i+1>=argc){usage(stderr);return 2;}
+            target=argv[++i];target_selected=1;continue;
+        }
+        if(strcmp(argv[i],"-o")==0){
+            if(i+1>=argc){usage(stderr);return 2;}
+            output_path=argv[++i];continue;
+        }
         if(strcmp(argv[i],"--extension-code")==0){extension_code=1;continue;}
         if(strcmp(argv[i],"--compose-extension")==0){if(i+2>=argc){usage(stderr);return 2;}compose_first=argv[++i];compose_second=argv[++i];continue;}
         if(strcmp(argv[i],"--catalog")==0){catalog_dump=1;continue;}
@@ -423,7 +551,8 @@ int main(int argc,char **argv) {
         char composed[5];
         ReaperSourceExtensionStatus status;
         if(compose_first==NULL||compose_second==NULL||path||extension_code||dump||ast_json||
-           eval_i64||check_program||catalog_dump||catalog_lookup||capability_dump||capability_lookup||
+           eval_i64||run_dabi64||run_dabi64_program||check_program||emit_assembly||
+           catalog_dump||catalog_lookup||capability_dump||capability_lookup||
            framework_dump||framework_lookup){usage(stderr);return 2;}
         status=reaper_source_extension_compose(compose_first,compose_second,composed,sizeof composed);
         if(status!=REAPER_SOURCE_EXTENSION_OK){
@@ -438,7 +567,8 @@ int main(int argc,char **argv) {
         char code[REAPER_SOURCE_EXTENSION_MAX_CODE_LENGTH+1U];
         size_t code_length=0U;
         ReaperSourceExtensionStatus status;
-        if(path==NULL||dump||ast_json||eval_i64||check_program||catalog_dump||catalog_lookup||
+        if(path==NULL||dump||ast_json||eval_i64||run_dabi64||run_dabi64_program||
+           check_program||emit_assembly||catalog_dump||catalog_lookup||
            capability_dump||capability_lookup||framework_dump||framework_lookup){
             usage(stderr);return 2;
         }
@@ -533,10 +663,16 @@ int main(int argc,char **argv) {
         }
         return 0;
     }
-    if(!path||(dump&&ast_json)||(check_program&&(dump||ast_json||eval_i64||emit_assembly||run_dabi64))||
-       (eval_i64&&(dump||ast_json||emit_assembly||run_dabi64))||
-       (run_dabi64&&(dump||ast_json||eval_i64||emit_assembly))||
-       (emit_assembly&&(dump||ast_json||catalog_dump||catalog_lookup||capability_dump||capability_lookup||framework_dump||framework_lookup))||
+    if(!path||(dump&&ast_json)||
+       (check_program&&(dump||ast_json||eval_i64||run_dabi64||run_dabi64_program||emit_assembly))||
+       (eval_i64&&(dump||ast_json||run_dabi64||run_dabi64_program||emit_assembly))||
+       (run_dabi64&&(dump||ast_json||eval_i64||run_dabi64_program||emit_assembly))||
+       (run_dabi64_program&&(dump||ast_json||eval_i64||run_dabi64||emit_assembly))||
+       (emit_assembly&&(dump||ast_json||eval_i64||run_dabi64||run_dabi64_program||
+           check_program||catalog_dump||catalog_lookup||capability_dump||
+           capability_lookup||framework_dump||framework_lookup))||
+       (emit_assembly&&(!target_selected||target==NULL||
+           strcmp(target,"dak-dabi64-v1")!=0))||
        (!emit_assembly&&(output_path!=NULL||target_selected))){usage(stderr);return 2;}
     char *source=read_file(path);
     if(!source){fprintf(stderr,"reaper-c: cannot read %s\n",path);return 2;}
@@ -552,6 +688,8 @@ int main(int argc,char **argv) {
         result=eval_i64_file(path,&tokens);
     } else if(run_dabi64) {
         result=run_dabi64_file(path,&tokens);
+    } else if(run_dabi64_program) {
+        result=run_dabi64_lir_file(path,&tokens);
     } else if(dump) {
         for(size_t i=0;i<tokens.length;++i)
             printf("%zu:%zu %-12s %s\n",tokens.items[i].line,tokens.items[i].column,

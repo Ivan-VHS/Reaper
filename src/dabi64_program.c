@@ -53,6 +53,40 @@ static const ReaperDabiCallDescriptor *find_call(uint32_t id) {
     return NULL;
 }
 
+static int pointer_ranges_overlap(
+    const void *left,
+    size_t left_size,
+    const void *right,
+    size_t right_size
+) {
+    uintptr_t left_begin;
+    uintptr_t right_begin;
+    uintptr_t left_end;
+    uintptr_t right_end;
+    if (left == NULL || right == NULL || left_size == 0u || right_size == 0u)
+        return 0;
+    left_begin = (uintptr_t)left;
+    right_begin = (uintptr_t)right;
+    if ((uintmax_t)left_size > (uintmax_t)(UINTPTR_MAX - left_begin) ||
+        (uintmax_t)right_size > (uintmax_t)(UINTPTR_MAX - right_begin))
+        return 1;
+    left_end = left_begin + (uintptr_t)left_size;
+    right_end = right_begin + (uintptr_t)right_size;
+    return left_begin < right_end && right_begin < left_end;
+}
+
+static void program_frame_destroy_borrowed(ReaperDabiFrame *frame) {
+    ReaperDabiRuntime *runtime;
+    if (frame == NULL) return;
+    runtime = frame->runtime;
+    if (runtime != NULL && runtime->initialized == 1U) {
+        for (uint64_t i = 0u; i < frame->count; ++i)
+            reaper_dabi_value_drop(runtime, &frame->values[i]);
+        if (runtime->live_frames != 0U) runtime->live_frames--;
+    }
+    memset(frame, 0, sizeof *frame);
+}
+
 ReaperDabiStatus reaper_dabi_lower_ir(
     const ReaperIrModule *module,
     ReaperDabiInstruction *output,
@@ -244,11 +278,14 @@ ReaperDabiStatus reaper_dabi_program_verify(
     return REAPER_DABI_OK;
 }
 
-ReaperDabiStatus reaper_dabi_program_execute(
+static ReaperDabiStatus program_execute_internal(
     ReaperDabiRuntime *runtime,
     const ReaperDabiProgram *program,
     ReaperDabiValue *result,
-    ReaperDabiProgramError *error
+    ReaperDabiProgramError *error,
+    ReaperDabiValue *workspace,
+    uint64_t workspace_capacity,
+    int use_workspace
 ) {
     ReaperDabiFrame frame;
     ReaperDabiStatus status;
@@ -256,13 +293,64 @@ ReaperDabiStatus reaper_dabi_program_execute(
     uint64_t steps = 0u;
     int returned = 0;
 
+    if (use_workspace != 0 && workspace != NULL) {
+        size_t workspace_bytes;
+        if (workspace_capacity > SIZE_MAX / sizeof *workspace)
+            return REAPER_DABI_RANGE_ERROR;
+        workspace_bytes = (size_t)workspace_capacity * sizeof *workspace;
+        if ((uintmax_t)workspace_bytes >
+            (uintmax_t)(UINTPTR_MAX - (uintptr_t)workspace))
+            return REAPER_DABI_RANGE_ERROR;
+        if (pointer_ranges_overlap(workspace, workspace_bytes,
+                error, sizeof *error))
+            return REAPER_DABI_INVALID_ARGUMENT;
+        if ((uintptr_t)workspace % (uintptr_t)_Alignof(ReaperDabiValue) != 0U)
+            return program_fail(error, 0u, REAPER_DABI_INVALID_ARGUMENT,
+                                "caller workspace is not correctly aligned");
+        if (pointer_ranges_overlap(workspace, workspace_bytes,
+                result, sizeof *result))
+            return program_fail(error, 0u, REAPER_DABI_INVALID_ARGUMENT,
+                                "result output must not overlap caller workspace");
+    }
     if (result != NULL) *result = reaper_dabi_unit();
     if (runtime == NULL || result == NULL)
         return program_fail(error, 0u, REAPER_DABI_INVALID_ARGUMENT,
                             "runtime and result output are required");
     status = reaper_dabi_program_verify(program, error);
     if (status != REAPER_DABI_OK) return status;
-    status = reaper_dabi_frame_init(&frame, runtime);
+    if (use_workspace != 0) {
+        size_t workspace_bytes;
+        size_t instruction_bytes;
+        if (workspace == NULL || workspace_capacity < program->slot_count)
+            return program_fail(error, 0u, REAPER_DABI_RANGE_ERROR,
+                                "caller workspace is smaller than program slots");
+        workspace_bytes = (size_t)workspace_capacity * sizeof *workspace;
+        if (program->instruction_count > SIZE_MAX / sizeof *program->instructions)
+            return program_fail(error, 0u, REAPER_DABI_RANGE_ERROR,
+                                "program instruction range overflows addressable memory");
+        instruction_bytes = (size_t)program->instruction_count *
+            sizeof *program->instructions;
+        if (pointer_ranges_overlap(workspace, workspace_bytes,
+                program, sizeof *program) ||
+            pointer_ranges_overlap(workspace, workspace_bytes,
+                program->instructions, instruction_bytes) ||
+            pointer_ranges_overlap(workspace, workspace_bytes,
+                runtime, sizeof *runtime))
+            return program_fail(error, 0u, REAPER_DABI_INVALID_ARGUMENT,
+                                "caller workspace overlaps runtime or program input");
+        status = reaper_dabi_frame_init(&frame, runtime);
+        if (status == REAPER_DABI_OK) {
+            /*
+             * This executor initializes exactly slot_count entries before
+             * execution. Its hold loop cannot grow beyond the verified
+             * caller-provided capacity, so the frame never reallocates.
+             */
+            frame.values = workspace;
+            frame.capacity = workspace_capacity;
+        }
+    } else {
+        status = reaper_dabi_frame_init(&frame, runtime);
+    }
     if (status != REAPER_DABI_OK)
         return program_fail(error, 0u, status, "cannot initialize execution frame");
 
@@ -416,9 +504,34 @@ instruction_error:
         status = REAPER_DABI_OK;
 
 cleanup:
-    reaper_dabi_frame_destroy(&frame);
+    if (use_workspace != 0)
+        program_frame_destroy_borrowed(&frame);
+    else
+        reaper_dabi_frame_destroy(&frame);
     if (status != REAPER_DABI_OK) reaper_dabi_value_drop(runtime, result);
     return status;
+}
+
+ReaperDabiStatus reaper_dabi_program_execute(
+    ReaperDabiRuntime *runtime,
+    const ReaperDabiProgram *program,
+    ReaperDabiValue *result,
+    ReaperDabiProgramError *error
+) {
+    return program_execute_internal(runtime, program, result, error,
+                                    NULL, 0U, 0);
+}
+
+ReaperDabiStatus reaper_dabi_program_execute_with_workspace(
+    ReaperDabiRuntime *runtime,
+    const ReaperDabiProgram *program,
+    ReaperDabiValue *result,
+    ReaperDabiProgramError *error,
+    ReaperDabiValue *workspace,
+    uint64_t workspace_capacity
+) {
+    return program_execute_internal(runtime, program, result, error,
+                                    workspace, workspace_capacity, 1);
 }
 
 const char *reaper_dabi_program_opcode_name(ReaperDabiProgramOpcode opcode) {

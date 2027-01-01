@@ -12,7 +12,12 @@ Reaper canonical integer IR
   -> owned execution frame
 ```
 
-The canonical IR lowering currently supports `CONST_I64`, `ADD_I64`, `SUB_I64`, `MUL_I64`, `DIV_I64`, and `RETURN`. Unsupported canonical IR opcodes fail closed.
+The legacy canonical scalar IR lowering supports `CONST_I64`, `ADD_I64`,
+`SUB_I64`, `MUL_I64`, `DIV_I64`, and `RETURN`. The additive verified
+LIR module route is documented in [DABI64_LIR_RUNTIME_V1.md](DABI64_LIR_RUNTIME_V1.md);
+it covers a broader but still bounded source execution profile and does not
+change the scalar IR contract. Unsupported canonical scalar IR opcodes fail
+closed.
 
 The DABI64 program IR adds text constants, checked integer operations, calls, conditional/unconditional branches and return. Runtime calls use the stable call table for string construction/concatenation/length, array create/push/get/length, iterator begin/next and `emit`. This lets the native program representation express:
 

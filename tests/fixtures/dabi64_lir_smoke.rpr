@@ -1,0 +1,48 @@
+craft double(value) {
+    yield value * 2
+}
+
+craft bigger_than_two(value) {
+    yield value > 2
+}
+
+craft add(left, right) {
+    yield left + right
+}
+
+craft nonzero(value) {
+    yield value
+}
+
+make values := range(1, 6)
+make mapped := values :: map(double)
+make kept := mapped :: keep(bigger_than_two)
+make total := kept :: fold(0, add)
+emit total
+emit kept == [4, 6, 8, 10]
+emit text(kept)
+emit first(kept)
+emit sum(kept)
+emit size(rest([]))
+emit size(push(kept, 12))
+emit size(concat(kept, [12]))
+emit size(extend(kept, [12]))
+make truthy := values :: keep(nonzero)
+emit size(truthy)
+emit text([true, nothing, "x"])
+
+make labels := ["red", "blue"]
+each label in labels {
+    emit label
+}
+
+make word := "Aé🙂"
+emit size(word)
+emit word[1]
+emit "text=" ++ text(size(word))
+
+when total == 28 {
+    emit "OK"
+} otherwise {
+    emit "BAD"
+}

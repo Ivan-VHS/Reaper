@@ -35,7 +35,7 @@ typedef enum ReaperDabiTag {
     REAPER_DABI_TAG_STRING,
     REAPER_DABI_TAG_ARRAY,
     REAPER_DABI_TAG_ITERATOR,
-    REAPER_DABI_TAG_FILE
+    REAPER_DABI_TAG_FUNCTION
 } ReaperDabiTag;
 
 typedef struct ReaperDabiObject ReaperDabiObject;
@@ -137,6 +137,9 @@ ReaperDabiStatus reaper_dabi_runtime_destroy(ReaperDabiRuntime *runtime);
 ReaperDabiValue reaper_dabi_unit(void);
 ReaperDabiValue reaper_dabi_i64(int64_t value);
 ReaperDabiValue reaper_dabi_bool(int value);
+/* Function references are inline tagged values; the high bit is reserved by
+ * the DABI64 LIR module for built-in function identifiers. */
+ReaperDabiValue reaper_dabi_function(uint64_t function_id);
 
 /* destination must be an initialized unit; self-copy is a no-op. */
 ReaperDabiStatus reaper_dabi_value_copy(
@@ -197,6 +200,11 @@ ReaperDabiStatus reaper_dabi_iterator_next(
     const ReaperDabiValue *iterator,
     ReaperDabiValue *value,
     int *has_value
+);
+ReaperDabiStatus reaper_dabi_iterator_current(
+    ReaperDabiRuntime *runtime,
+    const ReaperDabiValue *iterator,
+    ReaperDabiValue *value
 );
 
 ReaperDabiStatus reaper_dabi_emit(

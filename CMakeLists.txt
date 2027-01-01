@@ -816,7 +816,27 @@ else()
     target_compile_options(reaper_dabi64_runtime PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
-# Complete-source frontend and target-independent HIR/MIR/LIR pipeline.
+# Bounded C17 DABI64 value runtime and scalar runtime-program executor.
+add_library(reaper_dabi64_runtime STATIC
+    src/dabi64_runtime.c
+    src/dabi64_program.c
+)
+target_include_directories(reaper_dabi64_runtime PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+target_link_libraries(reaper_dabi64_runtime PUBLIC reaper_core)
+set_target_properties(reaper_dabi64_runtime PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_dabi64_runtime PRIVATE /W4)
+else()
+    target_compile_options(reaper_dabi64_runtime PRIVATE
+        -Wall -Wextra -Wpedantic -Wconversion -Wshadow
+    )
+endif()
+
+# Reaper's native DABI64 LIR module path is part of the Python-absent C17 build.
+# Keep the source-to-runtime compiler slice in this target; no host-language fallback.
+# Complete-source frontend, verified HIR/MIR/LIR pipeline and DABI64 module lowering.
 add_library(reaper_native_backend STATIC
     src/parser_recovery.c
     src/program_parser.c
@@ -824,6 +844,7 @@ add_library(reaper_native_backend STATIC
     src/mir.c
     src/lir.c
     src/codegen_dak_lir.c
+    src/dabi64_lir.c
 )
 target_include_directories(reaper_native_backend PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -1573,6 +1594,32 @@ reaper_add_native_test("reaper-hw-graph-tests" "native-hardware-graph" "tests/te
  add_test(NAME native-dabi64-desktop-abi COMMAND reaper-dabi64-desktop-tests)
 reaper_add_native_test("reaper-dabi64-process-tests" "native-dabi64-process-abi" "tests/test_dabi64_process.c" LINK_LIBRARIES "reaper_dabi64_process")
 
+ add_executable(reaper-dabi64-lir-tests tests/test_dabi64_lir.c)
+ target_link_libraries(reaper-dabi64-lir-tests PRIVATE reaper_native_backend)
+ reaper_enable_native_test_assertions(reaper-dabi64-lir-tests)
+ add_test(NAME native-dabi64-lir-runtime-v1 COMMAND reaper-dabi64-lir-tests)
+
+ add_test(NAME native-dabi64-lir-cli-smoke
+  COMMAND ${CMAKE_COMMAND}
+   -DREAPER_COMPILER=$<TARGET_FILE:reaper-c>
+   -DREAPER_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/dabi64_lir_smoke.rpr
+   -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_dabi64_lir_cli.cmake
+ )
+
+ foreach(unsupported_fixture IN ITEMS
+     dabi64_lir_unsupported_f64.rpr
+     dabi64_lir_unsupported_division.rpr
+     dabi64_lir_unsupported_lazy_logic.rpr
+ )
+  add_test(NAME native-dabi64-lir-rejects-${unsupported_fixture}
+   COMMAND ${CMAKE_COMMAND}
+    -DREAPER_COMPILER=$<TARGET_FILE:reaper-c>
+    -DREAPER_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/${unsupported_fixture}
+    -DREAPER_EXPECT_FAILURE=ON
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_dabi64_lir_cli.cmake
+  )
+ endforeach()
+
  add_executable(reaper-command-palette-tests tests/test_command_palette.c)
  target_link_libraries(reaper-command-palette-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-command-palette-tests)
@@ -1652,6 +1699,14 @@ reaper_add_native_test("reaper-framework-suite-tests" "native-framework-registry
   set_tests_properties(python-seven-scenario-backend-parity PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
  if(Python3_Interpreter_FOUND)
   add_test(NAME python-package-manager-v1 COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_package_manager)
+  add_test(NAME python-dabi64-lir-differential
+   COMMAND ${CMAKE_COMMAND} -E env
+    "REAPER_NATIVE_COMPILER=$<TARGET_FILE:reaper-c>"
+    ${Python3_EXECUTABLE} -m unittest tests.test_dabi64_differential -v
+  )
+  set_tests_properties(python-dabi64-lir-differential PROPERTIES
+   WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+  )
    set_tests_properties(python-package-manager-v1 PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
    add_test(NAME python-processor-fabric-typed-ir COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_processor_fabric.py)
   add_test(NAME python-token-catalog COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_token_catalog.py)
@@ -1860,6 +1915,14 @@ install(TARGETS reaper_compiler_runtime ARCHIVE DESTINATION lib)
 install(FILES include/reaper/compiler_runtime.h DESTINATION include/reaper)
 install(TARGETS reaper_strict_types_v1 ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi ARCHIVE DESTINATION lib)
+install(TARGETS reaper_dabi64_runtime ARCHIVE DESTINATION lib)
+install(TARGETS reaper_native_backend ARCHIVE DESTINATION lib)
+install(FILES
+    include/reaper/dabi64_runtime.h
+    include/reaper/dabi64_program.h
+    include/reaper/dabi64_lir.h
+    DESTINATION include/reaper
+)
 install(TARGETS reaper_ffi_shared
  LIBRARY DESTINATION lib
  RUNTIME DESTINATION bin

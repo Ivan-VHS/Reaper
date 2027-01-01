@@ -81,6 +81,27 @@ supported integer-expression IR into a runtime program and executes it
 through this C17 runtime. It is an executable scalar path, not yet a
 source-to-runtime compiler for all Reaper statements.
 
+## Caller-owned execution workspace
+
+`reaper_dabi_program_execute_with_workspace` accepts a caller-owned
+array of `ReaperDabiValue` slots. The workspace must be correctly aligned,
+contain at least `program.slot_count` entries, and not overlap the result/error
+outputs, runtime, program descriptor, or instruction stream. It must remain
+alive for the complete synchronous call. The executor borrows it, never
+reallocates or frees it, and drops every initialized slot before returning.
+The same storage can therefore be reused by a later invocation.
+
+For scalar programs that use only inline integer/boolean values, caller-owned
+workspace execution performs no runtime heap allocation: the VM frame itself
+does not call `malloc`, `realloc` or `free`.
+This is deliberately narrower than a blanket zero-allocation claim. Runtime
+calls that create strings, arrays or iterators still allocate owned objects
+through the current bounded heap path. Those operations retain their existing
+allocation limits and explicit failure statuses.
+
+The existing `reaper_dabi_program_execute` API remains available
+and continues to use runtime-managed frame storage.
+
 ## Build and tests
 
 The CMake target reaper_dabi64_runtime builds the runtime and program
@@ -94,6 +115,28 @@ executor. The native test suite registers:
 
 The module ABI implementation in src/dabi64.c remains independently built
 as reaper_dabi64_module_abi.
+
+## Verified HIR/MIR/LIR module execution
+
+The additive `reaper.dabi64-lir/v1` module runtime now lowers the existing
+verified LIR function/CFG model into one bounded DABI64 execution module.
+It covers the declared i64/bool/UTF-8 text/array profile, direct functions,
+static built-ins, local slots, list indexing, iterators, emit, conditional
+branches and return. See [DABI64_LIR_RUNTIME_V1.md](DABI64_LIR_RUNTIME_V1.md)
+for the precise value, ownership, limits and fail-closed contracts.
+
+The native source command is:
+
+```sh
+./build/reaper-c --run-dabi64-program examples/path/to/program.rpr
+```
+
+This is a new native C17 route, not a Python launcher or fallback. Unsupported
+types and dynamically resolved calls are rejected. Function frames retain
+owned values and drop them deterministically on return and runtime error.
+The runtime still uses bounded heap objects for strings, arrays and iterators;
+the workspace API above only removes frame-slot heap allocation from scalar
+DABI64 program execution.
 
 ## ABI boundary that is still open
 
@@ -110,26 +153,34 @@ These types are intentionally not cast between each other. A canonical ABI
 and explicit marshalling/lowering contract are still required before generated
 DAK assembly can directly call the dynamic runtime.
 
-The current frontend-to-HIR/MIR/LIR pipeline and DAK assembly emitter remain
-scalar-focused. reaper_dabi_lower_ir lowers the canonical scalar integer IR
-to runtime bytecode; it does not yet lower HIR/MIR/LIR calls, lexical ownership,
-each, break/continue cleanup edges or host resources into the runtime
-executor. The parser can represent those constructs, and the runtime can
-execute iterator operations through its runtime-call API, but source-level
-lowering between those layers remains unfinished.
+The legacy `reaper_dabi_lower_ir` entry remains a scalar integer-IR bridge,
+and the DAK assembly emitter remains scalar-focused. The additive
+`reaper_dabi_lower_lir` module lowers a verified, bounded source LIR profile
+with direct functions, calls, collections, text, iterators and CFG control flow
+into the C17 runtime-program executor. It is not yet a machine-code/ELF
+backend for arbitrary LIR. Static ownership analysis, compiler-generated
+last-use drops on every CFG edge, floating-point and other unsupported
+semantics remain outside this profile.
 
 ## Remaining integration work
 
 1. Select one canonical tagged value and call-frame ABI, then provide explicit
    adapters for the existing module ABI and DAK assembly entry convention.
-2. Lower HIR/MIR/LIR runtime calls into verified DABI64 runtime instructions.
-3. Insert owned-value drops on normal, return, break, continue and error edges.
-4. Connect each lowering to iterator begin/next and per-item lifetime rules.
-5. Add source-level file capability typing and lowering into the implemented
-   DABI64 file.open/file.read/file.close runtime calls.
-6. Define UTF-8 validation and Unicode string indexing semantics.
-7. Add differential and end-to-end tests against the Python reference runtime,
-   and validate native execution under sanitizers and all supported toolchains.
+2. Expand the verified LIR/DABI64 profile to additional types, effects and
+   source operations; floating-point, records/maps, lazy operators and dynamic
+   calls remain explicitly unsupported.
+3. Add CFG liveness/ownership analysis and compiler-generated last-use drops on
+   normal, return, break, continue, cancellation and error edges. Function-frame
+   cleanup is deterministic at runtime but is not a static borrow checker.
+4. Add host descriptor ownership and open/read/close dispatch; those callbacks
+   are declared in the host structure but are not yet exposed as runtime calls.
+5. Connect the bounded DABI64 runtime-program representation to verified
+   machine-code/ELF lowering without bypassing the canonical LIR verifier.
+6. Add broader differential and end-to-end tests against the Python reference
+   runtime, and validate all native targets under sanitizers and supported
+   toolchains. UTF-8 scalar validation/indexing is implemented for the current
+   LIR text profile; raw byte strings in the lower-level value API remain a
+   separate contract.
 
 No Python runtime is loaded by the C17 runtime executor. Python remains the
 reference implementation for language features not yet lowered natively.
