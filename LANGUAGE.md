@@ -126,17 +126,21 @@ Canonical Reaper source uses lower-case English ASCII keywords and ASCII identif
 
 The Ivan-VHS repositories share **one canonical Reaper grammar** for new general-purpose logic and orchestration. Domain capabilities are exposed through typed, versioned adapters rather than promoted to new keywords. The first eight-repository inventory and its maturity labels are in [Cross-Repository Language Unification v1](docs/ECOSYSTEM_LANGUAGE_UNIFICATION_V1.md) and [the machine-readable domain map](language/ecosystem-domain-map.v1.json).
 
-The `std.*` names in that map are contract identifiers, not a claim that all namespaces can already be imported. Current executable slices remain limited to the implementations and ABI bridges explicitly marked implemented or partial. OPL/OPLAG, YNI/YNF and RIFT data formats remain versioned compatibility formats, but repository-owned executable logic and their domain-specific DSL programs are migration inputs for canonical Reaper `.rpr` modules. Reaper adapters normalize retained external data and ABI values into canonical Reaper types and IR. See [Reaper-only source migration v1](docs/REAPER_ONLY_SOURCE_MIGRATION_V1.md).
+The `std.*` names in that map are contract identifiers, not a claim that all namespaces can already be imported. Current executable slices remain limited to the implementations and ABI bridges explicitly marked implemented or partial. OPL/OPLAG, YNI/YNF and RIFT keep their owner-specific formats; Reaper adapters normalize their data into canonical Reaper types and IR.
 
+## Language Platform v2
 
-## Repository Fabric v1
+The additive Language Platform v2 integration connects the lexer/parser, typed declaration
+metadata, type analysis, transitive effect checks, typed-AST interchange and policy-driven
+workspace runtime. It retains the current .rpr grammar profile and treats new type/effect
+forms as supported only where parser and conformance fixtures exist. See
+[Reaper Language Platform v2](docs/REAPER_LANGUAGE_PLATFORM_V2.md), the
+[core-v2 EBNF](language/syntax.core-v2.ebnf) and the
+[Typed AST v2 schema](language/typed_ast.v2.schema.json).
 
-The standard library now includes a bounded repository-analysis and planning contract at
-`reaper/stdlib/repository_fabric.rpr`. It provides a validated component registry,
-canonical taxonomy, dependency/node analysis, dead-code candidates, adaptive resource
-profiles, bundle and monolith plans, content-signature and metadata-drift reports, cross-target
-admission, driver-ABI plans and documentation drafts. Diagnostics reuse the canonical
-`reaper.error.v1` envelope. Every operation is data-only:
-it does not edit source files, execute build tools, start a watcher or change devices.
-See [Repository Fabric v1](docs/REAPER_REPOSITORY_FABRIC_V1.md) and
-[its executable conformance fixture](tests/repository_fabric_v1.rpr).
+The bootstrap API is available through:
+
+    python -m reaper.platform_v2 check path/to/program.rpr
+    python -m reaper.platform_v2 run path/to/program.rpr
+    python -m reaper.platform_v2 project-check path/to/project
+
