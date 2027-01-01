@@ -78,17 +78,23 @@ def test_native_backdrop_uses_windows_mica_with_portable_fallback():
         assert apply_native_backdrop(object()) is False
 
 
-def test_mora_nine_color_brand_scale_and_glass_materials():
-    palette = palette_for("mora")
-    expected = {
-        "black_1": "#050507", "black_2": "#101116", "black_3": "#1E2028",
-        "yellow_1": "#FFD600", "yellow_2": "#FFF07A", "yellow_3": "#B88600",
-        "white_1": "#FFFFFF", "white_2": "#F2F3F5", "white_3": "#A1A6B3",
-    }
-    for token, color in expected.items():
-        assert palette[token] == color
-    assert palette["glass"] == "#101116B8"
-    assert palette["active_glass"] == "#FFD60024"
-    assert palette["active_glass_border"] == "#FFD60073"
-    assert palette["light_glass"] == "#FFFFFFD1"
-    assert palette["light_glass_border"] == "#0505071F"
+
+def test_ghost_cable_palettes_are_selectable_and_pass_contrast():
+    dark = palette_for("ghost-cable-dark")
+    light = palette_for("ghost-cable-light")
+    assert dark["mode"] == "ghost-cable-dark"
+    assert light["mode"] == "ghost-cable-light"
+    assert dark["bg"] == "#0A1017"
+    assert dark["blue"] == "#28658E"
+    assert light["bg"] == "#E9EEF1"
+    assert palette_contrast_issues(dark) == []
+    assert palette_contrast_issues(light) == []
+
+
+def test_ghost_cable_contrast_profile_is_selectable_and_passes_contrast():
+    contrast = palette_for("ghost-cable-contrast")
+    assert contrast["mode"] == "ghost-cable-contrast"
+    assert contrast["bg"] == "#000000"
+    assert contrast["blue"] == "#75D2FF"
+    assert contrast["on_blue"] == "#000000"
+    assert palette_contrast_issues(contrast) == []

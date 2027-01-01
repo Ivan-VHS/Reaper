@@ -1,4 +1,4 @@
-"""Render Reaper source in the MORA terminal palette."""
+"""Render a Reaper .rpr file with the Ghost & Cable terminal palette."""
 from __future__ import annotations
 
 import argparse
@@ -8,13 +8,12 @@ import sys
 from pygments import highlight
 from pygments.formatters import Terminal256Formatter
 
-from reaper_lexer import ReaperMoraDarkStyle, ReaperMoraLexer, ReaperMoraLightStyle
+from reaper_lexer import ReaperGhostCableLexer, ReaperGhostCableStyle
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", type=Path, help="UTF-8 Reaper source file (.rpr or .most)")
-    parser.add_argument("--theme", choices=("dark", "light"), default="dark")
+    parser.add_argument("source", type=Path, help="UTF-8 Reaper source file (.rpr)")
     args = parser.parse_args()
     try:
         source = args.source.read_text(encoding="utf-8")
@@ -23,11 +22,10 @@ def main() -> int:
     except UnicodeError as error:
         parser.error(f"{args.source} is not valid UTF-8: {error}")
 
-    selected_style = ReaperMoraLightStyle if args.theme == "light" else ReaperMoraDarkStyle
     sys.stdout.write(highlight(
         source,
-        ReaperMoraLexer(),
-        Terminal256Formatter(style=selected_style),
+        ReaperGhostCableLexer(),
+        Terminal256Formatter(style=ReaperGhostCableStyle),
     ))
     return 0
 
