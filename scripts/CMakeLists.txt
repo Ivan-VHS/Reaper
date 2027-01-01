@@ -155,18 +155,18 @@ if(REAPER_ENABLE_ZIG_NATIVE_ABI)
         COMMAND "${REAPER_ZIG_EXECUTABLE}" build ${REAPER_ZIG_BUILD_ARGUMENTS} --summary all
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/zig"
         DEPENDS
-            "${CMAKE_CURRENT_SOURCE_DIR}/zig/build.zig"
-            "${CMAKE_CURRENT_SOURCE_DIR}/zig/src/root.zig"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/zig/build.zig"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/zig/src/root.zig"
         VERBATIM
     )
     add_custom_target(reaper_zig_native_abi_build DEPENDS "${REAPER_ZIG_ARCHIVE}")
     add_library(reaper_zig_native_abi STATIC IMPORTED GLOBAL)
     set_target_properties(reaper_zig_native_abi PROPERTIES
         IMPORTED_LOCATION "${REAPER_ZIG_ARCHIVE}"
-        INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/zig/include"
+        INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/src/zig/include"
     )
     add_dependencies(reaper_memory reaper_zig_native_abi_build)
-    target_include_directories(reaper_memory PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/zig/include")
+    target_include_directories(reaper_memory PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/zig/include")
     target_compile_definitions(reaper_memory PRIVATE REAPER_USE_ZIG_NATIVE_ABI=1)
     target_link_libraries(reaper_memory PUBLIC reaper_zig_native_abi)
 endif()
@@ -280,15 +280,15 @@ if(REAPER_BUILD_WEB_PACKAGE OR REAPER_BUILD_WEB_WASM)
 endif()
 if(REAPER_BUILD_WEB_PACKAGE)
     add_custom_target(reaper-web-package
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_web_host.py
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/tools/generate_web_host.py
                 --output-dir ${CMAKE_BINARY_DIR}/web
         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
         COMMENT "Generating the Reaper browser host package"
         VERBATIM
     )
     add_custom_target(reaper-web-app
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/compile_web_app.py
-                ${CMAKE_CURRENT_SOURCE_DIR}/examples/web_browser_conformance.rpr
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/tools/compile_web_app.py
+                ${CMAKE_CURRENT_SOURCE_DIR}/config/examples/web_browser_conformance.rpr
                 --output-dir ${CMAKE_BINARY_DIR}/web
         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
         COMMENT "Compiling the Reaper browser conformance application"
@@ -298,7 +298,7 @@ if(REAPER_BUILD_WEB_PACKAGE)
 endif()
 if(REAPER_BUILD_WEB_WASM)
     add_custom_target(reaper-web-wasm
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/build_web_wasm.py
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/tools/build_web_wasm.py
                 --output-dir ${CMAKE_BINARY_DIR}/web
         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
         COMMENT "Building the Reaper WebAssembly render-plan backend"
@@ -1039,7 +1039,7 @@ if(REAPER_BUILD_TESTS)
     if(REAPER_ENABLE_ZIG_NATIVE_ABI)
         add_executable(reaper-zig-abi-tests src/zig/tests/c_abi_smoke.c)
         add_dependencies(reaper-zig-abi-tests reaper_zig_native_abi_build)
-        target_include_directories(reaper-zig-abi-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/zig/include)
+        target_include_directories(reaper-zig-abi-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/zig/include)
         target_link_libraries(reaper-zig-abi-tests PRIVATE reaper_zig_native_abi)
         reaper_enable_native_test_assertions(reaper-zig-abi-tests)
         add_test(NAME native-reaper-zig-c-abi COMMAND reaper-zig-abi-tests)
@@ -1241,7 +1241,7 @@ if(REAPER_BUILD_TESTS)
   add_test(NAME native-workframe-rollback-v1 COMMAND reaper-workframe-rollback-tests)
  add_test(NAME native-reaper-c-program-check
   COMMAND $<TARGET_FILE:reaper-c> --check-program
-   "${CMAKE_CURRENT_SOURCE_DIR}/examples/native/program.rpr")
+   "${CMAKE_CURRENT_SOURCE_DIR}/config/examples/native/program.rpr")
  add_test(NAME native-reaper-c-program-rejects-unknown-symbol
   COMMAND $<TARGET_FILE:reaper-c> --check-program
    "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/native_program_unknown_symbol.rpr")
@@ -1249,7 +1249,7 @@ if(REAPER_BUILD_TESTS)
   PROPERTIES WILL_FAIL TRUE)
  add_test(NAME native-reaper-c-dabi64-assembly
   COMMAND $<TARGET_FILE:reaper-c> --emit-asm --target dak-dabi64-v1
-   "${CMAKE_CURRENT_SOURCE_DIR}/examples/native/program.rpr"
+   "${CMAKE_CURRENT_SOURCE_DIR}/config/examples/native/program.rpr"
    -o "${CMAKE_CURRENT_BINARY_DIR}/native-program.s")
 
  if(CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
@@ -1420,14 +1420,14 @@ if(REAPER_BUILD_TESTS)
  reaper_enable_native_test_assertions(reaper-style-fabric-tests)
  add_test(NAME native-style-fabric COMMAND reaper-style-fabric-tests)
 reaper_add_native_test("reaper-harw-tests" "native-harw-stream" "tests/test_harw.c" LINK_LIBRARIES "reaper_core")
- add_test(NAME native-harw-example COMMAND reaper-harw verify ${CMAKE_CURRENT_SOURCE_DIR}/examples/cpu_telemetry.harw)
- add_test(NAME native-harw-example-values COMMAND reaper-harw verify-values ${CMAKE_CURRENT_SOURCE_DIR}/examples/cpu_telemetry.harw)
- add_test(NAME native-harw-typed-value-example COMMAND reaper-harw value-check ${CMAKE_CURRENT_SOURCE_DIR}/examples/typed_values.harw)
+ add_test(NAME native-harw-example COMMAND reaper-harw verify ${CMAKE_CURRENT_SOURCE_DIR}/config/examples/cpu_telemetry.harw)
+ add_test(NAME native-harw-example-values COMMAND reaper-harw verify-values ${CMAKE_CURRENT_SOURCE_DIR}/config/examples/cpu_telemetry.harw)
+ add_test(NAME native-harw-typed-value-example COMMAND reaper-harw value-check ${CMAKE_CURRENT_SOURCE_DIR}/config/examples/typed_values.harw)
  add_test(NAME native-harw-jsonl-roundtrip
      COMMAND ${CMAKE_COMMAND}
          -DREAPER_HARW=$<TARGET_FILE:reaper-harw>
-         -DHARW_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/examples/sample.jsonl
-         -DHARW_JSON_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/examples/sample.json
+         -DHARW_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/config/examples/sample.jsonl
+         -DHARW_JSON_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/config/examples/sample.json
          -DHARW_WORK_DIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/harw-jsonl-test
          -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/harw_jsonl_roundtrip.cmake)
 reaper_add_native_test("reaper-harw-value-tests" "native-harw-values" "tests/test_harw_value.c" LINK_LIBRARIES "reaper_core")
@@ -1503,12 +1503,12 @@ reaper_add_native_test("reaper-typed-registry-tests" "native-typed-registry" "te
  add_executable(reaper-akira-world-tests tests/test_akira_world.c)
  target_link_libraries(reaper-akira-world-tests PRIVATE reaper_akira_world)
  target_compile_definitions(reaper-akira-world-tests PRIVATE
-  REAPER_AKIRA_WORLD_FIXTURE_PATH="${CMAKE_CURRENT_SOURCE_DIR}/domains/akira/world.v1.json"
+  REAPER_AKIRA_WORLD_FIXTURE_PATH="${CMAKE_CURRENT_SOURCE_DIR}/src/domains/akira/world.v1.json"
  )
  reaper_enable_native_test_assertions(reaper-akira-world-tests)
  add_test(NAME native-akira-world-ir COMMAND reaper-akira-world-tests)
  add_test(NAME native-akira-world-cli
-  COMMAND reaper-akira-check ${CMAKE_CURRENT_SOURCE_DIR}/domains/akira/world.v1.json
+  COMMAND reaper-akira-check ${CMAKE_CURRENT_SOURCE_DIR}/src/domains/akira/world.v1.json
  )
 
  add_executable(reaper-typed-ir-tests tests/test_typed_ir.c)
@@ -1876,7 +1876,7 @@ reaper_add_native_test("reaper-framework-suite-tests" "native-framework-registry
 endif()
 
 add_library(vhs_language_gate STATIC scripts/tools/vhs_language_gate/vhs_language_gate.c)
-target_include_directories(vhs_language_gate PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/tools/vhs_language_gate)
+target_include_directories(vhs_language_gate PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/scripts/tools/vhs_language_gate)
 if(MSVC)
     target_compile_options(vhs_language_gate PRIVATE /W4)
 else()
@@ -2033,23 +2033,23 @@ if(REAPER_BUILD_TESTS)
 endif()
 
 install(TARGETS reaper_ventu_delivery ARCHIVE DESTINATION lib)
-install(FILES src/include/reaper/ventu_delivery.h DESTINATION include/reaper)
+install(FILES src/src/include/reaper/ventu_delivery.h DESTINATION include/reaper)
 install(TARGETS reaper_fundamental_atoms ARCHIVE DESTINATION lib)
 install(TARGETS reaper_win32_fabric ARCHIVE DESTINATION lib)
-install(FILES src/include/reaper/win32_fabric.h DESTINATION include/reaper)
-install(FILES src/include/reaper/fundamental_atoms.h DESTINATION include/reaper)
+install(FILES src/src/include/reaper/win32_fabric.h DESTINATION include/reaper)
+install(FILES src/src/include/reaper/fundamental_atoms.h DESTINATION include/reaper)
 
 install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
 install(TARGETS reaper_hyter ARCHIVE DESTINATION lib)
-install(FILES src/include/reaper/hyter.h DESTINATION include/reaper)
+install(FILES src/src/include/reaper/hyter.h DESTINATION include/reaper)
 install(TARGETS reaper_most_text reaper_markdown reaper_volt15 reaper_intrinsics hyr reaper_hope_you_rise_combat reaper_hope_you_rise_presentation ARCHIVE DESTINATION lib)
 install(TARGETS reaper_markdown_ffi LIBRARY DESTINATION lib RUNTIME DESTINATION bin ARCHIVE DESTINATION lib)
-install(FILES src/include/reaper/markdown.h DESTINATION include/reaper)
+install(FILES src/src/include/reaper/markdown.h DESTINATION include/reaper)
 install(TARGETS reaper_kaskad_cascade ARCHIVE DESTINATION lib)
-install(FILES src/include/reaper/kaskad_cascade.h DESTINATION include/reaper)
+install(FILES src/src/include/reaper/kaskad_cascade.h DESTINATION include/reaper)
 install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
 install(TARGETS reaper_compiler_runtime ARCHIVE DESTINATION lib)
-install(FILES src/include/reaper/compiler_runtime.h DESTINATION include/reaper)
+install(FILES src/src/include/reaper/compiler_runtime.h DESTINATION include/reaper)
 
 # Bounded C17 stdlib host bindings: file I/O, JSON, subprocess, test runner.
 add_library(reaper_stdlib_host STATIC src/stdlib_host.c)
@@ -2100,17 +2100,17 @@ if(REAPER_BUILD_TESTS)
 endif()
 install(TARGETS reaper_self_exec ARCHIVE DESTINATION lib)
 install(TARGETS reaper-exec RUNTIME DESTINATION bin)
-install(FILES src/include/reaper/self_exec.h DESTINATION include/reaper)
+install(FILES src/src/include/reaper/self_exec.h DESTINATION include/reaper)
 
-install(FILES src/include/reaper/stdlib_host.h DESTINATION include/reaper)
+install(FILES src/src/include/reaper/stdlib_host.h DESTINATION include/reaper)
 install(TARGETS reaper_strict_types_v1 ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_runtime ARCHIVE DESTINATION lib)
 install(TARGETS reaper_native_backend ARCHIVE DESTINATION lib)
 install(FILES
-    src/include/reaper/dabi64_runtime.h
-    src/include/reaper/dabi64_program.h
-    src/include/reaper/dabi64_lir.h
+    src/src/include/reaper/dabi64_runtime.h
+    src/src/include/reaper/dabi64_program.h
+    src/src/include/reaper/dabi64_lir.h
     DESTINATION include/reaper
 )
 install(TARGETS reaper_ffi_shared
@@ -2119,22 +2119,22 @@ install(TARGETS reaper_ffi_shared
  ARCHIVE DESTINATION lib
 )
 install(TARGETS reaper_hope_you_rise_combat ARCHIVE DESTINATION lib)
-install(FILES src/include/reaper/hope_you_rise_combat.h DESTINATION include/reaper)
+install(FILES src/src/include/reaper/hope_you_rise_combat.h DESTINATION include/reaper)
 install(TARGETS reaper_hope_you_rise_presentation ARCHIVE DESTINATION lib)
-install(FILES src/include/reaper/hope_you_rise_presentation.h DESTINATION include/reaper)
+install(FILES src/src/include/reaper/hope_you_rise_presentation.h DESTINATION include/reaper)
 install(TARGETS reaper_hope_you_rise_architecture ARCHIVE DESTINATION lib)
-install(FILES src/include/reaper/hope_you_rise_architecture.h DESTINATION include/reaper)
+install(FILES src/src/include/reaper/hope_you_rise_architecture.h DESTINATION include/reaper)
 install(TARGETS reaper_dabi64_runtime ARCHIVE DESTINATION lib)
-install(FILES src/include/reaper/dabi64_runtime.h include/reaper/dabi64_program.h
+install(FILES src/src/include/reaper/dabi64_runtime.h src/include/reaper/dabi64_program.h
     DESTINATION include/reaper
 )
 install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_toolforge ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ui_extent reaper_ui_spatial ARCHIVE DESTINATION lib)
-install(FILES src/include/reaper/ui_spatial.h include/reaper/studio_spatial_renderer.h DESTINATION include/reaper)
+install(FILES src/src/include/reaper/ui_spatial.h src/include/reaper/studio_spatial_renderer.h DESTINATION include/reaper)
 install(TARGETS reaper_ui_runtime reaper_vector_canvas reaper_creative_bridge ARCHIVE DESTINATION lib)
-install(FILES src/include/reaper/ui_runtime.h include/reaper/vector_canvas.h include/reaper/creative_bridge.h DESTINATION include/reaper)
+install(FILES src/src/include/reaper/ui_runtime.h src/include/reaper/vector_canvas.h src/include/reaper/creative_bridge.h DESTINATION include/reaper)
 install(TARGETS reaper_web_frontend ARCHIVE DESTINATION lib)
-install(FILES src/include/reaper/web_frontend.h include/reaper/web_render_plan.h include/reaper/web_wasm.h DESTINATION include/reaper)
-install(FILES src/include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/constructs_runtime.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/hope_you_rise_combat.h include/reaper/hope_you_rise_presentation.h DESTINATION include/reaper)
+install(FILES src/src/include/reaper/web_frontend.h src/include/reaper/web_render_plan.h src/include/reaper/web_wasm.h DESTINATION include/reaper)
+install(FILES src/src/include/reaper/most_text.h src/include/reaper/ffi.h src/include/reaper/system.h src/include/reaper/intrinsics.h src/include/reaper/dabi64_desktop.h src/include/reaper/architecture.h src/include/reaper/snapshot_audit.h src/include/reaper/system_features.h src/include/reaper/godra.h src/include/reaper/locale_tag.h src/include/reaper/linguistic_system.h src/include/reaper/harw.h src/include/reaper/harw_value.h src/include/reaper/harw_context.h src/include/reaper/volt15.h src/include/reaper/constructs_runtime.h src/include/reaper/strict_types_v1.h src/include/reaper/ui_extent.h src/include/reaper/hope_you_rise_combat.h src/include/reaper/hope_you_rise_presentation.h DESTINATION include/reaper)
