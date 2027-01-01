@@ -39,3 +39,10 @@ The native test covers accepted dispatch, capability denial and grant, unknown h
 3. Connect browser event records and opaque payload handles to the WASM/native runtime with explicit ownership and cancellation semantics.
 4. Execute Reaper handlers in the browser target and compare their state transitions with the reference runtime.
 5. Pass browser, accessibility, resource-limit and reproducible-build conformance before retiring legacy frontend sources.
+
+
+## Migration update — pointer movement and build integration
+
+The append-only Reaper web event kind `REAPER_WEB_EVENT_POINTER_MOVE = 11` is now admitted by the native action ABI, included in the action event mask and covered by a dispatch regression test. Existing numeric event IDs remain unchanged.
+
+`src/web_actions.c` is now part of the `reaper_web_frontend` static library. CMake exposes `reaper-web-actions-tests` and registers `native-web-action-dispatch` in CTest; the event mailbox is independently tested by `reaper-web-frontend-tests` / `native-web-frontend-event-queue`. The web migration workflow builds these two native targets and runs both tests. A queued GitHub run is not considered a passing test result.
