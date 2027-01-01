@@ -155,6 +155,8 @@ The Python reference runtime defines current behavioral semantics. The native C1
 
 - [Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md)
 - [Feature matrix](docs/FEATURES.md)
+- [File format backend v1](docs/REAPER_FILE_FORMAT_BACKEND_V1.md)
+- [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Conformance corpus](conformance/README.md)
 - [Compiler pipeline](docs/COMPILER_PIPELINE_V1.md)

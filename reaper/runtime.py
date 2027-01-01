@@ -59,7 +59,17 @@ from .modules import ModuleError, ModuleLoader
 from .neuro456 import Neuro456
 from .maza import MazaManager
 from .resources import ResourceError, ResourceHandle, ResourceManager
-from .source import SourceMap
+from .file_formats import (
+    file_backend as describe_file_backend,
+    file_format as describe_file_format,
+    file_is_artifact as describe_file_artifact,
+    file_is_generated as describe_file_generated,
+    file_is_secret as describe_file_secret,
+    file_is_test as describe_file_test,
+    file_is_text as describe_file_text,
+    file_kind as describe_file_kind,
+    file_format_registry as list_file_formats,
+)
 from .token_catalog import token_catalog, token_info, token_is_reserved
 from .streaming import ResultValue, StreamValue
 from .system_functions import ReaperSystemFunctions
@@ -2829,94 +2839,20 @@ class Interpreter:
         register("path_is_file", path_is_file, 1, 1)
         register("path_is_dir", path_is_dir, 1, 1)
 
-        # NEKO is a first-class Reaper namespace. Dict member access is already
-        # capability-bounded by ZDMO; the namespace exposes only these explicit
-        # file operations and never permits arbitrary host reflection.
-        from . import neko_container as neko_container_api
-
-        def neko_require_path(value: Any, label: str) -> str:
-            if not isinstance(value, str) or not value or "\x00" in value:
-                raise TypeError(f"{label} must be non-empty path text")
-            return value
-
-        def neko_pack_builtin(path_a: Any, path_b: Any, *options: Any) -> dict[str, Any]:
-            if len(options) > 2:
-                raise TypeError("neko.pack accepts two paths, optional output path, and optional overwrite flag")
-            output_path = None
-            overwrite = False
-            if options:
-                output_path = neko_require_path(options[0], "neko.pack output path")
-            if len(options) == 2:
-                if not isinstance(options[1], bool):
-                    raise TypeError("neko.pack overwrite flag must be boolean")
-                overwrite = options[1]
-            return neko_container_api.pack_files(
-                neko_require_path(path_a, "neko.pack first input"),
-                neko_require_path(path_b, "neko.pack second input"),
-                output_path,
-                overwrite=overwrite,
-            ).to_dict()
-
-        def neko_verify_builtin(path: Any) -> dict[str, Any]:
-            info = neko_container_api.verify_file(neko_require_path(path, "neko.verify path"))
-            return {"valid": True, **info.to_dict()}
-
-        def neko_inspect_builtin(path: Any) -> dict[str, Any]:
-            return neko_container_api.inspect_file(neko_require_path(path, "neko.inspect path"))
-
-        def neko_unpack_builtin(path: Any, output_directory: Any, *options: Any) -> dict[str, Any]:
-            if len(options) > 1:
-                raise TypeError("neko.unpack accepts a container, output directory, and optional overwrite flag")
-            overwrite = False
-            if options:
-                if not isinstance(options[0], bool):
-                    raise TypeError("neko.unpack overwrite flag must be boolean")
-                overwrite = options[0]
-            return neko_container_api.unpack_file(
-                neko_require_path(path, "neko.unpack container"),
-                neko_require_path(output_directory, "neko.unpack output directory"),
-                overwrite=overwrite,
-            )
-
-        neko_namespace = {
-            "pack": Builtin("neko.pack", neko_pack_builtin, 2, 4),
-            "verify": Builtin("neko.verify", neko_verify_builtin, 1, 1),
-            "inspect": Builtin("neko.inspect", neko_inspect_builtin, 1, 1),
-            "unpack": Builtin("neko.unpack", neko_unpack_builtin, 2, 3),
-            "extension": Builtin(
-                "neko.extension",
-                lambda path: neko_container_api.extension_from_path(
-                    neko_require_path(path, "neko.extension path")
-                ),
-                1, 1,
-            ),
-            "combine_extension": Builtin(
-                "neko.combine_extension",
-                lambda first, second: neko_container_api.resolve_extension(
-                    neko_container_api.extension_from_path(neko_require_path(first, "first input")),
-                    neko_container_api.extension_from_path(neko_require_path(second, "second input")),
-                ),
-                2, 2,
-            ),
-        }
-        if "neko" not in self.globals.values:
-            self.globals.define("neko", neko_namespace)
-
-
         def file_path_metadata(path: Any) -> str:
             if not isinstance(path, str):
                 raise TypeError("file format operations expect a text path")
             return path
 
-        register("file_format", lambda path: file_format(file_path_metadata(path)), 1, 1)
-        register("file_kind", lambda path: file_kind(file_path_metadata(path)), 1, 1)
-        register("file_backend", lambda path: file_backend(file_path_metadata(path)), 1, 1)
-        register("file_is_text", lambda path: file_is_text(file_path_metadata(path)), 1, 1)
-        register("file_is_generated", lambda path: file_is_generated(file_path_metadata(path)), 1, 1)
-        register("file_is_artifact", lambda path: file_is_artifact(file_path_metadata(path)), 1, 1)
-        register("file_is_secret", lambda path: file_is_secret(file_path_metadata(path)), 1, 1)
-        register("file_is_test", lambda path: file_is_test(file_path_metadata(path)), 1, 1)
-        register("file_format_registry", file_format_registry, 0, 0)
+        register("file_format", lambda path: describe_file_format(file_path_metadata(path)), 1, 1)
+        register("file_kind", lambda path: describe_file_kind(file_path_metadata(path)), 1, 1)
+        register("file_backend", lambda path: describe_file_backend(file_path_metadata(path)), 1, 1)
+        register("file_is_text", lambda path: describe_file_text(file_path_metadata(path)), 1, 1)
+        register("file_is_generated", lambda path: describe_file_generated(file_path_metadata(path)), 1, 1)
+        register("file_is_artifact", lambda path: describe_file_artifact(file_path_metadata(path)), 1, 1)
+        register("file_is_secret", lambda path: describe_file_secret(file_path_metadata(path)), 1, 1)
+        register("file_is_test", lambda path: describe_file_test(file_path_metadata(path)), 1, 1)
+        register("file_format_registry", list_file_formats, 0, 0)
         register("file_open", open_file, 1, 2)
         register("file_read", self.resources.read, 1, 1)
         register("file_write", self.resources.write, 2, 2)
