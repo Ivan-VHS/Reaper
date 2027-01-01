@@ -114,6 +114,24 @@ craft ProjectTreeTests__test_tree_is_deterministic_and_filters_non_source_files(
     make _ := self["assertEqual"]("[entry.depth for entry in entries]", [1, 2, 1])
 }
 
+craft ProjectTreeTests__test_required_polyglot_sources_are_visible_without_becoming_reaper_profiles(self) {
+    # py-import: from reaper.ide_support import SOURCE_EXTENSIONS
+    each extension in [".ka", ".most", ".most-uk", ".gdr", ".ptl", ".opl"] {
+        make _ := self["assertIn"](extension, SOURCE_EXTENSIONS)
+    }
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    each extension in [".ka", ".most", ".most-uk", ".gdr", ".ptl", ".opl"] {
+        make path := root / ("sample" ++ extension)
+        make _ := path["write_text"]("source payload", "utf-8")
+    }
+    make entries := list(iter_project_entries(root))
+    make names := "{entry.path.name for entry in entries}"
+    each extension in [".ka", ".most", ".most-uk", ".gdr", ".ptl", ".opl"] {
+        make _ := self["assertIn"]("sample" ++ extension, names)
+    }
+}
+
 craft ProjectTreeTests__test_tree_respects_depth_and_entry_limits(self) {
     # py-with: tempfile.TemporaryDirectory()
     make root := Path(directory)
