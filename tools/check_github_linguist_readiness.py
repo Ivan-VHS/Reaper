@@ -70,7 +70,7 @@ def analyze(root: Path = ROOT) -> dict[str, Any]:
             continue
         source = sample_path.read_text(encoding="utf-8")
         source_bytes = source.encode("utf-8")
-        git_blob = hashlib.sha1(f"blob {len(source_bytes)}\\0".encode("ascii") + source_bytes).hexdigest()
+        git_blob = hashlib.sha1(b"blob " + str(len(source_bytes)).encode("ascii") + bytes((0,)) + source_bytes).hexdigest()
         if git_blob != item.get("source_blob_sha"):
             static_errors.append(f"{filename}: sample bytes do not match the recorded source Git blob SHA")
         if len(source_bytes) > 20000:
