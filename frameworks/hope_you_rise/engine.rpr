@@ -1,0 +1,90 @@
+# HopeYouRise v1 domain and admission rules.
+# The C17 world core owns bounded simulation storage and fixed-step execution.
+# This module validates scene/profile data before a host binds native mechanisms.
+
+export make HOPE_YOU_RISE_SCHEMA := "reaper.hope-you-rise/v1"
+export make HOPE_YOU_RISE_MODES := ["2d", "2.5d", "3d"]
+export make HOPE_YOU_RISE_Q16_MIN := -2147483648
+export make HOPE_YOU_RISE_Q16_MAX := 2147483647
+export make HOPE_YOU_RISE_MAX_SAFE_INTEGER := 9007199254740991
+export make HOPE_YOU_RISE_TICK_UNITS := 1000000000
+
+export craft hyr_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 {
+        yield false
+    }
+    yield value >= minimum and value <= maximum
+}
+
+export craft hyr_mode_valid(mode) {
+    yield contains(HOPE_YOU_RISE_MODES, mode)
+}
+
+export craft hyr_q16_valid(value) {
+    yield hyr_integer_between(value, HOPE_YOU_RISE_Q16_MIN, HOPE_YOU_RISE_Q16_MAX)
+}
+
+export craft hyr_profile_valid(mode, tick_rate_hz, entity_capacity, event_capacity, max_substeps, max_frame_delta_ns) {
+    yield hyr_mode_valid(mode) and
+        hyr_integer_between(tick_rate_hz, 1, 1000) and
+        hyr_integer_between(entity_capacity, 1, 1048576) and
+        hyr_integer_between(event_capacity, 2, 1048576) and
+        hyr_integer_between(max_substeps, 1, 16) and
+        hyr_integer_between(max_frame_delta_ns, 1, 250000000)
+}
+
+# Transform values are [px, py, pz, rx, ry, rz, sx, sy, sz] in Q16.16.
+# In 2D and 2.5D the world remains on XY; Z is retained as render depth.
+export craft hyr_transform_valid(mode, values) {
+    when not hyr_mode_valid(mode) or kind(values) != "list" or size(values) != 9 {
+        yield false
+    }
+    each value in values {
+        when not hyr_q16_valid(value) { yield false }
+    }
+    when mode != "3d" and (values[3] != 0 or values[4] != 0) {
+        yield false
+    }
+    yield values[6] != 0 and values[7] != 0 and values[8] != 0
+}
+
+export craft hyr_velocity_valid(mode, velocity) {
+    when not hyr_mode_valid(mode) or kind(velocity) != "list" or size(velocity) != 3 {
+        yield false
+    }
+    each value in velocity {
+        when not hyr_q16_valid(value) { yield false }
+    }
+    yield mode == "3d" or velocity[2] == 0
+}
+
+export craft hyr_entity_handle_valid(handle, entity_capacity) {
+    when kind(handle) != "list" or size(handle) != 2 {
+        yield false
+    }
+    when not hyr_integer_between(entity_capacity, 1, 1048576) {
+        yield false
+    }
+    yield hyr_integer_between(handle[0], 0, entity_capacity - 1) and
+        hyr_integer_between(handle[1], 1, 4294967295)
+}
+
+# Admission mirrors the native accumulator's rational tick accounting.
+# It rejects a frame before any state change when the fixed-step budget is exceeded.
+export craft hyr_tick_advance_valid(tick_rate_hz, frame_delta_ns, accumulator_units, max_substeps) {
+    when not hyr_integer_between(tick_rate_hz, 1, 1000) or
+         not hyr_integer_between(frame_delta_ns, 0, 250000000) or
+         not hyr_integer_between(accumulator_units, 0, 999999999) or
+         not hyr_integer_between(max_substeps, 1, 16) {
+        yield false
+    }
+    yield ((frame_delta_ns * tick_rate_hz + accumulator_units) // HOPE_YOU_RISE_TICK_UNITS) <= max_substeps
+}
+
+export craft hyr_sequence_accept(previous_sequence, next_sequence) {
+    when not hyr_integer_between(previous_sequence, 0, HOPE_YOU_RISE_MAX_SAFE_INTEGER) or
+         not hyr_integer_between(next_sequence, 0, HOPE_YOU_RISE_MAX_SAFE_INTEGER) {
+        yield false
+    }
+    yield next_sequence > previous_sequence
+}

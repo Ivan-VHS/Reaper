@@ -2,114 +2,76 @@ from __future__ import annotations
 
 import unittest
 
-from reaper.hope_you_rise import (
-    Affine2DQ16, HopeYouRiseError, HopeYouRiseRenderer, Q16_ONE,
-    SpriteInstance, Surface, Texture, Vec2Q16, sin_cos_turns_q16,
-)
+from reaper.runtime import Interpreter
 
 
-class HopeYouRiseMathTests(unittest.TestCase):
-    def test_cordic_rotation_cardinal_angles(self) -> None:
-        sine, cosine = sin_cos_turns_q16(0)
-        self.assertGreaterEqual(cosine, Q16_ONE - 3)
-        self.assertLessEqual(cosine, Q16_ONE + 3)
-        self.assertLessEqual(abs(sine), 3)
-        sine, cosine = sin_cos_turns_q16(Q16_ONE // 4)
-        self.assertGreaterEqual(sine, Q16_ONE - 3)
-        self.assertLessEqual(abs(cosine), 3)
-        sine, cosine = sin_cos_turns_q16(Q16_ONE // 2)
-        self.assertLessEqual(abs(sine), 3)
-        self.assertLessEqual(cosine, -Q16_ONE + 3)
+SOURCE = """import "../frameworks/hope_you_rise/engine.rpr" as hyr
 
-    def test_affine_composition_and_inverse(self) -> None:
-        parent = Affine2DQ16.from_transform(Vec2Q16(3 * Q16_ONE, 2 * Q16_ONE))
-        local = Affine2DQ16.from_transform(
-            Vec2Q16(Q16_ONE, -Q16_ONE),
-            scale_x_q16=2 * Q16_ONE, scale_y_q16=2 * Q16_ONE,
+make scene_2d := [0, 0, 65536, 0, 0, 0, 65536, 65536, 65536]
+make scene_25d := [0, 0, 589824, 0, 0, 0, 65536, 65536, 65536]
+make scene_3d := [0, 0, 65536, 65536, 0, 0, 65536, 65536, 65536]
+
+assert(hyr["hyr_mode_valid"]("2d"), "2D mode is available")
+assert(hyr["hyr_mode_valid"]("2.5d"), "2.5D mode is available")
+assert(hyr["hyr_mode_valid"]("3d"), "3D mode is available")
+assert(not hyr["hyr_mode_valid"]("4d"), "unknown mode is rejected")
+
+assert(hyr["hyr_transform_valid"]("2d", scene_2d), "2D transform is valid")
+assert(hyr["hyr_transform_valid"]("2.5d", scene_25d), "2.5D depth is retained")
+assert(hyr["hyr_transform_valid"]("3d", scene_3d), "3D transform is valid")
+assert(not hyr["hyr_transform_valid"]("2d", [0, 0, 0, 1, 0, 0, 65536, 65536, 65536]), "2D rejects out-of-plane rotation")
+assert(not hyr["hyr_transform_valid"]("3d", [0, 0, 0, 0, 0, 0, 0, 65536, 65536]), "zero scale is rejected")
+assert(not hyr["hyr_transform_valid"]("3d", [0, 0, 0, 0, 0, 0, 65536, 65536, 2147483648]), "Q16.16 overflow is rejected")
+
+assert(hyr["hyr_velocity_valid"]("2d", [65536, -32768, 0]), "2D velocity is valid")
+assert(hyr["hyr_velocity_valid"]("2.5d", [65536, -32768, 0]), "2.5D velocity is planar")
+assert(hyr["hyr_velocity_valid"]("3d", [65536, -32768, 16384]), "3D velocity has depth")
+assert(not hyr["hyr_velocity_valid"]("2d", [0, 0, 1]), "2D rejects depth velocity")
+
+assert(hyr["hyr_profile_valid"]("2d", 60, 4, 64, 4, 50000000), "60 Hz profile is valid")
+assert(hyr["hyr_profile_valid"]("3d", 1000, 1048576, 1048576, 16, 250000000), "profile ceilings are inclusive")
+assert(not hyr["hyr_profile_valid"]("3d", 1001, 4, 64, 4, 50000000), "tick rate ceiling is enforced")
+assert(not hyr["hyr_profile_valid"]("2d", 60, 0, 64, 4, 50000000), "empty entity capacity is rejected")
+assert(not hyr["hyr_profile_valid"]("2d", 60, 4, 1, 4, 50000000), "event queue must allow atomic operations")
+assert(not hyr["hyr_profile_valid"]("2d", 60, 4, 64, 17, 50000000), "substep ceiling is enforced")
+
+assert(hyr["hyr_entity_handle_valid"]([0, 1], 4), "first generation handle is valid")
+assert(hyr["hyr_entity_handle_valid"]([3, 4294967295], 4), "maximum slot and generation are bounded")
+assert(not hyr["hyr_entity_handle_valid"]([4, 1], 4), "out-of-range slot is rejected")
+assert(not hyr["hyr_entity_handle_valid"]([0, 0], 4), "zero generation is rejected")
+
+assert(hyr["hyr_tick_advance_valid"](60, 16666666, 0, 1), "sub-tick frame is admissible")
+assert(hyr["hyr_tick_advance_valid"](60, 16666667, 0, 1), "single fixed tick is admissible")
+assert(not hyr["hyr_tick_advance_valid"](60, 50000000, 0, 2), "over-budget catch-up is rejected")
+assert(not hyr["hyr_tick_advance_valid"](60, 250000001, 0, 16), "oversized frame delta is rejected")
+assert(not hyr["hyr_tick_advance_valid"](60, 1000, 1000000000, 1), "invalid accumulator is rejected")
+
+assert(hyr["hyr_sequence_accept"](0, 1), "first event sequence is accepted")
+assert(hyr["hyr_sequence_accept"](41, 42), "sequence advances monotonically")
+assert(not hyr["hyr_sequence_accept"](42, 42), "replayed sequence is rejected")
+assert(not hyr["hyr_sequence_accept"](42, 41), "decreasing sequence is rejected")
+assert(not hyr["hyr_sequence_accept"](0, 9007199254740992), "sequence overflow is rejected")
+
+emit "HOPE_YOU_RISE_DOMAIN_V1:PASS"
+"""
+
+
+class HopeYouRiseDomainTests(unittest.TestCase):
+    def _run(self, engine: str) -> list[str]:
+        output: list[str] = []
+        result = Interpreter(output=output.append).run(
+            SOURCE,
+            "tests/hope_you_rise_domain.rpr",
+            engine=engine,
         )
-        combined = parent.compose(local)
-        point = Vec2Q16(Q16_ONE, Q16_ONE)
-        restored = combined.inverse().transform_point(combined.transform_point(point))
-        self.assertLessEqual(abs(restored.x - point.x), 2)
-        self.assertLessEqual(abs(restored.y - point.y), 2)
+        self.assertIsNone(result)
+        return output
 
-    def test_singular_transform_is_rejected(self) -> None:
-        with self.assertRaises(HopeYouRiseError):
-            Affine2DQ16(a=0, b=0, c=0, d=0).inverse()
-
-
-class HopeYouRiseSurfaceTests(unittest.TestCase):
-    def test_fill_rect_clips_and_blends_alpha(self) -> None:
-        surface = Surface(3, 2, 0xFF000000)
-        surface.fill_rect(-1, 0, 2, 2, 0xFFFF0000)
-        self.assertEqual(surface.pixel(0, 0), 0xFFFF0000)
-        self.assertEqual(surface.pixel(1, 0), 0xFF000000)
-        surface.fill_rect(1, 0, 1, 1, 0x800000FF)
-        pixel = surface.pixel(1, 0)
-        self.assertEqual((pixel >> 24) & 0xFF, 255)
-        self.assertEqual((pixel >> 16) & 0xFF, 0)
-        self.assertGreater(pixel & 0xFF, 0)
-
-    def test_line_draws_endpoints_and_enforces_work_budget(self) -> None:
-        surface = Surface(4, 4, 0x00000000)
-        surface.draw_line(0, 0, 3, 3, 0xFFFFFFFF)
-        self.assertEqual(surface.pixel(0, 0), 0xFFFFFFFF)
-        self.assertEqual(surface.pixel(3, 3), 0xFFFFFFFF)
-        with self.assertRaises(HopeYouRiseError):
-            surface.draw_line(-(1 << 31), 0, (1 << 31) - 1, 0, 0xFFFFFFFF)
-
-    def test_sprite_scaling_tint_and_stable_layer_order(self) -> None:
-        textures = {10: Texture(1, 1, (0xFFFF0000,)), 11: Texture(1, 1, (0xFF0000FF,))}
-        red = SpriteInstance(7, 1, 1, 10, Vec2Q16(Q16_ONE, Q16_ONE),
-                             2 * Q16_ONE, 2 * Q16_ONE, layer=0)
-        blue = SpriteInstance(7, 2, 1, 11, Vec2Q16(Q16_ONE, Q16_ONE),
-                              2 * Q16_ONE, 2 * Q16_ONE, layer=1)
-        surface = HopeYouRiseRenderer().render([blue, red], textures, 4, 4)
-        self.assertEqual(surface.pixel(1, 1), 0xFF0000FF)
-        self.assertEqual(surface.pixel(2, 2), 0xFF0000FF)
-        self.assertEqual(surface.pixel(0, 0), 0xFF000000)
-        self.assertEqual(len(surface.digest()), 64)
-
-    def test_rotated_sprite_uses_fixed_point_math(self) -> None:
-        texture = Texture(1, 2, (0xFFFF0000, 0xFF00FF00))
-        sprite = SpriteInstance(
-            2, 0, 1, 4, Vec2Q16(2 * Q16_ONE, Q16_ONE),
-            rotation_turns_q16=Q16_ONE // 4,
-        )
-        surface = HopeYouRiseRenderer().render([sprite], {4: texture}, 4, 4)
-        colors = {surface.pixel(x, y) for y in range(4) for x in range(4)}
-        self.assertIn(0xFFFF0000, colors)
-        self.assertIn(0xFF00FF00, colors)
-
-    def test_dak_snapshot_adapter(self) -> None:
-        item = {
-            "entity": {"world_generation": 9, "index": 3, "generation": 2},
-            "transform": {
-                "x_q16": Q16_ONE, "y_q16": 0, "rotation_turns_q16": 0,
-                "scale_x_q16": Q16_ONE, "scale_y_q16": Q16_ONE,
-            },
-            "sprite": {"asset_id": 55, "tint_argb": 0xFFFFFFFF, "layer": 4},
-        }
-        surface = HopeYouRiseRenderer().render_dak_snapshot(
-            [item], {55: Texture(1, 1, (0xFFABCDEF,))}, 2, 1
-        )
-        self.assertEqual(surface.pixel(1, 0), 0xFFABCDEF)
-
-    def test_invalid_snapshots_and_missing_assets_fail_closed(self) -> None:
-        base = SpriteInstance(1, 0, 1, 3, Vec2Q16(0, 0))
-        other_world = SpriteInstance(2, 1, 1, 3, Vec2Q16(0, 0))
-        renderer = HopeYouRiseRenderer()
-        textures = {3: Texture(1, 1, (0xFFFFFFFF,))}
-        with self.assertRaises(HopeYouRiseError):
-            renderer.render([base, other_world], textures, 1, 1)
-        with self.assertRaises(HopeYouRiseError):
-            renderer.render([base, base], textures, 1, 1)
-        with self.assertRaises(HopeYouRiseError):
-            renderer.render([base], {}, 1, 1)
-
-    def test_surface_budget_is_enforced(self) -> None:
-        with self.assertRaises(HopeYouRiseError):
-            Surface(16_384, 16_384)
+    def test_treewalk_and_vm_match_domain_contract(self) -> None:
+        treewalk = self._run("treewalk")
+        vm = self._run("vm")
+        self.assertEqual(treewalk, ["HOPE_YOU_RISE_DOMAIN_V1:PASS"])
+        self.assertEqual(vm, treewalk)
 
 
 if __name__ == "__main__":
