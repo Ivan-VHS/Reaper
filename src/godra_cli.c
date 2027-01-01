@@ -64,7 +64,7 @@ int main(int argc, char **argv)
         ReaperSourceAdmissionInfo admission;
         if (reaper_source_admission_resolve(argv[2], &admission) != REAPER_SOURCE_ADMISSION_OK ||
             strcmp(admission.format_id, "god-ra-exchange") != 0) {
-            fprintf(stderr, "reaper-godra: source admission requires a .gdx exchange file\\n");
+            fprintf(stderr, "reaper-godra: source admission requires a .gdx exchange file\n");
             return 2;
         }
         bytes = read_bytes(argv[2],
@@ -93,7 +93,7 @@ int main(int argc, char **argv)
         ReaperSourceAdmissionInfo admission;
         if (reaper_source_admission_resolve(argv[1], &admission) != REAPER_SOURCE_ADMISSION_OK ||
             strcmp(admission.format_id, "god-ra-source") != 0) {
-            fprintf(stderr, "reaper-godra: source admission requires a .gdr source file\\n");
+            fprintf(stderr, "reaper-godra: source admission requires a .gdr source file\n");
             return 2;
         }
     }
