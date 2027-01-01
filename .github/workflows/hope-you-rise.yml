@@ -43,4 +43,5 @@ jobs:
         run: |
           cmake --install build/hyr --config Release --prefix "$RUNNER_TEMP/hyr-install"
           test -f "$RUNNER_TEMP/hyr-install/include/hyr/hyr.h"
-          test -f "$RUNNER_TEMP/hyr-install/include/hyr/audio.h"
+          test -f "$RUNNER_TEMP/hyr-install/include/hyr/hyr_scene.h"
+          test -f "$RUNNER_TEMP/hyr-install/include/hyr/hyr_collision.h"
