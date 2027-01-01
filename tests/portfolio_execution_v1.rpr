@@ -1,0 +1,100 @@
+import "../stdlib/portfolio_execution.rpr" as portfolio
+
+craft portfolio_test_plus_one(value) {
+    yield value + 1
+}
+
+craft portfolio_test_add_state(value, previous_state) {
+    yield value + previous_state
+}
+
+craft portfolio_test_allocate() {
+    yield [1, 2, 3, 4, 5, 6]
+}
+
+make valid_task := [
+    "reaper.portfolio-task.v1",
+    "Ivan-VHS/Reaper",
+    "single-handler-smoke",
+    1000,
+    4096,
+    [41],
+    nothing
+]
+make single_result := portfolio["portfolio_task_execute_v1"](
+    valid_task, portfolio_test_plus_one
+)
+assert(single_result["status"] == "completed", "Reaper task handler did not complete")
+assert(single_result["value"] == 42, "Reaper task result was not propagated")
+assert(single_result["engine"] == "reaper-reference-runtime", "execution engine was misreported")
+
+make unknown_repo_task := [
+    "reaper.portfolio-task.v1",
+    "Ivan-VHS/Unknown",
+    "must-reject",
+    1000,
+    4096,
+    [],
+    nothing
+]
+make unknown_repo_result := portfolio["portfolio_task_execute_v1"](
+    unknown_repo_task, portfolio_test_plus_one
+)
+assert(unknown_repo_result["status"] == "rejected", "unregistered repository was accepted")
+
+make oversized_task := [
+    "reaper.portfolio-task.v1",
+    "Ivan-VHS/Reaper",
+    "must-reject-budget",
+    1000,
+    16777217,
+    [],
+    nothing
+]
+make oversized_result := portfolio["portfolio_task_execute_v1"](
+    oversized_task, portfolio_test_plus_one
+)
+assert(oversized_result["status"] == "rejected", "oversized memory budget was accepted")
+
+make first_task := [
+    "reaper.portfolio-task.v1",
+    "Ivan-VHS/Reaper",
+    "pipeline-first",
+    1000,
+    4096,
+    [10],
+    nothing
+]
+make second_task := [
+    "reaper.portfolio-task.v1",
+    "Ivan-VHS/DAK",
+    "pipeline-second",
+    1000,
+    4096,
+    [5],
+    nothing
+]
+make pipeline_result := portfolio["portfolio_pipeline_execute_v1"](
+    [[first_task, portfolio_test_add_state], [second_task, portfolio_test_add_state]],
+    7
+)
+assert(pipeline_result["status"] == "completed", "cross-repository Reaper pipeline did not complete")
+assert(pipeline_result["state"] == 22, "pipeline state was not passed to the next stage")
+assert(size(pipeline_result["results"]) == 2, "pipeline did not preserve both stage results")
+
+make constrained_task := [
+    "reaper.portfolio-task.v1",
+    "Ivan-VHS/Reaper",
+    "memory-budget-smoke",
+    1000,
+    1,
+    [],
+    nothing
+]
+make constrained_result := portfolio["portfolio_task_execute_v1"](
+    constrained_task, portfolio_test_allocate
+)
+assert(constrained_result["status"] == "halted", "worker memory budget did not halt allocation")
+assert(constrained_result["isolation"] == "cooperative_reference_runtime", "worker isolation boundary was overstated")
+
+emit "REAPER_PORTFOLIO_EXECUTION_V1_OK"
