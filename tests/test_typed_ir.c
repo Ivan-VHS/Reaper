@@ -236,46 +236,49 @@ static void u32_typed_arithmetic_is_verified(void) {
     assert(error.code == REAPER_TIR_ERROR_VALUE);
 }
 
-static void parameter_values_are_verified(void) {
+static void parameter_ranges_must_partition_table(void) {
+    ReaperTypedIrError error;
     ReaperTypedIrParameter parameters[] = {
-        { 9u, "input", 1u, 3u }
-    };
-    ReaperTypedIrValue parameter_values[] = {
-        { 0u, 10u, 1u, REAPER_TIR_OP_PARAMETER,
-          REAPER_TIR_NO_ID, REAPER_TIR_NO_ID, 0, 3u },
-        { 1u, 10u, 1u, REAPER_TIR_OP_CONST_I64,
-          REAPER_TIR_NO_ID, REAPER_TIR_NO_ID, 2, 3u },
-        { 2u, 10u, 1u, REAPER_TIR_OP_ADD_I64, 0u, 1u, 0, 3u }
+        { 9u, "left", 1u, 3u },
+        { 11u, "right", 1u, 3u }
     };
     ReaperTypedIrBlock parameter_blocks[] = {
-        { 10u, 9u, 0u, 3u, REAPER_TIR_TERM_RETURN, 2u,
+        { 10u, 9u, 0u, 0u, REAPER_TIR_TERM_RETURN, REAPER_TIR_NO_ID,
+          REAPER_TIR_NO_ID, REAPER_TIR_NO_ID, 3u },
+        { 12u, 11u, 0u, 0u, REAPER_TIR_TERM_RETURN, REAPER_TIR_NO_ID,
           REAPER_TIR_NO_ID, REAPER_TIR_NO_ID, 3u }
     };
     ReaperTypedIrFunction parameter_functions[] = {
-        { 9u, "increment_by_two", 1u, 0u, 1u, 0u, 1u, 10u, 3u }
+        { 9u, "first", 0u, 0u, 1u, 0u, 1u, 10u, 3u },
+        { 11u, "second", 0u, 1u, 1u, 1u, 1u, 12u, 3u }
     };
     ReaperTypedIrModule parameter_module = module;
-    ReaperTypedIrError error;
-
     parameter_module.parameters = parameters;
-    parameter_module.parameter_count = 1u;
-    parameter_module.values = parameter_values;
-    parameter_module.value_count = sizeof parameter_values / sizeof parameter_values[0];
+    parameter_module.parameter_count = 2u;
+    parameter_module.values = NULL;
+    parameter_module.value_count = 0u;
     parameter_module.blocks = parameter_blocks;
-    parameter_module.block_count = sizeof parameter_blocks / sizeof parameter_blocks[0];
+    parameter_module.block_count = 2u;
     parameter_module.functions = parameter_functions;
+    parameter_module.function_count = 2u;
 
     assert(reaper_typed_ir_verify(&parameter_module, &error));
-    assert(strcmp(reaper_typed_ir_opcode_name(REAPER_TIR_OP_PARAMETER), "parameter") == 0);
 
-    parameter_values[0].immediate = 1;
+    parameter_functions[1].first_parameter = 0u;
     assert(!reaper_typed_ir_verify(&parameter_module, &error));
-    assert(error.code == REAPER_TIR_ERROR_VALUE);
-    parameter_values[0].immediate = 0;
+    assert(error.code == REAPER_TIR_ERROR_PARAMETER);
+    assert(strstr(error.message, "contiguous") != NULL);
 
-    parameters[0].type_id = 3u;
+    parameter_functions[1].first_parameter = 2u;
+    parameter_functions[1].parameter_count = 0u;
     assert(!reaper_typed_ir_verify(&parameter_module, &error));
-    assert(error.code == REAPER_TIR_ERROR_VALUE);
+    assert(error.code == REAPER_TIR_ERROR_PARAMETER);
+    assert(strstr(error.message, "contiguous") != NULL);
+
+    parameter_functions[1].first_parameter = 1u;
+    assert(!reaper_typed_ir_verify(&parameter_module, &error));
+    assert(error.code == REAPER_TIR_ERROR_PARAMETER);
+    assert(strstr(error.message, "do not cover") != NULL);
 }
 
 int main(void) {
@@ -286,7 +289,7 @@ int main(void) {
     by_value_cycles_are_rejected_but_pointer_recursion_is_allowed();
     target_pointer_layout_must_match();
     u32_typed_arithmetic_is_verified();
-    parameter_values_are_verified();
+    parameter_ranges_must_partition_table();
     puts("canonical typed IR tests: 8 groups passed");
     return 0;
 }

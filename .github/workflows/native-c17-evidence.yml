@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: ["automation/verified-build-artifacts-2026-11-28"]
+    branches: ["automation/verified-build-artifacts-2026-11-28", "feat/**"]
   workflow_dispatch:
 
 permissions:
