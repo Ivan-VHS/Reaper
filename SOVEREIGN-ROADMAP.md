@@ -5,7 +5,7 @@
 
 > Одна дорожная карта. Тринадцать владельцев репозиториев. Семь фаз S0–S6 и 86 задач с явными зависимостями и критериями приёмки. Оркестрация на Reaper; реализация остаётся у владельца соответствующей системы.
 
-**Состав портфеля 2027.1:** Reaper — 14 задач; Pytyliki — 4; OPlague — 4; VentuSample — 12; DAK — 8; Kaskad — 6; SAM — 5; Kungen — 6; Potreby — 5; DIND — 8; Noi — 4; Builder-UPT — 5; HopeYouRise — 6. Всего 87 задач. Их машинные ID, зависимости, статус и приёмка находятся в `sovereign-roadmap.v1.json`.
+**Состав портфеля 2027.1:** Reaper — 15 задач; Pytyliki — 5; OPlague — 5; VentuSample — 13; DAK — 9; Kaskad — 7; SAM — 6; Kungen — 7; Potreby — 6; DIND — 9; Noi — 5; Builder-UPT — 6; HopeYouRise — 7. Всего 100 задач. Их машинные ID, зависимости, статус и приёмка находятся в `sovereign-roadmap.v1.json`.
 
 ## 1. Полномочия и порядок изменений
 
@@ -29,7 +29,7 @@
 7. **Нет молчаливого продвижения.** Новый статус возможен только при свежих доказательствах PASS на точном commit. Пропуск, неизвестность, устаревший run или отсутствующий артефакт блокируют переход.
 8. **Обратимость.** Работать в отдельных ветках и reviewable PR. Не переписывать историю. Удаление, релиз, операции с драйверами и привилегированное развёртывание требуют плана восстановления.
 9. **Зрелость указывается по области.** Host test не равен QEMU, QEMU не равен физическому железу, контракт не равен адаптеру, движок не равен запущенной игре.
-10. **SVG asset floor.** Каждый SVG во всех 13 репозиториях должен иметь размер не менее 209920 байт (205 × 1024). XML/SVG обязан оставаться валидным; визуальный результат, доступность и функции сохраняются. Увеличение допускается только полезным содержимым, метаданными, символами или реальными вариантами — бессмысленное padding запрещено. Контрольный владелец — RPR-014.
+10. **SVG asset floor.** Каждый SVG во всех 13 репозиториях должен иметь размер не менее 209920 байт (205 × 1024). XML/SVG обязан оставаться валидным; визуальный результат, доступность и функции сохраняются. Увеличение допускается только полезным содержимым, метаданными, символами или реальными вариантами — бессмысленное padding запрещено. Контрольный владелец — RPR-014; локальные работы — RPR/PYT/OPL/VS/DAK/KAS/SAM/KUNG/POT/DIND/NOI/BUPT/HYR-asset tasks.
 
 ## 3. Состояния и доказательства
 
@@ -38,6 +38,11 @@
 Цепочка продвижения: specified → implemented → compiled/built → unit-tested → integration-tested → target-verified → installable → released. Пропуск применимого этапа требует записанного объяснения и ограничения области.
 
 Задача имеет статус verified только при наличии: ссылки на реализацию, свежих обязательных checks, точного commit SHA и результата/артефакта с хешем. Пустой CI не означает PASS. Ошибка превращается в конкретную диагностику, минимальное исправление, регрессионный тест и защитную проверку — без подавления исходной причины.
+
+
+### SVG baseline audit (2027-01-01)
+
+Git tree inventory found **701 SVG files**, of which **625 are below 209920 bytes** in the current branch snapshot. Per-repository baseline: Reaper 31/31 below; Pytyliki 0/30; OPlague 28/28; VentuSample 0/15; DAK 334/334; Kaskad 0/13; SAM 0/12; Kungen 112/112; Potreby 114/114; DIND 2/3; Noi 2/3; Builder-UPT 0/3; HopeYouRise 2/3. This is a byte-size inventory only; XML validity, rendering and accessibility still require dedicated checks. Remediation and non-regression are explicitly assigned to one task in every repository (RPR-015, PYT-005, OPL-005, VS-013, DAK-009, KAS-007, SAM-006, KUNG-007, POT-006, DIND-009, NOI-005, BUPT-006, HYR-007).
 
 ## 4. Единые фазы
 
@@ -116,19 +121,19 @@
 
 | Репозиторий | Каноническая роль | Первый пакет |
 |---|---|---|
-| Reaper | Язык, компилятор, семантика, .rpr governance и execution planner | 14 задач RPR-001–014: planner, language 0.3–1.0, semantic core/IR/VM parity, 66×5 catalogue, 48 quality gates, app suite и RIL ABI |
-| Pytyliki | C11 processor/systems workbench | 4 задачи PYT-001–004: hardware discovery, bounded readers, layout/ELF и provenance-backed measurements |
-| OPlague | Windows device/driver evidence workbench | 4 задачи OPL-001–004: PnP inventory, bounded INF/ZIP inspection, compatibility evidence и approval-gated mutation |
-| VentuSample | Единственный владелец beat/sample generation, DSP и audio production | 12 задач VS-001–012: V7–V14, CRATE/MPC, synthesis, CINEFORGE packs, quality, sessions, VAS/VST3 и releases |
-| DAK | Экспериментальная x86_64 ОС и Mora integration tree | 8 задач DAK-001–008: kernel/ABI, capabilities/services, Mora, mobile target, secure installer/recovery и source-linked maturity register |
+| Reaper | Язык, компилятор, семантика, .rpr governance и execution planner | 15 задач RPR-001–015: planner, language 0.3–1.0, semantic core/IR/VM parity, 66×5 catalogue, 48 quality gates, app suite и RIL ABI |
+| Pytyliki | C11 processor/systems workbench | 5 задач PYT-001–005: hardware discovery, bounded readers, layout/ELF и provenance-backed measurements |
+| OPlague | Windows device/driver evidence workbench | 5 задач OPL-001–005: PnP inventory, bounded INF/ZIP inspection, compatibility evidence и approval-gated mutation |
+| VentuSample | Единственный владелец beat/sample generation, DSP и audio production | 13 задач VS-001–013: V7–V14, CRATE/MPC, synthesis, CINEFORGE packs, quality, sessions, VAS/VST3 и releases |
+| DAK | Экспериментальная x86_64 ОС и Mora integration tree | 9 задач DAK-001–009: kernel/ABI, capabilities/services, Mora, mobile target, secure installer/recovery и source-linked maturity register |
 | Kaskad | Vyunenko Theory K3 research corpus, Institute and book series | Formal proof obligations, exact computation, governance/independent review and reproducible book production (KAS-001–KAS-006) |
-| SAM | GitHub delivery control plane | 5 задач SAM-001–005: fail-closed PR eligibility, signed/idempotent receipts, queue, guarded auto-merge и contract exchange |
-| Kungen | Karate curriculum и methodology handbook | 6 задач KUNG-001–006: authored methodology, curriculum, safeguarding, publication, legal boundary и recognition contingency |
-| Potreby | Fighting game, потребитель HopeYouRise | 5 задач POT-001–005: product scope, combat determinism, engine/DAK integration, renderer/assets и save/replay/modes |
-| DIND | Reaper-native video/animation production | 8 задач DIND-001–008: editorial DAG, ingest/playback, compositing/render, provider execution, QC и VentuSample-only audio integration |
-| Noi | Offline media player и visual look-development | 4 задачи NOI-001–004: local playback, LUT/lens catalogs, bounded decode/recovery and offline review shell |
-| Builder-UPT | Local build/release orchestration | 5 задач BUPT-001–005: manifests, DAG, bounded build runs, artifact/package receipts и HYR Studio/Zig release profile |
-| HopeYouRise | Reusable C17 game engine, не отдельная игра | 6 задач HYR-001–006: public engine API, world/physics, CPU renderer, scenes/assets/input, replay и editor ABI |
+| SAM | GitHub delivery control plane | 6 задач SAM-001–006: fail-closed PR eligibility, signed/idempotent receipts, queue, guarded auto-merge и contract exchange |
+| Kungen | Karate curriculum и methodology handbook | 7 задач KUNG-001–007: authored methodology, curriculum, safeguarding, publication, legal boundary и recognition contingency |
+| Potreby | Fighting game, потребитель HopeYouRise | 6 задач POT-001–006: product scope, combat determinism, engine/DAK integration, renderer/assets и save/replay/modes |
+| DIND | Reaper-native video/animation production | 9 задач DIND-001–009: editorial DAG, ingest/playback, compositing/render, provider execution, QC и VentuSample-only audio integration |
+| Noi | Offline media player и visual look-development | 5 задач NOI-001–005: local playback, LUT/lens catalogs, bounded decode/recovery and offline review shell |
+| Builder-UPT | Local build/release orchestration | 6 задач BUPT-001–006: manifests, DAG, bounded build runs, artifact/package receipts и HYR Studio/Zig release profile |
+| HopeYouRise | Reusable C17 game engine, не отдельная игра | 7 задач HYR-001–007: public engine API, world/physics, CPU renderer, scenes/assets/input, replay и editor ABI |
 
 ## 6. Зависимости портфеля
 
