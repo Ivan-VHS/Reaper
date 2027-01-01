@@ -1,0 +1,50 @@
+# Regression tests for the sovereign roadmap planner.
+import "../evolution/sovereign_roadmap_engine.rpr" as roadmap
+
+craft test_status_and_dependencies() {
+    make task := {"id": "T-1", "status": "planned", "dependencies": ["T-0"]}
+    assert(roadmap["task_ready"](task, []) == false, "missing dependency must block a task")
+    assert(roadmap["task_ready"](task, ["T-0"]) == true, "completed dependency must unlock a task")
+    yield true
+}
+
+craft test_deterministic_fair_batch() {
+    make tasks := [
+        {"id": "R-1", "owner": "reaper", "status": "planned", "dependencies": [], "acceptance": "R"},
+        {"id": "D-1", "owner": "dak", "status": "planned", "dependencies": [], "acceptance": "D"},
+        {"id": "R-2", "owner": "reaper", "status": "planned", "dependencies": [], "acceptance": "R2"}
+    ]
+    make model := {"schema": roadmap["ROADMAP_SCHEMA"], "version": roadmap["ROADMAP_VERSION"],
+        "repositories": [{"id": "reaper"}, {"id": "dak"}], "tasks": tasks}
+    assert(roadmap["next_batch"](model, [], 2) == ["R-1", "D-1"], "first pass must cover distinct owners")
+    assert(roadmap["next_batch"](model, [], 3) == ["R-1", "D-1", "R-2"], "second pass must fill stable capacity")
+    yield true
+}
+
+craft test_invalid_receipt_never_promotes() {
+    make task := {"id": "T-1", "status": "in_progress"}
+    make receipt := {"schema": roadmap["RECEIPT_SCHEMA"], "roadmap_version": roadmap["ROADMAP_VERSION"],
+        "task_id": "T-1", "result": "passed", "commit_sha": "0123456789012345678901234567890123456789",
+        "checks": [{"id": "unit", "status": "skipped"}],
+        "artifacts": [{"path": "evidence.json", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}],
+        "verified_at": "2027-01-01T00:00:00Z"}
+    assert(roadmap["receipt_validate"](task, receipt)[0] == false, "skipped check must reject the receipt")
+    assert(roadmap["promotion_state"](task, receipt) == "in_progress", "invalid receipt must not promote")
+    yield true
+}
+
+craft test_write_policy_fails_closed() {
+    assert(roadmap["write_policy"]("main", true, true, true, true, true)[0] == false, "main must be protected")
+    assert(roadmap["write_policy"]("topic", true, true, false, true, true)[0] == false, "missing signed grant must deny writes")
+    assert(roadmap["write_policy"]("topic", true, true, true, true, true)[0] == true, "approved bounded topic write may be delegated to host")
+    yield true
+}
+
+craft self_test() {
+    assert(roadmap["self_test"](), "engine self-test must pass")
+    assert(test_status_and_dependencies(), "dependency tests must pass")
+    assert(test_deterministic_fair_batch(), "fair batch tests must pass")
+    assert(test_invalid_receipt_never_promotes(), "receipt tests must pass")
+    assert(test_write_policy_fails_closed(), "write policy tests must pass")
+    yield true
+}
