@@ -1,0 +1,50 @@
+name: VentuSample generation and quality assistant
+
+on:
+  push:
+    branches: [main, "feat/**"]
+    paths:
+      - "federation/ventusample/**"
+      - "examples/ventusample/**"
+      - "stdlib/neural_systems.rpr"
+      - "stdlib/audio_loudness.rpr"
+      - "docs/VENTUSAMPLE_GENERATION_AND_QUALITY_ASSISTANT_V1.md"
+      - ".github/workflows/ventusample-generation-assistant.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "federation/ventusample/**"
+      - "examples/ventusample/**"
+      - "stdlib/neural_systems.rpr"
+      - "stdlib/audio_loudness.rpr"
+      - "docs/VENTUSAMPLE_GENERATION_AND_QUALITY_ASSISTANT_V1.md"
+      - ".github/workflows/ventusample-generation-assistant.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  assistant-conformance:
+    name: Reaper generation and audio-quality policy conformance
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Check Reaper source
+        run: python -m reaper --check examples/ventusample/audio_assistant_v1.rpr
+      - name: Run reference interpreter fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m reaper examples/ventusample/audio_assistant_v1.rpr | tee audio-assistant-treewalk.txt
+          grep -qx "VENTUSAMPLE_GENERATION_AND_QUALITY_ASSISTANT_V1:PASS" audio-assistant-treewalk.txt
+      - name: Run bytecode VM fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m reaper --engine vm examples/ventusample/audio_assistant_v1.rpr | tee audio-assistant-vm.txt
+          grep -qx "VENTUSAMPLE_GENERATION_AND_QUALITY_ASSISTANT_V1:PASS" audio-assistant-vm.txt
