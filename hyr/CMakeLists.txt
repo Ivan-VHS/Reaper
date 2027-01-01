@@ -17,12 +17,25 @@ else()
 endif()
 
 option(HYR_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+option(HYR_BUILD_IMAGE_CODECS "Build the optional JPEG/PNG/WebP image decoder" OFF)
+option(HYR_BUILD_SDL_HOST "Build the optional SDL2 interactive host adapter" OFF)
 
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
-add_library(hyr STATIC src/hyr.c src/render.c src/render_plus.c)
+add_library(hyr STATIC
+    src/hyr.c
+    src/render.c
+    src/render_plus.c
+    src/animation.c
+    src/collision.c
+    src/physics.c
+    src/rollback.c
+    src/scene.c
+    src/techniques.c
+    src/texture_import.c
+)
 target_include_directories(hyr PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 set_target_properties(hyr PROPERTIES
     POSITION_INDEPENDENT_CODE ON
@@ -76,9 +89,63 @@ if(HYR_ENABLE_TESTS)
         target_compile_options(hyr-render-plus-tests PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
     endif()
     add_test(NAME hyr-render-plus COMMAND hyr-render-plus-tests)
+
+    add_executable(hyr-services-tests tests/test_hyr_services.c)
+    target_link_libraries(hyr-services-tests PRIVATE hyr)
+    add_executable(hyr-systems-tests tests/test_hyr_systems.c)
+    target_link_libraries(hyr-systems-tests PRIVATE hyr)
+    add_executable(hyr-texture-tests tests/test_hyr_texture.c)
+    target_link_libraries(hyr-texture-tests PRIVATE hyr)
+    add_executable(hyr-techniques-tests tests/test_techniques.c)
+    target_link_libraries(hyr-techniques-tests PRIVATE hyr)
+    if(MSVC)
+        target_compile_options(hyr-services-tests PRIVATE /W4 /UNDEBUG)
+        target_compile_options(hyr-systems-tests PRIVATE /W4 /UNDEBUG)
+        target_compile_options(hyr-texture-tests PRIVATE /W4 /UNDEBUG)
+        target_compile_options(hyr-techniques-tests PRIVATE /W4 /UNDEBUG)
+    else()
+        target_compile_options(hyr-services-tests PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+        target_compile_options(hyr-systems-tests PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+        target_compile_options(hyr-texture-tests PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+        target_compile_options(hyr-techniques-tests PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+    endif()
+    add_test(NAME hyr-services COMMAND hyr-services-tests)
+    add_test(NAME hyr-systems COMMAND hyr-systems-tests)
+    add_test(NAME hyr-texture COMMAND hyr-texture-tests)
+    add_test(NAME hyr-techniques COMMAND hyr-techniques-tests)
 endif()
 
+if(HYR_BUILD_IMAGE_CODECS)
+    find_package(JPEG REQUIRED)
+    find_package(PNG REQUIRED)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(WEBP REQUIRED IMPORTED_TARGET libwebp)
+    add_library(hyr_codecs STATIC src/codecs.c)
+    target_include_directories(hyr_codecs PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(hyr_codecs PUBLIC hyr JPEG::JPEG PNG::PNG PkgConfig::WEBP)
+    target_compile_features(hyr_codecs PUBLIC c_std_17)
+    if(HYR_ENABLE_TESTS)
+        add_executable(hyr-codecs-tests tests/test_hyr_codecs.c)
+        target_link_libraries(hyr-codecs-tests PRIVATE hyr_codecs)
+        add_test(NAME hyr-codecs COMMAND hyr-codecs-tests)
+    endif()
+    install(TARGETS hyr_codecs ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+endif()
+
+if(HYR_BUILD_SDL_HOST)
+    find_package(SDL2 REQUIRED CONFIG)
+    add_library(hyr_sdl_host STATIC src/sdl_host.c)
+    target_include_directories(hyr_sdl_host PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(hyr_sdl_host PUBLIC hyr hyr_audio SDL2::SDL2)
+    target_compile_features(hyr_sdl_host PUBLIC c_std_17)
+    if(MSVC)
+        target_compile_options(hyr_sdl_host PRIVATE /W4 /sdl)
+    else()
+        target_compile_options(hyr_sdl_host PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    endif()
+    install(TARGETS hyr_sdl_host ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+endif()
 include(GNUInstallDirs)
 install(TARGETS hyr hyr_audio ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
-install(FILES include/hyr/hyr.h include/hyr/audio.h
-        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/hyr)
+install(DIRECTORY include/hyr/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/hyr
+        FILES_MATCHING PATTERN "*.h")
