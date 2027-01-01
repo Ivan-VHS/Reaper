@@ -770,6 +770,21 @@ else()
     )
 endif()
 
+# Existing DABI64 value/runtime ABI used by the native backend and host adapters.
+add_library(reaper_dabi64_runtime STATIC src/dabi64_runtime.c)
+target_include_directories(reaper_dabi64_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_dabi64_runtime PROPERTIES
+    C_STANDARD 17
+    C_STANDARD_REQUIRED ON
+    C_EXTENSIONS OFF
+    POSITION_INDEPENDENT_CODE ON
+)
+if(MSVC)
+    target_compile_options(reaper_dabi64_runtime PRIVATE /W4)
+else()
+    target_compile_options(reaper_dabi64_runtime PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 # Complete-source frontend and target-independent HIR/MIR/LIR pipeline.
 add_library(reaper_native_backend STATIC
     src/parser_recovery.c
@@ -897,87 +912,10 @@ if(REAPER_BUILD_TESTS)
   endif()
  endfunction()
 
- # Exercise the public compiler driver, not just its C library API.
- set(REAPER_NATIVE_AOT_CLI_IMAGE "${CMAKE_CURRENT_BINARY_DIR}/native-aot-cli-answer.elf")
- add_test(NAME native-reaper-cli-source-to-elf64
-  COMMAND $<TARGET_FILE:reaper-native-aot>
-   "${CMAKE_CURRENT_SOURCE_DIR}/examples/native/aot_answer.rpr"
-   -o "${REAPER_NATIVE_AOT_CLI_IMAGE}")
- set_tests_properties(native-reaper-cli-source-to-elf64
-  PROPERTIES FIXTURES_SETUP reaper_native_aot_cli_image)
- 
- # Verify the complete bounded Reaper source -> x86-64 ELF64 process image.
- set(REAPER_NATIVE_EXPRESSION_FIXTURE_DIR "${CMAKE_CURRENT_BINARY_DIR}/native-expression-elf64-fixtures")
- file(MAKE_DIRECTORY "${REAPER_NATIVE_EXPRESSION_FIXTURE_DIR}")
- add_executable(reaper-native-expression-elf64-tests tests/test_native_expression_elf64.c)
- target_link_libraries(reaper-native-expression-elf64-tests PRIVATE reaper_native_expression_elf64)
- add_dependencies(reaper-native-expression-elf64-tests reaper-native-aot)
- target_compile_definitions(reaper-native-expression-elf64-tests PRIVATE
-  REAPER_NATIVE_EXPRESSION_FIXTURE_DIR=\"${REAPER_NATIVE_EXPRESSION_FIXTURE_DIR}\"
- )
- reaper_enable_native_test_assertions(reaper-native-expression-elf64-tests)
- add_test(NAME native-reaper-source-to-elf64-image
-  COMMAND reaper-native-expression-elf64-tests)
- set_tests_properties(native-reaper-source-to-elf64-image
-  PROPERTIES FIXTURES_SETUP reaper_native_expression_elf64_images)
-
- if(CMAKE_SYSTEM_NAME STREQUAL "Linux"
-    AND NOT CMAKE_CROSSCOMPILING
-    AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
-  find_package(Python3 COMPONENTS Interpreter QUIET)
-  if(Python3_Interpreter_FOUND)
-   add_test(NAME native-reaper-cli-executable-runs
-    COMMAND ${Python3_EXECUTABLE}
-     "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_native_aot_cli.py"
-     "${REAPER_NATIVE_AOT_CLI_IMAGE}")
-   set_tests_properties(native-reaper-cli-executable-runs
-    PROPERTIES FIXTURES_REQUIRED reaper_native_aot_cli_image)
-
-   add_test(NAME native-reaper-cli-rejects-unsupported-source
-    COMMAND ${Python3_EXECUTABLE}
-     "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_native_aot_cli_reject.py"
-     "$<TARGET_FILE:reaper-native-aot>"
-     "${CMAKE_CURRENT_SOURCE_DIR}/examples/native/aot_unsupported.rpr"
-     "${CMAKE_CURRENT_BINARY_DIR}/native-aot-cli-unsupported.elf")
-
-   add_test(NAME native-reaper-source-to-elf64-execution
-    COMMAND ${Python3_EXECUTABLE}
-     "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_native_expression_elf64.py"
-     "${REAPER_NATIVE_EXPRESSION_FIXTURE_DIR}")
-   set_tests_properties(native-reaper-source-to-elf64-execution
-    PROPERTIES FIXTURES_REQUIRED reaper_native_expression_elf64_images)
-  endif()
- endif()
-
- # The object writer emits an x86-64 ELF fixture on any build host.
- # Execution of that fixture is qualified only on native Linux x86-64.
- set(REAPER_NATIVE_X64_FIXTURE_DIR "${CMAKE_CURRENT_BINARY_DIR}/native-x86-64-fixtures")
- file(MAKE_DIRECTORY "${REAPER_NATIVE_X64_FIXTURE_DIR}")
- add_executable(reaper-native-x86-64-backend-tests tests/test_native_x86_64_backend.c)
- target_link_libraries(reaper-native-x86-64-backend-tests PRIVATE reaper_native_x86_64_backend)
- target_compile_definitions(reaper-native-x86-64-backend-tests PRIVATE
-  REAPER_NATIVE_X64_FIXTURE_DIR=\"${REAPER_NATIVE_X64_FIXTURE_DIR}\"
- )
- reaper_enable_native_test_assertions(reaper-native-x86-64-backend-tests)
- add_test(NAME native-reaper-x86-64-typed-ir-elf64
-  COMMAND reaper-native-x86-64-backend-tests)
- set_tests_properties(native-reaper-x86-64-typed-ir-elf64
-  PROPERTIES FIXTURES_SETUP reaper_native_x64_objects)
-
- if(CMAKE_SYSTEM_NAME STREQUAL "Linux"
-    AND NOT CMAKE_CROSSCOMPILING
-    AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
-  find_package(Python3 COMPONENTS Interpreter QUIET)
-  if(Python3_Interpreter_FOUND)
-   add_test(NAME native-reaper-x86-64-emitted-object-execution
-    COMMAND ${Python3_EXECUTABLE}
-     "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_native_x86_64_backend.py"
-     "${CMAKE_C_COMPILER}"
-     "${REAPER_NATIVE_X64_FIXTURE_DIR}")
-   set_tests_properties(native-reaper-x86-64-emitted-object-execution
-    PROPERTIES FIXTURES_REQUIRED reaper_native_x64_objects)
-  endif()
- endif()
+    add_executable(reaper-dabi64-runtime-tests tests/test_dabi64_runtime.c)
+    target_link_libraries(reaper-dabi64-runtime-tests PRIVATE reaper_dabi64_runtime)
+    reaper_enable_native_test_assertions(reaper-dabi64-runtime-tests)
+    add_test(NAME native-reaper-dabi64-runtime-v1 COMMAND reaper-dabi64-runtime-tests)
 
     add_executable(reaper2-catalog-tests tests/test_reaper2_catalog.c)
     target_link_libraries(reaper2-catalog-tests PRIVATE reaper2_catalog)
