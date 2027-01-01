@@ -36,8 +36,7 @@
   "review_policy": {
     "allowed_modes": [
       "human",
-      "copilot",
-      "policy"
+      "copilot"
     ],
     "require_exact_head_approval": true,
     "require_resolved_review_threads": true,
