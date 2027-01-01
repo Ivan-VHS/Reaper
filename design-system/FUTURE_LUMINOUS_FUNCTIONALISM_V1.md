@@ -1,7 +1,5 @@
 # Future Luminous Functionalism UI — portfolio standard v1
 
-> **Current precedence:** [IVHS NEXTGEN 2027](IVHS_NEXTGEN_2027.md) governs portfolio brand palette, components and product chrome. Earlier product-local brand-palette exceptions in this v1 reference are retained only as migration history; new and refreshed chrome uses IVHS Triad 22. Semantic status colors and domain-data colors remain unchanged.
-
 **Status:** portfolio-wide visual reference adopted for application and workstation interfaces.  
 **Source:** user-provided ten-concept reference, “Future Luminous Functionalism UI”.
 
@@ -49,7 +47,7 @@ A product may combine several motifs. Select the motif because it explains the t
 - **Reaper:** Prism Synth + Strata Form + Chronos Weave + Veil Archive. Make editor, processor, timeline and preset hierarchy tactile while retaining all selectable Reaper themes.
 - **Pytyliki:** Soma Diagnostics + Terra Ledger + Strata Form. Emphasize diagnostic evidence, hardware profiles and dense readings; preserve Warm Atelier and all telemetry meanings.
 - **OPlague:** Soma Diagnostics + Strata Form + Nous Forge. Make read-only inspection, device topology and evidence panels spatially clear; retain the product's current palette and read-only boundary.
-- **DAK:** Strata Form + Aura Interface + Aether Flow. Use layered desktop surfaces, clear window depth and tactile launcher tiles; preserve the active Mora/DAK theme and semantic system colors.
+- **Duck / DAK:** Strata Form + Aura Interface + Aether Flow. Use layered desktop surfaces, clear window depth and tactile launcher tiles; preserve the active Mora/DAK theme and semantic system colors.
 - **Kaskad:** Terra Ledger + Nous Forge + Lumen Collab. Use clean mathematical tables, connected proof/research structures and layered evidence surfaces; keep Kaskad's palette.
 - **Ynifed:** Veil Archive + Chronos Weave + Terra Ledger. Treat decision records, revisions and timelines as layered documents; keep Ynifed's own color identity.
 - **MEMENTO:** Veil Archive + Lumen Collab + Aether Flow. Give notes, context links and workspace states distinct physical layers; preserve local-first and status semantics.

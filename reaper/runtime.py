@@ -73,13 +73,8 @@ def _is_register_number(value: Any) -> bool:
     )
 
 def is_finite_value(value: Any) -> bool:
-    """Return whether value is a finite numeric scalar (booleans are not numbers here)."""
+    """Return whether value is a finite integer or floating-point number."""
     return _is_register_number(value)
-
-
-def is_integer_value(value: Any) -> bool:
-    """Return True only for integer values; exclude booleans and integral floats."""
-    return isinstance(value, int) and not isinstance(value, bool)
 
 
 @dataclass(slots=True)
@@ -1438,90 +1433,16 @@ class Interpreter:
                     return to_integer(fallback)
                 raise
 
-        def is_finite_value(value: Any) -> bool:
-            if isinstance(value, bool):
-                return False
-            if isinstance(value, int):
-                return True
-            return isinstance(value, float) and math.isfinite(value)
-
-        def to_int_value(value: Any) -> int:
-            if isinstance(value, bool):
-                raise TypeError("to_int() does not accept booleans")
-            if isinstance(value, int):
-                return value
-            if isinstance(value, float):
-                if not math.isfinite(value) or not value.is_integer():
-                    raise ValueError("to_int() expects a finite whole number")
-                return int(value)
-            if isinstance(value, str):
-                source = value.strip()
-                digits = source[1:] if source[:1] in {"+", "-"} else source
-                if not digits or not digits.isascii() or not digits.isdigit():
-                    raise ValueError("expected ASCII decimal digits")
-                if len(digits) > 4096:
-                    raise ValueError("integer text exceeds the 4096-digit limit")
-                return int(source, 10)
-            raise TypeError("to_int() expects a whole number or decimal text")
-
         def to_float_value(value: Any) -> float:
-            if isinstance(value, bool):
-                raise TypeError("to_float() does not accept booleans")
-            if isinstance(value, (int, float)):
-                try:
-                    converted = float(value)
-                except OverflowError as error:
-                    raise ValueError("to_float() expects a finite number") from error
-            elif isinstance(value, str):
-                source = value.strip()
-                if not source or len(source) > 4096:
-                    raise ValueError("text is empty or exceeds the 4096-character numeric limit")
-                try:
-                    converted = float(source)
-                except ValueError as error:
-                    raise ValueError("text must contain a valid decimal number") from error
-            else:
-                raise TypeError("to_float() expects a number or decimal text")
-            if not math.isfinite(converted):
-                raise ValueError("to_float() expects a finite number")
-            return converted
-
-        def parse_rfc3339_value(value: Any) -> datetime:
-            if not isinstance(value, str):
-                raise TypeError("parse_rfc3339() expects text")
-            pattern = r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})"
-            if re.fullmatch(pattern, value) is None:
-                raise ValueError("timestamp must be RFC 3339 with an explicit timezone and at most six fractional digits")
-            normalized = value[:-1] + "+00:00" if value.endswith("Z") else value
+            if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+                raise TypeError("expected a number or decimal numeric text")
             try:
-                parsed = datetime.fromisoformat(normalized)
-            except ValueError as error:
-                raise ValueError("timestamp is not a valid calendar date and time") from error
-            if parsed.tzinfo is None or parsed.utcoffset() is None:
-                raise ValueError("timestamp must include an explicit timezone")
-            return parsed
-
-        def parse_result(function: Callable[[Any], Any], value: Any) -> result_profile.ResultValue:
-            try:
-                return result_profile.ok(function(value))
-            except (TypeError, ValueError, OverflowError) as error:
-                return result_profile.err("RPR-PARSE-0001", str(error))
-
-        def max_or(left: Any, right: Any) -> Any:
-            if isinstance(left, bool) or isinstance(right, bool):
-                raise TypeError("max_or() does not accept booleans")
-            try:
-                return left if left >= right else right
-            except TypeError as error:
-                raise TypeError("max_or() expects comparable values") from error
-
-        def analysis_empty() -> dict[str, Any]:
-            return {
-                "total_lines": 0,
-                "valid_lines": 0,
-                "invalid_lines": 0,
-                "by_service": {},
-            }
+                result = float(value.strip()) if isinstance(value, str) else float(value)
+            except (ValueError, OverflowError) as error:
+                raise ValueError("value must be valid numeric text") from error
+            if not math.isfinite(result):
+                raise ValueError("number must be finite")
+            return result
 
         def integer(value: Any, label: str) -> int:
             if isinstance(value, bool) or not isinstance(value, int):
