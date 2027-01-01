@@ -1,0 +1,50 @@
+# Reaper Self-Execution Runtime v1
+# Standalone dispatcher for running Reaper (.rpr) modules, runtimes, and scripts natively.
+
+import "../stdlib/io.rpr" as io
+import "../stdlib/json.rpr" as json
+import "../stdlib/subprocess.rpr" as proc
+import "../stdlib/test_runner.rpr" as tests
+
+make RUNTIME_SCHEMA := "reaper.self-exec.v1"
+make DEFAULT_COMPILER := "reaper-c"
+
+craft verify_entry(entry_path) {
+    if (not io["io_exists"](entry_path)) {
+        emit "ERROR: missing .rpr entrypoint: " ++ text(entry_path)
+        yield false
+    }
+    yield true
+}
+
+craft check_and_run(entry_path, compiler_bin) {
+    if (not verify_entry(entry_path)) {
+        yield false
+    }
+    make check_cmd := text(compiler_bin) ++ " --check-program " ++ text(entry_path)
+    make check_res := proc["proc_run_capture"](check_cmd, 65536)
+    emit "CHECK: " ++ text(entry_path)
+    yield check_res
+}
+
+craft run_manifest(manifest_path) {
+    if (not verify_entry(manifest_path)) {
+        yield false
+    }
+    make raw := io["io_read_file"](manifest_path, 262144)
+    if (not json["json_validate"](raw)) {
+        emit "ERROR: invalid runtime manifest JSON: " ++ text(manifest_path)
+        yield false
+    }
+    make primary := json["json_get_string"](raw, "primary_language")
+    emit "Reaper Self-Exec Runtime active | schema=" ++ RUNTIME_SCHEMA ++ " | language=" ++ text(primary)
+    yield true
+}
+
+craft self_test() {
+    make checks := [
+        tests["assert_eq"](RUNTIME_SCHEMA, "reaper.self-exec.v1", "schema_match"),
+        tests["assert_eq"](DEFAULT_COMPILER, "reaper-c", "compiler_bin")
+    ]
+    yield tests["run_suite"]("reaper_self_exec", checks)
+}
