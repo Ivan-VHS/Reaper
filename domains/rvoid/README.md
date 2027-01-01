@@ -78,6 +78,23 @@ Implementation and usage details are documented in [Local Code Transformer Runti
 
 The learning module is a governance contract, not a trainer. It does not allocate tensors, perform backpropagation, run Adam, load checkpoints, modify weights or execute inference. See [Learning Governance v1](docs/LEARNING_GOVERNANCE_V1.md) for the data, numerical and promotion boundaries.
 
+**Learning governance — `stdlib/rvoid_learning.rpr`**
+
+- versioned sample, dataset, policy and evaluation records;
+- mandatory redaction plus evidence references for consent, redaction, human review and candidate approval;
+- unique input digests and non-empty, separate train/validation/test partitions, with test samples never entering optimizer batches;
+- bounded training configuration with synthetic data disabled by default in every split;
+- candidate admission only after complete validation and sealed-test evaluation, improved validation loss, non-regressing validation/test accuracy and test loss, zero recorded safety regressions and explicit approval evidence;
+- no active-weight mutation: the host must provide artifact verification, atomic backup, canary and rollback.
+
+**Checked numeric primitive — `include/reaper/rvoid_fixed.h` / `src/rvoid_fixed.c`**
+
+- portable C17 signed Q16.16 add/subtract/multiply/divide/rational conversion/square root;
+- explicit overflow, divide-by-zero and domain errors; output is unchanged on failure;
+- no compiler-specific 128-bit integer extension.
+
+The learning module is a governance contract, not a trainer. It does not allocate tensors, perform backpropagation, run Adam, load checkpoints, modify weights or execute inference. See [Learning Governance v1](docs/LEARNING_GOVERNANCE_V1.md) for the data, numerical and promotion boundaries.
+
 ## Architecture: the Hymn becomes a system
 
 | Hymn motif | RVoid subsystem | Responsibility |
