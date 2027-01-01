@@ -1,0 +1,183 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/portfolio-roadmap.v1.schema.json",
+  "title": "Ivan-VHS Portfolio Roadmap v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "task_id",
+    "title",
+    "created_at",
+    "canonical_coordinator",
+    "source_of_truth",
+    "repositories",
+    "stages",
+    "execution_loop",
+    "safety",
+    "status_definitions"
+  ],
+  "properties": {
+    "schema": {
+      "const": "ivhs.portfolio-roadmap.v1"
+    },
+    "task_id": {
+      "type": "string",
+      "minLength": 8
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date"
+    },
+    "canonical_coordinator": {
+      "const": "Ivan-VHS/Reaper"
+    },
+    "source_of_truth": {
+      "type": "object",
+      "required": [
+        "repository_inventory",
+        "repository_roadmaps",
+        "local_task_record",
+        "central_work_order",
+        "existing_reaper_roadmap"
+      ],
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "repositories": {
+      "type": "array",
+      "minItems": 13,
+      "maxItems": 13,
+      "items": {
+        "type": "object",
+        "required": [
+          "repository",
+          "role",
+          "roadmap"
+        ],
+        "properties": {
+          "repository": {
+            "type": "string",
+            "pattern": "^Ivan-VHS/[A-Za-z0-9_.-]+$"
+          },
+          "role": {
+            "type": "string",
+            "minLength": 12
+          },
+          "roadmap": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "stages": {
+      "type": "array",
+      "minItems": 8,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "depends_on",
+          "owners",
+          "status",
+          "objective",
+          "deliverables",
+          "acceptance_gate"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^P[0-9]-[a-z0-9-]+$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "depends_on": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "owners": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^Ivan-VHS/[A-Za-z0-9_.-]+$"
+            }
+          },
+          "status": {
+            "enum": [
+              "planned",
+              "predicted",
+              "ready",
+              "in_progress",
+              "implemented",
+              "verified",
+              "blocked",
+              "superseded"
+            ]
+          },
+          "objective": {
+            "type": "string"
+          },
+          "deliverables": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          },
+          "acceptance_gate": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "execution_loop": {
+      "type": "array",
+      "minItems": 8,
+      "items": {
+        "type": "string"
+      }
+    },
+    "safety": {
+      "type": "object",
+      "required": [
+        "default_permissions",
+        "source_changes",
+        "branch_base_sha_required",
+        "workspace_must_be_clean",
+        "bounded_retries",
+        "duplicate_receipts_block_dispatch",
+        "branch_write_requires_explicit_step_approval",
+        "local_build_and_tests_require_bounded_adapter",
+        "merge_requires_separate_review_and_repository_gate",
+        "production_deploy",
+        "publication_without_release_gate",
+        "driver_install",
+        "firmware_flash",
+        "secret_rotation",
+        "destructive_cleanup",
+        "device_or_kernel_effects_from_reaper"
+      ],
+      "additionalProperties": true
+    },
+    "status_definitions": {
+      "type": "object",
+      "minProperties": 7,
+      "additionalProperties": {
+        "type": "string"
+      }
+    }
+  }
+}
