@@ -58,7 +58,7 @@ export function createI18n(catalogSet, options = {}) {
   const t = (id, values = {}) => {
     const template = messages[id];
     if (typeof template !== "string") return id;
-    return template.replace(/\\{([A-Za-z0-9_]+)\\}/g, (match, name) =>
+    return template.replace(/\{([A-Za-z0-9_]+)\}/g, (match, name) =>
       Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : match
     );
   };
