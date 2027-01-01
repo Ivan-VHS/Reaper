@@ -207,7 +207,11 @@
         "DIND-001",
         "DIND-002",
         "DIND-003",
-        "DIND-004"
+        "DIND-004",
+        "DIND-005",
+        "DIND-006",
+        "DIND-007",
+        "DIND-008"
       ]
     },
     {
@@ -1688,6 +1692,79 @@
         "artifact_or_test_evidence"
       ],
       "risk": "high"
+    },
+    {
+      "id": "DIND-005",
+      "owner": "dind",
+      "phase": "S4",
+      "title": "Qualify media ingest, decoding and frame-accurate playback backends",
+      "dependencies": [
+        "DIND-001",
+        "DIND-002"
+      ],
+      "acceptance": "supported media formats and decoders are named; malformed/truncated media fails safely; proxy and playback state are bounded; timebase/frame stepping, seek and project reopen are verified on declared targets; contract-only viewers are not claimed as a working playback backend",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "DIND-006",
+      "owner": "dind",
+      "phase": "S4",
+      "title": "Implement compositing graph, frame evaluator and final render pipeline",
+      "dependencies": [
+        "DIND-002",
+        "DIND-005"
+      ],
+      "acceptance": "node graph rejects cycles and invalid types; deterministic CPU reference output exists before optional GPU acceleration; frame scheduling, cancellation, memory budgets, color management and encoders are tested; GPU support is reported only for tested devices",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "DIND-007",
+      "owner": "dind",
+      "phase": "S4",
+      "title": "Implement credential-safe AI provider dispatch and production job receipts",
+      "dependencies": [
+        "DIND-001",
+        "DIND-003"
+      ],
+      "acceptance": "provider credentials never enter project files/logs; dispatch, polling, retry and download use bounded timeouts and output caps; artifacts carry hashes and provenance; cancellation and provider failure are recoverable",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "DIND-008",
+      "owner": "dind",
+      "phase": "S4",
+      "title": "Integrate VentuSample audio deliverables by versioned contract without local DSP",
+      "dependencies": [
+        "DIND-001",
+        "VS-001",
+        "VS-002"
+      ],
+      "acceptance": "DIND consumes only approved VentuSample exports, stems, track metadata and render receipts; no local audio-production or DSP engine is added; sync and frame-rate mapping are verified; missing/mismatched audio assets fail visibly",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
     }
   ]
 }
