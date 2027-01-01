@@ -1,179 +1,261 @@
 #ifndef REAPER_HOPE_YOU_RISE_COMBAT_H
 #define REAPER_HOPE_YOU_RISE_COMBAT_H
 
-#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#define HYR_COMBAT_SCHEMA_VERSION 1u
-#define HYR_COMBAT_Q16_ONE INT32_C(65536)
-#define HYR_COMBAT_MAX_FIGHTERS 32u
-#define HYR_COMBAT_MAX_OBSTACLES 16u
-#define HYR_COMBAT_EVENT_CAPACITY 128u
-#define HYR_COMBAT_HEALTH_MAX 1000u
-#define HYR_COMBAT_STAMINA_MAX 1000u
-#define HYR_COMBAT_COORD_LIMIT_Q16 INT32_C(268435456)
+#define REAPER_HYR_COMBAT_VERSION 1u
+#define REAPER_HYR_Q16_ONE INT32_C(65536)
+#define REAPER_HYR_WORLD_LIMIT_Q16 INT32_C(16777216)
+#define REAPER_HYR_MAX_ATTACK_REACH_Q16 INT32_C(1048576)
+#define REAPER_HYR_MAX_ABILITY_REACH_Q16 INT32_C(2097152)
 
 typedef enum {
-    HYR_COMBAT_OK = 0,
-    HYR_COMBAT_INVALID_ARGUMENT = 1,
-    HYR_COMBAT_CAPACITY_EXCEEDED = 2,
-    HYR_COMBAT_STALE_HANDLE = 3,
-    HYR_COMBAT_INVALID_STATE = 4
-} HyrCombatResult;
+    REAPER_HYR_OK = 0,
+    REAPER_HYR_INVALID_ARGUMENT = 1,
+    REAPER_HYR_OUT_OF_RANGE = 2,
+    REAPER_HYR_STALE_HANDLE = 3,
+    REAPER_HYR_SEQUENCE_MISMATCH = 4,
+    REAPER_HYR_CONTACT_NOT_ACTIVE = 5,
+    REAPER_HYR_FRIENDLY_FIRE = 6,
+    REAPER_HYR_UNCONFIRMED_CONTACT = 7
+} ReaperHyrStatus;
 
 typedef struct {
-    uint16_t slot;
-    uint16_t reserved;
+    uint32_t slot;
     uint32_t generation;
-} HyrCombatHandle;
+} ReaperHyrEntityHandle;
 
 typedef struct {
-    int32_t x;
-    int32_t y;
-} HyrCombatVec2;
+    int32_t x_q16;
+    int32_t y_q16;
+} ReaperHyrVec2;
+
+typedef enum {
+    REAPER_HYR_ACTION_WAIT = 0,
+    REAPER_HYR_ACTION_APPROACH,
+    REAPER_HYR_ACTION_STRAFE_LEFT,
+    REAPER_HYR_ACTION_STRAFE_RIGHT,
+    REAPER_HYR_ACTION_BACKSTEP,
+    REAPER_HYR_ACTION_SLIDE,
+    REAPER_HYR_ACTION_DODGE_LEFT,
+    REAPER_HYR_ACTION_DODGE_RIGHT,
+    REAPER_HYR_ACTION_BLOCK,
+    REAPER_HYR_ACTION_FEINT,
+    REAPER_HYR_ACTION_ATTACK_LIGHT,
+    REAPER_HYR_ACTION_ATTACK_HEAVY,
+    REAPER_HYR_ACTION_ABILITY,
+    REAPER_HYR_ACTION_COUNT
+} ReaperHyrAction;
+
+typedef enum {
+    REAPER_HYR_STYLE_AGGRESSOR = 0,
+    REAPER_HYR_STYLE_DUELIST,
+    REAPER_HYR_STYLE_BREAKER,
+    REAPER_HYR_STYLE_COUNT
+} ReaperHyrStyle;
+
+typedef enum {
+    REAPER_HYR_THREAT_NONE = 0,
+    REAPER_HYR_THREAT_HIGH,
+    REAPER_HYR_THREAT_MID,
+    REAPER_HYR_THREAT_LOW,
+    REAPER_HYR_THREAT_SWEEP,
+    REAPER_HYR_THREAT_AREA,
+    REAPER_HYR_THREAT_PROJECTILE,
+    REAPER_HYR_THREAT_COUNT
+} ReaperHyrThreatClass;
+
+typedef enum {
+    REAPER_HYR_REASON_NO_THREAT = 0,
+    REAPER_HYR_REASON_EVADE_TELEGRAPH,
+    REAPER_HYR_REASON_COUNTER_RECOVERY,
+    REAPER_HYR_REASON_CLOSE_DISTANCE,
+    REAPER_HYR_REASON_RESOURCE_PRESERVATION,
+    REAPER_HYR_REASON_ANTI_REPEAT,
+    REAPER_HYR_REASON_ALLY_CLEARANCE,
+    REAPER_HYR_REASON_NO_LINE_OF_SIGHT,
+    REAPER_HYR_REASON_DEFEATED,
+    REAPER_HYR_REASON_NO_SAFE_ACTION
+} ReaperHyrDecisionReason;
+
+typedef enum {
+    REAPER_HYR_OBSERVED_UNKNOWN = 0,
+    REAPER_HYR_OBSERVED_BACKSTEP,
+    REAPER_HYR_OBSERVED_DODGE_LEFT,
+    REAPER_HYR_OBSERVED_DODGE_RIGHT,
+    REAPER_HYR_OBSERVED_BLOCK,
+    REAPER_HYR_OBSERVED_ATTACK,
+    REAPER_HYR_OBSERVED_OTHER,
+    REAPER_HYR_OBSERVED_COUNT
+} ReaperHyrObservedMove;
 
 typedef struct {
-    HyrCombatVec2 minimum;
-    HyrCombatVec2 maximum;
-} HyrCombatBounds;
-
-typedef enum {
-    HYR_FACING_E = 0,
-    HYR_FACING_SE = 1,
-    HYR_FACING_S = 2,
-    HYR_FACING_SW = 3,
-    HYR_FACING_W = 4,
-    HYR_FACING_NW = 5,
-    HYR_FACING_N = 6,
-    HYR_FACING_NE = 7
-} HyrCombatFacing;
-
-typedef enum {
-    HYR_CONTROL_PLAYER = 0,
-    HYR_CONTROL_AGENT = 1
-} HyrCombatControl;
-
-typedef enum {
-    HYR_ACTION_IDLE = 0,
-    HYR_ACTION_LIGHT_ATTACK = 1,
-    HYR_ACTION_HEAVY_ATTACK = 2,
-    HYR_ACTION_SPECIAL = 3,
-    HYR_ACTION_DODGE = 4,
-    HYR_ACTION_BACKSTEP = 5,
-    HYR_ACTION_SLIDE = 6,
-    HYR_ACTION_JUMP = 7,
-    HYR_ACTION_BLOCK = 8
-} HyrCombatAction;
-
-typedef enum {
-    HYR_POSTURE_STANDING = 0,
-    HYR_POSTURE_LOW = 1,
-    HYR_POSTURE_AIRBORNE = 2
-} HyrCombatPosture;
-
-typedef enum {
-    HYR_EVENT_ACTION_STARTED = 0,
-    HYR_EVENT_HIT = 1,
-    HYR_EVENT_BLOCKED = 2,
-    HYR_EVENT_KNOCKDOWN = 3
-} HyrCombatEventType;
+    uint8_t repeated_backstep;
+    uint8_t repeated_dodge_left;
+    uint8_t repeated_dodge_right;
+    uint8_t repeated_block;
+    uint8_t repeated_attack;
+    uint8_t last_observed_move;
+} ReaperHyrCombatMemory;
 
 typedef struct {
-    uint16_t tick_rate_hz;
-    uint16_t max_fighters;
-    HyrCombatBounds arena;
-} HyrCombatConfig;
-
-typedef struct {
-    HyrCombatHandle handle;
-    HyrCombatVec2 position;
-    HyrCombatVec2 velocity;
-    HyrCombatFacing facing;
-    HyrCombatAction action;
-    HyrCombatPosture posture;
-    uint16_t health;
-    uint16_t stamina;
-    uint16_t action_elapsed_ticks;
-    uint16_t stun_ticks;
-    uint16_t invulnerability_ticks;
-    uint8_t faction;
-    uint8_t control;
-    uint8_t is_active;
-} HyrCombatFighterView;
-
-typedef struct {
+    uint64_t world_generation;
     uint64_t tick;
-    HyrCombatEventType type;
-    HyrCombatHandle attacker;
-    HyrCombatHandle target;
-    HyrCombatAction action;
-    uint16_t damage;
-} HyrCombatEvent;
+    ReaperHyrEntityHandle self;
+    ReaperHyrEntityHandle target;
+    ReaperHyrVec2 self_position;
+    ReaperHyrVec2 target_position;
+    ReaperHyrVec2 self_facing;
+    uint32_t preferred_attack_range_q16;
+    uint32_t ability_range_q16;
+    uint16_t health_permille;
+    uint16_t stamina_permille;
+    uint16_t special_permille;
+    uint16_t ability_cost_permille;
+    uint16_t ability_cooldown_ticks;
+    uint16_t target_recovery_ticks;
+    uint16_t threat_ticks_to_impact;
+    uint8_t target_visible;
+    uint8_t line_of_sight;
+    uint8_t target_vulnerable;
+    uint8_t target_guarding;
+    uint8_t ally_in_attack_lane;
+    uint8_t space_left;
+    uint8_t space_right;
+    uint8_t space_back;
+    uint8_t space_forward;
+    uint8_t can_dodge;
+    uint8_t can_slide;
+    uint8_t can_block;
+    ReaperHyrThreatClass incoming_threat;
+    ReaperHyrStyle style;
+} ReaperHyrCombatFrame;
 
 typedef struct {
-    HyrCombatBounds bounds;
-    uint8_t is_active;
-} HyrCombatObstacle;
+    ReaperHyrAction action;
+    ReaperHyrDecisionReason reason;
+    uint16_t utility_score;
+    uint16_t confidence_permille;
+    int32_t distance_q16;
+    uint64_t world_generation;
+    uint64_t evaluated_tick;
+} ReaperHyrDecision;
+
+typedef enum {
+    REAPER_HYR_PHASE_IDLE = 0,
+    REAPER_HYR_PHASE_WINDUP,
+    REAPER_HYR_PHASE_ACTIVE,
+    REAPER_HYR_PHASE_RECOVERY
+} ReaperHyrAttackPhase;
 
 typedef struct {
-    uint32_t generation;
-    uint32_t hit_targets_mask;
-    HyrCombatVec2 position;
-    HyrCombatVec2 velocity;
-    HyrCombatVec2 action_direction;
-    int32_t radius;
-    uint16_t health;
-    uint16_t stamina;
-    uint16_t action_elapsed_ticks;
-    uint16_t stun_ticks;
-    uint16_t invulnerability_ticks;
-    uint16_t action_duration_ticks;
-    uint8_t faction;
-    uint8_t control;
-    uint8_t facing;
-    uint8_t action;
-    uint8_t posture;
-    uint8_t recent_actions[8];
-    uint8_t recent_action_count;
-    uint8_t recent_action_cursor;
-    uint8_t active;
-} HyrCombatFighter;
+    uint16_t windup_ticks;
+    uint16_t active_ticks;
+    uint16_t recovery_ticks;
+    uint16_t cancel_window_ticks;
+    uint16_t damage_permille;
+    uint16_t stamina_cost_permille;
+    uint16_t hitstun_ticks;
+    uint32_t knockback_q16;
+} ReaperHyrAttackProfile;
 
 typedef struct {
-    HyrCombatConfig config;
+    ReaperHyrEntityHandle attacker;
+    ReaperHyrEntityHandle target;
+    uint64_t sequence;
+    uint64_t start_tick;
+    uint64_t world_generation;
+} ReaperHyrAttackInstance;
+
+typedef enum {
+    REAPER_HYR_CONTACT_CLEAN = 0,
+    REAPER_HYR_CONTACT_BLOCKED,
+    REAPER_HYR_CONTACT_PARRIED,
+    REAPER_HYR_CONTACT_ARMORED,
+    REAPER_HYR_CONTACT_KIND_COUNT
+} ReaperHyrContactKind;
+
+typedef struct {
+    ReaperHyrEntityHandle attacker;
+    ReaperHyrEntityHandle target;
+    uint64_t attack_sequence;
     uint64_t tick;
-    uint32_t active_fighters;
-    HyrCombatFighter fighters[HYR_COMBAT_MAX_FIGHTERS];
-    HyrCombatObstacle obstacles[HYR_COMBAT_MAX_OBSTACLES];
-    uint16_t obstacle_count;
-    HyrCombatEvent events[HYR_COMBAT_EVENT_CAPACITY];
-    size_t event_head;
-    size_t event_count;
-    uint64_t dropped_events;
-} HyrCombatWorld;
+    uint64_t world_generation;
+    uint8_t physics_confirmed;
+    uint8_t same_team;
+    uint8_t target_vulnerable;
+    ReaperHyrContactKind kind;
+} ReaperHyrContactEvidence;
 
-/* All coordinates, velocities, radii and distances use signed Q16.16. */
-int hyr_combat_q16_from_integer(int32_t value, int32_t *result);
-int hyr_combat_world_init(HyrCombatWorld *world, const HyrCombatConfig *config);
-HyrCombatResult hyr_combat_add_obstacle(HyrCombatWorld *world, const HyrCombatBounds *bounds);
-HyrCombatResult hyr_combat_spawn(HyrCombatWorld *world, HyrCombatVec2 position,
-                                 int32_t radius_q16, uint8_t faction,
-                                 HyrCombatFacing facing, HyrCombatControl control,
-                                 HyrCombatHandle *handle);
-HyrCombatResult hyr_combat_despawn(HyrCombatWorld *world, HyrCombatHandle handle);
-HyrCombatResult hyr_combat_command(HyrCombatWorld *world, HyrCombatHandle handle,
-                                   HyrCombatAction action, HyrCombatFacing direction);
-HyrCombatResult hyr_combat_step(HyrCombatWorld *world);
-HyrCombatResult hyr_combat_get_fighter(const HyrCombatWorld *world,
-                                       HyrCombatHandle handle,
-                                       HyrCombatFighterView *view);
-int hyr_combat_event_pop(HyrCombatWorld *world, HyrCombatEvent *event);
+typedef enum {
+    REAPER_HYR_OUTCOME_CLEAN_HIT = 0,
+    REAPER_HYR_OUTCOME_BLOCKED,
+    REAPER_HYR_OUTCOME_PARRIED,
+    REAPER_HYR_OUTCOME_ARMORED
+} ReaperHyrContactOutcome;
+
+typedef struct {
+    ReaperHyrContactOutcome outcome;
+    uint16_t target_damage_permille;
+    uint16_t target_stamina_damage_permille;
+    uint16_t target_hitstun_ticks;
+    uint16_t attacker_hitstun_ticks;
+    uint32_t knockback_q16;
+} ReaperHyrContactResolution;
+
+/* Q16.16 coordinates are continuous world positions, not grid-cell indices. */
+ReaperHyrStatus reaper_hyr_distance_q16(
+    const ReaperHyrVec2 *first,
+    const ReaperHyrVec2 *second,
+    int32_t *distance_q16
+);
+
+/* One deterministic decision per authoritative fixed tick. */
+ReaperHyrStatus reaper_hyr_combat_decide(
+    const ReaperHyrCombatFrame *frame,
+    const ReaperHyrCombatMemory *memory,
+    ReaperHyrDecision *decision
+);
+
+ReaperHyrStatus reaper_hyr_memory_observe(
+    ReaperHyrCombatMemory *memory,
+    ReaperHyrObservedMove move
+);
+
+/* Phase intervals are half-open: windup, active, recovery, then idle. */
+ReaperHyrStatus reaper_hyr_attack_phase(
+    const ReaperHyrAttackProfile *profile,
+    uint64_t start_tick,
+    uint64_t current_tick,
+    ReaperHyrAttackPhase *phase
+);
+
+ReaperHyrStatus reaper_hyr_cancel_admissible(
+    const ReaperHyrAttackProfile *profile,
+    uint64_t start_tick,
+    uint64_t current_tick,
+    int *admissible
+);
+
+/*
+ * Contact evidence must be supplied by the trusted physics adapter.
+ * This adjudicates combat rules; it does not authenticate the adapter
+ * or perform collision detection.
+ */
+ReaperHyrStatus reaper_hyr_resolve_contact(
+    const ReaperHyrAttackProfile *profile,
+    const ReaperHyrAttackInstance *attack,
+    const ReaperHyrContactEvidence *contact,
+    uint64_t current_world_generation,
+    ReaperHyrContactResolution *resolution
+);
 
 #ifdef __cplusplus
 }
 #endif
+
 #endif

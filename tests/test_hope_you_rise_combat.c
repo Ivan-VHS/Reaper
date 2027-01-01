@@ -1,293 +1,323 @@
 #include "reaper/hope_you_rise_combat.h"
 
 #include <assert.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
-static int32_t q16(int32_t value) {
-    int32_t result = 0;
-    assert(hyr_combat_q16_from_integer(value, &result));
-    return result;
+static ReaperHyrCombatFrame make_frame(void) {
+    ReaperHyrCombatFrame frame;
+    memset(&frame, 0, sizeof(frame));
+    frame.world_generation = 1u;
+    frame.tick = 100u;
+    frame.self.slot = 1u;
+    frame.self.generation = 1u;
+    frame.target.slot = 2u;
+    frame.target.generation = 1u;
+    frame.target_position.x_q16 = REAPER_HYR_Q16_ONE;
+    frame.self_facing.x_q16 = REAPER_HYR_Q16_ONE;
+    frame.preferred_attack_range_q16 = 2u * (uint32_t)REAPER_HYR_Q16_ONE;
+    frame.ability_range_q16 = 4u * (uint32_t)REAPER_HYR_Q16_ONE;
+    frame.health_permille = 1000u;
+    frame.stamina_permille = 1000u;
+    frame.special_permille = 1000u;
+    frame.ability_cost_permille = 300u;
+    frame.target_visible = 1u;
+    frame.line_of_sight = 1u;
+    frame.target_vulnerable = 1u;
+    frame.space_left = 1u;
+    frame.space_right = 1u;
+    frame.space_back = 1u;
+    frame.space_forward = 1u;
+    frame.can_dodge = 1u;
+    frame.can_slide = 1u;
+    frame.can_block = 1u;
+    frame.incoming_threat = REAPER_HYR_THREAT_NONE;
+    frame.style = REAPER_HYR_STYLE_AGGRESSOR;
+    return frame;
 }
 
-static HyrCombatConfig make_config(void) {
-    HyrCombatConfig config;
-    config.tick_rate_hz = 60u;
-    config.max_fighters = 8u;
-    config.arena.minimum.x = q16(-5);
-    config.arena.minimum.y = q16(-5);
-    config.arena.maximum.x = q16(5);
-    config.arena.maximum.y = q16(5);
-    return config;
+static ReaperHyrAttackProfile make_attack_profile(void) {
+    ReaperHyrAttackProfile profile = {
+        3u, 2u, 5u, 2u, 400u, 120u, 18u,
+        (uint32_t)REAPER_HYR_Q16_ONE
+    };
+    return profile;
 }
 
-static HyrCombatHandle spawn_fighter(HyrCombatWorld *world, int32_t x, int32_t y,
-                                     uint8_t faction, HyrCombatFacing facing,
-                                     HyrCombatControl control) {
-    HyrCombatHandle handle;
-    HyrCombatVec2 position = { q16(x), q16(y) };
-    assert(hyr_combat_spawn(world, position, q16(1) / 4, faction, facing, control, &handle) == HYR_COMBAT_OK);
-    return handle;
+static ReaperHyrContactEvidence make_contact(uint64_t tick) {
+    ReaperHyrContactEvidence contact;
+    memset(&contact, 0, sizeof(contact));
+    contact.attacker.slot = 1u;
+    contact.attacker.generation = 1u;
+    contact.target.slot = 2u;
+    contact.target.generation = 1u;
+    contact.attack_sequence = 7u;
+    contact.tick = tick;
+    contact.world_generation = 1u;
+    contact.physics_confirmed = 1u;
+    contact.target_vulnerable = 1u;
+    contact.kind = REAPER_HYR_CONTACT_CLEAN;
+    return contact;
 }
 
-static HyrCombatFighterView fighter_view(const HyrCombatWorld *world, HyrCombatHandle handle) {
-    HyrCombatFighterView view;
-    memset(&view, 0, sizeof(view));
-    assert(hyr_combat_get_fighter(world, handle, &view) == HYR_COMBAT_OK);
-    return view;
+static void test_continuous_distance(void) {
+    ReaperHyrVec2 first = {0, 0};
+    ReaperHyrVec2 second = {
+        3 * REAPER_HYR_Q16_ONE,
+        4 * REAPER_HYR_Q16_ONE
+    };
+    int32_t distance = -1;
+
+    assert(reaper_hyr_distance_q16(&first, &second, &distance) == REAPER_HYR_OK);
+    assert(distance == 5 * REAPER_HYR_Q16_ONE);
+    second.x_q16 = REAPER_HYR_WORLD_LIMIT_Q16 + 1;
+    assert(reaper_hyr_distance_q16(&first, &second, &distance) ==
+           REAPER_HYR_INVALID_ARGUMENT);
+    assert(distance == 5 * REAPER_HYR_Q16_ONE);
 }
 
-static void test_input_validation_and_generation(void) {
-    HyrCombatWorld world;
-    HyrCombatConfig config = make_config();
-    HyrCombatHandle first;
-    HyrCombatHandle replacement;
-    HyrCombatFighterView view;
-    int32_t converted = 123;
+static void test_online_decision_branches(void) {
+    ReaperHyrCombatFrame frame = make_frame();
+    ReaperHyrCombatMemory memory = {0};
+    ReaperHyrDecision decision;
 
-    assert(!hyr_combat_q16_from_integer(40000, &converted));
-    assert(converted == 123);
-    assert(!hyr_combat_world_init(NULL, &config));
-    config.tick_rate_hz = 29u;
-    assert(!hyr_combat_world_init(&world, &config));
-    config = make_config();
-    assert(hyr_combat_world_init(&world, &config));
-    assert(hyr_combat_spawn(&world, (HyrCombatVec2){ q16(6), 0 }, q16(1) / 4, 0u,
-                            HYR_FACING_E, HYR_CONTROL_PLAYER, &first) == HYR_COMBAT_INVALID_ARGUMENT);
-    first = spawn_fighter(&world, -2, 0, 0u, HYR_FACING_E, HYR_CONTROL_PLAYER);
-    assert(hyr_combat_despawn(&world, first) == HYR_COMBAT_OK);
-    replacement = spawn_fighter(&world, -2, 0, 0u, HYR_FACING_E, HYR_CONTROL_PLAYER);
-    assert(replacement.slot == first.slot);
-    assert(replacement.generation != first.generation);
-    assert(hyr_combat_get_fighter(&world, first, &view) == HYR_COMBAT_STALE_HANDLE);
-    assert(hyr_combat_get_fighter(&world, replacement, &view) == HYR_COMBAT_OK);
+    assert(reaper_hyr_combat_decide(&frame, &memory, &decision) == REAPER_HYR_OK);
+    assert(decision.action == REAPER_HYR_ACTION_ATTACK_HEAVY);
+    assert(decision.evaluated_tick == frame.tick);
+    assert(decision.distance_q16 == REAPER_HYR_Q16_ONE);
+
+    frame.incoming_threat = REAPER_HYR_THREAT_HIGH;
+    frame.threat_ticks_to_impact = 1u;
+    assert(reaper_hyr_combat_decide(&frame, &memory, &decision) == REAPER_HYR_OK);
+    assert(decision.action == REAPER_HYR_ACTION_SLIDE);
+    assert(decision.reason == REAPER_HYR_REASON_EVADE_TELEGRAPH);
+
+    frame.can_slide = 0u;
+    frame.space_left = 0u;
+    assert(reaper_hyr_combat_decide(&frame, &memory, &decision) == REAPER_HYR_OK);
+    assert(decision.action == REAPER_HYR_ACTION_DODGE_RIGHT);
+
+    frame.space_right = 0u;
+    frame.space_back = 0u;
+    frame.can_block = 1u;
+    assert(reaper_hyr_combat_decide(&frame, &memory, &decision) == REAPER_HYR_OK);
+    assert(decision.action == REAPER_HYR_ACTION_BLOCK);
+
+    frame.incoming_threat = REAPER_HYR_THREAT_NONE;
+    frame.threat_ticks_to_impact = 0u;
+    frame.target_recovery_ticks = 6u;
+    frame.target_vulnerable = 1u;
+    frame.special_permille = 500u;
+    frame.ability_cooldown_ticks = 0u;
+    assert(reaper_hyr_combat_decide(&frame, &memory, &decision) == REAPER_HYR_OK);
+    assert(decision.action == REAPER_HYR_ACTION_ABILITY);
+
+    frame.ally_in_attack_lane = 1u;
+    frame.space_left = 1u;
+    frame.target_recovery_ticks = 0u;
+    assert(reaper_hyr_combat_decide(&frame, &memory, &decision) == REAPER_HYR_OK);
+    assert(decision.action == REAPER_HYR_ACTION_STRAFE_LEFT);
+    assert(decision.reason == REAPER_HYR_REASON_ALLY_CLEARANCE);
+
+    frame.ally_in_attack_lane = 0u;
+    frame.target_position.x_q16 = 8 * REAPER_HYR_Q16_ONE;
+    frame.preferred_attack_range_q16 = 2u * (uint32_t)REAPER_HYR_Q16_ONE;
+    assert(reaper_hyr_combat_decide(&frame, &memory, &decision) == REAPER_HYR_OK);
+    assert(decision.action == REAPER_HYR_ACTION_APPROACH);
+
+    memory.repeated_backstep = 2u;
+    frame.style = REAPER_HYR_STYLE_AGGRESSOR;
+    frame.can_slide = 1u;
+    frame.space_forward = 1u;
+    frame.stamina_permille = 800u;
+    assert(reaper_hyr_combat_decide(&frame, &memory, &decision) == REAPER_HYR_OK);
+    assert(decision.action == REAPER_HYR_ACTION_SLIDE);
+    assert(decision.reason == REAPER_HYR_REASON_ANTI_REPEAT);
+
+    frame.target_visible = 0u;
+    assert(reaper_hyr_combat_decide(&frame, &memory, &decision) == REAPER_HYR_OK);
+    assert(decision.action == REAPER_HYR_ACTION_APPROACH);
+    assert(decision.reason == REAPER_HYR_REASON_NO_LINE_OF_SIGHT);
+
+    frame.target_visible = 1u;
+    frame.target_position.x_q16 = REAPER_HYR_Q16_ONE;
+    frame.target_guarding = 1u;
+    frame.style = REAPER_HYR_STYLE_DUELIST;
+    memory.repeated_block = 2u;
+    assert(reaper_hyr_combat_decide(&frame, &memory, &decision) == REAPER_HYR_OK);
+    assert(decision.action == REAPER_HYR_ACTION_FEINT);
 }
 
-static void test_attack_startup_and_hit_event(void) {
-    HyrCombatWorld world;
-    HyrCombatConfig config = make_config();
-    HyrCombatHandle attacker;
-    HyrCombatHandle target;
-    HyrCombatFighterView target_view;
-    HyrCombatEvent event;
-    unsigned int tick;
+static void test_memory_streaks_and_validation(void) {
+    ReaperHyrCombatMemory memory = {0};
 
-    assert(hyr_combat_world_init(&world, &config));
-    attacker = spawn_fighter(&world, -1, 0, 1u, HYR_FACING_E, HYR_CONTROL_PLAYER);
-    target = spawn_fighter(&world, 0, 0, 2u, HYR_FACING_W, HYR_CONTROL_PLAYER);
-    assert(hyr_combat_command(&world, attacker, HYR_ACTION_LIGHT_ATTACK, HYR_FACING_E) == HYR_COMBAT_OK);
-    for (tick = 0u; tick < 3u; ++tick) assert(hyr_combat_step(&world) == HYR_COMBAT_OK);
-    target_view = fighter_view(&world, target);
-    assert(target_view.health == HYR_COMBAT_HEALTH_MAX);
-    assert(hyr_combat_step(&world) == HYR_COMBAT_OK);
-    target_view = fighter_view(&world, target);
-    assert(target_view.health < HYR_COMBAT_HEALTH_MAX);
-    assert(target_view.stun_ticks > 0u);
-    assert(hyr_combat_event_pop(&world, &event));
-    assert(event.type == HYR_EVENT_ACTION_STARTED && event.action == HYR_ACTION_LIGHT_ATTACK);
-    assert(hyr_combat_event_pop(&world, &event));
-    assert(event.type == HYR_EVENT_HIT && event.attacker.slot == attacker.slot && event.target.slot == target.slot);
-}
+    assert(reaper_hyr_memory_observe(&memory, REAPER_HYR_OBSERVED_BACKSTEP) ==
+           REAPER_HYR_OK);
+    assert(memory.repeated_backstep == 1u);
+    assert(reaper_hyr_memory_observe(&memory, REAPER_HYR_OBSERVED_BACKSTEP) ==
+           REAPER_HYR_OK);
+    assert(memory.repeated_backstep == 2u);
+    assert(reaper_hyr_memory_observe(&memory, REAPER_HYR_OBSERVED_BACKSTEP) ==
+           REAPER_HYR_OK);
+    assert(memory.repeated_backstep == 3u);
+    assert(reaper_hyr_memory_observe(&memory, REAPER_HYR_OBSERVED_BLOCK) ==
+           REAPER_HYR_OK);
+    assert(memory.repeated_backstep == 0u);
+    assert(memory.repeated_block == 1u);
+    assert(reaper_hyr_memory_observe(&memory, REAPER_HYR_OBSERVED_COUNT) ==
+           REAPER_HYR_INVALID_ARGUMENT);
 
-static void test_dodge_uses_motion_and_invulnerability(void) {
-    HyrCombatWorld world;
-    HyrCombatConfig config = make_config();
-    HyrCombatHandle attacker;
-    HyrCombatHandle defender;
-    HyrCombatFighterView before;
-    HyrCombatFighterView after;
-    unsigned int tick;
+    memory.repeated_block = 99u;
+    assert(reaper_hyr_memory_observe(&memory, REAPER_HYR_OBSERVED_BLOCK) ==
+           REAPER_HYR_INVALID_ARGUMENT);
 
-    assert(hyr_combat_world_init(&world, &config));
-    attacker = spawn_fighter(&world, -1, 0, 1u, HYR_FACING_E, HYR_CONTROL_PLAYER);
-    defender = spawn_fighter(&world, 0, 0, 2u, HYR_FACING_W, HYR_CONTROL_PLAYER);
-    before = fighter_view(&world, defender);
-    assert(hyr_combat_command(&world, attacker, HYR_ACTION_LIGHT_ATTACK, HYR_FACING_E) == HYR_COMBAT_OK);
-    assert(hyr_combat_command(&world, defender, HYR_ACTION_DODGE, HYR_FACING_S) == HYR_COMBAT_OK);
-    assert(fighter_view(&world, defender).invulnerability_ticks == 3u);
-    for (tick = 0u; tick < 5u; ++tick) assert(hyr_combat_step(&world) == HYR_COMBAT_OK);
-    after = fighter_view(&world, defender);
-    assert(after.position.y > before.position.y);
-    assert(after.health == HYR_COMBAT_HEALTH_MAX);
-}
-
-static void test_slide_posture_and_high_attack_window(void) {
-    HyrCombatWorld world;
-    HyrCombatConfig config = make_config();
-    HyrCombatHandle attacker;
-    HyrCombatHandle defender;
-    HyrCombatFighterView view;
-    unsigned int tick;
-
-    assert(hyr_combat_world_init(&world, &config));
-    attacker = spawn_fighter(&world, -1, 0, 1u, HYR_FACING_E, HYR_CONTROL_PLAYER);
-    defender = spawn_fighter(&world, 0, 0, 2u, HYR_FACING_N, HYR_CONTROL_PLAYER);
-    assert(hyr_combat_command(&world, attacker, HYR_ACTION_HEAVY_ATTACK, HYR_FACING_E) == HYR_COMBAT_OK);
-    assert(hyr_combat_command(&world, defender, HYR_ACTION_SLIDE, HYR_FACING_N) == HYR_COMBAT_OK);
-    view = fighter_view(&world, defender);
-    assert(view.posture == HYR_POSTURE_LOW);
-    assert(hyr_combat_step(&world) == HYR_COMBAT_OK);
-    view = fighter_view(&world, defender);
-    assert(view.position.y < 0);
-    for (tick = 0u; tick < 9u; ++tick) assert(hyr_combat_step(&world) == HYR_COMBAT_OK);
-    view = fighter_view(&world, defender);
-    assert(view.health == HYR_COMBAT_HEALTH_MAX);
-}
-
-static void test_obstacle_and_arena_bounds(void) {
-    HyrCombatWorld world;
-    HyrCombatConfig config = make_config();
-    HyrCombatBounds obstacle;
-    HyrCombatHandle fighter;
-    HyrCombatFighterView view;
-    unsigned int tick;
-
-    assert(hyr_combat_world_init(&world, &config));
-    obstacle.minimum = (HyrCombatVec2){ q16(0), q16(-1) };
-    obstacle.maximum = (HyrCombatVec2){ q16(1), q16(1) };
-    assert(hyr_combat_add_obstacle(&world, &obstacle) == HYR_COMBAT_OK);
-    assert(hyr_combat_add_obstacle(&world, &obstacle) == HYR_COMBAT_OK);
-    {
-        HyrCombatHandle rejected;
-        assert(hyr_combat_spawn(&world, (HyrCombatVec2){ q16(1) / 2, 0 }, q16(1) / 4, 1u,
-                                HYR_FACING_E, HYR_CONTROL_PLAYER, &rejected) == HYR_COMBAT_INVALID_ARGUMENT);
+    memset(&memory, 0, sizeof(memory));
+    for (unsigned int index = 0u; index < 8u; ++index) {
+        assert(reaper_hyr_memory_observe(&memory, REAPER_HYR_OBSERVED_BACKSTEP) ==
+               REAPER_HYR_OK);
     }
-    fighter = spawn_fighter(&world, -1, 0, 1u, HYR_FACING_E, HYR_CONTROL_PLAYER);
-    assert(hyr_combat_command(&world, fighter, HYR_ACTION_SLIDE, HYR_FACING_E) == HYR_COMBAT_OK);
-    for (tick = 0u; tick < 30u; ++tick) assert(hyr_combat_step(&world) == HYR_COMBAT_OK);
-    view = fighter_view(&world, fighter);
-    assert(view.position.x <= -q16(1) / 4 + 4);
+    assert(memory.repeated_backstep == 4u);
 }
 
-static void test_agents_adapt_and_replay_deterministically(void) {
-    HyrCombatWorld first_world;
-    HyrCombatWorld second_world;
-    HyrCombatConfig config = make_config();
-    HyrCombatHandle first_agent;
-    HyrCombatHandle first_target;
-    HyrCombatHandle second_agent;
-    HyrCombatHandle second_target;
-    HyrCombatFighterView first_view;
-    HyrCombatFighterView second_view;
-    unsigned int tick;
+static void test_attack_timing_and_cancel(void) {
+    ReaperHyrAttackProfile profile = make_attack_profile();
+    ReaperHyrAttackPhase phase = REAPER_HYR_PHASE_IDLE;
+    int admissible = -1;
 
-    assert(hyr_combat_world_init(&first_world, &config));
-    assert(hyr_combat_world_init(&second_world, &config));
-    first_agent = spawn_fighter(&first_world, -2, 0, 1u, HYR_FACING_E, HYR_CONTROL_AGENT);
-    first_target = spawn_fighter(&first_world, 2, 0, 2u, HYR_FACING_W, HYR_CONTROL_AGENT);
-    second_agent = spawn_fighter(&second_world, -2, 0, 1u, HYR_FACING_E, HYR_CONTROL_AGENT);
-    second_target = spawn_fighter(&second_world, 2, 0, 2u, HYR_FACING_W, HYR_CONTROL_AGENT);
-    assert(hyr_combat_step(&first_world) == HYR_COMBAT_OK);
-    assert(hyr_combat_step(&second_world) == HYR_COMBAT_OK);
-    first_view = fighter_view(&first_world, first_agent);
-    assert(first_view.action == HYR_ACTION_SLIDE);
-    for (tick = 0u; tick < 59u; ++tick) {
-        assert(hyr_combat_step(&first_world) == HYR_COMBAT_OK);
-        assert(hyr_combat_step(&second_world) == HYR_COMBAT_OK);
-    }
-    first_view = fighter_view(&first_world, first_agent);
-    second_view = fighter_view(&second_world, second_agent);
-    assert(first_view.position.x == second_view.position.x);
-    assert(first_view.position.y == second_view.position.y);
-    assert(first_view.health == second_view.health);
-    assert(first_view.stamina == second_view.stamina);
-    assert(first_view.action == second_view.action);
-    first_view = fighter_view(&first_world, first_target);
-    second_view = fighter_view(&second_world, second_target);
-    assert(first_view.position.x == second_view.position.x);
-    assert(first_view.position.y == second_view.position.y);
-    assert(first_view.health == second_view.health);
+    assert(reaper_hyr_attack_phase(&profile, 100u, 100u, &phase) == REAPER_HYR_OK);
+    assert(phase == REAPER_HYR_PHASE_WINDUP);
+    assert(reaper_hyr_attack_phase(&profile, 100u, 102u, &phase) == REAPER_HYR_OK);
+    assert(phase == REAPER_HYR_PHASE_WINDUP);
+    assert(reaper_hyr_attack_phase(&profile, 100u, 103u, &phase) == REAPER_HYR_OK);
+    assert(phase == REAPER_HYR_PHASE_ACTIVE);
+    assert(reaper_hyr_attack_phase(&profile, 100u, 104u, &phase) == REAPER_HYR_OK);
+    assert(phase == REAPER_HYR_PHASE_ACTIVE);
+    assert(reaper_hyr_attack_phase(&profile, 100u, 105u, &phase) == REAPER_HYR_OK);
+    assert(phase == REAPER_HYR_PHASE_RECOVERY);
+    assert(reaper_hyr_attack_phase(&profile, 100u, 109u, &phase) == REAPER_HYR_OK);
+    assert(phase == REAPER_HYR_PHASE_RECOVERY);
+    assert(reaper_hyr_attack_phase(&profile, 100u, 110u, &phase) == REAPER_HYR_OK);
+    assert(phase == REAPER_HYR_PHASE_IDLE);
+    assert(reaper_hyr_attack_phase(&profile, 101u, 100u, &phase) ==
+           REAPER_HYR_OUT_OF_RANGE);
+
+    assert(reaper_hyr_cancel_admissible(&profile, 100u, 100u, &admissible) ==
+           REAPER_HYR_OK);
+    assert(admissible == 1);
+    assert(reaper_hyr_cancel_admissible(&profile, 100u, 101u, &admissible) ==
+           REAPER_HYR_OK);
+    assert(admissible == 1);
+    assert(reaper_hyr_cancel_admissible(&profile, 100u, 102u, &admissible) ==
+           REAPER_HYR_OK);
+    assert(admissible == 0);
+
+    profile.cancel_window_ticks = (uint16_t)(profile.windup_ticks + 1u);
+    assert(reaper_hyr_attack_phase(&profile, 100u, 100u, &phase) ==
+           REAPER_HYR_INVALID_ARGUMENT);
 }
 
-static void test_agent_counters_repeated_dodges(void) {
-    HyrCombatWorld world;
-    HyrCombatConfig config = make_config();
-    HyrCombatHandle agent;
-    HyrCombatHandle evader;
-    unsigned int cycle;
-    unsigned int tick;
+static void test_contact_adjudication(void) {
+    ReaperHyrAttackProfile profile = make_attack_profile();
+    ReaperHyrAttackInstance attack;
+    ReaperHyrContactEvidence contact = make_contact(103u);
+    ReaperHyrContactResolution resolution;
 
-    assert(hyr_combat_world_init(&world, &config));
-    agent = spawn_fighter(&world, -1, 0, 1u, HYR_FACING_E, HYR_CONTROL_AGENT);
-    evader = spawn_fighter(&world, 0, 0, 2u, HYR_FACING_W, HYR_CONTROL_PLAYER);
-    /* Hold the agent while the test records an observable repeated-evasion pattern. */
-    world.fighters[agent.slot].stun_ticks = 200u;
-    for (cycle = 0u; cycle < 3u; ++cycle) {
-        const HyrCombatFacing direction = cycle == 1u ? HYR_FACING_N : HYR_FACING_S;
-        assert(hyr_combat_command(&world, evader, HYR_ACTION_DODGE, direction) == HYR_COMBAT_OK);
-        for (tick = 0u; tick < 7u; ++tick) assert(hyr_combat_step(&world) == HYR_COMBAT_OK);
-    }
-    assert(world.fighters[evader.slot].recent_action_count == 3u);
-    assert(world.fighters[agent.slot].stun_ticks > 0u);
-    world.fighters[agent.slot].stun_ticks = 0u;
-    assert(hyr_combat_step(&world) == HYR_COMBAT_OK);
-    assert(fighter_view(&world, agent).action == HYR_ACTION_SPECIAL);
+    memset(&attack, 0, sizeof(attack));
+    attack.attacker.slot = 1u;
+    attack.attacker.generation = 1u;
+    attack.target.slot = 2u;
+    attack.target.generation = 1u;
+    attack.sequence = 7u;
+    attack.start_tick = 100u;
+    attack.world_generation = 1u;
+    memset(&resolution, 0xA5, sizeof(resolution));
+
+    assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, 1u, &resolution) ==
+           REAPER_HYR_OK);
+    assert(resolution.outcome == REAPER_HYR_OUTCOME_CLEAN_HIT);
+    assert(resolution.target_damage_permille == 500u);
+    assert(resolution.target_hitstun_ticks == profile.hitstun_ticks);
+    assert(resolution.knockback_q16 == profile.knockback_q16);
+
+    contact.target_vulnerable = 0u;
+    contact.kind = REAPER_HYR_CONTACT_BLOCKED;
+    assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, 1u, &resolution) ==
+           REAPER_HYR_OK);
+    assert(resolution.outcome == REAPER_HYR_OUTCOME_BLOCKED);
+    assert(resolution.target_damage_permille == 0u);
+    assert(resolution.target_stamina_damage_permille > 0u);
+
+    contact.kind = REAPER_HYR_CONTACT_PARRIED;
+    assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, 1u, &resolution) ==
+           REAPER_HYR_OK);
+    assert(resolution.outcome == REAPER_HYR_OUTCOME_PARRIED);
+    assert(resolution.attacker_hitstun_ticks == profile.recovery_ticks);
+
+    contact.kind = REAPER_HYR_CONTACT_ARMORED;
+    assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, 1u, &resolution) ==
+           REAPER_HYR_OK);
+    assert(resolution.outcome == REAPER_HYR_OUTCOME_ARMORED);
+    assert(resolution.target_damage_permille == profile.damage_permille / 2u);
+
+    contact.kind = REAPER_HYR_CONTACT_CLEAN;
+    contact.tick = 102u;
+    assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, 1u, &resolution) ==
+           REAPER_HYR_CONTACT_NOT_ACTIVE);
+    contact.tick = 110u;
+    assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, 1u, &resolution) ==
+           REAPER_HYR_CONTACT_NOT_ACTIVE);
+
+    contact.tick = 103u;
+    contact.world_generation = 2u;
+    assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, 1u, &resolution) ==
+           REAPER_HYR_STALE_HANDLE);
+    contact.world_generation = 1u;
+    contact.attack_sequence = 8u;
+    assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, 1u, &resolution) ==
+           REAPER_HYR_SEQUENCE_MISMATCH);
+    contact.attack_sequence = 7u;
+    contact.physics_confirmed = 0u;
+    assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, 1u, &resolution) ==
+           REAPER_HYR_UNCONFIRMED_CONTACT);
+    contact.physics_confirmed = 1u;
+    contact.same_team = 1u;
+    assert(reaper_hyr_resolve_contact(&profile, &attack, &contact, 1u, &resolution) ==
+           REAPER_HYR_FRIENDLY_FIRE);
 }
 
-static void test_simultaneous_attacks_resolve_from_same_substep(void) {
-    HyrCombatWorld world;
-    HyrCombatConfig config = make_config();
-    HyrCombatHandle east;
-    HyrCombatHandle west;
-    unsigned int tick;
+static void test_decision_is_deterministic_and_rejects_bad_frame(void) {
+    ReaperHyrCombatFrame frame = make_frame();
+    ReaperHyrCombatMemory memory = {0};
+    ReaperHyrDecision first;
+    ReaperHyrDecision second;
 
-    assert(hyr_combat_world_init(&world, &config));
-    east = spawn_fighter(&world, -1, 0, 1u, HYR_FACING_E, HYR_CONTROL_PLAYER);
-    west = spawn_fighter(&world, 0, 0, 2u, HYR_FACING_W, HYR_CONTROL_PLAYER);
-    assert(hyr_combat_command(&world, east, HYR_ACTION_LIGHT_ATTACK, HYR_FACING_E) == HYR_COMBAT_OK);
-    assert(hyr_combat_command(&world, west, HYR_ACTION_LIGHT_ATTACK, HYR_FACING_W) == HYR_COMBAT_OK);
-    for (tick = 0u; tick < 5u; ++tick) assert(hyr_combat_step(&world) == HYR_COMBAT_OK);
-    assert(fighter_view(&world, east).health < HYR_COMBAT_HEALTH_MAX);
-    assert(fighter_view(&world, west).health < HYR_COMBAT_HEALTH_MAX);
-}
+    assert(reaper_hyr_combat_decide(&frame, &memory, &first) == REAPER_HYR_OK);
+    assert(reaper_hyr_combat_decide(&frame, &memory, &second) == REAPER_HYR_OK);
+    assert(first.action == second.action);
+    assert(first.reason == second.reason);
+    assert(first.utility_score == second.utility_score);
+    assert(first.confidence_permille == second.confidence_permille);
+    assert(first.distance_q16 == second.distance_q16);
+    assert(first.world_generation == second.world_generation);
+    assert(first.evaluated_tick == second.evaluated_tick);
 
-static void test_blocking_and_attack_cancel_windows(void) {
-    HyrCombatWorld world;
-    HyrCombatConfig config = make_config();
-    HyrCombatHandle attacker;
-    HyrCombatHandle defender;
-    HyrCombatFighterView view;
-    HyrCombatEvent event;
-    unsigned int tick;
-
-    assert(hyr_combat_world_init(&world, &config));
-    attacker = spawn_fighter(&world, -1, 0, 1u, HYR_FACING_E, HYR_CONTROL_PLAYER);
-    defender = spawn_fighter(&world, 0, 0, 2u, HYR_FACING_W, HYR_CONTROL_PLAYER);
-    assert(hyr_combat_command(&world, defender, HYR_ACTION_BLOCK, HYR_FACING_W) == HYR_COMBAT_OK);
-    assert(hyr_combat_command(&world, attacker, HYR_ACTION_LIGHT_ATTACK, HYR_FACING_E) == HYR_COMBAT_OK);
-    for (tick = 0u; tick < 4u; ++tick) assert(hyr_combat_step(&world) == HYR_COMBAT_OK);
-    view = fighter_view(&world, defender);
-    assert(view.health == HYR_COMBAT_HEALTH_MAX - 30u);
-    while (hyr_combat_event_pop(&world, &event)) {
-        if (event.type == HYR_EVENT_BLOCKED) break;
-    }
-    assert(event.type == HYR_EVENT_BLOCKED);
-
-    assert(hyr_combat_world_init(&world, &config));
-    attacker = spawn_fighter(&world, -1, 0, 1u, HYR_FACING_E, HYR_CONTROL_PLAYER);
-    assert(hyr_combat_command(&world, attacker, HYR_ACTION_HEAVY_ATTACK, HYR_FACING_E) == HYR_COMBAT_OK);
-    assert(hyr_combat_step(&world) == HYR_COMBAT_OK);
-    assert(hyr_combat_step(&world) == HYR_COMBAT_OK);
-    assert(hyr_combat_command(&world, attacker, HYR_ACTION_DODGE, HYR_FACING_S) == HYR_COMBAT_OK);
-    assert(fighter_view(&world, attacker).action == HYR_ACTION_DODGE);
-
-    assert(hyr_combat_world_init(&world, &config));
-    attacker = spawn_fighter(&world, -1, 0, 1u, HYR_FACING_E, HYR_CONTROL_PLAYER);
-    assert(hyr_combat_command(&world, attacker, HYR_ACTION_HEAVY_ATTACK, HYR_FACING_E) == HYR_COMBAT_OK);
-    for (tick = 0u; tick < 8u; ++tick) assert(hyr_combat_step(&world) == HYR_COMBAT_OK);
-    assert(hyr_combat_command(&world, attacker, HYR_ACTION_DODGE, HYR_FACING_S) == HYR_COMBAT_INVALID_STATE);
+    frame.world_generation = 0u;
+    memset(&first, 0x5A, sizeof(first));
+    second = first;
+    assert(reaper_hyr_combat_decide(&frame, &memory, &first) ==
+           REAPER_HYR_INVALID_ARGUMENT);
+    assert(memcmp(&first, &second, sizeof(first)) == 0);
 }
 
 int main(void) {
-    test_input_validation_and_generation();
-    test_attack_startup_and_hit_event();
-    test_dodge_uses_motion_and_invulnerability();
-    test_slide_posture_and_high_attack_window();
-    test_obstacle_and_arena_bounds();
-    test_agents_adapt_and_replay_deterministically();
-    test_agent_counters_repeated_dodges();
-    test_simultaneous_attacks_resolve_from_same_substep();
-    test_blocking_and_attack_cancel_windows();
+    test_continuous_distance();
+    test_online_decision_branches();
+    test_memory_streaks_and_validation();
+    test_attack_timing_and_cancel();
+    test_contact_adjudication();
+    test_decision_is_deterministic_and_rejects_bad_frame();
+
     puts("HopeYouRise real-time combat tests passed.");
     return 0;
 }

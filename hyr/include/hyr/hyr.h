@@ -17,6 +17,8 @@ typedef struct HyrReport { uint32_t steps; uint64_t tick, backlog; } HyrReport;
 typedef struct HyrPair { uint32_t a, b; } HyrPair;
 typedef struct HyrSurface { uint32_t *pixels; size_t buffer_bytes; uint32_t width, height, pitch_pixels; } HyrSurface;
 typedef struct HyrCamera { int32_t x, y, zoom; } HyrCamera;
+/* Canonical, endian-independent FNV-1a hash of the complete simulation state. */
+HyrStatus hyr_world_state_hash(const HyrWorld *w, uint64_t *out_hash);
 HyrStatus hyr_world_init(HyrWorld *w, uint64_t world_id, uint32_t tick_hz);
 HyrStatus hyr_entity_create(HyrWorld *w, HyrHandle *out);
 HyrStatus hyr_entity_destroy(HyrWorld *w, HyrHandle h);
