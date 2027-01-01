@@ -1,4 +1,4 @@
-#include "reaper/ecosystem_provider.h"
+#include "reaper/ecosystem_provider_host.h"
 
 #include <string.h>
 
