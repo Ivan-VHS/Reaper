@@ -1,0 +1,43 @@
+# Reaper Ecosystem Addon: Ivan-VHS/HopeYouRise
+# Layer: deterministic-game-engine | Native target: x86_64
+#
+# This module registers the provider contract and ownership boundary.
+# It does not claim the C17 engine is callable until the native ABI adapter
+# and pair-level conformance evidence are shipped by the owning repository.
+
+make ADDON_SCHEMA := "reaper.ecosystem-addon.v1"
+make ADDON_ID := "reaper.addon.hope_you_rise"
+make SOURCE_REPO := "Ivan-VHS/HopeYouRise"
+make ADDON_LAYER := "deterministic-game-engine"
+make NATIVE_TARGET := "x86_64"
+make ADDON_ROLE := "Reusable C17 game engine: deterministic simulation, entities, CPU rendering, collision, input and rollback primitives"
+make PROVIDER_MATURITY := "contract-only"
+make CAPABILITIES := [
+    "deterministic-simulation",
+    "entity-runtime",
+    "cpu-renderer",
+    "collision-queries",
+    "rollback-replay",
+    "input-runtime"
+]
+
+craft capabilities() {
+    yield CAPABILITIES
+}
+
+craft register_backend_extension() {
+    yield {
+        "schema": ADDON_SCHEMA,
+        "id": ADDON_ID,
+        "source_repo": SOURCE_REPO,
+        "layer": ADDON_LAYER,
+        "native_target": NATIVE_TARGET,
+        "capabilities": CAPABILITIES,
+        "maturity": PROVIDER_MATURITY,
+        "parity_required": true
+    }
+}
+
+craft addon_status() {
+    yield ADDON_ID ++ " | target=" ++ NATIVE_TARGET ++ " | maturity=" ++ PROVIDER_MATURITY
+}
