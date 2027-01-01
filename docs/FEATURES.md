@@ -24,7 +24,7 @@
 | Dynamic call registry | registered symbol/signature, parameter/result type validators, explicit ownership modes, effect list and fail-closed dispatch | partial; host/runtime registry; unknown targets fail closed only where calls use the registry |
 | Native effect enforcement | DAK operation→resource/right map and capability-ledger reservation/commit; Pytyliki generation-checked resource handles | partial; protected native call paths must route through DAK/adapter; source declaration is never authority |
 | Python runtime | lexer, parser, interpreter, CLI, REPL, modules | available |
-| Discourse Semantics v1 | seven composable Reaper-native speech operations, immutable discourse envelope, stable diagnostics and bounded transformations | reference-runtime implementation; C17 boundary validation only; native semantic lowering pending |
+| Diptera syntax runtime v1 | Seven bounded source builtins plus allocation-free C17 companion helpers | reference runtime + C17 companion; native source lowering not implemented |
 | Reaper Pattern System (RPS) | pattern values, transactional captures, scans, text transformations and bounded tables | design proposal; not implemented |
 | Static type analysis | conservative AST inference, numeric/operator checks, collection/index checks, mutability and call-arity diagnostics | partial; built into `reaper --check`, Studio and LSP; static-only, no source execution |
 | Compiler contract v2 | canonical type/source-map/diagnostic/Typed AST/IR schemas plus Reaper-native structural validators and shape tests | structural validation added; CI pending; semantic producers, SSA verifier and backend consumers are not yet integrated |
