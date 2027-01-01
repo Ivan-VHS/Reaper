@@ -44,6 +44,10 @@ class GitHubLinguistReadinessTests(unittest.TestCase):
             self.assertTrue(path.is_file(), item["local_path"])
             self.assertGreater(path.stat().st_size, 500)
             self.assertLess(path.stat().st_size, 20000)
+            source_bytes = path.read_bytes()
+            import hashlib
+            git_blob = hashlib.sha1(f"blob {len(source_bytes)}\\0".encode("ascii") + source_bytes).hexdigest()
+            self.assertEqual(git_blob, item["source_blob_sha"], item["local_path"])
 
     def test_source_signature_accepts_real_samples(self) -> None:
         patterns = [re.compile(value, re.MULTILINE) for value in self.signature["required_all"]]
