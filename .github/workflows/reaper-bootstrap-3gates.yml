@@ -1,0 +1,75 @@
+name: Reaper Bootstrap 3-Gate Verification
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/reaper-bootstrap-3gates.yml"
+      - "scripts/bootstrap_check.cmake"
+      - "include/reaper/stdlib_host.h"
+      - "src/stdlib_host.c"
+      - "tests/test_stdlib_host.c"
+
+permissions:
+  contents: read
+
+jobs:
+  bootstrap-3gates:
+    runs-on: ubuntu-latest
+    container: debian:bookworm-slim
+    timeout-minutes: 30
+    steps:
+      - name: Install native C17 build tools only (no Python)
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential cmake git ca-certificates
+          rm -rf /var/lib/apt/lists/*
+      - uses: actions/checkout@v4
+      - name: Prove Python is absent
+        run: |
+          if command -v python >/dev/null 2>&1 || command -v python3 >/dev/null 2>&1; then
+            echo "ERROR: Python detected in Python-absent bootstrap container"
+            exit 1
+          fi
+          echo "OK: Python is absent"
+      - name: Gate 3a - Build stage2 toolchain from C17 source without Python
+        run: |
+          cmake -S . -B build/stage2 -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON -DCMAKE_DISABLE_FIND_PACKAGE_Python3=TRUE
+          cmake --build build/stage2 --parallel 2
+      - name: Gate 1 - Verify stage2 vs stage3 byte-for-byte determinism
+        run: |
+          cmake -P scripts/bootstrap_check.cmake -DREAPER_COMPILER=build/stage2/reaper-c -DREAPER_SOURCE=examples/native/program.rpr
+          build/stage2/reaper-c --emit-asm --target dak-dabi64-v1 examples/native/program.rpr -o build/stage2.s
+          build/stage2/reaper-c --emit-asm --target dak-dabi64-v1 examples/native/program.rpr -o build/stage3.s
+          cmp -s build/stage2.s build/stage3.s
+          sha256sum build/stage2.s build/stage3.s
+          echo "GATE 1 PASS: stage2 and stage3 outputs match byte-for-byte"
+      - name: Gate 2 - Run conformance corpus and stdlib host tests on stage2
+        run: |
+          ctest --test-dir build/stage2 --output-on-failure
+          build/stage2/reaper-stdlib-host-tests
+          build/stage2/reaper-c --check-program examples/native/program.rpr
+          build/stage2/reaper-c --run-dabi64-program tests/fixtures/dabi64_lir_smoke.rpr > build/dabi64-lir.out
+          test -s build/dabi64-lir.out
+          echo "GATE 2 PASS: CTest, stdlib_host, and DABI64 LIR smoke passed"
+      - name: Gate 3b - Emit SHA-256 verified seed manifest
+        run: |
+          mkdir -p build/evidence
+          {
+            echo "GATE=reaper-bootstrap-3gates"
+            echo "SHA=$(git rev-parse HEAD)"
+            build/stage2/reaper-bootstrap-evidence sha256 selfhost/compiler.rpr
+            build/stage2/reaper-bootstrap-evidence sha256 selfhost/compiler_pipeline.rpr
+            build/stage2/reaper-bootstrap-evidence sha256 src/stdlib_host.c
+            sha256sum build/stage2/reaper-c build/stage2.s
+          } | tee build/evidence/bootstrap-seed.sha256
+          echo "GATE 3 PASS: Python-absent seed manifest recorded"
+      - name: Upload bootstrap evidence artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: reaper-bootstrap-3gates-evidence
+          path: |
+            build/evidence/bootstrap-seed.sha256
+            build/stage2.s
+            build/dabi64-lir.out
