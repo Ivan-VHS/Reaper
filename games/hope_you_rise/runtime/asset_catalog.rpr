@@ -1,0 +1,154 @@
+# HopeYouRise content catalog and cooking graph v2.
+# Reaper validates manifests and dependency order; file access and cooking are host effects.
+
+export make HYRAC_SCHEMA := "hope-you-rise.asset-catalog/v2"
+export make HYRAC_ASSET_SCHEMA := "hope-you-rise.asset/v2"
+export make HYRAC_MAX_ASSETS := 4096
+export make HYRAC_MAX_PATH_LENGTH := 512
+export make HYRAC_MAX_PACKAGE_BYTES := 17179869184
+export make HYRAC_KINDS := ["texture", "mesh", "material", "animation", "audio-cue", "font", "scene", "shader", "script"]
+
+export craft hyrac_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+export craft hyrac_digest_valid(digest) {
+    when kind(digest) != "text" or size(digest) != 64 { yield false }
+    each character in lower(digest) {
+        when not contains("0123456789abcdef", character) { yield false }
+    }
+    yield true
+}
+
+export craft hyrac_path_valid(path) {
+    when kind(path) != "text" or size(path) < 1 or size(path) > HYRAC_MAX_PATH_LENGTH or
+         contains(path, "..") or contains(path, "\\") or
+         path[0] == "/" or contains(path, ":") {
+        yield false
+    }
+    yield true
+}
+
+# Asset: [schema, id, kind, relative_path, digest, byte_size, revision, dependencies].
+export craft hyrac_asset_valid(asset) {
+    when kind(asset) != "list" or size(asset) != 8 or
+         asset[0] != HYRAC_ASSET_SCHEMA or
+         not hyrac_integer_between(asset[1], 1, 9007199254740991) or
+         not contains(HYRAC_KINDS, asset[2]) or
+         not hyrac_path_valid(asset[3]) or
+         not hyrac_digest_valid(asset[4]) or
+         not hyrac_integer_between(asset[5], 1, HYRAC_MAX_PACKAGE_BYTES) or
+         not hyrac_integer_between(asset[6], 1, 9007199254740991) or
+         kind(asset[7]) != "list" or
+         size(unique(asset[7])) != size(asset[7]) {
+        yield false
+    }
+    each dependency in asset[7] {
+        when not hyrac_integer_between(dependency, 1, 9007199254740991) or
+             dependency == asset[1] {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft hyrac_asset_find(assets, asset_id) {
+    each asset in assets {
+        when asset[1] == asset_id { yield asset }
+    }
+    yield []
+}
+
+# Catalog: [schema, catalog_revision, assets].
+export craft hyrac_catalog_valid(catalog) {
+    when kind(catalog) != "list" or size(catalog) != 3 or
+         catalog[0] != HYRAC_SCHEMA or
+         not hyrac_integer_between(catalog[1], 1, 9007199254740991) or
+         kind(catalog[2]) != "list" or size(catalog[2]) > HYRAC_MAX_ASSETS {
+        yield false
+    }
+    vary ids := []
+    vary paths := []
+    each asset in catalog[2] {
+        when not hyrac_asset_valid(asset) or
+             contains(ids, asset[1]) or contains(paths, asset[3]) {
+            yield false
+        }
+        change ids := push(ids, asset[1])
+        change paths := push(paths, asset[3])
+    }
+    each asset in catalog[2] {
+        each dependency in asset[7] {
+            when not contains(ids, dependency) { yield false }
+        }
+    }
+    yield true
+}
+
+# Stable Kahn ordering. The input order resolves ties; cycles and missing nodes fail closed.
+export craft hyrac_cook_order(catalog) {
+    when not hyrac_catalog_valid(catalog) { yield ["ERR", "HYRAC-E0001"] }
+    vary remaining := []
+    each asset in catalog[2] {
+        change remaining := push(remaining, asset[1])
+    }
+    vary ordered := []
+    vary passes := 0
+    loop while size(remaining) > 0 and passes < size(catalog[2]) {
+        vary next_remaining := []
+        vary progress := false
+        each asset_id in remaining {
+            make asset := hyrac_asset_find(catalog[2], asset_id)
+            vary ready := true
+            each dependency in asset[7] {
+                when contains(remaining, dependency) { change ready := false }
+            }
+            when ready {
+                change ordered := push(ordered, asset_id)
+                change progress := true
+            } otherwise {
+                change next_remaining := push(next_remaining, asset_id)
+            }
+        }
+        when not progress { yield ["ERR", "HYRAC-E0002"] }
+        change remaining := next_remaining
+        change passes := passes + 1
+    }
+    when size(remaining) != 0 { yield ["ERR", "HYRAC-E0003"] }
+    yield ["OK", ordered]
+}
+
+export craft hyrac_package_budget_valid(catalog, selected_ids, byte_budget) {
+    when not hyrac_catalog_valid(catalog) or
+         kind(selected_ids) != "list" or
+         not hyrac_integer_between(byte_budget, 1, HYRAC_MAX_PACKAGE_BYTES) or
+         size(unique(selected_ids)) != size(selected_ids) {
+        yield false
+    }
+    make order := hyrac_cook_order(catalog)
+    when order[0] != "OK" { yield false }
+    vary total_bytes := 0
+    each asset_id in selected_ids {
+        make asset := hyrac_asset_find(catalog[2], asset_id)
+        when size(asset) != 8 { yield false }
+        when total_bytes > byte_budget - asset[5] { yield false }
+        change total_bytes := total_bytes + asset[5]
+        each dependency in asset[7] {
+            when not contains(selected_ids, dependency) { yield false }
+        }
+    }
+    yield true
+}
+
+export craft hyrac_contract_valid() {
+    make digest := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    make texture := [HYRAC_ASSET_SCHEMA, 1, "texture", "textures/fighter/body.ktx2", digest, 4096, 1, []]
+    make material := [HYRAC_ASSET_SCHEMA, 2, "material", "materials/fighter.mat", digest, 256, 1, [1]]
+    make catalog := [HYRAC_SCHEMA, 1, [texture, material]]
+    when not hyrac_catalog_valid(catalog) { yield false }
+    make order := hyrac_cook_order(catalog)
+    when order[0] != "OK" or order[1] != [1, 2] { yield false }
+    yield not hyrac_package_budget_valid(catalog, [2], 8192) and
+        hyrac_package_budget_valid(catalog, [1, 2], 8192)
+}
