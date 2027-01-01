@@ -1,0 +1,152 @@
+{
+  "schema": "ivan-vhs.reaper-ecosystem-adoption.v1",
+  "version": 1,
+  "captured_on": "2027-01-01",
+  "owner_repository": "Ivan-VHS/Reaper",
+  "canonical_language": "Reaper",
+  "source_extension": ".rpr",
+  "python_target_policy": "NOT_ALLOWED_IN_TARGET_PRODUCTION_PATHS",
+  "migration_status": "IN_PROGRESS",
+  "qualification": "Counts are tracked-file extension counts from each repository's main tree. They do not prove a file is executable, production-reachable, or already migrated.",
+  "repositories": [
+    {
+      "name": "Pytyliki",
+      "rpr_files": 362,
+      "python_files": 0,
+      "native_boundary": [
+        "C11 hardware core",
+        "Rust EDAC adapter"
+      ],
+      "domain": "hardware inspection, evidence and diagnostics"
+    },
+    {
+      "name": "Reaper",
+      "rpr_files": 3164,
+      "python_files": 0,
+      "native_boundary": [
+        "C17 runtime/ABI",
+        "DABI64/ELF"
+      ],
+      "domain": "language, compiler, standard library and toolchain",
+      "migration_note": "Native C17 coverage and self-hosted bootstrap remain partial; compatibility-host retirement is a hard gate."
+    },
+    {
+      "name": "OPlague",
+      "rpr_files": 469,
+      "python_files": 0,
+      "native_boundary": [
+        "Rust/Slint desktop",
+        "Windows PnP and driver APIs"
+      ],
+      "domain": "device and driver workbench workflows"
+    },
+    {
+      "name": "VentuSample",
+      "rpr_files": 344,
+      "python_files": 0,
+      "native_boundary": [
+        "C++20/C11 DSP",
+        "Qt desktop"
+      ],
+      "domain": "music generation and sample-pack orchestration"
+    },
+    {
+      "name": "DAK",
+      "rpr_files": 6256,
+      "python_files": 0,
+      "native_boundary": [
+        "C11 kernel/driver/boot",
+        "C++20/Qt desktop"
+      ],
+      "domain": "OS policy, service orchestration and system applications"
+    },
+    {
+      "name": "Kaskad",
+      "rpr_files": 293,
+      "python_files": 0,
+      "native_boundary": [
+        "optional verified C/C++ compute kernels"
+      ],
+      "domain": "mathematical theory and reproducible research"
+    },
+    {
+      "name": "SAM",
+      "rpr_files": 300,
+      "python_files": 0,
+      "native_boundary": [
+        "C#/.NET host contracts",
+        "authenticated GitHub adapter"
+      ],
+      "domain": "delivery policy, merge queues and audit"
+    },
+    {
+      "name": "Kungen",
+      "rpr_files": 199,
+      "python_files": 0,
+      "native_boundary": [
+        "native desktop/filesystem presentation"
+      ],
+      "domain": "handbook reader and curriculum workflows"
+    },
+    {
+      "name": "Potreby",
+      "rpr_files": 2451,
+      "python_files": 1618,
+      "native_boundary": [
+        "C++20 combat/rendering",
+        "C11 platform primitives"
+      ],
+      "domain": "game rules, combat, AI and replay",
+      "migration_note": "Large tracked legacy Python surface; migrate behavior-first with golden parity fixtures before removal."
+    },
+    {
+      "name": "DIND",
+      "rpr_files": 400,
+      "python_files": 0,
+      "native_boundary": [
+        "native media codecs and rendering providers"
+      ],
+      "domain": "animation, compositing and production orchestration"
+    },
+    {
+      "name": "Noi",
+      "rpr_files": 95,
+      "python_files": 0,
+      "native_boundary": [
+        "C++20 media/frame kernel",
+        "FFmpeg/FFplay adapters"
+      ],
+      "domain": "offline media workstation workflows"
+    },
+    {
+      "name": "Builder-UPT",
+      "rpr_files": 61,
+      "python_files": 0,
+      "native_boundary": [
+        "OS process-spawn adapter",
+        "external compiler/build tools"
+      ],
+      "domain": "build graph, execution and release policy"
+    },
+    {
+      "name": "HopeYouRise",
+      "rpr_files": 49,
+      "python_files": 12,
+      "native_boundary": [
+        "C17 game runtime",
+        "C#/.NET editor",
+        "optional Zig kernels"
+      ],
+      "domain": "reusable game engine policy and integration",
+      "migration_note": "Tracked Python compatibility/tool files remain migration targets; keep the C17 engine as the real-time runtime boundary."
+    }
+  ],
+  "acceptance_gates": [
+    "Every product behavior has a canonical Reaper source module.",
+    "Every native component is behind an explicit versioned ABI and Reaper adapter.",
+    "Golden fixtures prove behavior parity for migrated features.",
+    "No Python dependency remains in production build, install, runtime, test, first-party tooling or release paths.",
+    "Reaper can build, test, package and release itself on a clean host with Python absent.",
+    "Legacy sources are removed only after all consumers and parity gates are verified."
+  ]
+}
