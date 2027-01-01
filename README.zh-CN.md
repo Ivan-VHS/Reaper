@@ -49,19 +49,19 @@ Reaper 是面向 `.rpr` 源文件的流程优先编程语言与工具链。其�
 
 ```bash
 reaper --version
-python -m reaper --repl
+reaper --repl
 ```
 
 **仅检查源文件，不执行程序**
 
 ```bash
-python -m reaper --check path/to/program.rpr
+reaper --check path/to/program.rpr
 ```
 
 **运行源文件**
 
 ```bash
-python -m reaper path/to/program.rpr
+reaper path/to/program.rpr
 ```
 
 Optional native targets:
