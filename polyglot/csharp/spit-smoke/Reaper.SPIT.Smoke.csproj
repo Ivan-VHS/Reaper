@@ -9,5 +9,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../spit/Reaper.SPIT.csproj" />
+    <ProjectReference Include="../spit-roslyn/Reaper.SPIT.Roslyn.csproj" />
   </ItemGroup>
 </Project>

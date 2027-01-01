@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ivan-VHS/Reaper/blob/main/schemas/spit-api-snapshot.v1.schema.json",
+  "title": "SPIT API Snapshot v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "formatVersion",
+    "projectFile",
+    "targetFrameworks",
+    "sourceDigest",
+    "members",
+    "diagnostics",
+    "isComplete",
+    "digest"
+  ],
+  "properties": {
+    "formatVersion": { "const": 1 },
+    "projectFile": { "type": "string", "minLength": 1 },
+    "targetFrameworks": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+    "sourceDigest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "members": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "signature", "sourcePath", "line", "isAbstractContract"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "kind": { "enum": ["type", "delegate", "method", "constructor", "property", "indexer", "field", "event", "enum-member"] },
+          "signature": { "type": "string" },
+          "sourcePath": { "type": "string" },
+          "line": { "type": "integer", "minimum": 1 },
+          "isAbstractContract": { "type": "boolean" }
+        }
+      }
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "message", "sourcePath", "line"],
+        "properties": {
+          "code": { "type": "string" },
+          "message": { "type": "string" },
+          "sourcePath": { "type": "string" },
+          "line": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "isComplete": { "type": "boolean" },
+    "digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+  }
+}

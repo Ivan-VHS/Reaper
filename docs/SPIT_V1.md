@@ -4,10 +4,10 @@
 **Assembly:** Reaper.SPIT  
 **Owner:** Reaper  
 **Implementation:** C# 14 / .NET 10  
-**Signature capability:** Project Compass & Impact Radar  
+**Signature capabilities:** Project Compass, Impact Radar and Roslyn API Radar  
 **Consistency substrate:** Atomic State Weave
 
-.SPIT is one managed C# assembly with one runtime facade. It is not a replacement for the Reaper language/compiler and does not create a second Reaper runtime. Its purpose is to make existing .NET workspaces easier to understand, change and govern without silently executing their code.
+.SPIT is a small C# framework composed of a stable core assembly, an optional Roslyn extension and a global CLI. It is not a replacement for the Reaper language/compiler and does not create a second Reaper runtime. Its purpose is to make existing .NET workspaces easier to understand, change and govern without silently executing their code.
 
 ## 1. Project Compass & Impact Radar
 
@@ -74,14 +74,15 @@ Snapshots, node/edge diffs and compare-and-swap restoration preserve explicit ch
 
 Project Compass uses the same graph primitives to anchor its workspace identity. An evolution plan carries that graph digest, so a plan can be rejected as stale by a host if the workspace is re-inspected and has changed. The current version exposes the binding, but does not yet implement a file-edit apply engine.
 
-## 4. One assembly, bounded internal responsibilities
+## 4. Core assembly and optional integrations
 
-The public namespace is Reaper.SPIT. The internal responsibilities are part of one assembly:
+The core public namespace is Reaper.SPIT. The optional Roslyn extension is a separate package, Reaper.SPIT.Roslyn, so consumers that only need workspace inventory and state graphs do not need the compiler-platform dependency. The CLI is a separate global-tool package. The bounded responsibilities are:
 
 | Internal area | Responsibility |
 |---|---|
 | Project Compass | Workspace inventory, project/package map, findings and recommendations |
 | Impact Radar | Direct and transitive dependency blast radius |
+| Roslyn API Radar | Optional source-level public API snapshots and compatibility comparison |
 | Atomic State Weave | Immutable graph, deterministic identity, transactions and snapshots |
 | Service registry | Service construction, lifecycle, cancellation and reverse-order shutdown |
 | Framework catalog | Metadata-only detection of external .NET framework usage |
@@ -119,9 +120,11 @@ The same assembly is exposed through a small CLI client:
 dotnet run --project polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj -- doctor .
 dotnet run --project polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj -- impact . src/Core/Core.csproj
 dotnet run --project polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj -- plan .
+dotnet run --project polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj -- api snapshot src/Core/Core.csproj --out api-baseline.spit-api.json
+dotnet run --project polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj -- api compare api-baseline.spit-api.json src/Core/Core.csproj
 ~~~
 
-`doctor` prints the workspace report, `impact` prints downstream consumers and dependency depth, and `plan` prints the digest-bound review actions. Exit codes are 0 for no warnings/errors, 1 when warnings exist, 2 for errors, and 64 for invalid command usage.
+`doctor` prints the workspace report, `impact` prints downstream consumers and dependency depth, and `plan` prints the digest-bound review actions. For workspace commands, exit codes are 0 for no warnings/errors, 1 when warnings exist, 2 for errors, and 64 for invalid command usage. API comparison returns 0 for a complete comparison without breaking differences, 3 for breaking differences, and 1 when the scan is incomplete.
 
 ## 8. Library API
 
@@ -161,38 +164,59 @@ dotnet build polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj --configuration Rel
 dotnet run --project polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj -- doctor polyglot/csharp
 ~~~
 
-The package-free smoke suite covers deterministic graph identity, transaction conflicts and restoration, dependency impact depth, package-version drift, central package version lookup, static framework detection, DTD rejection, secret redaction, UI-tree validation, service lifecycle, SDK discovery and deny-by-default tool execution.
+The smoke suite covers deterministic graph identity, transaction conflicts and restoration, dependency impact depth, package-version drift, central package version lookup, static framework detection, DTD rejection, Roslyn snapshot determinism, implementation-only changes, breaking API changes, secret redaction, UI-tree validation, service lifecycle, SDK discovery and deny-by-default tool execution.
 
-The GitHub Actions workflow is configured to run these checks on Linux, Windows and macOS with the .NET 10 SDK.
+The GitHub Actions workflow is configured to run these checks on Linux, Windows and macOS with the .NET 10 SDK. The CI path also builds the optional Roslyn package and verifies snapshot/compare on the core project.
 
 
 ## 10. Official .NET distribution
 
-.SPIT is distributed as two NuGet packages, the standard package feed used by the .NET CLI:
+.SPIT 0.2.0 is prepared as three NuGet packages, the standard package feed used by the .NET CLI:
 
-- `Reaper.SPIT` exposes the `Reaper.SPIT` C# library API.
+- `Reaper.SPIT` exposes the core `Reaper.SPIT` C# API.
+- `Reaper.SPIT.Roslyn` exposes the optional Roslyn public API snapshot and compatibility API.
 - `Reaper.SPIT.Tool` installs the `spit` cross-platform .NET global command.
 
 Install the library into an application:
 
 ~~~sh
-dotnet add package Reaper.SPIT --version 0.1.0
+dotnet add package Reaper.SPIT --version 0.2.0
 ~~~
 
-Install the global tool:
+Install the optional Roslyn extension and the global tool:
 
 ~~~sh
-dotnet tool install --global Reaper.SPIT.Tool --version 0.1.0
+dotnet add package Reaper.SPIT.Roslyn --version 0.2.0
+dotnet tool install --global Reaper.SPIT.Tool --version 0.2.0
 spit doctor .
 spit impact . src/Core/Core.csproj
 spit plan .
+spit api snapshot src/Core/Core.csproj --out api-baseline.spit-api.json
+spit api compare api-baseline.spit-api.json src/Core/Core.csproj
 ~~~
 
-Both packages target .NET 10 and carry the repository's Apache-2.0 license. The global tool depends on the library package rather than embedding a separate copy of the runtime.
+All packages target .NET 10 and carry the repository's Apache-2.0 license. The core package has no Roslyn dependency; the optional extension adds Microsoft.CodeAnalysis.CSharp 5.13.0. The global tool depends on the core and Roslyn package rather than embedding a second copy of either implementation.
 
-The repository builds both packages in CI. Publishing is gated by a `spit-v<version>` Git tag and the GitHub Actions secret `NUGET_API_KEY`; see [SPIT NuGet distribution](SPIT_NUGET.md). A tag does not bypass NuGet.org package-ID ownership, validation or acceptance. The source repository and CI workflow prepare a public release but do not impersonate a Microsoft-maintained C# component or modify the C# compiler.
+The repository builds all three packages in CI. Publishing is gated by a `spit-v<version>` Git tag and the GitHub Actions secret `NUGET_API_KEY`; see [SPIT NuGet distribution](SPIT_NUGET.md). A tag does not bypass NuGet.org package-ID ownership, validation or acceptance. The source repository and CI workflow prepare a public release but do not impersonate a Microsoft-maintained C# component or modify the C# compiler.
 
-## 11. Maturity and exclusions
+## 11. Roslyn API Radar (0.2.0)
+
+The optional package Reaper.SPIT.Roslyn adds a syntax-level public API baseline and comparison engine. It uses Roslyn C# syntax trees to produce a deterministic JSON snapshot with a SHA-256 digest and then compares that snapshot to the current source tree.
+
+The current member set covers externally visible types, delegates, methods, constructors, properties, indexers, fields, events and enum members. Bodies are removed from signatures so a change confined to a method body is not reported as an API break. Removed or changed API identities/signatures are breaking. Added ordinary public members are informational. A newly added abstract interface or abstract-base contract member is conservatively marked as potentially breaking.
+
+The scanner bounds source-file count, directory traversal and per-file/total bytes; skips VCS/build directories and symbolic links; and marks parse errors, conditional-compilation directives or incomplete scans as incomplete. The CLI supports:
+
+~~~sh
+spit api snapshot src/Core/Core.csproj --out api-baseline.spit-api.json
+spit api compare api-baseline.spit-api.json src/Core/Core.csproj
+~~~
+
+Exit code 0 means no breaking differences were found, 3 means breaking API changes were found, and 1 means the analysis was incomplete. An incomplete result must not pass a compatibility gate.
+
+This is not compiler semantic analysis. It does not evaluate MSBuild, compile items, solution configurations, target-specific define constants, generated source, compiler-synthesized members or referenced assemblies. Projects with conditional compilation are marked incomplete. The result is evidence for code review, not proof of binary compatibility or a full SemVer oracle. See [SPIT API Radar v1](SPIT_API_RADAR_V1.md).
+
+## 12. Maturity and exclusions
 
 The current implementation is a usable static project-inspection and planning slice, not a universal .NET IDE or MSBuild replacement.
 
@@ -200,7 +224,7 @@ Not claimed:
 
 - full MSBuild evaluation or condition/property-function execution;
 - exact parsing of solution filters and configuration-specific solution membership;
-- semantic API impact analysis or Roslyn analyzer parity;
+- full semantic API compatibility analysis, binary metadata compatibility or Roslyn analyzer parity; the optional API Radar is a syntax-level public declaration comparison;
 - automatic source/project-file edits or a transactional file-apply engine;
 - automatic NuGet version selection, restore, vulnerability feeds or package installation;
 - production WPF, WinUI, MAUI, Avalonia or Uno renderers;

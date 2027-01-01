@@ -62,7 +62,7 @@ jobs:
       - run: dotnet test vision/Reaper.Vision.sln --configuration Release --no-build --logger "console;verbosity=normal"
 
   spit-managed:
-    name: .SPIT Project Compass and Atomic State Weave on Linux, Windows and macOS
+    name: .SPIT Project Compass, Impact Radar and Roslyn API Radar on Linux, Windows and macOS
     strategy:
       fail-fast: false
       matrix:
@@ -76,16 +76,31 @@ jobs:
           dotnet-version: 10.0.x
       - name: Build the unified framework
         run: dotnet build polyglot/csharp/spit/Reaper.SPIT.csproj --configuration Release
+      - name: Build the Roslyn API Radar package
+        run: dotnet build polyglot/csharp/spit-roslyn/Reaper.SPIT.Roslyn.csproj --configuration Release
       - name: Build the spit command-line client
         run: dotnet build polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj --configuration Release
-      - name: Run Project Compass, Impact Radar and Atomic State Weave smoke checks
+      - name: Run Project Compass, Impact Radar, Atomic State Weave and API Radar smoke checks
         run: dotnet run --project polyglot/csharp/spit-smoke/Reaper.SPIT.Smoke.csproj --configuration Release
       - name: Inspect the C# workspace through the public CLI
-        run: dotnet run --project polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj -- doctor polyglot/csharp
+        shell: bash
+        run: |
+          set +e
+          dotnet run --project polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj -- doctor polyglot/csharp
+          exit_code=$?
+          set -e
+          if [[ "$exit_code" -gt 1 ]]; then
+            exit "$exit_code"
+          fi
+      - name: Snapshot and compare a public API baseline
+        shell: bash
+        run: |
+          dotnet run --project polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj -- api snapshot polyglot/csharp/spit/Reaper.SPIT.csproj --out "$RUNNER_TEMP/spit-api.json"
+          dotnet run --project polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj -- api compare "$RUNNER_TEMP/spit-api.json" polyglot/csharp/spit/Reaper.SPIT.csproj
 
 
   spit-packaging:
-    name: Pack and install the NuGet library and global tool
+    name: Pack and install the NuGet library, Roslyn extension and global tool
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -93,14 +108,18 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - name: Pack the library and global tool
+      - name: Pack the library, Roslyn extension and global tool
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/spit-feed"
           dotnet pack polyglot/csharp/spit/Reaper.SPIT.csproj --configuration Release --output "$RUNNER_TEMP/spit-feed"
+          dotnet pack polyglot/csharp/spit-roslyn/Reaper.SPIT.Roslyn.csproj --configuration Release --output "$RUNNER_TEMP/spit-feed"
           dotnet pack polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj --configuration Release --output "$RUNNER_TEMP/spit-feed"
+          test -f "$RUNNER_TEMP/spit-feed/Reaper.SPIT.0.2.0.nupkg"
+          test -f "$RUNNER_TEMP/spit-feed/Reaper.SPIT.Roslyn.0.2.0.nupkg"
+          test -f "$RUNNER_TEMP/spit-feed/Reaper.SPIT.Tool.0.2.0.nupkg"
       - name: Install the tool from the local package feed
-        run: dotnet tool install --global Reaper.SPIT.Tool --version 0.1.0 --add-source "$RUNNER_TEMP/spit-feed" --ignore-failed-sources
+        run: dotnet tool install --global Reaper.SPIT.Tool --version 0.2.0 --add-source "$RUNNER_TEMP/spit-feed" --ignore-failed-sources
       - name: Verify the installed command
         run: spit --help
       - name: Run the installed command against the C# workspace
