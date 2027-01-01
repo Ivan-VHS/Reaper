@@ -42,8 +42,8 @@ jobs:
           tar -xzf src/domains/genreflow/bootstrap-c17/source.tar.gz -C "$RUNNER_TEMP"
       - name: Configure and build C17 compiler
         run: |
-          scripts/cmake -S "$RUNNER_TEMP/genref-bootstrap" -B "$RUNNER_TEMP/genref-build" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
-          scripts/cmake --build "$RUNNER_TEMP/genref-build" --parallel 2
+          cmake -S "$RUNNER_TEMP/genref-bootstrap" -B "$RUNNER_TEMP/genref-build" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+          cmake --build "$RUNNER_TEMP/genref-build" --parallel 2
       - name: Run C17 compiler tests/conformance
         run: ctest --test-dir "$RUNNER_TEMP/genref-build" --output-on-failure
       - name: Validate GENREFLOW VS Code src/language contribution
@@ -51,16 +51,16 @@ jobs:
           node <<'NODE'
           const fs = require("node:fs");
           const manifest = JSON.parse(fs.readFileSync("src/editors/vscode/package.json", "utf8"));
-          const src/grammar = JSON.parse(fs.readFileSync("src/editors/vscode/syntaxes/genreflow.tmLanguage.json", "utf8"));
-          const src/language = manifest.contributes.languages.find((item) => item.id === "genreflow");
+          const grammar = JSON.parse(fs.readFileSync("src/editors/vscode/syntaxes/genreflow.tmLanguage.json", "utf8"));
+          const language = manifest.contributes.languages.find((item) => item.id === "genreflow");
           const contribution = manifest.contributes.grammars.find((item) => item.language === "genreflow");
-          const src/reaper = manifest.contributes.languages.find((item) => item.id === "src/reaper");
+          const reaper = manifest.contributes.languages.find((item) => item.id === "reaper");
           const most = manifest.contributes.languages.find((item) => item.id === "most");
-          const reaperGrammar = manifest.contributes.grammars.find((item) => item.language === "src/reaper");
+          const reaperGrammar = manifest.contributes.grammars.find((item) => item.language === "reaper");
           const reaperSyntax = JSON.parse(fs.readFileSync("src/editors/vscode/syntaxes/reaper.tmLanguage.json", "utf8"));
-          if (!src/language || !language.extensions.includes(".gen")) throw new Error("GENREFLOW .gen registration missing");
+          if (!language || !language.extensions.includes(".gen")) throw new Error("GENREFLOW .gen registration missing");
           if (!contribution || contribution.scopeName !== "source.genreflow" || grammar.scopeName !== "source.genreflow") throw new Error("GENREFLOW TextMate src/grammar mismatch");
-          if (!src/reaper || !reaper.extensions.includes(".rpr") || !reaper.extensions.includes(".rpr2")) throw new Error("Reaper source registration missing");
+          if (!reaper || !reaper.extensions.includes(".rpr") || !reaper.extensions.includes(".rpr2")) throw new Error("Reaper source registration missing");
           if (!reaperGrammar || reaperGrammar.scopeName !== "source.reaper" || reaperSyntax.scopeName !== "source.reaper") throw new Error("Reaper TextMate src/grammar mismatch");
           if (!most || most.extensions.length !== 1 || most.extensions[0] !== ".most") throw new Error("MOST profile must remain separate from canonical Reaper");
           console.log("GENREFLOW_VSCODE_REGISTRATION:PASS");
@@ -169,8 +169,8 @@ jobs:
           grep -qx "REAPER_REPO_RULE_ENGINE_V1:PASS" repo-rule-engine-vm.txt
       - name: Build and test C17 repository-rule host contract
         run: |
-          scripts/cmake -S . -B build/repo-rule-host -DREAPER_BUILD_TESTS=ON
-          scripts/cmake --build build/repo-rule-host --target reaper-repo-rule-host-contract-tests
+          cmake -S . -B build/repo-rule-host -DREAPER_BUILD_TESTS=ON
+          cmake --build build/repo-rule-host --target reaper-repo-rule-host-contract-tests
           ctest --test-dir build/repo-rule-host --output-on-failure -R native-repo-rule-host-contract
       - name: Validate Ventu audio quality director
         run: |
@@ -296,10 +296,10 @@ jobs:
         run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v7
       - name: Configure HYR and Reaper src/native config/policy tests
-        run: scripts/cmake -S . -B build-hyr -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON
+        run: cmake -S . -B build-hyr -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON
       - name: Build the standalone engine and integration libraries
         run: >
-          scripts/cmake --build build-hyr --parallel 2 --target
+          cmake --build build-hyr --parallel 2 --target
           src/hyr hyr-tests
           reaper_hope_you_rise_combat reaper_hope_you_rise_presentation
           reaper-hyr-combat-tests reaper-hyr-presentation-tests
