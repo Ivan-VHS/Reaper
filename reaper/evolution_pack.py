@@ -8,7 +8,7 @@ from typing import Any, Callable
 from .errors import ReaperRuntimeError
 from . import result as result_profile
 from .lexer import Token
-from .runtime import ResultValue
+from .streaming import ResultValue
 
 BUILTIN_NAMES = frozenset({
     "ok", "err", "is_ok", "is_err", "unwrap", "unwrap_or", "result_map",
@@ -87,9 +87,17 @@ def install_evolution_builtins(interpreter: Any, register: Callable[..., None]) 
     def err(message: Any) -> result_profile.ResultValue:
         return result_profile.err("RPR-EVO-0001", interpreter._display(message))
 
+    def is_ok_value(value: Any) -> bool:
+        return (isinstance(value, ResultValue) and value.is_ok) or tagged(value, "ok")
+
+    def is_err_value(value: Any) -> bool:
+        return (isinstance(value, ResultValue) and value.is_err) or tagged(value, "err")
+
     def unwrap(value: Any) -> Any:
-        if isinstance(value, result_profile.ResultValue):
-            return result_profile.result_value(value)
+        if isinstance(value, ResultValue):
+            if value.is_ok:
+                return value.value
+            raise ReaperRuntimeError(str(value.error))
         if tagged(value, "ok"):
             return value["value"]
         if tagged(value, "err"):
@@ -97,8 +105,8 @@ def install_evolution_builtins(interpreter: Any, register: Callable[..., None]) 
         raise TypeError("unwrap() expects an ok() or err() result")
 
     def unwrap_or(value: Any, fallback: Any) -> Any:
-        if isinstance(value, result_profile.ResultValue):
-            return result_profile.result_or(value, fallback)
+        if isinstance(value, ResultValue):
+            return value.value if value.is_ok else fallback
         if tagged(value, "ok"):
             return value["value"]
         if tagged(value, "err"):
@@ -106,10 +114,8 @@ def install_evolution_builtins(interpreter: Any, register: Callable[..., None]) 
         raise TypeError("unwrap_or() expects an ok() or err() result")
 
     def result_map(value: Any, fn: Any) -> Any:
-        if isinstance(value, result_profile.ResultValue):
-            return result_profile.result_map(
-                value, fn, lambda callback_fn, args: call(callback_fn, *args)
-            )
+        if isinstance(value, ResultValue):
+            return ResultValue.ok(call(fn, value.value)) if value.is_ok else value
         if tagged(value, "err"):
             return value
         if not tagged(value, "ok"):
@@ -117,10 +123,13 @@ def install_evolution_builtins(interpreter: Any, register: Callable[..., None]) 
         return ok(call(fn, value["value"]))
 
     def result_bind(value: Any, fn: Any) -> Any:
-        if isinstance(value, result_profile.ResultValue):
-            return result_profile.result_and_then(
-                value, fn, lambda callback_fn, args: call(callback_fn, *args)
-            )
+        if isinstance(value, ResultValue):
+            if not value.is_ok:
+                return value
+            result = call(fn, value.value)
+            if not isinstance(result, ResultValue):
+                raise TypeError("result_bind() callback must return an Ok or Err result")
+            return result
         if tagged(value, "err"):
             return value
         if not tagged(value, "ok"):
@@ -137,8 +146,8 @@ def install_evolution_builtins(interpreter: Any, register: Callable[..., None]) 
             return ResultValue.err(str(failure))
 
     def recover(value: Any, fallback: Any) -> Any:
-        if isinstance(value, result_profile.ResultValue):
-            return result_profile.result_or(value, fallback)
+        if isinstance(value, ResultValue):
+            return value.value if value.is_ok else fallback
         if tagged(value, "ok"):
             return value["value"]
         if tagged(value, "err"):
@@ -470,9 +479,10 @@ def install_evolution_builtins(interpreter: Any, register: Callable[..., None]) 
         ("result_map", result_map, 2, 2), ("result_bind", result_bind, 2, 2),
         ("try_call", try_call, 1, 9), ("recover", recover, 2, 2),
         ("some", lambda v: {"tag": "some", "value": v}, 1, 1),
-        ("is_some", lambda v: tagged(v, "some"), 1, 1), ("is_none", lambda v: tagged(v, "none") or v is None, 1, 1),
-        ("some_value", lambda v: v.value if getattr(v, "is_some", False) else (v["value"] if tagged(v, "some") else (_raise("some_value() expects some(value)"))), 1, 1),
-        ("coalesce", lambda v, fallback: fallback if v is None else v, 2, 2),
+        ("is_some", lambda v: (getattr(v, "is_some", False) is True) or tagged(v, "some"), 1, 1),
+        ("is_none", lambda v: v is None or (hasattr(v, "is_some") and not v.is_some) or tagged(v, "none"), 1, 1),
+        ("some_value", lambda v: v.value if getattr(v, "is_some", False) is True else (v["value"] if tagged(v, "some") else (_raise("some_value() expects some(value)"))), 1, 1),
+        ("coalesce", lambda v, fallback: (v.value if getattr(v, "is_some", False) is True else fallback) if hasattr(v, "is_some") else (fallback if v is None else v), 2, 2),
         ("snapshot", snapshot, 1, 1), ("clone", snapshot, 1, 1), ("reflash", reflash, 1, 257),
         ("rebind", rebind, 2, 2), ("map_of", map_of, 0, 64),
         ("map_from_entries", map_from_entries, 1, 1), ("zip", zip_values, 2, 16), ("enumerate", enumerate_values, 1, 2),
@@ -498,7 +508,9 @@ def install_evolution_builtins(interpreter: Any, register: Callable[..., None]) 
     ]
     existing_names = set(interpreter.globals.values)
     for name, callback, minimum, maximum in additions:
-        if name in existing_names:
+        # The core runtime owns canonical Result/Option and map contracts.
+        # This pack is additive and must never shadow or duplicate a base builtin.
+        if name in interpreter.globals.values:
             continue
         register(name, callback, minimum, maximum)
         existing_names.add(name)

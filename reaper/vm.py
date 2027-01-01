@@ -23,7 +23,8 @@ _OPCODES = {
         "CONST", "LOAD", "DEFINE", "DEFINE_REGISTER", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION",
         "JUMP_IF_FALSE", "JUMP", "ENTER_SCOPE", "EXIT_SCOPE", "ITER_INIT",
         "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "INDEX", "UNARY",
-        "CALL", "PIPE_CALL", "BINARY", "BUILD_MAP", "AND_JUMP", "OR_JUMP", "COALESCE_JUMP", "IMPORT", "EXPORT", "MAZA", "ATTEMPT", "THROW",
+        "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "EXPORT", "MAZA",
+        "ATTEMPT", "THROW",
     ), start=1)
 }
 _OPCODE_NAMES = {value: key for key, value in _OPCODES.items()}
@@ -80,11 +81,12 @@ def assemble(module: CanonicalIR) -> BytecodeProgram:
                 function = argument
                 argument = (function.name, function.parameters, encode(function.code))
             elif instruction.op == "ATTEMPT":
-                body_code, handlers, final_code = argument
+                recover_name, body, recover, final = argument
                 argument = (
-                    encode(body_code.code),
-                    tuple((kind, name, encode(handler.code)) for kind, name, handler in handlers),
-                    encode(final_code.code) if final_code is not None else None,
+                    recover_name,
+                    encode(body.code),
+                    encode(recover.code) if recover is not None else None,
+                    encode(final.code) if final is not None else None,
                 )
             result.append(BytecodeInstruction(
                 _OPCODES[instruction.op], argument, instruction.token, instruction.span
