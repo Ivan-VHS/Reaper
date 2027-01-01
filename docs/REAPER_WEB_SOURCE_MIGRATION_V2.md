@@ -141,3 +141,16 @@ This is a semantic token and renderer-default conversion, not a declaration that
 The old `preview.js` behavior is represented by Reaper functions `mode_descriptor`, `select_arcade`, `select_versus`, `select_dojo` and `preview_impact`. The impact request is explicitly presentation-only and must not change fighter health, match state or combat simulation. The source states the original visual-only boundary; real combat planning, input timing and deterministic 60 Hz resolution remain owned by Potreby's native runtime.
 
 The original inline SVG artwork and the complete CSS selector/animation system are not yet renderer-parity verified. The two canvas components are named host components for the fighter art; the eventual Potreby/Pytyliki drawing adapter must render their declared art contracts before the legacy preview assets can be retired.
+
+
+### DAK Mora system application registry and catalogue conversion
+
+The central Reaper branch now includes `applications/duck/mora/system_app_contract.rpr`, a clean Reaper implementation of the stable ten-app registry and its trust-boundary checks:
+
+- validates stable application IDs, aliases and exact local panel references;
+- accepts exactly the ten declared application entries and rejects duplicates, missing IDs and external routes;
+- parses only the fixed command vocabulary `help`, `status`, `apps`, `clear` and `open <known-app-id>`; shell commands, unknown IDs and extra arguments are rejected;
+- validates local workspace count/IDs/active selection and bounded UTC timestamp fields;
+- validates backup snapshot schema, preference booleans/scale and a deduplicated bounded request queue.
+
+`applications/duck/mora/system_apps.rpr` turns that registry into a ten-entry Reaper semantic screen with search state, categories, descriptions and one stable, capability-labelled host request per application. `examples/dak_mora_system_app_smoke.rpr` tests the command and data contracts; `examples/dak_mora_system_apps_ui_smoke.rpr` verifies the compiled UI contains ten action controls. Neither the descriptor nor its manifest grants kernel/device authority or performs the native app launch; DAK's host must validate the request again when dispatching it.
