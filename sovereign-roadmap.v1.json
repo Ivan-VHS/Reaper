@@ -68,7 +68,8 @@
         "RPR-003",
         "RPR-004",
         "RPR-005",
-        "RPR-006"
+        "RPR-006",
+        "RPR-007"
       ]
     },
     {
@@ -354,7 +355,7 @@
       "title": "Implement sovereign roadmap validator, topological planner and receipt promotion",
       "dependencies": [],
       "acceptance": "schema, DAG, duplicate ID, unknown dependency, stale receipt, denied-state and deterministic-order tests",
-      "status": "planned",
+      "status": "in_progress",
       "required_receipts": [
         "source_commit",
         "check_run",
@@ -373,7 +374,7 @@
         "BUPT-001"
       ],
       "acceptance": "signed grant, least privilege, branch isolation, idempotency, rollback and remote fixture tests",
-      "status": "planned",
+      "status": "blocked",
       "required_receipts": [
         "source_commit",
         "check_run",
@@ -1257,6 +1258,23 @@
         "HYR-004"
       ],
       "acceptance": "same inputs yield same digest; Potreby consumer integration evidence",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "RPR-007",
+      "owner": "reaper",
+      "phase": "S0",
+      "title": "Consolidate duplicate planning documents and validate all generated repository bindings",
+      "dependencies": [
+        "RPR-004"
+      ],
+      "acceptance": "all 13 repository bindings match the canonical task registry; duplicated generic roadmap content is removed or reduced to migration pointers; retained domain specifications are inventoried",
       "status": "planned",
       "required_receipts": [
         "source_commit",
