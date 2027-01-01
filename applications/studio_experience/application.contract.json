@@ -36,8 +36,7 @@
     "manual screen-reader, high-DPI and physical-display acceptance",
     "independent self-hosted compiler and runtime conformance",
     "host-side protected branch and merge evidence",
-    "Reaper policy runtime packaging for installed builds",
-    "Installed-wheel Reaper Studio backend smoke test on supported Python and Windows targets"
+    "native application-shell renderer bridge and interaction wiring"
   ],
   "safety": {
     "ambient_filesystem_access": false,
