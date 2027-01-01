@@ -210,9 +210,10 @@ The Python reference runtime is the current behavioral baseline. Canonical IR an
 - [Engine Foundry v1](ENGINE_FOUNDRY_V1.md) — twenty Reaper-native engine entry points, bounded registry, lifecycle and cooperative dispatch.
 - [System Functions v1](SYSTEM_FUNCTIONS.md) — bounded runtime APIs, guarantees and implementation limits.
 
-## Repository-language symbiosis
+## Visual shell architecture
 
-- [REPO-LANG-SYMBIOSIS v1](REPO_LANG_SYMBIOSIS_V1.md) — ten project-specific language/repository profiles, 23 directed interfaces, evolution evidence and safe build-time validation.
+- [Reaper Native Visual Shell v1](REAPER_NATIVE_VISUAL_SHELL_V1.md) — versioned OKLCH, APCA-adapter, CVD, glass/button descriptors, motion budgets, Reaper contracts and host capability boundaries.
+- [Native Visual Shell Next-10 forecast](engineering/next10/reaper-native-visual-shell-v1.md) — staged implementation, dependencies, validation gates and renderer risks.
 
 ## Repository structure
 
