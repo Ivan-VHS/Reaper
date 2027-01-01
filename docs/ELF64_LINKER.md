@@ -21,6 +21,33 @@ a request-section layout beginning at the kernel virtual base, and the linker
 symbols required by the DAK linker script.
 
 
+## Limine high-half x86-64 profile
+
+`reaper_elf64_link_limine` is a separate entry point for kernel images that
+use Limine's 64-bit ELF handoff. It accepts an aligned canonical high-half
+virtual base and an independent physical load base. It first uses the generic
+static linker, then remaps the resulting PT_LOAD physical addresses while
+retaining high-half VMAs.
+
+The Limine profile requires exactly one `.limine_requests_start` and
+`.limine_requests_end` section, plus at least one `.limine_requests`
+section. These sections must be non-empty, allocated, read-only PROGBITS.
+The profile preserves their section headers and payloads, consolidates them
+in start/request/end order into one contiguous read-only PT_LOAD, and turns
+the former per-section request load entries into PT_NULL entries. All other
+PT_LOAD segments receive physical addresses derived from the configured
+physical base; virtual addresses and the ELF entry remain in the high half.
+
+`native-elf64-limine-linker` verifies the high-half ELF entry, distinct
+physical addresses, one grouped request load segment, section ordering and
+payload integrity, and rejection of missing marker sections.
+
+This profile does not yet synthesize the full symbol set of the DAK kernel
+linker script (`__kernel_start/end`, text/rodata/data boundaries and request
+range symbols). The current DAK boot workflow still uses its pinned LLD
+linker script; replacing it requires those symbols and exact PT_LOAD parity
+to be qualified against the DAK kernel's existing Limine ABI.
+
 ## DAK kernel artifact admission
 
 `reaper_dak_kernel_image_build` is the DAK-specific layer above this linker.
