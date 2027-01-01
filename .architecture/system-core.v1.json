@@ -1,0 +1,3702 @@
+{
+  "schema": "ivhs.system-core.v1",
+  "version": "1.0.0",
+  "repository": "Ivan-VHS/Reaper",
+  "product": "Reaper",
+  "domain": "language semantics, compiler pipeline, runtime execution, diagnostics and developer tooling",
+  "runtime": "Python reference runtime, bytecode VM and partial native C17/AOT tracks",
+  "architecture": {
+    "entrypoint": "composition",
+    "modules": [
+      {
+        "id": "semantic-core",
+        "kind": "language-contract",
+        "maturity": "implemented",
+        "sources": [
+          "language/semantic_core.v1.json",
+          "docs/REAPER_SEMANTIC_CORE_V1.md"
+        ],
+        "tests": [
+          "tests/game_engine_roadmap_100.rpr"
+        ],
+        "depends": [],
+        "owns": "Canonical syntax/semantic rules and compatibility versioning."
+      },
+      {
+        "id": "compiler-pipeline",
+        "kind": "compiler",
+        "maturity": "partial",
+        "sources": [
+          "backend/foundations.rpr",
+          "backend/game_engine_roadmap_100.rpr"
+        ],
+        "tests": [
+          "tests/game_engine_roadmap_100.rpr"
+        ],
+        "depends": [
+          "semantic-core"
+        ],
+        "owns": "Typed intermediate representations, verification and lowering boundaries."
+      },
+      {
+        "id": "runtime-execution",
+        "kind": "runtime",
+        "maturity": "partial",
+        "sources": [
+          "applications/reaper/application_core.rpr",
+          "applications/shells/core.rpr"
+        ],
+        "tests": [
+          "applications/vhs_agent_code_helper/tests/conformance.rpr"
+        ],
+        "depends": [
+          "semantic-core",
+          "compiler-pipeline"
+        ],
+        "owns": "Execution lifecycle, resource budgets and explicit host effects."
+      },
+      {
+        "id": "developer-services",
+        "kind": "tooling",
+        "maturity": "partial",
+        "sources": [
+          "applications/vhs_agent_code_helper/src/core/session.rpr",
+          "applications/vhs_agent_code_helper/src/core/source_policy.rpr"
+        ],
+        "tests": [
+          "applications/vhs_agent_code_helper/tests/native_runtime_contract.rpr"
+        ],
+        "depends": [
+          "semantic-core",
+          "runtime-execution"
+        ],
+        "owns": "CLI/Studio/LSP/DAP policy and safe project-facing tooling."
+      },
+      {
+        "id": "game-integration-policy",
+        "kind": "integration-contract",
+        "maturity": "partial",
+        "sources": [
+          "backend/game_engine_roadmap_100.rpr"
+        ],
+        "tests": [
+          "tests/game_engine_roadmap_100.rpr"
+        ],
+        "depends": [
+          "semantic-core",
+          "runtime-execution"
+        ],
+        "owns": "Reaper-authored stage IDs, maturity, predecessor and acceptance contracts for consuming game engines; this module defines policy/integration requirements and does not implement the reusable engine runtime."
+      },
+      {
+        "id": "composition",
+        "kind": "composition",
+        "maturity": "implemented",
+        "sources": [
+          "repository_kernel.rpr",
+          "applications/reaper/application_core.rpr"
+        ],
+        "tests": [
+          "applications/vhs_agent_code_helper/tests/conformance.rpr"
+        ],
+        "depends": [
+          "compiler-pipeline",
+          "runtime-execution",
+          "developer-services",
+          "game-integration-policy"
+        ],
+        "owns": "One Reaper language and toolchain composition root."
+      }
+    ],
+    "lifecycle": {
+      "initial": "cold",
+      "states": [
+        "cold",
+        "validating",
+        "ready",
+        "degraded",
+        "stopping",
+        "stopped",
+        "failed"
+      ],
+      "transitions": {
+        "cold": [
+          "validating",
+          "failed"
+        ],
+        "validating": [
+          "ready",
+          "degraded",
+          "failed"
+        ],
+        "ready": [
+          "degraded",
+          "stopping",
+          "failed"
+        ],
+        "degraded": [
+          "ready",
+          "stopping",
+          "failed"
+        ],
+        "failed": [
+          "validating",
+          "stopping"
+        ],
+        "stopping": [
+          "stopped"
+        ],
+        "stopped": []
+      },
+      "readiness_rule": "ready is emitted only after every required dependency has completed its own initialization and verification"
+    }
+  },
+  "invariants": [
+    "The versioned semantic contract is authoritative over incidental behavior of any one runtime.",
+    "Reference, bytecode and native backends advertise independent feature maturity and pass the same applicable conformance fixtures.",
+    "Host effects require explicit versioned capabilities; language source does not grant filesystem, process, device or network privilege.",
+    "Diagnostics, source spans and resource outcomes are stable interfaces, not unstructured log text."
+  ],
+  "boundaries": [
+    "The composition root orchestrates owned modules; it does not duplicate their domain algorithms.",
+    "Cross-repository capabilities are consumed through versioned contracts and explicit adapters, never shared mutable state.",
+    "A declared capability is not evidence of execution, hardware access, safety, or production readiness."
+  ],
+  "migration": {
+    "supersedes": [
+      "docs/ARCHITECTURAL_CONSOLIDATION_100_V1.md",
+      ".vhs/architecture-consolidation-100.v1.json",
+      "docs/REAPER_ARCHITECTURE_FOUNDATION_66.md",
+      "docs/REAPER_BACKEND_66_IMPLEMENTATION.md",
+      "docs/REAPER_GAME_ENGINE_ROADMAP_100_V1.md",
+      "backend/game_engine_roadmap_100.rpr",
+      "docs/REAPER_ARCHITECTURAL_CONSOLIDATION_100_V1.md"
+    ],
+    "policy": "The architecture graph is the active source of subsystem ownership and dependency truth. Legacy numeric registers remain historical evidence only; they are not runtime backlogs, completion scores, or independent authorities."
+  },
+  "verification": {
+    "validator": "tools/validate_system_core.py",
+    "command": "python tools/validate_system_core.py",
+    "ci_status": "pending"
+  },
+  "requirement_groups": [
+    {
+      "id": "abyssal-core",
+      "label": "Abyssal Core",
+      "module": "semantic-core",
+      "requirements": [
+        {
+          "id": "001-arena-allocator",
+          "number": 1,
+          "title": "Arena allocator",
+          "acceptance": "Bounded deterministic allocation, explicit ownership and capacity-failure tests; GC is not silently introduced.",
+          "applicability": "required",
+          "status": "partial",
+          "evidence": [
+            "reaper/resources.py",
+            "tests/test_runtime_platform.py"
+          ],
+          "analog": "",
+          "next_action": "Complete the documented missing boundary, add negative/boundary tests and verify CI."
+        },
+        {
+          "id": "002-stable-id-generator",
+          "number": 2,
+          "title": "Stable ID generator",
+          "acceptance": "Injected time/entropy, collision policy and deterministic test fixtures; globally unique IDs only where the product is distributed.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "003-content-hashing",
+          "number": 3,
+          "title": "Content hashing",
+          "acceptance": "Versioned BLAKE3/SHA-256 provider for identity/integrity with test vectors; never a home-grown hash.",
+          "applicability": "required",
+          "status": "partial",
+          "evidence": [
+            "reaper/maza.py",
+            "tests/test_maza.py"
+          ],
+          "analog": "",
+          "next_action": "Complete the documented missing boundary, add negative/boundary tests and verify CI."
+        },
+        {
+          "id": "004-panic-handler",
+          "number": 4,
+          "title": "Panic handler",
+          "acceptance": "Safe fatal-error boundary, bounded diagnostics and opt-in crash dump with secret redaction.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "005-structured-event-logger",
+          "number": 5,
+          "title": "Structured event logger",
+          "acceptance": "JSON/logfmt levels, correlation IDs, bounded fields and redaction.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "006-configuration-manager",
+          "number": 6,
+          "title": "Configuration manager",
+          "acceptance": "Versioned config and schema validation, defaults and explicit precedence.",
+          "applicability": "required",
+          "status": "partial",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Complete the documented missing boundary, add negative/boundary tests and verify CI."
+        },
+        {
+          "id": "007-typed-result-error-model",
+          "number": 7,
+          "title": "Typed Result/error model",
+          "acceptance": "Typed errors at public, FFI and IPC boundaries; no hidden exception crossing.",
+          "applicability": "required",
+          "status": "partial",
+          "evidence": [
+            "reaper/runtime.py",
+            "tests/test_language.py"
+          ],
+          "analog": "",
+          "next_action": "Complete the documented missing boundary, add negative/boundary tests and verify CI."
+        },
+        {
+          "id": "008-injectable-time-source",
+          "number": 8,
+          "title": "Injectable time source",
+          "acceptance": "Wall/monotonic clock abstraction and deterministic test clock.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "009-rng-provider",
+          "number": 9,
+          "title": "RNG provider",
+          "acceptance": "Separate OS CSPRNG for secrets from seeded reproducible PRNG for tests/domain generation.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "010-serialization-layer",
+          "number": 10,
+          "title": "Serialization layer",
+          "acceptance": "Versioned text/binary formats with bounded parsing, compatibility and round-trip fixtures.",
+          "applicability": "required",
+          "status": "declared_implemented",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+        }
+      ]
+    },
+    {
+      "id": "the-covenant",
+      "label": "The Covenant",
+      "module": "runtime-execution",
+      "requirements": [
+        {
+          "id": "011-input-validation",
+          "number": 11,
+          "title": "Input validation",
+          "acceptance": "Validate all external data: size, encoding, enum, range, structure and resource budgets.",
+          "applicability": "required",
+          "status": "declared_implemented",
+          "evidence": [
+            "reaper/typecheck.py",
+            "tests/test_language.py"
+          ],
+          "analog": "",
+          "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+        },
+        {
+          "id": "012-secret-redaction",
+          "number": 12,
+          "title": "Secret redaction",
+          "acceptance": "Central mask_secret policy for tokens, credentials, keys and sensitive fields.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "013-integrity-verification",
+          "number": 13,
+          "title": "Integrity verification",
+          "acceptance": "Verify hashes/signatures before use; fail closed on mismatch.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "014-access-control",
+          "number": 14,
+          "title": "Access control",
+          "acceptance": "RBAC/ACL or a domain-appropriate capability policy with deny-by-default tests.",
+          "applicability": "not_applicable_with_analog",
+          "status": "not_applicable",
+          "evidence": [],
+          "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+          "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+        },
+        {
+          "id": "015-tenant-workspace-isolation",
+          "number": 15,
+          "title": "Tenant/workspace isolation",
+          "acceptance": "Tenant isolation for services or local workspace/account boundaries for standalone applications.",
+          "applicability": "not_applicable_with_analog",
+          "status": "partial",
+          "evidence": [],
+          "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+          "next_action": "Keep the analog explicit and verify it against this acceptance criterion; do not add an irrelevant SaaS/network/UI subsystem."
+        },
+        {
+          "id": "016-audit-trail",
+          "number": 16,
+          "title": "Audit trail",
+          "acceptance": "Append-only provenance-rich record for critical and irreversible actions.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "017-rate-resource-limiter",
+          "number": 17,
+          "title": "Rate/resource limiter",
+          "acceptance": "Bound request rate, concurrency, file size, CPU time and queued work.",
+          "applicability": "not_applicable_with_analog",
+          "status": "not_applicable",
+          "evidence": [],
+          "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+          "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+        },
+        {
+          "id": "018-context-safe-sanitization",
+          "number": 18,
+          "title": "Context-safe sanitization",
+          "acceptance": "Contextual HTML escaping, parameterized SQL and structured argv; no generic string stripping.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "019-session-token-lifecycle",
+          "number": 19,
+          "title": "Session/token lifecycle",
+          "acceptance": "Create/validate/expire/revoke tokens where identities exist; otherwise define application-session lifecycle.",
+          "applicability": "not_applicable_with_analog",
+          "status": "not_applicable",
+          "evidence": [],
+          "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+          "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+        },
+        {
+          "id": "020-encryption-policy",
+          "number": 20,
+          "title": "Encryption policy",
+          "acceptance": "Reviewed cryptography for sensitive data at rest/in transit; explicitly record when transit is absent.",
+          "applicability": "not_applicable_with_analog",
+          "status": "not_applicable",
+          "evidence": [],
+          "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+          "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+        }
+      ]
+    },
+    {
+      "id": "the-face",
+      "label": "The Face",
+      "module": "developer-services",
+      "requirements": [
+        {
+          "id": "021-cli-interface",
+          "number": 21,
+          "title": "CLI interface",
+          "acceptance": "Documented CLI, stable exit codes, --help, --version and noninteractive operation.",
+          "applicability": "required",
+          "status": "declared_implemented",
+          "evidence": [
+            "reaper/cli.py"
+          ],
+          "analog": "",
+          "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+        },
+        {
+          "id": "022-lsp-editor-protocol",
+          "number": 22,
+          "title": "LSP/editor protocol",
+          "acceptance": "LSP for owned languages; otherwise typed editor/diagnostic integration or a documented analog.",
+          "applicability": "required",
+          "status": "partial",
+          "evidence": [
+            "reaper/language_service.py",
+            "tests/test_language_service.py"
+          ],
+          "analog": "",
+          "next_action": "Complete the documented missing boundary, add negative/boundary tests and verify CI."
+        },
+        {
+          "id": "023-api-and-ipc",
+          "number": 23,
+          "title": "API and IPC",
+          "acceptance": "Versioned REST/gRPC/IPC/FFI surface appropriate to the product, with schemas and compatibility tests.",
+          "applicability": "conditional",
+          "status": "declared_implemented",
+          "evidence": [
+            "reaper/ffi.py",
+            "tests/test_native.py"
+          ],
+          "analog": "Conditional on product topology; record the actual host/service boundary or a tested local analog.",
+          "next_action": "Confirm whether this capability is required by the deployed product shape; if so, implement/test it, otherwise document and verify the local analog."
+        },
+        {
+          "id": "024-documentation-generator",
+          "number": 24,
+          "title": "Documentation generator",
+          "acceptance": "Generate API/schema/command reference from source definitions and detect drift in CI.",
+          "applicability": "required",
+          "status": "partial",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Complete the documented missing boundary, add negative/boundary tests and verify CI."
+        },
+        {
+          "id": "025-notification-channel",
+          "number": 25,
+          "title": "Notification channel",
+          "acceptance": "Typed notifications/events with delivery semantics and user-controlled presentation.",
+          "applicability": "not_applicable_with_analog",
+          "status": "not_applicable",
+          "evidence": [],
+          "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+          "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+        },
+        {
+          "id": "026-progress-reporting",
+          "number": 26,
+          "title": "Progress reporting",
+          "acceptance": "Progress and cancellation for operations that outlast an interactive response.",
+          "applicability": "not_applicable_with_analog",
+          "status": "not_applicable",
+          "evidence": [],
+          "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+          "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+        },
+        {
+          "id": "027-theme-tokens",
+          "number": 27,
+          "title": "Theme tokens",
+          "acceptance": "Central dark/light semantic tokens where UI exists; state must not be conveyed by color alone.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "028-internationalization",
+          "number": 28,
+          "title": "Internationalization",
+          "acceptance": "Locale catalogs, fallback rules and tests for declared supported languages.",
+          "applicability": "required",
+          "status": "declared_implemented",
+          "evidence": [
+            "i18n/"
+          ],
+          "analog": "",
+          "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+        },
+        {
+          "id": "029-output-formatter",
+          "number": 29,
+          "title": "Output formatter",
+          "acceptance": "Stable text/table/JSON/raw modes for humans and automation.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "030-interactive-workbench",
+          "number": 30,
+          "title": "Interactive workbench",
+          "acceptance": "REPL/TUI/GUI suited to the product; do not force a REPL onto a noninteractive library.",
+          "applicability": "not_applicable_with_analog",
+          "status": "not_applicable",
+          "evidence": [],
+          "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+          "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+        }
+      ]
+    },
+    {
+      "id": "the-memory",
+      "label": "The Memory",
+      "module": "runtime-execution",
+      "requirements": [
+        {
+          "id": "031-schema-migrations",
+          "number": 31,
+          "title": "Schema migrations",
+          "acceptance": "Versioned migrations with upgrade/recovery policy and old-format fixtures.",
+          "applicability": "conditional",
+          "status": "partial",
+          "evidence": [],
+          "analog": "Conditional on product topology; record the actual host/service boundary or a tested local analog.",
+          "next_action": "Confirm whether this capability is required by the deployed product shape; if so, implement/test it, otherwise document and verify the local analog."
+        },
+        {
+          "id": "032-cache-abstraction",
+          "number": 32,
+          "title": "Cache abstraction",
+          "acceptance": "Bounded cache with invalidation/capacity policy; remote cache only where justified.",
+          "applicability": "not_applicable_with_analog",
+          "status": "partial",
+          "evidence": [],
+          "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+          "next_action": "Keep the analog explicit and verify it against this acceptance criterion; do not add an irrelevant SaaS/network/UI subsystem."
+        },
+        {
+          "id": "033-job-queue",
+          "number": 33,
+          "title": "Job queue",
+          "acceptance": "Bounded queue with cancellation, retry/idempotency and backpressure.",
+          "applicability": "not_applicable_with_analog",
+          "status": "not_applicable",
+          "evidence": [],
+          "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+          "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+        },
+        {
+          "id": "034-event-bus",
+          "number": 34,
+          "title": "Event bus",
+          "acceptance": "Typed local/distributed events with explicit order, ownership and failure behavior.",
+          "applicability": "not_applicable_with_analog",
+          "status": "not_applicable",
+          "evidence": [],
+          "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+          "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+        },
+        {
+          "id": "035-persistent-state-store",
+          "number": 35,
+          "title": "Persistent state store",
+          "acceptance": "Durable state with atomic writes/transactions, versioning and recovery tests.",
+          "applicability": "required",
+          "status": "declared_implemented",
+          "evidence": [
+            "reaper/runtime.py",
+            "reaper/resources.py"
+          ],
+          "analog": "",
+          "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+        },
+        {
+          "id": "036-file-service",
+          "number": 36,
+          "title": "File service",
+          "acceptance": "Central path/stream/atomic-write abstraction with symlink and traversal defenses.",
+          "applicability": "required",
+          "status": "declared_implemented",
+          "evidence": [
+            "reaper/modules.py",
+            "tests/test_language.py"
+          ],
+          "analog": "",
+          "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+        },
+        {
+          "id": "037-compression-service",
+          "number": 37,
+          "title": "Compression service",
+          "acceptance": "Gzip/Zstd/domain codec with size limits and decompression-bomb protection.",
+          "applicability": "not_applicable_with_analog",
+          "status": "not_applicable",
+          "evidence": [],
+          "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+          "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+        },
+        {
+          "id": "038-deduplication",
+          "number": 38,
+          "title": "Deduplication",
+          "acceptance": "Content/identity deduplication with collision verification and stable semantics.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "039-pagination",
+          "number": 39,
+          "title": "Pagination",
+          "acceptance": "Bounded cursors/pagination for large datasets; streaming analog for sequential corpora.",
+          "applicability": "not_applicable_with_analog",
+          "status": "not_applicable",
+          "evidence": [],
+          "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+          "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+        },
+        {
+          "id": "040-filtering-and-search",
+          "number": 40,
+          "title": "Filtering and search",
+          "acceptance": "Typed filters and indexed/bounded search with deterministic ordering.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        }
+      ]
+    },
+    {
+      "id": "the-pulse",
+      "label": "The Pulse",
+      "module": "compiler-pipeline",
+      "requirements": [
+        {
+          "id": "041-metrics-instrumentation",
+          "number": 41,
+          "title": "Metrics instrumentation",
+          "acceptance": "CPU/RAM/latency/domain metrics with units, cardinality bounds and OpenMetrics where appropriate.",
+          "applicability": "required",
+          "status": "declared_implemented",
+          "evidence": [
+            "src/processor_control.c",
+            "tests/test_processor_control.c"
+          ],
+          "analog": "",
+          "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+        },
+        {
+          "id": "042-tracing",
+          "number": 42,
+          "title": "Tracing",
+          "acceptance": "Correlation/spans across processes where present; local span/event trace for standalone tools.",
+          "applicability": "not_applicable_with_analog",
+          "status": "not_applicable",
+          "evidence": [],
+          "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+          "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+        },
+        {
+          "id": "043-health-check",
+          "number": 43,
+          "title": "Health check",
+          "acceptance": "Health command/endpoint reports process/dependency health without leaking secrets.",
+          "applicability": "not_applicable_with_analog",
+          "status": "not_applicable",
+          "evidence": [],
+          "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+          "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+        },
+        {
+          "id": "044-readiness-probe",
+          "number": 44,
+          "title": "Readiness probe",
+          "acceptance": "Separate readiness from liveness, startup/degraded/ready states.",
+          "applicability": "not_applicable_with_analog",
+          "status": "not_applicable",
+          "evidence": [],
+          "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+          "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+        },
+        {
+          "id": "045-graceful-shutdown",
+          "number": 45,
+          "title": "Graceful shutdown",
+          "acceptance": "Stop admission, drain work, persist safe state and close resources under bounded deadline.",
+          "applicability": "required",
+          "status": "partial",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Complete the documented missing boundary, add negative/boundary tests and verify CI."
+        },
+        {
+          "id": "046-connection-resource-pools",
+          "number": 46,
+          "title": "Connection/resource pools",
+          "acceptance": "Bounded DB/network pools where needed; resource-handle reuse analog in local tools.",
+          "applicability": "not_applicable_with_analog",
+          "status": "not_applicable",
+          "evidence": [],
+          "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+          "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+        },
+        {
+          "id": "047-buffer-pool",
+          "number": 47,
+          "title": "Buffer pool",
+          "acceptance": "Reuse bounded buffers with ownership and real-time guarantees in audio/kernel paths.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "048-lazy-loading",
+          "number": 48,
+          "title": "Lazy loading",
+          "acceptance": "Load expensive assets/indexes/modules only when needed, with safe caching.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "049-concurrency-control",
+          "number": 49,
+          "title": "Concurrency control",
+          "acceptance": "Document locks, atomics, cancellation and bounded parallelism; test races.",
+          "applicability": "required",
+          "status": "partial",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Complete the documented missing boundary, add negative/boundary tests and verify CI."
+        },
+        {
+          "id": "050-benchmark-hooks",
+          "number": 50,
+          "title": "Benchmark hooks",
+          "acceptance": "Stable instrumentation and reproducible benchmarks; never launch hidden probes.",
+          "applicability": "required",
+          "status": "partial",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Complete the documented missing boundary, add negative/boundary tests and verify CI."
+        }
+      ]
+    },
+    {
+      "id": "the-proof",
+      "label": "The Proof",
+      "module": "compiler-pipeline",
+      "requirements": [
+        {
+          "id": "051-unit-test-runner",
+          "number": 51,
+          "title": "Unit test runner",
+          "acceptance": "Native unit-test target with deterministic isolated tests and stable failure output.",
+          "applicability": "required",
+          "status": "declared_implemented",
+          "evidence": [
+            "tests/test_language.py"
+          ],
+          "analog": "",
+          "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+        },
+        {
+          "id": "052-integration-harness",
+          "number": 52,
+          "title": "Integration harness",
+          "acceptance": "Reproducible integration fixtures with controlled dependencies and cleanup.",
+          "applicability": "required",
+          "status": "declared_implemented",
+          "evidence": [
+            "tests/test_federation.py"
+          ],
+          "analog": "",
+          "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+        },
+        {
+          "id": "053-golden-comparator",
+          "number": 53,
+          "title": "Golden comparator",
+          "acceptance": "Versioned golden outputs with intentional update workflow and clear diffs.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "054-fuzzing-entry-points",
+          "number": 54,
+          "title": "Fuzzing entry points",
+          "acceptance": "Bounded fuzz targets for parsers, serializers, IPC and untrusted inputs.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "055-property-based-testing",
+          "number": 55,
+          "title": "Property-based testing",
+          "acceptance": "Invariant-driven generated inputs with recorded seeds and minimized counterexamples.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "056-mock-fake-seams",
+          "number": 56,
+          "title": "Mock/fake seams",
+          "acceptance": "Injectable clocks, entropy, storage, transport and hardware interfaces; fakes do not prove physical behavior.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "057-coverage-reporter",
+          "number": 57,
+          "title": "Coverage reporter",
+          "acceptance": "Coverage collection with explicit scope; coverage is not a correctness claim.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "058-snapshot-testing",
+          "number": 58,
+          "title": "Snapshot testing",
+          "acceptance": "Stable snapshots for state, output, reports and serialized compatibility.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "059-load-test-harness",
+          "number": 59,
+          "title": "Load-test harness",
+          "acceptance": "Bounded load/stress scripts or deterministic performance tests appropriate to the product.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "060-fault-injection-hooks",
+          "number": 60,
+          "title": "Fault-injection hooks",
+          "acceptance": "Test-only failure injection for timeouts, storage errors, cancellation and recovery.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        }
+      ]
+    },
+    {
+      "id": "the-foundation",
+      "label": "The Foundation",
+      "module": "composition",
+      "requirements": [
+        {
+          "id": "061-container-package-specification",
+          "number": 61,
+          "title": "Container/package specification",
+          "acceptance": "Docker for deployable services; reproducible native package/build spec where containers do not fit.",
+          "applicability": "not_applicable_with_analog",
+          "status": "not_applicable",
+          "evidence": [],
+          "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+          "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+        },
+        {
+          "id": "062-ci-pipeline",
+          "number": 62,
+          "title": "CI pipeline",
+          "acceptance": "Required CI for formatting, build, tests, security and architecture contracts.",
+          "applicability": "required",
+          "status": "declared_implemented",
+          "evidence": [
+            ".github/workflows/"
+          ],
+          "analog": "",
+          "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+        },
+        {
+          "id": "063-task-runner",
+          "number": 63,
+          "title": "Task runner",
+          "acceptance": "One documented build/test/lint/format entry point using Make, CMake presets or native runner.",
+          "applicability": "required",
+          "status": "declared_implemented",
+          "evidence": [
+            "Makefile"
+          ],
+          "analog": "",
+          "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+        },
+        {
+          "id": "064-dependency-manifest-and-lock",
+          "number": 64,
+          "title": "Dependency manifest and lock",
+          "acceptance": "Declared dependencies pinned/locked where supported, with license/provenance inventory.",
+          "applicability": "required",
+          "status": "declared_implemented",
+          "evidence": [
+            "pyproject.toml",
+            "CMakeLists.txt"
+          ],
+          "analog": "",
+          "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+        },
+        {
+          "id": "065-environment-parser",
+          "number": 65,
+          "title": "Environment parser",
+          "acceptance": "Typed allowlisted environment config with validation and secret-safe diagnostics.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "066-signal-close-handling",
+          "number": 66,
+          "title": "Signal/close handling",
+          "acceptance": "SIGTERM/SIGINT/SIGHUP or equivalent GUI/platform close lifecycle with cancellation and cleanup.",
+          "applicability": "not_applicable_with_analog",
+          "status": "not_applicable",
+          "evidence": [],
+          "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+          "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+        },
+        {
+          "id": "067-pid-singleton-lifecycle",
+          "number": 67,
+          "title": "PID/singleton lifecycle",
+          "acceptance": "PID ownership for daemons or safe single-instance/session lock for desktop apps.",
+          "applicability": "not_applicable_with_analog",
+          "status": "not_applicable",
+          "evidence": [],
+          "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+          "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+        },
+        {
+          "id": "068-log-retention-rotation",
+          "number": 68,
+          "title": "Log retention/rotation",
+          "acceptance": "Bounded ring/file logs, rotation and retention for persistent processes.",
+          "applicability": "not_applicable_with_analog",
+          "status": "not_applicable",
+          "evidence": [],
+          "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+          "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+        },
+        {
+          "id": "069-backup-restore",
+          "number": 69,
+          "title": "Backup/restore",
+          "acceptance": "Recoverable backup/restore for persistent state; stateless product documents its analog.",
+          "applicability": "not_applicable_with_analog",
+          "status": "not_applicable",
+          "evidence": [],
+          "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+          "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+        },
+        {
+          "id": "070-build-version-metadata",
+          "number": 70,
+          "title": "Build version metadata",
+          "acceptance": "Embed semantic version, source revision and build provenance in binaries/reports.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        }
+      ]
+    },
+    {
+      "id": "the-soul",
+      "label": "The Soul",
+      "module": "semantic-core",
+      "requirements": [
+        {
+          "id": "071-extension-plugin-mechanism",
+          "number": 71,
+          "title": "Extension/plugin mechanism",
+          "acceptance": "Reviewed extension registry/API with versioning and capability checks; never auto-load untrusted code.",
+          "applicability": "required",
+          "status": "partial",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Complete the documented missing boundary, add negative/boundary tests and verify CI."
+        },
+        {
+          "id": "072-scripting-automation-engine",
+          "number": 72,
+          "title": "Scripting/automation engine",
+          "acceptance": "Owned DSL/scripting/workflow surface with explicit effects and quotas.",
+          "applicability": "required",
+          "status": "declared_implemented",
+          "evidence": [
+            "reaper/lexer.py",
+            "reaper/parser.py",
+            "reaper/runtime.py"
+          ],
+          "analog": "",
+          "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+        },
+        {
+          "id": "073-asset-pipeline",
+          "number": 73,
+          "title": "Asset pipeline",
+          "acceptance": "Validated domain-asset pipeline with provenance and size limits.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "074-network-policy-transport",
+          "number": 74,
+          "title": "Network policy/transport",
+          "acceptance": "Real client/server where required; otherwise enforce and test local-only/offline behavior.",
+          "applicability": "not_applicable_with_analog",
+          "status": "not_applicable",
+          "evidence": [],
+          "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+          "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+        },
+        {
+          "id": "075-cryptographic-primitives",
+          "number": 75,
+          "title": "Cryptographic primitives",
+          "acceptance": "Reviewed primitives for signatures, key derivation and authenticated encryption.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "076-domain-math-engine",
+          "number": 76,
+          "title": "Domain math engine",
+          "acceptance": "Typed, unit-aware mathematical/numerical core with overflow, precision and reproducibility contracts.",
+          "applicability": "required",
+          "status": "declared_implemented",
+          "evidence": [
+            "reaper/research_math_contracts.py"
+          ],
+          "analog": "",
+          "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+        },
+        {
+          "id": "077-ui-component-library",
+          "number": 77,
+          "title": "UI component library",
+          "acceptance": "Accessible reusable GUI components; CLI/TUI component vocabulary is the non-GUI analog.",
+          "applicability": "required",
+          "status": "partial",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Complete the documented missing boundary, add negative/boundary tests and verify CI."
+        },
+        {
+          "id": "078-database-storage-adapter",
+          "number": 78,
+          "title": "Database/storage adapter",
+          "acceptance": "Versioned DB/ORM or domain-native persistence adapter with transactions and migrations.",
+          "applicability": "not_applicable_with_analog",
+          "status": "not_applicable",
+          "evidence": [],
+          "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+          "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+        },
+        {
+          "id": "079-domain-file-parsers",
+          "number": 79,
+          "title": "Domain file parsers",
+          "acceptance": "Bounded parsers for owned formats with malformed-input, size and compatibility tests.",
+          "applicability": "required",
+          "status": "declared_implemented",
+          "evidence": [
+            "reaper/modules.py"
+          ],
+          "analog": "",
+          "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+        },
+        {
+          "id": "080-protocol-implementation",
+          "number": 80,
+          "title": "Protocol implementation",
+          "acceptance": "Correct owned MIDI/OSC/IPC/network/device protocol; file export alone is not protocol support.",
+          "applicability": "required",
+          "status": "declared_implemented",
+          "evidence": [
+            "include/reaper/processor_control.h",
+            "src/processor_control.c"
+          ],
+          "analog": "",
+          "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+        }
+      ]
+    },
+    {
+      "id": "the-craft",
+      "label": "The Craft",
+      "module": "compiler-pipeline",
+      "requirements": [
+        {
+          "id": "081-debug-information",
+          "number": 81,
+          "title": "Debug information",
+          "acceptance": "DWARF/PDB or source-mapped stack traces with symbol provenance.",
+          "applicability": "required",
+          "status": "partial",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Complete the documented missing boundary, add negative/boundary tests and verify CI."
+        },
+        {
+          "id": "082-hot-reload-reconfiguration",
+          "number": 82,
+          "title": "Hot reload/reconfiguration",
+          "acceptance": "Safe reload or explicit restart-only semantics with rollback/last-known-good.",
+          "applicability": "conditional",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "Conditional on product topology; record the actual host/service boundary or a tested local analog.",
+          "next_action": "Confirm whether this capability is required by the deployed product shape; if so, implement/test it, otherwise document and verify the local analog."
+        },
+        {
+          "id": "083-profiling-hooks",
+          "number": 83,
+          "title": "Profiling hooks",
+          "acceptance": "Opt-in perf/pprof/platform profiling with sensitive-data controls.",
+          "applicability": "required",
+          "status": "partial",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Complete the documented missing boundary, add negative/boundary tests and verify CI."
+        },
+        {
+          "id": "084-code-generation",
+          "number": 84,
+          "title": "Code generation",
+          "acceptance": "Reproducible generators for schemas/bindings/fixtures with source-of-truth rules.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "085-lint-static-analysis",
+          "number": 85,
+          "title": "Lint/static analysis",
+          "acceptance": "Project-specific lint/static analysis in CI with documented suppressions.",
+          "applicability": "required",
+          "status": "declared_implemented",
+          "evidence": [
+            ".clang-format"
+          ],
+          "analog": "",
+          "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+        },
+        {
+          "id": "086-formatting-policy",
+          "number": 86,
+          "title": "Formatting policy",
+          "acceptance": "Pinned formatter and CI check for changed first-party source.",
+          "applicability": "required",
+          "status": "declared_implemented",
+          "evidence": [
+            ".editorconfig"
+          ],
+          "analog": "",
+          "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+        },
+        {
+          "id": "087-ide-snippets-templates",
+          "number": 87,
+          "title": "IDE snippets/templates",
+          "acceptance": "Versioned snippets/templates or editor-independent templates for supported languages.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "088-architecture-diagrams",
+          "number": 88,
+          "title": "Architecture diagrams",
+          "acceptance": "Current ownership/lifecycle/data-flow diagrams linked to source and drift checks.",
+          "applicability": "required",
+          "status": "declared_implemented",
+          "evidence": [
+            ".architecture/"
+          ],
+          "analog": "",
+          "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+        },
+        {
+          "id": "089-contribution-guide",
+          "number": 89,
+          "title": "Contribution guide",
+          "acceptance": "Contribution, testing, review, security and licensing instructions.",
+          "applicability": "required",
+          "status": "declared_implemented",
+          "evidence": [
+            "CONTRIBUTING.md"
+          ],
+          "analog": "",
+          "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+        },
+        {
+          "id": "090-license-provenance-headers",
+          "number": 90,
+          "title": "License/provenance headers",
+          "acceptance": "Required notices without rewriting third-party or license-exempt generated files.",
+          "applicability": "required",
+          "status": "declared_implemented",
+          "evidence": [
+            "LICENSE"
+          ],
+          "analog": "",
+          "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+        }
+      ]
+    },
+    {
+      "id": "the-style",
+      "label": "The Style",
+      "module": "developer-services",
+      "requirements": [
+        {
+          "id": "091-naming-enforcement",
+          "number": 91,
+          "title": "Naming enforcement",
+          "acceptance": "Automated naming checks aligned with Infernal Style and language conventions.",
+          "applicability": "required",
+          "status": "declared_implemented",
+          "evidence": [
+            "docs/INFERNAL_NAMING_STANDARD.md"
+          ],
+          "analog": "",
+          "next_action": "Run the owning tests and current CI; verify malformed-input and boundary behavior before closure."
+        },
+        {
+          "id": "092-comment-policy",
+          "number": 92,
+          "title": "Comment policy",
+          "acceptance": "Useful intent/contract comments; detect stale comments and line-by-line narration.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "093-error-message-style",
+          "number": 93,
+          "title": "Error-message style",
+          "acceptance": "Stable codes, concise clear messages, actionable context and no secret leakage.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "094-cli-product-banner",
+          "number": 94,
+          "title": "CLI/product banner",
+          "acceptance": "Opt-in CLI banner or equivalent identity surface; never obscure machine output.",
+          "applicability": "not_applicable_with_analog",
+          "status": "not_applicable",
+          "evidence": [],
+          "analog": "Developer-tool/desktop analog: workspace permissions, editor/CLI workbench, local event/state model and capability-gated FFI; no tenant backend assumed.",
+          "next_action": "Implement and test the recorded domain analog; retain a negative test for the feature that is intentionally absent."
+        },
+        {
+          "id": "095-safe-lore-easter-egg",
+          "number": 95,
+          "title": "Safe lore easter egg",
+          "acceptance": "Visible opt-in/about-only VHS lore; no telemetry, destructive trigger or startup delay.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "096-manifesto-reference",
+          "number": 96,
+          "title": "Manifesto reference",
+          "acceptance": "Link governing Ivan-VHS/VHS manifesto from docs without replacing product identity.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "097-color-vision-accessibility",
+          "number": 97,
+          "title": "Color-vision accessibility",
+          "acceptance": "Never encode state by hue alone; provide labels/icons/patterns/high contrast.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "098-reduced-motion",
+          "number": 98,
+          "title": "Reduced motion",
+          "acceptance": "Honor OS reduced-motion setting; nonvisual products document N/A.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "099-silent-quiet-mode",
+          "number": 99,
+          "title": "Silent/quiet mode",
+          "acceptance": "Quiet mode suppresses non-error output while retaining security/audit events.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        },
+        {
+          "id": "100-safe-temporary-data-cleanup",
+          "number": 100,
+          "title": "Safe temporary-data cleanup",
+          "acceptance": "Scoped cleanup of app-owned temp/cache files with path checks, dry-run and recovery safeguards.",
+          "applicability": "required",
+          "status": "not_assessed",
+          "evidence": [],
+          "analog": "",
+          "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
+        }
+      ]
+    },
+    {
+      "id": "i-backend",
+      "label": "I. Архитектура, границы и контракты (1–12)",
+      "module": "semantic-core",
+      "requirements": [
+        {
+          "id": "reaper-backend-001",
+          "number": 1,
+          "title": "Границы доменов.",
+          "acceptance": "Разделять language core, compiler, runtime, host adapters, IDE services, Studio и отчётность. Домен не должен напрямую изменять внутреннее состояние другого домена в обход его API.\nПриёмка: зависимости слоёв проверяются тестом/статическим правилом; отсутствуют циклические импорты и доступ к приватному состоянию соседнего слоя.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-002",
+          "number": 2,
+          "title": "Строгие входные и выходные схемы.",
+          "acceptance": "Явно описать типы, обязательные поля, диапазоны, ограничения длины и версии для JSON-отчётов, project/target profiles, plugin manifests, LSP/DAP payloads, native ABI и межпроцессных сообщений.\nПриёмка: валидные fixtures проходят; отсутствующие, неизвестные, неверно типизированные и чрезмерные поля дают детерминированную ошибку до изменения состояния.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-003",
+          "number": 3,
+          "title": "Транспорт отдельно от логики.",
+          "acceptance": "CLI, LSP, DAP, Studio и внешние процессы преобразуют данные в вызовы ядра и обратно; бизнес- и языковая семантика не дублируется в обработчиках протоколов.\nПриёмка: одинаковая операция, запущенная из CLI и Studio, использует один сервисный путь и возвращает совместимый результат.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-004",
+          "number": 4,
+          "title": "Единый источник истины.",
+          "acceptance": "Для каждой сущности определить владельца состояния: открытый документ — document/workspace service; конфигурация проекта — project profile; активная транзакция — transaction owner; семантика — language core; статус возможностей — проверяемый feature registry. Не поддерживать независимые копии одного значения.\nПриёмка: обновление состояния проходит через владельца; кэш помечен как производный и имеет явную стратегию обновления.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-005",
+          "number": 5,
+          "title": "Идемпотентность операций.",
+          "acceptance": "Повторный запрос на форматирование, проверку, генерацию отчёта, отмену задачи или применение профиля не должен создавать дублирующие побочные эффекты. Для операций записи использовать operation key, ожидаемую версию или атомарную замену файла.\nПриёмка: повтор одинаковой команды не повреждает проект и не создаёт дополнительных артефактов; конфликт версии возвращается явно.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-006",
+          "number": 6,
+          "title": "Единая модель ошибок.",
+          "acceptance": "Ввести стабильные категории ошибок: input/validation, syntax, semantic, limit, permission/capability, IO, protocol, toolchain, conflict и internal. Сохранять source span, operation context и безопасное сообщение; traceback — только в диагностическом режиме.\nПриёмка: CLI/LSP/DAP отображают предсказуемые коды и контекст; секреты и внутренние данные не попадают в пользовательский ответ.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-007",
+          "number": 7,
+          "title": "Версионирование контрактов.",
+          "acceptance": "Версионировать report envelope, project manifests, plugin interfaces, IR serialization, language protocol extensions, target profiles и ABI. Несовместимое изменение требует новой версии или явной миграции.\nПриёмка: неизвестная major-версия отклоняется; совместимое расширение не меняет смысл существующих полей.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-008",
+          "number": 8,
+          "title": "Правильная модель синхронности.",
+          "acceptance": "Чистый анализ, parsing и локальные операции остаются прямыми вызовами. Асинхронность используется для subprocess, длительной сборки, индексирования, отменяемых задач и UI responsiveness, а не вводится без измеримой причины.\nПриёмка: короткие операции не создают фоновые очереди; долгие операции не блокируют UI и могут корректно завершаться/отменяться.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-009",
+          "number": 9,
+          "title": "Явные побочные эффекты.",
+          "acceptance": "Парсер, type checker и оптимизации не читают произвольные файлы, сеть, окружение и часы. File/process/native effects доступны только через явный adapter/capability и отражены в контракте функции.\nПриёмка: тесты доказывают отсутствие скрытого I/O при syntax/type check; запрещённый effect отклоняется до выполнения.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-010",
+          "number": 10,
+          "title": "Малые композиционные модули.",
+          "acceptance": "Новые компоненты должны иметь одну ответственность, узкий публичный API и минимум глобального изменяемого состояния. Не создавать универсальный manager, если достаточно конкретного сервиса.\nПриёмка: модуль можно тестировать отдельно через публичный контракт; циклы и необоснованные singleton-состояния отсутствуют.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-011",
+          "number": 11,
+          "title": "Конфигурация отдельно от реализации.",
+          "acceptance": "Target triple, ABI, memory map, compiler paths, timeouts, limits, feature flags и каталоги кэша задаются профилями/CLI/environment с безопасными значениями по умолчанию. Секреты не сохраняются в исходниках и примерах.\nПриёмка: поведение тестируется на разных профилях без редактирования исходного кода; неизвестные параметры отклоняются или явно помечаются.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-012",
+          "number": 12,
+          "title": "Детерминизм.",
+          "acceptance": "Одинаковые входные байты, версия компилятора, target profile и явные параметры должны давать одинаковые диагностики и воспроизводимый build output, насколько это допускает toolchain.\nПриёмка: golden и repeat-build tests сравнивают нормализованные отчёты, IR и fingerprints; недетерминированные поля исключены из сравнения документированно.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        }
+      ]
+    },
+    {
+      "id": "ii-backend",
+      "label": "II. Данные, хранилища, схемы и транзакции (13–24)",
+      "module": "runtime-execution",
+      "requirements": [
+        {
+          "id": "reaper-backend-013",
+          "number": 13,
+          "title": "Валидация на границах.",
+          "acceptance": "Проверять UTF-8, размеры файлов, source ranges, JSON shape, пути, идентификаторы, адреса и диапазоны чисел при входе, а не после частичной обработки.\nПриёмка: негативные tests покрывают пустые, повреждённые, чрезмерные и граничные значения.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-014",
+          "number": 14,
+          "title": "Инварианты данных.",
+          "acceptance": "AST, IR, target profile, register descriptors и manifests проверяются отдельными валидаторами. Некорректное состояние нельзя передать следующему этапу компилятора.\nПриёмка: каждый lowering stage имеет positive/negative invariant tests; invalid IR завершается контролируемой ошибкой.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-015",
+          "number": 15,
+          "title": "Атомарность связанных изменений.",
+          "acceptance": "Изменение профиля и его версии, запись отчёта и metadata, сохранение проекта и индекса должны фиксироваться целиком либо не применяться. Для файлов использовать temp-file + flush/fsync (где поддерживается) + atomic replace.\nПриёмка: fault-injection между стадиями не оставляет частично записанного конечного файла.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-016",
+          "number": 16,
+          "title": "Управляемые миграции.",
+          "acceptance": "Изменения project settings, target manifests, caches и persisted state оформлять как versioned migrations с проверкой исходной версии, резервной копией и документированным rollback. Не мигрировать произвольные пользовательские исходники автоматически.\nПриёмка: миграции тестируются на старых fixtures; повторное применение безопасно; отказ оставляет исходные данные целыми.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-017",
+          "number": 17,
+          "title": "Конкурентный доступ.",
+          "acceptance": "Использовать document version, generation counter, file lock или optimistic conflict check для параллельных изменений из Studio, LSP и фоновых задач.\nПриёмка: устаревшая запись не перезаписывает новую; конфликт возвращает ожидаемую и фактическую версии.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-018",
+          "number": 18,
+          "title": "Ограниченные списки и выборки.",
+          "acceptance": "Каталоги символов, diagnostics, VHS-66 и toolchain inventory должны поддерживать лимиты, фильтрацию и постраничную/ленивую выдачу там, где коллекции могут расти. SQL-пагинация не нужна без SQL-хранилища.\nПриёмка: большие workspace/catalogue не приводят к неограниченному потреблению памяти; лимиты отражаются в ответе.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-019",
+          "number": 19,
+          "title": "Индексы под реальную нагрузку.",
+          "acceptance": "Строить индексы символов, references, source maps и файлов только для наблюдаемых запросов; явно инвалидировать их по версии документа/проекта. Не вводить database indexes без БД.\nПриёмка: benchmark фиксирует ускорение целевого сценария; устаревший индекс не возвращает ложные позиции.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-020",
+          "number": 20,
+          "title": "Разделение интерактивной и тяжёлой работы.",
+          "acceptance": "Диагностика открытого файла не должна ждать полного workspace audit, массового экспорта, долгой линковки или анализа сторонних toolchain.\nПриёмка: интерактивные операции имеют отдельный бюджет задержки; тяжёлые задачи выполняются отдельно и сообщают прогресс/отмену.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-021",
+          "number": 21,
+          "title": "Время и часы.",
+          "acceptance": "В audit и persisted metadata использовать UTC; для измерения длительности — монотонные часы. Локальную временную зону применять только при отображении.\nПриёмка: тесты перехода даты/часового пояса не меняют порядок событий и длительности.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-022",
+          "number": 22,
+          "title": "Безопасное удаление и архив.",
+          "acceptance": "Удаление project profile, generated output или audit artifacts должно быть явным, ограниченным разрешённым корнем и по возможности восстанавливаемым. Исходники и пользовательские файлы не удаляются как побочный эффект проверки/сборки.\nПриёмка: path traversal и symlink escape тесты блокируются; удаление требует конкретной цели.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-023",
+          "number": 23,
+          "title": "Резервирование и восстановление.",
+          "acceptance": "Защищать пользовательские конфигурации, профили и важные локальные журналы; проверять процедуру восстановления, а не только создание копии. Сгенерированные кэши могут пересоздаваться и не должны считаться единственным источником правды.\nПриёмка: restore test поднимает валидное состояние из копии; повреждённый backup не перезаписывает оригинал.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-024",
+          "number": 24,
+          "title": "Контроль пустых и повреждённых значений.",
+          "acceptance": "Не подменять повреждённый профиль молча пустым объектом или опасными defaults. Применять миграцию/repair только с диагностикой и сохранением исходника.\nПриёмка: malformed state даёт понятный статус; восстановление не скрывает факт повреждения.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        }
+      ]
+    },
+    {
+      "id": "iii-backend",
+      "label": "III. Производительность, ресурсы и масштабирование (25–36)",
+      "module": "compiler-pipeline",
+      "requirements": [
+        {
+          "id": "reaper-backend-025",
+          "number": 25,
+          "title": "Измерять до оптимизации.",
+          "acceptance": "Ввести reproducible benchmarks для lexer/parser, semantic analysis, runtime, LSP completion, indexing, native lowering и build pipeline. Измерять CPU, wall time, peak memory и размер outputs.\nПриёмка: оптимизация сопровождается baseline, повторным измерением и отсутствием семантических регрессий.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-026",
+          "number": 26,
+          "title": "Ограничивать входные объёмы.",
+          "acceptance": "Сохранять и централизовать лимиты размера source/module, глубины AST/JSON, количества diagnostics, элементов коллекций, размера текста, heap estimate, call depth, steps и открытых ресурсов.\nПриёмка: каждый лимит имеет тест на значение ниже, на границе и выше лимита.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-027",
+          "number": 27,
+          "title": "Таймауты внешних операций.",
+          "acceptance": "Compiler/linker/debugger/Node/npm и другие внешние процессы должны иметь timeout, cancellation и ограниченное ожидание завершения. Чистые локальные вычисления ограничиваются budget/step counters, где wall-clock timeout неуместен.\nПриёмка: зависший subprocess завершается по timeout; пользователь получает код ошибки и сведения об операции.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-028",
+          "number": 28,
+          "title": "Переиспользование ресурсов.",
+          "acceptance": "Переиспользовать безопасные immutable toolchain descriptors, parsed configuration и долгоживущие worker-процессы, если это подтверждено профилированием. Не держать открытые файлы/процессы без владельца.\nПриёмка: ресурс имеет явный owner/lifecycle; повторная команда не создаёт утечку процессов/дескрипторов.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-029",
+          "number": 29,
+          "title": "Устранение N+1 в локальных сервисах.",
+          "acceptance": "Пакетно собирать symbol/reference data, читать модули и вычислять diagnostics вместо повторного обхода одного документа для каждого элемента интерфейса.\nПриёмка: тест/benchmark на большом workspace подтверждает ограниченное число проходов и не ухудшает актуальность данных.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-030",
+          "number": 30,
+          "title": "Осмысленное кэширование.",
+          "acceptance": "Ключ кэша включает хэш source, compiler/runtime version и target/config fingerprint. TTL/инвалидация — только для данных, зависящих от времени; immutable результатов предпочтителен content-addressed cache.\nПриёмка: изменение исходника, версии или target profile не возвращает старый результат; повреждённый cache безопасно пересоздаётся.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-031",
+          "number": 31,
+          "title": "Потоковая обработка крупных данных.",
+          "acceptance": "Большие logs, binary artifacts, source bundles и JSONL audit читать/писать потоково; не загружать неограниченный файл целиком.\nПриёмка: memory test показывает ограниченное потребление при увеличении входного файла.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-032",
+          "number": 32,
+          "title": "Контроль фоновых задач.",
+          "acceptance": "Очереди сборки/indexing ограничены; задачи имеют cancellation token, deadline, lifecycle и ясный результат. Ошибочные задачи не запускаются бесконечно и не создают бесконтрольные повторные попытки.\nПриёмка: при перегрузке очередь отклоняет/объединяет дублирующую работу с понятным статусом.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-033",
+          "number": 33,
+          "title": "Не блокировать UI и protocol loop.",
+          "acceptance": "Длительный compiler/linker subprocess и тяжёлые вычисления выносить из UI thread; stdio protocol loop должен своевременно принимать shutdown/cancel и не смешивать protocol output с логами.\nПриёмка: UI остаётся отзывчивым; stdout содержит только protocol frames; stderr предназначен для диагностических сообщений.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-034",
+          "number": 34,
+          "title": "Жизненный цикл ресурсов.",
+          "acceptance": "Файлы, subprocess, pipes, sockets (если явно используются), locks, worker threads и temporary directories закрываются в finally/context manager/shutdown path.\nПриёмка: повторные циклы запуска/остановки не увеличивают число открытых handles/processes.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-035",
+          "number": 35,
+          "title": "Масштабирование в пределах продукта.",
+          "acceptance": "Не привязывать общие project settings и контракты к одной UI-сессии; поддерживать корректные конфликты между несколькими окнами/процессами. Горизонтальный кластер и sticky sessions не внедрять, пока Reaper остаётся локальным single-machine инструментом.\nПриёмка: параллельные локальные процессы обнаруживают конфликт записи; кластерные гарантии не заявляются.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-036",
+          "number": 36,
+          "title": "Безопасная деградация.",
+          "acceptance": "При исчерпании квот, недоступности optional toolchain, повреждении кэша или отказе второстепенного сервиса сохранить возможность безопасного просмотра/проверки доступных данных. Не продолжать опасную операцию на неполных данных.\nПриёмка: fault-injection tests подтверждают read-only/fail-closed поведение и ясное сообщение.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        }
+      ]
+    },
+    {
+      "id": "iv-backend",
+      "label": "IV. Отказоустойчивость, процессы и протоколы (37–46)",
+      "module": "runtime-execution",
+      "requirements": [
+        {
+          "id": "reaper-backend-037",
+          "number": 37,
+          "title": "Считать внешние инструменты ненадёжными.",
+          "acceptance": "Проверять exit code, stdout/stderr, timeout, путь исполняемого файла, версию и ожидаемый формат результата. Данные subprocess не считать доверенными.\nПриёмка: fake compiler/process tests покрывают зависание, неверный вывод, преждевременное завершение и отсутствующий executable.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-038",
+          "number": 38,
+          "title": "Ограниченные retry.",
+          "acceptance": "По умолчанию не повторять неидемпотентные команды и не повторять ошибки валидации. Для безопасных повторяемых запросов к внешнему инструменту задавать максимальное число попыток, exponential backoff и jitter.\nПриёмка: retry policy тестируется детерминированным random/clock source; retry storm невозможен.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-039",
+          "number": 39,
+          "title": "Circuit breaker только для реальных зависимостей.",
+          "acceptance": "Применять breaker к повторяющимся сбоям удалённого или долгоживущего адаптера, если такой адаптер реально поддерживается. Не добавлять декоративный breaker к чистым локальным функциям или несуществующему backend endpoint.\nПриёмка: open/half-open/closed состояния тестируются на adapter boundary; recovery не блокирует обычный локальный runtime.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-040",
+          "number": 40,
+          "title": "Graceful shutdown.",
+          "acceptance": "При завершении Studio worker, LSP/DAP или build job перестать принимать новую работу, отправить корректный protocol response, отменить/дождаться активные задачи в пределах deadline и закрыть ресурсы.\nПриёмка: shutdown tests покрывают idle, active и failed task; процесс не зависает бесконечно.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-041",
+          "number": 41,
+          "title": "Разделять alive и ready.",
+          "acceptance": "Для локальных сервисов readiness означает, что протокол и зависимости инициализированы и запросы безопасно принимаются; liveness — что процесс не завис и может реагировать. HTTP health endpoints не добавлять без HTTP-сервиса.\nПриёмка: lifecycle state проверяется unit/integration tests и корректно отражается в Studio/CLI.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-042",
+          "number": 42,
+          "title": "Защита от повторных и устаревших сообщений.",
+          "acceptance": "LSP document version, DAP sequence, task generation и transaction generation сверяются прежде чем применить ответ/изменение.\nПриёмка: старое событие и дубликат не перезаписывают новое состояние; нарушение sequence диагностируется.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-043",
+          "number": 43,
+          "title": "Единые кодировки и framing.",
+          "acceptance": "Внешние текстовые контракты используют UTF-8; LSP/DAP Content-Length framing проверяется по байтам; JSON разбирается строго, без неоднозначных дублирующихся ключей там, где контракт этого требует.\nПриёмка: тесты с кириллицей, emoji, некорректным UTF-8, усечёнными frame и неверным length.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-044",
+          "number": 44,
+          "title": "Изоляция второстепенных контуров.",
+          "acceptance": "Toolchain inventory, telemetry, отчётная упаковка и optional integration не должны ломать syntax checking или запуск базовой программы, если они не являются обязательной зависимостью операции.\nПриёмка: отказ optional adapter не нарушает базовый сценарий; required adapter завершает операцию явно.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-045",
+          "number": 45,
+          "title": "Повторы неидемпотентных действий — только с защитой.",
+          "acceptance": "Не повторять установку пакета, запись/удаление, прошивку устройства или запуск пользовательской команды вслепую. Для каждого будущего destructive action нужны явное согласие, capability, audit и recovery plan.\nПриёмка: по умолчанию такие действия не повторяются автоматически; отсутствие согласия блокирует действие.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-046",
+          "number": 46,
+          "title": "Частичный успех описывать явно.",
+          "acceptance": "Batch toolchain discovery, multi-file diagnostics, project migration и массовые проверки возвращают per-item success/failure/skip, не превращая частичный результат в общий success.\nПриёмка: contract tests проверяют смешанный результат; summary соответствует фактическим элементам.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        }
+      ]
+    },
+    {
+      "id": "v-backend",
+      "label": "V. Безопасность, права и защита данных (47–56)",
+      "module": "runtime-execution",
+      "requirements": [
+        {
+          "id": "reaper-backend-047",
+          "number": 47,
+          "title": "Наименьшие привилегии.",
+          "acceptance": "Interpreter, plugin, subprocess и native adapter получают только необходимый доступ. Native FFI, MMIO, process launch, filesystem mutation и hardware actions — отдельные явные capabilities.\nПриёмка: отсутствие capability блокирует операцию; grant ограничен scope и сроком, если применимо.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-048",
+          "number": 48,
+          "title": "Проверка прав на каждой защищённой операции.",
+          "acceptance": "Проверять capability непосредственно перед действием, а не только при открытии проекта или запуска Studio. Отделять идентификацию вызывающего субъекта от разрешения конкретной операции.\nПриёмка: негативные тесты обхода через альтернативный entry point не проходят.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-049",
+          "number": 49,
+          "title": "Защита объектов и путей.",
+          "acceptance": "Локальные ID/URI/пути не дают автоматического права читать или изменять файл. Канонизировать путь, проверять разрешённый workspace root и symlink escape.\nПриёмка: ID/path traversal, symlink и подмена URI проверяются; доступ за границу workspace отклоняется.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-050",
+          "number": 50,
+          "title": "Секреты не входят в репозиторий и результаты.",
+          "acceptance": "Не сохранять credentials, tokens, private keys и secrets в коде, примерах, audit и error payload. Использовать OS secret storage только для функций, которым реально нужны credentials.\nПриёмка: secret scanning и redaction tests; отчёт не содержит совпавшего секрета.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-051",
+          "number": 51,
+          "title": "Криптография — по назначению.",
+          "acceptance": "Для подписи артефактов использовать проверяемую подпись и доверенную цепочку; для паролей — только если появится локальная account/authentication feature, использовать Argon2id/bcrypt с управляемой солью. Hash chain аудита не называть цифровой подписью или доказательством внешней подлинности.\nПриёмка: проверяется origin/signature артефактов; документация точно описывает пределы SHA-256/HMAC.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-052",
+          "number": 52,
+          "title": "Защита от injection и unsafe deserialization.",
+          "acceptance": "В subprocess вызывать executable и аргументы отдельными элементами списка, не через shell string; ограничить динамическую загрузку, JSON/YAML parsing и plugin entry points явными схемами.\nПриёмка: payload/path с shell metacharacters не меняет команду; неизвестные типы/поля отклоняются.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-053",
+          "number": 53,
+          "title": "Контроль злоупотребления ресурсами.",
+          "acceptance": "Защищать parser, LSP, DAP evaluate, plugin API и project scanning лимитами размера, глубины, частоты дорогих операций и времени. Для локального инструмента предпочитать bounded work/cancellation вместо сетевого rate limiter.\nПриёмка: stress tests подтверждают ограниченную стоимость невалидного запроса.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-054",
+          "number": 54,
+          "title": "Безопасность транспорта.",
+          "acceptance": "Основные LSP/DAP каналы остаются stdio. Для явно поддержанного сетевого адаптера потребуются TLS, authentication, origin policy и отдельный security review; CORS не относится к stdio и не должен имитироваться.\nПриёмка: сетевые listener не открываются неожиданно; protocol transport указан явно в документации.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-055",
+          "number": 55,
+          "title": "Маскирование чувствительных сведений.",
+          "acceptance": "Перед логированием нормализовать поля с credentials, private paths, environment values и пользовательским содержимым; не записывать полный source code без отдельного явного режима.\nПриёмка: тесты проверяют, что redacted fields не восстанавливаются из логов и отчётов.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-056",
+          "number": 56,
+          "title": "Минимальная поверхность атаки.",
+          "acceptance": "По умолчанию не запускать Node Inspector, remote debug, native FFI, flashing, network listener и privileged device operations. Включать только по явному запросу и проверенному профилю.\nПриёмка: secure defaults tests проверяют отсутствие незапрошенных listener/process/effects.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        }
+      ]
+    },
+    {
+      "id": "vi-backend",
+      "label": "VI. Наблюдаемость, тестирование, выпуск и эволюция (57–66)",
+      "module": "developer-services",
+      "requirements": [
+        {
+          "id": "reaper-backend-057",
+          "number": 57,
+          "title": "Структурированные события и correlation ID.",
+          "acceptance": "Каждая команда/build/debug session получает operation_id; для цепочки компонентов передаётся trace/correlation ID. Логи — локальные и с redaction.\nПриёмка: один ID связывает CLI/Studio operation, adapter call и audit record без записи секретов.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-058",
+          "number": 58,
+          "title": "Измеримые метрики.",
+          "acceptance": "Фиксировать duration, throughput, cache hit/miss, queue depth, cancellation, resource-limit hits и errors для ключевых операций. Percentiles p50/p95/p99 использовать в benchmark/CI, а не объявлять без измерений.\nПриёмка: benchmark artifacts воспроизводимы и сравнимы между commit/target; метрики не подменяют correctness tests.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-059",
+          "number": 59,
+          "title": "Трассировка этапов.",
+          "acceptance": "Компиляция должна позволять определить время lexer, parser, semantic analysis, IR verification, lowering, external compiler и linker. Для локальной цепочки достаточно span/event trace; распределённую tracing-инфраструктуру не вводить без распределённых сервисов.\nПриёмка: медленный этап локализуется по operation_id; trace не меняет семантику программы.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-060",
+          "number": 60,
+          "title": "Оповещения по реальному влиянию.",
+          "acceptance": "CI должен блокировать воспроизводимые регрессии, нарушение security policy, ошибку schema и отказ обязательного теста. Не создавать шумные алерты на незначительные локальные колебания.\nПриёмка: каждый blocking check имеет владельца, понятный текст ошибки и remediation.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-061",
+          "number": 61,
+          "title": "Многоуровневые тесты.",
+          "acceptance": "Unit — чистая логика; integration — runtime/FS/protocol/toolchain adapters; differential — Python vs native для общего подмножества; fuzz/property — lexer/parser/JSON/IR; smoke — CLI/Studio packaging; load/stress — resource bounds.\nПриёмка: изменение не проходит merge без релевантных тестов; native parity ограничена реально покрытыми конструкциями.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-062",
+          "number": 62,
+          "title": "Воспроизводимая сборка.",
+          "acceptance": "Зафиксировать версии build tools, Python, C compiler и optional Node compatibility matrix; CI должен одинаково проверять lint/format, tests, schemas, docs links и packaging.\nПриёмка: чистый checkout собирается по опубликованным командам; версия и источник toolchain отражены в build evidence.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-063",
+          "number": 63,
+          "title": "Безопасный выпуск и откат.",
+          "acceptance": "Release artifacts привязываются к commit, имеют checksum/provenance и, где настроено, подпись. Предыдущая версия должна оставаться доступной; миграции persisted state должны иметь rollback или безопасный forward-recovery.\nПриёмка: release verification и restore/rollback procedure проходят на тестовом артефакте.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-064",
+          "number": 64,
+          "title": "Документация соответствует коду.",
+          "acceptance": "Для каждого публичного API/protocol/schema описывать версии, входы, выходы, ошибки, effects, limits, supported targets и maturity. Обновлять feature matrix только после тестового подтверждения.\nПриёмка: ссылки/примеры проверяются CI; статусы Available/Experimental/Planned сверяются с кодом и тестами.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-065",
+          "number": 65,
+          "title": "Удалять мёртвый код и устаревшие контракты.",
+          "acceptance": "Удаление проводится после поиска всех call sites, migration/compatibility review и тестов. Не удалять reserved syntax/API молча, если это меняет совместимость.\nПриёмка: dead code не остаётся активным entry point; удалённый контракт имеет release note/deprecation path при необходимости.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-066",
+          "number": 66,
+          "title": "Backend незаметен, но проверяем.",
+          "acceptance": "Runtime должен быть предсказуемым, ограниченным, безопасным и понятным при отказе. Любая заявленная возможность подтверждается исходником, тестом, схемой и evidence; планы и registry entries не выдаются за работающую функцию.\nПриёмка: release gate не допускает статус «implemented» без исполняемого end-to-end сценария и соответствующих тестов.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        }
+      ]
+    },
+    {
+      "id": "game-engine-core-build",
+      "label": "Game-engine integration: Core & Build",
+      "module": "game-integration-policy",
+      "requirements": [
+        {
+          "id": "reaper-eng-000",
+          "number": 0,
+          "title": "Инициализация репозитория и структуры модулей",
+          "acceptance": "Чистое дерево src/, include/, tools/, assets/ и единые правила кодирования.",
+          "applicability": "Core & Build",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.runtime.foundation; predecessor: none; original display label: Готово",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-001",
+          "number": 1,
+          "title": "Сборочный контракт Reaper и воспроизводимый pipeline",
+          "acceptance": "Детерминированная сборка Debug/Release/Shipping без лишних зависимостей.",
+          "applicability": "Core & Build",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.runtime.build; predecessor: ENG-000; original display label: Готово",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-002",
+          "number": 2,
+          "title": "Логгер и уровни трассировки (Trace–Fatal)",
+          "acceptance": "Потокобезопасный кольцевой буфер логов с цветовой консолью и записью в файл.",
+          "applicability": "Core & Build",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.runtime.diagnostics; predecessor: ENG-001; original display label: Готово",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-003",
+          "number": 3,
+          "title": "Ассерты, краш-дампы и обработчик сигналов",
+          "acceptance": "Мгновенная остановка с call-stack и сохранением minidump при сбое.",
+          "applicability": "Core & Build",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.runtime.failure_policy; predecessor: ENG-002; original display label: Готово",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-004",
+          "number": 4,
+          "title": "Линейный (Arena) и стековый аллокаторы",
+          "acceptance": "Нулевая фрагментация для покадровых временных данных.",
+          "applicability": "Core & Build",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.memory.lifetime; predecessor: ENG-003; original display label: Готово",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-005",
+          "number": 5,
+          "title": "Пул-аллокатор фиксированных блоков",
+          "acceptance": "Быстрое выделение/освобождение сущностей, частиц и пакетов за O(1).",
+          "applicability": "Core & Build",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.memory.lifetime; predecessor: ENG-004; original display label: Готово",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-006",
+          "number": 6,
+          "title": "Менеджер виртуальной памяти и трекинг утечек",
+          "acceptance": "Отчёт об утечках по файлу и строке при завершении движка.",
+          "applicability": "Core & Build",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.memory.lifetime; predecessor: ENG-005; original display label: Готово",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-007",
+          "number": 7,
+          "title": "Базовые контейнеры без STL-оверхеда",
+          "acceptance": "Динамические массивы, кольцевые очереди, хэш-таблицы (open addressing).",
+          "applicability": "Core & Build",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.runtime.containers; predecessor: ENG-006; original display label: Готово",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-008",
+          "number": 8,
+          "title": "Система строк, String View и Interning",
+          "acceptance": "Хэширование имён (FNV-1a/xxHash) для мгновенного сравнения ID.",
+          "applicability": "Core & Build",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.runtime.text; predecessor: ENG-007; original display label: Готово",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-009",
+          "number": 9,
+          "title": "Файловая система VFS и асинхронный I/O",
+          "acceptance": "Виртуальные точки монтирования и фоновое чтение файлов.",
+          "applicability": "Core & Build",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.resource.lifecycle; predecessor: ENG-008; original display label: Готово",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        }
+      ]
+    },
+    {
+      "id": "game-engine-platform-input",
+      "label": "Game-engine integration: Platform & Input",
+      "module": "game-integration-policy",
+      "requirements": [
+        {
+          "id": "reaper-eng-010",
+          "number": 10,
+          "title": "Оконный слой (Win32 API) и High-DPI",
+          "acceptance": "Создание окна без рамок/fullscreen, корректный масштаб DPI.",
+          "applicability": "Platform & Input",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.input.device_adapter; predecessor: ENG-009; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-011",
+          "number": 11,
+          "title": "Главный цикл приложения (Fixed + Variable Timestep)",
+          "acceptance": "Жёсткий шаг симуляции 60 Гц (16.666 мс) и интерполяция рендера.",
+          "applicability": "Platform & Input",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.simulation.fixed_tick; predecessor: ENG-010; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-012",
+          "number": 12,
+          "title": "Абстракция таймера высокого разрешения",
+          "acceptance": "Замер delta time через QueryPerformanceCounter с защитой от спирали смерти.",
+          "applicability": "Platform & Input",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.input.device_adapter; predecessor: ENG-011; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-013",
+          "number": 13,
+          "title": "Опрос клавиатуры и мыши (Raw Input)",
+          "acceptance": "Сырой ввод без задержек ОС, обработка focus lost/gain.",
+          "applicability": "Platform & Input",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.input.device_adapter; predecessor: ENG-012; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-014",
+          "number": 14,
+          "title": "Поддержка геймпадов (XInput / DirectInput)",
+          "acceptance": "Определение горячего подключения, стиков, мёртвых зон и триггеров.",
+          "applicability": "Platform & Input",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.input.device_adapter; predecessor: ENG-013; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-015",
+          "number": 15,
+          "title": "Буферизация ввода (Input Buffer) для файтинга",
+          "acceptance": "Кольцевой буфер на 12–16 кадров для чёткого распознавания команд.",
+          "applicability": "Platform & Input",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.input.timeline; predecessor: ENG-014; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-016",
+          "number": 16,
+          "title": "Распознавание моушенов (QCF, DP, Charge)",
+          "acceptance": "Конечный автомат для комбо-вводов с настраиваемым окном терпимости.",
+          "applicability": "Platform & Input",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.input.timeline; predecessor: ENG-015; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-017",
+          "number": 17,
+          "title": "Система маппинга клавиш и профилей игроков",
+          "acceptance": "Переназначение кнопок для P1/P2 и сохранение в конфиг.",
+          "applicability": "Platform & Input",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.input.timeline; predecessor: ENG-016; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-018",
+          "number": 18,
+          "title": "Работа с буфером обмена и системными диалогами",
+          "acceptance": "Копирование логов, выбор файлов в редакторе.",
+          "applicability": "Platform & Input",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.input.device_adapter; predecessor: ENG-017; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-019",
+          "number": 19,
+          "title": "Менеджер потоков и Job System (Work-Stealing)",
+          "acceptance": "Пул воркеров под кол-во ядер CPU для параллельных задач.",
+          "applicability": "Platform & Input",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.ai.scheduler; predecessor: ENG-018; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        }
+      ]
+    },
+    {
+      "id": "game-engine-math-ecs",
+      "label": "Game-engine integration: Math & ECS",
+      "module": "game-integration-policy",
+      "requirements": [
+        {
+          "id": "reaper-eng-020",
+          "number": 20,
+          "title": "Математическая библиотека (Vec2/3/4, Mat4, Quat)",
+          "acceptance": "Векторы, матрицы, кватернионы, проекции и интерполяции.",
+          "applicability": "Math & ECS",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.math.fixed; predecessor: ENG-019; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-021",
+          "number": 21,
+          "title": "SIMD-ускорение (SSE4.2 / AVX2) для математики",
+          "acceptance": "Пакетное перемножение матриц и проверка расстояний.",
+          "applicability": "Math & ECS",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.math.fixed; predecessor: ENG-020; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-022",
+          "number": 22,
+          "title": "Генератор детерминированного PRNG (xoshiro/PCG)",
+          "acceptance": "Воспроизводимые симуляции для реплеев и rollback-неткода.",
+          "applicability": "Math & ECS",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.world.identity; predecessor: ENG-021; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-023",
+          "number": 23,
+          "title": "Архитектура ECS: Entity ID и поколения",
+          "acceptance": "32-битные идентификаторы с защитой от висячих ссылок.",
+          "applicability": "Math & ECS",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.entity.lifecycle; predecessor: ENG-022; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-024",
+          "number": 24,
+          "title": "ECS: Хранилище компонентов (Sparse Set / Archetype)",
+          "acceptance": "Плотная упаковка в памяти для максимального cache locality.",
+          "applicability": "Math & ECS",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.component.storage; predecessor: ENG-023; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-025",
+          "number": 25,
+          "title": "ECS: Планировщик систем и граф зависимостей",
+          "acceptance": "Параллельный запуск независимых систем без data race.",
+          "applicability": "Math & ECS",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.ai.scheduler; predecessor: ENG-024; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-026",
+          "number": 26,
+          "title": "Иерархия трансформаций (Scene Graph)",
+          "acceptance": "Кэширование мировых матриц и dirty-флаги для узлов.",
+          "applicability": "Math & ECS",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.entity.lifecycle; predecessor: ENG-025; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-027",
+          "number": 27,
+          "title": "Система событий и шина сообщений (Event Bus)",
+          "acceptance": "Типизированная очередь событий: хит, блок, нокаут, раунд.",
+          "applicability": "Math & ECS",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.simulation.event_bus; predecessor: ENG-026; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-028",
+          "number": 28,
+          "title": "Простая машина состояний (FSM) для сущностей",
+          "acceptance": "Переходы Idle -> Walk -> Startup -> Active -> Recovery.",
+          "applicability": "Math & ECS",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.entity.lifecycle; predecessor: ENG-027; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-029",
+          "number": 29,
+          "title": "Интеграция модульных юнит-тестов движка",
+          "acceptance": "Автоматическая проверка математики, аллокаторов и ECS.",
+          "applicability": "Math & ECS",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.quality.conformance; predecessor: ENG-028; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        }
+      ]
+    },
+    {
+      "id": "game-engine-rendering",
+      "label": "Game-engine integration: Rendering",
+      "module": "game-integration-policy",
+      "requirements": [
+        {
+          "id": "reaper-eng-030",
+          "number": 30,
+          "title": "Инициализация графического API и Swapchain",
+          "acceptance": "Выбор GPU, создание устройства, очередей и двойной/тройной буферизации.",
+          "applicability": "Rendering",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.render.commands; predecessor: ENG-029; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-031",
+          "number": 31,
+          "title": "Управление барьерами памяти и синхронизацией",
+          "acceptance": "Fence/Semaphore для предотвращения артефактов и зависаний GPU.",
+          "applicability": "Rendering",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.render.commands; predecessor: ENG-030; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-032",
+          "number": 32,
+          "title": "Абстракция буферов (Vertex, Index, Uniform, SSBO)",
+          "acceptance": "Стейджинг-загрузка данных из RAM в VRAM.",
+          "applicability": "Rendering",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.render.commands; predecessor: ENG-031; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-033",
+          "number": 33,
+          "title": "Загрузчик текстур и мип-маппинг (RGBA/BCn)",
+          "acceptance": "Сжатые текстуры с корректной фильтрацией и sRGB.",
+          "applicability": "Rendering",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.render.commands; predecessor: ENG-032; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-034",
+          "number": 34,
+          "title": "Компиляция шейдеров и Hot-Reload",
+          "acceptance": "Перекомпиляция HLSL/GLSL на лету без перезапуска движка.",
+          "applicability": "Rendering",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.render.commands; predecessor: ENG-033; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-035",
+          "number": 35,
+          "title": "2D-рендерер спрайтов и батчинг (Instanced Draw)",
+          "acceptance": "Отрисовка тысяч спрайтов за один draw call.",
+          "applicability": "Rendering",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.render.commands; predecessor: ENG-034; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-036",
+          "number": 36,
+          "title": "3D-рендерер мешей, PBR-материалы и текстуры",
+          "acceptance": "Albedo, Normal, Roughness, Metallic пайплайн.",
+          "applicability": "Rendering",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.render.commands; predecessor: ENG-035; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-037",
+          "number": 37,
+          "title": "Система камер (2D/3D, орто и перспектива)",
+          "acceptance": "Динамический зум под дистанцию бойцов и ограничение арены.",
+          "applicability": "Rendering",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.render.commands; predecessor: ENG-036; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-038",
+          "number": 38,
+          "title": "Освещение, направленные тени и rim-light",
+          "acceptance": "Shadow maps и чёткая контурная подсветка силуэтов бойцов.",
+          "applicability": "Rendering",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.render.commands; predecessor: ENG-037; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-039",
+          "number": 39,
+          "title": "Пост-обработка: Bloom, Tone Mapping, Vignette",
+          "acceptance": "Кинематографичная картинка с сохранением читаемости.",
+          "applicability": "Rendering",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.render.commands; predecessor: ENG-038; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        }
+      ]
+    },
+    {
+      "id": "game-engine-physics-combat",
+      "label": "Game-engine integration: Physics & Combat",
+      "module": "game-integration-policy",
+      "requirements": [
+        {
+          "id": "reaper-eng-040",
+          "number": 40,
+          "title": "Детерминированная 2D/3D физика и гравитация",
+          "acceptance": "Reaper уже реализует фиксированную Q16.16-симуляцию OBB-тел с SAT, угловыми импульсами, restitution, friction и positional correction. Полная 2D-матрица форм, CCD, joints, 3D и target lockstep остаются отдельными этапами.",
+          "applicability": "Physics & Combat",
+          "status": "partial",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.physics.world; predecessor: ENG-039; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-041",
+          "number": 41,
+          "title": "Широкая фаза коллизий (Sweep & Prune / Grid)",
+          "acceptance": "Быстрый отбор потенциально пересекающихся тел.",
+          "applicability": "Physics & Combat",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.physics.world; predecessor: ENG-040; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-042",
+          "number": 42,
+          "title": "Узкая фаза: AABB, OBB, Circle, Capsule",
+          "acceptance": "Reaper SAT уже решает узкую фазу для OBB-пар; AABB/Circle/Capsule как solver shapes, manifold для нескольких точек и CCD ещё не реализованы.",
+          "applicability": "Physics & Combat",
+          "status": "partial",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.physics.world; predecessor: ENG-041; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-043",
+          "number": 43,
+          "title": "Разделение Pushbox, Hurtbox и Hitbox",
+          "acceptance": "Независимые слои для толкания, получения урона и атаки.",
+          "applicability": "Physics & Combat",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.physics.world; predecessor: ENG-042; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-044",
+          "number": 44,
+          "title": "Система приоритетов ударов и Clash/Trade",
+          "acceptance": "Разрешение одновременных попаданий в одном кадре.",
+          "applicability": "Physics & Combat",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.physics.world; predecessor: ENG-043; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-045",
+          "number": 45,
+          "title": "Детекция границ арены и Corner Pushback",
+          "acceptance": "Отталкивание атакующего у стены без застревания.",
+          "applicability": "Physics & Combat",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.physics.world; predecessor: ENG-044; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-046",
+          "number": 46,
+          "title": "Рэйкастинг и свип-тесты для снарядов",
+          "acceptance": "Защита от пролёта быстрых проджектайлов сквозь хитбокс.",
+          "applicability": "Physics & Combat",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.physics.world; predecessor: ENG-045; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-047",
+          "number": 47,
+          "title": "Физика отскоков: Wall Bounce и Ground Bounce",
+          "acceptance": "Управляемые отскоки с параметрами затухания.",
+          "applicability": "Physics & Combat",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.physics.world; predecessor: ENG-046; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-048",
+          "number": 48,
+          "title": "Отладочная отрисовка хитбоксов (Debug Draw)",
+          "acceptance": "Цветные контуры поверх кадра с прозрачностью и подписями.",
+          "applicability": "Physics & Combat",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.physics.world; predecessor: ENG-047; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-049",
+          "number": 49,
+          "title": "Система хитстопа (Freeze Frames) на уровне ядра",
+          "acceptance": "Локальная пауза анимации и физики бойцов при попадании.",
+          "applicability": "Physics & Combat",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.physics.world; predecessor: ENG-048; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        }
+      ]
+    },
+    {
+      "id": "game-engine-animation",
+      "label": "Game-engine integration: Animation",
+      "module": "game-integration-policy",
+      "requirements": [
+        {
+          "id": "reaper-eng-050",
+          "number": 50,
+          "title": "Скелетная иерархия, кости и Bind Pose",
+          "acceptance": "Загрузка скелетов и расчёт матриц палитры костей.",
+          "applicability": "Animation",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.animation.graph; predecessor: ENG-049; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-051",
+          "number": 51,
+          "title": "Скиннинг на GPU (Compute / Vertex Shader)",
+          "acceptance": "Плавная деформация мешей без нагрузки на CPU.",
+          "applicability": "Animation",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.animation.graph; predecessor: ENG-050; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-052",
+          "number": 52,
+          "title": "Смешивание анимаций (Blend Trees / Crossfade)",
+          "acceptance": "Мягкие переходы между стойками и ударами.",
+          "applicability": "Animation",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.animation.graph; predecessor: ENG-051; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-053",
+          "number": 53,
+          "title": "Покадровая спрайтовая анимация с фреймдатой",
+          "acceptance": "Жёсткая привязка каждого спрайта к номеру логического кадра.",
+          "applicability": "Animation",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.animation.graph; predecessor: ENG-052; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-054",
+          "number": 54,
+          "title": "Текстурные атласы и упаковщик спрайтов",
+          "acceptance": "Минимизация переключений текстур в GPU.",
+          "applicability": "Animation",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.animation.graph; predecessor: ENG-053; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-055",
+          "number": 55,
+          "title": "Инверсная кинематика (IK) для ног и рук",
+          "acceptance": "Корректная постановка стоп на неровной арене.",
+          "applicability": "Animation",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.animation.graph; predecessor: ENG-054; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-056",
+          "number": 56,
+          "title": "События в анимации (Anim Notifies)",
+          "acceptance": "Триггеры звука, VFX и окна кенсела по кадрам.",
+          "applicability": "Animation",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.animation.graph; predecessor: ENG-055; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-057",
+          "number": 57,
+          "title": "Система частиц (Particle System) и эмиттеры",
+          "acceptance": "Искры, дым, следы рывков и вспышки критов.",
+          "applicability": "Animation",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.animation.graph; predecessor: ENG-056; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-058",
+          "number": 58,
+          "title": "Ленточные шлейфы (Weapon/Limb Trails)",
+          "acceptance": "Динамические полигональные шлейфы за кулаками и оружием.",
+          "applicability": "Animation",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.animation.graph; predecessor: ENG-057; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-059",
+          "number": 59,
+          "title": "Процедурный тряска камеры (Screen Shake)",
+          "acceptance": "Затухающие импульсы по осям при тяжёлых ударах.",
+          "applicability": "Animation",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.animation.graph; predecessor: ENG-058; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        }
+      ]
+    },
+    {
+      "id": "game-engine-audio",
+      "label": "Game-engine integration: Audio",
+      "module": "game-integration-policy",
+      "requirements": [
+        {
+          "id": "reaper-eng-060",
+          "number": 60,
+          "title": "Инициализация аудио-бэкенда (WASAPI / XAudio2)",
+          "acceptance": "Минимальная задержка вывода звука (<20 мс).",
+          "applicability": "Audio",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.audio.graph; predecessor: ENG-059; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-061",
+          "number": 61,
+          "title": "Декодирование WAV/PCM16 и потокового OGG/FLAC",
+          "acceptance": "Мгновенные SFX в RAM и стриминг длинной музыки.",
+          "applicability": "Audio",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.audio.graph; predecessor: ENG-060; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-062",
+          "number": 62,
+          "title": "Программный микшер с шинами (Master/SFX/BGM/VO)",
+          "acceptance": "Раздельная регулировка громкости и лимитер.",
+          "applicability": "Audio",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.audio.graph; predecessor: ENG-061; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-063",
+          "number": 63,
+          "title": "3D-позиционирование звука и панорамирование",
+          "acceptance": "Стерео-панорама относительно позиции бойцов.",
+          "applicability": "Audio",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.audio.graph; predecessor: ENG-062; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-064",
+          "number": 64,
+          "title": "Пул голосов и защита от клиппинга",
+          "acceptance": "Приоритизация важных ударов при большом числе звуков.",
+          "applicability": "Audio",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.audio.graph; predecessor: ENG-063; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-065",
+          "number": 65,
+          "title": "Рандомизация питча и громкости SFX",
+          "acceptance": "Естественное звучание серийных ударов и шагов.",
+          "applicability": "Audio",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.audio.graph; predecessor: ENG-064; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-066",
+          "number": 66,
+          "title": "Адаптивный музыкальный контроллер (Слои/Stems)",
+          "acceptance": "Нарастание интенсивности трека в финальном раунде.",
+          "applicability": "Audio",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.audio.graph; predecessor: ENG-065; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-067",
+          "number": 67,
+          "title": "Система реверберации и DSP-фильтров",
+          "acceptance": "Акустическая окраска закрытых и открытых арен.",
+          "applicability": "Audio",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.audio.graph; predecessor: ENG-066; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-068",
+          "number": 68,
+          "title": "Синхронизация звуковых событий с хитстопом",
+          "acceptance": "Подчёркивание импакта без задержки отклика.",
+          "applicability": "Audio",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.audio.graph; predecessor: ENG-067; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-069",
+          "number": 69,
+          "title": "Защита от аудио-просадок при сворачивании окна",
+          "acceptance": "Корректная пауза/возобновление аудио-потока.",
+          "applicability": "Audio",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.audio.graph; predecessor: ENG-068; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        }
+      ]
+    },
+    {
+      "id": "game-engine-assets-ui",
+      "label": "Game-engine integration: Assets & UI",
+      "module": "game-integration-policy",
+      "requirements": [
+        {
+          "id": "reaper-eng-070",
+          "number": 70,
+          "title": "Единый формат ассет-паков (.pak / .dat)",
+          "acceptance": "Быстрая загрузка с кэшированием заголовков и сжатием.",
+          "applicability": "Assets & UI",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.resource.lifecycle; predecessor: ENG-069; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-071",
+          "number": 71,
+          "title": "Асинхронная подгрузка ресурсов (Asset Streaming)",
+          "acceptance": "Загрузка арены и персонажей без фризов экрана.",
+          "applicability": "Assets & UI",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.resource.lifecycle; predecessor: ENG-070; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-072",
+          "number": 72,
+          "title": "Hot-Reload ассетов (текстуры, конфиги, фреймдата)",
+          "acceptance": "Мгновенное обновление баланса прямо во время боя.",
+          "applicability": "Assets & UI",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.resource.lifecycle; predecessor: ENG-071; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-073",
+          "number": 73,
+          "title": "Сериализация сцен и настроек (JSON / Binary)",
+          "acceptance": "Человекочитаемый формат для разработки и бинарный для релиза.",
+          "applicability": "Assets & UI",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.persistence.snapshot; predecessor: ENG-072; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-074",
+          "number": 74,
+          "title": "Система локализации и таблиц строк (UTF-8)",
+          "acceptance": "Переключение языков (RU/EN/UK) без пересборки.",
+          "applicability": "Assets & UI",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.ui.localization; predecessor: ENG-073; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-075",
+          "number": 75,
+          "title": "Рендеринг шрифтов (SDF / MSDF Bitmap Fonts)",
+          "acceptance": "Идеальная чёткость текста при любом разрешении.",
+          "applicability": "Assets & UI",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.ui.presentation; predecessor: ENG-074; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-076",
+          "number": 76,
+          "title": "Ядро UI-фреймворка (Layout, Anchors, Bento)",
+          "acceptance": "Гибкая вёрстка HUD, полос здоровья и карточек.",
+          "applicability": "Assets & UI",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.ui.presentation; predecessor: ENG-075; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-077",
+          "number": 77,
+          "title": "Анимации интерфейса и Glassmorphism-шейдер",
+          "acceptance": "Плавные переходы меню, размытие фона и пружины.",
+          "applicability": "Assets & UI",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.ui.presentation; predecessor: ENG-076; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-078",
+          "number": 78,
+          "title": "Встроенный редактор / оверлей (ImGui)",
+          "acceptance": "Окна инспектора ECS, фреймдаты и профайлера.",
+          "applicability": "Assets & UI",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.ui.presentation; predecessor: ENG-077; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-079",
+          "number": 79,
+          "title": "Система сохранений прогресса и настроек",
+          "acceptance": "Атомарная запись файлов с резервной копией.",
+          "applicability": "Assets & UI",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.persistence.snapshot; predecessor: ENG-078; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        }
+      ]
+    },
+    {
+      "id": "game-engine-netcode-scripting",
+      "label": "Game-engine integration: Netcode & Scripting",
+      "module": "game-integration-policy",
+      "requirements": [
+        {
+          "id": "reaper-eng-080",
+          "number": 80,
+          "title": "Низкоуровневый UDP-сокет и сериализация битов",
+          "acceptance": "Компактная упаковка ввода (1–2 байта на кадр).",
+          "applicability": "Netcode & Scripting",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.network.session; predecessor: ENG-079; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-081",
+          "number": 81,
+          "title": "Слой синхронизации времени и RTT/Jitter",
+          "acceptance": "Точный расчёт задержки и джиттера соединения.",
+          "applicability": "Netcode & Scripting",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.network.session; predecessor: ENG-080; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-082",
+          "number": 82,
+          "title": "Детерминированный снапшот состояния игры",
+          "acceptance": "Мгновенное сохранение/восстановление мира за <0.5 мс.",
+          "applicability": "Netcode & Scripting",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.replay.journal; predecessor: ENG-081; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-083",
+          "number": 83,
+          "title": "Rollback-неткод (предсказание и откат кадров)",
+          "acceptance": "Честный онлайн без ощущения вязкой задержки.",
+          "applicability": "Netcode & Scripting",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.network.session; predecessor: ENG-082; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-084",
+          "number": 84,
+          "title": "Компенсация задержки (Input Delay 0–4f)",
+          "acceptance": "Гибкий выбор игрока под разный пинг.",
+          "applicability": "Netcode & Scripting",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.network.session; predecessor: ENG-083; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-085",
+          "number": 85,
+          "title": "Лобби, матчмейкинг и защита от десинков",
+          "acceptance": "Сравнение хэшей состояния каждые N кадров.",
+          "applicability": "Netcode & Scripting",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.network.session; predecessor: ENG-084; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-086",
+          "number": 86,
+          "title": "Система записи и воспроизведения реплеев",
+          "acceptance": "Сохранение только таблицы вводов + сид PRNG.",
+          "applicability": "Netcode & Scripting",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.replay.journal; predecessor: ENG-085; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-087",
+          "number": 87,
+          "title": "Скриптовый слой для логики бойцов и режимов",
+          "acceptance": "Безопасная песочница для логики бойцов в Reaper (.rpr), с ограниченным fuel/memory и явными capability.",
+          "applicability": "Netcode & Scripting",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.script.sandbox; predecessor: ENG-086; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-088",
+          "number": 88,
+          "title": "Деревья поведения и ИИ-бот (Behavior Trees)",
+          "acceptance": "Адаптивный спарринг-партнёр с уровнями сложности.",
+          "applicability": "Netcode & Scripting",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.ai.scheduler; predecessor: ENG-087; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-089",
+          "number": 89,
+          "title": "API для модов и пользовательских сценариев",
+          "acceptance": "Расширяемость арен, костюмов и тренировочных скриптов.",
+          "applicability": "Netcode & Scripting",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.mod.package; predecessor: ENG-088; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        }
+      ]
+    },
+    {
+      "id": "game-engine-optimization-ship",
+      "label": "Game-engine integration: Optimization & Ship",
+      "module": "game-integration-policy",
+      "requirements": [
+        {
+          "id": "reaper-eng-090",
+          "number": 90,
+          "title": "Встроенный CPU/GPU профайлер (Tracy / зоны)",
+          "acceptance": "Точная визуализация каждого миллисекундного участка.",
+          "applicability": "Optimization & Ship",
+          "status": "reference_policy",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.performance.policy; predecessor: ENG-089; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-091",
+          "number": 91,
+          "title": "Оптимизация кэш-промахов и выравнивания структур",
+          "acceptance": "Инспекция hot-paths и минимизация ветвлений.",
+          "applicability": "Optimization & Ship",
+          "status": "reference_policy",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.performance.policy; predecessor: ENG-090; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-092",
+          "number": 92,
+          "title": "Пакетный рендер и отсечение невидимого (Culling)",
+          "acceptance": "Сокращение лишних draw calls на аренах.",
+          "applicability": "Optimization & Ship",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.render.commands; predecessor: ENG-091; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-093",
+          "number": 93,
+          "title": "Анализ графических кадров (RenderDoc)",
+          "acceptance": "Проверка перерисовки (overdraw) и загрузки текстур.",
+          "applicability": "Optimization & Ship",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.render.commands; predecessor: ENG-092; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-094",
+          "number": 94,
+          "title": "Автоматизированные стресс-тесты и soak-тест",
+          "acceptance": "12 часов непрерывного боя ИИ vs ИИ без утечек.",
+          "applicability": "Optimization & Ship",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.quality.conformance; predecessor: ENG-093; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-095",
+          "number": 95,
+          "title": "Проверка стабильности 60 FPS на мин. железе",
+          "acceptance": "Замеры p99 frametime и устранение статтеров.",
+          "applicability": "Optimization & Ship",
+          "status": "reference_policy",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.performance.policy; predecessor: ENG-094; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-096",
+          "number": 96,
+          "title": "Конвейер CI/CD и автоматическая сборка билдов",
+          "acceptance": "Автопрогон тестов и публикация ночных версий.",
+          "applicability": "Optimization & Ship",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.release.pipeline; predecessor: ENG-095; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-097",
+          "number": 97,
+          "title": "Инструменты телеметрии и краш-репортинга",
+          "acceptance": "Сбор анонимной статистики ошибок и десинков.",
+          "applicability": "Optimization & Ship",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.telemetry.metrics; predecessor: ENG-096; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-098",
+          "number": 98,
+          "title": "Упаковщик релиза и проверка целостности",
+          "acceptance": "Чистый инсталлятор/архив с валидацией хэшей.",
+          "applicability": "Optimization & Ship",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.release.pipeline; predecessor: ENG-097; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-099",
+          "number": 99,
+          "title": "Документация архитектуры и API движка",
+          "acceptance": "Гайды для программистов, дизайнеров и художников.",
+          "applicability": "Optimization & Ship",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.documentation.contract; predecessor: ENG-098; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-100",
+          "number": 100,
+          "title": "Финальный релизный замороз (Gold Master 100%)",
+          "acceptance": "Полная готовность движка к коммерческому выпуску.",
+          "applicability": "Optimization & Ship",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.release.pipeline; predecessor: ENG-099; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        }
+      ]
+    }
+  ]
+}
