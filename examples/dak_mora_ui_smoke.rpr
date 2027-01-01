@@ -2,6 +2,14 @@
 import "../applications/duck/mora/desktop.rpr" as mora
 import "../applications/duck/mora/experience_shell.rpr" as shell
 import "../applications/duck/mora/preferences.rpr" as preferences
+import "../applications/duck/mora/theme.rpr" as theme
+
+make dark_theme := theme["semantic_theme"]("dark")
+make light_theme := theme["semantic_theme"]("light")
+assert(dark_theme[0] and light_theme[0], "dark and light semantic themes resolve")
+assert(theme["color_for"]("dark", "brand_signal") == "#FFE600", "Mora signal yellow is supplied by shared Reaper tokens")
+assert(theme["color_for"]("light", "page") == "#F8F7F2", "light page surface is supplied by shared Reaper tokens")
+assert(not theme["semantic_theme"]("neon")[0], "unsupported theme modes are rejected")
 
 make plan := mora["compiled_plan"]
 assert(plan[0], "Mora desktop compiles from Reaper source")
