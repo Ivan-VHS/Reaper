@@ -59,9 +59,7 @@
         "kontexa/web/app.js",
         "kontexa/web/app.css",
         "kontexa/web/cognition.js",
-        "kontexa/web/cognition.css",
-        "kontexa/web/linguistics.js",
-        "kontexa/web/linguistics.css"
+        "kontexa/web/cognition.css"
       ],
       "current_languages": [
         "html",
@@ -97,18 +95,8 @@
       "id": "design-tokens",
       "source_files": [
         "assets/identity/tokens.css",
-        "design-system/concept-visual-system.v1.css",
-        "design-system/east-coast-night-v1.css",
-        "design-system/future-luminous-functionalism-v1.css",
-        "design-system/ghost-cable/components.css",
-        "design-system/ghost-cable/tokens.css",
         "design-system/ivhs-color-system-v1.css",
-        "design-system/ivhs-concept-2027.css",
-        "design-system/ivhs-concept-surface.v2.css",
-        "design-system/mora/components.css",
-        "design-system/mora/tokens.css",
-        "design-system/typography-v1.css",
-        "design-system/ui-resolution-layout-v2.css"
+        "design-system/typography-v1.css"
       ],
       "current_languages": [
         "css"
@@ -118,53 +106,7 @@
       "target_language": "reaper",
       "target_contract": "ivhs-ui-ir-v1",
       "target_renderer": "pytyliki_native",
-      "migration_phase": "reaper_token_contract_implemented_native_resolution_pending",
-      "target_source_files": [
-        "stdlib/ecosystem_ui_tokens.rpr"
-      ]
-    },
-    {
-      "id": "memento-pwa",
-      "source_files": [
-        "applications/memento/index.html",
-        "applications/memento/app.js",
-        "applications/memento/styles.css",
-        "applications/memento/styles-part-2.css",
-        "applications/memento/styles-part-3.css",
-        "applications/memento/styles-part-4.css",
-        "applications/memento/policy.js",
-        "applications/memento/sw.js",
-        "applications/memento/manifest.webmanifest"
-      ],
-      "current_languages": [
-        "html",
-        "javascript",
-        "css",
-        "webmanifest"
-      ],
-      "current_renderer": "browser_dom_and_service_worker",
-      "status": "legacy_compatibility",
-      "target_language": "reaper",
-      "target_contract": "ivhs-ui-ir-v1",
-      "target_renderer": "pytyliki_native",
-      "migration_phase": "policy_exists_host_adapter_and_pwa_shell_pending"
+      "migration_phase": "token_extraction_pending"
     }
-  ],
-  "asset_inventory": {
-    "schema": "reaper.frontend-asset-inventory.v1",
-    "source_module": "web-surfaces/frontend-assets.rpr",
-    "verification_test": "tests/frontend_asset_inventory.rpr",
-    "counts": {
-      "html": 9,
-      "css": 24,
-      "javascript": 9,
-      "legacy_authored_sources": 40,
-      "compatibility_host_templates": 2,
-      "reaper_studio_python_sources": 4,
-      "tracked_frontend_assets": 42,
-      "total_inventory_paths": 46
-    },
-    "verification_state": "pending_pull_request_ci",
-    "retirement_state": "no_legacy_sources_retired"
-  }
+  ]
 }
