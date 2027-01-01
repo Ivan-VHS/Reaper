@@ -1,0 +1,30 @@
+# Reaper Ecosystem Addon: Ivan-VHS/SAM
+# Layer: control-plane-and-merge | Native target: x86_64
+
+make ADDON_SCHEMA := "reaper.ecosystem-addon.v1"
+make ADDON_ID := "reaper.addon.sam"
+make SOURCE_REPO := "Ivan-VHS/SAM"
+make ADDON_LAYER := "control-plane-and-merge"
+make NATIVE_TARGET := "x86_64"
+make ADDON_ROLE := "Safe auto-merge control plane, policy evaluation, and CI gate telemetry integration"
+make CAPABILITIES := ["merge-policy", "gate-telemetry", "queue-coordination"]
+
+craft capabilities() {
+    yield CAPABILITIES
+}
+
+craft register_backend_extension() {
+    yield {
+        "schema": ADDON_SCHEMA,
+        "id": ADDON_ID,
+        "source_repo": SOURCE_REPO,
+        "layer": ADDON_LAYER,
+        "native_target": NATIVE_TARGET,
+        "capabilities": CAPABILITIES,
+        "parity_required": true
+    }
+}
+
+craft addon_status() {
+    yield ADDON_ID ++ " | target=" ++ NATIVE_TARGET ++ " | layer=" ++ ADDON_LAYER
+}
