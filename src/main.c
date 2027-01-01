@@ -393,6 +393,56 @@ cleanup:
     return result_code;
 }
 
+static int emit_freestanding_stage0_adapter(
+    FILE *output,
+    ReaperCodegenError *error
+) {
+    static const char assembly[] =
+        ".section .text.reaper_adapter,\\"ax\\",@progbits\\n"
+        ".globl reaper_kernel_stage0\\n"
+        ".type reaper_kernel_stage0, @function\\n"
+        "reaper_kernel_stage0:\\n"
+        "    pushq %rbp\\n"
+        "    movq %rsp, %rbp\\n"
+        "    subq $64, %rsp\\n"
+        "    movq $0, -64(%rbp)\\n"
+        "    movq $0, -56(%rbp)\\n"
+        "    movq $0, -48(%rbp)\\n"
+        "    movq $0, -40(%rbp)\\n"
+        "    movq $0, -32(%rbp)\\n"
+        "    movq $0, -24(%rbp)\\n"
+        "    movq $0, -16(%rbp)\\n"
+        "    movl $0x49424144, -64(%rbp)\\n"
+        "    movw $1, -60(%rbp)\\n"
+        "    movl $48, -56(%rbp)\\n"
+        "    leaq -64(%rbp), %r10\\n"
+        "    leaq -16(%rbp), %r11\\n"
+        "    call dak_program\\n"
+        "    testl %eax, %eax\\n"
+        "    jne .Lreaper_kernel_stage0_failed\\n"
+        "    cmpl $1, -8(%rbp)\\n"
+        "    jne .Lreaper_kernel_stage0_failed\\n"
+        "    xorl %eax, %eax\\n"
+        "    leave\\n"
+        "    ret\\n"
+        ".Lreaper_kernel_stage0_failed:\\n"
+        "    movl $1, %eax\\n"
+        "    leave\\n"
+        "    ret\\n"
+        ".size reaper_kernel_stage0, .-reaper_kernel_stage0\\n";
+
+    if (fwrite(assembly, 1U, sizeof assembly - 1U, output) !=
+        sizeof assembly - 1U) {
+        if (error != NULL) {
+            error->node_index = 0U;
+            (void)snprintf(error->message, sizeof error->message,
+                           "%s", "failed to write freestanding DABI64 adapter");
+        }
+        return 0;
+    }
+    return 1;
+}
+
 static int emit_native_assembly(
     const ReaperTokenArray *tokens,
     const char *source_path,
@@ -436,6 +486,12 @@ static int emit_native_assembly(
     if (!reaper_lir_build(&hir, &mir, &lir, &lir_error)) {
         fprintf(stderr, "%s: LIR error at node %zu: %s\n",
             source_path, lir_error.node_index, lir_error.message);
+        goto cleanup;
+    }
+    if (freestanding_target &&
+        !emit_freestanding_stage0_adapter(output, &codegen_error)) {
+        fprintf(stderr, "%s: freestanding adapter error: %s\\n",
+            source_path, codegen_error.message);
         goto cleanup;
     }
     if (!reaper_codegen_dak_dabi64_lir(&lir, output, &codegen_error)) {
@@ -672,7 +728,8 @@ int main(int argc,char **argv) {
            check_program||catalog_dump||catalog_lookup||capability_dump||
            capability_lookup||framework_dump||framework_lookup))||
        (emit_assembly&&(!target_selected||target==NULL||
-           strcmp(target,"dak-dabi64-v1")!=0))||
+           (strcmp(target,"dak-dabi64-v1")!=0&&
+            strcmp(target,"reaper-freestanding-x86_64-v1")!=0)))||
        (!emit_assembly&&(output_path!=NULL||target_selected))){usage(stderr);return 2;}
     char *source=read_file(path);
     if(!source){fprintf(stderr,"reaper-c: cannot read %s\n",path);return 2;}
