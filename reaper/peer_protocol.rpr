@@ -36,13 +36,6 @@ export craft peer_request_plan(schema, repository, operation, effect_grants, run
     when capability[1] != repository {
         yield ["rejected", "RPR-PEER-0107", "operation is not owned by the requested repository"]
     }
-    make peer := reaper.portfolio_gateway["portfolio_repository_find"](repository)
-    when peer == nothing {
-        yield ["rejected", "RPR-PEER-0110", "repository is not registered"]
-    }
-    when peer[5] != "qualified" and peer[5] != "canonical" {
-        yield ["blocked", "RPR-PEER-0111", "peer adapter is contract-only or otherwise unqualified"]
-    }
     make missing := []
     each effect in capability[2][3] {
         when effect not in effect_grants {
@@ -51,6 +44,13 @@ export craft peer_request_plan(schema, repository, operation, effect_grants, run
     }
     when size(missing) > 0 {
         yield ["blocked", "RPR-PEER-0108", missing]
+    }
+    make peer := reaper.portfolio_gateway["portfolio_repository_find"](repository)
+    when peer == nothing {
+        yield ["rejected", "RPR-PEER-0110", "repository is not registered"]
+    }
+    when peer[5] != "qualified" and peer[5] != "canonical" {
+        yield ["blocked", "RPR-PEER-0111", "peer adapter is contract-only or otherwise unqualified"]
     }
     yield ["plan_only", "RPR-PEER-0109", repository, operation, capability[2][2], false]
 }
