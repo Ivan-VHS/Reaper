@@ -1,19 +1,10 @@
 <!-- Reaper README · 简体中文 · project maintainer: Ivan-VHS -->
+<!-- Reaper / editorial README identity 2027 -->
 <div align="center">
-<img src="assets/reaper-hero.svg" alt="Reaper 语言与工具链主视觉" width="100%" />
-<img src="assets/reaper-architecture.svg" alt="Reaper 从源代码到运行时的架构图" width="49%" />
-<img src="assets/screenshots/reaper-studio.png" alt="Reaper Studio 桌面界面截图" width="49%" />
-
-# Reaper — Flow-First 流程优先编程语言
-
-**统一语义核心、类型化 FlowIR、可验证的降级过程与可预测执行。**
-
-[English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
-
-<img src="https://img.shields.io/badge/Language-.rpr-161616?style=for-the-badge" alt="Reaper .rpr language" />
-<img src="https://img.shields.io/badge/Pipeline-typed_FlowIR-f0c94a?style=for-the-badge" alt="Typed FlowIR" />
-<img src="https://img.shields.io/badge/Tooling-CLI%20%7C%20Studio-161616?style=for-the-badge" alt="CLI and Studio tooling" />
-<img src="https://img.shields.io/badge/README-4_languages-f0c94a?style=for-the-badge" alt="Four languages" />
+<img src="docs/brand/readme-cover-2027.svg" alt="Reaper editorial identity cover" width="100%" />
+<h1>Reaper — Flow-First 流程优先编程语言</h1>
+<p><strong>统一语义核心、类型化 FlowIR、可验证的降级过程与可预测执行。</strong></p>
+<p><a href="README.md">English</a> · <a href="README.uk.md">Українська</a> · <a href="README.ru.md">Русский</a> · <a href="README.zh-CN.md">简体中文</a></p>
 </div>
 
 ## 项目简介
@@ -100,7 +91,14 @@ Reaper（`.rpr`）是规范语言和语义来源。原生 C17 后端目前仅覆
 
 [ Ivan-VHS ](https://github.com/Ivan-VHS) · [许可证](LICENSE)
 
-
 ## Reaper-first 架构
 
 Reaper（`.rpr`）是应用逻辑、领域规则、流程编排、测试和第一方工具的规范语言。原生代码仅保留在 ABI、系统接口和受限运行时边界。迁移以行为等价和一致性测试为准；在等价性得到证明前，不删除旧实现。详见 [Reaper-first 架构](docs/REAPER_FIRST_ARCHITECTURE_V1.md)。
+
+## 视觉识别与证据
+
+封面是品牌编辑视觉，并非产品截图。原有的 `assets/screenshots/reaper-studio.png` 实际展示的是带有 runner 日志的 Windows 主机桌面，并非 Reaper Studio，因此不会将其用于产品展示。真实截图必须来自明确的构建版本，并记录对应提交、平台和采集环境。
+
+---
+
+> 以简驭繁，以法成形。
