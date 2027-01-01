@@ -23,6 +23,13 @@ export craft clamp_zoom(value) {
     yield value
 }
 
+export craft clamp_zoom_percent(value) {
+    when kind(value) != "number" or value != value { yield 100 }
+    when value < 10 { yield 10 }
+    when value > 800 { yield 800 }
+    yield value
+}
+
 export craft pixel_coordinate(client_position, start, rendered_size, image_size) {
     when kind(client_position) != "number" or kind(start) != "number" or
          kind(rendered_size) != "number" or kind(image_size) != "number" {
@@ -140,11 +147,11 @@ export craft copy_pixel_color(hex_color) {
 }
 
 export craft zoom_in(current_zoom) {
-    yield clamp_zoom(current_zoom * 1.25)
+    yield clamp_zoom_percent(current_zoom * 1.25)
 }
 
 export craft zoom_out(current_zoom) {
-    yield clamp_zoom(current_zoom / 1.25)
+    yield clamp_zoom_percent(current_zoom / 1.25)
 }
 
 export craft zoom_fit(available_width, available_height, image_width, image_height) {
@@ -156,7 +163,7 @@ export craft zoom_fit(available_width, available_height, image_width, image_heig
     make fit_width := available_width / image_width
     make fit_height := available_height / image_height
     make fit_scale := pick(fit_width < fit_height, fit_width, fit_height)
-    yield clamp_zoom(pick(fit_scale > 1, 1, fit_scale))
+    yield clamp_zoom_percent(pick(fit_scale > 1, 1, fit_scale) * 100)
 }
 
 make canvas_style := web["style"]([
@@ -272,7 +279,7 @@ make pixel_panel := web["node"]("stack", "hyr-frame-pixel-panel",
 
 make grid_signal := web["create_signal"]("hyr-frame-pixel-grid", false, [])
 make checker_signal := web["create_signal"]("hyr-frame-checkerboard", true, [])
-make zoom_signal := web["create_signal"]("hyr-frame-zoom", 1, [])
+make zoom_signal := web["create_signal"]("hyr-frame-zoom", 100, [])
 
 make grid_input := web["node"]("input", "hyr-frame-pixel-grid",
     [["input_type", "checkbox"], ["checked", false], ["accessible_name", "Pixel grid"]],
@@ -321,7 +328,7 @@ make canvas_copy := web["text_node"]("hyr-frame-preview-copy",
     "Open an image exported by HopeYouRise. The host renders a local bitmap, preserves alpha and exposes pixel samples without transferring the source.",
     muted_style[1])
 make canvas := web["node"]("canvas", "hyr-frame-canvas",
-    [["accessible_name", "Loaded frame preview canvas"], ["disabled", true]],
+    [["accessible_name", "Loaded frame preview canvas"], ["visible", false]],
     panel_style[1], [pixel_event[1]], [])
 make render_state := web["text_node"]("hyr-frame-render-state", "NO SOURCE", muted_style[1])
 make preview_panel := web["node"]("stack", "hyr-frame-preview-panel",
