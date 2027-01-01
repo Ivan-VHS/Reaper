@@ -1,0 +1,79 @@
+# DAK Mora Backup Workflow — Reaper validation and host request policy.
+import "./system_app_contract.rpr" as system_contract
+
+export make BACKUP_WORKFLOW_SCHEMA := "dak.mora.backup-workflow.v1"
+export make HOST_ACTION_SCHEMA := "reaper.web.host-action.v1"
+
+export craft prepare_export(snapshot, same_local_session) {
+    when same_local_session != true {
+        yield [false, [], "local-session-required"]
+    }
+    make checked := system_contract["validate_backup_snapshot"](snapshot)
+    when not checked[0] { yield [false, [], checked[2]] }
+    yield [true, [
+        HOST_ACTION_SCHEMA,
+        "dak.mora.backup.export",
+        "dak.mora.snapshot.export",
+        false,
+        [
+            BACKUP_WORKFLOW_SCHEMA,
+            checked[1],
+            "local-file-save-dialog",
+            "no-network"
+        ]
+    ], "preview-ready"]
+}
+
+export craft prepare_import(snapshot, same_local_session, user_approved) {
+    when same_local_session != true {
+        yield [false, [], "local-session-required"]
+    }
+    when user_approved != true {
+        yield [false, [], "explicit-user-approval-required"]
+    }
+    make checked := system_contract["validate_backup_snapshot"](snapshot)
+    when not checked[0] { yield [false, [], checked[2]] }
+    yield [true, [
+        HOST_ACTION_SCHEMA,
+        "dak.mora.backup.import",
+        "dak.mora.snapshot.import",
+        true,
+        [
+            BACKUP_WORKFLOW_SCHEMA,
+            checked[1],
+            "validate-before-restore",
+            "local-file-only",
+            "preserve-current-state-until-validation-completes"
+        ]
+    ], "approved-import-plan"]
+}
+
+export craft inspect_import_candidate(snapshot) {
+    make checked := system_contract["validate_backup_snapshot"](snapshot)
+    when not checked[0] {
+        yield [false, [
+            BACKUP_WORKFLOW_SCHEMA,
+            "reject",
+            checked[2],
+            "current-settings-unchanged"
+        ], "invalid-backup"]
+    }
+    yield [true, [
+        BACKUP_WORKFLOW_SCHEMA,
+        "candidate-valid",
+        checked[1][3][2],
+        size(checked[1][5]),
+        "preview-before-restore"
+    ], "ok"]
+}
+
+export craft commit_import_action(plan, current_revision, plan_revision, same_local_session, user_approved) {
+    when kind(plan) != "list" or size(plan) != 5 or plan[0] != HOST_ACTION_SCHEMA or
+         plan[1] != "dak.mora.backup.import" {
+        yield "deny-invalid-import-plan"
+    }
+    when current_revision != plan_revision { yield "deny-stale-import-preview" }
+    when same_local_session != true { yield "deny-session-mismatch" }
+    when user_approved != true { yield "deny-user-approval" }
+    yield "dispatch-validated-local-import"
+}
