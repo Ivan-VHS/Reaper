@@ -420,7 +420,7 @@ else()
 endif()
 
 set(_reaper_static_leaf_targets
-    reaper_locale_tag reaper_capability_suite reaper_realization reaper_hardware
+    reaper_locale_tag reaper_capability_suite reaper_chatgpt_github_fabric reaper_hardware
     reaper_system_features reaper_evolution reaper_lineage
     reaper_architecture reaper_snapshot_audit reaper_effect_analysis
 )
@@ -467,7 +467,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_realization reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
+target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_chatgpt_github_fabric reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -1005,8 +1005,8 @@ if(REAPER_BUILD_TESTS)
  add_executable(reaper-typed-registry-tests tests/test_typed_registry.c)
  target_link_libraries(reaper-typed-registry-tests PRIVATE reaper_typed_registry)
  add_test(NAME native-typed-registry COMMAND reaper-typed-registry-tests)
- add_executable(reaper-chatgpt-github-fabric-tests tests/test_chatgpt_github_fabric.c)
- target_link_libraries(reaper-chatgpt-github-fabric-tests PRIVATE reaper_chatgpt_github_fabric)
+ add_executable(reaper-chatgpt-github-fabric-tests tests/test_chatgpt_github_fabric.c src/chatgpt_github_fabric_policy.c)
+ target_include_directories(reaper-chatgpt-github-fabric-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
  reaper_enable_native_test_assertions(reaper-chatgpt-github-fabric-tests)
  add_test(NAME native-chatgpt-github-fabric-policy COMMAND reaper-chatgpt-github-fabric-tests)
 
