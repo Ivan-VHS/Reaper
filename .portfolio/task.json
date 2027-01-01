@@ -7,8 +7,12 @@
     "docs/APPLICATION_MODULARIZATION_V1.md",
     "config/application-modules.v1.json",
     ".portfolio/history/2027-01-01-hyr-replay-zig-foundation.json",
+    "schemas/application-modules.v1.schema.json",
+    "docs/APPLICATION_MODULARIZATION_PORTFOLIO_STANDARD_V1.md",
+    "portfolio-work-orders/2027-01-01-hyr-replay-zig-foundation.json",
+    "portfolio-work-order.json",
     ".portfolio/task.json"
   ],
-  "evidence": "The repository-specific module map, preservation contract and migration/cleanup gates are committed on feat/modular-apps-20270101. Previous portfolio task metadata is retained in the history archive. Source extraction, complete legacy alias inventory, parity verification and physical cleanup remain later gated phases.",
+  "evidence": "Canonical module schema and portfolio migration standard committed on feat/modular-apps-20270101; the prior portfolio work order and Reaper task record are archived; the new work order lists all 13 repositories with distinct role-fit contributions, manifests, documentation and archived history. Source extraction, alias inventory, parity, global gate and physical cleanup remain later gated phases.",
   "status": "implemented"
 }
