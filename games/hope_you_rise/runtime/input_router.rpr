@@ -1,0 +1,156 @@
+# HopeYouRise deterministic input router v2.
+# Normalization and command buffering are pure policy. The host owns device polling.
+
+export make HYRIN_SCHEMA := "hope-you-rise.input-router/v2"
+export make HYRIN_MAX_PLAYERS := 16
+export make HYRIN_MAX_BUFFER := 16
+export make HYRIN_DEADZONE := 4915
+export make HYRIN_AXIS_LIMIT := 32767
+export make HYRIN_BUTTON_LIMIT := 65535
+
+export craft hyrin_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+# Raw input: [sequence, tick, player, axis_x, axis_y, buttons, focused].
+export craft hyrin_raw_input_valid(input) {
+    when kind(input) != "list" or size(input) != 7 or
+         not hyrin_integer_between(input[0], 1, 9007199254740991) or
+         not hyrin_integer_between(input[1], 0, 9007199254740991) or
+         not hyrin_integer_between(input[2], 0, HYRIN_MAX_PLAYERS - 1) or
+         not hyrin_integer_between(input[3], -32768, 32767) or
+         not hyrin_integer_between(input[4], -32768, 32767) or
+         not hyrin_integer_between(input[5], 0, HYRIN_BUTTON_LIMIT) or
+         kind(input[6]) != "boolean" {
+        yield false
+    }
+    yield true
+}
+
+export craft hyrin_axis_normalize(axis, deadzone) {
+    when not hyrin_integer_between(axis, -32768, 32767) or
+         not hyrin_integer_between(deadzone, 0, 32767) {
+        yield ["ERR", "HYRIN-E0001"]
+    }
+    when axis > 0 - deadzone and axis < deadzone { yield 0 }
+    yield axis
+}
+
+# Numpad direction: 7 8 9 / 4 5 6 / 1 2 3.
+# Positive Y points down in logical screen coordinates.
+export craft hyrin_direction_from_axes(axis_x, axis_y, deadzone) {
+    make nx := hyrin_axis_normalize(axis_x, deadzone)
+    make ny := hyrin_axis_normalize(axis_y, deadzone)
+    when nx[0] == "ERR" or ny[0] == "ERR" { yield 0 }
+    when nx[1] == 0 and ny[1] == 0 { yield 5 }
+    when nx[1] < 0 and ny[1] < 0 { yield 7 }
+    when nx[1] == 0 and ny[1] < 0 { yield 8 }
+    when nx[1] > 0 and ny[1] < 0 { yield 9 }
+    when nx[1] < 0 and ny[1] == 0 { yield 4 }
+    when nx[1] > 0 and ny[1] == 0 { yield 6 }
+    when nx[1] < 0 and ny[1] > 0 { yield 1 }
+    when nx[1] == 0 and ny[1] > 0 { yield 2 }
+    yield 3
+}
+
+export craft hyrin_normalize_input(input, deadzone) {
+    when not hyrin_raw_input_valid(input) or
+         not hyrin_integer_between(deadzone, 0, 32767) {
+        yield ["ERR", "HYRIN-E0002"]
+    }
+    when not input[6] {
+        yield ["OK", [input[0], input[1], input[2], 5, 0, 0]]
+    }
+    make direction := hyrin_direction_from_axes(input[3], input[4], deadzone)
+    make axis_x := hyrin_axis_normalize(input[3], deadzone)
+    make axis_y := hyrin_axis_normalize(input[4], deadzone)
+    yield ["OK", [input[0], input[1], input[2], direction, axis_x[1], axis_y[1], input[5]]]
+}
+
+# Buffer item: [sequence, tick, direction, buttons].
+export craft hyrin_buffer_valid(events, player_index, maximum_items) {
+    when kind(events) != "list" or
+         not hyrin_integer_between(player_index, 0, HYRIN_MAX_PLAYERS - 1) or
+         not hyrin_integer_between(maximum_items, 1, HYRIN_MAX_BUFFER) or
+         size(events) > maximum_items {
+        yield false
+    }
+    vary previous_sequence := 0
+    vary previous_tick := 0
+    each event in events {
+        when kind(event) != "list" or size(event) != 4 or
+             not hyrin_integer_between(event[0], 1, 9007199254740991) or
+             not hyrin_integer_between(event[1], 0, 9007199254740991) or
+             not hyrin_integer_between(event[2], 1, 9) or
+             not hyrin_integer_between(event[3], 0, HYRIN_BUTTON_LIMIT) or
+             event[0] <= previous_sequence or event[1] < previous_tick {
+            yield false
+        }
+        change previous_sequence := event[0]
+        change previous_tick := event[1]
+    }
+    yield true
+}
+
+export craft hyrin_buffer_append(events, event, player_index, maximum_items) {
+    when not hyrin_buffer_valid(events, player_index, maximum_items) or
+         kind(event) != "list" or size(event) != 4 or
+         not hyrin_integer_between(event[0], 1, 9007199254740991) or
+         not hyrin_integer_between(event[1], 0, 9007199254740991) or
+         not hyrin_integer_between(event[2], 1, 9) or
+         not hyrin_integer_between(event[3], 0, HYRIN_BUTTON_LIMIT) {
+        yield ["ERR", "HYRIN-E0003"]
+    }
+    when size(events) > 0 and
+         (event[0] <= events[size(events) - 1][0] or event[1] < events[size(events) - 1][1]) {
+        yield ["ERR", "HYRIN-E0004"]
+    }
+    vary next_events := events
+    when size(next_events) == maximum_items {
+        make trimmed := []
+        vary index := 1
+        loop while index < size(next_events) {
+            change trimmed := push(trimmed, next_events[index])
+            change index := index + 1
+        }
+        change next_events := trimmed
+    }
+    change next_events := push(next_events, event)
+    yield ["OK", next_events]
+}
+
+export craft hyrin_motion_matches(events, directions, button_mask, current_tick, maximum_gap) {
+    when kind(events) != "list" or kind(directions) != "list" or
+         size(directions) < 2 or size(directions) > HYRIN_MAX_BUFFER or
+         not hyrin_integer_between(button_mask, 0, HYRIN_BUTTON_LIMIT) or
+         not hyrin_integer_between(current_tick, 0, 9007199254740991) or
+         not hyrin_integer_between(maximum_gap, 1, 64) or
+         size(events) < size(directions) {
+        yield false
+    }
+    make start_index := size(events) - size(directions)
+    vary index := 0
+    loop while index < size(directions) {
+        when not hyrin_integer_between(directions[index], 1, 9) or
+             events[start_index + index][2] != directions[index] {
+            yield false
+        }
+        when index > 0 and
+             events[start_index + index][1] - events[start_index + index - 1][1] > maximum_gap {
+            yield false
+        }
+        change index := index + 1
+    }
+    yield events[size(events) - 1][3] == button_mask and
+        current_tick >= events[size(events) - 1][1]
+}
+
+export hyrin_contract_valid() {
+    make raw := [1, 10, 0, -12000, 0, 4, true]
+    make normalized := hyrin_normalize_input(raw, HYRIN_DEADZONE)
+    when normalized[0] != "OK" or normalized[1][3] != 4 { yield false }
+    make events := [[1, 1, 2, 0], [2, 2, 3, 0], [3, 3, 6, 4]]
+    yield hyrin_buffer_valid(events, 0, 16) and
+        hyrin_motion_matches(events, [2, 3, 6], 4, 3, 8)
+}
