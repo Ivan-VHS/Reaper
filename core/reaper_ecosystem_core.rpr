@@ -1,0 +1,48 @@
+# Reaper Unified Ecosystem Core v1
+# Promotes all 11 Ivan-VHS repositories from addons into Reaper's unified language core.
+
+import "../addons/ecosystem/index.rpr" as ecosystem
+
+make CORE_SCHEMA := "reaper.ecosystem-core.v1"
+make CORE_VERSION := "1.0.0"
+make CORE_SUBSYSTEM_COUNT := 11
+
+make CORE_SUBSYSTEMS := [
+    "kernel_abi",
+    "pipeline",
+    "builder",
+    "graphics",
+    "stdlib_learning",
+    "control_plane",
+    "math_ir",
+    "audio_dsp",
+    "hardware_ir",
+    "device_safety",
+    "simulation"
+]
+
+craft core_extensions() {
+    yield ecosystem["list_registered_extensions"]()
+}
+
+craft has_subsystem(name) {
+    each s in CORE_SUBSYSTEMS {
+        if s == name {
+            yield true
+        }
+    }
+    yield false
+}
+
+craft core_status() {
+    yield {
+        "schema": CORE_SCHEMA,
+        "version": CORE_VERSION,
+        "subsystems": CORE_SUBSYSTEM_COUNT,
+        "standalone": true,
+        "python_policy": "retired",
+        "legacy_policy": "preserved_until_parity_pass"
+    }
+}
+
+emit "Reaper Ecosystem Core v" ++ CORE_VERSION ++ " ready | subsystems=" ++ text(CORE_SUBSYSTEM_COUNT)
