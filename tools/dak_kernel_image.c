@@ -173,7 +173,7 @@ static int verify_command(const char *path) {
     uint32_t segment_count = 0u;
     ReaperElf64Status status;
 
-    if (!read_bounded_file(path, MAX_INPUT_FILE_BYTES, &image)) {
+    if (!read_bounded_file(path, MAX_TOTAL_INPUT_BYTES, &image)) {
         return 1;
     }
     status = reaper_dak_kernel_image_verify(
