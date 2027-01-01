@@ -28,13 +28,14 @@
       "task_id": "2027-01-01-reaper-portfolio-federation-v1",
       "branch": "feat/reaper-portfolio-federation-2027-01-01",
       "role": "C11 processor diagnostics and bounded native hardware mechanisms.",
-      "contribution": "Expose processor-profile validation, bounded measurement planning and a gated native C ABI operation through a reciprocal Reaper gateway.",
+      "contribution": "Expose processor-profile validation, bounded measurement planning and a gated native C ABI operation through a reciprocal Reaper gateway. Added missing Git submodule metadata for src/ecosystem/Reaper; pinned commit identities remain unchanged.",
       "deliverables": [
         "src/reaper/portfolio_gateway_v1.rpr",
         "src/reaper/tests/portfolio_gateway_v1_tests.rpr",
-        ".portfolio/task.json"
+        ".portfolio/task.json",
+        ".gitmodules"
       ],
-      "evidence": "The domain-specific reciprocal gateway, focused test and local portfolio task record are committed on feat/reaper-portfolio-federation-2027-01-01. Integration maturity is recorded as reference_runtime_contract; test execution remains pending and no peer-native action is claimed as executed by Reaper.",
+      "evidence": "The domain-specific reciprocal gateway, focused test and local portfolio task record are committed on feat/reaper-portfolio-federation-2027-01-01. Integration maturity is recorded as reference_runtime_contract; test execution remains pending and no peer-native action is claimed as executed by Reaper. A CI checkout failure caused by missing .gitmodules data for gitlink(s) was repaired on the peer task branch; rerun pending.",
       "status": "implemented",
       "verification_status": "pending",
       "integration_maturity": "reference_runtime_contract"
@@ -65,14 +66,14 @@
       "task_id": "2027-01-01-reaper-portfolio-federation-v1",
       "branch": "feat/reaper-portfolio-federation-2027-01-01",
       "role": "Windows device inventory and driver/package evidence workbench.",
-      "contribution": "Expose read-only device snapshot validation and bounded package inspection planning while explicitly withholding install, removal and firmware mutation. The peer branch also repairs the missing .gitmodules URL for its already-pinned Reaper submodule to unblock checkout.",
+      "contribution": "Expose read-only device snapshot validation and bounded package inspection planning while explicitly withholding install, removal and firmware mutation. The peer branch also repairs the missing .gitmodules URL for its already-pinned Reaper submodule to unblock checkout. Added missing Git submodule metadata for src/ecosystem/Reaper; pinned commit identities remain unchanged.",
       "deliverables": [
         "src/reaper/portfolio_gateway_v1.rpr",
         "src/reaper/tests/portfolio_gateway_v1_tests.rpr",
         ".portfolio/task.json",
         ".gitmodules"
       ],
-      "evidence": "The domain-specific reciprocal gateway, focused test and local portfolio task record are committed on feat/reaper-portfolio-federation-2027-01-01. Integration maturity is recorded as reference_runtime_contract; test execution remains pending and no peer-native action is claimed as executed by Reaper. OPlague's failed checkout was traced to a missing .gitmodules entry for src/ecosystem/Reaper and repaired on the declared branch; rerun is pending.",
+      "evidence": "The domain-specific reciprocal gateway, focused test and local portfolio task record are committed on feat/reaper-portfolio-federation-2027-01-01. Integration maturity is recorded as reference_runtime_contract; test execution remains pending and no peer-native action is claimed as executed by Reaper. OPlague's failed checkout was traced to a missing .gitmodules entry for src/ecosystem/Reaper and repaired on the declared branch; rerun is pending. A CI checkout failure caused by missing .gitmodules data for gitlink(s) was repaired on the peer task branch; rerun pending.",
       "status": "implemented",
       "verification_status": "pending",
       "integration_maturity": "reference_runtime_contract"
@@ -82,13 +83,14 @@
       "task_id": "2027-01-01-reaper-portfolio-federation-v1",
       "branch": "feat/reaper-portfolio-federation-2027-01-01",
       "role": "Offline sample generation, beat workflow, DSP and audio rendering.",
-      "contribution": "Expose session and sample-pack validation plus a native DSP route that requires a VentuSample-owned adapter; preserve real-time audio isolation.",
+      "contribution": "Expose session and sample-pack validation plus a native DSP route that requires a VentuSample-owned adapter; preserve real-time audio isolation. Added missing Git submodule metadata for src/ecosystem/Reaper; pinned commit identities remain unchanged.",
       "deliverables": [
         "src/reaper/portfolio_gateway_v1.rpr",
         "src/reaper/tests/portfolio_gateway_v1_tests.rpr",
-        ".portfolio/task.json"
+        ".portfolio/task.json",
+        ".gitmodules"
       ],
-      "evidence": "The domain-specific reciprocal gateway, focused test and local portfolio task record are committed on feat/reaper-portfolio-federation-2027-01-01. Integration maturity is recorded as reference_runtime_contract; test execution remains pending and no peer-native action is claimed as executed by Reaper.",
+      "evidence": "The domain-specific reciprocal gateway, focused test and local portfolio task record are committed on feat/reaper-portfolio-federation-2027-01-01. Integration maturity is recorded as reference_runtime_contract; test execution remains pending and no peer-native action is claimed as executed by Reaper. A CI checkout failure caused by missing .gitmodules data for gitlink(s) was repaired on the peer task branch; rerun pending.",
       "status": "implemented",
       "verification_status": "pending",
       "integration_maturity": "reference_runtime_contract"
@@ -98,13 +100,14 @@
       "task_id": "2027-01-01-reaper-portfolio-federation-v1",
       "branch": "feat/reaper-portfolio-federation-2027-01-01",
       "role": "Operating-system kernel, service, syscall, storage and capability authority.",
-      "contribution": "Expose service-contract and capability-request plans while requiring an explicit DAK-issued capability and native adapter for privileged dispatch.",
+      "contribution": "Expose service-contract and capability-request plans while requiring an explicit DAK-issued capability and native adapter for privileged dispatch. Added missing Git submodule metadata for src/ecosystem/Reaper and src/projects/kaskad; pinned commit identities remain unchanged.",
       "deliverables": [
         "src/reaper/portfolio_gateway_v1.rpr",
         "src/reaper/tests/portfolio_gateway_v1_tests.rpr",
-        ".portfolio/task.json"
+        ".portfolio/task.json",
+        ".gitmodules"
       ],
-      "evidence": "The domain-specific reciprocal gateway, focused test and local portfolio task record are committed on feat/reaper-portfolio-federation-2027-01-01. Integration maturity is recorded as reference_runtime_contract; test execution remains pending and no peer-native action is claimed as executed by Reaper.",
+      "evidence": "The domain-specific reciprocal gateway, focused test and local portfolio task record are committed on feat/reaper-portfolio-federation-2027-01-01. Integration maturity is recorded as reference_runtime_contract; test execution remains pending and no peer-native action is claimed as executed by Reaper. A CI checkout failure caused by missing .gitmodules data for gitlink(s) was repaired on the peer task branch; rerun pending.",
       "status": "implemented",
       "verification_status": "pending",
       "integration_maturity": "reference_runtime_contract"
@@ -114,13 +117,14 @@
       "task_id": "2027-01-01-reaper-portfolio-federation-v1",
       "branch": "feat/reaper-portfolio-federation-2027-01-01",
       "role": "K3 mathematics, exact arithmetic, research claims and proof evidence.",
-      "contribution": "Expose exact rational and research-record validation plus finite experiment planning without promoting computation or metadata into theorem proof.",
+      "contribution": "Expose exact rational and research-record validation plus finite experiment planning without promoting computation or metadata into theorem proof. Added missing Git submodule metadata for src/ecosystem/Reaper; pinned commit identities remain unchanged.",
       "deliverables": [
         "src/reaper/portfolio_gateway_v1.rpr",
         "src/reaper/tests/portfolio_gateway_v1_tests.rpr",
-        ".portfolio/task.json"
+        ".portfolio/task.json",
+        ".gitmodules"
       ],
-      "evidence": "The domain-specific reciprocal gateway, focused test and local portfolio task record are committed on feat/reaper-portfolio-federation-2027-01-01. Integration maturity is recorded as reference_runtime_contract; test execution remains pending and no peer-native action is claimed as executed by Reaper.",
+      "evidence": "The domain-specific reciprocal gateway, focused test and local portfolio task record are committed on feat/reaper-portfolio-federation-2027-01-01. Integration maturity is recorded as reference_runtime_contract; test execution remains pending and no peer-native action is claimed as executed by Reaper. A CI checkout failure caused by missing .gitmodules data for gitlink(s) was repaired on the peer task branch; rerun pending.",
       "status": "implemented",
       "verification_status": "pending",
       "integration_maturity": "reference_runtime_contract"
