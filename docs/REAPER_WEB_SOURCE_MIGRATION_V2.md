@@ -173,3 +173,10 @@ Settings import/export are marked confirmation-required. Unknown command IDs, ar
 ### DAK Mora backup import/export conversion
 
 `applications/duck/mora/backup_workflow.rpr` adds a separate host-operation policy around the versioned local backup validator. Export accepts only a validated snapshot in the current local session. Import requires a validated candidate, explicit user approval, a matching local session and a fresh preview revision; the host receives a typed request that validates the file before restoring and preserves the current state until that validation completes. Invalid backups are rejected without dispatch. The behavior is covered by `examples/dak_mora_backup_smoke.rpr`.
+
+
+### Full DAK Mora desktop catalogue conversion
+
+The legacy `desktop/mora-catalog.js` data has been moved into `applications/duck/mora/desktop_catalog.rpr`: all **33 applications, 5 native services and 5 ecosystem workbenches** are represented as typed Reaper records, including their descriptions, categories, icons and page IDs. `desktop_catalog_ui.rpr` builds the Reaper semantic catalogue UI with search state, type filters and one stable host action per entry.
+
+Routing preserves the original trust distinction: application entries map to an internal Mora panel; native service entries map to read-only inspection; ecosystem workbenches require an allowlisted native host and explicit approval. Page IDs are checked against each entry's declared page list. The `examples/dak_mora_desktop_catalog_smoke.rpr` fixture checks all 43 records, search filters, route policies and action count. The original JS/CSS/HTML remain in place until the real host adapter renders the cards and handles actions.
