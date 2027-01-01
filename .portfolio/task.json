@@ -1,18 +1,22 @@
 {
   "schema_version": 1,
-  "task_id": "2027-01-01-hyr-replay-zig-foundation",
+  "task_id": "2027-01-01-reaper-unified-portfolio-entry",
   "repository": "Ivan-VHS/Reaper",
-  "contribution": "Add Reaper-owned game/runtime/policy revision admission, replay-frame and checkpoint ordering validators, explicit replay module/flow ownership and tests, remove the stale HYR audio-runtime assignment, and coordinate the 13-repository work order.",
+  "contribution": "Add Reaper's 13-repository portfolio gateway, versioned peer protocol, exact owner/capability routing, effect-gated admission, request/receipt schemas and cross-repository work order. Preserve each peer's domain ownership and require provider qualification before execution.",
   "deliverables": [
-    "applications/hope_you_rise/replay_policy.rpr",
-    "tests/hope_you_rise_replay_policy.rpr",
-    "docs/HYR_REPLAY_REAPER_POLICY_V1.md",
+    "ecosystem/portfolio.v1.json",
+    "ecosystem/portfolio.v1.schema.json",
+    "ecosystem/peer-request.v1.schema.json",
+    "ecosystem/peer-receipt.v1.schema.json",
+    "reaper/portfolio_gateway.rpr",
+    "reaper/peer_protocol.rpr",
+    "tests/portfolio_gateway_v1.rpr",
+    "tests/peer_protocol_v1.rpr",
+    "docs/REAPER_PORTFOLIO_GATEWAY_V1.md",
+    "docs/REAPER_PEER_PROTOCOL_V1.md",
     "portfolio-work-order.json",
-    ".portfolio/task.json",
-    "applications/hope_you_rise/manifest.v1.json",
-    "applications/hope_you_rise/architecture_policy.rpr",
-    "tests/hope_you_rise_architecture.rpr"
+    ".portfolio/task.json"
   ],
-  "evidence": "Reaper replay policy/test source and architecture/manifest integration are present on feat/hyr-replay-foundation-2027-01-01. The stale HYR audio-runtime assignment and audio output capability have been removed; the application manifest now points to Reaper replay policy, while audio implementation remains with VentuSample and file access remains with DAK. Reaper policy tests and global portfolio gate remain pending.",
+  "evidence": "Gateway, registry, schemas, protocol module, test fixtures, documentation and 13-row work order are committed on feat/reaper-unified-portfolio-entry-2027-01-01. The prior active task 2027-01-01-hyr-replay-zig-foundation remains preserved in portfolio-work-order.json history. Runtime tests and peer provider qualification were not run in this GitHub-only session; all peer adapters remain contract-only.",
   "status": "implemented"
 }
