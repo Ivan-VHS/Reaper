@@ -1,0 +1,57 @@
+name: VHS Polyglot Contract
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "polyglot/**"
+      - ".github/workflows/polyglot-contract.yml"
+  pull_request:
+    paths:
+      - "polyglot/**"
+      - ".github/workflows/polyglot-contract.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    name: C / C++ / C# on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Configure native ABI tests
+        run: cmake -S polyglot -B build/polyglot -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build native ABI tests
+        run: cmake --build build/polyglot --config Release --parallel
+
+      - name: Run C and C++ ABI tests
+        run: ctest --test-dir build/polyglot -C Release --output-on-failure
+
+      - name: Run C# P/Invoke ABI test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          VHS_POLYGLOT_NATIVE_DIR: ${{ github.workspace }}\build\polyglot\managed-native
+        run: dotnet run --project polyglot/csharp/VhsPolyglot.Smoke.csproj --configuration Release
+
+      - name: Run C# P/Invoke ABI test (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        env:
+          VHS_POLYGLOT_NATIVE_DIR: ${{ github.workspace }}/build/polyglot/managed-native
+        run: dotnet run --project polyglot/csharp/VhsPolyglot.Smoke.csproj --configuration Release
