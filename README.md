@@ -1,6 +1,8 @@
 # Reaper: Flow-First Programming Language
 
-> Reaper is a flow-first programming language with a Python reference runtime, explicit module system, developer tooling and an evolving native C17 implementation.
+**Windows release trust:** Reaper Studio tagged releases can Authenticode-sign the Windows application and setup installer. The release workflow retains its GitHub provenance attestation. See [release trust guidance](docs/RELEASE_TRUST.md); this does not bypass SmartScreen or antivirus scanning.
+
+> **Project Atlas:** [Interactive module explorer](PROJECT_ATLAS.html) · [Architecture map](PROJECT_ATLAS.md) · [Control Center](control-center/index.html)
 
 **English** · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
