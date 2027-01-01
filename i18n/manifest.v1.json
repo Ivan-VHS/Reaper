@@ -3,10 +3,27 @@
   "project": "Reaper",
   "sourceLocale": "en",
   "catalogSet": "catalogs.v1.json",
+  "translatedLocales": [
+    "en",
+    "uk",
+    "ru",
+    "zh-Hans",
+    "es",
+    "fr",
+    "de",
+    "pt-BR",
+    "ja",
+    "ko",
+    "ar",
+    "hi",
+    "tr",
+    "it",
+    "pl"
+  ],
+  "catalogMessageCount": 45,
   "languageTags": {
     "standard": "BCP-47",
-    "acceptAnyWellFormedTag": true,
-    "canonicalization": "Use the platform locale implementation; preserve the user's requested tag for persistence."
+    "canonicalization": "Use Intl.getCanonicalLocales or the native platform equivalent; persist the explicit user preference."
   },
   "fallback": [
     "exact-tag",
@@ -16,16 +33,10 @@
   ],
   "unicode": {
     "encoding": "UTF-8",
-    "targetVersion": "18.0.0",
-    "normalization": "NFC at text boundaries; preserve original source bytes and identifiers where normalization would change identity.",
-    "graphemeAwareEditing": true,
+    "normalization": "NFC for catalog text and safe text boundaries only",
     "bidirectionalText": true,
+    "graphemeAwareEditing": true,
     "fontFallback": true
-  },
-  "localeData": {
-    "standard": "Unicode CLDR",
-    "referenceVersion": "49",
-    "runtime": "Use the newest compatible OS/ICU/CLDR data available; do not hand-maintain locale rules."
   },
   "formatting": [
     "numbers",
@@ -39,63 +50,81 @@
     "relative-time",
     "calendar"
   ],
-  "scripts": [
-    "Latin",
-    "Cyrillic",
-    "Greek",
-    "Arabic",
-    "Hebrew",
-    "Devanagari",
-    "Bengali",
-    "Thai",
-    "Lao",
-    "Khmer",
-    "Han",
-    "Hiragana",
-    "Katakana",
-    "Hangul",
-    "Ethiopic",
-    "Georgian",
-    "Armenian",
-    "Mongolian",
-    "and any script supported by the installed Unicode/font stack"
-  ],
   "catalogs": {
     "en": {
       "file": "en",
       "status": "source"
     },
-    "ru": {
-      "file": "ru",
-      "status": "complete"
-    },
     "uk": {
       "file": "uk",
-      "status": "complete"
+      "status": "machine-draft"
+    },
+    "ru": {
+      "file": "ru",
+      "status": "machine-draft"
     },
     "zh-Hans": {
       "file": "zh-Hans",
-      "status": "complete"
+      "status": "machine-draft"
+    },
+    "es": {
+      "file": "es",
+      "status": "machine-draft"
+    },
+    "fr": {
+      "file": "fr",
+      "status": "machine-draft"
+    },
+    "de": {
+      "file": "de",
+      "status": "machine-draft"
+    },
+    "pt-BR": {
+      "file": "pt-BR",
+      "status": "machine-draft"
+    },
+    "ja": {
+      "file": "ja",
+      "status": "machine-draft"
+    },
+    "ko": {
+      "file": "ko",
+      "status": "machine-draft"
     },
     "ar": {
       "file": "ar",
-      "status": "complete"
+      "status": "machine-draft"
+    },
+    "hi": {
+      "file": "hi",
+      "status": "machine-draft"
+    },
+    "tr": {
+      "file": "tr",
+      "status": "machine-draft"
+    },
+    "it": {
+      "file": "it",
+      "status": "machine-draft"
+    },
+    "pl": {
+      "file": "pl",
+      "status": "machine-draft"
     }
-  },
-  "dynamicLanguagePacks": {
-    "enabled": true,
-    "allowUnlistedValidTags": true,
-    "installation": "explicit, local-first, versioned; never fetch or translate text automatically",
-    "missingTranslation": "fallback without hiding the source message id"
   },
   "rules": {
     "stableMessageIds": true,
-    "stableDiagnosticCodes": true,
     "neverTranslateProtocolKeys": true,
     "neverLocaleFormatSerializedNumbers": true,
     "preserveUserContent": true,
-    "noCloudTranslation": true,
-    "directionFromLocaleMetadata": true
+    "rtlFromLocaleMetadata": true,
+    "missingMessage": "fall back to en and retain the source message id",
+    "cloudTranslation": false
   },
-  "runtimeAdapter": "The language service and editor/CLI diagnostics resolve stable RPR diagnostic codes to localized message ids. Grammar, canonical IR, Span, ABI symbols and serialized forms remain locale-independent."
+  "releaseGate": {
+    "translationReview": "native-speaker-review-required",
+    "sharedCatalogKeyCoverage": "100%",
+    "productUiSurfaceCoverage": "not-yet-audited",
+    "releaseReady": false
+  }
 }
