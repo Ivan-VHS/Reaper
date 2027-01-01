@@ -1,0 +1,89 @@
+name: Reaper Always-on Runtime
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "deploy/reaper-runtime/**"
+      - "reaper/web_runtime.py"
+      - "stdlib/web.rpr"
+      - "tests/test_reaper_runtime_service.py"
+      - "scripts/*reaper-studio*keepalive.ps1"
+      - "scripts/reaper-studio-watchdog.ps1"
+      - ".github/workflows/reaper-always-on-runtime.yml"
+  pull_request:
+    paths:
+      - "deploy/reaper-runtime/**"
+      - "reaper/web_runtime.py"
+      - "stdlib/web.rpr"
+      - "tests/test_reaper_runtime_service.py"
+      - "scripts/*reaper-studio*keepalive.ps1"
+      - "scripts/reaper-studio-watchdog.ps1"
+      - ".github/workflows/reaper-always-on-runtime.yml"
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reaper-always-on-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  runtime-health:
+    name: Validate Reaper runtime service
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install Reaper package
+        run: python -m pip install --disable-pip-version-check --no-deps .
+      - name: Compile the runtime modules
+        run: python -m compileall -q reaper
+      - name: Check the Reaper-authored service application
+        run: python -m reaper --check deploy/reaper-runtime/app.rpr
+      - name: Exercise status, health and restart contracts
+        run: python -m unittest tests.test_reaper_runtime_service tests.test_web_runtime -v
+      - name: Validate host installation scripts
+        run: |
+          bash -n deploy/reaper-runtime/install-systemd.sh
+          bash -n deploy/reaper-runtime/update-systemd.sh
+          bash -n deploy/reaper-runtime/healthcheck.sh
+
+  windows-startup-contract:
+    name: Validate Windows Studio keepalive scripts
+    runs-on: windows-2022
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Parse startup and watchdog PowerShell scripts
+        shell: pwsh
+        run: |
+          $files = @(
+            "scripts/install-reaper-studio-keepalive.ps1",
+            "scripts/reaper-studio-watchdog.ps1",
+            "scripts/remove-reaper-studio-keepalive.ps1"
+          )
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              (Resolve-Path $file),
+              [ref]$tokens,
+              [ref]$errors
+            ) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error $_.Message }
+              throw "PowerShell syntax validation failed: $file"
+            }
+          }
+          Write-Host "REAPER_STUDIO_KEEPALIVE_POWERSHELL:PASS"

@@ -1,0 +1,49 @@
+# Always-on Reaper Runtime landing page and read-only health contract.
+import "stdlib/web.rpr" as web
+
+craft home(request) {
+    yield web["view"](
+        "index.html",
+        [
+            ["service", "Reaper Runtime"],
+            ["status", "READY"],
+            ["runtime", "Reaper reference runtime"],
+            ["health_path", "/healthz"],
+            ["status_path", "/api/status"]
+        ],
+        200
+    )
+}
+
+craft health(request) {
+    yield web["json"](
+        {
+            "status": "ok",
+            "service": "Reaper",
+            "component": "web-runtime",
+            "contract": "reaper.runtime.health.v1"
+        },
+        200
+    )
+}
+
+craft runtime_status(request) {
+    yield web["json"](
+        {
+            "service": "Reaper",
+            "status": "online",
+            "runtime": "python-reference",
+            "contract": "reaper.runtime.status.v1",
+            "health_path": "/healthz"
+        },
+        200
+    )
+}
+
+craft web_routes() {
+    yield [
+        ["GET", "/", "home"],
+        ["GET", "/healthz", "health"],
+        ["GET", "/api/status", "runtime_status"]
+    ]
+}

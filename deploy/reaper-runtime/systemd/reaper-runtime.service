@@ -1,0 +1,38 @@
+[Unit]
+Description=Reaper Language Runtime — persistent web host
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=10
+
+[Service]
+Type=simple
+User=reaper-runtime
+Group=reaper-runtime
+WorkingDirectory=@REAPER_ROOT@
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStartPre=@REAPER_VENV@/bin/python -m reaper --check @REAPER_ROOT@/deploy/reaper-runtime/app.rpr
+ExecStart=@REAPER_VENV@/bin/reaper-web serve @REAPER_ROOT@/deploy/reaper-runtime/app.rpr --host 127.0.0.1 --port 8765 --workers 8
+Restart=always
+RestartSec=3
+TimeoutStartSec=30
+TimeoutStopSec=20
+KillSignal=SIGINT
+UMask=0027
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+LockPersonality=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

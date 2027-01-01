@@ -1,0 +1,6 @@
+# Add this site block to the Caddy instance running on the same Linux host.
+# Point the domain's A/AAAA records to the host before enabling automatic TLS.
+reaper.example.com {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:8765
+}

@@ -1,0 +1,7 @@
+[Unit]
+Description=Check and recover the Reaper Runtime HTTP host
+After=reaper-runtime.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/reaper-runtime-healthcheck
