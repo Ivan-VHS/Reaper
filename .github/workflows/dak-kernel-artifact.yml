@@ -48,4 +48,4 @@ jobs:
       - name: Build the DAK artifact pipeline and CLI
         run: cmake --build build --target reaper-dak-kernel-artifact-tests reaper-dak-kernel-image --parallel 2
       - name: Verify DAK object-to-image and CLI contracts
-        run: ctest --test-dir build --output-on-failure -R "^native-dak-kernel-(artifact|image-help)$"
+        run: ctest --test-dir build --output-on-failure -R "^native-dak-kernel-(artifact|image-help|image-roundtrip)$"
