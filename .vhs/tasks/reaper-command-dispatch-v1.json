@@ -1,0 +1,13 @@
+{
+  "schema": "vhs.task-language-plan.v1",
+  "task_id": "reaper-command-dispatch-v1",
+  "repository": "Ivan-VHS/Reaper",
+  "task_kind": "code",
+  "primary_workstream": "language-engineering",
+  "primary_language": "reaper",
+  "selected_languages": [
+    "c",
+    "reaper"
+  ],
+  "rationale": "Reaper Studio needs a bounded native command-dispatch boundary. C17 implements registry validation and capability-gated callback dispatch; Reaper remains the semantic and product-policy owner. The existing ranking API stays source-compatible and dispatch never performs host I/O itself."
+}
