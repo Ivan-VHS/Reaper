@@ -200,7 +200,8 @@
                     "type": "string"
                   }
                 }
-              ]
+              ],
+              "items": false
             }
           }
         }
