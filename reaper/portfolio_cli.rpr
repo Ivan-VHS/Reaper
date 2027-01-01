@@ -21,7 +21,7 @@ craft build_parser() {
     make plan := commands["add_parser"]("plan", "resolve an operation to its owner and validate effect grants (no execution)")
     make _ := plan["add_argument"]("--repository", true, "ID or exact owner/name", "repository owner")
     make _ := plan["add_argument"]("--operation", true, "OPERATION", "registered capability identifier")
-    make _ := plan["add_argument"]("--grant", "*", [], "explicit effect grant; repeat for each granted effect")
+    make _ := plan["add_argument"]("--grant", "*", [], "explicit effect grants; provide all values after one flag")
 
     make _ := commands["add_parser"]("verify", "validate the embedded 13-repository registry")
     yield parser
