@@ -672,6 +672,188 @@ ReaperPolyglotStatus reaper_polyglot_dispatch(
     return REAPER_POLYGLOT_OK;
 }
 
+ReaperPolyglotStatus reaper_polyglot_route_validate(
+    const ReaperPolyglotRegistryV1 *registry,
+    const char *language_id,
+    const char *runtime_id,
+    const ReaperPolyglotRouteV1 *route,
+    ReaperPolyglotOperation operation,
+    char *diagnostic,
+    size_t diagnostic_capacity
+) {
+    const ReaperPolyglotAdapterV1 *adapter;
+    uint64_t required_capability;
+
+    clear_diagnostic(diagnostic, diagnostic_capacity);
+    if (!valid_registry(registry) || language_id == NULL || runtime_id == NULL ||
+        route == NULL) {
+        write_diagnostic(diagnostic, diagnostic_capacity,
+                         "registry, exact language/runtime IDs and route are required");
+        return REAPER_POLYGLOT_INVALID_ARGUMENT;
+    }
+    if (registry->sealed == 0U) {
+        write_diagnostic(diagnostic, diagnostic_capacity,
+                         "seal the adapter registry before validating a route");
+        return REAPER_POLYGLOT_REGISTRY_NOT_SEALED;
+    }
+    if (route->abi_version != REAPER_POLYGLOT_SUBORDINATION_ABI_VERSION ||
+        route->struct_size < (uint32_t)sizeof *route) {
+        write_diagnostic(diagnostic, diagnostic_capacity,
+                         "subordination route ABI version or structure size is unsupported");
+        return REAPER_POLYGLOT_ABI_MISMATCH;
+    }
+
+    switch (route->authority) {
+        case REAPER_POLYGLOT_AUTHORITY_CORE:
+        case REAPER_POLYGLOT_AUTHORITY_SUBORDINATE:
+        case REAPER_POLYGLOT_AUTHORITY_ADAPTER:
+        case REAPER_POLYGLOT_AUTHORITY_SANDBOX:
+            break;
+        default:
+            write_diagnostic(diagnostic, diagnostic_capacity,
+                             "authority level is not defined by subordination ABI v1");
+            return REAPER_POLYGLOT_INVALID_ARGUMENT;
+    }
+    switch (route->transport) {
+        case REAPER_POLYGLOT_TRANSPORT_SYNC_C_ABI:
+        case REAPER_POLYGLOT_TRANSPORT_ASYNC_IPC:
+        case REAPER_POLYGLOT_TRANSPORT_ZERO_COPY_SHM:
+        case REAPER_POLYGLOT_TRANSPORT_PARALLEL_STREAM:
+            break;
+        default:
+            write_diagnostic(diagnostic, diagnostic_capacity,
+                             "transport mode is not defined by subordination ABI v1");
+            return REAPER_POLYGLOT_INVALID_ARGUMENT;
+    }
+
+    required_capability = operation_capability(operation);
+    if (required_capability == 0U) {
+        write_diagnostic(diagnostic, diagnostic_capacity,
+                         "operation is not recognized by subordination ABI v1");
+        return REAPER_POLYGLOT_UNSUPPORTED;
+    }
+    if (!valid_identifier(language_id, REAPER_POLYGLOT_MAX_ID_BYTES) ||
+        !valid_identifier(runtime_id, REAPER_POLYGLOT_MAX_ID_BYTES)) {
+        write_diagnostic(diagnostic, diagnostic_capacity,
+                         "language_id and runtime_id must be canonical lowercase identifiers");
+        return REAPER_POLYGLOT_INVALID_ARGUMENT;
+    }
+
+    /* L0 owns Reaper semantics and is not a foreign-adapter authority. */
+    if (route->authority == REAPER_POLYGLOT_AUTHORITY_CORE) {
+        write_diagnostic(diagnostic, diagnostic_capacity,
+                         "L0 core logic is owned by Reaper and does not dispatch through a foreign adapter");
+        return REAPER_POLYGLOT_ACCESS_DENIED;
+    }
+
+    /* L3 requires a separately supervised process. Never equate an in-process
+     * callback with a sandbox; v1 does not ship the required process supervisor. */
+    if (route->authority == REAPER_POLYGLOT_AUTHORITY_SANDBOX) {
+        if (route->transport == REAPER_POLYGLOT_TRANSPORT_SYNC_C_ABI) {
+            write_diagnostic(diagnostic, diagnostic_capacity,
+                             "L3 sandbox code cannot execute inside the Reaper process");
+            return REAPER_POLYGLOT_ACCESS_DENIED;
+        }
+        write_diagnostic(diagnostic, diagnostic_capacity,
+                         "L3 external-process supervision is not implemented by Polyglot Bridge v1");
+        return REAPER_POLYGLOT_UNSUPPORTED;
+    }
+
+    /* Only synchronous C ABI callbacks are executable in this release. */
+    if (route->transport != REAPER_POLYGLOT_TRANSPORT_SYNC_C_ABI) {
+        write_diagnostic(diagnostic, diagnostic_capacity,
+                         "requested transport has no registered host supervisor in Polyglot Bridge v1");
+        return REAPER_POLYGLOT_UNSUPPORTED;
+    }
+
+    adapter = find_adapter(registry, language_id, runtime_id);
+    if (adapter == NULL) {
+        write_diagnostic(diagnostic, diagnostic_capacity,
+                         "no registered adapter matches this exact language/runtime pair");
+        return REAPER_POLYGLOT_NOT_FOUND;
+    }
+    if ((registry->allowed_capabilities & required_capability) == 0U) {
+        write_diagnostic(diagnostic, diagnostic_capacity,
+                         "host policy has not granted the requested operation capability");
+        return REAPER_POLYGLOT_ACCESS_DENIED;
+    }
+    if ((adapter->capabilities & required_capability) == 0U) {
+        write_diagnostic(diagnostic, diagnostic_capacity,
+                         "selected adapter does not implement the requested operation");
+        return REAPER_POLYGLOT_UNSUPPORTED;
+    }
+    if ((route->authority == REAPER_POLYGLOT_AUTHORITY_SUBORDINATE ||
+         operation_needs_authorization(operation)) &&
+        adapter->verification != REAPER_POLYGLOT_ADAPTER_VERIFIED) {
+        write_diagnostic(diagnostic, diagnostic_capacity,
+                         "L1 subordinates and privileged adapter operations require host verification");
+        return REAPER_POLYGLOT_ACCESS_DENIED;
+    }
+    return REAPER_POLYGLOT_OK;
+}
+
+ReaperPolyglotStatus reaper_polyglot_dispatch_routed(
+    const ReaperPolyglotRegistryV1 *registry,
+    const char *language_id,
+    const char *runtime_id,
+    const ReaperPolyglotRouteV1 *route,
+    const ReaperPolyglotRequestV1 *request,
+    char *response_json,
+    size_t response_capacity,
+    size_t *response_size,
+    char *diagnostic,
+    size_t diagnostic_capacity
+) {
+    ReaperPolyglotStatus route_status;
+
+    clear_diagnostic(diagnostic, diagnostic_capacity);
+    if (response_size == NULL) {
+        write_diagnostic(diagnostic, diagnostic_capacity, "response_size is required");
+        return REAPER_POLYGLOT_INVALID_ARGUMENT;
+    }
+    *response_size = 0U;
+    if (request == NULL) {
+        write_diagnostic(diagnostic, diagnostic_capacity,
+                         "request is required for routed dispatch");
+        return REAPER_POLYGLOT_INVALID_ARGUMENT;
+    }
+    if (request->abi_version != REAPER_POLYGLOT_ABI_VERSION ||
+        request->struct_size < (uint32_t)sizeof *request) {
+        write_diagnostic(diagnostic, diagnostic_capacity,
+                         "request ABI version or structure size is unsupported");
+        return REAPER_POLYGLOT_ABI_MISMATCH;
+    }
+
+    route_status = reaper_polyglot_route_validate(
+        registry, language_id, runtime_id, route, request->operation,
+        diagnostic, diagnostic_capacity);
+    if (route_status != REAPER_POLYGLOT_OK) return route_status;
+
+    return reaper_polyglot_dispatch(
+        registry, language_id, runtime_id, request, response_json,
+        response_capacity, response_size, diagnostic, diagnostic_capacity);
+}
+
+const char *reaper_polyglot_authority_name(ReaperPolyglotAuthorityLevel authority) {
+    switch (authority) {
+        case REAPER_POLYGLOT_AUTHORITY_CORE: return "core";
+        case REAPER_POLYGLOT_AUTHORITY_SUBORDINATE: return "subordinate";
+        case REAPER_POLYGLOT_AUTHORITY_ADAPTER: return "adapter";
+        case REAPER_POLYGLOT_AUTHORITY_SANDBOX: return "sandbox";
+        default: return "unknown_authority";
+    }
+}
+
+const char *reaper_polyglot_transport_name(ReaperPolyglotTransportMode transport) {
+    switch (transport) {
+        case REAPER_POLYGLOT_TRANSPORT_SYNC_C_ABI: return "sync_c_abi";
+        case REAPER_POLYGLOT_TRANSPORT_ASYNC_IPC: return "async_ipc";
+        case REAPER_POLYGLOT_TRANSPORT_ZERO_COPY_SHM: return "zero_copy_shm";
+        case REAPER_POLYGLOT_TRANSPORT_PARALLEL_STREAM: return "parallel_stream";
+        default: return "unknown_transport";
+    }
+}
+
 const char *reaper_polyglot_status_name(ReaperPolyglotStatus status) {
     switch (status) {
         case REAPER_POLYGLOT_OK: return "ok";
