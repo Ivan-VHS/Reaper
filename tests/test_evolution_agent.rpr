@@ -1,0 +1,161 @@
+# Converted from Python: tests/test_evolution_agent.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from unittest.mock import patch
+# py-import: from reaper.evolution_agent import EvolutionAgentError, Proposal, RprEvolutionAgent, run_reaper_task, sha256_text, validate_relative_rpr_path
+# class EvolutionAgentPathTests(unittest.TestCase)
+craft EvolutionAgentPathTests__test_accepts_only_registered_relative_rpr_paths(self) {
+    make _ := self["assertEqual"](validate_relative_rpr_path("selfhost/compiler.rpr"), "selfhost/compiler.rpr")
+    make _ := self["assertEqual"](validate_relative_rpr_path("main.rpr"), "main.rpr")
+    each candidate in ["../outside.rpr", "/tmp/source.rpr", "C:/repo/source.rpr", "reaper\\source.rpr", "docs/readme.md", "unknown/source.rpr", "reaper/./source.rpr"] {
+        # py-with: self.subTest(candidate=candidate)
+        # py-with: self.assertRaises(EvolutionAgentError)
+        make _ := validate_relative_rpr_path(candidate)
+    }
+}
+
+craft EvolutionAgentPathTests__test_refuses_symlinked_source(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "reaper")["mkdir"]()
+    make outside := (root / "outside.rpr")
+    make _ := outside["write_text"]("emit 1\n", "utf-8")
+    make link := ((root / "reaper") / "linked.rpr")
+    # py-try
+    make _ := link["symlink_to"](outside)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symlink creation is unavailable")
+    make agent := RprEvolutionAgent(root)
+    # py-with: self.assertRaisesRegex(EvolutionAgentError, 'symbolic links')
+    make _ := agent["_safe_path"]("reaper/linked.rpr")
+}
+
+# class EvolutionAgentProposalTests(unittest.TestCase)
+craft EvolutionAgentProposalTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+    make _ := (self["root"] / "reaper")["mkdir"]()
+    make _ := (self["root"] / "selfhost")["mkdir"]()
+    make contract_source := ((Path(__file__)["resolve"]()["parents"][1] / "selfhost") / "reaper_evolution_agent.rpr")
+    make _ := ((self["root"] / "selfhost") / "reaper_evolution_agent.rpr")["write_text"](contract_source["read_text"]("utf-8"), "utf-8")
+    # py-assign: self.source_path = self.root / 'reaper' / 'sample.rpr'
+    change _tmp_assign := ((self["root"] / "reaper") / "sample.rpr")
+    make _ := self["source_path"]["write_text"]("emit 1\n", "utf-8")
+    # py-assign: self.agent = RprEvolutionAgent(self.root)
+    change _tmp_assign := RprEvolutionAgent(self["root"])
+}
+
+craft EvolutionAgentProposalTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft EvolutionAgentProposalTests__proposal(self) {
+    make current := self["source_path"]["read_bytes"]()
+    make digest := (expected or hashlib["sha256"](current)["hexdigest"]())
+    yield ["reaper.rpr-evolution-proposal.v1", "sample-improvement", "A focused change to the sample Reaper source.", [[path, digest, source]], []]
+}
+
+craft EvolutionAgentProposalTests__test_validates_a_hash_pinned_source_replacement(self) {
+    # py-with: patch.object(self.agent, '_verify_source')
+    make proposal := self["agent"]["_validate_proposal"](self["proposal"]())
+    make _ := self["assertEqual"](proposal["proposal_id"], "sample-improvement")
+    make _ := self["assertEqual"](proposal["changes"][0]["new_sha256"], sha256_text("emit 2\n"))
+}
+
+craft EvolutionAgentProposalTests__test_rejects_stale_hash_and_no_op(self) {
+    # py-with: patch.object(self.agent, '_verify_source')
+    # py-with: self.assertRaisesRegex(EvolutionAgentError, 'stale source')
+    make _ := self["agent"]["_validate_proposal"](self["proposal"](("0" * 64)))
+    # py-with: self.assertRaisesRegex(EvolutionAgentError, 'no-op')
+    make _ := self["agent"]["_validate_proposal"](self["proposal"]("emit 1\n"))
+}
+
+craft EvolutionAgentProposalTests__test_rejects_duplicate_paths_and_non_rpr_targets(self) {
+    make digest := hashlib["sha256"](self["source_path"]["read_bytes"]())["hexdigest"]()
+    make duplicate := ["reaper.rpr-evolution-proposal.v1", "duplicate-change", "This proposal repeats a file path twice.", [["reaper/sample.rpr", digest, "emit 2\n"], ["reaper/sample.rpr", digest, "emit 3\n"]], []]
+    # py-with: patch.object(self.agent, '_verify_source')
+    # py-with: self.assertRaisesRegex(EvolutionAgentError, 'duplicate change path')
+    make _ := self["agent"]["_validate_proposal"](duplicate)
+    # py-with: self.assertRaises(EvolutionAgentError)
+    make _ := self["agent"]["_validate_proposal"](self["proposal"]("reaper/sample.py"))
+}
+
+craft EvolutionAgentProposalTests__test_materializes_then_verifies_a_transaction(self) {
+    make digest := hashlib["sha256"](self["source_path"]["read_bytes"]())["hexdigest"]()
+    # py-import: from reaper.evolution_agent import Change
+    vary proposal := Proposal("sample-improvement", "Update the source with a verified replacement.", [], [])
+    change proposal := Proposal(proposal["proposal_id"], proposal["summary"], [Change("reaper/sample.rpr", digest, "emit 2\n", sha256_text("emit 2\n"))], [])
+    # py-with: patch.object(self.agent, '_verify_source'), patch.object(self.agent, '_run_checks')
+    make paths := self["agent"]["_apply_changes"](proposal)
+    make _ := self["assertEqual"](paths, ["reaper/sample.rpr"])
+    make _ := self["assertEqual"](self["source_path"]["read_text"]("utf-8"), "emit 2\n")
+}
+
+craft EvolutionAgentProposalTests__test_rolls_back_when_post_write_verification_fails(self) {
+    make original := self["source_path"]["read_bytes"]()
+    make digest := hashlib["sha256"](original)["hexdigest"]()
+    # py-import: from reaper.evolution_agent import Change
+    make proposal := Proposal("rollback-improvement", "A replacement used to exercise rollback.", [Change("reaper/sample.rpr", digest, "emit 9\n", sha256_text("emit 9\n"))], [])
+    # py-with: patch.object(self.agent, '_verify_source', side_effect=EvolutionAgentError('bad candidate')), patch.object(self.agent, '_run_checks')
+    # py-with: self.assertRaisesRegex(EvolutionAgentError, 'rolled back')
+    make _ := self["agent"]["_apply_changes"](proposal)
+    make _ := self["assertEqual"](self["source_path"]["read_bytes"](), original)
+}
+
+# class ReaperTaskIntegrationTests(unittest.TestCase)
+craft ReaperTaskIntegrationTests__test_sample_task_produces_a_dry_run_without_mutating_source(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "reaper")["mkdir"]()
+    make _ := (root / "selfhost")["mkdir"]()
+    make _ := ((root / "evolution") / "tasks")["mkdir"](true)
+    make repository := Path(__file__)["resolve"]()["parents"][1]
+    make _ := ((root / "selfhost") / "reaper_evolution_agent.rpr")["write_text"](((repository / "selfhost") / "reaper_evolution_agent.rpr")["read_text"]("utf-8"), "utf-8")
+    make _ := (((root / "evolution") / "tasks") / "normalize_trailing_whitespace.rpr")["write_text"]((((repository / "evolution") / "tasks") / "normalize_trailing_whitespace.rpr")["read_text"]("utf-8"), "utf-8")
+    make target := ((root / "reaper") / "sample.rpr")
+    make _ := target["write_text"]("emit 1  \n", "utf-8")
+    make agent := RprEvolutionAgent(root)
+    make report := agent["run_cycle"](1)
+    make _ := self["assertEqual"](report["proposals"], 1)
+    make _ := self["assertEqual"](report["proposed_changes"], ["reaper/sample.rpr"])
+    make _ := self["assertEqual"](target["read_text"]("utf-8"), "emit 1  \n")
+}
+
+# class RestrictedReaperTaskTests(unittest.TestCase)
+craft RestrictedReaperTaskTests__test_executes_standalone_rpr_task_and_self_test(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make task := (Path(directory) / "task.rpr")
+    make _ := task["write_text"]("craft self_test() { yield true }\ncraft evolve(context) { yield context[\"target\"] }\n", "utf-8")
+    # py-assign: result, _tested = run_reaper_task(task, {'target': 'reaper/sample.rpr'})
+    vary _tmp_assign := run_reaper_task(task, {"target": "reaper/sample.rpr"})
+    make result := _tmp_assign[0]
+    make _tested := _tmp_assign[1]
+    make _ := self["assertEqual"](result, "reaper/sample.rpr")
+}
+
+craft RestrictedReaperTaskTests__test_rejects_filesystem_capabilities(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make task := (Path(directory) / "task.rpr")
+    make _ := task["write_text"]("craft evolve(context) { file_open(\"secret.txt\", \"r\") }\n", "utf-8")
+    # py-with: self.assertRaisesRegex(EvolutionAgentError, 'unknown name|failed')
+    make _ := run_reaper_task(task, {})
+}
+
+craft RestrictedReaperTaskTests__test_rejects_module_imports(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make task := (Path(directory) / "task.rpr")
+    make _ := task["write_text"]("import \"../reaper/runtime.rpr\" as runtime\ncraft evolve(context) { yield nothing }\n", "utf-8")
+    # py-with: self.assertRaisesRegex(EvolutionAgentError, 'cannot import|failed')
+    make _ := run_reaper_task(task, {})
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

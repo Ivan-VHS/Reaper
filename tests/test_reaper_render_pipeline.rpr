@@ -1,0 +1,16 @@
+# Converted from Python: tests/test_reaper_render_pipeline.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from pathlib import Path
+craft test_reaper_ui_render_pipeline_contract_checks_and_runs() {
+    make repository := Path(__file__)["resolve"]()["parents"][1]
+    make fixture := ((repository / "tests") / "reaper_render_pipeline_conformance.rpr")
+    make checked := subprocess["run"]([sys["executable"], "-m", "reaper", "--check", str(fixture)], repository, true, true, false)
+    # py-stmt: assert checked.returncode == 0, checked.stdout + checked.stderr
+    make executed := subprocess["run"]([sys["executable"], "-m", "reaper", str(fixture)], repository, true, true, false)
+    # py-stmt: assert executed.returncode == 0, executed.stdout + executed.stderr
+    # py-stmt: assert 'REAPER_UI_RENDER_PIPELINE_V1:PASS' in executed.stdout
+}

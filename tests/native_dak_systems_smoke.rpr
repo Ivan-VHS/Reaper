@@ -1,0 +1,73 @@
+# Converted from Python: tests/native_dak_systems_smoke.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import importlib.util
+# py-import: import struct
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SOURCE := (((ROOT / "targets") / "dak") / "systems_abi_v1.rpr")
+make ASSEMBLER_SCRIPT := ((ROOT / "scripts") / "dak_assemble.py")
+craft load_assembler_module() {
+    make spec := importlib["util"]["spec_from_file_location"]("reaper_dak_assemble", ASSEMBLER_SCRIPT)
+    if ((spec == nothing) or (spec["loader"] == nothing)) {
+        # py-stmt: raise RuntimeError('cannot load the DAK ELF assembler helper')
+    }
+    make module := importlib["util"]["module_from_spec"](spec)
+    make _ := spec["loader"]["exec_module"](module)
+    yield module
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"]()
+    make _ := parser["add_argument"]("--compiler", true)
+    make _ := parser["add_argument"]("--cc", true)
+    make args := parser["parse_args"]()
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-dak-systems-')
+    make temp := Path(temp_dir)
+    make assembly := (temp / "systems-v1.s")
+    make obj := (temp / "systems-v1.o")
+    make _ := subprocess["run"]([args["compiler"], "--emit-asm", "--target", "dak-dabi64-v1", str(SOURCE), "-o", str(assembly)], ROOT, true, true, true)
+    if ((not assembly["is_file"]()) or (assembly["stat"]()["st_size"] == 0)) {
+        # py-stmt: raise RuntimeError('reaper-c did not produce the DAK target assembly')
+    }
+    make assembler := load_assembler_module()
+    make _ := assembler["run"]([args["cc"], "-c", str(assembly), "-o", str(obj)])
+    make raw := bytearray(obj["read_bytes"]())
+    # py-assign: _, sections = assembler.read_elf_sections(raw)
+    vary _tmp_assign := assembler["read_elf_sections"](raw)
+    make _ := _tmp_assign[0]
+    make sections := _tmp_assign[1]
+    if (raw[7] != 0) {
+        # py-stmt: raise RuntimeError('unexpected EI_OSABI before DAK object finalization')
+    }
+    if (struct["unpack_from"]("<H", raw, 16)[0] != 1) {
+        # py-stmt: raise RuntimeError('expected ELF ET_REL')
+    }
+    if (struct["unpack_from"]("<H", raw, 18)[0] != 62) {
+        # py-stmt: raise RuntimeError('expected x86-64 ELF object')
+    }
+    if (not (".note.dak.abi" in sections)) {
+        # py-stmt: raise RuntimeError('missing .note.dak.abi in the assembly output')
+    }
+    # py-assign: raw[7] = 213
+    change _tmp_assign := 213
+    make _ := obj["write_bytes"](raw)
+    make verified := bytearray(obj["read_bytes"]())
+    # py-assign: _, verified_sections = assembler.read_elf_sections(verified)
+    change _tmp_assign := assembler["read_elf_sections"](verified)
+    change _ := _tmp_assign[0]
+    make verified_sections := _tmp_assign[1]
+    if ((verified[7] != 213) or (not (".note.dak.abi" in verified_sections))) {
+        # py-stmt: raise RuntimeError('DAK ELF identity verification failed')
+    }
+    emit "native DAK systems target: ELF64 ET_REL / x86-64 / EI_OSABI=0xD5 / .note.dak.abi"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

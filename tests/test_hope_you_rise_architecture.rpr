@@ -1,0 +1,28 @@
+# Converted from Python: tests/test_hope_you_rise_architecture.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.runtime import Interpreter
+make SOURCE_PATH := Path(__file__)["with_name"]("hope_you_rise_architecture.rpr")
+# class HopeYouRiseArchitectureTests(unittest.TestCase)
+craft HopeYouRiseArchitectureTests___run(self, engine) {
+    make output := []
+    make source := SOURCE_PATH["read_text"]("utf-8")
+    make result := Interpreter(output["append"])["run"](source, str(SOURCE_PATH)["replace"]("\\", "/"), engine)
+    make _ := self["assertIsNone"](result)
+    yield output
+}
+
+craft HopeYouRiseArchitectureTests__test_treewalk_and_vm_enforce_the_same_architecture_contract(self) {
+    make treewalk := self["_run"]("treewalk")
+    make vm := self["_run"]("vm")
+    make expected := ["HOPE_YOU_RISE_ARCHITECTURE_V1:PASS"]
+    make _ := self["assertEqual"](treewalk, expected)
+    make _ := self["assertEqual"](vm, treewalk)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

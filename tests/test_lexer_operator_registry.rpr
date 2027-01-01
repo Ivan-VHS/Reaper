@@ -1,0 +1,49 @@
+# Converted from Python: tests/test_lexer_operator_registry.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.errors import LexError
+# py-import: from reaper.lexer import Lexer, tokenize
+# class LexerOperatorRegistryTests(unittest.TestCase)
+craft LexerOperatorRegistryTests__test_runtime_registries_are_defined_and_unique(self) {
+    make _ := self["assertTrue"](Lexer["_GLYPH_CHARS"])
+    make _ := self["assertEqual"](Lexer["_DOMAIN_TAGS"], frozenset(["bus"]))
+    make _ := self["assertEqual"](len(Lexer["_MULTI_CHAR"]), len(set(Lexer["_MULTI_CHAR"])))
+    make _ := self["assertEqual"](tuple(sorted(Lexer["_MULTI_CHAR"], "lambda value: (-len(value), value)")), Lexer["_MULTI_CHAR"])
+}
+
+craft LexerOperatorRegistryTests__test_reserved_compounds_are_kept_as_single_tokens(self) {
+    make reserved := ["...", "=>", "|>>", "|=>", "-+", "--", "&&&", "|||", "<<<", ">>>", "::@", "::*", "::?", "::!"]
+    each spelling in reserved {
+        # py-with: self.subTest(spelling=spelling)
+        make tokens := "[(token.kind, token.value) for token in tokenize(f'left {spelling} right') if token.kind != 'EOF']"
+        make _ := self["assertEqual"](tokens[1], ["RESERVED_OPERATOR", spelling])
+    }
+}
+
+craft LexerOperatorRegistryTests__test_context_tags_and_inline_domain_text_keep_their_meaning(self) {
+    make line_tag := "[(token.kind, token.value) for token in tokenize('::bus') if token.kind not in {'NEWLINE', 'EOF'}]"
+    make _ := self["assertEqual"](line_tag, [["DOMAIN_TAG", "::bus"]])
+    make inline := "[(token.kind, token.value) for token in tokenize('value::bus') if token.kind != 'EOF']"
+    make _ := self["assertEqual"](inline, [["IDENT", "value"], ["::", "::"], ["IDENT", "bus"]])
+    make metadata := "[(token.kind, token.value) for token in tokenize('value::#quote') if token.kind != 'EOF']"
+    make _ := self["assertEqual"](metadata, [["IDENT", "value"], ["META_TAG", "::#quote"]])
+}
+
+craft LexerOperatorRegistryTests__test_profile_gated_operators_remain_gated(self) {
+    # py-with: self.assertRaises(LexError)
+    make _ := tokenize("left ?? right")
+    make expressive := tokenize("left ?? right", "reaper-expressive-v2")
+    make _ := self["assertIn"](["??", "??"], "[(token.kind, token.value) for token in expressive]")
+    make core_range := "[(token.kind, token.value) for token in tokenize('1..=2') if token.kind != 'EOF']"
+    make _ := self["assertNotIn"](["..=", "..="], core_range)
+    make _ := self["assertIn"](["..", ".."], core_range)
+    make _ := self["assertIn"](["=", "="], core_range)
+    make expressive_range := tokenize("1..=2", "reaper-expressive-v2")
+    make _ := self["assertIn"](["..=", "..="], "[(token.kind, token.value) for token in expressive_range]")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

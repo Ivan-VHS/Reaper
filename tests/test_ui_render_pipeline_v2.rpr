@@ -1,0 +1,21 @@
+# Converted from Python: tests/test_ui_render_pipeline_v2.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+# class UiRenderPipelineV2Tests(unittest.TestCase)
+craft UiRenderPipelineV2Tests__test_policy_contracts(self) {
+    make root := Path(__file__)["resolve"]()["parents"][1]
+    make module := ((root / "studio") / "ui_render_pipeline_v2.rpr")
+    make fixture := ((root / "tests") / "ui_render_pipeline_v2_conformance.rpr")
+    make output := []
+    make program := ((module["read_text"]("utf-8") + "\n\n") + fixture["read_text"]("utf-8"))
+    make _ := Interpreter(output["append"], 50000)["run"](program, str(fixture))
+    make _ := self["assertEqual"](output, ["REAPER_UI_RENDER_PIPELINE_V2_OK"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

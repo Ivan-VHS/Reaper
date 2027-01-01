@@ -1,0 +1,153 @@
+# Converted from Python: reaper/unicode_text.py
+# Target language: Reaper (.rpr)
+
+# Unicode scalar and UTF-8 operations for Reaper text values.
+#
+# The public API works on Unicode scalar values, not grapheme clusters.  It never
+# normalizes source text implicitly; callers choose normalization explicitly.
+# py-import: from __future__ import annotations
+# py-import: import unicodedata
+# py-import: from typing import Any
+make _NORMALIZATION_FORMS := frozenset(["NFC", "NFD", "NFKC", "NFKD"])
+craft _check_text(value, max_text_length) {
+    if (not isinstance(value, str)) {
+        # py-stmt: raise TypeError('expected Text')
+    }
+    if ((max_text_length != nothing) and (len(value) > max_text_length)) {
+        # py-stmt: raise ValueError(f'text length limit ({max_text_length}) exceeded')
+    }
+    # py-try
+    make _ := value["encode"]("utf-8", "strict")
+    # py-except UnicodeEncodeError
+    # py-stmt: raise ValueError('text contains an invalid Unicode surrogate') from error
+    yield value
+}
+
+craft _check_collection(values, max_items) {
+    if (not isinstance(values, [list, tuple])) {
+        # py-stmt: raise TypeError('expected a List')
+    }
+    if ((max_items != nothing) and (len(values) > max_items)) {
+        # py-stmt: raise ValueError(f'collection item limit ({max_items}) exceeded')
+    }
+    yield list(values)
+}
+
+craft _normalization_form(form) {
+    if (not isinstance(form, str)) {
+        # py-stmt: raise TypeError('normalization form must be Text')
+    }
+    make normalized := form["upper"]()
+    if (not (normalized in _NORMALIZATION_FORMS)) {
+        # py-stmt: raise ValueError('normalization form must be NFC, NFD, NFKC or NFKD')
+    }
+    yield normalized
+}
+
+craft unicode_chars(value) {
+    # Return one string per Unicode scalar value (not per grapheme cluster).
+    make source := _check_text(value, max_text_length)
+    if ((max_items != nothing) and (len(source) > max_items)) {
+        # py-stmt: raise ValueError(f'collection item limit ({max_items}) exceeded')
+    }
+    yield list(source)
+}
+
+craft unicode_codepoints(value) {
+    # Return the Unicode scalar value of each character in source order.
+    make source := _check_text(value, max_text_length)
+    if ((max_items != nothing) and (len(source) > max_items)) {
+        # py-stmt: raise ValueError(f'collection item limit ({max_items}) exceeded')
+    }
+    yield "[ord(character) for character in source]"
+}
+
+craft unicode_from_codepoints(values) {
+    # Build text from validated Unicode scalar values.
+    make items := _check_collection(values, max_items)
+    make characters := []
+    each _item in enumerate(items) {
+        if ((not isinstance(value, int)) or isinstance(value, bool)) {
+            # py-stmt: raise TypeError(f'code point at index {index} must be an integer')
+        }
+        if ((value < 0) or (value > 1114111)) {
+            # py-stmt: raise ValueError(f'code point at index {index} is outside Unicode range')
+        }
+        if ((55296 <= value) and (value <= 57343)) {
+            # py-stmt: raise ValueError(f'code point at index {index} is a surrogate, not a Unicode scalar')
+        }
+        make _ := characters["append"](chr(value))
+    }
+    yield _check_text(""["join"](characters), max_text_length)
+}
+
+craft unicode_normalize(value, form) {
+    # Normalize explicitly using one of the four Unicode normalization forms.
+    make source := _check_text(value, max_text_length)
+    make result := unicodedata["normalize"](_normalization_form(form), source)
+    yield _check_text(result, max_text_length)
+}
+
+craft unicode_is_normalized(value, form) {
+    # Test normalization without changing the input.
+    make source := _check_text(value, max_text_length)
+    yield unicodedata["is_normalized"](_normalization_form(form), source)
+}
+
+craft unicode_casefold(value) {
+    # Return Unicode caseless comparison text; does not normalize implicitly.
+    make source := _check_text(value, max_text_length)
+    yield _check_text(source["casefold"](), max_text_length)
+}
+
+craft utf8_bytes(value) {
+    # Encode text as an ordered list of unsigned UTF-8 byte values.
+    make source := _check_text(value, max_text_length)
+    make encoded := source["encode"]("utf-8", "strict")
+    if ((max_items != nothing) and (len(encoded) > max_items)) {
+        # py-stmt: raise ValueError(f'collection item limit ({max_items}) exceeded')
+    }
+    yield list(encoded)
+}
+
+craft utf8_text(values) {
+    # Decode unsigned byte values as strict UTF-8, rejecting malformed sequences.
+    make items := _check_collection(values, max_items)
+    make octets := []
+    each _item in enumerate(items) {
+        if ((not isinstance(value, int)) or isinstance(value, bool)) {
+            # py-stmt: raise TypeError(f'UTF-8 byte at index {index} must be an integer')
+        }
+        if ((value < 0) or (value > 255)) {
+            # py-stmt: raise ValueError(f'UTF-8 byte at index {index} must be in range 0..255')
+        }
+        make _ := octets["append"](value)
+    }
+    # py-try
+    make decoded := bytes(octets)["decode"]("utf-8", "strict")
+    # py-except UnicodeDecodeError
+    # py-stmt: raise ValueError(f'invalid UTF-8 sequence at byte {error.start}') from error
+    yield _check_text(decoded, max_text_length)
+}
+
+craft unicode_profile(value) {
+    # Describe every scalar and its zero-based half-open UTF-8 byte range.
+    make source := _check_text(value, max_text_length)
+    if ((max_items != nothing) and (len(source) > max_items)) {
+        # py-stmt: raise ValueError(f'collection item limit ({max_items}) exceeded')
+    }
+    make result := []
+    vary byte_offset := 0
+    each _item in enumerate(source) {
+        make encoded_length := len(character["encode"]("utf-8"))
+        make codepoint := ord(character)
+        make _ := result["append"]({"index": index, "character": character, "codepoint": codepoint, "hex": "U+" ++ text(codepoint), "utf8_start": byte_offset, "utf8_end": (byte_offset + encoded_length), "category": unicodedata["category"](character), "combining_class": unicodedata["combining"](character), "name": unicodedata["name"](character, "<unnamed>"), "east_asian_width": unicodedata["east_asian_width"](character), "mirrored": bool(unicodedata["mirrored"](character))})
+        change byte_offset := (byte_offset + encoded_length)
+    }
+    yield result
+}
+
+craft unicode_data_version() {
+    # Return the Unicode Character Database version used by this runtime.
+    yield unicodedata["unidata_version"]
+}

@@ -1,0 +1,76 @@
+# Converted from Python: tests/test_compiler_unification.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import io
+# py-import: import json
+# py-import: from contextlib import redirect_stdout
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from reaper.backend_service import BackendService
+# py-import: from reaper.cli import main as cli_main
+# py-import: from reaper.language_service import LanguageService
+# py-import: from reaper.parser import parse
+# py-import: from reaper.typecheck import check_source, check_tree
+make INVALID_TYPED_SOURCE := "emit \"text\" * 2"
+craft make_backend() {
+    yield BackendService(10000, 128, 1000, 10000, 1000000, 10000)
+}
+
+# class CompilerUnificationTests(unittest.TestCase)
+craft CompilerUnificationTests__test_source_and_existing_ast_entrypoints_are_identical(self) {
+    make filename := "shared-check.rpr"
+    make from_source := check_source(INVALID_TYPED_SOURCE, filename)
+    make from_tree := check_tree(parse(INVALID_TYPED_SOURCE, filename), filename)
+    make _ := self["assertEqual"](from_source["as_dict"](), from_tree["as_dict"]())
+}
+
+craft CompilerUnificationTests__test_language_service_uses_the_canonical_type_diagnostics(self) {
+    make uri := "file:///shared-check.rpr"
+    make service := LanguageService()
+    make _ := self["addCleanup"](service["shutdown"])
+    make _ := service["open"](uri, INVALID_TYPED_SOURCE)
+    make actual := service["analyze"](uri)
+    make expected := check_source(INVALID_TYPED_SOURCE, uri)
+    make expected_items := "[(item.code, item.severity, item.message) for item in expected.diagnostics]"
+    make actual_items := "[(item.code, item.severity, item.message) for item in actual.diagnostics if item.stage == 'typecheck']"
+    make _ := self["assertEqual"](actual_items, expected_items)
+}
+
+craft CompilerUnificationTests__test_backend_check_uses_the_canonical_type_diagnostics(self) {
+    # py-assign: status, response = make_backend().check_source(INVALID_TYPED_SOURCE)
+    vary _tmp_assign := make_backend()["check_source"](INVALID_TYPED_SOURCE)
+    make status := _tmp_assign[0]
+    make response := _tmp_assign[1]
+    make expected := check_source(INVALID_TYPED_SOURCE, "<backend-request>")
+    make _ := self["assertEqual"](status, 200)
+    make _ := self["assertEqual"]("[(item['code'], item['severity'], item['message']) for item in response['diagnostics']]", "[(item.code, item.severity, item.message) for item in expected.diagnostics]")
+}
+
+craft CompilerUnificationTests__test_backend_syntax_errors_include_a_stable_diagnostic(self) {
+    # py-assign: status, response = make_backend().check_source('emit (')
+    vary _tmp_assign := make_backend()["check_source"]("emit (")
+    make status := _tmp_assign[0]
+    make response := _tmp_assign[1]
+    make _ := self["assertEqual"](status, 422)
+    make _ := self["assertEqual"](response["diagnostics"][0]["code"], "RPR-E0013")
+    make _ := self["assertEqual"](response["diagnostics"][0]["stage"], "parser")
+}
+
+craft CompilerUnificationTests__test_cli_check_uses_the_canonical_source_checker(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make source_path := (Path(temporary) / "invalid.rpr")
+    make _ := source_path["write_text"](INVALID_TYPED_SOURCE, "utf-8")
+    make output := io["StringIO"]()
+    # py-with: redirect_stdout(output)
+    make exit_code := cli_main([str(source_path), "--check", "--json"])
+    make payload := json["loads"](output["getvalue"]())
+    make expected := check_source(INVALID_TYPED_SOURCE, str(source_path))
+    make _ := self["assertEqual"](exit_code, 1)
+    make _ := self["assertEqual"]("[item['code'] for item in payload['diagnostics']]", "[item.code for item in expected.diagnostics]")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

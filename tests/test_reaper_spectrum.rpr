@@ -1,0 +1,98 @@
+# Converted from Python: tests/test_reaper_spectrum.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.ide_support import highlight_spans
+# py-import: from reaper.syntax_spectrum import DARK_SYNTAX_PALETTE, HIGH_CONTRAST_SYNTAX_PALETTE, LIGHT_SYNTAX_PALETTE, syntax_palette_for
+# py-import: from reaper.ui_theme import syntax_palette_for as studio_syntax_palette_for
+make ROOT := Path(__file__)["parents"][1]
+craft role_map(source) {
+    yield "{source[span.start:span.end]: span.role or span.kind for span in highlight_spans(source, filename='sample.rpr')}"
+}
+
+# class ReaperSpectrumTests(unittest.TestCase)
+craft ReaperSpectrumTests__test_repository_tokens_match_runtime_spectrum(self) {
+    make path := (((ROOT / "design-system") / "mora") / "tokens.v1.json")
+    make tokens := json["loads"](path["read_text"]("utf-8"))
+    make _ := self["assertEqual"](tokens["themes"]["dark"]["syntax"], DARK_SYNTAX_PALETTE)
+    make _ := self["assertEqual"](tokens["themes"]["light"]["syntax"], LIGHT_SYNTAX_PALETTE)
+    make _ := self["assertEqual"](tokens["themes"]["high_contrast"]["syntax"], HIGH_CONTRAST_SYNTAX_PALETTE)
+}
+
+craft ReaperSpectrumTests__test_all_modes_publish_the_same_semantic_roles(self) {
+    make expected := set(DARK_SYNTAX_PALETTE)
+    make _ := self["assertEqual"](set(LIGHT_SYNTAX_PALETTE), expected)
+    make _ := self["assertEqual"](set(HIGH_CONTRAST_SYNTAX_PALETTE), expected)
+    make _ := self["assertEqual"](set(syntax_palette_for("dark")), expected)
+    make _ := self["assertEqual"](studio_syntax_palette_for("light"), LIGHT_SYNTAX_PALETTE)
+}
+
+craft ReaperSpectrumTests__test_palettes_are_returned_as_independent_copies(self) {
+    make palette := syntax_palette_for("dark")
+    # py-assign: palette['function'] = '#000000'
+    vary _tmp_assign := "#000000"
+    make _ := self["assertNotEqual"](syntax_palette_for("dark")["function"], "#000000")
+    make _ := self["assertNotEqual"](syntax_palette_for("dark"), syntax_palette_for("light"))
+}
+
+craft ReaperSpectrumTests__test_reaper_source_uses_semantic_roles(self) {
+    make source := "module ui::dashboard\nimport graphics::renderer\nconst MAX_WIDTH := 1920\ncraft render(window: Window, title: String) {\n  when window.width > MAX_WIDTH {\n    renderer::draw(\"hello\\nworld\")\n  }\n  yield true\n}\n"
+    make roles := role_map(source)
+    make expected := {"module": "reserved", "import": "import", "const": "reserved", "MAX_WIDTH": "constant", "1920": "number", "craft": "declaration", "render": "function", "window": "parameter", "Window": "type", "String": "type", "when": "control", "width": "property", "::": "pipeline", "draw": "function", "\"hello": "string", "world\"": "string", "true": "constant"}
+    each _item in expected["items"]() {
+        make _ := self["assertEqual"](roles["get"](token), role, token)
+    }
+    make spans := highlight_spans(source, "sample.rpr")
+    make _ := self["assertIn"]("escape", "{span.role for span in spans}")
+}
+
+craft ReaperSpectrumTests__test_binding_names_and_parameter_references_keep_their_roles(self) {
+    make source := "craft render(name: String) { make title := \"preview\"\n emit name }"
+    make roles := role_map(source)
+    make _ := self["assertEqual"](roles["render"], "function")
+    make _ := self["assertEqual"](roles["name"], "parameter")
+    make _ := self["assertEqual"](roles["title"], "identifier")
+}
+
+craft ReaperSpectrumTests__test_native_studio_builtin_registry_matches_reaper_runtime(self) {
+    # py-import: from reaper.shellfish_taxonomy import SHELLFISH_FUNCTION_NAMES
+    # py-import: from reaper.typecheck import BUILTIN_ARITY
+    make native_path := (((ROOT / "studio") / "native") / "win32_main.c")
+    make native_source := native_path["read_text"]("utf-8")
+    make table_start := native_source["index"]("static int syntax_is_builtin")
+    make table_end := native_source["index"]("static int syntax_is_upper_constant", table_start)
+    make native_table := native_source[slice_range(table_start, table_end)]
+    each name in bin_op("BitOr", set(BUILTIN_ARITY), set(SHELLFISH_FUNCTION_NAMES)) {
+        make _ := self["assertIn"]("\"" ++ text(name) ++ "\"", native_table, name)
+    }
+    make colors := ["RGB(199, 146, 234)", "RGB(255, 158, 100)", "RGB(130, 170, 255)", "RGB(86, 214, 201)"]
+    each color in colors {
+        make _ := self["assertIn"](color, native_source)
+    }
+}
+
+craft ReaperSpectrumTests__test_reserved_words_are_not_misrepresented_as_executable(self) {
+    make roles := role_map("fn future_feature() { return nothing }")
+    make _ := self["assertEqual"](roles["fn"], "reserved")
+    make _ := self["assertEqual"](roles["return"], "reserved")
+    make _ := self["assertEqual"](roles["nothing"], "constant")
+}
+
+craft ReaperSpectrumTests__test_unicode_offsets_are_ordered_and_non_overlapping(self) {
+    make source := "функция нарисовать(окно: Окно) { вывести \"привет\" }"
+    make spans := highlight_spans(source, "пример.rpr")
+    make _ := self["assertEqual"](list(spans), sorted(spans, "lambda span: span.start"))
+    each _item in zip(spans, spans[slice_range(1, nothing)]) {
+        make _ := self["assertLessEqual"](left["end"], right["start"])
+    }
+    each span in spans {
+        make _ := self["assertTrue"](source[slice_range(span["start"], span["end"])])
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

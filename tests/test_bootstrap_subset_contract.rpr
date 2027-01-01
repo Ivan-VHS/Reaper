@@ -1,0 +1,73 @@
+# Converted from Python: tests/test_bootstrap_subset_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import re
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.parser import parse
+# py-import: from reaper.selfhost_compiler import _COMPILER_MODULES
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make CORE_MODULES := ["compiler.rpr", "lexer_core.rpr", "program_parser_core.rpr", "typed_ast_core.rpr", "ir_core.rpr", "optimizer_core.rpr"]
+make EXPECTED_IMPORTS := {"compiler.rpr": ["lexer_core.rpr", "program_parser_core.rpr", "typed_ast_core.rpr", "ir_core.rpr", "optimizer_core.rpr"], "lexer_core.rpr": [], "program_parser_core.rpr": [], "typed_ast_core.rpr": [], "ir_core.rpr": [], "optimizer_core.rpr": []}
+make IMPORT_LINE := re["compile"]("^\\s*import\\s+\"([^\"]+)\"\\s+as\\s+[A-Za-z_]\\w*\\s*$", re["MULTILINE"])
+# class BootstrapSubsetContractTests(unittest.TestCase)
+craft BootstrapSubsetContractTests__test_python_host_module_list_matches_reaper_inventory(self) {
+    make _ := self["assertEqual"](tuple(_COMPILER_MODULES), CORE_MODULES)
+}
+
+craft BootstrapSubsetContractTests__test_bootstrap_import_graph_is_closed_and_acyclic(self) {
+    make graph := {}
+    each module in CORE_MODULES {
+        make path := ((ROOT / "selfhost") / module)
+        make _ := self["assertTrue"](path["is_file"](), "missing bootstrap module: " ++ text(module))
+        make source := path["read_text"]("utf-8")
+        make dependencies := tuple(IMPORT_LINE["findall"](source))
+        make _ := self["assertEqual"](dependencies, EXPECTED_IMPORTS[module], module)
+        make _ := self["assertTrue"](all("(dependency in CORE_MODULES for dependency in dependencies)"), "non-core dependency found in " ++ text(module))
+        # py-assign: graph[module] = dependencies
+        vary _tmp_assign := dependencies
+    }
+    make visiting := set()
+    make visited := set()
+    craft visit(module) {
+        make _ := self["assertNotIn"](module, visiting, "bootstrap import cycle through " ++ text(module))
+        if (module in visited) {
+            yield nothing
+        }
+        make _ := visiting["add"](module)
+        each dependency in graph[module] {
+            make _ := visit(dependency)
+        }
+        make _ := visiting["remove"](module)
+        make _ := visited["add"](module)
+    }
+
+    each module in CORE_MODULES {
+        make _ := visit(module)
+    }
+    make _ := self["assertEqual"](visited, set(CORE_MODULES))
+}
+
+craft BootstrapSubsetContractTests__test_every_canonical_bootstrap_module_parses(self) {
+    each module in CORE_MODULES {
+        make source := ((ROOT / "selfhost") / module)["read_text"]("utf-8")
+        # py-with: self.subTest(module=module)
+        make _ := parse(source, "selfhost/" ++ text(module))
+    }
+}
+
+craft BootstrapSubsetContractTests__test_bootstrap_builtin_inventory_matches_the_reference_runtime(self) {
+    make runtime := ((ROOT / "reaper") / "runtime.py")["read_text"]("utf-8")
+    make source := "\n"["join"]("((ROOT / 'selfhost' / module).read_text(encoding='utf-8') for module in CORE_MODULES)")
+    each builtin in ["size", "push", "token_is_reserved"] {
+        # py-with: self.subTest(builtin=builtin)
+        make _ := self["assertRegex"](runtime, "register\\(\"" ++ text(builtin) ++ "\",")
+        make _ := self["assertRegex"](source, "\\b" ++ text(builtin) ++ "\\s*\\(")
+    }
+    make _ := self["assertRegex"](runtime, "register\\(\"assert\",")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,106 @@
+# Converted from Python: tests/test_web_plan_lowering.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from tools.lower_web_plan import LoweringError, lower_plan
+craft sample_plan() {
+    yield ["reaper.web.render-plan.v1", "lowering.fixture", [["set_global_style", [["surface", "canvas"], ["ink", "text.primary"]]], ["create_node", "root", "screen"], ["create_node", "heading", "heading"], ["set_property", "heading", "text", "Привет, Reaper"], ["append_child", "root", "heading"], ["create_node", "action", "button"], ["set_property", "action", "label", "Build"], ["set_style", "action", "surface", "action.primary"], ["bind_event", "action", "click", "build_requested"], ["append_child", "root", "action"]], [], [], []]
+}
+
+# class WebPlanLoweringTests(unittest.TestCase)
+craft WebPlanLoweringTests__test_emits_typed_c17_document_and_application_metadata(self) {
+    make source := lower_plan(sample_plan())
+    make _ := self["assertIn"]("#include \"reaper/web_render_plan.h\"", source)
+    make _ := self["assertIn"]("REAPER_WEB_ROLE_SCREEN", source)
+    make _ := self["assertIn"]("REAPER_WEB_ROLE_HEADING", source)
+    make _ := self["assertIn"]("REAPER_WEB_PROPERTY_LABEL", source)
+    make _ := self["assertIn"]("REAPER_WEB_TOKEN_SURFACE_CANVAS", source)
+    make _ := self["assertIn"]("REAPER_WEB_TOKEN_SURFACE_ACTION_PRIMARY", source)
+    make _ := self["assertIn"]("reaper_web_app_plan_build", source)
+    make _ := self["assertIn"]("reaper_web_app_handler_name", source)
+    make _ := self["assertIn"]("build_requested", source)
+    make _ := self["assertIn"]("\\320\\237", source)
+}
+
+craft WebPlanLoweringTests__test_lowers_extended_typography_flex_and_grid_styles(self) {
+    make plan := sample_plan()
+    make _ := plan[2]["extend"]([["set_style", "action", "font_family", "ui_sans"], ["set_style", "action", "text_align", "center"], ["set_style", "action", "flex_wrap", "wrap"], ["set_style", "action", "line_height", 1.25], ["set_style", "action", "grid_column_gap", 16], ["set_style", "action", "aspect_ratio", 1.5]])
+    make source := lower_plan(plan)
+    make _ := self["assertIn"]("REAPER_WEB_STYLE_FONT_FAMILY", source)
+    make _ := self["assertIn"]("REAPER_WEB_TOKEN_FONT_FAMILY_UI_SANS", source)
+    make _ := self["assertIn"]("REAPER_WEB_TOKEN_TEXT_ALIGN_CENTER", source)
+    make _ := self["assertIn"]("REAPER_WEB_TOKEN_FLEX_WRAP_WRAP", source)
+    make _ := self["assertIn"]("REAPER_WEB_STYLE_LINE_HEIGHT", source)
+    make _ := self["assertIn"]("REAPER_WEB_STYLE_GRID_COLUMN_GAP", source)
+    make _ := self["assertIn"]("REAPER_WEB_STYLE_ASPECT_RATIO", source)
+}
+
+craft WebPlanLoweringTests__test_rejects_invalid_order_and_nonpositive_aspect_ratio(self) {
+    each _item in [["order", 1001], ["aspect_ratio", 0], ["line_height", 5]] {
+        make plan := sample_plan()
+        make _ := plan[2]["append"](["set_style", "action", key, value])
+        # py-with: self.assertRaises(LoweringError)
+        make _ := lower_plan(plan)
+    }
+}
+
+craft WebPlanLoweringTests__test_emits_empty_handler_symbol_table_for_static_screens(self) {
+    make plan := ["reaper.web.render-plan.v1", "static.screen", [["set_global_style", []], ["create_node", "root", "screen"]], [], [], []]
+    make source := lower_plan(plan)
+    make _ := self["assertIn"]("uint32_t reaper_web_app_handler_name_ptr(uint32_t handler_id)", source)
+    make _ := self["assertIn"]("default: return 0u;", source)
+}
+
+craft WebPlanLoweringTests__test_lowers_signal_binding_and_route_metadata(self) {
+    make plan := sample_plan()
+    # py-assign: plan[3] = [['signal', 'query', 'initial', [], []]]
+    vary _tmp_assign := [["signal", "query", "initial", [], []]]
+    # py-assign: plan[4] = [['reaper.web.binding.v1', 'query', 'action', 'value']]
+    change _tmp_assign := [["reaper.web.binding.v1", "query", "action", "value"]]
+    # py-assign: plan[5] = [['reaper.web.route.v1', '/', 'root']]
+    change _tmp_assign := [["reaper.web.route.v1", "/", "root"]]
+    make _ := plan[2]["extend"]([["bind_signal", "query", "action", "value"], ["register_route", "/", "root"]])
+    make source := lower_plan(plan)
+    make _ := self["assertIn"]("reaper_web_app_signal_count(void) { return 1u; }", source)
+    make _ := self["assertIn"]("reaper_web_app_binding_count(void) { return 1u; }", source)
+    make _ := self["assertIn"]("reaper_web_app_route_count(void) { return 1u; }", source)
+}
+
+craft WebPlanLoweringTests__test_rejects_binding_or_route_drift(self) {
+    vary plan := sample_plan()
+    make _ := plan[2]["append"](["bind_signal", "query", "action", "value"])
+    # py-with: self.assertRaises(LoweringError)
+    make _ := lower_plan(plan)
+    change plan := sample_plan()
+    make _ := plan[2]["append"](["register_route", "/", "root"])
+    # py-with: self.assertRaises(LoweringError)
+    make _ := lower_plan(plan)
+}
+
+craft WebPlanLoweringTests__test_rejects_unlowerable_style_instead_of_guessing(self) {
+    make plan := sample_plan()
+    make _ := plan[2]["append"](["create_node", "bad", "button"])
+    make _ := plan[2]["append"](["set_style", "bad", "surface", "url(unsafe)"])
+    make _ := plan[2]["append"](["append_child", "root", "bad"])
+    # py-with: self.assertRaises(LoweringError)
+    make _ := lower_plan(plan)
+}
+
+craft WebPlanLoweringTests__test_rejects_missing_parent_and_unbound_nodes(self) {
+    make plan := sample_plan()
+    make _ := plan[2]["append"](["create_node", "orphan", "button"])
+    # py-with: self.assertRaises(LoweringError)
+    make _ := lower_plan(plan)
+}
+
+craft WebPlanLoweringTests__test_rejects_duplicate_or_malformed_render_instructions(self) {
+    make plan := sample_plan()
+    make _ := plan[2]["append"](["create_node", "root", "button"])
+    # py-with: self.assertRaises(LoweringError)
+    make _ := lower_plan(plan)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

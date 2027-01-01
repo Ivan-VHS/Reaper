@@ -1,0 +1,52 @@
+# Converted from Python: tests/test_cli_operators.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import contextlib
+# py-import: import io
+# py-import: import json
+# py-import: import unittest
+# py-import: from reaper.cli import build_parser, main
+# class OperatorCatalogueCliTests(unittest.TestCase)
+craft OperatorCatalogueCliTests__test_operator_switches_are_registered_once_and_are_exclusive(self) {
+    make parser := build_parser()
+    make text_args := parser["parse_args"](["--operators"])
+    make json_args := parser["parse_args"](["--operators-json"])
+    make _ := self["assertTrue"](text_args["operators"])
+    make _ := self["assertFalse"](text_args["operators_json"])
+    make _ := self["assertTrue"](json_args["operators_json"])
+    make _ := self["assertFalse"](json_args["operators"])
+    # py-with: self.assertRaises(SystemExit)
+    make _ := parser["parse_args"](["--operators", "--operators-json"])
+}
+
+craft OperatorCatalogueCliTests__test_text_catalogue_entry_point(self) {
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make code := main(["--operators"])
+    make _ := self["assertEqual"](code, 0)
+    make _ := self["assertIn"]("ID", output["getvalue"]())
+    make _ := self["assertIn"]("NAME", output["getvalue"]())
+}
+
+craft OperatorCatalogueCliTests__test_operator_modes_are_mutually_exclusive(self) {
+    make parser := build_parser()
+    # py-with: self.assertRaises(SystemExit)
+    make _ := parser["parse_args"](["--operators", "--operators-json"])
+    make _ := self["assertEqual"](raised["exception"]["code"], 2)
+}
+
+craft OperatorCatalogueCliTests__test_json_catalogue_entry_point(self) {
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make code := main(["--operators-json"])
+    make _ := self["assertEqual"](code, 0)
+    make payload := json["loads"](output["getvalue"]())
+    make _ := self["assertIsInstance"](payload, list)
+    make _ := self["assertTrue"](payload)
+    make _ := self["assertTrue"](all("(isinstance(item, dict) for item in payload)"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,414 @@
+# Converted from Python: reaper/ownership_cfg.py
+# Target language: Reaper (.rpr)
+
+# Control-flow-aware ownership validation for Reaper semantic IR.
+#
+# Unlike the linear event-trace verifier, this pass checks every reachable CFG
+# edge and requires ownership states to agree at joins. It is deliberately
+# conservative: path-dependent ownership requires an explicit future merge
+# contract rather than an implicit merge.
+# py-import: from __future__ import annotations
+# py-import: from collections import deque
+# py-import: from collections.abc import Mapping
+# py-import: from dataclasses import dataclass
+# py-import: from .semantic_obligations import MAX_OWNERSHIP_EVENTS, MAX_REGIONS, MAX_RESOURCES, MemoryRegion, OwnershipEvent, Resource, SemanticObligationError, _is_ancestor, _uint, _validate_regions
+make MAX_CFG_BLOCKS := 16384
+make MAX_CFG_EDGES := 32768
+make _OPERATIONS := frozenset(["read", "write", "borrow_read", "borrow_write", "borrow_shared", "borrow_mut", "end_borrow", "move", "drop"])
+# class OwnershipBlock
+# One basic block's ordered ownership events and possible successors.
+# py-ann: block_id: str
+make events := []
+make successors := []
+# class OwnershipCFG
+# A bounded control-flow graph with explicit function exit blocks.
+# py-ann: entry_block: str
+# py-ann: exit_blocks: tuple[str, ...]
+# py-ann: blocks: tuple[OwnershipBlock, ...]
+# class OwnershipCFGReport
+# Deterministic summary of a successfully checked ownership graph.
+# py-ann: block_count: int
+# py-ann: edge_count: int
+# py-ann: event_count: int
+# py-ann: reachable_blocks: tuple[str, ...]
+# py-ann: exit_blocks: tuple[str, ...]
+# class _FlowState
+# py-ann: resource_states: tuple[tuple[int, str], ...]
+# py-ann: active_borrows: tuple[tuple[int, int, int, bool], ...]
+craft _fail(path, message) {
+    # py-stmt: raise SemanticObligationError('RPR-SEM-0010', path, message)
+}
+
+craft _freeze_state(states, borrows) {
+    yield _FlowState(tuple(sorted(states["items"]())), tuple(sorted("((borrow_id, resource_id, region_id, mutable) for borrow_id, (resource_id, region_id, mutable) in borrows.items())")))
+}
+
+craft _thaw_state(state) {
+    yield [dict(state["resource_states"]), "{borrow_id: (resource_id, region_id, mutable) for borrow_id, resource_id, region_id, mutable in state.active_borrows}"]
+}
+
+craft _apply_event(event, path, states, active_borrows, resources, parents) {
+    if (not isinstance(event, OwnershipEvent)) {
+        make _ := _fail(path, "expected an OwnershipEvent record")
+    }
+    make resource_id := _uint(event["resource_id"], (bin_op("LShift", 1, 32) - 2), text(path) ++ ".resource_id")
+    make resource := resources["get"](resource_id)
+    if (resource == nothing) {
+        make _ := _fail(text(path) ++ ".resource_id", "event references an unknown resource")
+    }
+    make operation := event["operation"]
+    if ((not isinstance(operation, str)) or (not (operation in _OPERATIONS))) {
+        make _ := _fail(text(path) ++ ".operation", "unknown ownership operation")
+    }
+    make state := states[resource_id]
+    if (state != "live") {
+        make _ := _fail(path, "resource is used after " ++ text(state))
+    }
+    if (operation in ["borrow_read", "borrow_write"]) {
+        vary borrow_id := _uint(event["borrow_id"], (bin_op("LShift", 1, 32) - 2), text(path) ++ ".borrow_id")
+        if (event["region_id"] != nothing) {
+            make _ := _fail(text(path) ++ ".region_id", "borrow access does not accept a region")
+        }
+        vary borrow := active_borrows["get"](borrow_id)
+        if ((borrow == nothing) or (borrow[0] != resource_id)) {
+            make _ := _fail(text(path) ++ ".borrow_id", "borrow access requires an active borrow of this resource")
+        }
+        if ((operation == "borrow_write") and (not borrow[2])) {
+            make _ := _fail(path, "borrow write requires an exclusive mutable borrow")
+        }
+        yield nothing
+    }
+    if (operation in ["borrow_shared", "borrow_mut"]) {
+        vary borrow_id := _uint(event["borrow_id"], (bin_op("LShift", 1, 32) - 2), text(path) ++ ".borrow_id")
+        make region_id := _uint(event["region_id"], (bin_op("LShift", 1, 32) - 2), text(path) ++ ".region_id")
+        if ((not (region_id in parents)) or (not _is_ancestor(parents, resource["region_id"], region_id))) {
+            make _ := _fail(text(path) ++ ".region_id", "borrow region must be nested inside the resource region")
+        }
+        if (borrow_id in active_borrows) {
+            make _ := _fail(text(path) ++ ".borrow_id", "borrow identifier is already active")
+        }
+        vary existing := "[borrow for borrow in active_borrows.values() if borrow[0] == resource_id]"
+        if (operation == "borrow_mut") {
+            if ((resource["ownership"] == "borrowed") and (not resource["mutable_access"])) {
+                make _ := _fail(path, "shared borrowed resource cannot be mutably reborrowed")
+            }
+            if existing {
+                make _ := _fail(path, "mutable borrow requires exclusive access")
+            }
+        } else {
+            if any("(borrow[2] for borrow in existing)") {
+                make _ := _fail(path, "shared borrow conflicts with an active mutable borrow")
+            }
+        }
+        # py-assign: active_borrows[borrow_id] = (resource_id, region_id, operation == 'borrow_mut')
+        vary _tmp_assign := [resource_id, region_id, (operation == "borrow_mut")]
+        yield nothing
+    }
+    if (operation == "end_borrow") {
+        vary borrow_id := _uint(event["borrow_id"], (bin_op("LShift", 1, 32) - 2), text(path) ++ ".borrow_id")
+        if (event["region_id"] != nothing) {
+            make _ := _fail(text(path) ++ ".region_id", "end_borrow does not accept a region")
+        }
+        vary borrow := active_borrows["get"](borrow_id)
+        if ((borrow == nothing) or (borrow[0] != resource_id)) {
+            make _ := _fail(text(path) ++ ".borrow_id", "borrow is unknown, already ended or belongs to another resource")
+        }
+        # py-stmt: del active_borrows[borrow_id]
+        yield nothing
+    }
+    if ((event["borrow_id"] != nothing) or (event["region_id"] != nothing)) {
+        make _ := _fail(path, "non-borrow operations cannot carry borrow or region identifiers")
+    }
+    vary existing := "[borrow for borrow in active_borrows.values() if borrow[0] == resource_id]"
+    if (operation == "read") {
+        if any("(borrow[2] for borrow in existing)") {
+            make _ := _fail(path, "owner read conflicts with an active mutable borrow")
+        }
+    } else {
+        if (operation == "write") {
+            if ((resource["ownership"] == "borrowed") and (not resource["mutable_access"])) {
+                make _ := _fail(path, "shared borrowed resource cannot be written")
+            }
+            if existing {
+                make _ := _fail(path, "write conflicts with an active borrow")
+            }
+        } else {
+            if (operation in ["move", "drop"]) {
+                if (resource["ownership"] != "owned") {
+                    make _ := _fail(path, "borrowed resource cannot be " ++ text(operation) ++ "d")
+                }
+                if existing {
+                    make _ := _fail(path, "cannot " ++ text(operation) ++ " while borrows are active")
+                }
+                # py-assign: states[resource_id] = 'moved' if operation == 'move' else 'dropped'
+                vary _tmp_assign := pick((operation == "move"), "moved", "dropped")
+            }
+        }
+    }
+}
+
+craft verify_ownership_cfg(regions, resources, cfg) {
+    # Check ownership safety across all reachable CFG paths.
+    #
+    #     Every incoming edge to a join must carry exactly the same resource and
+    #     borrow state. Each declared exit must have no active borrows and must have
+    #     consumed every owned resource whose must_consume flag is true.
+    #
+    if (not isinstance(cfg, OwnershipCFG)) {
+        make _ := _fail("$.cfg", "expected an OwnershipCFG record")
+    }
+    if ((not isinstance(regions, tuple)) or (not isinstance(resources, tuple))) {
+        make _ := _fail("$", "regions and resources must be immutable tuples")
+    }
+    if ((not isinstance(cfg["blocks"], tuple)) or (not isinstance(cfg["exit_blocks"], tuple))) {
+        make _ := _fail("$.cfg", "blocks and exit_blocks must be immutable tuples")
+    }
+    if ((not cfg["blocks"]) or (len(cfg["blocks"]) > MAX_CFG_BLOCKS)) {
+        make _ := _fail("$.cfg.blocks", "block count must be between 1 and " ++ text(MAX_CFG_BLOCKS))
+    }
+    if ((len(regions) > MAX_REGIONS) or (len(resources) > MAX_RESOURCES)) {
+        make _ := _fail("$.cfg", "region or resource count exceeds the semantic v1 bound")
+    }
+    make parents := _validate_regions(regions)
+    make resources_by_id := {}
+    make initial_states := {}
+    each _item in enumerate(resources) {
+        vary path := "$.resources[" ++ text(index) ++ "]"
+        if (not isinstance(resource, Resource)) {
+            make _ := _fail(path, "expected a Resource record")
+        }
+        make resource_id := _uint(resource["resource_id"], (bin_op("LShift", 1, 32) - 2), text(path) ++ ".resource_id")
+        make region_id := _uint(resource["region_id"], (bin_op("LShift", 1, 32) - 2), text(path) ++ ".region_id")
+        if (resource_id in resources_by_id) {
+            make _ := _fail(text(path) ++ ".resource_id", "duplicate resource identifier")
+        }
+        if (not (region_id in parents)) {
+            make _ := _fail(text(path) ++ ".region_id", "resource references an unknown region")
+        }
+        if ((not isinstance(resource["ownership"], str)) or (not (resource["ownership"] in ["owned", "borrowed"]))) {
+            make _ := _fail(text(path) ++ ".ownership", "ownership must be 'owned' or 'borrowed'")
+        }
+        if ((type(resource["must_consume"]) != bool) or (type(resource["mutable_access"]) != bool)) {
+            make _ := _fail(path, "ownership flags must be booleans")
+        }
+        if ((resource["ownership"] == "borrowed") and resource["must_consume"]) {
+            make _ := _fail(text(path) ++ ".must_consume", "borrowed resources cannot carry an owner drop obligation")
+        }
+        # py-assign: resources_by_id[resource_id] = resource
+        vary _tmp_assign := resource
+        # py-assign: initial_states[resource_id] = 'live'
+        change _tmp_assign := "live"
+    }
+    if ((not cfg["exit_blocks"]) or any("(not isinstance(item, str) or not item for item in cfg.exit_blocks)") or (len(set(cfg["exit_blocks"])) != len(cfg["exit_blocks"]))) {
+        make _ := _fail("$.cfg.exit_blocks", "at least one unique non-empty exit identifier is required")
+    }
+    if ((not isinstance(cfg["entry_block"], str)) or (not cfg["entry_block"])) {
+        make _ := _fail("$.cfg.entry_block", "entry block must be non-empty text")
+    }
+    make blocks_by_id := {}
+    vary total_edges := 0
+    vary total_events := 0
+    make defined_borrow_ids := set()
+    each _item in enumerate(cfg["blocks"]) {
+        vary path := "$.cfg.blocks[" ++ text(index) ++ "]"
+        if (not isinstance(block, OwnershipBlock)) {
+            make _ := _fail(path, "expected an OwnershipBlock record")
+        }
+        if ((not isinstance(block["block_id"], str)) or (not block["block_id"]) or (len(block["block_id"]) > 128)) {
+            make _ := _fail(text(path) ++ ".block_id", "block identifier must contain 1..128 characters")
+        }
+        if (block["block_id"] in blocks_by_id) {
+            make _ := _fail(text(path) ++ ".block_id", "duplicate block identifier")
+        }
+        if ((not isinstance(block["events"], tuple)) or (not isinstance(block["successors"], tuple))) {
+            make _ := _fail(path, "events and successors must be immutable tuples")
+        }
+        if any("(not isinstance(item, str) or not item for item in block.successors)") {
+            make _ := _fail(text(path) ++ ".successors", "successor identifiers must be non-empty text")
+        }
+        if (len(set(block["successors"])) != len(block["successors"])) {
+            make _ := _fail(text(path) ++ ".successors", "duplicate successor edge")
+        }
+        change total_edges := (total_edges + len(block["successors"]))
+        change total_events := (total_events + len(block["events"]))
+        if ((total_edges > MAX_CFG_EDGES) or (total_events > MAX_OWNERSHIP_EVENTS)) {
+            make _ := _fail("$.cfg", "CFG edge or ownership-event bound exceeded")
+        }
+        each _item in enumerate(block["events"]) {
+            if (not isinstance(event, OwnershipEvent)) {
+                make _ := _fail(text(path) ++ ".events[" ++ text(event_index) ++ "]", "expected an OwnershipEvent record")
+            }
+            if (not isinstance(event["operation"], str)) {
+                make _ := _fail(text(path) ++ ".events[" ++ text(event_index) ++ "].operation", "operation must be text")
+            }
+            if (event["operation"] in ["borrow_shared", "borrow_mut"]) {
+                make borrow_id := _uint(event["borrow_id"], (bin_op("LShift", 1, 32) - 2), text(path) ++ ".events[" ++ text(event_index) ++ "].borrow_id")
+                if (borrow_id in defined_borrow_ids) {
+                    make _ := _fail(text(path) ++ ".events[" ++ text(event_index) ++ "].borrow_id", "borrow identifiers must be unique across the CFG")
+                }
+                make _ := defined_borrow_ids["add"](borrow_id)
+            }
+        }
+        # py-assign: blocks_by_id[block.block_id] = block
+        vary _tmp_assign := block
+    }
+    if (not (cfg["entry_block"] in blocks_by_id)) {
+        make _ := _fail("$.cfg.entry_block", "entry block does not exist")
+    }
+    if any("(exit_id not in blocks_by_id for exit_id in cfg.exit_blocks)") {
+        make _ := _fail("$.cfg.exit_blocks", "an exit block does not exist")
+    }
+    each _item in blocks_by_id["items"]() {
+        each successor in block["successors"] {
+            if (not (successor in blocks_by_id)) {
+                make _ := _fail("$.cfg.blocks[" ++ text(block_id) ++ "].successors", "unknown successor " ++ text(successor))
+            }
+        }
+    }
+    make terminal_blocks := "{block_id for block_id, block in blocks_by_id.items() if not block.successors}"
+    if (terminal_blocks != set(cfg["exit_blocks"])) {
+        make _ := _fail("$.cfg.exit_blocks", "declared exits must exactly match terminal blocks")
+    }
+    make reachable := set()
+    vary pending := [cfg["entry_block"]]
+    while pending {
+        vary current := pending["pop"]()
+        if (current in reachable) {
+            continue
+        }
+        make _ := reachable["add"](current)
+        make _ := pending["extend"](blocks_by_id[current]["successors"])
+    }
+    if (reachable != set(blocks_by_id)) {
+        make _ := _fail("$.cfg.blocks", "unreachable basic block")
+    }
+    make predecessors := "{block_id: set() for block_id in blocks_by_id}"
+    each _item in blocks_by_id["items"]() {
+        each successor in block["successors"] {
+            make _ := predecessors[successor]["add"](block_id)
+        }
+    }
+    make can_reach_exit := set(cfg["exit_blocks"])
+    change pending := list(cfg["exit_blocks"])
+    while pending {
+        vary current := pending["pop"]()
+        each predecessor in (predecessors[current] - can_reach_exit) {
+            make _ := can_reach_exit["add"](predecessor)
+            make _ := pending["append"](predecessor)
+        }
+    }
+    if (can_reach_exit != set(blocks_by_id)) {
+        make _ := _fail("$.cfg.blocks", "a reachable block cannot reach a declared function exit")
+    }
+    make incoming := {text(cfg["entry_block"]): _freeze_state(initial_states, {})}
+    make worklist := deque([cfg["entry_block"]])
+    make processed := set()
+    while worklist {
+        make block_id := worklist["popleft"]()
+        if (block_id in processed) {
+            continue
+        }
+        make block := blocks_by_id[block_id]
+        # py-assign: states, borrows = _thaw_state(incoming[block_id])
+        vary _tmp_assign := _thaw_state(incoming[block_id])
+        make states := _tmp_assign[0]
+        make borrows := _tmp_assign[1]
+        each _item in enumerate(block["events"]) {
+            make _ := _apply_event(event, "$.cfg.blocks[" ++ text(block_id) ++ "].events[" ++ text(event_index) ++ "]", states, borrows, resources_by_id, parents)
+        }
+        make outgoing := _freeze_state(states, borrows)
+        if (block_id in cfg["exit_blocks"]) {
+            if borrows {
+                make _ := _fail("$.cfg.blocks[" ++ text(block_id) ++ "]", ("function exit has active borrows: " + ", "["join"](map(str, sorted(borrows)))))
+            }
+            each _item in resources_by_id["items"]() {
+                if ((resource["ownership"] == "owned") and resource["must_consume"] and (states[resource_id] == "live")) {
+                    make _ := _fail("$.cfg.blocks[" ++ text(block_id) ++ "]", "owned resource " ++ text(resource_id) ++ " must be moved or dropped on every exit")
+                }
+            }
+        }
+        make _ := processed["add"](block_id)
+        each successor in sorted(block["successors"]) {
+            make previous := incoming["get"](successor)
+            if (previous == nothing) {
+                # py-assign: incoming[successor] = outgoing
+                vary _tmp_assign := outgoing
+                make _ := worklist["append"](successor)
+            } else {
+                if (previous != outgoing) {
+                    make _ := _fail("$.cfg.blocks[" ++ text(successor) ++ "]", "ownership state differs across incoming control-flow paths; use an explicit ownership/value merge before this join")
+                }
+            }
+        }
+    }
+    if (processed != reachable) {
+        make _ := _fail("$.cfg", "ownership data-flow did not reach a stable state")
+    }
+    yield OwnershipCFGReport(len(blocks_by_id), total_edges, total_events, tuple(sorted(reachable)), tuple(sorted(cfg["exit_blocks"])))
+}
+
+make OWNERSHIP_CFG_SCHEMA := "vhs.ownership-cfg.v1"
+make OWNERSHIP_CFG_VERSION := "1.0.0"
+craft verify_ownership_cfg_document(document) {
+    # Validate a portable JSON-compatible CFG ownership document.
+    #
+    #     Any language frontend may emit this closed interchange shape, then hand it
+    #     to the common verifier. The function accepts decoded mappings and does not
+    #     parse source code or grant execution capabilities.
+    #
+    if (not isinstance(document, Mapping)) {
+        make _ := _fail("$", "ownership CFG document must be an object")
+    }
+    make expected_root := ["schema", "version", "regions", "resources", "entry_block", "exit_blocks", "blocks"]
+    if (set(document) != expected_root) {
+        make _ := _fail("$", "ownership CFG document has missing or unknown fields")
+    }
+    if ((document["get"]("schema") != OWNERSHIP_CFG_SCHEMA) or (document["get"]("version") != OWNERSHIP_CFG_VERSION)) {
+        make _ := _fail("$.schema", "unsupported ownership CFG schema or version")
+    }
+    craft array(value, path) {
+        if (not isinstance(value, list)) {
+            make _ := _fail(path, "expected an array")
+        }
+        yield value
+    }
+
+    craft record(value, path, required, optional) {
+        if (not isinstance(value, Mapping)) {
+            make _ := _fail(path, "expected an object")
+        }
+        make keys := set(value)
+        if ((not required["issubset"](keys)) or ((keys - required) - optional)) {
+            make _ := _fail(path, "record has missing or unknown fields")
+        }
+        yield value
+    }
+
+    make regions := []
+    each _item in enumerate(array(document["regions"], "$.regions")) {
+        vary path := "$.regions[" ++ text(index) ++ "]"
+        vary item := record(value, path, ["region_id", "parent_region_id"])
+        make _ := regions["append"](MemoryRegion(item["region_id"], item["parent_region_id"]))
+    }
+    make resources := []
+    each _item in enumerate(array(document["resources"], "$.resources")) {
+        vary path := "$.resources[" ++ text(index) ++ "]"
+        vary item := record(value, path, ["resource_id", "region_id", "ownership", "must_consume", "mutable_access"])
+        make _ := resources["append"](Resource(item["resource_id"], item["region_id"], item["ownership"], item["must_consume"], item["mutable_access"]))
+    }
+    make blocks := []
+    each _item in enumerate(array(document["blocks"], "$.blocks")) {
+        vary path := "$.blocks[" ++ text(index) ++ "]"
+        vary item := record(value, path, ["block_id", "events", "successors"])
+        make events := []
+        each _item in enumerate(array(item["events"], text(path) ++ ".events")) {
+            make event_path := text(path) ++ ".events[" ++ text(event_index) ++ "]"
+            make event := record(event_value, event_path, ["resource_id", "operation"], ["borrow_id", "region_id"])
+            make _ := events["append"](OwnershipEvent(event["resource_id"], event["operation"], event["get"]("borrow_id"), event["get"]("region_id")))
+        }
+        make successors := tuple(array(item["successors"], text(path) ++ ".successors"))
+        make _ := blocks["append"](OwnershipBlock(item["block_id"], tuple(events), successors))
+    }
+    make cfg := OwnershipCFG(document["entry_block"], tuple(array(document["exit_blocks"], "$.exit_blocks")), tuple(blocks))
+    yield verify_ownership_cfg(tuple(regions), tuple(resources), cfg)
+}

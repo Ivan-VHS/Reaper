@@ -1,0 +1,100 @@
+# Converted from Python: tests/test_chat_assistant.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: from reaper.chat_assistant import ReaperChatAssistant
+# class ReaperChatAssistantTests(unittest.TestCase)
+craft ReaperChatAssistantTests__setUp(self) {
+    # py-assign: self.assistant = ReaperChatAssistant()
+    vary _tmp_assign := ReaperChatAssistant()
+}
+
+craft ReaperChatAssistantTests__test_capability_report_is_local_and_discloses_model_boundary(self) {
+    make reply := self["assistant"]["ask"]("Покажи возможности")
+    make _ := self["assertIn"]("полностью локально", reply["reply"])
+    make _ := self["assertIn"]("Transformer", reply["reply"])
+    make _ := self["assertIn"]("сетевых запросов", "\n"["join"](self["assistant"]["capabilities"]()))
+}
+
+craft ReaperChatAssistantTests__test_generates_and_validates_reaper_function(self) {
+    make reply := self["assistant"]["ask"]("Создай функцию double, которая удваивает число")
+    make _ := self["assertEqual"](reply["language"], "reaper")
+    make _ := self["assertEqual"](reply["filename"], "double.rpr")
+    make _ := self["assertIn"]("craft double(value)", reply["code"])
+    make _ := self["assertIn"]("value * 2", reply["code"])
+    make _ := self["assertIn"]("TypeChecker", reply["reply"])
+}
+
+craft ReaperChatAssistantTests__test_infers_recipe_name_when_request_uses_a_relative_clause(self) {
+    make reply := self["assistant"]["ask"]("Создай функцию, которая удваивает число")
+    make _ := self["assertIn"]("craft double(value)", reply["code"])
+}
+
+craft ReaperChatAssistantTests__test_generates_factorial_with_bounded_loop(self) {
+    make reply := self["assistant"]["ask"]("Реализуй функцию factorial")
+    make _ := self["assertIn"]("loop while index <= value", reply["code"])
+    make _ := self["assertIn"]("yield result", reply["code"])
+}
+
+craft ReaperChatAssistantTests__test_analyzes_local_editor_source(self) {
+    make source := "craft greet(name) {\n    yield name\n}\nmake value := 4\n"
+    make reply := self["assistant"]["ask"]("Объясни, что делает код", source, "main.rpr")
+    make _ := self["assertIn"]("Функций: 1", reply["reply"])
+    make _ := self["assertIn"]("greet", reply["reply"])
+}
+
+craft ReaperChatAssistantTests__test_reports_local_diagnostics(self) {
+    make source := "emit 1 * \"two\""
+    make reply := self["assistant"]["ask"]("Проверь ошибки типов", source, "broken.rpr")
+    make _ := self["assertTrue"]((("RPR-" in reply["reply"]) or ("Ошибок" in reply["reply"])))
+}
+
+craft ReaperChatAssistantTests__test_formats_without_writing_source_file(self) {
+    make source := "craft greet(name) {\nyield name\n}\n"
+    make reply := self["assistant"]["ask"]("Отформатируй код", source, "main.rpr")
+    make _ := self["assertIn"]("    yield name", reply["code"])
+    make _ := self["assertEqual"](reply["filename"], "main.rpr")
+}
+
+craft ReaperChatAssistantTests__test_rvoid_continues_source_locally_and_validates_complete_program(self) {
+    make source := "craft greet(name) {\n"
+    make reply := self["assistant"]["ask"]("Продолжи код после открытой функции", source, "greet.rpr")
+    make _ := self["assertIn"]("craft greet(name)", reply["code"])
+    make _ := self["assertIn"]("yield name", reply["code"])
+    make _ := self["assertIn"]("TypeChecker", reply["reply"])
+}
+
+craft ReaperChatAssistantTests__test_rvoid_project_training_persists_a_local_model_artifact(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(folder) / "project")
+    make _ := root["mkdir"]()
+    make _ := (root / "sample.rpr")["write_text"]("craft echo(value) {\n    yield value\n}\n", "utf-8")
+    make target := ((Path(folder) / "models") / "rvoid-code.json")
+    # py-assign: report, artifact, info = self.assistant.train_project(str(root), output_path=str(target))
+    vary _tmp_assign := self["assistant"]["train_project"](str(root), str(target))
+    make report := _tmp_assign[0]
+    make artifact := _tmp_assign[1]
+    make info := _tmp_assign[2]
+    make _ := self["assertEqual"](artifact, target)
+    make _ := self["assertTrue"](target["is_file"]())
+    make _ := self["assertGreater"](report["tokens"], 0)
+    make _ := self["assertTrue"](info["trained"])
+}
+
+craft ReaperChatAssistantTests__test_unsupported_free_form_request_does_not_fake_generation(self) {
+    make reply := self["assistant"]["ask"]("Создай полноценный движок произвольного поведения")
+    make _ := self["assertEqual"](reply["code"], "")
+    make _ := self["assertIn"]("не реализован", reply["reply"])
+}
+
+craft ReaperChatAssistantTests__test_empty_request_is_rejected(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := self["assistant"]["ask"]("  ")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

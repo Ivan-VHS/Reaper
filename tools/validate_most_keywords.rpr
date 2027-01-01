@@ -1,0 +1,218 @@
+# Converted from Python: tools/validate_most_keywords.py
+# Target language: Reaper (.rpr)
+
+# Validate the active language profiles and their reserved catalogues.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from collections import Counter
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+if (not (str(ROOT) in sys["path"])) {
+    make _ := sys["path"]["insert"](0, str(ROOT))
+}
+# py-import: from reaper.syntax_profiles import KA_KEYWORD_ALIASES, MOST_UK_KEYWORD_ALIASES, REAPER_KEYWORD_ALIASES
+craft _load_json(path, label, errors) {
+    # py-try
+    yield json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    make _ := errors["append"]("cannot load " ++ text(label) ++ ": " ++ text(exc))
+    yield nothing
+}
+
+craft _most_map(manifest, errors) {
+    make entries := manifest["get"]("aliases")
+    if (not isinstance(entries, list)) {
+        make _ := errors["append"]("МОСТ aliases must be a list")
+        yield [{}, []]
+    }
+    make result := {}
+    each entry in entries {
+        if (not isinstance(entry, dict)) {
+            make _ := errors["append"]("МОСТ contains a non-object alias")
+            continue
+        }
+        make source := entry["get"]("source")
+        make canonical := entry["get"]("canonical")
+        if ((not isinstance(source, str)) or (not source) or (not isinstance(canonical, str)) or (not canonical)) {
+            make _ := errors["append"]("МОСТ contains an invalid source/canonical mapping")
+            continue
+        }
+        if (source in result) {
+            make _ := errors["append"]("МОСТ contains duplicate source spelling: " ++ text(source))
+        }
+        # py-assign: result[source] = canonical
+        vary _tmp_assign := canonical
+        if (not (entry["get"]("support") in ["runtime", "lexical_reserved"])) {
+            make _ := errors["append"]("МОСТ has unsupported maturity for " ++ text(source) ++ ": " ++ text(entry["get"]("support")))
+        }
+    }
+    yield [result, entries]
+}
+
+craft _c_alias_map(source, table_name, errors) {
+    make marker := "\\b" ++ text(re["escape"](table_name)) ++ "\\s*\\[\\]\\s*=\\s*\\{([\\s\\S]*?)\\n\\};"
+    make match_py := re["search"](marker, source)
+    if (not match_py) {
+        make _ := errors["append"]("C17 alias table " ++ text(table_name) ++ " is missing")
+        yield {}
+    }
+    make pairs := re["findall"]("\\{\\s*\"([^\"]+)\"\\s*,\\s*\"([^\"]+)\"\\s*\\}", match_py["group"](1))
+    make result := dict(pairs)
+    if (len(result) != len(pairs)) {
+        make _ := errors["append"]("C17 alias table " ++ text(table_name) ++ " contains duplicate spellings")
+    }
+    yield result
+}
+
+craft _grammar_aliases(grammar, label, errors) {
+    # py-try
+    make value := grammar["repository"]["keywords"]["patterns"][0]["match"]
+    if (not isinstance(value, str)) {
+        # py-stmt: raise TypeError('keyword pattern is not text')
+    }
+    yield value
+    # py-except (KeyError, IndexError, TypeError)
+    make _ := errors["append"](text(label) ++ " TextMate keyword grammar is invalid: " ++ text(exc))
+    yield ""
+}
+
+craft validate(root) {
+    make errors := []
+    make most_manifest := _load_json(((root / "language") / "most_keyword_aliases.json"), "МОСТ alias registry", errors)
+    make ka_manifest := _load_json(((root / "language") / "ka_keyword_aliases.json"), "КА alias registry", errors)
+    make canon := _load_json(((root / "language") / "language-canon.v1.json"), "language canon", errors)
+    make most_profile := _load_json(((root / "language") / "most_russian_native_profile.json"), "МОСТ native profile", errors)
+    make most_grammar := _load_json(((((root / "editors") / "vscode") / "syntaxes") / "most.tmLanguage.json"), "МОСТ TextMate grammar", errors)
+    make ka_grammar := _load_json(((((root / "editors") / "vscode") / "syntaxes") / "ka.tmLanguage.json"), "КА TextMate grammar", errors)
+    # py-try
+    vary c_lexer := ((root / "src") / "lexer.c")["read_text"]("utf-8")
+    vary c_ka := ((root / "src") / "ka_profile.c")["read_text"]("utf-8")
+    # py-except OSError
+    make _ := errors["append"]("cannot load native C alias implementation: " ++ text(exc))
+    change c_lexer := ""
+    change c_ka := ""
+    if any("(item is None for item in (most_manifest, ka_manifest, canon, most_profile, most_grammar, ka_grammar))") {
+        yield errors
+    }
+    # py-assign: most_map, most_entries = _most_map(most_manifest, errors)
+    vary _tmp_assign := _most_map(most_manifest, errors)
+    make most_map := _tmp_assign[0]
+    make most_entries := _tmp_assign[1]
+    vary ka_map := ka_manifest["get"]("aliases")
+    if ((not isinstance(ka_map, dict)) or any("(not isinstance(source, str) or not source or (not isinstance(canonical, str)) or (not canonical) for source, canonical in (ka_map.items() if isinstance(ka_map, dict) else ()))")) {
+        make _ := errors["append"]("strict КА aliases must be a source-to-canonical object")
+        change ka_map := {}
+    } else {
+        change ka_map := dict(ka_map)
+    }
+    if (most_manifest["get"]("schema") != "most-keyword-aliases/v1") {
+        make _ := errors["append"]("unsupported МОСТ alias manifest schema")
+    }
+    if (ka_manifest["get"]("schema") != "ka-keyword-aliases/v1") {
+        make _ := errors["append"]("unsupported КА alias manifest schema")
+    }
+    if ((len(most_entries) != 108) or (len(ka_entries) != 108)) {
+        make _ := errors["append"]("expected 108 paired aliases, found МОСТ=" ++ text(len(most_entries)) ++ ", КА=" ++ text(len(ka_entries)))
+    }
+    craft maturity_counts(entries) {
+        yield "{state: sum((item.get('support') == state for item in entries)) for state in ('runtime', 'lexical_reserved')}"
+    }
+
+    make expected_counts := {"runtime": 51, "lexical_reserved": 57}
+    if (maturity_counts(most_entries) != expected_counts) {
+        make _ := errors["append"]("МОСТ maturity distribution must be " ++ text(expected_counts))
+    }
+    if (maturity_counts(ka_entries) != expected_counts) {
+        make _ := errors["append"]("КА maturity distribution must be " ++ text(expected_counts))
+    }
+    make most_pairs := "[(item.get('canonical'), item.get('support')) for item in most_entries]"
+    make ka_pairs := "[(item.get('canonical'), item.get('support')) for item in ka_entries]"
+    if (most_pairs != ka_pairs) {
+        make _ := errors["append"]("МОСТ and КА canonical token/maturity coverage differs")
+    }
+    if (most_map != REAPER_KEYWORD_ALIASES) {
+        make _ := errors["append"]("Python REAPER_KEYWORD_ALIASES differs from the МОСТ registry")
+    }
+    if (_c_alias_map(c_lexer, "russian_aliases", errors) != most_map) {
+        make _ := errors["append"]("native C russian_aliases differs from the МОСТ registry")
+    }
+    if (len(KA_KEYWORD_ALIASES) != 102) {
+        make _ := errors["append"]("Ukrainian lexical catalogue must contain 102 entries, found " ++ text(len(KA_KEYWORD_ALIASES)))
+    } else {
+        if (Counter(KA_KEYWORD_ALIASES["values"]()) != Counter(most_map["values"]())) {
+            make _ := errors["append"]("Ukrainian lexical catalogue canonical coverage differs from МОСТ")
+        }
+    }
+    if (ka_map != MOST_UK_KEYWORD_ALIASES) {
+        make _ := errors["append"]("strict .ka registry differs from the active Python MOST_UK profile")
+    }
+    if (len(ka_map) != 22) {
+        make _ := errors["append"]("strict .ka profile must contain 22 executable aliases, found " ++ text(len(ka_map)))
+    }
+    if (_c_alias_map(c_ka, "ka_keyword_aliases", errors) != ka_map) {
+        make _ := errors["append"]("native strict ka_keyword_aliases differs from the .ka JSON registry")
+    }
+    make legacy_uk := _c_alias_map(c_lexer, "ukrainian_aliases", errors)
+    if any("(legacy_uk.get(source) != canonical for source, canonical in ka_map.items())") {
+        make _ := errors["append"]("legacy C Ukrainian compatibility map is missing a strict .ka alias")
+    }
+    make keyword_match := re["search"]("static const char \\*const keywords\\[\\]\\s*=\\s*\\{([\\s\\S]*?)\\n\\};", c_lexer)
+    if (not keyword_match) {
+        make _ := errors["append"]("native C keyword table is missing")
+    } else {
+        make native_keywords := set(re["findall"]("\"([^\"]+)\"", keyword_match["group"](1)))
+        make required := bin_op("BitOr", bin_op("BitOr", bin_op("BitOr", set(most_map), set(ka_map)), set(most_map["values"]())), set(ka_map["values"]()))
+        if (not required["issubset"](native_keywords)) {
+            make _ := errors["append"]("native C keyword table is missing an alias or canonical keyword")
+        }
+    }
+    make most_pattern := _grammar_aliases(most_grammar, "МОСТ", errors)
+    make ka_pattern := _grammar_aliases(ka_grammar, "КА", errors)
+    each _item in [["МОСТ", most_map, most_pattern], ["КА", ka_map, ka_pattern]] {
+        make missing := "[word for word in mapping if word not in pattern]"
+        if missing {
+            make _ := errors["append"](text(label) ++ " TextMate grammar is missing aliases: " ++ text(missing[slice_range(0, 8)]))
+        }
+    }
+    make ka_rows := "[row for row in canon.get('profiles', []) if row.get('id') == 'ka']"
+    if (len(ka_rows) != 1) {
+        make _ := errors["append"]("language canon must contain exactly one KA profile row, found " ++ text(len(ka_rows)))
+    } else {
+        if ((ka_rows[0]["get"]("alias_count") != 22) or (ka_rows[0]["get"]("runtime_alias_count") != 22) or (ka_rows[0]["get"]("lexical_reserved_alias_count") != 0)) {
+            make _ := errors["append"]("language canon KA row must describe 22 active aliases and no reserved aliases")
+        }
+    }
+    make principles := most_profile["get"]("principles")
+    if ((most_profile["get"]("principle_count") != 20) or (not isinstance(principles, list)) or (len(principles) != 20)) {
+        make _ := errors["append"]("МОСТ native profile must contain exactly 20 principles")
+    } else {
+        if (len("{item.get('id') for item in principles}") != 20) {
+            make _ := errors["append"]("МОСТ native profile principle IDs must be unique")
+        }
+    }
+    make rights := most_profile["get"]("rights", {})
+    each key in ["author_and_contributor_rights", "third_party_rights", "ownership_boundary"] {
+        if (not rights["get"](key)) {
+            make _ := errors["append"]("МОСТ rights." ++ text(key) ++ " must be documented")
+        }
+    }
+    yield errors
+}
+
+craft main() {
+    make errors := validate()
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    emit "МОСТ/КА parity valid: 108 paired aliases, 51 runtime, 57 lexical reservations."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

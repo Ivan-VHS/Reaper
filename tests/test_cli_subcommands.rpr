@@ -1,0 +1,62 @@
+# Converted from Python: tests/test_cli_subcommands.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import contextlib
+# py-import: import io
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from unittest.mock import patch
+# py-import: from pathlib import Path
+# py-import: from reaper.cli import main
+# class CliSubcommandTests(unittest.TestCase)
+craft CliSubcommandTests__test_fmt_subcommand_formats_source_in_place(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "sample.rpr")
+    make _ := path["write_text"]("craft greet(name) {\n emit name   \n}\n", "utf-8")
+    make _ := self["assertEqual"](main(["fmt", "--write", str(path)]), 0)
+    make _ := self["assertEqual"](path["read_text"]("utf-8"), "craft greet(name) {\n    emit name\n}\n")
+}
+
+craft CliSubcommandTests__test_lint_subcommand_runs_static_checks(self) {
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make _ := self["assertEqual"](main(["lint", "examples/flow.rpr"]), 0)
+    make _ := self["assertIn"]("syntax and supported types are valid", output["getvalue"]())
+}
+
+craft CliSubcommandTests__test_check_subcommand_is_an_explicit_alias_for_lint(self) {
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make _ := self["assertEqual"](main(["check", "examples/flow.rpr"]), 0)
+    make _ := self["assertIn"]("syntax and supported types are valid", output["getvalue"]())
+}
+
+craft CliSubcommandTests__test_run_subcommand_executes_source(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "sample.rpr")
+    make _ := path["write_text"]("emit 42\n", "utf-8")
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make _ := self["assertEqual"](main(["run", str(path)]), 0)
+    make _ := self["assertIn"]("42", output["getvalue"]())
+}
+
+craft CliSubcommandTests__test_repl_subcommand_starts_and_exits_interactive_prompt(self) {
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    # py-with: patch('builtins.input', return_value=':quit')
+    make _ := self["assertEqual"](main(["repl"]), 0)
+    make _ := self["assertIn"]("Reaper REPL", output["getvalue"]())
+}
+
+craft CliSubcommandTests__test_version_subcommand_reports_package_version(self) {
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make _ := self["assertEqual"](main(["version"]), 0)
+    make _ := self["assertIn"]("Reaper ", output["getvalue"]())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

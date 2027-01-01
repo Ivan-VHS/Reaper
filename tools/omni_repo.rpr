@@ -1,0 +1,223 @@
+# Converted from Python: tools/omni_repo.py
+# Target language: Reaper (.rpr)
+
+# OmniRepo: plan one task into mandatory repository-native work packages.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make DEFAULT_MANIFEST := ((ROOT / "ecosystem") / "github_fleet.v1.json")
+make TASK_ID_RE := re["compile"]("^[a-z0-9][a-z0-9._-]{2,63}$")
+make SHA_RE := re["compile"]("^[0-9a-f]{40,64}$")
+craft load_json(path) {
+    # py-try
+    yield json["loads"](path["read_text"]("utf-8"))
+    # py-except OSError
+    # py-stmt: raise ValueError(f'cannot read {path}: {exc}') from exc
+    # py-except json.JSONDecodeError
+    # py-stmt: raise ValueError(f'invalid JSON in {path}:{exc.lineno}:{exc.colno}: {exc.msg}') from exc
+}
+
+craft non_empty(value) {
+    yield (isinstance(value, str) and bool(value["strip"]()))
+}
+
+craft validate_portfolio(manifest) {
+    make errors := []
+    if (not isinstance(manifest, dict)) {
+        yield ["fleet manifest root must be an object"]
+    }
+    make contract := manifest["get"]("omni_repo")
+    if (not isinstance(contract, dict)) {
+        yield ["omni_repo contract is missing"]
+    }
+    if (contract["get"]("schema") != "ivhs.omni-repo-program.v1") {
+        make _ := errors["append"]("unsupported OmniRepo program schema")
+    }
+    if (contract["get"]("version") != "1.0.0") {
+        make _ := errors["append"]("OmniRepo program version must be 1.0.0")
+    }
+    vary roster_size := contract["get"]("roster_size")
+    if (isinstance(roster_size, bool) or (not isinstance(roster_size, int)) or (roster_size != 13)) {
+        make _ := errors["append"]("OmniRepo roster_size must be exactly 13")
+        change roster_size := 13
+    }
+    if (contract["get"]("participation_mode") != "mandatory_all_repositories") {
+        make _ := errors["append"]("participation_mode must be mandatory_all_repositories")
+    }
+    if (contract["get"]("every_task_requires_local_contribution") != true) {
+        make _ := errors["append"]("every task must require a local contribution in every repository")
+    }
+    make forbidden := contract["get"]("exclusion_outcomes_forbidden")
+    if ((not isinstance(forbidden, list)) or (not ["not_applicable", "skip", "out_of_scope"]["issubset"](set(forbidden)))) {
+        make _ := errors["append"]("exclusion outcomes must forbid not_applicable, skip and out_of_scope")
+    }
+    each field in ["planner", "dispatch_actuator", "plan_schema", "task_package_schema", "completion_receipt_schema", "enforcement"] {
+        if (not non_empty(contract["get"](field))) {
+            make _ := errors["append"]("omni_repo." ++ text(field) ++ " must be non-empty")
+        }
+    }
+    make outputs := contract["get"]("minimum_deliverables")
+    if ((not isinstance(outputs, list)) or (len(outputs) < 5) or any("(not non_empty(item) for item in outputs)")) {
+        make _ := errors["append"]("omni_repo.minimum_deliverables must contain at least five concrete outputs")
+    }
+    make repositories := manifest["get"]("repositories")
+    if ((not isinstance(repositories, list)) or (not repositories)) {
+        yield (errors + ["repositories must be a non-empty array"])
+    }
+    if (len(repositories) != roster_size) {
+        make _ := errors["append"]("roster mismatch: contract says " ++ text(roster_size) ++ ", manifest contains " ++ text(len(repositories)))
+    }
+    make seen_ids := set()
+    make seen_names := set()
+    each _item in enumerate(repositories) {
+        make label := "repositories[" ++ text(index) ++ "]"
+        if (not isinstance(item, dict)) {
+            make _ := errors["append"](text(label) ++ " must be an object")
+            continue
+        }
+        make repo_id := item["get"]("id")
+        make full_name := item["get"]("repository")
+        if (not non_empty(repo_id)) {
+            make _ := errors["append"](text(label) ++ ".id must be non-empty")
+        } else {
+            if (repo_id in seen_ids) {
+                make _ := errors["append"]("duplicate repository id: " ++ text(repo_id))
+            } else {
+                make _ := seen_ids["add"](repo_id)
+            }
+        }
+        if ((not non_empty(full_name)) or (not ("/" in full_name))) {
+            make _ := errors["append"](text(label) ++ ".repository must use owner/name form")
+        } else {
+            if (full_name["casefold"]() in seen_names) {
+                make _ := errors["append"]("duplicate repository name: " ++ text(full_name))
+            } else {
+                make _ := seen_names["add"](full_name["casefold"]())
+                if (not full_name["startswith"]("Ivan-VHS/")) {
+                    make _ := errors["append"](text(label) ++ ".repository must belong to Ivan-VHS")
+                }
+            }
+        }
+        if (item["get"]("default_branch") != "main") {
+            make _ := errors["append"](text(label) ++ ".default_branch must be main")
+        }
+        if ((not non_empty(item["get"]("name"))) or (not non_empty(item["get"]("role"))) or (not non_empty(item["get"]("native_authority")))) {
+            make _ := errors["append"](text(label) ++ " requires name, role and native_authority")
+        }
+        if ((not non_empty(item["get"]("head_sha"))) or (not SHA_RE["fullmatch"](item["get"]("head_sha", "")))) {
+            make _ := errors["append"](text(label) ++ ".head_sha must be a 40-64 character lowercase Git object id")
+        }
+        make adapter := item["get"]("task_adapter")
+        if (not isinstance(adapter, dict)) {
+            make _ := errors["append"](text(label) ++ ".task_adapter is required")
+            continue
+        }
+        each field in ["role", "task_translation"] {
+            if (not non_empty(adapter["get"](field))) {
+                make _ := errors["append"](text(label) ++ ".task_adapter." ++ text(field) ++ " must be non-empty")
+            }
+        }
+        each field in ["owned_capabilities", "expected_outputs"] {
+            make values := adapter["get"](field)
+            if ((not isinstance(values, list)) or (not values) or any("(not non_empty(value) for value in values)")) {
+                make _ := errors["append"](text(label) ++ ".task_adapter." ++ text(field) ++ " must be a non-empty string array")
+            }
+        }
+        if (isinstance(adapter["get"]("expected_outputs"), list) and (len(adapter["expected_outputs"]) < 5)) {
+            make _ := errors["append"](text(label) ++ ".task_adapter.expected_outputs must contain at least five outputs")
+        }
+    }
+    if ((not ("reaper" in seen_ids)) or (not ("sam" in seen_ids))) {
+        make _ := errors["append"]("the portfolio must include both Reaper planner and SAM dispatch actuator")
+    }
+    yield errors
+}
+
+craft normalize_acceptance(values) {
+    make criteria := "[line.strip().lstrip('-* ').strip() for value in values for line in value.splitlines() if line.strip()]"
+    make baseline := ["This repository delivers a substantive local contribution through its registered workstream.", "The local contribution is connected to the task through a versioned contract or explicit interface.", "Automated or reproducible verification and an evidence record accompany the contribution."]
+    each item in baseline {
+        if (not (item in criteria)) {
+            make _ := criteria["append"](item)
+        }
+    }
+    yield criteria
+}
+
+craft derive_task_id(title, summary) {
+    make slug := (re["sub"]("[^a-z0-9]+", "-", title["lower"]())["strip"]("-")[slice_range(0, 28)] or "portfolio-task")
+    make digest := hashlib["sha256"](((title + "\n") + summary)["encode"]("utf-8"))["hexdigest"]()[slice_range(0, 12)]
+    yield text(slug) ++ "-" ++ text(digest)
+}
+
+craft build_plan(manifest) {
+    make errors := validate_portfolio(manifest)
+    if errors {
+        # py-stmt: raise ValueError('portfolio validation failed:\n- ' + '\n- '.join(errors))
+    }
+    if ((not non_empty(title)) or (not non_empty(summary))) {
+        # py-stmt: raise ValueError('task title and summary are required')
+    }
+    make resolved_id := (task_id or derive_task_id(title, summary))
+    if (not TASK_ID_RE["fullmatch"](resolved_id)) {
+        # py-stmt: raise ValueError('task_id must be 3-64 lowercase letters, digits, dots, underscores or hyphens')
+    }
+    make criteria := normalize_acceptance(acceptance)
+    make contract := manifest["omni_repo"]
+    make packages := []
+    each item in manifest["repositories"] {
+        make adapter := item["task_adapter"]
+        make _ := packages["append"]({"schema": contract["task_package_schema"], "task_id": resolved_id, "repository": item["repository"], "portfolio_count": contract["roster_size"], "role": adapter["role"], "task_translation": adapter["task_translation"], "owned_capabilities": adapter["owned_capabilities"], "deliverables": adapter["expected_outputs"], "task": {"title": title["strip"](), "summary": summary["strip"](), "acceptance_criteria": criteria}})
+    }
+    if (len(packages) != contract["roster_size"]) {
+        # py-stmt: raise ValueError('planner produced an incomplete portfolio; refusing to emit a partial plan')
+    }
+    yield {"schema": contract["plan_schema"], "program": "OmniRepo", "version": contract["version"], "task_id": resolved_id, "portfolio_count": contract["roster_size"], "participation_required": true, "exclusion_outcomes_forbidden": contract["exclusion_outcomes_forbidden"], "task": {"title": title["strip"](), "summary": summary["strip"](), "acceptance_criteria": criteria}, "work_packages": packages}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Validate the full portfolio and produce one task package per repository.")
+    make sub := parser["add_subparsers"]("command", true)
+    make validate_parser := sub["add_parser"]("validate", "validate the 13-repository OmniRepo contract")
+    make _ := validate_parser["add_argument"]("--manifest", Path, DEFAULT_MANIFEST)
+    make plan_parser := sub["add_parser"]("plan", "generate a complete 13-repository task plan")
+    make _ := plan_parser["add_argument"]("--manifest", Path, DEFAULT_MANIFEST)
+    make _ := plan_parser["add_argument"]("--task-id")
+    make _ := plan_parser["add_argument"]("--title", true)
+    make _ := plan_parser["add_argument"]("--summary", true)
+    make _ := plan_parser["add_argument"]("--acceptance", "append", [])
+    make _ := plan_parser["add_argument"]("--output", Path, Path("omni_repo_task_plan.json"))
+    make args := parser["parse_args"](argv)
+    # py-try
+    make manifest := load_json(args["manifest"])
+    make errors := validate_portfolio(manifest)
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        emit "OMNIREPO: FAIL (" ++ text(len(errors)) ++ " error(s))"
+        yield 1
+    }
+    if (args["command"] == "validate") {
+        emit "OMNIREPO: PASS | repositories=13 | participation=mandatory | exclusion=forbidden"
+        yield 0
+    }
+    make plan := build_plan(manifest, args["task_id"], args["title"], args["summary"], args["acceptance"])
+    make _ := args["output"]["parent"]["mkdir"](true, true)
+    make _ := args["output"]["write_text"]((json["dumps"](plan, false, 2) + "\n"), "utf-8")
+    emit "OMNIREPO: PLAN CREATED | task=" ++ text(plan["task_id"]) ++ " | work_packages=" ++ text(len(plan["work_packages"])) ++ " | output=" ++ text(args["output"])
+    yield 0
+    # py-except (OSError, ValueError)
+    emit "ERROR: " ++ text(exc)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,116 @@
+# Converted from Python: tests/test_infernal_os_architecture.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make CONTRACT_PATH := ((ROOT / ".architecture") / "infernal-os-domain.v1.json")
+make SCHEMA_PATH := ((ROOT / ".architecture") / "infernal-os-domain.v1.schema.json")
+# class InfernalOsArchitectureContractTests(unittest.TestCase)
+# @classmethod
+craft InfernalOsArchitectureContractTests__setUpClass(cls) {
+    # py-assign: cls.contract = json.loads(CONTRACT_PATH.read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](CONTRACT_PATH["read_text"]("utf-8"))
+    # py-assign: cls.schema = json.loads(SCHEMA_PATH.read_text(encoding='utf-8'))
+    change _tmp_assign := json["loads"](SCHEMA_PATH["read_text"]("utf-8"))
+}
+
+craft InfernalOsArchitectureContractTests__test_contract_and_schema_identity(self) {
+    make _ := self["assertEqual"](self["contract"]["schema"], "ivan-vhs.infernal-os-domain.v1")
+    make _ := self["assertEqual"](self["contract"]["version"], 1)
+    make _ := self["assertEqual"](self["schema"]["$schema"], "https://json-schema.org/draft/2020-12/schema")
+    make _ := self["assertEqual"](self["schema"]["properties"]["schema"]["const"], self["contract"]["schema"])
+}
+
+craft InfernalOsArchitectureContractTests__test_module_dependencies_reference_existing_modules(self) {
+    make modules := self["contract"]["module_layout"]
+    make ids := "[module['id'] for module in modules]"
+    make _ := self["assertEqual"](len(ids), len(set(ids)))
+    make known := set(ids)
+    each module in modules {
+        make _ := self["assertNotIn"](module["id"], module["depends_on"])
+        make _ := self["assertTrue"](set(module["depends_on"])["issubset"](known))
+        make _ := self["assertTrue"](module["path"]["startswith"](["domains/infernal_os/", "applications/infernal-console/"]))
+    }
+}
+
+craft InfernalOsArchitectureContractTests__test_module_dependency_graph_is_acyclic(self) {
+    make modules := "{module['id']: module['depends_on'] for module in self.contract['module_layout']}"
+    make visiting := set()
+    make visited := set()
+    craft visit(node) {
+        if (node in visiting) {
+            make _ := self["fail"]("dependency cycle includes " ++ text(node))
+        }
+        if (node in visited) {
+            yield nothing
+        }
+        make _ := visiting["add"](node)
+        each dependency in modules[node] {
+            make _ := visit(dependency)
+        }
+        make _ := visiting["remove"](node)
+        make _ := visited["add"](node)
+    }
+
+    each module_id in modules {
+        make _ := visit(module_id)
+    }
+}
+
+craft InfernalOsArchitectureContractTests__test_lifecycle_transitions_are_well_formed_and_terminal_states_are_closed(self) {
+    make lifecycle := self["contract"]["lifecycle"]
+    make states := set(lifecycle["states"])
+    make terminal := set(lifecycle["terminal_states"])
+    make _ := self["assertIn"](lifecycle["initial_state"], states)
+    make _ := self["assertTrue"](terminal["issubset"](states))
+    make seen := set()
+    each transition in lifecycle["transitions"] {
+        make _ := self["assertIn"](transition["from"], states)
+        make _ := self["assertIn"](transition["to"], states)
+        make _ := self["assertNotIn"](transition["from"], terminal)
+        make key := [transition["from"], transition["event"]]
+        make _ := self["assertNotIn"](key, seen)
+        make _ := seen["add"](key)
+    }
+    make _ := self["assertIn"]("sealed", terminal)
+}
+
+craft InfernalOsArchitectureContractTests__test_privileged_ownership_and_abi_boundaries_are_explicit(self) {
+    make ownership := self["contract"]["ownership"]
+    make boundary := self["contract"]["runtime_boundary"]
+    make _ := self["assertEqual"](ownership["language_and_domain_policy"], "Reaper")
+    make _ := self["assertEqual"](ownership["privileged_system_services"], "DuckOS")
+    make _ := self["assertEqual"](boundary["freestanding_duckos_kernel"], "unsupported")
+    make _ := self["assertFalse"](boundary["dabi64_is_syscall_dispatcher"])
+    make _ := self["assertFalse"](boundary["executable_system_service_handlers_registered"])
+    make _ := self["assertEqual"](boundary["system_service_abi"], "ivan-vhs.duckos-system-services.v1")
+}
+
+craft InfernalOsArchitectureContractTests__test_uploaded_rust_like_sample_is_not_advertised_as_reaper_source(self) {
+    make source := self["contract"]["source_compatibility"]
+    make _ := self["assertEqual"](source["source_language"], "Reaper")
+    make _ := self["assertEqual"](source["uploaded_sample_status"], "non_conforming_proposal")
+    make _ := self["assertFalse"](source["checked_in_as_runnable_example"])
+    make _ := self["assertTrue"](source["fail_closed_on_unsupported_features"])
+}
+
+craft InfernalOsArchitectureContractTests__test_untrusted_flags_cannot_become_capabilities(self) {
+    make forbidden := set(self["contract"]["forbidden_authority_patterns"])
+    make _ := self["assertIn"]("caller_controlled_root_access", forbidden)
+    make _ := self["assertIn"]("skip_verify", forbidden)
+    make _ := self["assertNotIn"]("root_access", self["contract"]["capabilities"])
+    make _ := self["assertNotIn"]("skip_verify", self["contract"]["capabilities"])
+}
+
+craft InfernalOsArchitectureContractTests__test_algorithm_cardinality_and_calibration_are_explicit_gates(self) {
+    make analysis := self["contract"]["algorithm_contracts"]["water_analysis"]
+    make _ := self["assertEqual"](analysis["submitted_algorithm"], "sum-v1")
+    make _ := self["assertIn"]("sample_cardinality", analysis["required_before_execution"])
+    make _ := self["assertIn"]("threshold_calibration_source", analysis["required_before_execution"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

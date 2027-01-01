@@ -1,0 +1,77 @@
+# Converted from Python: tests/test_ivan_vhs_style_audit.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.ivan_vhs_style_audit import audit_repository, relative_contrast
+# class IvanVhsStyleAuditTests(unittest.TestCase)
+craft IvanVhsStyleAuditTests__make_repo(self, root) {
+    make _ := (root / "README.md")["write_text"]("# Fixture\n", "utf-8")
+    make profile := {"schema": "ivhs.ui-implementation-profile.v1", "version": "1.0.0", "repository": "Ivan-VHS/Fixture", "product": "Fixture", "status": "existing-native-ui", "primary_surface": "src/main.cpp", "renderer": {"framework": "Qt", "language": "C++20", "platform": "Desktop", "maturity": "implemented"}, "supporting_stack": ["CMake"], "shared_contracts": ["Ivan-VHS/Reaper:docs/IVAN_VHS_STYLE_SYSTEM_V1.md"], "reuse_from": [], "owned_surfaces": ["Main window"], "guardrails": ["Do not fabricate state."], "next_steps": ["Add screen tests."], "validation": ["Run CTest."]}
+    make _ := (root / "ui-implementation-profile.v1.json")["write_text"](json["dumps"](profile), "utf-8")
+    make design := (root / "design-system")
+    make _ := design["mkdir"]()
+    make palette := {"semantic": {"dark": {"page": "#050505", "surface": "#141414", "text": "#FFFFFF"}, "light": {"page": "#FCFBF7", "surface": "#FFFFFF", "text": "#0A0A0A"}}}
+    make _ := (design / "ivhs-color-system-v1.json")["write_text"](json["dumps"](palette), "utf-8")
+}
+
+craft IvanVhsStyleAuditTests__test_wcag_contrast_calculation(self) {
+    make _ := self["assertAlmostEqual"](relative_contrast("#FFFFFF", "#000000"), 21.0, 2)
+}
+
+craft IvanVhsStyleAuditTests__test_valid_profile_and_palette(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temporary) / "Fixture")
+    make _ := root["mkdir"]()
+    make _ := self["make_repo"](root)
+    make result := audit_repository(root)
+    make _ := self["assertEqual"](result["errors"], [])
+    make _ := self["assertEqual"](len(result["contrast_checks"]), 4)
+}
+
+craft IvanVhsStyleAuditTests__test_repository_identity_mismatch_fails(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temporary) / "Fixture")
+    make _ := root["mkdir"]()
+    make _ := self["make_repo"](root)
+    make path := (root / "ui-implementation-profile.v1.json")
+    make profile := json["loads"](path["read_text"]("utf-8"))
+    # py-assign: profile['repository'] = 'Ivan-VHS/Other'
+    vary _tmp_assign := "Ivan-VHS/Other"
+    make _ := path["write_text"](json["dumps"](profile), "utf-8")
+    make result := audit_repository(root)
+    make _ := self["assertTrue"](any("('profile repository' in item for item in result['errors'])"))
+}
+
+craft IvanVhsStyleAuditTests__test_low_contrast_fails(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temporary) / "Fixture")
+    make _ := root["mkdir"]()
+    make _ := self["make_repo"](root)
+    make path := ((root / "design-system") / "ivhs-color-system-v1.json")
+    make palette := json["loads"](path["read_text"]("utf-8"))
+    # py-assign: palette['semantic']['light']['text'] = '#FFFFFF'
+    vary _tmp_assign := "#FFFFFF"
+    make _ := path["write_text"](json["dumps"](palette), "utf-8")
+    make result := audit_repository(root)
+    make _ := self["assertTrue"](any("('contrast' in item and '< 4.5:1' in item for item in result['errors'])"))
+}
+
+craft IvanVhsStyleAuditTests__test_unknown_palette_shape_is_warning(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temporary) / "Fixture")
+    make _ := root["mkdir"]()
+    make _ := self["make_repo"](root)
+    make path := ((root / "design-system") / "ivhs-color-system-v1.json")
+    make _ := path["write_text"](json["dumps"]({"palette": [{"hex": "#FFD400"}]}), "utf-8")
+    make result := audit_repository(root)
+    make _ := self["assertEqual"](result["errors"], [])
+    make _ := self["assertTrue"](any("('structural JSON check only' in item for item in result['warnings'])"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

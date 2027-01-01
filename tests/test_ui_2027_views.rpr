@@ -1,0 +1,26 @@
+# Converted from Python: tests/test_ui_2027_views.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+# class UI2027PortfolioTests(unittest.TestCase)
+make VIEWS := [["pytyliki_view.rpr", "PYTYLIKI_UI_2027_RPR_PACKET_READY"], ["reaper_view.rpr", "REAPER_UI_2027_RPR_PACKET_READY"], ["oplague_view.rpr", "OPLAGUE_UI_2027_RPR_PACKET_READY"], ["ventusample_view.rpr", "VENTUSAMPLE_UI_2027_RPR_PACKET_READY"], ["dak_view.rpr", "DAK_UI_2027_RPR_PACKET_READY"], ["kaskad_view.rpr", "KASKAD_UI_2027_RPR_PACKET_READY"], ["sam_view.rpr", "SAM_UI_2027_RPR_PACKET_READY"], ["kungen_view.rpr", "KUNGEN_UI_2027_RPR_PACKET_READY"], ["potreby_view.rpr", "POTREBY_UI_2027_RPR_PACKET_READY"]]
+craft UI2027PortfolioTests__test_all_product_views_emit_valid_16_9_scene_packets(self) {
+    make repository := Path(__file__)["resolve"]()["parents"][1]
+    make view_root := ((repository / "ui") / "2027")
+    each _item in self["VIEWS"] {
+        # py-with: self.subTest(view=filename)
+        make source_path := (view_root / filename)
+        make _ := self["assertTrue"](source_path["is_file"](), "missing view source: " ++ text(source_path))
+        make output := []
+        make source := source_path["read_text"]("utf-8")
+        make _ := Interpreter(output["append"], 750000)["run"](source, str(source_path))
+        make _ := self["assertEqual"](output, [expected_marker])
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

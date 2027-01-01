@@ -1,0 +1,158 @@
+# Converted from Python: tools/package_compiler.py
+# Target language: Reaper (.rpr)
+
+# Create a deterministic ZIP containing the tracked Reaper source checkout.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import stat
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import zipfile
+# py-import: from pathlib import Path
+make EXCLUDED := [".git", ".venv", "venv", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".tox", ".nox", "node_modules", "build", "dist", ".idea", ".DS_Store"]
+# class PackageError(RuntimeError)
+# pass
+craft sha256(path) {
+    make digest := hashlib["sha256"]()
+    # py-with: path.open('rb')
+    each chunk in iter("lambda: stream.read(1024 * 1024)", "b''") {
+        make _ := digest["update"](chunk)
+    }
+    yield digest["hexdigest"]()
+}
+
+craft version(root) {
+    make text := (root / "pyproject.toml")["read_text"]("utf-8")
+    make match_py := re["search"]("(?m)^version\\s*=\\s*['\"]([^'\"]+)['\"]\\s*$", text)
+    if (not match_py) {
+        # py-stmt: raise PackageError('pyproject.toml does not declare a project version')
+    }
+    yield match_py["group"](1)
+}
+
+craft source_files(root) {
+    vary candidates := nothing
+    if (root / ".git")["exists"]() {
+        # py-try
+        make result := subprocess["run"](["git", "-C", str(root), "ls-files", "-z"], true, true, 20)
+        change candidates := "[Path(os.fsdecode(item)) for item in result.stdout.split(b'\\x00') if item]"
+        # py-except (OSError, subprocess.SubprocessError)
+        change candidates := nothing
+    }
+    if (candidates == nothing) {
+        change candidates := []
+        each _item in os["walk"](root, false) {
+            make base := Path(current)
+            # py-assign: dirs[:] = sorted((d for d in dirs if d not in EXCLUDED and (not (base / d).is_symlink())))
+            vary _tmp_assign := sorted("(d for d in dirs if d not in EXCLUDED and (not (base / d).is_symlink()))")
+            make _ := candidates["extend"]("(base.relative_to(root) / name for name in sorted(names))")
+        }
+    }
+    make files := []
+    each relative in candidates {
+        make source := (root / relative)
+        if any("(part in EXCLUDED for part in relative.parts)") {
+            continue
+        }
+        if (source["is_file"]() and (not source["is_symlink"]())) {
+            make _ := files["append"](relative)
+        }
+    }
+    yield sorted(set(files), "lambda item: item.as_posix()")
+}
+
+craft build(source_root, output_path) {
+    # py-assign: root, output = (source_root.resolve(), output_path.resolve())
+    vary _tmp_assign := [source_root["resolve"](), output_path["resolve"]()]
+    make root := _tmp_assign[0]
+    make output := _tmp_assign[1]
+    if ((not root["is_dir"]()) or (not (root / "pyproject.toml")["is_file"]()) or (not (root / "reaper")["is_dir"]())) {
+        # py-stmt: raise PackageError('source root must contain pyproject.toml and the reaper package')
+    }
+    # py-try
+    make _ := output["relative_to"](root)
+    # py-except ValueError
+    # pass
+    make files := source_files(root)
+    if (not files) {
+        # py-stmt: raise PackageError('no source files found')
+    }
+    # py-assign: records, total = ([], 0)
+    change _tmp_assign := [[], 0]
+    make records := _tmp_assign[0]
+    vary total := _tmp_assign[1]
+    each relative in files {
+        make source := (root / relative)
+        make size := source["stat"]()["st_size"]
+        change total := (total + size)
+        make _ := records["append"]({"path": relative["as_posix"](), "size_bytes": size, "sha256": sha256(source)})
+    }
+    # py-try
+    vary commit := subprocess["run"](["git", "-C", str(root), "rev-parse", "HEAD"], true, true, true, 5)["stdout"]["strip"]()
+    # py-except (OSError, subprocess.SubprocessError)
+    change commit := os["environ"]["get"]("GITHUB_SHA")
+    make manifest := {"schema": "reaper.compiler-distribution.v1", "project": "Reaper", "version": version(root), "source_repository": "https://github.com/Ivan-VHS/Reaper", "source_commit": (commit or nothing), "artifact_kind": "source-archive", "prebuilt_executable_included": false, "file_count": len(records), "source_bytes": total, "entry_points": {"check": "python -m reaper --check <source.rpr>", "run": "python -m reaper <source.rpr>", "portable_ir": "python -m reaper.compiler_cli <source.rpr>", "host_aot": "python -m reaper build <source.rpr> --output <executable>", "reaper_authored_c17": "reaper compile <source.rpr> --emit-c <output.c>"}, "capability_boundary": "Complete source checkout, not a prebuilt binary. Native backends are qualified subsets; this archive does not claim whole-language backend parity or a completed self-host bootstrap.", "files": records}
+    make _ := output["parent"]["mkdir"](true, true)
+    vary temp_path := nothing
+    # py-try
+    # py-with: tempfile.NamedTemporaryFile(dir=output.parent, prefix=f'.{output.name}.', suffix='.tmp', delete=False)
+    change temp_path := Path(temporary["name"])
+    # py-with: zipfile.ZipFile(temp_path, 'w', zipfile.ZIP_DEFLATED, compresslevel=9)
+    each relative in files {
+        vary info := zipfile["ZipInfo"]("Reaper/" ++ text(relative["as_posix"]()), [1980, 1, 1, 0, 0, 0])
+        # py-assign: info.compress_type = zipfile.ZIP_DEFLATED
+        change _tmp_assign := zipfile["ZIP_DEFLATED"]
+        # py-assign: info.create_system = 3
+        change _tmp_assign := 3
+        # py-assign: info.external_attr = (stat.S_IFREG | 420) << 16
+        change _tmp_assign := bin_op("LShift", bin_op("BitOr", stat["S_IFREG"], 420), 16)
+        make _ := archive["writestr"](info, (root / relative)["read_bytes"]())
+    }
+    vary info := zipfile["ZipInfo"]("Reaper/compiler-distribution.json", [1980, 1, 1, 0, 0, 0])
+    # py-assign: info.compress_type = zipfile.ZIP_DEFLATED
+    change _tmp_assign := zipfile["ZIP_DEFLATED"]
+    # py-assign: info.create_system = 3
+    change _tmp_assign := 3
+    # py-assign: info.external_attr = (stat.S_IFREG | 420) << 16
+    change _tmp_assign := bin_op("LShift", bin_op("BitOr", stat["S_IFREG"], 420), 16)
+    make _ := archive["writestr"](info, (json["dumps"](manifest, false, true, 2) + "\n"))
+    make _ := os["replace"](temp_path, output)
+    change temp_path := nothing
+    # py-except (OSError, zipfile.BadZipFile)
+    # py-stmt: raise PackageError(f'archive creation failed: {error}') from error
+    # py-finally
+    if (temp_path != nothing) {
+        make _ := temp_path["unlink"](true)
+    }
+    make checksum := output["with_suffix"]((output["suffix"] + ".sha256"))
+    make _ := checksum["write_text"](text(sha256(output)) ++ "  " ++ text(output["name"]) ++ "\n", "ascii")
+    yield [output, checksum]
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"]("Package the full tracked Reaper source tree.")
+    make _ := parser["add_argument"]("--source-root", Path, Path(__file__)["resolve"]()["parents"][1])
+    make _ := parser["add_argument"]("--output", Path, true)
+    make args := parser["parse_args"]()
+    # py-try
+    # py-assign: archive, checksum = build(args.source_root, args.output)
+    vary _tmp_assign := build(args["source_root"], args["output"])
+    make archive := _tmp_assign[0]
+    make checksum := _tmp_assign[1]
+    # py-except (PackageError, OSError, subprocess.SubprocessError)
+    emit "package_compiler: " ++ text(error)
+    yield 2
+    emit "Archive: " ++ text(archive)
+    emit "SHA-256: " ++ text(checksum["read_text"]("ascii")["split"]()[0])
+    emit "Checksum: " ++ text(checksum)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

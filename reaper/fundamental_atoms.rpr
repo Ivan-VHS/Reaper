@@ -1,0 +1,202 @@
+# Converted from Python: reaper/fundamental_atoms.py
+# Target language: Reaper (.rpr)
+
+# Typed access to the Fundamental Atoms 136 registry and portable binary primitives.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from dataclasses import dataclass
+# py-import: from functools import lru_cache
+# py-import: from pathlib import Path
+make _CATALOG_PATH := (Path(__file__)["resolve"]()["parents"][1] / "fundamental_atoms.v1.json")
+# class FundamentalAtomError(ValueError)
+# Invalid atom identifier, bit range, or encoded value.
+# class Atom
+# py-ann: id: str
+# py-ann: ordinal: int
+# py-ann: domain: str
+# py-ann: name: str
+# py-ann: label_ru: str
+# py-ann: definition_ru: str
+# py-ann: execution_class: str
+# @lru_cache(maxsize=1)
+craft _catalog() {
+    # py-try
+    make payload := json["loads"](_CATALOG_PATH["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise FundamentalAtomError(f'cannot load atom registry: {error}') from error
+    if ((payload["get"]("schema") != "ivan-vhs.fundamental-atoms.v1") or (payload["get"]("atom_count") != 136)) {
+        # py-stmt: raise FundamentalAtomError('unsupported or incomplete Fundamental Atoms registry')
+    }
+    make result := {}
+    each item in payload["get"]("atoms", []) {
+        make atom := Atom()
+        if ((atom["id"] in result) or (atom["ordinal"] != (len(result) + 1))) {
+            # py-stmt: raise FundamentalAtomError('atom registry contains duplicate IDs or unstable ordinals')
+        }
+        # py-assign: result[atom.id] = atom
+        vary _tmp_assign := atom
+    }
+    if (len(result) != 136) {
+        # py-stmt: raise FundamentalAtomError(f'expected 136 atoms, found {len(result)}')
+    }
+    yield result
+}
+
+craft atom(identifier) {
+    # Return one stable registry entry by its canonical ID.
+    if (not isinstance(identifier, str)) {
+        # py-stmt: raise TypeError('identifier must be a string')
+    }
+    # py-try
+    yield _catalog()[identifier]
+    # py-except KeyError
+    # py-stmt: raise FundamentalAtomError(f'unknown atom: {identifier}') from error
+}
+
+craft atoms(domain) {
+    # Return all atoms, optionally filtered by a domain ID.
+    make values := tuple(_catalog()["values"]())
+    if (domain == nothing) {
+        yield values
+    }
+    yield tuple("(item for item in values if item.domain == domain)")
+}
+
+craft _width_mask(width) {
+    if (isinstance(width, bool) or (not isinstance(width, int)) or (not ((1 <= width) and (width <= 64)))) {
+        # py-stmt: raise FundamentalAtomError('width must be an integer in 1..64')
+    }
+    yield (bin_op("LShift", 1, width) - 1)
+}
+
+craft extract_bits(value, offset, width) {
+    # Extract a checked bitfield from an unsigned integer.
+    make full_mask := _width_mask(bits)
+    make field_mask := _width_mask(width)
+    if (isinstance(value, bool) or (not isinstance(value, int)) or (not ((0 <= value) and (value <= full_mask)))) {
+        # py-stmt: raise FundamentalAtomError('value is outside the selected unsigned width')
+    }
+    if (isinstance(offset, bool) or (not isinstance(offset, int)) or (offset < 0) or ((offset + width) > bits)) {
+        # py-stmt: raise FundamentalAtomError('bitfield range is outside the selected width')
+    }
+    yield bin_op("BitAnd", bin_op("RShift", value, offset), field_mask)
+}
+
+craft rotate_left(value, amount) {
+    # Rotate within a fixed unsigned width; no host-width assumptions.
+    make mask := _width_mask(width)
+    if (isinstance(value, bool) or (not isinstance(value, int)) or (not ((0 <= value) and (value <= mask)))) {
+        # py-stmt: raise FundamentalAtomError('value is outside the selected unsigned width')
+    }
+    if (isinstance(amount, bool) or (not isinstance(amount, int))) {
+        # py-stmt: raise TypeError('amount must be an integer')
+    }
+    make shift := (amount % width)
+    # py-aug: value &= mask
+    yield bin_op("BitAnd", bin_op("BitOr", bin_op("LShift", value, shift), bin_op("RShift", value, ((width - shift) % width))), mask)
+}
+
+craft popcount(value) {
+    make mask := _width_mask(width)
+    if (isinstance(value, bool) or (not isinstance(value, int)) or (not ((0 <= value) and (value <= mask)))) {
+        # py-stmt: raise FundamentalAtomError('value is outside the selected unsigned width')
+    }
+    yield value["bit_count"]()
+}
+
+craft count_leading_zeros(value) {
+    make mask := _width_mask(width)
+    if (isinstance(value, bool) or (not isinstance(value, int)) or (not ((0 <= value) and (value <= mask)))) {
+        # py-stmt: raise FundamentalAtomError('value is outside the selected unsigned width')
+    }
+    yield pick((value == 0), width, (width - value["bit_length"]()))
+}
+
+craft count_trailing_zeros(value) {
+    make mask := _width_mask(width)
+    if (isinstance(value, bool) or (not isinstance(value, int)) or (not ((0 <= value) and (value <= mask)))) {
+        # py-stmt: raise FundamentalAtomError('value is outside the selected unsigned width')
+    }
+    yield pick((value == 0), width, (bin_op("BitAnd", value, (-value))["bit_length"]() - 1))
+}
+
+craft byte_swap(value) {
+    if (isinstance(byte_count, bool) or (not isinstance(byte_count, int)) or (not ((1 <= byte_count) and (byte_count <= 8)))) {
+        # py-stmt: raise FundamentalAtomError('byte_count must be an integer in 1..8')
+    }
+    make mask := _width_mask((byte_count * 8))
+    if (isinstance(value, bool) or (not isinstance(value, int)) or (not ((0 <= value) and (value <= mask)))) {
+        # py-stmt: raise FundamentalAtomError('value must fit the selected byte width')
+    }
+    yield int["from_bytes"](value["to_bytes"](byte_count, "big"), "little")
+}
+
+craft twos_complement(value) {
+    make mask := _width_mask(width)
+    if (isinstance(value, bool) or (not isinstance(value, int)) or (not ((0 <= value) and (value <= mask)))) {
+        # py-stmt: raise FundamentalAtomError('value is outside the selected unsigned width')
+    }
+    make sign_bit := bin_op("LShift", 1, (width - 1))
+    yield pick(bin_op("BitAnd", value, sign_bit), (value - bin_op("LShift", 1, width)), value)
+}
+
+craft ieee754_fields(data) {
+    # Return (sign, exponent, fraction) without converting NaN payloads.
+    if ((not (width in [32, 64])) or (len(data) != (width // 8))) {
+        # py-stmt: raise FundamentalAtomError('IEEE-754 width must be 32 or 64 and match the byte count')
+    }
+    make raw := int["from_bytes"](data, "big")
+    make fraction_bits := pick((width == 32), 23, 52)
+    make exponent_bits := pick((width == 32), 8, 11)
+    make fraction_mask := (bin_op("LShift", 1, fraction_bits) - 1)
+    make exponent_mask := (bin_op("LShift", 1, exponent_bits) - 1)
+    make fraction := bin_op("BitAnd", raw, fraction_mask)
+    make exponent := bin_op("BitAnd", bin_op("RShift", raw, fraction_bits), exponent_mask)
+    make sign := bin_op("BitAnd", bin_op("RShift", raw, (width - 1)), 1)
+    yield [sign, exponent, fraction]
+}
+
+craft validate_utf8(data) {
+    # Validate UTF-8 including overlong, surrogate, and out-of-range exclusions.
+    if (not isinstance(data, bytes)) {
+        # py-stmt: raise TypeError('data must be bytes')
+    }
+    # py-try
+    make _ := data["decode"]("utf-8", "strict")
+    # py-except UnicodeDecodeError
+    yield false
+    yield true
+}
+
+craft decode_vlq(data) {
+    # Decode a bounded unsigned base-128 integer; return (value, bytes_consumed).
+    if (not isinstance(data, bytes)) {
+        # py-stmt: raise TypeError('data must be bytes')
+    }
+    if (isinstance(offset, bool) or (not isinstance(offset, int)) or (not ((0 <= offset) and (offset <= len(data))))) {
+        # py-stmt: raise FundamentalAtomError('offset is outside the input')
+    }
+    if (isinstance(max_bits, bool) or (not isinstance(max_bits, int)) or (not ((1 <= max_bits) and (max_bits <= 64)))) {
+        # py-stmt: raise FundamentalAtomError('max_bits must be in 1..64')
+    }
+    make max_bytes := ((max_bits + 6) // 7)
+    vary value := 0
+    each index in range(max_bytes) {
+        make position := (offset + index)
+        if (position >= len(data)) {
+            # py-stmt: raise FundamentalAtomError('truncated VLQ value')
+        }
+        make byte := data[position]
+        make payload := bin_op("BitAnd", byte, 127)
+        if (value > (((bin_op("LShift", 1, max_bits) - 1) - payload) // 128)) {
+            # py-stmt: raise FundamentalAtomError('VLQ value overflows the selected width')
+        }
+        change value := ((value * 128) + payload)
+        if (not bin_op("BitAnd", byte, 128)) {
+            yield [value, (index + 1)]
+        }
+    }
+    # py-stmt: raise FundamentalAtomError('VLQ value exceeds the maximum encoded length')
+}
+
+make __all__ := ["Atom", "FundamentalAtomError", "atom", "atoms", "extract_bits", "rotate_left", "popcount", "count_leading_zeros", "count_trailing_zeros", "byte_swap", "twos_complement", "ieee754_fields", "validate_utf8", "decode_vlq"]

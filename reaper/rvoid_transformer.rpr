@@ -1,0 +1,1473 @@
+# Converted from Python: reaper/rvoid_transformer.py
+# Target language: Reaper (.rpr)
+
+# RVoid Transformer: self-contained, offline decoder-only Transformer for Reaper.
+#
+# The implementation uses Python's standard library only. It trains from local source
+# files, learns byte-level next-token prediction with backpropagation and AdamW, and
+# stores a checksummed local checkpoint. It intentionally ships no pretrained weights.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: from dataclasses import dataclass
+# py-import: import hashlib
+# py-import: import json
+# py-import: import math
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: import random
+# py-import: import re
+# py-import: import stat
+# py-import: import struct
+# py-import: import tempfile
+# py-import: from typing import Iterable, Sequence
+make SCHEMA := "rvoid.decoder-transformer.v1"
+make TOKENIZER_SCHEMA := "rvoid.byte-fallback.v1"
+make MAGIC := "b'RVOIDTR1'"
+make BOS := 256
+make EOS := 257
+make VOCAB_SIZE := 260
+make MAX_DOCUMENTS := 20000
+make MAX_FILE_BYTES := 1000000
+make MAX_CORPUS_BYTES := ((64 * 1024) * 1024)
+make MAX_TRAINING_BYTES := MAX_CORPUS_BYTES
+make MAX_SEQUENCE_TOKENS := 512
+make MAX_TRAINING_WINDOWS := 2048
+make MAX_GENERATION_TOKENS := 8192
+make MAX_CHECKPOINT_BYTES := ((96 * 1024) * 1024)
+make MAX_PARAMETER_COUNT := 2000000
+make MAX_PROMPT_BYTES := 64000
+make SOURCE_EXTENSIONS := frozenset([".rpr", ".most", ".py", ".c", ".h", ".cc", ".cpp", ".hpp", ".cs", ".js", ".mjs", ".ts", ".tsx", ".json", ".md", ".txt"])
+make EXCLUDED_DIRECTORIES := frozenset([".git", ".hg", ".svn", ".venv", "venv", "env", "__pycache__", "node_modules", "dist", "build", "target", ".idea", ".vscode", ".pytest_cache", ".mypy_cache", "coverage", "vendor", "third_party"])
+make SECRET_PATTERN := re["compile"]("(?i)(?:api[_-]?key|secret|password|access[_-]?token|private[_-]?key)\\s*(?::=|=|:)\\s*['\\\"][^'\\\"]{8,}['\\\"]")
+# class RVoidTransformerError(ValueError)
+# Invalid Transformer configuration, local corpus, checkpoint or request.
+# class TransformerConfig
+make d_model := 32
+make n_layers := 2
+make n_heads := 4
+make n_kv_heads := 2
+make d_ff := 64
+make max_seq_len := 256
+make rope_theta := 10000.0
+make rms_epsilon := 1e-05
+craft TransformerConfig__validate(self) {
+    make integer_fields := [self["d_model"], self["n_layers"], self["n_heads"], self["n_kv_heads"], self["d_ff"], self["max_seq_len"]]
+    if any("(isinstance(value, bool) or not isinstance(value, int) for value in integer_fields)") {
+        # py-stmt: raise RVoidTransformerError('Transformer dimensions must be integers')
+    }
+    if (not ((16 <= self["d_model"]) and (self["d_model"] <= 256))) {
+        # py-stmt: raise RVoidTransformerError('d_model must be in 16..256')
+    }
+    if (not ((1 <= self["n_layers"]) and (self["n_layers"] <= 6))) {
+        # py-stmt: raise RVoidTransformerError('n_layers must be in 1..6')
+    }
+    if ((not ((1 <= self["n_heads"]) and (self["n_heads"] <= 8))) or (self["d_model"] % self["n_heads"])) {
+        # py-stmt: raise RVoidTransformerError('n_heads must divide d_model and be in 1..8')
+    }
+    if ((not ((1 <= self["n_kv_heads"]) and (self["n_kv_heads"] <= self["n_heads"]))) or (self["n_heads"] % self["n_kv_heads"])) {
+        # py-stmt: raise RVoidTransformerError('n_kv_heads must divide n_heads')
+    }
+    if (((self["d_model"] // self["n_heads"]) < 4) or ((self["d_model"] // self["n_heads"]) % 2)) {
+        # py-stmt: raise RVoidTransformerError('head dimension must be even and at least 4 for RoPE')
+    }
+    if (not ((self["d_model"] <= self["d_ff"]) and (self["d_ff"] <= (self["d_model"] * 8)))) {
+        # py-stmt: raise RVoidTransformerError('d_ff must be between d_model and 8*d_model')
+    }
+    if (not ((16 <= self["max_seq_len"]) and (self["max_seq_len"] <= MAX_SEQUENCE_TOKENS))) {
+        # py-stmt: raise RVoidTransformerError(f'max_seq_len must be in 16..{MAX_SEQUENCE_TOKENS}')
+    }
+    if ((not math["isfinite"](self["rope_theta"])) or (self["rope_theta"] <= 1.0)) {
+        # py-stmt: raise RVoidTransformerError('rope_theta must be finite and greater than 1')
+    }
+    if ((not math["isfinite"](self["rms_epsilon"])) or (not ((0.0 < self["rms_epsilon"]) and (self["rms_epsilon"] < 0.1)))) {
+        # py-stmt: raise RVoidTransformerError('rms_epsilon must be finite and in (0, 0.1)')
+    }
+}
+
+# @classmethod
+craft TransformerConfig__from_dict(cls, value) {
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise RVoidTransformerError('checkpoint Transformer config is invalid')
+    }
+    # py-try
+    make config := cls()
+    # py-except (TypeError, ValueError)
+    # py-stmt: raise RVoidTransformerError(f'checkpoint Transformer config is invalid: {error}') from error
+    make _ := config["validate"]()
+    yield config
+}
+
+# class TransformerTrainingReport
+# py-ann: documents: int
+# py-ann: source_bytes: int
+# py-ann: training_tokens: int
+# py-ann: vocabulary_size: int
+# py-ann: steps: int
+# py-ann: initial_loss: float
+# py-ann: final_loss: float
+# py-ann: validation_loss: float
+# py-ann: checkpoint_sha256: str
+# class TransformerGeneration
+# py-ann: text: str
+# py-ann: generated_tokens: int
+# py-ann: stopped_on_eos: bool
+# py-ann: model_id: str
+# class RVoidByteTokenizer
+# Lossless UTF-8 byte tokenizer with a stable 260-token vocabulary.
+make schema := TOKENIZER_SCHEMA
+# @staticmethod
+craft RVoidByteTokenizer__encode(text) {
+    if (not isinstance(text, str)) {
+        # py-stmt: raise TypeError('RVoid byte tokenizer expects text')
+    }
+    yield list(text["encode"]("utf-8"))
+}
+
+# @staticmethod
+craft RVoidByteTokenizer__decode(tokens) {
+    make output := bytearray()
+    each token in tokens {
+        if (isinstance(token, bool) or (not isinstance(token, int))) {
+            # py-stmt: raise TypeError('RVoid byte token IDs must be integers')
+        }
+        if ((0 <= token) and (token < 256)) {
+            make _ := output["append"](token)
+        }
+    }
+    yield output["decode"]("utf-8", "replace")
+}
+
+craft default_transformer_path() {
+    if (os["name"] == "nt") {
+        vary root := Path(os["environ"]["get"]("LOCALAPPDATA", ((Path["home"]() / "AppData") / "Local")))
+    } else {
+        vary root := Path(os["environ"]["get"]("XDG_DATA_HOME", ((Path["home"]() / ".local") / "share")))
+    }
+    yield (((root / "Reaper") / "RVoid") / "rvoid-transformer-v1.rvwt")
+}
+
+craft _zeros(rows, columns) {
+    yield "[[0.0] * columns for _ in range(rows)]"
+}
+
+craft _dot(left, right) {
+    yield sum("(a * b for a, b in zip(left, right))")
+}
+
+craft _linear_row(source, weight, out_size) {
+    make in_size := len(source)
+    make result := ([0.0] * out_size)
+    each _item in enumerate(source) {
+        if value {
+            make offset := (index * out_size)
+            each column in range(out_size) {
+                # py-aug: result[column] += value * weight[offset + column]
+            }
+        }
+    }
+    yield result
+}
+
+craft _linear_backward(source, gradient, weight, weight_gradient, out_size) {
+    make in_size := len(source)
+    make source_gradient := ([0.0] * in_size)
+    each _item in enumerate(source) {
+        make offset := (row * out_size)
+        vary total := 0.0
+        each _item in enumerate(gradient) {
+            # py-aug: weight_gradient[offset + column] += value * grad
+            change total := (total + (weight[(offset + column)] * grad))
+        }
+        # py-assign: source_gradient[row] = total
+        vary _tmp_assign := total
+    }
+    yield source_gradient
+}
+
+craft _rms_norm(vector, scale, epsilon) {
+    make inverse := (1.0 / math["sqrt"](((sum("(value * value for value in vector)") / len(vector)) + epsilon)))
+    make output := "[vector[index] * inverse * scale[index] for index in range(len(vector))]"
+    yield [output, inverse]
+}
+
+craft _rms_backward(vector, gradient, scale, inverse, scale_gradient) {
+    make size := len(vector)
+    make projected := "[gradient[index] * scale[index] for index in range(size)]"
+    make dot := (sum("(projected[index] * vector[index] for index in range(size))") / size)
+    make correction := ((inverse * inverse) * dot)
+    each index in range(size) {
+        # py-aug: scale_gradient[index] += gradient[index] * vector[index] * inverse
+    }
+    yield "[inverse * (projected[index] - vector[index] * correction) for index in range(size)]"
+}
+
+craft _silu(value) {
+    if (value >= 0) {
+        yield (value / (1.0 + math["exp"]((-value))))
+    }
+    make exponential := math["exp"](value)
+    yield ((value * exponential) / (1.0 + exponential))
+}
+
+craft _silu_derivative(value) {
+    if (value >= 0) {
+        vary sigmoid := (1.0 / (1.0 + math["exp"]((-value))))
+    } else {
+        make exponential := math["exp"](value)
+        vary sigmoid := (exponential / (1.0 + exponential))
+    }
+    yield (sigmoid * (1.0 + (value * (1.0 - sigmoid))))
+}
+
+craft _softmax(values) {
+    make maximum := max(values)
+    make exponents := "[math.exp(value - maximum) for value in values]"
+    make denominator := (sum(exponents) or 1.0)
+    yield "[value / denominator for value in exponents]"
+}
+
+craft _rope(vector, position, theta) {
+    make result := list(vector)
+    each index in range(0, len(vector), 2) {
+        make frequency := (theta ** ((-index) / len(vector)))
+        make angle := (position * frequency)
+        # py-assign: cosine, sine = (math.cos(angle), math.sin(angle))
+        vary _tmp_assign := [math["cos"](angle), math["sin"](angle)]
+        make cosine := _tmp_assign[0]
+        make sine := _tmp_assign[1]
+        # py-assign: first, second = (vector[index], vector[index + 1])
+        change _tmp_assign := [vector[index], vector[(index + 1)]]
+        make first := _tmp_assign[0]
+        make second := _tmp_assign[1]
+        # py-assign: result[index] = first * cosine - second * sine
+        change _tmp_assign := ((first * cosine) - (second * sine))
+        # py-assign: result[index + 1] = first * sine + second * cosine
+        change _tmp_assign := ((first * sine) + (second * cosine))
+    }
+    yield result
+}
+
+craft _rope_inverse(vector, position, theta) {
+    make result := list(vector)
+    each index in range(0, len(vector), 2) {
+        make frequency := (theta ** ((-index) / len(vector)))
+        make angle := (position * frequency)
+        # py-assign: cosine, sine = (math.cos(angle), math.sin(angle))
+        vary _tmp_assign := [math["cos"](angle), math["sin"](angle)]
+        make cosine := _tmp_assign[0]
+        make sine := _tmp_assign[1]
+        # py-assign: first, second = (vector[index], vector[index + 1])
+        change _tmp_assign := [vector[index], vector[(index + 1)]]
+        make first := _tmp_assign[0]
+        make second := _tmp_assign[1]
+        # py-assign: result[index] = first * cosine + second * sine
+        change _tmp_assign := ((first * cosine) + (second * sine))
+        # py-assign: result[index + 1] = -first * sine + second * cosine
+        change _tmp_assign := (((-first) * sine) + (second * cosine))
+    }
+    yield result
+}
+
+# class RVoidTransformer
+# Small GPT-style decoder-only Transformer trained on local Reaper source.
+craft RVoidTransformer____init__(self, config) {
+    # py-assign: self._np = None
+    vary _tmp_assign := nothing
+    # py-assign: self._np_parameters = None
+    change _tmp_assign := nothing
+    # py-try
+    # py-import: import numpy as np
+    # py-assign: self._np = np
+    change _tmp_assign := np
+    # py-except ImportError
+    # py-assign: self._np = None
+    change _tmp_assign := nothing
+    if ((config == nothing) and (self["_np"] == nothing)) {
+        change config := TransformerConfig(16, 1, 2, 1, 32, 128)
+    }
+    # py-assign: self.config = config or TransformerConfig()
+    change _tmp_assign := (config or TransformerConfig())
+    make _ := self["config"]["validate"]()
+    if ((not isinstance(model_id, str)) or (not model_id["strip"]()) or (len(model_id) > 128)) {
+        # py-stmt: raise RVoidTransformerError('model_id must be non-empty text up to 128 characters')
+    }
+    # py-assign: self.model_id = model_id.strip()
+    change _tmp_assign := model_id["strip"]()
+    # py-assign: self.tokenizer = RVoidByteTokenizer()
+    change _tmp_assign := RVoidByteTokenizer()
+    # py-assign: self._rng = random.Random(seed)
+    change _tmp_assign := random["Random"](seed)
+    # py-ann: self.parameters: dict[str, list[float]] = {}
+    # py-ann: self.parameter_shapes: dict[str, tuple[int, ...]] = {}
+    make _ := self["_initialize_parameters"]()
+    # py-assign: self.trained = False
+    change _tmp_assign := false
+    # py-assign: self.training_documents = 0
+    change _tmp_assign := 0
+    # py-assign: self.training_bytes = 0
+    change _tmp_assign := 0
+    # py-assign: self.training_tokens = 0
+    change _tmp_assign := 0
+    # py-assign: self.training_steps = 0
+    change _tmp_assign := 0
+    # py-ann: self.training_sources: list[str] = []
+    # py-assign: self.last_loss = 0.0
+    change _tmp_assign := 0.0
+}
+
+# @property
+craft RVoidTransformer___head_dim(self) {
+    yield (self["config"]["d_model"] // self["config"]["n_heads"])
+}
+
+# @property
+craft RVoidTransformer___kv_dim(self) {
+    yield (self["config"]["n_kv_heads"] * self["_head_dim"])
+}
+
+craft RVoidTransformer___add_parameter(self, name, shape) {
+    make count := math["prod"](shape)
+    if (count > MAX_PARAMETER_COUNT) {
+        # py-stmt: raise RVoidTransformerError('model parameter budget exceeded')
+    }
+    make values := pick(ones, ([1.0] * count), "[self._rng.uniform(-scale, scale) for _ in range(count)]")
+    # py-assign: self.parameters[name] = values
+    vary _tmp_assign := values
+    # py-assign: self.parameter_shapes[name] = shape
+    change _tmp_assign := shape
+}
+
+craft RVoidTransformer___initialize_parameters(self) {
+    make cfg := self["config"]
+    # py-assign: d, f, kv = (cfg.d_model, cfg.d_ff, self._kv_dim)
+    vary _tmp_assign := [cfg["d_model"], cfg["d_ff"], self["_kv_dim"]]
+    make d := _tmp_assign[0]
+    make f := _tmp_assign[1]
+    make kv := _tmp_assign[2]
+    make _ := self["_add_parameter"]("token_embedding", [VOCAB_SIZE, d], 0.04)
+    each layer in range(cfg["n_layers"]) {
+        make prefix := "layer." ++ text(layer) ++ "."
+        make _ := self["_add_parameter"]((prefix + "attn_norm"), [d], true)
+        make _ := self["_add_parameter"]((prefix + "wq"), [d, d], math["sqrt"]((2.0 / (d + d))))
+        make _ := self["_add_parameter"]((prefix + "wk"), [d, kv], math["sqrt"]((2.0 / (d + kv))))
+        make _ := self["_add_parameter"]((prefix + "wv"), [d, kv], math["sqrt"]((2.0 / (d + kv))))
+        make _ := self["_add_parameter"]((prefix + "wo"), [d, d], math["sqrt"]((2.0 / (d + d))))
+        make _ := self["_add_parameter"]((prefix + "ffn_norm"), [d], true)
+        make _ := self["_add_parameter"]((prefix + "w_gate"), [d, f], math["sqrt"]((2.0 / (d + f))))
+        make _ := self["_add_parameter"]((prefix + "w_up"), [d, f], math["sqrt"]((2.0 / (d + f))))
+        make _ := self["_add_parameter"]((prefix + "w_down"), [f, d], math["sqrt"]((2.0 / (f + d))))
+    }
+    make _ := self["_add_parameter"]("final_norm", [d], true)
+    if (sum("(len(value) for value in self.parameters.values())") > MAX_PARAMETER_COUNT) {
+        # py-stmt: raise RVoidTransformerError('model parameter budget exceeded')
+    }
+    make _ := self["_sync_numpy_from_lists"]()
+}
+
+craft RVoidTransformer___sync_numpy_from_lists(self) {
+    if (self["_np"] == nothing) {
+        # py-assign: self._np_parameters = None
+        vary _tmp_assign := nothing
+        yield nothing
+    }
+    # py-assign: self._np_parameters = {name: self._np.asarray(values, dtype=self._np.float64).reshape(self.parameter_shapes[name]) for name, values in self.parameters.items()}
+    vary _tmp_assign := "{name: self._np.asarray(values, dtype=self._np.float64).reshape(self.parameter_shapes[name]) for name, values in self.parameters.items()}"
+}
+
+craft RVoidTransformer___sync_lists_from_numpy(self) {
+    if (self["_np_parameters"] == nothing) {
+        yield nothing
+    }
+    each _item in self["_np_parameters"]["items"]() {
+        # py-assign: self.parameters[name] = values.reshape(-1).tolist()
+        vary _tmp_assign := values["reshape"]((-1))["tolist"]()
+    }
+}
+
+craft RVoidTransformer__info(self) {
+    yield {"schema": SCHEMA, "model_id": self["model_id"], "tokenizer": TOKENIZER_SCHEMA, "architecture": "decoder_only_transformer", "attention": "causal_grouped_query_attention", "position_encoding": "rope", "normalization": "rmsnorm", "feed_forward": "swiglu", "optimizer": "adamw", "vocabulary_size": VOCAB_SIZE, "config": self["config"]["__dict__"]["copy"](), "parameters": sum("(len(value) for value in self.parameters.values())"), "documents": self["training_documents"], "source_bytes": self["training_bytes"], "training_tokens": self["training_tokens"], "training_steps": self["training_steps"], "trained": self["trained"], "network": false, "pretrained_weights": false, "tensor_backend": pick((self["_np_parameters"] != nothing), "numpy-local", "python-standard-library")}
+}
+
+craft RVoidTransformer___forward(self, tokens) {
+    if (self["_np_parameters"] != nothing) {
+        yield self["_forward_numpy"](tokens, need_cache)
+    }
+    yield self["_forward_python"](tokens, need_cache)
+}
+
+craft RVoidTransformer___forward_numpy(self, tokens) {
+    make np := self["_np"]
+    make cfg := self["config"]
+    if ((not tokens) or (len(tokens) > cfg["max_seq_len"])) {
+        # py-stmt: raise RVoidTransformerError('Transformer input sequence is empty or exceeds max_seq_len')
+    }
+    if any("(isinstance(token, bool) or not isinstance(token, int) or (not 0 <= token < VOCAB_SIZE) for token in tokens)") {
+        # py-stmt: raise RVoidTransformerError('Transformer input contains an invalid token ID')
+    }
+    make p := self["_np_parameters"]
+    # py-assign: d, hdim = (cfg.d_model, self._head_dim)
+    vary _tmp_assign := [cfg["d_model"], self["_head_dim"]]
+    make d := _tmp_assign[0]
+    make hdim := _tmp_assign[1]
+    vary x := p["token_embedding"][np["asarray"](tokens, np["int64"])]["copy"]()
+    make caches := []
+    make positions := np["arange"](len(tokens), np["float64"])[[slice_range(0, nothing), nothing, nothing]]
+    make pair_indices := np["arange"](0, hdim, 2, np["float64"])
+    make frequencies := np["power"](cfg["rope_theta"], ((-pair_indices) / hdim))[[nothing, nothing, slice_range(0, nothing)]]
+    make angles := (positions * frequencies)
+    # py-assign: cosine, sine = (np.cos(angles), np.sin(angles))
+    change _tmp_assign := [np["cos"](angles), np["sin"](angles)]
+    make cosine := _tmp_assign[0]
+    make sine := _tmp_assign[1]
+    make group_size := (cfg["n_heads"] // cfg["n_kv_heads"])
+    make attention_scale := (1.0 / math["sqrt"](hdim))
+    each layer in range(cfg["n_layers"]) {
+        make prefix := "layer." ++ text(layer) ++ "."
+        make inv1 := (1.0 / np["sqrt"]((np["mean"]((x * x), (-1), true) + cfg["rms_epsilon"])))
+        make norm1 := ((x * inv1) * p[(prefix + "attn_norm")])
+        make q_raw := bin_op("MatMult", norm1, p[(prefix + "wq")])["reshape"](len(tokens), cfg["n_heads"], hdim)
+        make k_raw := bin_op("MatMult", norm1, p[(prefix + "wk")])["reshape"](len(tokens), cfg["n_kv_heads"], hdim)
+        make v := bin_op("MatMult", norm1, p[(prefix + "wv")])["reshape"](len(tokens), cfg["n_kv_heads"], hdim)
+        make q := np["empty_like"](q_raw)
+        make k := np["empty_like"](k_raw)
+        # py-assign: q[..., 0::2] = q_raw[..., 0::2] * cosine - q_raw[..., 1::2] * sine
+        change _tmp_assign := ((q_raw[[nothing, slice_range(0, nothing)]] * cosine) - (q_raw[[nothing, slice_range(1, nothing)]] * sine))
+        # py-assign: q[..., 1::2] = q_raw[..., 0::2] * sine + q_raw[..., 1::2] * cosine
+        change _tmp_assign := ((q_raw[[nothing, slice_range(0, nothing)]] * sine) + (q_raw[[nothing, slice_range(1, nothing)]] * cosine))
+        # py-assign: k[..., 0::2] = k_raw[..., 0::2] * cosine - k_raw[..., 1::2] * sine
+        change _tmp_assign := ((k_raw[[nothing, slice_range(0, nothing)]] * cosine) - (k_raw[[nothing, slice_range(1, nothing)]] * sine))
+        # py-assign: k[..., 1::2] = k_raw[..., 0::2] * sine + k_raw[..., 1::2] * cosine
+        change _tmp_assign := ((k_raw[[nothing, slice_range(0, nothing)]] * sine) + (k_raw[[nothing, slice_range(1, nothing)]] * cosine))
+        make probabilities := []
+        make context := np["zeros"]([len(tokens), cfg["n_heads"], hdim], np["float64"])
+        make causal := np["triu"](np["ones"]([len(tokens), len(tokens)], bool), 1)
+        each head in range(cfg["n_heads"]) {
+            make group := (head // group_size)
+            vary scores := (bin_op("MatMult", q[[slice_range(0, nothing), head, slice_range(0, nothing)]], k[[slice_range(0, nothing), group, slice_range(0, nothing)]]["T"]) * attention_scale)
+            # py-assign: scores[causal] = -1e+30
+            change _tmp_assign := (-1e+30)
+            change scores := (scores - np["max"](scores, (-1), true))
+            vary probs := np["exp"](scores)
+            change probs := (probs / np["sum"](probs, (-1), true))
+            make _ := probabilities["append"](probs)
+            # py-assign: context[:, head, :] = probs @ v[:, group, :]
+            change _tmp_assign := bin_op("MatMult", probs, v[[slice_range(0, nothing), group, slice_range(0, nothing)]])
+        }
+        make context_flat := context["reshape"](len(tokens), d)
+        make attention_output := bin_op("MatMult", context_flat, p[(prefix + "wo")])
+        make residual := (x + attention_output)
+        make inv2 := (1.0 / np["sqrt"]((np["mean"]((residual * residual), (-1), true) + cfg["rms_epsilon"])))
+        make norm2 := ((residual * inv2) * p[(prefix + "ffn_norm")])
+        make gates := bin_op("MatMult", norm2, p[(prefix + "w_gate")])
+        make ups := bin_op("MatMult", norm2, p[(prefix + "w_up")])
+        make silu := (gates / (1.0 + np["exp"]((-np["clip"](gates, (-60.0), 60.0)))))
+        make hidden := (silu * ups)
+        make x_out := (residual + bin_op("MatMult", hidden, p[(prefix + "w_down")]))
+        make _ := caches["append"]({"x": x, "norm1": norm1, "inv1": inv1, "q_raw": q_raw, "k_raw": k_raw, "q": q, "k": k, "v": v, "probs": probabilities, "context": context_flat, "residual": residual, "norm2": norm2, "inv2": inv2, "gates": gates, "ups": ups, "silu": silu, "hidden": hidden})
+        change x := x_out
+    }
+    make final_inv := (1.0 / np["sqrt"]((np["mean"]((x * x), (-1), true) + cfg["rms_epsilon"])))
+    make final_norm := ((x * final_inv) * p["final_norm"])
+    make logits := bin_op("MatMult", final_norm, p["token_embedding"]["T"])
+    vary cache := nothing
+    if need_cache {
+        change cache := {"tokens": list(tokens), "layers": caches, "states": x, "final_norm": final_norm, "final_inv": final_inv}
+    }
+    yield [logits, cache]
+}
+
+craft RVoidTransformer___forward_python(self, tokens) {
+    make cfg := self["config"]
+    # py-assign: d, hdim = (cfg.d_model, self._head_dim)
+    vary _tmp_assign := [cfg["d_model"], self["_head_dim"]]
+    make d := _tmp_assign[0]
+    make hdim := _tmp_assign[1]
+    if ((not tokens) or (len(tokens) > cfg["max_seq_len"])) {
+        # py-stmt: raise RVoidTransformerError('Transformer input sequence is empty or exceeds max_seq_len')
+    }
+    if any("(isinstance(token, bool) or not isinstance(token, int) or (not 0 <= token < VOCAB_SIZE) for token in tokens)") {
+        # py-stmt: raise RVoidTransformerError('Transformer input contains an invalid token ID')
+    }
+    make embedding := self["parameters"]["token_embedding"]
+    vary states := "[embedding[token * d:(token + 1) * d] for token in tokens]"
+    make caches := []
+    each layer in range(cfg["n_layers"]) {
+        make prefix := "layer." ++ text(layer) ++ "."
+        # py-assign: norm1, inv1 = ([], [])
+        change _tmp_assign := [[], []]
+        make norm1 := _tmp_assign[0]
+        make inv1 := _tmp_assign[1]
+        each vector in states {
+            # py-assign: normalized, inverse = _rms_norm(vector, self.parameters[prefix + 'attn_norm'], cfg.rms_epsilon)
+            change _tmp_assign := _rms_norm(vector, self["parameters"][(prefix + "attn_norm")], cfg["rms_epsilon"])
+            make normalized := _tmp_assign[0]
+            make inverse := _tmp_assign[1]
+            make _ := norm1["append"](normalized)
+            make _ := inv1["append"](inverse)
+        }
+        make q_linear := "[_linear_row(x, self.parameters[prefix + 'wq'], d) for x in norm1]"
+        make k_linear := "[_linear_row(x, self.parameters[prefix + 'wk'], self._kv_dim) for x in norm1]"
+        make v_linear := "[_linear_row(x, self.parameters[prefix + 'wv'], self._kv_dim) for x in norm1]"
+        make q := []
+        make k := []
+        each position in range(len(tokens)) {
+            make _ := q["append"]("[_rope(q_linear[position][head * hdim:(head + 1) * hdim], position, cfg.rope_theta) for head in range(cfg.n_heads)]")
+            make _ := k["append"]("[_rope(k_linear[position][head * hdim:(head + 1) * hdim], position, cfg.rope_theta) for head in range(cfg.n_kv_heads)]")
+        }
+        make group_size := (cfg["n_heads"] // cfg["n_kv_heads"])
+        make attention_probabilities := []
+        make context := []
+        make scale := (1.0 / math["sqrt"](hdim))
+        each position in range(len(tokens)) {
+            make row_probs := []
+            make row_context := []
+            each head in range(cfg["n_heads"]) {
+                make group := (head // group_size)
+                make scores := "[_dot(q[position][head], k[prior][group]) * scale for prior in range(position + 1)]"
+                make probabilities := _softmax(scores)
+                make _ := row_probs["append"](probabilities)
+                make attended := ([0.0] * hdim)
+                each _item in enumerate(probabilities) {
+                    vary base := (group * hdim)
+                    each channel in range(hdim) {
+                        # py-aug: attended[channel] += probability * v_linear[prior][base + channel]
+                    }
+                }
+                make _ := row_context["extend"](attended)
+            }
+            make _ := attention_probabilities["append"](row_probs)
+            make _ := context["append"](row_context)
+        }
+        make attention_output := "[_linear_row(x, self.parameters[prefix + 'wo'], d) for x in context]"
+        make residual := "[[states[pos][channel] + attention_output[pos][channel] for channel in range(d)] for pos in range(len(tokens))]"
+        # py-assign: norm2, inv2 = ([], [])
+        change _tmp_assign := [[], []]
+        make norm2 := _tmp_assign[0]
+        make inv2 := _tmp_assign[1]
+        each vector in residual {
+            # py-assign: normalized, inverse = _rms_norm(vector, self.parameters[prefix + 'ffn_norm'], cfg.rms_epsilon)
+            change _tmp_assign := _rms_norm(vector, self["parameters"][(prefix + "ffn_norm")], cfg["rms_epsilon"])
+            make normalized := _tmp_assign[0]
+            make inverse := _tmp_assign[1]
+            make _ := norm2["append"](normalized)
+            make _ := inv2["append"](inverse)
+        }
+        make gates := "[_linear_row(x, self.parameters[prefix + 'w_gate'], cfg.d_ff) for x in norm2]"
+        make ups := "[_linear_row(x, self.parameters[prefix + 'w_up'], cfg.d_ff) for x in norm2]"
+        make hidden := "[[_silu(gates[pos][j]) * ups[pos][j] for j in range(cfg.d_ff)] for pos in range(len(tokens))]"
+        make feed_forward := "[_linear_row(x, self.parameters[prefix + 'w_down'], d) for x in hidden]"
+        make output := "[[residual[pos][channel] + feed_forward[pos][channel] for channel in range(d)] for pos in range(len(tokens))]"
+        make _ := caches["append"]({"states": states, "norm1": norm1, "inv1": inv1, "q": q, "k": k, "v_linear": v_linear, "probs": attention_probabilities, "context": context, "residual": residual, "norm2": norm2, "inv2": inv2, "gates": gates, "ups": ups, "hidden": hidden})
+        change states := output
+    }
+    # py-assign: final_norm, final_inverse = ([], [])
+    change _tmp_assign := [[], []]
+    make final_norm := _tmp_assign[0]
+    make final_inverse := _tmp_assign[1]
+    make final_scale := self["parameters"]["final_norm"]
+    each vector in states {
+        # py-assign: normalized, inverse = _rms_norm(vector, final_scale, cfg.rms_epsilon)
+        change _tmp_assign := _rms_norm(vector, final_scale, cfg["rms_epsilon"])
+        make normalized := _tmp_assign[0]
+        make inverse := _tmp_assign[1]
+        make _ := final_norm["append"](normalized)
+        make _ := final_inverse["append"](inverse)
+    }
+    make logits := []
+    each vector in final_norm {
+        make row := []
+        each token in range(VOCAB_SIZE) {
+            vary base := (token * d)
+            make _ := row["append"](_dot(vector, embedding[slice_range(base, (base + d))]))
+        }
+        make _ := logits["append"](row)
+    }
+    vary result_cache := nothing
+    if need_cache {
+        change result_cache := {"tokens": list(tokens), "layers": caches, "states": states, "final_norm": final_norm, "final_inverse": final_inverse}
+    }
+    yield [logits, result_cache]
+}
+
+craft RVoidTransformer___loss_and_gradients(self, sequence) {
+    if (self["_np_parameters"] != nothing) {
+        yield self["_loss_and_gradients_numpy"](sequence)
+    }
+    yield self["_loss_and_gradients_python"](sequence)
+}
+
+craft RVoidTransformer___loss_and_gradients_numpy(self, sequence) {
+    make np := self["_np"]
+    if (len(sequence) < 2) {
+        # py-stmt: raise RVoidTransformerError('training sequence must contain at least two tokens')
+    }
+    make inputs := np["asarray"](sequence[slice_range(0, (-1))], np["int64"])
+    make targets := np["asarray"](sequence[slice_range(1, nothing)], np["int64"])
+    # py-assign: logits, cache = self._forward_numpy(inputs.tolist(), need_cache=True)
+    vary _tmp_assign := self["_forward_numpy"](inputs["tolist"](), true)
+    make logits := _tmp_assign[0]
+    make cache := _tmp_assign[1]
+    make length := len(targets)
+    change logits := (logits - np["max"](logits, (-1), true))
+    vary probabilities := np["exp"](logits)
+    change probabilities := (probabilities / np["sum"](probabilities, (-1), true))
+    make loss := float((-np["mean"](np["log"](np["maximum"](probabilities[[np["arange"](length), targets]], 1e-12)))))
+    vary grad_logits := probabilities
+    # py-aug: grad_logits[np.arange(length), targets] -= 1.0
+    change grad_logits := (grad_logits / length)
+    make p := self["_np_parameters"]
+    make gradients := "{name: np.zeros_like(value) for name, value in p.items()}"
+    make embedding := p["token_embedding"]
+    vary grad_embedding := gradients["token_embedding"]
+    make grad_final_norm := bin_op("MatMult", grad_logits, embedding)
+    change grad_embedding := (grad_embedding + bin_op("MatMult", grad_logits["T"], cache["final_norm"]))
+    make final_state := cache["states"]
+    make final_scale := p["final_norm"]
+    make final_inv := cache["final_inv"]
+    make projected := (grad_final_norm * final_scale)
+    make correction := ((np["mean"]((projected * final_state), (-1), true) * final_inv) * final_inv)
+    vary grad_state := (final_inv * (projected - (final_state * correction)))
+    # py-aug: gradients['final_norm'] += np.sum(grad_final_norm * final_state * final_inv, axis=0)
+    make cfg := self["config"]
+    # py-assign: d, hdim = (cfg.d_model, self._head_dim)
+    change _tmp_assign := [cfg["d_model"], self["_head_dim"]]
+    make d := _tmp_assign[0]
+    make hdim := _tmp_assign[1]
+    make group_size := (cfg["n_heads"] // cfg["n_kv_heads"])
+    make scale := (1.0 / math["sqrt"](hdim))
+    make positions := np["arange"](length, np["float64"])[[slice_range(0, nothing), nothing, nothing]]
+    make pair_indices := np["arange"](0, hdim, 2, np["float64"])
+    make frequencies := np["power"](cfg["rope_theta"], ((-pair_indices) / hdim))[[nothing, nothing, slice_range(0, nothing)]]
+    make angles := (positions * frequencies)
+    # py-assign: cosine, sine = (np.cos(angles), np.sin(angles))
+    change _tmp_assign := [np["cos"](angles), np["sin"](angles)]
+    make cosine := _tmp_assign[0]
+    make sine := _tmp_assign[1]
+    each layer in reversed(range(cfg["n_layers"])) {
+        make prefix := "layer." ++ text(layer) ++ "."
+        make c := cache["layers"][layer]
+        vary grad_residual := grad_state["copy"]()
+        make grad_hidden := bin_op("MatMult", grad_state, p[(prefix + "w_down")]["T"])
+        # py-aug: gradients[prefix + 'w_down'] += c['hidden'].T @ grad_state
+        # py-assign: gates, ups, silu = (c['gates'], c['ups'], c['silu'])
+        change _tmp_assign := [c["gates"], c["ups"], c["silu"]]
+        make gates := _tmp_assign[0]
+        make ups := _tmp_assign[1]
+        make silu := _tmp_assign[2]
+        make sigmoid := (1.0 / (1.0 + np["exp"]((-np["clip"](gates, (-60.0), 60.0)))))
+        make silu_prime := (sigmoid * (1.0 + (gates * (1.0 - sigmoid))))
+        make grad_gate := ((grad_hidden * ups) * silu_prime)
+        make grad_up := (grad_hidden * silu)
+        # py-aug: gradients[prefix + 'w_gate'] += c['norm2'].T @ grad_gate
+        # py-aug: gradients[prefix + 'w_up'] += c['norm2'].T @ grad_up
+        make grad_norm2 := (bin_op("MatMult", grad_gate, p[(prefix + "w_gate")]["T"]) + bin_op("MatMult", grad_up, p[(prefix + "w_up")]["T"]))
+        make residual := c["residual"]
+        make inv2 := c["inv2"]
+        make projected2 := (grad_norm2 * p[(prefix + "ffn_norm")])
+        make correction2 := ((np["mean"]((projected2 * residual), (-1), true) * inv2) * inv2)
+        change grad_residual := (grad_residual + (inv2 * (projected2 - (residual * correction2))))
+        # py-aug: gradients[prefix + 'ffn_norm'] += np.sum(grad_norm2 * residual * inv2, axis=0)
+        make grad_context := bin_op("MatMult", grad_residual, p[(prefix + "wo")]["T"])["reshape"](length, cfg["n_heads"], hdim)
+        # py-aug: gradients[prefix + 'wo'] += c['context'].T @ grad_residual
+        make grad_q_rot := np["zeros_like"](c["q"])
+        make grad_k_rot := np["zeros_like"](c["k"])
+        make grad_v := np["zeros_like"](c["v"])
+        each head in range(cfg["n_heads"]) {
+            make group := (head // group_size)
+            make probs := c["probs"][head]
+            make dctx := grad_context[[slice_range(0, nothing), head, slice_range(0, nothing)]]
+            make value_group := c["v"][[slice_range(0, nothing), group, slice_range(0, nothing)]]
+            make grad_probs := bin_op("MatMult", dctx, value_group["T"])
+            # py-aug: grad_v[:, group, :] += probs.T @ dctx
+            make grad_scores := (probs * (grad_probs - np["sum"]((probs * grad_probs), (-1), true)))
+            # py-assign: grad_q_rot[:, head, :] = grad_scores @ c['k'][:, group, :] * scale
+            change _tmp_assign := (bin_op("MatMult", grad_scores, c["k"][[slice_range(0, nothing), group, slice_range(0, nothing)]]) * scale)
+            # py-aug: grad_k_rot[:, group, :] += grad_scores.T @ c['q'][:, head, :] * scale
+        }
+        make grad_q_raw := np["empty_like"](grad_q_rot)
+        make grad_k_raw := np["empty_like"](grad_k_rot)
+        # py-assign: grad_q_raw[..., 0::2] = grad_q_rot[..., 0::2] * cosine + grad_q_rot[..., 1::2] * sine
+        change _tmp_assign := ((grad_q_rot[[nothing, slice_range(0, nothing)]] * cosine) + (grad_q_rot[[nothing, slice_range(1, nothing)]] * sine))
+        # py-assign: grad_q_raw[..., 1::2] = -grad_q_rot[..., 0::2] * sine + grad_q_rot[..., 1::2] * cosine
+        change _tmp_assign := (((-grad_q_rot[[nothing, slice_range(0, nothing)]]) * sine) + (grad_q_rot[[nothing, slice_range(1, nothing)]] * cosine))
+        # py-assign: grad_k_raw[..., 0::2] = grad_k_rot[..., 0::2] * cosine + grad_k_rot[..., 1::2] * sine
+        change _tmp_assign := ((grad_k_rot[[nothing, slice_range(0, nothing)]] * cosine) + (grad_k_rot[[nothing, slice_range(1, nothing)]] * sine))
+        # py-assign: grad_k_raw[..., 1::2] = -grad_k_rot[..., 0::2] * sine + grad_k_rot[..., 1::2] * cosine
+        change _tmp_assign := (((-grad_k_rot[[nothing, slice_range(0, nothing)]]) * sine) + (grad_k_rot[[nothing, slice_range(1, nothing)]] * cosine))
+        make grad_q_flat := grad_q_raw["reshape"](length, d)
+        make grad_k_flat := grad_k_raw["reshape"](length, self["_kv_dim"])
+        make grad_v_flat := grad_v["reshape"](length, self["_kv_dim"])
+        # py-aug: gradients[prefix + 'wq'] += c['norm1'].T @ grad_q_flat
+        # py-aug: gradients[prefix + 'wk'] += c['norm1'].T @ grad_k_flat
+        # py-aug: gradients[prefix + 'wv'] += c['norm1'].T @ grad_v_flat
+        make grad_norm1 := ((bin_op("MatMult", grad_q_flat, p[(prefix + "wq")]["T"]) + bin_op("MatMult", grad_k_flat, p[(prefix + "wk")]["T"])) + bin_op("MatMult", grad_v_flat, p[(prefix + "wv")]["T"]))
+        make x := c["x"]
+        make inv1 := c["inv1"]
+        make projected1 := (grad_norm1 * p[(prefix + "attn_norm")])
+        make correction1 := ((np["mean"]((projected1 * x), (-1), true) * inv1) * inv1)
+        change grad_state := (grad_residual + (inv1 * (projected1 - (x * correction1))))
+        # py-aug: gradients[prefix + 'attn_norm'] += np.sum(grad_norm1 * x * inv1, axis=0)
+    }
+    make _ := np["add"]["at"](grad_embedding, inputs, grad_state)
+    yield [loss, gradients]
+}
+
+craft RVoidTransformer___loss_and_gradients_python(self, sequence) {
+    if (len(sequence) < 2) {
+        # py-stmt: raise RVoidTransformerError('training sequence must contain at least two tokens')
+    }
+    # py-assign: inputs, targets = (sequence[:-1], sequence[1:])
+    vary _tmp_assign := [sequence[slice_range(0, (-1))], sequence[slice_range(1, nothing)]]
+    make inputs := _tmp_assign[0]
+    make targets := _tmp_assign[1]
+    # py-assign: logits, cache = self._forward(inputs, need_cache=True)
+    change _tmp_assign := self["_forward"](inputs, true)
+    make logits := _tmp_assign[0]
+    make cache := _tmp_assign[1]
+    make length := len(targets)
+    vary probabilities := []
+    vary loss := 0.0
+    make logit_gradients := []
+    each _item in enumerate(targets) {
+        make probs := _softmax(logits[position])
+        make probability := max(probs[target], 1e-12)
+        change loss := (loss - math["log"](probability))
+        # py-aug: probs[target] -= 1.0
+        make _ := logit_gradients["append"]("[value / length for value in probs]")
+        make _ := probabilities["append"](probs)
+    }
+    change loss := (loss / length)
+    make cfg := self["config"]
+    # py-assign: d, f, hdim = (cfg.d_model, cfg.d_ff, self._head_dim)
+    change _tmp_assign := [cfg["d_model"], cfg["d_ff"], self["_head_dim"]]
+    make d := _tmp_assign[0]
+    make f := _tmp_assign[1]
+    make hdim := _tmp_assign[2]
+    make gradients := "{name: [0.0] * len(value) for name, value in self.parameters.items()}"
+    make embedding := self["parameters"]["token_embedding"]
+    make embedding_gradient := gradients["token_embedding"]
+    make final_norm_gradient := []
+    each position in range(length) {
+        make vector := cache["final_norm"][position]
+        make grad_norm := ([0.0] * d)
+        each token in range(VOCAB_SIZE) {
+            make grad_logit := logit_gradients[position][token]
+            vary base := (token * d)
+            if grad_logit {
+                each channel in range(d) {
+                    # py-aug: embedding_gradient[base + channel] += grad_logit * vector[channel]
+                    # py-aug: grad_norm[channel] += grad_logit * embedding[base + channel]
+                }
+            }
+        }
+        make _ := final_norm_gradient["append"](_rms_backward(cache["states"][position], grad_norm, self["parameters"]["final_norm"], cache["final_inverse"][position], gradients["final_norm"]))
+    }
+    vary state_gradient := final_norm_gradient
+    each layer in reversed(range(cfg["n_layers"])) {
+        make prefix := "layer." ++ text(layer) ++ "."
+        make layer_cache := cache["layers"][layer]
+        make state_in := layer_cache["states"]
+        make residual := layer_cache["residual"]
+        make norm2 := layer_cache["norm2"]
+        make hidden := layer_cache["hidden"]
+        make gates := layer_cache["gates"]
+        make ups := layer_cache["ups"]
+        make residual_gradient := "[list(row) for row in state_gradient]"
+        make norm2_gradient := []
+        each position in range(length) {
+            make grad_down_input := _linear_backward(hidden[position], state_gradient[position], self["parameters"][(prefix + "w_down")], gradients[(prefix + "w_down")], d)
+            make gate_gradient := "[grad_down_input[index] * ups[position][index] * _silu_derivative(gates[position][index]) for index in range(f)]"
+            make up_gradient := "[grad_down_input[index] * _silu(gates[position][index]) for index in range(f)]"
+            make from_gate := _linear_backward(norm2[position], gate_gradient, self["parameters"][(prefix + "w_gate")], gradients[(prefix + "w_gate")], f)
+            make from_up := _linear_backward(norm2[position], up_gradient, self["parameters"][(prefix + "w_up")], gradients[(prefix + "w_up")], f)
+            make grad_norm2 := "[from_gate[index] + from_up[index] for index in range(d)]"
+            vary from_norm := _rms_backward(residual[position], grad_norm2, self["parameters"][(prefix + "ffn_norm")], layer_cache["inv2"][position], gradients[(prefix + "ffn_norm")])
+            # py-assign: residual_gradient[position] = [residual_gradient[position][index] + from_norm[index] for index in range(d)]
+            change _tmp_assign := "[residual_gradient[position][index] + from_norm[index] for index in range(d)]"
+        }
+        make context_gradient := []
+        each position in range(length) {
+            make _ := context_gradient["append"](_linear_backward(layer_cache["context"][position], residual_gradient[position], self["parameters"][(prefix + "wo")], gradients[(prefix + "wo")], d))
+        }
+        make q_gradient := "[[[0.0] * hdim for _ in range(cfg.n_heads)] for _ in range(length)]"
+        make k_gradient_rotated := "[[[0.0] * hdim for _ in range(cfg.n_kv_heads)] for _ in range(length)]"
+        make v_gradient := "[[0.0] * self._kv_dim for _ in range(length)]"
+        make group_size := (cfg["n_heads"] // cfg["n_kv_heads"])
+        make scale := (1.0 / math["sqrt"](hdim))
+        each position in range(length) {
+            each head in range(cfg["n_heads"]) {
+                make group := (head // group_size)
+                vary base := (head * hdim)
+                make grad_context_head := context_gradient[position][slice_range(base, (base + hdim))]
+                change probabilities := layer_cache["probs"][position][head]
+                make probability_gradients := []
+                each _item in enumerate(probabilities) {
+                    make v_base := (group * hdim)
+                    make _ := probability_gradients["append"](_dot(grad_context_head, layer_cache["v_linear"][prior][slice_range(v_base, (v_base + hdim))]))
+                    each channel in range(hdim) {
+                        # py-aug: v_gradient[prior][v_base + channel] += probability * grad_context_head[channel]
+                    }
+                }
+                make projection := sum("(probabilities[index] * probability_gradients[index] for index in range(len(probabilities)))")
+                each _item in enumerate(probabilities) {
+                    make score_gradient := (probability * (probability_gradients[prior] - projection))
+                    each channel in range(hdim) {
+                        # py-aug: q_gradient[position][head][channel] += score_gradient * layer_cache['k'][prior][group][channel] * scale
+                        # py-aug: k_gradient_rotated[prior][group][channel] += score_gradient * layer_cache['q'][position][head][channel] * scale
+                    }
+                }
+            }
+        }
+        make q_linear_gradient := "[[0.0] * d for _ in range(length)]"
+        make k_linear_gradient := "[[0.0] * self._kv_dim for _ in range(length)]"
+        each position in range(length) {
+            each head in range(cfg["n_heads"]) {
+                vary inverse_rotated := _rope_inverse(q_gradient[position][head], position, cfg["rope_theta"])
+                vary base := (head * hdim)
+                # py-assign: q_linear_gradient[position][base:base + hdim] = inverse_rotated
+                change _tmp_assign := inverse_rotated
+            }
+            each head in range(cfg["n_kv_heads"]) {
+                vary inverse_rotated := _rope_inverse(k_gradient_rotated[position][head], position, cfg["rope_theta"])
+                vary base := (head * hdim)
+                # py-assign: k_linear_gradient[position][base:base + hdim] = inverse_rotated
+                change _tmp_assign := inverse_rotated
+            }
+        }
+        make norm1_gradient := []
+        each position in range(length) {
+            make from_q := _linear_backward(layer_cache["norm1"][position], q_linear_gradient[position], self["parameters"][(prefix + "wq")], gradients[(prefix + "wq")], d)
+            make from_k := _linear_backward(layer_cache["norm1"][position], k_linear_gradient[position], self["parameters"][(prefix + "wk")], gradients[(prefix + "wk")], self["_kv_dim"])
+            make from_v := _linear_backward(layer_cache["norm1"][position], v_gradient[position], self["parameters"][(prefix + "wv")], gradients[(prefix + "wv")], self["_kv_dim"])
+            make grad_norm1 := "[from_q[index] + from_k[index] + from_v[index] for index in range(d)]"
+            vary from_norm := _rms_backward(state_in[position], grad_norm1, self["parameters"][(prefix + "attn_norm")], layer_cache["inv1"][position], gradients[(prefix + "attn_norm")])
+            make _ := norm1_gradient["append"]("[residual_gradient[position][index] + from_norm[index] for index in range(d)]")
+        }
+        change state_gradient := norm1_gradient
+    }
+    each _item in enumerate(inputs) {
+        vary base := (token * d)
+        each channel in range(d) {
+            # py-aug: embedding_gradient[base + channel] += state_gradient[position][channel]
+        }
+    }
+    yield [loss, gradients]
+}
+
+craft RVoidTransformer___training_windows(self, documents) {
+    make windows := []
+    vary source_bytes := 0
+    vary token_count := 0
+    vary seen_windows := 0
+    make sampler := random["Random"](991)
+    make maximum_windows := (self["config"]["max_seq_len"] + 1)
+    each _item in documents {
+        make raw := source["encode"]("utf-8")
+        change source_bytes := (source_bytes + len(raw))
+        if (not raw) {
+            continue
+        }
+        make safe_name := Path(label)["name"]["replace"]("\n", " ")["replace"]("\r", " ")[slice_range(0, 160)]
+        make task_prefix := "# RVoid local Transformer task\n# Request: Recreate local module " ++ text(safe_name) ++ " in Reaper style.\n# Generate a complete Reaper program below.\n"["encode"]("utf-8")
+        make encoded := [BOS, task_prefix, raw, EOS]
+        change token_count := (token_count + len(raw))
+        if (len(encoded) <= maximum_windows) {
+            vary candidates := [encoded]
+        } else {
+            vary candidates := []
+            make stride := max(8, (self["config"]["max_seq_len"] // 2))
+            vary start := 0
+            while (start < (len(encoded) - 1)) {
+                make candidate := encoded[slice_range(start, (start + maximum_windows))]
+                if (len(candidate) >= 2) {
+                    make _ := candidates["append"](candidate)
+                }
+                if ((start + maximum_windows) >= len(encoded)) {
+                    break
+                }
+                change start := (start + stride)
+            }
+        }
+        each candidate in candidates {
+            change seen_windows := (seen_windows + 1)
+            if (len(windows) < MAX_TRAINING_WINDOWS) {
+                make _ := windows["append"](candidate)
+            } else {
+                make replacement := sampler["randrange"](seen_windows)
+                if (replacement < MAX_TRAINING_WINDOWS) {
+                    # py-assign: windows[replacement] = candidate
+                    vary _tmp_assign := candidate
+                }
+            }
+        }
+    }
+    if (not windows) {
+        # py-stmt: raise RVoidTransformerError('local corpus did not produce any training sequences')
+    }
+    yield [windows, source_bytes, token_count]
+}
+
+craft RVoidTransformer__train(self, documents) {
+    if (isinstance(steps, bool) or (not isinstance(steps, int)) or (not ((1 <= steps) and (steps <= 20000)))) {
+        # py-stmt: raise RVoidTransformerError('training steps must be in 1..20000')
+    }
+    if (isinstance(learning_rate, bool) or (not isinstance(learning_rate, [int, float])) or (not math["isfinite"](learning_rate)) or (not ((1e-05 <= learning_rate) and (learning_rate <= 0.02)))) {
+        # py-stmt: raise RVoidTransformerError('learning_rate must be finite and in 1e-5..0.02')
+    }
+    make prepared := []
+    make seen := set()
+    vary byte_count := 0
+    each item in documents {
+        if (len(prepared) >= MAX_DOCUMENTS) {
+            # py-stmt: raise RVoidTransformerError(f'corpus exceeds {MAX_DOCUMENTS} documents')
+        }
+        if isinstance(item, tuple) {
+            # py-assign: label, source = item
+            vary _tmp_assign := item
+            make label := _tmp_assign[0]
+            make source := _tmp_assign[1]
+        } else {
+            # py-assign: label, source = ('local-memory', item)
+            vary _tmp_assign := ["local-memory", item]
+            make label := _tmp_assign[0]
+            make source := _tmp_assign[1]
+        }
+        if ((not isinstance(label, str)) or (not isinstance(source, str))) {
+            # py-stmt: raise TypeError('documents must be text or (label, text) pairs')
+        }
+        make encoded := source["encode"]("utf-8")
+        if ((not encoded) or (len(encoded) > MAX_FILE_BYTES)) {
+            continue
+        }
+        make digest := hashlib["sha256"](encoded)["digest"]()
+        if (digest in seen) {
+            continue
+        }
+        make _ := seen["add"](digest)
+        if ((byte_count + len(encoded)) > MAX_CORPUS_BYTES) {
+            # py-stmt: raise RVoidTransformerError('training corpus byte budget exceeded')
+        }
+        make _ := prepared["append"]([label[slice_range(0, 512)], source])
+        change byte_count := (byte_count + len(encoded))
+    }
+    if (not prepared) {
+        # py-stmt: raise RVoidTransformerError('no eligible local documents were supplied')
+    }
+    # py-assign: windows, source_bytes, token_count = self._training_windows(prepared)
+    vary _tmp_assign := self["_training_windows"](prepared)
+    make windows := _tmp_assign[0]
+    make source_bytes := _tmp_assign[1]
+    make token_count := _tmp_assign[2]
+    if ((self["training_documents"] + len(prepared)) > MAX_DOCUMENTS) {
+        # py-stmt: raise RVoidTransformerError('cumulative training document budget exceeded')
+    }
+    if ((self["training_bytes"] + source_bytes) > MAX_CORPUS_BYTES) {
+        # py-stmt: raise RVoidTransformerError('cumulative training byte budget exceeded')
+    }
+    if ((self["training_tokens"] + token_count) > MAX_TRAINING_BYTES) {
+        # py-stmt: raise RVoidTransformerError('cumulative training token budget exceeded')
+    }
+    make rng := random["Random"](seed)
+    make _ := rng["shuffle"](windows)
+    make validation := pick((len(windows) >= 10), windows[slice_range((-max(1, (len(windows) // 10))), nothing)], windows[slice_range((-1), nothing)])
+    vary training := pick((len(windows) > len(validation)), windows[slice_range(0, (-len(validation)))], windows)
+    if (not training) {
+        change training := windows
+    }
+    make evaluation := (validation or training[slice_range(0, 1)])
+    make initial_loss := self["_average_loss"](training[slice_range(0, min(4, len(training)))])
+    # py-assign: beta1, beta2, epsilon, weight_decay = (0.9, 0.999, 1e-08, 0.01)
+    change _tmp_assign := [0.9, 0.999, 1e-08, 0.01]
+    make beta1 := _tmp_assign[0]
+    make beta2 := _tmp_assign[1]
+    make epsilon := _tmp_assign[2]
+    make weight_decay := _tmp_assign[3]
+    make clip_norm := 1.0
+    if (self["_np_parameters"] != nothing) {
+        make np := self["_np"]
+        vary first_moment := "{name: np.zeros_like(values) for name, values in self._np_parameters.items()}"
+        vary second_moment := "{name: np.zeros_like(values) for name, values in self._np_parameters.items()}"
+        each step in range(1, (steps + 1)) {
+            vary sequence := training[((step - 1) % len(training))]
+            # py-assign: loss, gradients = self._loss_and_gradients_numpy(sequence)
+            change _tmp_assign := self["_loss_and_gradients_numpy"](sequence)
+            make loss := _tmp_assign[0]
+            make gradients := _tmp_assign[1]
+            vary gradient_norm := math["sqrt"](sum("(float(np.sum(value * value)) for value in gradients.values())"))
+            if ((not math["isfinite"](loss)) or (not math["isfinite"](gradient_norm))) {
+                # py-stmt: raise RVoidTransformerError('non-finite loss or gradient detected; training stopped')
+            }
+            vary clip := (clip_norm / max(clip_norm, gradient_norm))
+            vary beta1_correction := (1.0 - (beta1 ** step))
+            vary beta2_correction := (1.0 - (beta2 ** step))
+            each _item in self["_np_parameters"]["items"]() {
+                vary value := (gradients[name] * clip)
+                # py-assign: first_moment[name] = beta1 * first_moment[name] + (1.0 - beta1) * value
+                change _tmp_assign := ((beta1 * first_moment[name]) + ((1.0 - beta1) * value))
+                # py-assign: second_moment[name] = beta2 * second_moment[name] + (1.0 - beta2) * value * value
+                change _tmp_assign := ((beta2 * second_moment[name]) + (((1.0 - beta2) * value) * value))
+                vary m_hat := (first_moment[name] / beta1_correction)
+                vary v_hat := (second_moment[name] / beta2_correction)
+                change parameters := (parameters - (learning_rate * ((m_hat / (np["sqrt"](v_hat) + epsilon)) + (weight_decay * parameters))))
+            }
+            # py-aug: self.training_steps += 1
+            # py-assign: self.last_loss = float(loss)
+            change _tmp_assign := float(loss)
+            if ((progress != nothing) and ((step == 1) or ((step % 10) == 0) or (step == steps))) {
+                make _ := progress("train", step, steps, float(loss))
+            }
+        }
+        make _ := self["_sync_lists_from_numpy"]()
+    } else {
+        vary first_moment := "{name: [0.0] * len(values) for name, values in self.parameters.items()}"
+        vary second_moment := "{name: [0.0] * len(values) for name, values in self.parameters.items()}"
+        each step in range(1, (steps + 1)) {
+            vary sequence := training[((step - 1) % len(training))]
+            # py-assign: loss, gradients = self._loss_and_gradients_python(sequence)
+            change _tmp_assign := self["_loss_and_gradients_python"](sequence)
+            make loss := _tmp_assign[0]
+            make gradients := _tmp_assign[1]
+            make norm_squared := sum("(value * value for values in gradients.values() for value in values)")
+            vary gradient_norm := math["sqrt"](norm_squared)
+            if ((not math["isfinite"](loss)) or (not math["isfinite"](gradient_norm))) {
+                # py-stmt: raise RVoidTransformerError('non-finite loss or gradient detected; training stopped')
+            }
+            vary clip := (clip_norm / max(clip_norm, gradient_norm))
+            vary beta1_correction := (1.0 - (beta1 ** step))
+            vary beta2_correction := (1.0 - (beta2 ** step))
+            each _item in self["parameters"]["items"]() {
+                make moment := first_moment[name]
+                make variance := second_moment[name]
+                make grad := gradients[name]
+                each index in range(len(parameters)) {
+                    vary value := (grad[index] * clip)
+                    # py-assign: moment[index] = beta1 * moment[index] + (1.0 - beta1) * value
+                    change _tmp_assign := ((beta1 * moment[index]) + ((1.0 - beta1) * value))
+                    # py-assign: variance[index] = beta2 * variance[index] + (1.0 - beta2) * value * value
+                    change _tmp_assign := ((beta2 * variance[index]) + (((1.0 - beta2) * value) * value))
+                    vary m_hat := (moment[index] / beta1_correction)
+                    vary v_hat := (variance[index] / beta2_correction)
+                    # py-aug: parameters[index] -= learning_rate * (m_hat / (math.sqrt(v_hat) + epsilon) + weight_decay * parameters[index])
+                }
+            }
+            # py-aug: self.training_steps += 1
+            # py-assign: self.last_loss = loss
+            change _tmp_assign := loss
+            if ((progress != nothing) and ((step == 1) or ((step % 10) == 0) or (step == steps))) {
+                make _ := progress("train", step, steps, loss)
+            }
+        }
+    }
+    make final_loss := self["_average_loss"](training[slice_range(0, min(8, len(training)))])
+    make validation_loss := self["_average_loss"](evaluation[slice_range(0, min(8, len(evaluation)))])
+    # py-assign: self.trained = True
+    change _tmp_assign := true
+    # py-aug: self.training_documents += len(prepared)
+    # py-aug: self.training_bytes += source_bytes
+    # py-aug: self.training_tokens += token_count
+    each _item in prepared {
+        if ((len(self["training_sources"]) < 256) and (not (label in self["training_sources"]))) {
+            make _ := self["training_sources"]["append"](label)
+        }
+    }
+    yield TransformerTrainingReport(len(prepared), source_bytes, token_count, VOCAB_SIZE, steps, initial_loss, final_loss, validation_loss, self["digest"]())
+}
+
+craft RVoidTransformer___average_loss(self, windows) {
+    if (not windows) {
+        yield 0.0
+    }
+    make values := []
+    each sequence in windows {
+        # py-assign: inputs, targets = (sequence[:-1], sequence[1:])
+        vary _tmp_assign := [sequence[slice_range(0, (-1))], sequence[slice_range(1, nothing)]]
+        make inputs := _tmp_assign[0]
+        make targets := _tmp_assign[1]
+        # py-assign: logits, _cache = self._forward(inputs)
+        change _tmp_assign := self["_forward"](inputs)
+        make logits := _tmp_assign[0]
+        make _cache := _tmp_assign[1]
+        if (self["_np_parameters"] != nothing) {
+            make np := self["_np"]
+            make shifted := (logits - np["max"](logits, (-1), true))
+            vary probabilities := np["exp"](shifted)
+            change probabilities := (probabilities / np["sum"](probabilities, (-1), true))
+            vary loss := (-float(np["mean"](np["log"](np["maximum"](probabilities[[np["arange"](len(targets)), targets]], 1e-12)))))
+        } else {
+            vary loss := 0.0
+            each _item in enumerate(targets) {
+                vary probabilities := _softmax(logits[position])
+                change loss := (loss - math["log"](max(probabilities[target], 1e-12)))
+            }
+            change loss := (loss / len(targets))
+        }
+        make _ := values["append"](loss)
+    }
+    yield (sum(values) / len(values))
+}
+
+craft RVoidTransformer__train_directory(self, root) {
+    make base := Path(root)["expanduser"]()
+    if (base["is_symlink"]() or (not base["is_dir"]())) {
+        # py-stmt: raise RVoidTransformerError('training root must be an existing non-symlink directory')
+    }
+    make resolved := base["resolve"]()
+    make documents := []
+    vary byte_count := 0
+    vary visited := 0
+    vary skipped := 0
+    each _item in os["walk"](resolved, false) {
+        make current := Path(directory)
+        # py-assign: dirnames[:] = sorted((name for name in dirnames if name.casefold() not in EXCLUDED_DIRECTORIES and (not (current / name).is_symlink())))
+        vary _tmp_assign := sorted("(name for name in dirnames if name.casefold() not in EXCLUDED_DIRECTORIES and (not (current / name).is_symlink()))")
+        each filename in sorted(filenames) {
+            make path := (current / filename)
+            if (path["is_symlink"]() or (not path["is_file"]()) or (not (path["suffix"]["casefold"]() in SOURCE_EXTENSIONS))) {
+                continue
+            }
+            change visited := (visited + 1)
+            if (visited > MAX_DOCUMENTS) {
+                # py-stmt: raise RVoidTransformerError(f'project has more than {MAX_DOCUMENTS} source candidates')
+            }
+            # py-try
+            make flags := bin_op("BitOr", os["O_RDONLY"], getattr(os, "O_NOFOLLOW", 0))
+            make descriptor := os["open"](path, flags)
+            # py-with: os.fdopen(descriptor, 'rb')
+            make details := os["fstat"](handle["fileno"]())
+            if ((not stat["S_ISREG"](details["st_mode"])) or (not ((0 < details["st_size"]) and (details["st_size"] <= MAX_FILE_BYTES)))) {
+                change skipped := (skipped + 1)
+                continue
+            }
+            if ((byte_count + details["st_size"]) > MAX_CORPUS_BYTES) {
+                change skipped := (skipped + 1)
+                continue
+            }
+            make raw := handle["read"]((MAX_FILE_BYTES + 1))
+            if (len(raw) != details["st_size"]) {
+                change skipped := (skipped + 1)
+                continue
+            }
+            make source := raw["decode"]("utf-8")
+            # py-except (OSError, UnicodeError)
+            change skipped := (skipped + 1)
+            continue
+            if SECRET_PATTERN["search"](source) {
+                change skipped := (skipped + 1)
+                continue
+            }
+            # py-try
+            make relative := path["relative_to"](resolved)["as_posix"]()
+            # py-except ValueError
+            change skipped := (skipped + 1)
+            continue
+            make _ := documents["append"]([relative, source])
+            change byte_count := (byte_count + len(raw))
+            if ((progress != nothing) and ((len(documents) % 100) == 0)) {
+                make _ := progress("scan", len(documents), byte_count, 0.0)
+            }
+        }
+    }
+    if (not documents) {
+        # py-stmt: raise RVoidTransformerError('no eligible, non-secret UTF-8 source files were found')
+    }
+    yield self["train"](documents, steps, learning_rate, progress)
+}
+
+craft RVoidTransformer__generate(self, prompt) {
+    if (not self["trained"]) {
+        # py-stmt: raise RVoidTransformerError('RVoid Transformer has no trained checkpoint; train it on a local corpus first')
+    }
+    if ((not isinstance(prompt, str)) or (len(prompt["encode"]("utf-8")) > MAX_PROMPT_BYTES)) {
+        # py-stmt: raise RVoidTransformerError(f'prompt must be text up to {MAX_PROMPT_BYTES} UTF-8 bytes')
+    }
+    if (isinstance(max_new_tokens, bool) or (not isinstance(max_new_tokens, int)) or (not ((1 <= max_new_tokens) and (max_new_tokens <= MAX_GENERATION_TOKENS)))) {
+        # py-stmt: raise RVoidTransformerError(f'max_new_tokens must be in 1..{MAX_GENERATION_TOKENS}')
+    }
+    if (isinstance(temperature, bool) or (not isinstance(temperature, [int, float])) or (not math["isfinite"](temperature)) or (not ((0.05 <= temperature) and (temperature <= 2.0)))) {
+        # py-stmt: raise RVoidTransformerError('temperature must be finite and in 0.05..2.0')
+    }
+    if (isinstance(top_k, bool) or (not isinstance(top_k, int)) or (not ((1 <= top_k) and (top_k <= VOCAB_SIZE)))) {
+        # py-stmt: raise RVoidTransformerError(f'top_k must be in 1..{VOCAB_SIZE}')
+    }
+    vary tokens := [BOS, self["tokenizer"]["encode"](prompt)]
+    if (len(tokens) > self["config"]["max_seq_len"]) {
+        change tokens := [BOS, tokens[slice_range((-(self["config"]["max_seq_len"] - 1)), nothing)]]
+    }
+    make rng := random["Random"](seed)
+    make generated := []
+    vary stopped := false
+    each _ in range(max_new_tokens) {
+        make context := tokens[slice_range((-self["config"]["max_seq_len"]), nothing)]
+        # py-assign: logits, _cache = self._forward(context)
+        vary _tmp_assign := self["_forward"](context)
+        make logits := _tmp_assign[0]
+        make _cache := _tmp_assign[1]
+        make row := logits[(-1)]
+        make scaled := "[value / float(temperature) for value in row]"
+        make candidates := sorted(range((EOS + 1)), "lambda token: (-scaled[token], token)")[slice_range(0, top_k)]
+        make candidate_probs := _softmax("[scaled[token] for token in candidates]")
+        vary next_token := rng["choices"](candidates, candidate_probs, 1)[0]
+        if (next_token == EOS) {
+            change stopped := true
+            break
+        }
+        if (next_token == BOS) {
+            change next_token := 10
+        }
+        make _ := generated["append"](next_token)
+        make _ := tokens["append"](next_token)
+    }
+    yield TransformerGeneration(self["tokenizer"]["decode"](generated), len(generated), stopped, self["model_id"])
+}
+
+craft RVoidTransformer__generate_program(self, specification) {
+    # Generate a whole Reaper source unit from a task-conditioned local prompt.
+    make clean := " "["join"](str(specification)["split"]())
+    if (not clean) {
+        # py-stmt: raise RVoidTransformerError('program specification cannot be empty')
+    }
+    make prompt := (("# RVoid local Transformer task\n# Request: " + clean[slice_range(0, 4000)]) + "\n# Generate a complete Reaper program below.\n")
+    yield self["generate"](prompt, max_new_tokens, temperature, top_k, seed)
+}
+
+craft RVoidTransformer___parameter_manifest(self) {
+    make manifest := []
+    vary offset := 0
+    each name in sorted(self["parameters"]) {
+        make values := self["parameters"][name]
+        make shape := self["parameter_shapes"][name]
+        make _ := manifest["append"]({"name": name, "shape": list(shape), "offset": offset, "count": len(values)})
+        change offset := (offset + len(values))
+    }
+    yield manifest
+}
+
+craft RVoidTransformer___serialized(self) {
+    make values := []
+    each name in sorted(self["parameters"]) {
+        make _ := values["extend"](self["parameters"][name])
+    }
+    # py-try
+    make parameter_bytes := struct["pack"](("<" + ("f" * len(values))))
+    # py-except (OverflowError, struct.error)
+    # py-stmt: raise RVoidTransformerError(f'checkpoint contains invalid parameters: {error}') from error
+    make metadata := {"schema": SCHEMA, "model_id": self["model_id"], "tokenizer": TOKENIZER_SCHEMA, "config": self["config"]["__dict__"], "training": {"trained": self["trained"], "documents": self["training_documents"], "bytes": self["training_bytes"], "tokens": self["training_tokens"], "steps": self["training_steps"], "last_loss": self["last_loss"], "sources": self["training_sources"][slice_range(0, 256)]}, "parameter_manifest": self["_parameter_manifest"]()}
+    make header := json["dumps"](metadata, false, true, [",", ":"])["encode"]("utf-8")
+    if (len(header) > 1000000) {
+        # py-stmt: raise RVoidTransformerError('checkpoint metadata exceeds its size limit')
+    }
+    make body := (((MAGIC + struct["pack"]("<I", len(header))) + header) + parameter_bytes)
+    make digest := hashlib["sha256"](body)["digest"]()
+    yield [(body + digest), digest]
+}
+
+craft RVoidTransformer__digest(self) {
+    # py-assign: _encoded, digest = self._serialized()
+    vary _tmp_assign := self["_serialized"]()
+    make _encoded := _tmp_assign[0]
+    make digest := _tmp_assign[1]
+    yield digest["hex"]()
+}
+
+craft RVoidTransformer__save(self, path) {
+    if (not self["trained"]) {
+        # py-stmt: raise RVoidTransformerError('cannot save untrained Transformer weights')
+    }
+    make target := pick((path != nothing), Path(path), default_transformer_path())
+    if target["is_symlink"]() {
+        # py-stmt: raise RVoidTransformerError('refusing to replace a symbolic-link checkpoint')
+    }
+    # py-assign: encoded, _digest = self._serialized()
+    vary _tmp_assign := self["_serialized"]()
+    make encoded := _tmp_assign[0]
+    make _digest := _tmp_assign[1]
+    if (len(encoded) > MAX_CHECKPOINT_BYTES) {
+        # py-stmt: raise RVoidTransformerError('Transformer checkpoint exceeds its size budget')
+    }
+    make _ := target["parent"]["mkdir"](true, true)
+    # py-assign: descriptor, temporary_name = tempfile.mkstemp(prefix=target.name + '.', suffix='.tmp', dir=str(target.parent))
+    change _tmp_assign := tempfile["mkstemp"]((target["name"] + "."), ".tmp", str(target["parent"]))
+    make descriptor := _tmp_assign[0]
+    make temporary_name := _tmp_assign[1]
+    make temporary := Path(temporary_name)
+    # py-try
+    # py-with: os.fdopen(descriptor, 'wb')
+    make _ := handle["write"](encoded)
+    make _ := handle["flush"]()
+    make _ := os["fsync"](handle["fileno"]())
+    # py-try
+    make _ := os["chmod"](temporary, 384)
+    # py-except OSError
+    # pass
+    make _ := temporary["replace"](target)
+    # py-try
+    make _ := os["chmod"](target, 384)
+    # py-except OSError
+    # pass
+    # py-except Exception
+    make _ := temporary["unlink"](true)
+    # py-stmt: raise
+    yield target
+}
+
+# @classmethod
+craft RVoidTransformer__load(cls, path) {
+    make target := Path(path)["expanduser"]()
+    if (target["is_symlink"]() or (not target["is_file"]())) {
+        # py-stmt: raise RVoidTransformerError('checkpoint must be a regular non-symlink file')
+    }
+    # py-try
+    make flags := bin_op("BitOr", os["O_RDONLY"], getattr(os, "O_NOFOLLOW", 0))
+    make descriptor := os["open"](target, flags)
+    # py-with: os.fdopen(descriptor, 'rb')
+    make data := handle["read"]((MAX_CHECKPOINT_BYTES + 1))
+    # py-except OSError
+    # py-stmt: raise RVoidTransformerError(f'cannot read Transformer checkpoint: {error}') from error
+    if ((len(data) > MAX_CHECKPOINT_BYTES) or (len(data) < ((8 + 4) + 32)) or (not data["startswith"](MAGIC))) {
+        # py-stmt: raise RVoidTransformerError('Transformer checkpoint size or magic is invalid')
+    }
+    # py-assign: body, digest = (data[:-32], data[-32:])
+    vary _tmp_assign := [data[slice_range(0, (-32))], data[slice_range((-32), nothing)]]
+    make body := _tmp_assign[0]
+    make digest := _tmp_assign[1]
+    if (hashlib["sha256"](body)["digest"]() != digest) {
+        # py-stmt: raise RVoidTransformerError('Transformer checkpoint SHA-256 verification failed')
+    }
+    make header_size := struct["unpack"]("<I", body[slice_range(8, 12)])[0]
+    if ((not ((1 <= header_size) and (header_size <= 1000000))) or ((12 + header_size) > len(body))) {
+        # py-stmt: raise RVoidTransformerError('Transformer checkpoint metadata length is invalid')
+    }
+    # py-try
+    make metadata := json["loads"](body[slice_range(12, (12 + header_size))]["decode"]("utf-8"))
+    # py-except (UnicodeError, json.JSONDecodeError, RecursionError)
+    # py-stmt: raise RVoidTransformerError(f'Transformer checkpoint metadata is invalid: {error}') from error
+    if ((not isinstance(metadata, dict)) or (metadata["get"]("schema") != SCHEMA) or (metadata["get"]("tokenizer") != TOKENIZER_SCHEMA)) {
+        # py-stmt: raise RVoidTransformerError('unsupported Transformer checkpoint schema or tokenizer')
+    }
+    make model_id := metadata["get"]("model_id")
+    if ((not isinstance(model_id, str)) or (not model_id["strip"]()) or (len(model_id) > 128)) {
+        # py-stmt: raise RVoidTransformerError('Transformer checkpoint model identity is invalid')
+    }
+    make config := TransformerConfig["from_dict"](metadata["get"]("config"))
+    make model := cls(config, model_id, 1)
+    make manifest := metadata["get"]("parameter_manifest")
+    if ((not isinstance(manifest, list)) or (len(manifest) != len(model["parameters"]))) {
+        # py-stmt: raise RVoidTransformerError('Transformer parameter manifest is invalid')
+    }
+    make expected_names := sorted(model["parameters"])
+    vary expected_offset := 0
+    each _item in zip(sorted(manifest, "lambda row: row.get('name', '') if isinstance(row, dict) else ''"), expected_names) {
+        if ((not isinstance(entry, dict)) or (entry["get"]("name") != expected_name)) {
+            # py-stmt: raise RVoidTransformerError('Transformer parameter manifest name mismatch')
+        }
+        make shape := entry["get"]("shape")
+        vary count := entry["get"]("count")
+        make offset := entry["get"]("offset")
+        if ((shape != list(model["parameter_shapes"][expected_name])) or (count != len(model["parameters"][expected_name])) or (offset != expected_offset)) {
+            # py-stmt: raise RVoidTransformerError('Transformer parameter manifest shape or offset mismatch')
+        }
+        change expected_offset := (expected_offset + count)
+    }
+    make parameter_bytes := body[slice_range((12 + header_size), nothing)]
+    if ((len(parameter_bytes) != (expected_offset * 4)) or (expected_offset > MAX_PARAMETER_COUNT)) {
+        # py-stmt: raise RVoidTransformerError('Transformer parameter payload length is invalid')
+    }
+    make unpacked := struct["unpack"](("<" + ("f" * expected_offset)), parameter_bytes)
+    vary index := 0
+    each name in expected_names {
+        vary count := len(model["parameters"][name])
+        make values := list(unpacked[slice_range(index, (index + count))])
+        if any("(not math.isfinite(value) or abs(value) > 1000000.0 for value in values)") {
+            # py-stmt: raise RVoidTransformerError('Transformer checkpoint contains non-finite or excessive weights')
+        }
+        # py-assign: model.parameters[name] = values
+        change _tmp_assign := values
+        change index := (index + count)
+    }
+    make training := metadata["get"]("training")
+    if ((not isinstance(training, dict)) or (not isinstance(training["get"]("trained"), bool))) {
+        # py-stmt: raise RVoidTransformerError('Transformer training metadata is invalid')
+    }
+    # py-try
+    # py-assign: model.training_documents = int(training.get('documents', 0))
+    change _tmp_assign := int(training["get"]("documents", 0))
+    # py-assign: model.training_bytes = int(training.get('bytes', 0))
+    change _tmp_assign := int(training["get"]("bytes", 0))
+    # py-assign: model.training_tokens = int(training.get('tokens', 0))
+    change _tmp_assign := int(training["get"]("tokens", 0))
+    # py-assign: model.training_steps = int(training.get('steps', 0))
+    change _tmp_assign := int(training["get"]("steps", 0))
+    # py-assign: model.last_loss = float(training.get('last_loss', 0.0))
+    change _tmp_assign := float(training["get"]("last_loss", 0.0))
+    # py-except (TypeError, ValueError, OverflowError)
+    # py-stmt: raise RVoidTransformerError('Transformer training metadata contains invalid values') from error
+    if ((not ((0 <= model["training_documents"]) and (model["training_documents"] <= MAX_DOCUMENTS))) or (not ((0 <= model["training_bytes"]) and (model["training_bytes"] <= MAX_CORPUS_BYTES))) or (not ((0 <= model["training_tokens"]) and (model["training_tokens"] <= MAX_TRAINING_BYTES))) or (not ((0 <= model["training_steps"]) and (model["training_steps"] <= 20000))) or (not math["isfinite"](model["last_loss"])) or (model["last_loss"] < 0)) {
+        # py-stmt: raise RVoidTransformerError('Transformer training statistics exceed bounds')
+    }
+    make sources := training["get"]("sources", [])
+    if ((not isinstance(sources, list)) or (len(sources) > 256) or any("(not isinstance(item, str) or len(item) > 512 for item in sources)")) {
+        # py-stmt: raise RVoidTransformerError('Transformer training sources metadata is invalid')
+    }
+    # py-assign: model.training_sources = list(sources)
+    change _tmp_assign := list(sources)
+    # py-assign: model.trained = training['trained']
+    change _tmp_assign := training["trained"]
+    if (not model["trained"]) {
+        # py-stmt: raise RVoidTransformerError('Transformer checkpoint has no trained weights')
+    }
+    make _ := model["_sync_numpy_from_lists"]()
+    yield model
+}
+
+craft train_transformer_project(root) {
+    make model := RVoidTransformer(config)
+    make report := model["train_directory"](root, steps, learning_rate, progress)
+    make artifact := model["save"](output_path)
+    yield [model, report, artifact]
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("reaper-rvoid-transformer", "Train and run the local RVoid decoder-only Transformer")
+    make commands := parser["add_subparsers"]("command", true)
+    make info_parser := commands["add_parser"]("info", "show local Transformer checkpoint status")
+    make _ := info_parser["add_argument"]("--model", Path, default_transformer_path())
+    make train_parser := commands["add_parser"]("train", "train on an explicitly selected local source tree")
+    make _ := train_parser["add_argument"]("--root", Path, true)
+    make _ := train_parser["add_argument"]("--model", Path, default_transformer_path())
+    make _ := train_parser["add_argument"]("--steps", int, 100)
+    make _ := train_parser["add_argument"]("--learning-rate", float, 0.001)
+    make generate_parser := commands["add_parser"]("generate", "generate a complete Reaper program from a request")
+    make _ := generate_parser["add_argument"]("--model", Path, default_transformer_path())
+    make _ := generate_parser["add_argument"]("--prompt", true)
+    make _ := generate_parser["add_argument"]("--max-tokens", int, 4096)
+    make args := parser["parse_args"](argv)
+    # py-try
+    if (args["command"] == "info") {
+        if args["model"]["is_file"]() {
+            vary model := RVoidTransformer["load"](args["model"])
+            emit json["dumps"](model["info"](), false, 2)
+        } else {
+            emit json["dumps"]({"schema": SCHEMA, "trained": false, "checkpoint": str(args["model"]), "network": false}, false, 2)
+        }
+        yield 0
+    }
+    if (args["command"] == "train") {
+        # py-assign: model, report, artifact = train_transformer_project(args.root, output_path=args.model, steps=args.steps, learning_rate=args.learning_rate)
+        vary _tmp_assign := train_transformer_project(args["root"], args["model"], args["steps"], args["learning_rate"])
+        vary model := _tmp_assign[0]
+        make report := _tmp_assign[1]
+        make artifact := _tmp_assign[2]
+        emit json["dumps"]({"report": report["__dict__"], "checkpoint": str(artifact), "model": model["info"]()}, false, 2)
+        yield 0
+    }
+    vary model := RVoidTransformer["load"](args["model"])
+    make result := model["generate_program"](args["prompt"], args["max_tokens"])
+    emit result["text"]
+    yield 0
+    # py-except (OSError, RVoidTransformerError, ValueError)
+    make _ := parser["exit"](2, "reaper-rvoid-transformer: " ++ text(error) ++ "\n")
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

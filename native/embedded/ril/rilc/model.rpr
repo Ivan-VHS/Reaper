@@ -1,0 +1,30 @@
+# Converted from Python: native/embedded/ril/rilc/model.py
+# Target language: Reaper (.rpr)
+
+# Typed intermediate representation for Reaper Instruction Language.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass, field
+# py-import: from typing import Optional
+# class Parameter
+# py-ann: name: str
+# py-ann: type_name: str
+# class Instruction
+# py-ann: opcode: str
+# py-ann: result: Optional[str]
+# py-ann: args: tuple[str, ...]
+# py-ann: line: int
+# class BasicBlock
+# py-ann: name: str
+make instructions := field(list)
+make line := 0
+# class Function
+# py-ann: name: str
+# py-ann: parameters: list[Parameter]
+# py-ann: return_type: str
+# py-ann: blocks: list[BasicBlock]
+make external := false
+make line := 0
+# class Module
+# py-ann: name: str
+# py-ann: functions: list[Function]
+make source_path := "<memory>"

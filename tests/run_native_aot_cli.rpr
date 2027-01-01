@@ -1,0 +1,34 @@
+# Converted from Python: tests/run_native_aot_cli.py
+# Target language: Reaper (.rpr)
+
+# Run a static ELF image emitted by reaper-native-aot.
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: import pathlib
+# py-import: import subprocess
+# py-import: import sys
+craft main() {
+    if (len(sys["argv"]) != 2) {
+        emit "usage: run_native_aot_cli.py <image.elf>"
+        yield 2
+    }
+    if ((sys["platform"] != "linux") or (not (os["uname"]()["machine"] in ["x86_64", "amd64"]))) {
+        emit "Reaper native AOT CLI execution requires Linux x86-64"
+        yield 2
+    }
+    make image := pathlib["Path"](sys["argv"][1])
+    if (not image["is_file"]()) {
+        # py-stmt: raise FileNotFoundError(f'native AOT image is missing: {image}')
+    }
+    make _ := image["chmod"](448)
+    make result := subprocess["run"]([str(image)], subprocess["DEVNULL"], subprocess["PIPE"], subprocess["PIPE"], false, 5)
+    if (result["returncode"] != 42) {
+        # py-stmt: raise RuntimeError(f"expected process exit status 42, got {result.returncode}; stderr={result.stderr.decode(errors='replace')!r}")
+    }
+    emit "Reaper native AOT CLI: source compiled and executable ran successfully"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

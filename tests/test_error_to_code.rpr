@@ -1,0 +1,165 @@
+# Converted from Python: tests/test_error_to_code.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.error_to_code import amplify_runtime_error, execute_with_amplification, run_with_bounded_retry
+# py-import: from reaper.errors import ReaperRuntimeError
+# class ErrorToCodeTests(unittest.TestCase)
+craft ErrorToCodeTests__test_report_is_deterministic_and_does_not_copy_sensitive_payloads(self) {
+    make error := ReaperRuntimeError("password=do-not-copy-this-message", "glitch", {"token": "secret-payload"})
+    make first := amplify_runtime_error(error, "index.refresh", true, ("a" * 64))
+    make second := amplify_runtime_error(error, "index.refresh", true, ("a" * 64))
+    make serialized := json["dumps"](first, false)
+    make _ := self["assertEqual"](first["report_id"], second["report_id"])
+    make _ := self["assertNotIn"]("do-not-copy-this-message", serialized)
+    make _ := self["assertNotIn"]("secret-payload", serialized)
+    make _ := self["assertNotIn"]("password", serialized)
+    make _ := self["assertEqual"](first["diagnostic"]["code"], error["code"])
+    make _ := self["assertEqual"](first["repair"]["automatic_execution"], false)
+    make _ := self["assertEqual"](first["repair"]["human_review_required"], true)
+}
+
+craft ErrorToCodeTests__test_unknown_failure_metadata_is_sanitized_in_the_report(self) {
+    make error := ReaperRuntimeError("message must not be copied", "token=private-value", "token=private-value", "token=private-value", "token=private-value")
+    make report := amplify_runtime_error(error, "safe.report")
+    make serialized := json["dumps"](report, false)
+    make _ := self["assertNotIn"]("private-value", serialized)
+    make _ := self["assertEqual"](report["diagnostic"]["kind"], "unclassified")
+    make _ := self["assertEqual"](report["diagnostic"]["severity"], "error")
+    make _ := self["assertEqual"](report["diagnostic"]["stage"], "runtime")
+    make _ := self["assertEqual"](report["diagnostic"]["recommended_action"], "inspect")
+}
+
+craft ErrorToCodeTests__test_report_keys_match_the_versioned_schema_contract(self) {
+    make root := Path(__file__)["resolve"]()["parents"][1]
+    make schema := json["loads"](((root / "schemas") / "runtime-error-to-code.v1.schema.json")["read_text"]("utf-8"))
+    make report := amplify_runtime_error(ReaperRuntimeError("fixture", "bug"), "compiler.parse")
+    make _ := self["assertEqual"](set(report), set(schema["required"]))
+    make _ := self["assertFalse"](schema["additionalProperties"])
+    make _ := self["assertEqual"](schema["properties"]["schema"]["const"], report["schema"])
+}
+
+craft ErrorToCodeTests__test_idempotency_flag_must_be_a_boolean(self) {
+    make calls := []
+    # py-with: self.assertRaises(TypeError)
+    make _ := execute_with_amplification("lambda: calls.append(1)", "flag.check", 1)
+    # py-with: self.assertRaises(TypeError)
+    make _ := amplify_runtime_error(ReaperRuntimeError("fixture", "glitch"), "flag.check", 1)
+    make _ := self["assertEqual"](calls, [])
+}
+
+craft ErrorToCodeTests__test_only_explicitly_idempotent_retryable_glitches_get_a_handler(self) {
+    make eligible := amplify_runtime_error(ReaperRuntimeError("transient", "glitch"), "cache.refresh", true)
+    make _ := self["assertEqual"](eligible["handler"]["state"], "generated")
+    make _ := self["assertIn"]("execute_with_amplification", eligible["handler"]["code"])
+    make _ := self["assertTrue"](eligible["retry"]["eligible"])
+    make _ := compile(eligible["handler"]["code"], "<generated-handler>", "exec")
+    make _ := compile(eligible["regression_test"]["code"], "<generated-test>", "exec")
+    make not_idempotent := amplify_runtime_error(ReaperRuntimeError("transient", "glitch"), "payment.capture", false)
+    make _ := self["assertEqual"](not_idempotent["handler"]["state"], "not-generated")
+    make _ := self["assertFalse"](not_idempotent["retry"]["eligible"])
+    make fault := amplify_runtime_error(ReaperRuntimeError("resource lost", "fault"), "device.flash", true)
+    make _ := self["assertEqual"](fault["handler"]["state"], "not-generated")
+    make _ := self["assertFalse"](fault["retry"]["eligible"])
+}
+
+craft ErrorToCodeTests__test_explicit_idempotent_glitch_retries_with_bounded_backoff(self) {
+    make calls := []
+    make delays := []
+    craft operation() {
+        make _ := calls["append"]((len(calls) + 1))
+        if (len(calls) < 3) {
+            # py-stmt: raise ReaperRuntimeError('temporary', kind='glitch')
+        }
+        yield "recovered"
+    }
+
+    make result := run_with_bounded_retry(operation, true, 3, 0.01, 0.02, delays["append"])
+    make _ := self["assertEqual"](result, "recovered")
+    make _ := self["assertEqual"](calls, [1, 2, 3])
+    make _ := self["assertEqual"](delays, [0.01, 0.02])
+}
+
+craft ErrorToCodeTests__test_fault_and_non_retryable_glitch_are_never_retried(self) {
+    each error in [ReaperRuntimeError("restore me", "fault"), ReaperRuntimeError("not transient", "glitch", false)] {
+        make calls := []
+        craft operation() {
+            make _ := calls["append"](1)
+            # py-stmt: raise error
+        }
+
+        # py-with: self.subTest(kind=error.kind), self.assertRaises(ReaperRuntimeError)
+        make _ := run_with_bounded_retry(operation, true, 4, "lambda _: self.fail('unexpected retry')")
+        make _ := self["assertEqual"](len(calls), 1)
+    }
+}
+
+craft ErrorToCodeTests__test_non_idempotent_execution_runs_once_and_attaches_a_report(self) {
+    make calls := []
+    make expected := ReaperRuntimeError("must not retry", "glitch")
+    craft operation() {
+        make _ := calls["append"](1)
+        # py-stmt: raise expected
+    }
+
+    # py-with: self.assertRaises(ReaperRuntimeError)
+    make _ := execute_with_amplification(operation, "transaction.commit", false, "lambda _: self.fail('unexpected retry')")
+    make _ := self["assertIs"](raised["exception"], expected)
+    make _ := self["assertEqual"](len(calls), 1)
+    make _ := self["assertEqual"](expected["amplification"]["diagnostic"]["code"], expected["code"])
+}
+
+craft ErrorToCodeTests__test_non_typed_exception_is_not_retried(self) {
+    make calls := []
+    craft operation() {
+        make _ := calls["append"](1)
+        # py-stmt: raise OSError('transport unavailable')
+    }
+
+    # py-with: self.assertRaises(OSError)
+    make _ := execute_with_amplification(operation, "network.lookup", true, 3, "lambda _: self.fail('unexpected retry')")
+    make _ := self["assertEqual"](len(calls), 1)
+}
+
+craft ErrorToCodeTests__test_retry_callback_can_only_restrict_the_default_policy(self) {
+    make calls := []
+    craft operation() {
+        make _ := calls["append"](1)
+        # py-stmt: raise ReaperRuntimeError('transient', kind='glitch')
+    }
+
+    # py-with: self.assertRaises(ReaperRuntimeError)
+    make _ := run_with_bounded_retry(operation, true, 3, "lambda _: False", "lambda _: self.fail('unexpected retry')")
+    make _ := self["assertEqual"](len(calls), 1)
+}
+
+craft ErrorToCodeTests__test_operation_and_fingerprint_are_validated_before_execution(self) {
+    make calls := []
+    craft operation() {
+        make _ := calls["append"](1)
+        yield "unsafe"
+    }
+
+    each _item in [["../outside", nothing], ["", nothing], ["valid.operation", "not-a-sha256"]] {
+        # py-with: self.subTest(operation_id=operation_id, fingerprint=fingerprint)
+        # py-with: self.assertRaises(ValueError)
+        make _ := execute_with_amplification(operation, operation_id, fingerprint, true)
+    }
+    make _ := self["assertEqual"](calls, [])
+}
+
+craft ErrorToCodeTests__test_retry_budget_and_delay_limits_are_enforced(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := run_with_bounded_retry("lambda: None", false)
+    # py-with: self.assertRaises(ValueError)
+    make _ := run_with_bounded_retry("lambda: None", true, 6)
+    # py-with: self.assertRaises(ValueError)
+    make _ := run_with_bounded_retry("lambda: None", true, 2.1)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

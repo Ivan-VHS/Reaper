@@ -1,0 +1,84 @@
+# Converted from Python: tests/test_gui_builder_flow_import.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.gui_builder_flow_import import FlowImportError, import_flow_file, load_theme_tokens, project_from_legacy_flow_source
+# py-import: from reaper.gui_builder_project import resolve_project_layout, validate_project
+# class LegacyFlowUiImportTests(unittest.TestCase)
+craft LegacyFlowUiImportTests__test_nested_controls_become_the_canonical_rgui_tree(self) {
+    make source := "\nimport ui_schema\nflow nested -> Window {\n  title: \"Nested screen\"\n  width: 800\n  height: 600\n  theme: \"test\"\n  children: [\n    Panel { id: \"outer\" x: 8 y: 8 w: 500 h: 400 children: [\n      Grid { id: \"tiles\" x: 12 y: 12 w: 460 h: 320 cols: 2 children: [\n        Button { id: \"go\" label: \"Open Project\" x: 0 y: 0 w: 180 h: 40 on_click: launch_app }\n      ] }\n    ] }\n  ]\n}\n"
+    make project := project_from_legacy_flow_source(source)
+    make _ := self["assertEqual"](project["schema"], "reaper.gui-builder.v1")
+    make _ := self["assertEqual"](validate_project(project), project)
+    make _ := self["assertEqual"](len(resolve_project_layout(project)), 4)
+    make grid := next("(node for node in project['nodes'] if node['text'] == 'tiles')")
+    make _ := self["assertEqual"]([grid["component"], grid["layout"], grid["grid_columns"]], ["panel", "grid", 2])
+    make _ := self["assertIn"]("launch_app", project["metadata"]["description"])
+    make _ := self["assertEqual"](project["nodes"][(-1)]["on_click"], "")
+}
+
+craft LegacyFlowUiImportTests__test_theme_tokens_are_discovered_and_mapped(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "src")["mkdir"]()
+    make theme_path := (root / "theme.tokens.json")
+    make _ := theme_path["write_text"](json["dumps"]({"name": "DAK-RPR-QUIET-PRISM", "palette": {"bg": "#0D0D0D", "surface": "#FFFFFF", "text_on_dark": "#FFFFFF", "muted": "#777777", "accent": "#FFD600", "border": "#0D0D0D", "text_on_light": "#0D0D0D", "cobalt": "#0055FF"}}), "utf-8")
+    make source_path := ((root / "src") / "builder.ui.rpr")
+    make _ := source_path["write_text"]("flow deck -> Window { title: \"Deck\" children: [Button { id: \"play\" label: \"Play\" }] }", "utf-8")
+    make _ := self["assertEqual"](load_theme_tokens(theme_path)["name"], "DAK-RPR-QUIET-PRISM")
+    make project := import_flow_file(source_path, false)
+    make _ := self["assertEqual"](project["theme"]["accent"], "#FFD600")
+    make _ := self["assertIn"]("cobalt=#0055FF", project["metadata"]["description"])
+}
+
+craft LegacyFlowUiImportTests__test_import_writes_project_without_modifying_source(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make source := (root / "test.rpr")
+    make original := "b'flow screen -> Window { title: \"Test\" children: [Label { id: \"name\" text: \"Reaper\" }] }'"
+    make _ := source["write_bytes"](original)
+    make output := (root / "screen.rgui.json")
+    make project := import_flow_file(source, output)
+    make _ := self["assertTrue"](output["is_file"]())
+    make _ := self["assertEqual"](source["read_bytes"](), original)
+    make data := json["loads"](output["read_text"]("utf-8"))
+    make _ := self["assertEqual"](data, project)
+}
+
+craft LegacyFlowUiImportTests__test_escaped_strings_and_utf8_capacity(self) {
+    vary source := "flow screen -> Window {\n            title: \"Escape\"\n            children: [Label { id: \"caption\" text: \"quote: \\\" and slash: \\\\\" }]\n        }"
+    make project := project_from_legacy_flow_source(source)
+    make _ := self["assertIn"]("quote: \"", project["nodes"][1]["text"])
+    make too_long := ("я" * 64)
+    change source := "flow screen -> Window { children: [Label { id: \"caption\" text: \"" ++ text(too_long) ++ "\" }] }"
+    # py-with: self.assertRaisesRegex(FlowImportError, '127-byte native UTF-8')
+    make _ := project_from_legacy_flow_source(source)
+}
+
+craft LegacyFlowUiImportTests__test_rejects_executable_syntax_unknown_fields_and_duplicates(self) {
+    make invalid_sources := ["flow x -> Window { children: [Button { id: \"b\" label: danger() }] }", "import os\nflow x -> Window { children: [] }", "flow x -> Window { title: \"a\" title: \"b\" children: [] }", "flow x -> Window { children: [Button { id: \"b\" command: \"launch\" }] }", "flow x -> Window { children: [Widget { id: \"w\" }] }", "flow x -> Window { width: 1.5 children: [] }"]
+    each source in invalid_sources {
+        # py-with: self.subTest(source=source), self.assertRaises(FlowImportError)
+        make _ := project_from_legacy_flow_source(source)
+    }
+}
+
+craft LegacyFlowUiImportTests__test_rejects_duplicate_ids_invalid_geometry_and_slider_ranges(self) {
+    make duplicate := "flow x -> Window { children: [\n          Panel { id: \"same\" }, Button { id: \"SAME\" }\n        ] }"
+    # py-with: self.assertRaisesRegex(FlowImportError, 'duplicate legacy component id')
+    make _ := project_from_legacy_flow_source(duplicate)
+    make invalid_size := "flow x -> Window { children: [Panel { id: \"panel\" w: -5 }] }"
+    # py-with: self.assertRaises(FlowImportError)
+    make _ := project_from_legacy_flow_source(invalid_size)
+    make invalid_slider := "flow x -> Window { children: [\n          Slider { id: \"gain\" min: 10 max: 0 value: 5 }\n        ] }"
+    # py-with: self.assertRaisesRegex(FlowImportError, 'slider requires')
+    make _ := project_from_legacy_flow_source(invalid_slider)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,192 @@
+# Converted from Python: reaper/universum_ir_v1.py
+# Target language: Reaper (.rpr)
+
+# Universum IR v1 adapter for the initial scalar/CFG reference profile.
+#
+# This module does not implement the full Universum IR operation registry. It
+# validates the portable scalar profile, normalizes the envelope internally, and
+# delegates execution to the already-verified VHS-IR v2 scalar engine.
+# py-import: from __future__ import annotations
+# py-import: from collections.abc import Iterable, Mapping
+# py-import: from typing import Any
+# py-import: from .vhs_ir_v2 import ExecutionResult, VerificationReport, VHSIRDiagnostic, VHSIRExecutionError, execute_module as _execute_vhs, verify_module as _verify_vhs
+make SCHEMA_ID := "universum.ir.v1"
+make SCHEMA_VERSION := "1.0.0"
+make _SUPPORTED_OPCODES := ["const.int", "const.bool", "value.copy", "arith.add.checked"]
+make _SUPPORTED_TERMINATORS := ["return", "branch", "conditional_branch", "unreachable"]
+make _SUPPORTED_TYPE_KINDS := ["integer", "boolean", "unit"]
+# class UniversumIRDiagnostic(ValueError)
+# Stable Universum IR verification diagnostic.
+craft UniversumIRDiagnostic____init__(self, code, message) {
+    make _ := super()["__init__"](message)
+    # py-assign: self.code = code
+    vary _tmp_assign := code
+    # py-assign: self.message = message
+    change _tmp_assign := message
+}
+
+# class UniversumIRExecutionError(RuntimeError)
+# Stable Universum IR scalar execution diagnostic.
+craft UniversumIRExecutionError____init__(self, code, message) {
+    make _ := super()["__init__"](message)
+    # py-assign: self.code = code
+    vary _tmp_assign := code
+    # py-assign: self.message = message
+    change _tmp_assign := message
+}
+
+craft _fail(code, message) {
+    # py-stmt: raise UniversumIRDiagnostic(code, message)
+}
+
+craft _normalize_for_scalar_vm(module) {
+    if (not isinstance(module, Mapping)) {
+        make _ := _fail("UNIV-IR-E0001", "module must be an object")
+    }
+    if ((module["get"]("schema") != SCHEMA_ID) or (module["get"]("version") != SCHEMA_VERSION)) {
+        make _ := _fail("UNIV-IR-E0005", "unsupported Universum IR schema/version")
+    }
+    make semantic := module["get"]("semantic_profile")
+    if (not isinstance(semantic, Mapping)) {
+        make _ := _fail("UNIV-IR-E0100", "semantic_profile must be an object")
+    }
+    make required_semantics := {"evaluation_order": "left-to-right", "integer_overflow": "checked", "floating_point": "ieee-754-strict", "null_model": "option-result", "exception_model": "mixed", "allocation_model": "value", "concurrency_model": "single-threaded", "string_model": "utf8", "dynamic_dispatch": "static"}
+    if (set(semantic) != set(required_semantics)) {
+        make _ := _fail("UNIV-IR-E0101", "scalar semantic_profile must contain the complete v1 field set")
+    }
+    each _item in required_semantics["items"]() {
+        if (semantic["get"](key) != expected) {
+            make _ := _fail("UNIV-IR-E0101", "scalar profile requires semantic_profile." ++ text(key) ++ "=" ++ text(expected))
+        }
+    }
+    make target_policy := module["get"]("target_policy")
+    make expected_target_policy := {"mode": "portable", "permitted_triples": [], "required_features": [], "forbidden_features": [], "abi_binding": "late-bound"}
+    if ((not isinstance(target_policy, Mapping)) or (set(target_policy) != set(expected_target_policy))) {
+        make _ := _fail("UNIV-IR-E0102", "scalar target_policy must contain the complete portable v1 field set")
+    }
+    each _item in expected_target_policy["items"]() {
+        if (target_policy["get"](key) != expected) {
+            make _ := _fail("UNIV-IR-E0103", "scalar profile requires target_policy." ++ text(key) ++ "=" ++ text(expected))
+        }
+    }
+    if ((module["get"]("target_profile") != nothing) or (not (module["get"]("target_profiles") in [nothing, []]))) {
+        make _ := _fail("UNIV-IR-E0103", "portable scalar profile must not embed a target ABI")
+    }
+    if (not (module["get"]("layout_sets") in [nothing, []])) {
+        make _ := _fail("UNIV-IR-E0103", "scalar reference profile does not consume target layout sets")
+    }
+    if module["get"]("extensions") {
+        make _ := _fail("UNIV-IR-E0104", "unqualified extensions are not executable in the scalar profile")
+    }
+    if module["get"]("requested_capabilities") {
+        make _ := _fail("UNIV-IR-E0105", "initial scalar profile does not use host capabilities")
+    }
+    make runtime := module["get"]("runtime_profile")
+    make runtime_fields := ["execution_model", "memory_models", "exception_model", "concurrency_model"]
+    if ((not isinstance(runtime, Mapping)) or (set(runtime) != runtime_fields)) {
+        make _ := _fail("UNIV-IR-E0106", "runtime_profile must contain the complete v1 field set")
+    }
+    if (runtime["get"]("execution_model") != "reference-vm") {
+        make _ := _fail("UNIV-IR-E0106", "scalar profile requires the reference-vm execution model")
+    }
+    if ((runtime["get"]("memory_models") != ["value"]) or (runtime["get"]("concurrency_model") != "single-threaded") or (runtime["get"]("exception_model") != semantic["exception_model"])) {
+        make _ := _fail("UNIV-IR-E0107", "scalar profile supports value memory, mixed exceptions and single-threaded execution only")
+    }
+    make effects := module["get"]("declared_effects", [])
+    if ((not isinstance(effects, list)) or any("(effect != 'panic' for effect in effects)")) {
+        make _ := _fail("UNIV-IR-E0108", "scalar profile supports only the panic effect")
+    }
+    make types := module["get"]("types")
+    if (not isinstance(types, list)) {
+        make _ := _fail("UNIV-IR-E0109", "types must be an array")
+    }
+    each record in types {
+        if (not isinstance(record, Mapping)) {
+            make _ := _fail("UNIV-IR-E0110", "type records must be objects")
+        }
+        if (not (record["get"]("kind") in _SUPPORTED_TYPE_KINDS)) {
+            make _ := _fail("UNIV-IR-E0111", "unsupported scalar-profile type kind: " ++ text(record["get"]("kind")))
+        }
+        if (record["get"]("ownership_model") != "value") {
+            make _ := _fail("UNIV-IR-E0112", "scalar profile requires value ownership")
+        }
+    }
+    make functions := module["get"]("functions")
+    if (not isinstance(functions, list)) {
+        make _ := _fail("UNIV-IR-E0113", "functions must be an array")
+    }
+    each function in functions {
+        if ((not isinstance(function, Mapping)) or (function["get"]("memory_model") != "value")) {
+            make _ := _fail("UNIV-IR-E0114", "scalar profile functions must use value memory")
+        }
+        make blocks := function["get"]("blocks")
+        if (not isinstance(blocks, list)) {
+            make _ := _fail("UNIV-IR-E0115", "function blocks must be an array")
+        }
+        each block in blocks {
+            if (not isinstance(block, Mapping)) {
+                make _ := _fail("UNIV-IR-E0116", "basic blocks must be objects")
+            }
+            make terminator := block["get"]("terminator")
+            if ((not isinstance(terminator, Mapping)) or (not (terminator["get"]("kind") in _SUPPORTED_TERMINATORS))) {
+                make _ := _fail("UNIV-IR-E0117", "unsupported scalar-profile terminator")
+            }
+            make instructions := block["get"]("instructions")
+            if (not isinstance(instructions, list)) {
+                make _ := _fail("UNIV-IR-E0118", "block instructions must be an array")
+            }
+            each instruction in instructions {
+                if (not isinstance(instruction, Mapping)) {
+                    make _ := _fail("UNIV-IR-E0119", "instructions must be objects")
+                }
+                make opcode := instruction["get"]("opcode")
+                if (not (opcode in _SUPPORTED_OPCODES)) {
+                    make _ := _fail("UNIV-IR-E0120", "opcode is not executable in scalar profile: " ++ text(opcode))
+                }
+                each token_field in ["memory_token_in", "memory_token_out", "effect_token_in", "effect_token_out"] {
+                    if (instruction["get"](token_field) != nothing) {
+                        make _ := _fail("UNIV-IR-E0121", text(token_field) ++ " is not implemented by the scalar executor")
+                    }
+                }
+            }
+        }
+    }
+    make normalized := dict(module)
+    # py-assign: normalized['schema'] = 'vhs.ir.v2'
+    vary _tmp_assign := "vhs.ir.v2"
+    # py-assign: normalized['version'] = '2.0.0'
+    change _tmp_assign := "2.0.0"
+    yield normalized
+}
+
+craft _rebrand_verifier_error(error) {
+    make code := error["code"]["replace"]("VHS-IR-", "UNIV-IR-")
+    yield UniversumIRDiagnostic(code, error["message"])
+}
+
+craft _rebrand_execution_error(error) {
+    make code := error["code"]["replace"]("VHS-XR", "UNIV-XR")
+    yield UniversumIRExecutionError(code, error["message"])
+}
+
+craft verify_module(module) {
+    # Verify a Universum IR module against the initial scalar/CFG profile.
+    make normalized := _normalize_for_scalar_vm(module)
+    # py-try
+    yield _verify_vhs(normalized)
+    # py-except VHSIRDiagnostic
+    # py-stmt: raise _rebrand_verifier_error(error) from error
+}
+
+craft execute_module(module) {
+    # Execute only the verified scalar/CFG subset of Universum IR.
+    make normalized := _normalize_for_scalar_vm(module)
+    # py-try
+    yield _execute_vhs(normalized, entry_point, arguments, host_capabilities, max_steps, timeout_ms)
+    # py-except VHSIRDiagnostic
+    # py-stmt: raise _rebrand_verifier_error(error) from error
+    # py-except VHSIRExecutionError
+    # py-stmt: raise _rebrand_execution_error(error) from error
+}
+
+make __all__ := ["SCHEMA_ID", "SCHEMA_VERSION", "UniversumIRDiagnostic", "UniversumIRExecutionError", "VerificationReport", "ExecutionResult", "verify_module", "execute_module"]

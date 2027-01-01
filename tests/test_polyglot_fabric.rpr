@@ -1,0 +1,194 @@
+# Converted from Python: tests/test_polyglot_fabric.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import threading
+# py-import: import time
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: import sys
+# py-import: from reaper.polyglot_fabric import FabricError, TaskResult, execute_graph, extract_loom, load_fleet_tasks, parse_loom, parse_project_manifest
+# class LoomContainerTests(unittest.TestCase)
+craft LoomContainerTests__test_parses_multiple_languages_and_unescapes_reserved_markers(self) {
+    make source := "\n"["join"](["#!vhs-loom/1", "%%vhs:unit {\"id\":\"policy\",\"language\":\"reaper\",\"path\":\"src/policy.rpr\"}", "export craft answer() { yield 42 }", "%%vhs:end", "%%vhs:unit {\"id\":\"helper\",\"language\":\"python\",\"path\":\"tools/helper.py\"}", "print(\"mixed\")", "\\%%vhs:end", "%%vhs:end"])
+    make units := parse_loom(source)
+    make _ := self["assertEqual"]("[unit.language for unit in units]", ["reaper", "python"])
+    make _ := self["assertEqual"](units[0]["path"], "src/policy.rpr")
+    make _ := self["assertEqual"](units[1]["source"], "print(\"mixed\")\n%%vhs:end")
+}
+
+craft LoomContainerTests__test_extracts_sources_without_overwriting_existing_files(self) {
+    make source := "\n"["join"](["#!vhs-loom/1", "%%vhs:unit {\"id\":\"core\",\"language\":\"c11\",\"path\":\"native/core.c\"}", "int core(void) { return 42; }", "%%vhs:end", "%%vhs:unit {\"id\":\"tool\",\"language\":\"python\",\"path\":\"tools/run.py\"}", "print(\"ready\")", "%%vhs:end"])
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make bundle := (root / "sample.loom")
+    make destination := (root / "out")
+    make _ := bundle["write_text"](source, "utf-8")
+    make extracted := extract_loom(bundle, destination)
+    make _ := self["assertEqual"](len(extracted), 2)
+    make _ := self["assertIn"]("return 42", ((destination / "native") / "core.c")["read_text"]("utf-8"))
+    # py-with: self.assertRaises(FabricError)
+    make _ := extract_loom(bundle, destination)
+}
+
+craft LoomContainerTests__test_rejects_path_traversal_duplicate_ids_and_language_mismatch(self) {
+    make cases := ["\n"["join"](["#!vhs-loom/1", "%%vhs:unit {\"id\":\"x\",\"language\":\"python\",\"path\":\"../outside.py\"}", "print(1)", "%%vhs:end"]), "\n"["join"](["#!vhs-loom/1", "%%vhs:unit {\"id\":\"x\",\"language\":\"python\",\"path\":\"a.py\"}", "print(1)", "%%vhs:end", "%%vhs:unit {\"id\":\"x\",\"language\":\"python\",\"path\":\"b.py\"}", "print(2)", "%%vhs:end"]), "\n"["join"](["#!vhs-loom/1", "%%vhs:unit {\"id\":\"x\",\"language\":\"rust\",\"path\":\"a.py\"}", "fn main() {}", "%%vhs:end"])]
+    each source in cases {
+        # py-with: self.subTest(source=source)
+        # py-with: self.assertRaises(FabricError)
+        make _ := parse_loom(source)
+    }
+}
+
+craft LoomContainerTests__test_accepts_slint_and_archival_language_units(self) {
+    make source := "\n"["join"](["#!vhs-loom/1", "%%vhs:unit {\"id\":\"view\",\"language\":\"slint\",\"path\":\"ui/main.slint\"}", "export component MainWindow {}", "%%vhs:end", "%%vhs:unit {\"id\":\"archive\",\"language\":\"malbolge\",\"path\":\"archive/seed.mb\"}", "('&%:# !~}|{", "%%vhs:end"])
+    make units := parse_loom(source)
+    make _ := self["assertEqual"]("[unit.language for unit in units]", ["slint", "malbolge"])
+}
+
+craft LoomContainerTests__test_rejects_unclosed_and_nested_units(self) {
+    # py-with: self.assertRaises(FabricError)
+    make _ := parse_loom("\n"["join"](["#!vhs-loom/1", "%%vhs:unit {\"id\":\"a\",\"language\":\"python\",\"path\":\"a.py\"}", "print(1)"]))
+    # py-with: self.assertRaises(FabricError)
+    make _ := parse_loom("\n"["join"](["#!vhs-loom/1", "%%vhs:unit {\"id\":\"a\",\"language\":\"python\",\"path\":\"a.py\"}", "%%vhs:unit {\"id\":\"b\",\"language\":\"rust\",\"path\":\"b.rs\"}", "fn main() {}", "%%vhs:end"]))
+}
+
+# class FleetGraphTests(unittest.TestCase)
+craft FleetGraphTests__test_aggregates_namespaced_tasks_and_reports_missing_checkouts(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make workspace := Path(temp)
+    each _item in [["Reaper", "build/reaper"], ["Pytyliki", "build/pytyliki"]] {
+        make checkout := (workspace / repo_name)
+        make _ := (checkout / ".git")["mkdir"](true)
+        make polyglot := (checkout / "polyglot")
+        make _ := polyglot["mkdir"]()
+        make document := {"schema": "vhs.polyglot-project.v1", "languages": [{"id": "python", "role": "test host", "maturity": "partial"}], "tasks": [{"id": "test", "language": "python", "argv": [sys["executable"], "-c", "pass"], "outputs": [output]}]}
+        make _ := (polyglot / "project.v1.json")["write_text"](json["dumps"](document), "utf-8")
+    }
+    make fleet := {"schema": "vhs.polyglot-fleet.v1", "repositories": [{"id": "reaper", "path": "Reaper"}, {"id": "pytyliki", "path": "Pytyliki"}, {"id": "dind", "path": "DIND"}]}
+    make manifest := (workspace / "fleet.json")
+    make _ := manifest["write_text"](json["dumps"](fleet), "utf-8")
+    # py-assign: tasks, skipped = load_fleet_tasks(workspace, manifest)
+    vary _tmp_assign := load_fleet_tasks(workspace, manifest)
+    make tasks := _tmp_assign[0]
+    make skipped := _tmp_assign[1]
+    make _ := self["assertEqual"]("[task.task_id for task in tasks]", ["pytyliki.test", "reaper.test"])
+    make _ := self["assertEqual"]("{task.outputs[0] for task in tasks}", ["Pytyliki/build/pytyliki", "Reaper/build/reaper"])
+    make _ := self["assertEqual"](skipped, [["dind", "checkout directory is missing"]])
+}
+
+# class TaskGraphTests(unittest.TestCase)
+craft TaskGraphTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+}
+
+craft TaskGraphTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft TaskGraphTests__manifest(self, tasks) {
+    yield {"schema": "vhs.polyglot-project.v1", "languages": [{"id": "python"}, {"id": "c11"}, {"id": "reaper"}], "tasks": tasks}
+}
+
+craft TaskGraphTests__test_parallel_branches_join_only_after_dependencies_finish(self) {
+    make tasks := parse_project_manifest(self["manifest"]([{"id": "python-tests", "language": "python", "argv": [sys["executable"], "-c", "pass"], "outputs": ["build/python"]}, {"id": "native-build", "language": "c11", "argv": [sys["executable"], "-c", "pass"], "outputs": ["build/native"]}, {"id": "package", "language": "reaper", "argv": [sys["executable"], "-c", "pass"], "depends_on": ["python-tests", "native-build"], "outputs": ["dist/app"]}]), self["root"])
+    make lock := threading["Lock"]()
+    make active := 0
+    make peak := 0
+    make finished := set()
+    make package_started_after := false
+    craft fake_execute(task) {
+        # py-stmt: nonlocal active, peak, package_started_after
+        # py-with: lock
+        if (task["task_id"] == "package") {
+            make package_started_after := ["python-tests", "native-build"]["issubset"](finished)
+        }
+        change active := (active + 1)
+        make peak := max(peak, active)
+        make _ := time["sleep"](0.05)
+        # py-with: lock
+        change active := (active - 1)
+        make _ := finished["add"](task["task_id"])
+        yield TaskResult(task["task_id"], "passed", 0)
+    }
+
+    make results := execute_graph(tasks, 2, fake_execute)
+    make _ := self["assertEqual"]("[item.status for item in results]", ["passed", "passed", "passed"])
+    make _ := self["assertGreaterEqual"](peak, 2)
+    make _ := self["assertTrue"](package_started_after)
+}
+
+craft TaskGraphTests__test_failed_dependency_skips_only_its_downstream_branch(self) {
+    make tasks := parse_project_manifest(self["manifest"]([{"id": "bad", "language": "python", "argv": ["fake-python"], "outputs": ["build/bad"]}, {"id": "good", "language": "c11", "argv": ["fake-c"], "outputs": ["build/good"]}, {"id": "blocked", "language": "reaper", "argv": ["fake-reaper"], "depends_on": ["bad"], "outputs": ["build/blocked"]}, {"id": "continues", "language": "reaper", "argv": ["fake-reaper"], "depends_on": ["good"], "outputs": ["build/continues"]}]), self["root"])
+    make called := []
+    craft fake_execute(task) {
+        make _ := called["append"](task["task_id"])
+        make status := pick((task["task_id"] == "bad"), "failed", "passed")
+        yield TaskResult(task["task_id"], status, pick((status == "failed"), 1, 0))
+    }
+
+    make results := "{item.task_id: item for item in execute_graph(tasks, max_workers=3, execute=fake_execute)}"
+    make _ := self["assertEqual"](results["bad"]["status"], "failed")
+    make _ := self["assertEqual"](results["blocked"]["status"], "skipped")
+    make _ := self["assertEqual"](results["good"]["status"], "passed")
+    make _ := self["assertEqual"](results["continues"]["status"], "passed")
+    make _ := self["assertNotIn"]("blocked", called)
+}
+
+craft TaskGraphTests__test_serializes_tasks_that_share_undeclared_outputs(self) {
+    make tasks := parse_project_manifest(self["manifest"]([{"id": "first", "language": "python", "argv": ["fake"], "cwd": "."}, {"id": "second", "language": "c11", "argv": ["fake"], "cwd": "."}]), self["root"])
+    make lock := threading["Lock"]()
+    make active := 0
+    make peak := 0
+    craft fake_execute(task) {
+        # py-stmt: nonlocal active, peak
+        # py-with: lock
+        change active := (active + 1)
+        make peak := max(peak, active)
+        make _ := time["sleep"](0.02)
+        # py-with: lock
+        change active := (active - 1)
+        yield TaskResult(task["task_id"], "passed")
+    }
+
+    make _ := execute_graph(tasks, 2, fake_execute)
+    make _ := self["assertEqual"](peak, 1)
+}
+
+craft TaskGraphTests__test_validates_unknown_dependency_and_cycle(self) {
+    # py-with: self.assertRaises(FabricError)
+    make _ := parse_project_manifest(self["manifest"]([{"id": "a", "language": "python", "argv": ["x"], "depends_on": ["missing"]}]), self["root"])
+    # py-with: self.assertRaises(FabricError)
+    make _ := parse_project_manifest(self["manifest"]([{"id": "a", "language": "python", "argv": ["x"], "depends_on": ["b"]}, {"id": "b", "language": "c11", "argv": ["x"], "depends_on": ["a"]}]), self["root"])
+}
+
+craft TaskGraphTests__test_rejects_shell_command_strings(self) {
+    each argv in [["bash", "-lc", "echo unsafe"], ["cmd.exe", "/c", "echo unsafe"], ["powershell", "-Command", "Write-Host unsafe"], ["C:\\Windows\\System32\\cmd.exe", "/c", "echo unsafe"], ["env", "bash", "-c", "echo unsafe"], ["sudo", "--", "sh", "-c", "echo unsafe"]] {
+        # py-with: self.subTest(argv=argv)
+        # py-with: self.assertRaises(FabricError)
+        make _ := parse_project_manifest(self["manifest"]([{"id": "shell", "language": "python", "argv": argv}]), self["root"])
+    }
+}
+
+craft TaskGraphTests__test_rejects_workspace_escape_and_undeclared_language(self) {
+    # py-with: self.assertRaises(FabricError)
+    make _ := parse_project_manifest(self["manifest"]([{"id": "escape", "language": "python", "argv": ["x"], "cwd": "../"}]), self["root"])
+    # py-with: self.assertRaises(FabricError)
+    make _ := parse_project_manifest({"schema": "vhs.polyglot-project.v1", "languages": [{"id": "python"}], "tasks": [{"id": "bad", "language": "rust", "argv": ["x"]}]}, self["root"])
+}
+
+craft TaskGraphTests__test_executes_real_argv_without_a_shell(self) {
+    make tasks := parse_project_manifest(self["manifest"]([{"id": "python-smoke", "language": "python", "argv": [sys["executable"], "-c", "print('polyglot-ok')"]}]), self["root"])
+    make result := execute_graph(tasks, 1)[0]
+    make _ := self["assertEqual"](result["status"], "passed")
+    make _ := self["assertIn"]("polyglot-ok", result["stdout"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

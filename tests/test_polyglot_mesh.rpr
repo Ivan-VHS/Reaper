@@ -1,0 +1,176 @@
+# Converted from Python: tests/test_polyglot_mesh.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import asyncio
+# py-import: import json
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.polyglot_mesh import MeshError, RuntimeMesh
+# class PolyglotMeshTests(unittest.TestCase)
+craft PolyglotMeshTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+    make _ := (self["root"] / ".vhs")["mkdir"]()
+    make _ := ((self["root"] / "peer") / ".vhs")["mkdir"](true)
+    make peer := {"schema": "vhs.polyglot-mesh.peer.v1", "version": 1, "repository": "test/fixture", "runtimes": [{"id": "python", "language": "Python", "probe_any": [[sys["executable"], "--version"]], "max_parallel": 2, "tasks": {"echo": {"cwd": ".", "files": {"smoke.py": "print('mesh-ok')\n"}, "source_file": "smoke.py", "steps": [["{toolchain}", "{source}"]], "timeout_ms": 2000}, "slow": {"cwd": ".", "argv": [sys["executable"], "-c", "import time; time.sleep(2)"], "timeout_ms": 50}}}]}
+    make _ := (((self["root"] / "peer") / ".vhs") / "polyglot-mesh.peer.v1.json")["write_text"](json["dumps"](peer), "utf-8")
+    make central := {"schema": "vhs.polyglot-mesh.v1", "version": 1, "service": {"host": "127.0.0.1", "port": 18765, "max_parallel": 2, "max_pending": 8, "default_timeout_ms": 1000, "max_timeout_ms": 5000, "max_output_bytes": 1024, "probe_interval_seconds": 30, "probe_timeout_ms": 1000}, "peer_manifests": ["peer/.vhs/polyglot-mesh.peer.v1.json"]}
+    # py-assign: self.manifest = self.root / '.vhs' / 'polyglot-mesh.v1.json'
+    change _tmp_assign := ((self["root"] / ".vhs") / "polyglot-mesh.v1.json")
+    make _ := self["manifest"]["write_text"](json["dumps"](central), "utf-8")
+}
+
+craft PolyglotMeshTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft PolyglotMeshTests__test_probe_and_task_execution(self) {
+    # async function
+    craft run() {
+        make mesh := RuntimeMesh["from_manifest"](self["manifest"])
+        make runtime_id := "fixture/python"
+        make status := mesh["probe_runtime"](runtime_id)
+        make _ := self["assertEqual"](status["status"], "online")
+        make _ := self["assertEqual"](status["toolchain"], sys["executable"])
+        make result := mesh["run_task"](runtime_id, "echo")
+        make _ := self["assertEqual"](result["status"], "ok")
+        make _ := self["assertIn"]("mesh-ok", result["stdout"])
+    }
+
+    make _ := asyncio["run"](run())
+}
+
+craft PolyglotMeshTests__test_timeout_is_reported_and_child_is_reaped(self) {
+    # async function
+    craft run() {
+        make mesh := RuntimeMesh["from_manifest"](self["manifest"])
+        make _ := mesh["probe_all"]()
+        make result := mesh["run_task"]("fixture/python", "slow")
+        make _ := self["assertEqual"](result["status"], "timeout")
+    }
+
+    make _ := asyncio["run"](run())
+}
+
+craft PolyglotMeshTests__test_run_all_dispatches_online_peers_concurrently(self) {
+    make peer_path := (((self["root"] / "peer") / ".vhs") / "polyglot-mesh.peer.v1.json")
+    make peer := json["loads"](peer_path["read_text"]("utf-8"))
+    make second := json["loads"](json["dumps"](peer["runtimes"][0]))
+    # py-assign: second['id'] = 'python-alt'
+    vary _tmp_assign := "python-alt"
+    make _ := peer["runtimes"]["append"](second)
+    make _ := peer_path["write_text"](json["dumps"](peer), "utf-8")
+    # async function
+    craft run() {
+        make mesh := RuntimeMesh["from_manifest"](self["manifest"])
+        make _ := mesh["probe_all"]()
+        make report := mesh["handle_request"]({"op": "run_all", "task": "echo"})
+        make _ := self["assertEqual"](report["summary"]["get"]("ok"), 2)
+        make _ := self["assertEqual"](len(report["results"]), 2)
+    }
+
+    make _ := asyncio["run"](run())
+}
+
+craft PolyglotMeshTests__test_cancelled_task_reaps_and_releases_pending_slot(self) {
+    # async function
+    craft run() {
+        make mesh := RuntimeMesh["from_manifest"](self["manifest"])
+        make _ := mesh["probe_all"]()
+        make task := asyncio["create_task"](mesh["run_task"]("fixture/python", "slow"))
+        make _ := asyncio["sleep"](0.05)
+        make _ := task["cancel"]()
+        # py-with: self.assertRaises(asyncio.CancelledError)
+        make _ := task
+        make _ := self["assertEqual"](mesh["_pending"], 0)
+    }
+
+    make _ := asyncio["run"](run())
+}
+
+craft PolyglotMeshTests__test_run_all_reports_offline_runtimes_without_launching_them(self) {
+    # async function
+    craft run() {
+        make mesh := RuntimeMesh["from_manifest"](self["manifest"])
+        make state := mesh["states"]["fixture/python"]
+        # py-assign: state.status = 'offline'
+        vary _tmp_assign := "offline"
+        # py-assign: state.diagnostic = 'python is not installed'
+        change _tmp_assign := "python is not installed"
+        make report := mesh["handle_request"]({"op": "run_all", "task": "echo"})
+        make _ := self["assertEqual"](report["summary"], {"offline": 1})
+        make _ := self["assertEqual"](report["results"][0]["status"], "offline")
+        make _ := self["assertEqual"](report["results"][0]["diagnostic"], "python is not installed")
+    }
+
+    make _ := asyncio["run"](run())
+}
+
+craft PolyglotMeshTests__test_task_manifest_uses_selected_toolchain_placeholder(self) {
+    make mesh := RuntimeMesh["from_manifest"](self["manifest"])
+    make task := mesh["states"]["fixture/python"]["runtime"]["tasks"]["echo"]
+    make _ := self["assertEqual"](task["steps"][0][0], "{toolchain}")
+}
+
+craft PolyglotMeshTests__test_invalid_service_limits_are_rejected(self) {
+    make central := json["loads"](self["manifest"]["read_text"]("utf-8"))
+    # py-assign: central['service']['probe_interval_seconds'] = 0
+    vary _tmp_assign := 0
+    make _ := self["manifest"]["write_text"](json["dumps"](central), "utf-8")
+    # py-with: self.assertRaises(MeshError)
+    make _ := RuntimeMesh["from_manifest"](self["manifest"])
+}
+
+craft PolyglotMeshTests__test_non_loopback_bind_is_rejected(self) {
+    make central := json["loads"](self["manifest"]["read_text"]("utf-8"))
+    # py-assign: central['service']['host'] = '0.0.0.0'
+    vary _tmp_assign := "0.0.0.0"
+    make _ := self["manifest"]["write_text"](json["dumps"](central), "utf-8")
+    # py-with: self.assertRaises(MeshError)
+    make _ := RuntimeMesh["from_manifest"](self["manifest"])
+}
+
+craft PolyglotMeshTests__test_task_path_escape_is_rejected(self) {
+    make peer_path := (((self["root"] / "peer") / ".vhs") / "polyglot-mesh.peer.v1.json")
+    make peer := json["loads"](peer_path["read_text"]("utf-8"))
+    # py-assign: peer['runtimes'][0]['tasks']['escape'] = {'cwd': '../../outside', 'argv': [sys.executable, '--version']}
+    vary _tmp_assign := {"cwd": "../../outside", "argv": [sys["executable"], "--version"]}
+    make _ := peer_path["write_text"](json["dumps"](peer), "utf-8")
+    # py-with: self.assertRaises(MeshError)
+    make _ := RuntimeMesh["from_manifest"](self["manifest"])
+}
+
+craft PolyglotMeshTests__test_jsonl_control_server_health(self) {
+    # async function
+    craft run() {
+        make mesh := RuntimeMesh["from_manifest"](self["manifest"])
+        make server := asyncio["start_server"](mesh["_handle_connection"], "127.0.0.1", 0, 65537)
+        make port := server["sockets"][0]["getsockname"]()[1]
+        # py-try
+        # py-assign: reader, writer = await asyncio.open_connection('127.0.0.1', port)
+        vary _tmp_assign := asyncio["open_connection"]("127.0.0.1", port)
+        make reader := _tmp_assign[0]
+        make writer := _tmp_assign[1]
+        make _ := writer["write"]("b'{\"op\":\"health\"}\\n'")
+        make _ := writer["drain"]()
+        make response := json["loads"](reader["readline"]())
+        make _ := self["assertTrue"](response["ok"])
+        make _ := self["assertEqual"](response["service"], "vhs-polyglot-mesh")
+        make _ := writer["close"]()
+        make _ := writer["wait_closed"]()
+        # py-finally
+        make _ := server["close"]()
+        make _ := server["wait_closed"]()
+    }
+
+    make _ := asyncio["run"](run())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

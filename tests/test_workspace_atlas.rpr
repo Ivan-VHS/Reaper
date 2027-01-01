@@ -1,0 +1,101 @@
+# Converted from Python: tests/test_workspace_atlas.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.workspace_atlas import WorkspaceAtlasError, build_workspace_atlas, inspect_workspace, render_html
+# class WorkspaceAtlasTests(unittest.TestCase)
+craft WorkspaceAtlasTests___workspace(self, root) {
+    each directory in ["src", "studio", "tests", "apps/demo"] {
+        make _ := (root / directory)["mkdir"](true, true)
+    }
+    make _ := (root / "src/main.rpr")["write_text"]("say(\"Atlas must index this file, never execute it\")\n", "utf-8")
+    make _ := (root / "src/core.py")["write_text"]("VALUE = 7\n", "utf-8")
+    make _ := (root / "studio/panel.rpr")["write_text"]("export craft panel_ready() { yield true }\n", "utf-8")
+    make _ := (root / "README.md")["write_text"]("# Demo workspace\n", "utf-8")
+    make manifest := {"schema": "reaper.workspace/v1", "name": "Atlas Fixture", "version": "1.0", "components": [{"id": "language-core", "title": "Language Core", "role": "Canonical language services.", "roots": ["src"], "consumes": []}, {"id": "studio", "title": "Studio", "role": "User-facing workbench.", "roots": ["studio"], "consumes": ["language-core"]}, {"id": "verification", "title": "Verification", "role": "Evidence and regression tests.", "roots": ["tests"], "consumes": ["language-core"]}, {"id": "applications", "title": "Applications", "role": "Example Reaper projects and packages.", "roots": ["apps"], "consumes": ["language-core"]}]}
+    make _ := (root / "reaper.workspace.json")["write_text"](json["dumps"](manifest), "utf-8")
+    make _ := (root / "apps/demo/main.rpr")["write_text"]("export craft ready() { yield true }\n", "utf-8")
+    make project_manifest := {"schema": "reaper.project/v1", "name": "Atlas Demo", "entrypoints": ["main.rpr"], "policy": {"deny_effects": []}, "limits": {}}
+    make _ := (root / "apps/demo/reaper.project.json")["write_text"](json["dumps"](project_manifest), "utf-8")
+    yield root
+}
+
+craft WorkspaceAtlasTests__test_inventory_connects_components_and_indexes_rpr_sources(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make report := inspect_workspace(self["_workspace"](Path(temporary)))
+    make _ := self["assertEqual"](report["workspace"]["name"], "Atlas Fixture")
+    make _ := self["assertEqual"](report["summary"]["component_count"], 4)
+    make _ := self["assertEqual"](report["summary"]["reaper_sources"], 3)
+    make _ := self["assertEqual"](report["summary"]["project_manifests"], 1)
+    make _ := self["assertEqual"](report["summary"]["verified_projects"], 1)
+    make _ := self["assertEqual"](report["components"][1]["consumes"], ["language-core"])
+    make _ := self["assertIsNotNone"](report["workspace_content_sha256"])
+}
+
+craft WorkspaceAtlasTests__test_dashboard_is_self_contained_and_escapes_metadata(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make report := inspect_workspace(self["_workspace"](Path(temporary)))
+    make page := render_html(report)
+    make _ := self["assertIn"]("Reaper Workspace Atlas", page)
+    make _ := self["assertIn"]("Filter by path", page)
+    make _ := self["assertIn"]("OFFLINE", page)
+    make _ := self["assertNotIn"]("https://", page)
+    make _ := self["assertIn"]("Atlas Demo", page)
+}
+
+craft WorkspaceAtlasTests__test_build_writes_json_and_html_artifacts(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := self["_workspace"](Path(temporary))
+    make paths := build_workspace_atlas(root)
+    make html_path := Path(paths["html"])
+    make json_path := Path(paths["json"])
+    make _ := self["assertTrue"](html_path["is_file"]())
+    make _ := self["assertTrue"](json_path["is_file"]())
+    make report := json["loads"](json_path["read_text"]("utf-8"))
+    make _ := self["assertEqual"](report["schema"], "reaper.workspace-atlas/v1")
+    make _ := self["assertEqual"](report["workspace"]["name"], "Atlas Fixture")
+}
+
+craft WorkspaceAtlasTests__test_component_path_escape_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := self["_workspace"](Path(temporary))
+    make path := (root / "reaper.workspace.json")
+    make manifest := json["loads"](path["read_text"]("utf-8"))
+    # py-assign: manifest['components'][0]['roots'] = ['../outside']
+    vary _tmp_assign := ["../outside"]
+    make _ := path["write_text"](json["dumps"](manifest), "utf-8")
+    # py-with: self.assertRaisesRegex(WorkspaceAtlasError, 'relative path')
+    make _ := inspect_workspace(root)
+}
+
+craft WorkspaceAtlasTests__test_unknown_consumed_component_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := self["_workspace"](Path(temporary))
+    make path := (root / "reaper.workspace.json")
+    make manifest := json["loads"](path["read_text"]("utf-8"))
+    # py-assign: manifest['components'][1]['consumes'] = ['missing']
+    vary _tmp_assign := ["missing"]
+    make _ := path["write_text"](json["dumps"](manifest), "utf-8")
+    # py-with: self.assertRaisesRegex(WorkspaceAtlasError, 'unknown component')
+    make _ := inspect_workspace(root)
+}
+
+craft WorkspaceAtlasTests__test_component_dependency_cycle_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := self["_workspace"](Path(temporary))
+    make path := (root / "reaper.workspace.json")
+    make manifest := json["loads"](path["read_text"]("utf-8"))
+    # py-assign: manifest['components'][0]['consumes'] = ['studio']
+    vary _tmp_assign := ["studio"]
+    make _ := path["write_text"](json["dumps"](manifest), "utf-8")
+    # py-with: self.assertRaisesRegex(WorkspaceAtlasError, 'dependency cycle')
+    make _ := inspect_workspace(root)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

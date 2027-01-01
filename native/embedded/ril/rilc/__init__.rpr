@@ -1,0 +1,5 @@
+# Converted from Python: native/embedded/ril/rilc/__init__.py
+# Target language: Reaper (.rpr)
+
+# Reaper Instruction Language compiler package.
+make __version__ := "0.1.0"

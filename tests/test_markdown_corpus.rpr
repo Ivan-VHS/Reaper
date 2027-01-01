@@ -1,0 +1,98 @@
+# Converted from Python: tests/test_markdown_corpus.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: import zipfile
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+# py-import: from reaper.markdown_corpus import CorpusError, CorpusIntegrityError, build_corpus_bundle, verify_corpus_bundle
+# class MarkdownCorpusTests(unittest.TestCase)
+craft MarkdownCorpusTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+    # py-assign: self.source = self.root / 'source'
+    change _tmp_assign := (self["root"] / "source")
+    make _ := self["source"]["mkdir"]()
+    # py-assign: self.output = self.root / 'bundle'
+    change _tmp_assign := (self["root"] / "bundle")
+}
+
+craft MarkdownCorpusTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft MarkdownCorpusTests__write_sources(self) {
+    make files := {"README.md": "Latin A, Cyrillic А, decomposed ë, emoji 😀.\r\n"["encode"]("utf-8"), "nested/notes.MDX": "Latin A and a; Cyrillic Ё and ё.\n"["encode"]("utf-8")}
+    each _item in files["items"]() {
+        make path := (self["source"] / name)
+        make _ := path["parent"]["mkdir"](true, true)
+        make _ := path["write_bytes"](raw)
+    }
+    yield files
+}
+
+craft MarkdownCorpusTests__test_preserves_source_bytes_and_unicode_scalars(self) {
+    make files := self["write_sources"]()
+    make report := build_corpus_bundle(self["source"], self["output"], 2)
+    make _ := self["assertEqual"](report["document_count"], 2)
+    # py-with: zipfile.ZipFile(self.output / 'markdown_documents.zip')
+    each _item in files["items"]() {
+        make _ := self["assertEqual"](archive["read"]("documents/" ++ text(name)), raw)
+    }
+    make manifest := json["loads"](archive["read"]("manifest.json"))
+    make rows := "{row['character']: row for row in manifest['letters']}"
+    make _ := self["assertEqual"](rows["A"]["occurrences"], 2)
+    make _ := self["assertEqual"](rows["A"]["documents"], 2)
+    make _ := self["assertEqual"](rows["А"]["occurrences"], 1)
+    make _ := self["assertIn"]("̈", rows)
+    make _ := self["assertIn"]("Ё", rows)
+}
+
+craft MarkdownCorpusTests__test_generated_module_runs_in_reaper(self) {
+    make _ := self["write_sources"]()
+    make _ := build_corpus_bundle(self["source"], self["output"], 2)
+    make program := "\n"["join"](["import \"markdown_corpus.rpr\" as corpus", "emit corpus[\"document_count\"]()", "emit corpus[\"letter_frequency\"](\"A\")", "emit corpus[\"letter_document_frequency\"](\"A\")", "emit corpus[\"letter_frequency\"](\"😀\")"])
+    make main := (self["output"] / "main.rpr")
+    make _ := main["write_text"](program, "utf-8")
+    make output := []
+    make _ := Interpreter(output["append"])["run"](program, str(main))
+    make _ := self["assertEqual"](output, ["2", "2", "2", "0"])
+}
+
+craft MarkdownCorpusTests__test_verifier_recomputes_index(self) {
+    make _ := self["write_sources"]()
+    make _ := build_corpus_bundle(self["source"], self["output"], 2)
+    make _ := self["assertTrue"](verify_corpus_bundle(self["output"], 2)["verified"])
+}
+
+craft MarkdownCorpusTests__test_wrong_count_writes_nothing(self) {
+    make _ := (self["source"] / "one.md")["write_text"]("one", "utf-8")
+    # py-with: self.assertRaisesRegex(CorpusError, 'expected exactly 2')
+    make _ := build_corpus_bundle(self["source"], self["output"], 2)
+    make _ := self["assertFalse"](self["output"]["exists"]())
+}
+
+craft MarkdownCorpusTests__test_invalid_utf8_is_rejected(self) {
+    make _ := (self["source"] / "broken.md")["write_bytes"]("b'bad\\xffutf8'")
+    # py-with: self.assertRaisesRegex(CorpusError, 'invalid UTF-8')
+    make _ := build_corpus_bundle(self["source"], self["output"], 1)
+    make _ := self["assertFalse"](self["output"]["exists"]())
+}
+
+craft MarkdownCorpusTests__test_modified_module_is_detected(self) {
+    make _ := self["write_sources"]()
+    make _ := build_corpus_bundle(self["source"], self["output"], 2)
+    make path := (self["output"] / "markdown_corpus.rpr")
+    make _ := path["write_text"]((path["read_text"]("utf-8") + "# altered\n"), "utf-8")
+    # py-with: self.assertRaisesRegex(CorpusIntegrityError, 'does not match')
+    make _ := verify_corpus_bundle(self["output"], 2)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

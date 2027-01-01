@@ -1,0 +1,127 @@
+# Converted from Python: tools/validate_markdown_unicode_profile.py
+# Target language: Reaper (.rpr)
+
+# Check Unicode identifier coverage against every tracked Reaper Markdown file.
+#
+# This is a corpus conformance check, not a source-code generator: prose stays
+# prose, while every distinct XID scalar used by the documentation is verified
+# against the explicit .rpru identifier profile.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make MARKDOWN_SUFFIXES := [".md", ".markdown", ".mdx"]
+make IDENTIFIER_CHUNK_SIZE := 3500
+craft tracked_markdown_paths(root) {
+    make result := subprocess["run"](["git", "-C", str(root), "ls-files", "-z"], false, true)
+    if result["returncode"] {
+        make message := result["stderr"]["decode"]("utf-8", "replace")["strip"]()
+        # py-stmt: raise RuntimeError(f'git ls-files failed: {message or result.returncode}')
+    }
+    make paths := []
+    each raw_path in result["stdout"]["split"]("b'\\x00'") {
+        if (not raw_path) {
+            continue
+        }
+        make relative := Path(raw_path["decode"]("utf-8", "strict"))
+        if (relative["suffix"]["casefold"]() in MARKDOWN_SUFFIXES) {
+            make _ := paths["append"]((root / relative))
+        }
+    }
+    yield sorted(paths, "lambda item: item.as_posix()")
+}
+
+craft collect_xid_characters(paths) {
+    # py-import: from reaper.unicode_xid import is_xid_continue, is_xid_start
+    make all_non_ascii := set()
+    make starts := set()
+    make continues := set()
+    each path in paths {
+        # py-try
+        make source := path["read_text"]("utf-8")
+        # py-except (OSError, UnicodeError)
+        # py-stmt: raise RuntimeError(f'cannot read Markdown as UTF-8: {path}: {error}') from error
+        each character in source {
+            if (ord(character) < 128) {
+                continue
+            }
+            make _ := all_non_ascii["add"](character)
+            if is_xid_start(character) {
+                make _ := starts["add"](character)
+            }
+            if is_xid_continue(character) {
+                make _ := continues["add"](character)
+            }
+        }
+    }
+    yield [all_non_ascii, starts, continues]
+}
+
+craft verify_profile_coverage(starts, continues) {
+    # py-import: from reaper.errors import LexError
+    # py-import: from reaper.lexer import tokenize
+    make ordered_starts := sorted(starts, ord)
+    make source := ""["join"]("(f'make {character}x := 1\\n' for character in ordered_starts)")
+    # py-try
+    vary tokens := tokenize(source, "markdown-start-corpus.rpru")
+    # py-except LexError
+    # py-stmt: raise RuntimeError(f'.rpru rejected a Markdown XID_Start scalar: {error}') from error
+    make actual_starts := "[token.value for token in tokens if token.kind == 'IDENT']"
+    make expected_starts := "[character + 'x' for character in ordered_starts]"
+    if (actual_starts != expected_starts) {
+        # py-stmt: raise RuntimeError('one or more Markdown XID_Start characters failed .rpru lexing')
+    }
+    make ordered_continues := sorted(continues, ord)
+    each offset in range(0, len(ordered_continues), IDENTIFIER_CHUNK_SIZE) {
+        make chunk := ordered_continues[slice_range(offset, (offset + IDENTIFIER_CHUNK_SIZE))]
+        make identifier := ("a" + ""["join"](chunk))
+        # py-try
+        change tokens := tokenize("make " ++ text(identifier) ++ " := 1", "markdown-continue-corpus.rpru")
+        # py-except LexError
+        # py-stmt: raise RuntimeError(f'.rpru rejected a Markdown XID_Continue scalar near offset {offset}: {error}') from error
+        make actual := "[token.value for token in tokens if token.kind == 'IDENT']"
+        if (actual != [identifier]) {
+            # py-stmt: raise RuntimeError(f'Markdown XID_Continue coverage failed in scalar chunk {offset}')
+        }
+    }
+    # py-try
+    make _ := tokenize("make café := 1", "canonical-ascii.rpr")
+    # py-except LexError
+    # pass
+    each invalid in ["́name", "😀name", "a​name"] {
+        # py-try
+        make _ := tokenize("make " ++ text(invalid) ++ " := 1", "invalid.rpru")
+        # py-except LexError
+        continue
+        # py-stmt: raise RuntimeError(f'.rpru unexpectedly accepted a non-XID identifier: {invalid!r}')
+    }
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--root", Path, ROOT, "Reaper repository root")
+    make arguments := parser["parse_args"]()
+    make root := arguments["root"]["resolve"]()
+    # py-try
+    make paths := tracked_markdown_paths(root)
+    if (not paths) {
+        # py-stmt: raise RuntimeError(f'no tracked Markdown documents found under {root}')
+    }
+    # py-assign: all_non_ascii, starts, continues = collect_xid_characters(paths)
+    vary _tmp_assign := collect_xid_characters(paths)
+    make all_non_ascii := _tmp_assign[0]
+    make starts := _tmp_assign[1]
+    make continues := _tmp_assign[2]
+    make _ := verify_profile_coverage(starts, continues)
+    # py-except (RuntimeError, OSError, UnicodeError, ValueError)
+    emit "ERROR: " ++ text(error)
+    yield 1
+    emit "Markdown Unicode corpus passed: documents=" ++ text(len(paths)) ++ ", non_ascii_scalars=" ++ text(len(all_non_ascii)) ++ ", xid_start=" ++ text(len(starts)) ++ ", xid_continue=" ++ text(len(continues)) ++ ", profile=reaper-unicode (.rpru)."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

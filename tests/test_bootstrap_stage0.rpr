@@ -1,0 +1,26 @@
+# Converted from Python: tests/test_bootstrap_stage0.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class BootstrapStage0SmokeTests(unittest.TestCase)
+craft BootstrapStage0SmokeTests__test_function_loop_list_import_and_emit_work_together(self) {
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-stage0-')
+    make project := Path(folder)
+    make helper := (project / "helper.rpr")
+    make source := (project / "main.rpr")
+    make _ := helper["write_text"]("export craft double(value) {\n    yield value * 2\n}\n", "utf-8")
+    make _ := source["write_text"]("import \"helper.rpr\" as helper\nmake values := [1, 2, 3]\nvary index := 0\nvary total := 0\nloop while index < size(values) {\n    change total := total + helper[\"double\"](values[index])\n    change index := index + 1\n}\nemit total\n", "utf-8")
+    make result := subprocess["run"]([sys["executable"], "-m", "reaper", str(source)], ROOT, true, true, false, 30)
+    make _ := self["assertEqual"](result["returncode"], 0, "stdout:\n" ++ text(result["stdout"]) ++ "\nstderr:\n" ++ text(result["stderr"]))
+    make _ := self["assertEqual"](result["stdout"]["strip"](), "12")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

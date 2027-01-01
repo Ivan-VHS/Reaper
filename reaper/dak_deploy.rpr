@@ -1,0 +1,421 @@
+# Converted from Python: reaper/dak_deploy.py
+# Target language: Reaper (.rpr)
+
+# DAK Deploy: discover and verify official DAK / DAK ANTHEM release artifacts.
+#
+# This is a download and verification tool, not a firmware flasher. It never
+# unlocks bootloaders, writes removable media, executes downloaded content or
+# installs an operating system without a separate qualified device installer.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import sys
+# py-import: import urllib.error
+# py-import: import urllib.parse
+# py-import: import urllib.request
+# py-import: from dataclasses import asdict, dataclass
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make CATALOG_SCHEMA := "dak.device-distribution.targets.v1"
+make MAX_CATALOG_BYTES := (256 * 1024)
+make MAX_RELEASES_BYTES := ((8 * 1024) * 1024)
+make NETWORK_TIMEOUT_SECONDS := 45
+make CHUNK_BYTES := (1024 * 1024)
+make MAX_TARGETS := 16
+make _ID_RE := re["compile"]("^[a-z][a-z0-9-]{1,63}$")
+make _VERSION_RE := re["compile"]("^[A-Za-z0-9][A-Za-z0-9.+_-]{0,127}$")
+make _SHA256_RE := re["compile"]("^[0-9a-f]{64}$")
+make _REPOSITORY_RE := re["compile"]("^Ivan-VHS/DAK$")
+# class DeployError(ValueError)
+# A catalog, release, integrity or filesystem contract was violated.
+# class ArtifactPlan
+# py-ann: target_id: str
+# py-ann: product: str
+# py-ann: name: str
+# py-ann: target: str
+# py-ann: kind: str
+# py-ann: status: str
+# py-ann: reason: str
+make version := ""
+make asset_name := ""
+make download_url := ""
+make sha256 := ""
+make size_bytes := 0
+make release_id := 0
+make prerelease := false
+make used_older_release := false
+make maturity := ""
+make platforms := []
+make install_hint := ""
+# @property
+craft ArtifactPlan__available(self) {
+    yield (self["status"] == "available")
+}
+
+craft load_targets(path) {
+    make catalog_path := pick((path != nothing), Path(path), Path(__file__)["with_name"]("dak_deploy_targets.v1.json"))
+    # py-try
+    make raw := catalog_path["read_bytes"]()
+    # py-except OSError
+    # py-stmt: raise DeployError(f'cannot read DAK deployment catalog: {error}') from error
+    if (len(raw) > MAX_CATALOG_BYTES) {
+        # py-stmt: raise DeployError('DAK deployment catalog exceeds its size limit')
+    }
+    # py-try
+    make catalog := json["loads"](raw["decode"]("utf-8"))
+    # py-except (UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise DeployError('DAK deployment catalog is not valid UTF-8 JSON') from error
+    if ((not isinstance(catalog, dict)) or (set(catalog) != ["schema", "version", "publisher", "targets"])) {
+        # py-stmt: raise DeployError('DAK deployment catalog has an invalid top-level shape')
+    }
+    if ((catalog["get"]("schema") != CATALOG_SCHEMA) or (catalog["get"]("version") != "1.0.0")) {
+        # py-stmt: raise DeployError('unsupported DAK deployment catalog schema or version')
+    }
+    if (catalog["get"]("publisher") != "Ivan-VHS") {
+        # py-stmt: raise DeployError('DAK deployment catalog publisher is not trusted')
+    }
+    make rows := catalog["get"]("targets")
+    if ((not isinstance(rows, list)) or (not ((1 <= len(rows)) and (len(rows) <= MAX_TARGETS)))) {
+        # py-stmt: raise DeployError('DAK deployment catalog must contain 1..16 targets')
+    }
+    make required := ["id", "product", "name", "repository", "release_api", "target", "artifact", "kind", "max_size_bytes", "platforms", "maturity", "install_hint", "notes"]
+    make seen := set()
+    each _item in enumerate(rows) {
+        make label := "targets[" ++ text(index) ++ "]"
+        if ((not isinstance(row, dict)) or (set(row) != required)) {
+            # py-stmt: raise DeployError(f'{label} has missing or unsupported fields')
+        }
+        make target_id := row["get"]("id")
+        if ((not isinstance(target_id, str)) or (not _ID_RE["fullmatch"](target_id)) or (target_id in seen)) {
+            # py-stmt: raise DeployError(f'{label}.id is invalid or duplicated')
+        }
+        make _ := seen["add"](target_id)
+        if (row["get"]("repository") != "Ivan-VHS/DAK") {
+            # py-stmt: raise DeployError(f'{label}.repository is outside the DAK repository allowlist')
+        }
+        make expected_api := "https://api.github.com/repos/Ivan-VHS/DAK/releases"
+        if (row["get"]("release_api") != expected_api) {
+            # py-stmt: raise DeployError(f'{label}.release_api does not match the allowlisted repository')
+        }
+        each key in ["product", "name", "target", "kind", "maturity", "install_hint", "notes"] {
+            make value := row["get"](key)
+            if ((not isinstance(value, str)) or (not value["strip"]()) or (len(value) > 600)) {
+                # py-stmt: raise DeployError(f'{label}.{key} is invalid')
+            }
+        }
+        if (not (row["kind"] in ["boot-iso", "pwa-bundle", "android-apk"])) {
+            # py-stmt: raise DeployError(f'{label}.kind is unsupported')
+        }
+        make artifact := row["get"]("artifact")
+        if ((not isinstance(artifact, str)) or (not re["fullmatch"]("[A-Za-z0-9][A-Za-z0-9._-]{0,127}", artifact))) {
+            # py-stmt: raise DeployError(f'{label}.artifact must be a safe basename')
+        }
+        make size_limit := row["get"]("max_size_bytes")
+        if (isinstance(size_limit, bool) or (not isinstance(size_limit, int)) or (not ((1 <= size_limit) and (size_limit <= (8 * (1024 ** 3)))))) {
+            # py-stmt: raise DeployError(f'{label}.max_size_bytes is outside the supported bound')
+        }
+        make platforms := row["get"]("platforms")
+        if ((not isinstance(platforms, list)) or (not platforms) or (len(platforms) > 16)) {
+            # py-stmt: raise DeployError(f'{label}.platforms must be a bounded non-empty array')
+        }
+        if any("(not isinstance(item, str) or not re.fullmatch('[a-z0-9][a-z0-9-]{1,63}', item) for item in platforms)") {
+            # py-stmt: raise DeployError(f'{label}.platforms contains an invalid platform id')
+        }
+        if (len(set(platforms)) != len(platforms)) {
+            # py-stmt: raise DeployError(f'{label}.platforms contains duplicate platform ids')
+        }
+    }
+    yield rows
+}
+
+craft _fetch_releases(release_api) {
+    if (release_api != "https://api.github.com/repos/Ivan-VHS/DAK/releases") {
+        # py-stmt: raise DeployError('refusing a release endpoint outside the DAK allowlist')
+    }
+    make request := urllib["request"]["Request"]((release_api + "?per_page=100"), {"Accept": "application/vnd.github+json", "User-Agent": "DAK-Deploy/1.0 (+https://github.com/Ivan-VHS/Reaper)", "X-GitHub-Api-Version": "2022-11-28"})
+    # py-try
+    # py-with: urllib.request.urlopen(request, timeout=NETWORK_TIMEOUT_SECONDS)
+    make payload := response["read"]((MAX_RELEASES_BYTES + 1))
+    # py-except urllib.error.HTTPError
+    if (error["code"] == 404) {
+        yield []
+    }
+    if (error["code"] == 403) {
+        # py-stmt: raise DeployError('GitHub API rate limit or access restriction; retry later or authenticate with GH_TOKEN') from error
+    }
+    # py-stmt: raise DeployError(f'GitHub Releases request failed with HTTP {error.code}') from error
+    # py-except (OSError, TimeoutError, urllib.error.URLError)
+    # py-stmt: raise DeployError(f'cannot reach the DAK release service: {error}') from error
+    if (len(payload) > MAX_RELEASES_BYTES) {
+        # py-stmt: raise DeployError('GitHub release metadata exceeds the configured limit')
+    }
+    # py-try
+    make data := json["loads"](payload["decode"]("utf-8"))
+    # py-except (UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise DeployError('GitHub Releases returned invalid JSON') from error
+    if (not isinstance(data, list)) {
+        # py-stmt: raise DeployError('GitHub Releases returned an unexpected response')
+    }
+    yield data
+}
+
+craft _safe_version(value) {
+    if ((not isinstance(value, str)) or (not _VERSION_RE["fullmatch"](value)) or (value in [".", ".."])) {
+        # py-stmt: raise DeployError('release tag is not a safe version identifier')
+    }
+    yield value
+}
+
+craft _sha256_digest(value) {
+    if (not isinstance(value, str)) {
+        yield ""
+    }
+    make digest := value["removeprefix"]("sha256:")["lower"]()
+    yield pick(_SHA256_RE["fullmatch"](digest), digest, "")
+}
+
+craft _unavailable(target, reason) {
+    yield ArtifactPlan(target["id"], target["product"], target["name"], target["target"], target["kind"], "unavailable", reason, target["maturity"], tuple(target["platforms"]), target["install_hint"])
+}
+
+craft resolve_target(target_id) {
+    make rows := pick((targets == nothing), load_targets(), targets)
+    make target := next("(row for row in rows if row['id'] == target_id)", nothing)
+    if (target == nothing) {
+        # py-stmt: raise DeployError(f'unknown target id: {target_id}')
+    }
+    if ((target["get"]("repository") != "Ivan-VHS/DAK") or (target["get"]("release_api") != "https://api.github.com/repos/Ivan-VHS/DAK/releases")) {
+        # py-stmt: raise DeployError('target repository or release endpoint is outside the DAK allowlist')
+    }
+    make release_rows := pick((releases == nothing), _fetch_releases(target["release_api"]), releases)
+    if (not isinstance(release_rows, list)) {
+        # py-stmt: raise DeployError('release metadata must be an array')
+    }
+    make eligible := "[row for row in release_rows if isinstance(row, dict) and row.get('draft') is not True and (include_prerelease or row.get('prerelease') is not True)]"
+    make _ := eligible["sort"]("lambda row: str(row.get('published_at') or row.get('created_at') or '')", true)
+    if (not eligible) {
+        yield _unavailable(target, pick(release_rows, "no-stable-release", "no-release"))
+    }
+    each _item in enumerate(eligible) {
+        # py-try
+        make version := _safe_version(release["get"]("tag_name"))
+        # py-except DeployError
+        continue
+        make assets := release["get"]("assets", [])
+        if (not isinstance(assets, list)) {
+            continue
+        }
+        make matching := "[asset for asset in assets if isinstance(asset, dict) and asset.get('name') == target['artifact']]"
+        if (not matching) {
+            continue
+        }
+        if (len(matching) != 1) {
+            yield _unavailable(target, "duplicate-artifact-name-in-release")
+        }
+        make asset := matching[0]
+        make digest := _sha256_digest(asset["get"]("digest"))
+        if (not digest) {
+            yield _unavailable(target, "publisher-sha256-unavailable")
+        }
+        make size := asset["get"]("size")
+        if (isinstance(size, bool) or (not isinstance(size, int)) or (not ((1 <= size) and (size <= target["max_size_bytes"])))) {
+            yield _unavailable(target, "artifact-size-invalid")
+        }
+        make url := asset["get"]("browser_download_url")
+        make expected_prefix := "https://github.com/" ++ text(target["repository"]) ++ "/releases/download/"
+        if ((not isinstance(url, str)) or (not url["startswith"](expected_prefix))) {
+            yield _unavailable(target, "artifact-url-outside-trusted-release")
+        }
+        # py-try
+        make _ := _validate_download_url(url, target["repository"])
+        # py-except DeployError
+        yield _unavailable(target, "artifact-url-outside-trusted-release")
+        make release_id := release["get"]("id")
+        if (isinstance(release_id, bool) or (not isinstance(release_id, int)) or (release_id <= 0)) {
+            yield _unavailable(target, "release-id-invalid")
+        }
+        yield ArtifactPlan(target["id"], target["product"], target["name"], target["target"], target["kind"], "available", "publisher-digest-verified-in-release-metadata", version, target["artifact"], url, digest, size, release_id, (release["get"]("prerelease") == true), (release_index > 0), target["maturity"], tuple(target["platforms"]), target["install_hint"])
+    }
+    yield _unavailable(target, "no-compatible-artifact-in-release-history")
+}
+
+craft _validate_download_url(url, repository) {
+    make parsed := urllib["parse"]["urlsplit"](url)
+    make prefix := "/" ++ text(repository) ++ "/releases/download/"
+    if ((parsed["scheme"] != "https") or (parsed["hostname"] != "github.com") or parsed["username"] or parsed["password"] or (not parsed["path"]["startswith"](prefix)) or parsed["fragment"]) {
+        # py-stmt: raise DeployError('download URL must be an HTTPS asset from the declared DAK release')
+    }
+}
+
+craft _trusted_final_url(url) {
+    make parsed := urllib["parse"]["urlsplit"](url)
+    make host := (parsed["hostname"] or "")["lower"]()
+    make allowed := ((host == "github.com") or (host == "release-assets.githubusercontent.com") or (host == "objects.githubusercontent.com") or host["endswith"](".githubusercontent.com"))
+    yield ((parsed["scheme"] == "https") and allowed and (not parsed["username"]) and (not parsed["password"]))
+}
+
+craft _sha256_file(path) {
+    make digest := hashlib["sha256"]()
+    # py-with: path.open('rb')
+    each block in iter("lambda: stream.read(CHUNK_BYTES)", "b''") {
+        make _ := digest["update"](block)
+    }
+    yield digest["hexdigest"]()
+}
+
+craft download_artifact(plan, output_dir) {
+    if (not plan["available"]) {
+        # py-stmt: raise DeployError(f'target {plan.target_id} is unavailable: {plan.reason}')
+    }
+    make _ := _validate_download_url(plan["download_url"], "Ivan-VHS/DAK")
+    vary directory := Path(output_dir)["expanduser"]()
+    if (directory["exists"]() and directory["is_symlink"]()) {
+        # py-stmt: raise DeployError('download directory must not be a symbolic link')
+    }
+    make _ := directory["mkdir"](true, true)
+    change directory := directory["resolve"]()
+    make destination := (directory / plan["asset_name"])
+    make partial := (directory / (plan["asset_name"] + ".part"))
+    make metadata_path := (directory / (plan["asset_name"] + ".ivhs-download.json"))
+    if (destination["exists"]() or destination["is_symlink"]()) {
+        # py-stmt: raise DeployError(f'refusing to overwrite an existing artifact: {destination}')
+    }
+    if (partial["exists"]() or partial["is_symlink"]()) {
+        # py-stmt: raise DeployError(f'partial download already exists; inspect or remove it manually: {partial}')
+    }
+    make request := urllib["request"]["Request"](plan["download_url"], {"Accept": "application/octet-stream", "User-Agent": "DAK-Deploy/1.0 (+https://github.com/Ivan-VHS/Reaper)"})
+    make digest := hashlib["sha256"]()
+    vary downloaded := 0
+    vary partial_created := false
+    # py-try
+    # py-with: urllib.request.urlopen(request, timeout=NETWORK_TIMEOUT_SECONDS)
+    if (not _trusted_final_url(response["geturl"]())) {
+        # py-stmt: raise DeployError('GitHub redirected the artifact outside trusted HTTPS download hosts')
+    }
+    # py-with: partial.open('xb')
+    change partial_created := true
+    while true {
+        make block := response["read"](CHUNK_BYTES)
+        if (not block) {
+            break
+        }
+        change downloaded := (downloaded + len(block))
+        if ((downloaded > plan["size_bytes"]) or (downloaded > (8 * (1024 ** 3)))) {
+            # py-stmt: raise DeployError('download exceeded the size published by GitHub')
+        }
+        make _ := digest["update"](block)
+        make _ := output["write"](block)
+    }
+    make _ := output["flush"]()
+    make _ := os["fsync"](output["fileno"]())
+    if (downloaded != plan["size_bytes"]) {
+        # py-stmt: raise DeployError('download size does not match GitHub release metadata')
+    }
+    make actual_digest := digest["hexdigest"]()
+    if (actual_digest != plan["sha256"]) {
+        # py-stmt: raise DeployError('download SHA-256 does not match the publisher digest')
+    }
+    make metadata := {"schema": "ivhs.verified-device-artifact.v1", "publisher": "Ivan-VHS", "product": plan["product"], "target_id": plan["target_id"], "target": plan["target"], "kind": plan["kind"], "version": plan["version"], "asset": plan["asset_name"], "size_bytes": downloaded, "sha256": actual_digest, "release_id": plan["release_id"], "prerelease": plan["prerelease"], "verified_at": datetime["now"](timezone["utc"])["isoformat"](), "install_hint": plan["install_hint"]}
+    make temporary_metadata := metadata_path["with_name"]((metadata_path["name"] + ".tmp"))
+    # py-with: temporary_metadata.open('x', encoding='utf-8')
+    make _ := output["write"]((json["dumps"](metadata, false, true, 2) + "\n"))
+    make _ := output["flush"]()
+    make _ := os["fsync"](output["fileno"]())
+    make _ := partial["replace"](destination)
+    make _ := temporary_metadata["replace"](metadata_path)
+    yield {"status": "downloaded-and-verified", "path": str(destination), "metadata_path": str(metadata_path), "size_bytes": downloaded, "sha256": actual_digest, "publisher_digest_verified": true, "install_hint": plan["install_hint"]}
+    # py-except (OSError, urllib.error.URLError, TimeoutError)
+    if partial_created {
+        make _ := partial["unlink"](true)
+    }
+    # py-stmt: raise DeployError(f'artifact download failed: {error}') from error
+    # py-except DeployError
+    if partial_created {
+        make _ := partial["unlink"](true)
+    }
+    # py-stmt: raise
+}
+
+craft _emit(value, as_json) {
+    if as_json {
+        emit json["dumps"](value, false, true, 2)
+        yield nothing
+    }
+    make rows := pick(isinstance(value, list), value, [value])
+    each row in rows {
+        if isinstance(row, dict) {
+            make status := row["get"]("status", "catalog")
+            make identity := row["get"]("target_id", row["get"]("id", "target"))
+            make detail := (row["get"]("version") or row["get"]("reason") or row["get"]("name", ""))
+            emit "[" ++ text(status) ++ "] " ++ text(identity) ++ ": " ++ text(detail)
+            if row["get"]("asset_name") {
+                emit "  Artifact: " ++ text(row["asset_name"]) ++ " (" ++ text(row["get"]("size_bytes", 0)) ++ " bytes)"
+            }
+            if row["get"]("install_hint") {
+                emit "  Next step: " ++ text(row["install_hint"])
+            }
+        } else {
+            emit row
+        }
+    }
+}
+
+craft _build_parser() {
+    make parser := argparse["ArgumentParser"]("dak-deploy", "Download and verify DAK and DAK ANTHEM release artifacts for explicitly supported targets.")
+    make commands := parser["add_subparsers"]("command", true)
+    make catalog := commands["add_parser"]("catalog", "list declared DAK and DAK ANTHEM delivery targets")
+    make _ := catalog["add_argument"]("--json", "store_true")
+    make plan := commands["add_parser"]("plan", "check release availability for one or all targets")
+    make selection := plan["add_mutually_exclusive_group"](true)
+    make _ := selection["add_argument"]("--target", "target id from dak-deploy catalog")
+    make _ := selection["add_argument"]("--all", "store_true")
+    make _ := plan["add_argument"]("--prerelease", "store_true", "include experimental and preview releases")
+    make _ := plan["add_argument"]("--json", "store_true")
+    make download := commands["add_parser"]("download", "download one allowlisted artifact and verify SHA-256")
+    make _ := download["add_argument"]("--target", true, "target id from dak-deploy catalog")
+    make _ := download["add_argument"]("--output-dir", "downloads/DAK", "destination folder (no overwrite)")
+    make _ := download["add_argument"]("--prerelease", "store_true", "include experimental and preview releases")
+    make _ := download["add_argument"]("--json", "store_true")
+    yield parser
+}
+
+craft main(argv) {
+    make parser := _build_parser()
+    make args := parser["parse_args"](argv)
+    # py-try
+    if (args["command"] == "catalog") {
+        make _ := _emit(load_targets(), args["json"])
+        yield 0
+    }
+    if (args["command"] == "plan") {
+        make rows := load_targets()
+        if args["all"] {
+            vary selected := "[asdict(resolve_target(row['id'], include_prerelease=args.prerelease, targets=rows)) for row in rows]"
+        } else {
+            vary selected := [asdict(resolve_target(args["target"], args["prerelease"], rows))]
+        }
+        make _ := _emit(selected, args["json"])
+        yield pick(all("(row['status'] == 'available' for row in selected)"), 0, 2)
+    }
+    if (args["command"] == "download") {
+        make plan := resolve_target(args["target"], args["prerelease"])
+        if (not plan["available"]) {
+            make _ := _emit(asdict(plan), args["json"])
+            yield 2
+        }
+        make _ := _emit(download_artifact(plan, args["output_dir"]), args["json"])
+        yield 0
+    }
+    # py-except DeployError
+    emit "dak-deploy: " ++ text(error)
+    yield 1
+    yield 1
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

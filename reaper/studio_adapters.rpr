@@ -1,0 +1,91 @@
+# Converted from Python: reaper/studio_adapters.py
+# Target language: Reaper (.rpr)
+
+# One registry for the adapters exposed by the Reaper Studio desktop host.
+#
+# The registry stores routing metadata only. Compiler semantics, diagnostics,
+# runtime execution and protocol behavior remain owned by their existing services.
+# py-import: from __future__ import annotations
+# py-import: import re
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any, Callable
+make _ADAPTER_ID := re["compile"]("^[a-z0-9][a-z0-9.-]{1,63}$")
+make _ALLOWED_MATURITY := frozenset(["integrated", "protocol", "partial"])
+# class StudioAdapterError(ValueError)
+# Raised when an adapter registration or dispatch is invalid.
+# class StudioAdapter
+# py-ann: adapter_id: str
+# py-ann: title: str
+# py-ann: category: str
+# py-ann: description: str
+make maturity := "integrated"
+craft StudioAdapter____post_init__(self) {
+    if (not _ADAPTER_ID["fullmatch"](self["adapter_id"])) {
+        # py-stmt: raise StudioAdapterError('adapter_id must be a stable lowercase identifier')
+    }
+    if ((not self["title"]["strip"]()) or (not self["category"]["strip"]()) or (not self["description"]["strip"]())) {
+        # py-stmt: raise StudioAdapterError('adapter title, category and description must be non-empty')
+    }
+    if (not (self["maturity"] in _ALLOWED_MATURITY)) {
+        # py-stmt: raise StudioAdapterError(f'unsupported adapter maturity: {self.maturity}')
+    }
+}
+
+# class StudioAdapterRegistry
+# Deterministic registry with explicit launchability and searchable metadata.
+craft StudioAdapterRegistry____init__(self) {
+    # py-ann: self._entries: dict[str, StudioAdapter] = {}
+    # py-ann: self._handlers: dict[str, Callable[[], Any]] = {}
+}
+
+craft StudioAdapterRegistry__register(self, adapter, handler) {
+    if (not isinstance(adapter, StudioAdapter)) {
+        # py-stmt: raise StudioAdapterError('adapter must be a StudioAdapter descriptor')
+    }
+    if (adapter["adapter_id"] in self["_entries"]) {
+        # py-stmt: raise StudioAdapterError(f'adapter already registered: {adapter.adapter_id}')
+    }
+    if ((handler != nothing) and (not callable(handler))) {
+        # py-stmt: raise StudioAdapterError('adapter handler must be callable')
+    }
+    # py-assign: self._entries[adapter.adapter_id] = adapter
+    vary _tmp_assign := adapter
+    if (handler != nothing) {
+        # py-assign: self._handlers[adapter.adapter_id] = handler
+        change _tmp_assign := handler
+    }
+}
+
+craft StudioAdapterRegistry__all(self) {
+    yield tuple(sorted(self["_entries"]["values"](), "lambda item: (item.category.casefold(), item.title.casefold())"))
+}
+
+craft StudioAdapterRegistry__get(self, adapter_id) {
+    # py-try
+    yield self["_entries"][adapter_id]
+    # py-except KeyError
+    # py-stmt: raise StudioAdapterError(f'unknown adapter: {adapter_id}') from error
+}
+
+craft StudioAdapterRegistry__can_launch(self, adapter_id) {
+    make _ := self["get"](adapter_id)
+    yield (adapter_id in self["_handlers"])
+}
+
+craft StudioAdapterRegistry__search(self, query) {
+    make needle := query["strip"]()["casefold"]()
+    make entries := self["all"]()
+    if (not needle) {
+        yield entries
+    }
+    yield tuple("(item for item in entries if needle in ' '.join((item.adapter_id, item.title, item.category, item.description, item.maturity)).casefold())")
+}
+
+craft StudioAdapterRegistry__dispatch(self, adapter_id) {
+    make _ := self["get"](adapter_id)
+    make handler := self["_handlers"]["get"](adapter_id)
+    if (handler == nothing) {
+        # py-stmt: raise StudioAdapterError(f'adapter is informational and has no in-process action: {adapter_id}')
+    }
+    yield handler()
+}

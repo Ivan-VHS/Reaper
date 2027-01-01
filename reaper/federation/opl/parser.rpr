@@ -1,0 +1,353 @@
+# Converted from Python: reaper/federation/opl/parser.py
+# Target language: Reaper (.rpr)
+
+# Recursive-descent parser for the OPL v1 grammar.
+# py-import: from __future__ import annotations
+# py-import: from .diagnostics import OplDiagnostic, SourceSpan
+# py-import: from .lexer import MAX_INTEGER_MAGNITUDE, Token, tokenize
+# py-import: from .syntax import ArrayExpr, BinaryExpr, ConfigValueExpr, Expr, FieldExpr, InspectStmt, LiteralExpr, PolicyDecl, Program, ReportStmt, RequireStmt, UnaryExpr, WorkspaceDecl
+make MAX_STATEMENTS := 1024
+make MAX_EXPRESSION_DEPTH := 128
+make _BINARY_PRECEDENCE := {"OR": 1, "AND": 2, "EQ": 3, "NE": 3, "LT": 3, "LE": 3, "GT": 3, "GE": 3, "IN": 3}
+make _ARTIFACT_KINDS := ["INF", "UDRV", "PE", "DRIVER", "DLL", "CONFIG"]
+# class Parser
+craft Parser____init__(self, source) {
+    # py-assign: self.tokens = tokenize(source)
+    vary _tmp_assign := tokenize(source)
+    # py-assign: self.position = 0
+    change _tmp_assign := 0
+    # py-assign: self.nesting = 0
+    change _tmp_assign := 0
+}
+
+# @property
+craft Parser__current(self) {
+    yield self["tokens"][self["position"]]
+}
+
+craft Parser___advance(self) {
+    make token := self["current"]
+    if (token["kind"] != "EOF") {
+        # py-aug: self.position += 1
+    }
+    yield token
+}
+
+craft Parser___accept(self, kind) {
+    if (self["current"]["kind"] == kind) {
+        yield self["_advance"]()
+    }
+    yield nothing
+}
+
+craft Parser___expect(self, kind, message) {
+    if (self["current"]["kind"] != kind) {
+        make detail := (message or "expected " ++ text(kind["lower"]()) ++ ", found " ++ text(self["current"]["kind"]["lower"]()))
+        # py-stmt: raise OplDiagnostic('OPL-E101', detail, self.current.span)
+    }
+    yield self["_advance"]()
+}
+
+craft Parser___name(self, label) {
+    yield self["_expect"]("IDENT", "expected " ++ text(label) ++ " identifier")
+}
+
+craft Parser__parse(self) {
+    make start := self["_expect"]("OPLAGUE", "program must begin with 'oplague'")
+    make version := self["_expect"]("INTEGER", "expected OPL language version")
+    make _ := self["_expect"]("SEMICOLON")
+    if (version["value"] != 1) {
+        # py-stmt: raise OplDiagnostic('OPL-E102', f'unsupported OPL version {version.value}; expected 1', version.span)
+    }
+    vary workspace := nothing
+    vary policy := nothing
+    make statements := []
+    vary report_seen := false
+    while (self["current"]["kind"] != "EOF") {
+        if (self["current"]["kind"] == "WORKSPACE") {
+            if (workspace != nothing) {
+                # py-stmt: raise OplDiagnostic('OPL-E103', 'duplicate workspace declaration', self.current.span)
+            }
+            change workspace := self["_workspace"]()
+        } else {
+            if (self["current"]["kind"] == "POLICY") {
+                if (policy != nothing) {
+                    # py-stmt: raise OplDiagnostic('OPL-E104', 'duplicate policy declaration', self.current.span)
+                }
+                change policy := self["_policy"]()
+            } else {
+                if (self["current"]["kind"] == "INSPECT") {
+                    make _ := statements["append"](self["_inspect"]())
+                } else {
+                    if (self["current"]["kind"] == "REQUIRE") {
+                        make _ := statements["append"](self["_require"]())
+                    } else {
+                        if (self["current"]["kind"] == "REPORT") {
+                            if report_seen {
+                                # py-stmt: raise OplDiagnostic('OPL-E105', 'duplicate report declaration', self.current.span)
+                            }
+                            make _ := statements["append"](self["_report"]())
+                            change report_seen := true
+                        } else {
+                            # py-stmt: raise OplDiagnostic('OPL-E106', f'unexpected declaration {self.current.lexeme!r}', self.current.span)
+                        }
+                    }
+                }
+            }
+        }
+        if (len(statements) > MAX_STATEMENTS) {
+            # py-stmt: raise OplDiagnostic('OPL-E107', f'program exceeds {MAX_STATEMENTS} statements', self.current.span)
+        }
+    }
+    make end := self["current"]["span"]
+    make span := SourceSpan(start["span"]["offset"], (end["offset"] - start["span"]["offset"]), start["span"]["line"], start["span"]["column"])
+    yield Program(1, workspace, policy, tuple(statements), span)
+}
+
+craft Parser___workspace(self) {
+    make start := self["_advance"]()
+    make name := self["_expect"]("STRING", "workspace requires a quoted name")
+    make _ := self["_expect"]("LBRACE")
+    make values := {"root": ".", "max_files": 128, "max_file_bytes": ((512 * 1024) * 1024)}
+    make seen := set()
+    make keys := {"ROOT": "root", "MAX_FILES": "max_files", "MAX_FILE_BYTES": "max_file_bytes"}
+    while (self["current"]["kind"] != "RBRACE") {
+        make token := self["current"]
+        make key := keys["get"](token["kind"])
+        if (key == nothing) {
+            # py-stmt: raise OplDiagnostic('OPL-E108', 'unknown workspace setting', token.span)
+        }
+        make _ := self["_advance"]()
+        if (key in seen) {
+            # py-stmt: raise OplDiagnostic('OPL-E109', f'duplicate workspace key {key}', token.span)
+        }
+        make _ := seen["add"](key)
+        if (key == "root") {
+            vary value := self["_expect"]("STRING", "workspace root must be a quoted relative path")["value"]
+        } else {
+            vary value := self["_expect"]("INTEGER", text(key) ++ " must be an integer")["value"]
+        }
+        make _ := self["_expect"]("SEMICOLON")
+        # py-assign: values[key] = value
+        vary _tmp_assign := value
+    }
+    make _ := self["_advance"]()
+    if ((not isinstance(values["root"], str)) or (not values["root"])) {
+        # py-stmt: raise OplDiagnostic('OPL-E110', 'workspace root must not be empty', name.span)
+    }
+    if (not ((1 <= int(values["max_files"])) and (int(values["max_files"]) <= 128))) {
+        # py-stmt: raise OplDiagnostic('OPL-E111', 'max_files must be between 1 and 128', name.span)
+    }
+    if (not ((1 <= int(values["max_file_bytes"])) and (int(values["max_file_bytes"]) <= ((512 * 1024) * 1024)))) {
+        # py-stmt: raise OplDiagnostic('OPL-E112', 'max_file_bytes must be between 1 and 536870912', name.span)
+    }
+    make end := self["tokens"][(self["position"] - 1)]["span"]
+    make span := SourceSpan(start["span"]["offset"], ((end["offset"] + end["length"]) - start["span"]["offset"]), start["span"]["line"], start["span"]["column"])
+    yield WorkspaceDecl(str(name["value"]), str(values["root"]), int(values["max_files"]), int(values["max_file_bytes"]), span)
+}
+
+craft Parser___policy(self) {
+    make start := self["_advance"]()
+    make name := self["_expect"]("STRING", "policy requires a quoted name")
+    make _ := self["_expect"]("LBRACE")
+    vary mode := "read_only"
+    vary architectures := []
+    vary require_signature := false
+    make seen := set()
+    make keys := {"MODE": "mode", "ALLOWED_ARCHITECTURES": "allowed_architectures", "REQUIRE_SIGNATURE": "require_signature"}
+    while (self["current"]["kind"] != "RBRACE") {
+        make token := self["current"]
+        make key := keys["get"](token["kind"])
+        if (key == nothing) {
+            # py-stmt: raise OplDiagnostic('OPL-E113', 'unknown policy setting', token.span)
+        }
+        make _ := self["_advance"]()
+        if (key in seen) {
+            # py-stmt: raise OplDiagnostic('OPL-E114', f'duplicate policy key {key}', token.span)
+        }
+        make _ := seen["add"](key)
+        if (key == "mode") {
+            make value := self["_expect"]("READ_ONLY", "OPL v1 supports only mode read_only")["value"]
+            change mode := str(value)
+        } else {
+            if (key == "require_signature") {
+                make value_token := self["current"]
+                if (not (value_token["kind"] in ["TRUE", "FALSE"])) {
+                    # py-stmt: raise OplDiagnostic('OPL-E115', 'require_signature must be boolean', value_token.span)
+                }
+                make _ := self["_advance"]()
+                change require_signature := (value_token["kind"] == "TRUE")
+            } else {
+                make _ := self["_expect"]("LBRACKET", "allowed_architectures must be a string array")
+                make items := []
+                if (self["current"]["kind"] != "RBRACKET") {
+                    while true {
+                        make item := self["_expect"]("STRING", "architecture entries must be strings")
+                        if ((not item["value"]) or (len(item["value"]) > 64)) {
+                            # py-stmt: raise OplDiagnostic('OPL-E116', 'architecture names must contain 1..64 characters', item.span)
+                        }
+                        make _ := items["append"](str(item["value"]))
+                        if (self["_accept"]("COMMA") == nothing) {
+                            break
+                        }
+                    }
+                }
+                make _ := self["_expect"]("RBRACKET")
+                if (len(set("(value.casefold() for value in items)")) != len(items)) {
+                    # py-stmt: raise OplDiagnostic('OPL-E117', 'allowed_architectures contains duplicates', token.span)
+                }
+                change architectures := tuple(items)
+            }
+        }
+        make _ := self["_expect"]("SEMICOLON")
+    }
+    make _ := self["_advance"]()
+    make end := self["tokens"][(self["position"] - 1)]["span"]
+    make span := SourceSpan(start["span"]["offset"], ((end["offset"] + end["length"]) - start["span"]["offset"]), start["span"]["line"], start["span"]["column"])
+    yield PolicyDecl(str(name["value"]), mode, architectures, require_signature, span)
+}
+
+craft Parser___inspect(self) {
+    make start := self["_advance"]()
+    make kind_token := self["current"]
+    if (not (kind_token["kind"] in _ARTIFACT_KINDS)) {
+        # py-stmt: raise OplDiagnostic('OPL-E118', 'inspect requires inf, udrv, pe, driver, dll or config', kind_token.span)
+    }
+    make kind := str(self["_advance"]()["value"])
+    make path := self["_expect"]("STRING", "inspect requires a quoted relative artifact path")
+    make _ := self["_expect"]("AS")
+    make alias := self["_name"]("artifact alias")
+    make end := self["_expect"]("SEMICOLON")
+    make span := SourceSpan(start["span"]["offset"], ((end["span"]["offset"] + end["span"]["length"]) - start["span"]["offset"]), start["span"]["line"], start["span"]["column"])
+    yield InspectStmt(kind, str(path["value"]), str(alias["value"]), span)
+}
+
+craft Parser___require(self) {
+    make start := self["_advance"]()
+    make expression := self["_expression"]()
+    vary message := nothing
+    if (self["current"]["kind"] == "STRING") {
+        change message := str(self["_advance"]()["value"])
+    }
+    make end := self["_expect"]("SEMICOLON")
+    make span := SourceSpan(start["span"]["offset"], ((end["span"]["offset"] + end["span"]["length"]) - start["span"]["offset"]), start["span"]["line"], start["span"]["column"])
+    yield RequireStmt(expression, message, span)
+}
+
+craft Parser___report(self) {
+    make start := self["_advance"]()
+    make token := self["_expect"]("JSON", "OPL v1 supports report json only")
+    make end := self["_expect"]("SEMICOLON")
+    make span := SourceSpan(start["span"]["offset"], ((end["span"]["offset"] + end["span"]["length"]) - start["span"]["offset"]), start["span"]["line"], start["span"]["column"])
+    yield ReportStmt(str(token["value"]), span)
+}
+
+craft Parser___enter_nesting(self, token) {
+    # py-aug: self.nesting += 1
+    if (self["nesting"] > MAX_EXPRESSION_DEPTH) {
+        # py-aug: self.nesting -= 1
+        # py-stmt: raise OplDiagnostic('OPL-E119', f'expression nesting exceeds {MAX_EXPRESSION_DEPTH}', token.span)
+    }
+}
+
+craft Parser___expression(self, minimum) {
+    vary left := self["_prefix"]()
+    while ((self["current"]["kind"] in _BINARY_PRECEDENCE) and (_BINARY_PRECEDENCE[self["current"]["kind"]] >= minimum)) {
+        make operator_token := self["_advance"]()
+        make precedence := _BINARY_PRECEDENCE[operator_token["kind"]]
+        make right := self["_expression"]((precedence + 1))
+        make span := SourceSpan(left["span"]["offset"], ((right["span"]["offset"] + right["span"]["length"]) - left["span"]["offset"]), left["span"]["line"], left["span"]["column"])
+        change left := BinaryExpr(left, str(operator_token["value"]), right, span)
+    }
+    yield left
+}
+
+craft Parser___prefix(self) {
+    make token := self["current"]
+    if (token["kind"] == "NOT") {
+        make _ := self["_advance"]()
+        make _ := self["_enter_nesting"](token)
+        # py-try
+        make operand := self["_expression"](3)
+        # py-finally
+        # py-aug: self.nesting -= 1
+        vary span := SourceSpan(token["span"]["offset"], ((operand["span"]["offset"] + operand["span"]["length"]) - token["span"]["offset"]), token["span"]["line"], token["span"]["column"])
+        yield UnaryExpr("not", operand, span)
+    }
+    if (token["kind"] == "LPAREN") {
+        make _ := self["_advance"]()
+        make _ := self["_enter_nesting"](token)
+        # py-try
+        make expression := self["_expression"]()
+        make _ := self["_expect"]("RPAREN")
+        # py-finally
+        # py-aug: self.nesting -= 1
+        yield expression
+    }
+    if (token["kind"] == "LBRACKET") {
+        make _ := self["_advance"]()
+        make _ := self["_enter_nesting"](token)
+        # py-try
+        make items := []
+        if (self["current"]["kind"] != "RBRACKET") {
+            while true {
+                make _ := items["append"](self["_expression"]())
+                if (self["_accept"]("COMMA") == nothing) {
+                    break
+                }
+            }
+        }
+        vary end := self["_expect"]("RBRACKET")
+        # py-finally
+        # py-aug: self.nesting -= 1
+        vary span := SourceSpan(token["span"]["offset"], ((end["span"]["offset"] + end["span"]["length"]) - token["span"]["offset"]), token["span"]["line"], token["span"]["column"])
+        yield ArrayExpr(tuple(items), span)
+    }
+    if (token["kind"] == "STRING") {
+        make _ := self["_advance"]()
+        yield LiteralExpr(token["value"], token["span"])
+    }
+    if (token["kind"] == "MINUS") {
+        make minus := self["_advance"]()
+        make value := self["_expect"]("INTEGER", "minus must precede an integer literal")
+        if (value["value"] > MAX_INTEGER_MAGNITUDE) {
+            # py-stmt: raise OplDiagnostic('OPL-E122', 'negative integer literal exceeds signed 64-bit range', value.span)
+        }
+        vary span := SourceSpan(minus["span"]["offset"], ((value["span"]["offset"] + value["span"]["length"]) - minus["span"]["offset"]), minus["span"]["line"], minus["span"]["column"])
+        yield LiteralExpr((-int(value["value"])), span)
+    }
+    if (token["kind"] == "INTEGER") {
+        make _ := self["_advance"]()
+        if (token["value"] >= MAX_INTEGER_MAGNITUDE) {
+            # py-stmt: raise OplDiagnostic('OPL-E122', 'positive integer literal exceeds signed 64-bit range', token.span)
+        }
+        yield LiteralExpr(token["value"], token["span"])
+    }
+    if (token["kind"] in ["TRUE", "FALSE"]) {
+        make _ := self["_advance"]()
+        yield LiteralExpr((token["kind"] == "TRUE"), token["span"])
+    }
+    if (token["kind"] == "IDENT") {
+        make alias := self["_advance"]()
+        make _ := self["_expect"]("DOT", "artifact field access must use alias.field")
+        make field := self["_name"]("artifact field or typed config accessor")
+        if (self["_accept"]("LPAREN") != nothing) {
+            make accessor := str(field["value"])
+            if (not (accessor in ["string", "integer", "boolean"])) {
+                # py-stmt: raise OplDiagnostic('OPL-E121', 'config accessor must be string, integer or boolean', field.span)
+            }
+            make key := self["_expect"]("STRING", "typed config accessor requires a quoted key path")
+            vary end := self["_expect"]("RPAREN", "typed config accessor requires a closing parenthesis")
+            vary span := SourceSpan(alias["span"]["offset"], ((end["span"]["offset"] + end["span"]["length"]) - alias["span"]["offset"]), alias["span"]["line"], alias["span"]["column"])
+            yield ConfigValueExpr(str(alias["value"]), accessor, str(key["value"]), span)
+        }
+        vary span := SourceSpan(alias["span"]["offset"], ((field["span"]["offset"] + field["span"]["length"]) - alias["span"]["offset"]), alias["span"]["line"], alias["span"]["column"])
+        yield FieldExpr(str(alias["value"]), str(field["value"]), span)
+    }
+    # py-stmt: raise OplDiagnostic('OPL-E120', 'expected a literal, field reference, array or parenthesized expression', token.span)
+}
+
+craft parse(source) {
+    # Parse one OPL v1 source unit.
+    yield Parser(source)["parse"]()
+}

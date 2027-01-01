@@ -1,0 +1,191 @@
+# Converted from Python: tools/ivan_vhs_style_audit.py
+# Target language: Reaper (.rpr)
+
+# Audit IVHS product profiles and semantic colour contracts without dependencies.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make REPOSITORIES := ["DAK", "Reaper", "Pytyliki", "VentuSample", "OPlague", "SAM", "Kaskad", "Kungen", "Potreby", "DIND", "Noi", "Builder-UPT"]
+make PROFILE := "ui-implementation-profile.v1.json"
+make CONTRACT := "Ivan-VHS/Reaper:docs/IVAN_VHS_STYLE_SYSTEM_V1.md"
+make HEX := re["compile"]("^#[0-9A-Fa-f]{6}$")
+make TOKEN_PATHS := ["design-system/ivhs-color-system-v1.json", "design-system/product-palette.v2.json", "design-system/oplague-imperial-blue.v1.json", "design-system/sovereign.tokens.v1.json", "ui_tokens.json", "color-covenant-2026.v1.json", "mora/theme.json"]
+craft relative_contrast(foreground, background) {
+    # Calculate WCAG relative contrast for #RRGGBB colours.
+    craft luminance(value) {
+        if ((not isinstance(value, str)) or (not HEX["fullmatch"](value))) {
+            # py-stmt: raise ValueError(f'invalid RGB colour: {value!r}')
+        }
+        make channels := "[int(value[index:index + 2], 16) / 255.0 for index in (1, 3, 5)]"
+        make linear := "[c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]"
+        yield (((0.2126 * linear[0]) + (0.7152 * linear[1])) + (0.0722 * linear[2]))
+    }
+
+    # py-assign: lighter, darker = sorted((luminance(foreground), luminance(background)), reverse=True)
+    vary _tmp_assign := sorted([luminance(foreground), luminance(background)], true)
+    make lighter := _tmp_assign[0]
+    make darker := _tmp_assign[1]
+    yield ((lighter + 0.05) / (darker + 0.05))
+}
+
+craft _themes(payload) {
+    if (not isinstance(payload, dict)) {
+        yield []
+    }
+    make result := []
+    each name in ["semantic", "themes", "presentation_modes", "color", "colors"] {
+        make value := payload["get"](name)
+        if (not isinstance(value, dict)) {
+            continue
+        }
+        if any("(key in value for key in ('text', 'page', 'surface', 'canvas'))") {
+            make _ := result["append"]([name, value])
+        }
+        each _item in value["items"]() {
+            if (isinstance(roles, dict) and any("(key in roles for key in ('text', 'page', 'surface', 'canvas'))")) {
+                make _ := result["append"]([text(name) ++ "." ++ text(theme), roles])
+            }
+        }
+    }
+    each name in ["dark", "light", "noir", "editorial"] {
+        make roles := payload["get"](name)
+        if (isinstance(roles, dict) and any("(key in roles for key in ('text', 'page', 'surface', 'canvas'))")) {
+            make _ := result["append"]([name, roles])
+        }
+    }
+    yield result
+}
+
+craft audit_repository(root, expected) {
+    change root := root["resolve"]()
+    make name := (expected or root["name"])
+    make errors := []
+    make warnings := []
+    make checks := []
+    make profile_path := (root / PROFILE)
+    if (not root["is_dir"]()) {
+        make _ := errors["append"]("repository directory does not exist: " ++ text(root))
+    } else {
+        if (not profile_path["is_file"]()) {
+            make _ := errors["append"]("missing " ++ text(PROFILE))
+        } else {
+            # py-try
+            vary profile := json["loads"](profile_path["read_text"]("utf-8"))
+            # py-except (OSError, UnicodeError, json.JSONDecodeError)
+            change profile := nothing
+            make _ := errors["append"](text(PROFILE) ++ ": cannot read JSON: " ++ text(exc))
+            if isinstance(profile, dict) {
+                if (profile["get"]("schema") != "ivhs.ui-implementation-profile.v1") {
+                    make _ := errors["append"]("profile schema must be ivhs.ui-implementation-profile.v1")
+                }
+                if (profile["get"]("repository") != "Ivan-VHS/" ++ text(name)) {
+                    make _ := errors["append"]("profile repository must be Ivan-VHS/" ++ text(name))
+                }
+                each key in ["product", "status", "primary_surface"] {
+                    if ((not isinstance(profile["get"](key), str)) or (not profile[key]["strip"]())) {
+                        make _ := errors["append"]("profile field " ++ text(key) ++ " must be a non-empty string")
+                    }
+                }
+                make renderer := profile["get"]("renderer")
+                each key in ["framework", "language", "platform", "maturity"] {
+                    if ((not isinstance(renderer, dict)) or (not isinstance(renderer["get"](key), str)) or (not renderer[key]["strip"]())) {
+                        make _ := errors["append"]("profile renderer." ++ text(key) ++ " must be a non-empty string")
+                    }
+                }
+                make contracts := profile["get"]("shared_contracts")
+                if ((not isinstance(contracts, list)) or (not all("(isinstance(x, str) for x in contracts)"))) {
+                    make _ := errors["append"]("profile shared_contracts must be an array of strings")
+                } else {
+                    if (not any("(CONTRACT in item for item in contracts)")) {
+                        make _ := warnings["append"]("profile does not reference " ++ text(CONTRACT))
+                    }
+                }
+                each key in ["supporting_stack", "owned_surfaces", "guardrails", "next_steps", "validation"] {
+                    if ((not isinstance(profile["get"](key), list)) or (not profile[key])) {
+                        make _ := errors["append"]("profile field " ++ text(key) ++ " must be a non-empty array")
+                    }
+                }
+            }
+        }
+    }
+    make token_files := "[root / item for item in TOKEN_PATHS if (root / item).is_file()]"
+    if (not token_files) {
+        make _ := warnings["append"]("no recognised local token file found; palette audit skipped")
+    }
+    each path in token_files {
+        # py-try
+        make payload := json["loads"](path["read_text"]("utf-8"))
+        # py-except (OSError, UnicodeError, json.JSONDecodeError)
+        make _ := errors["append"](text(path["relative_to"](root)) ++ ": invalid JSON: " ++ text(exc))
+        continue
+        make themes := _themes(payload)
+        if (not themes) {
+            make _ := warnings["append"](text(path["relative_to"](root)) ++ ": no recognised semantic theme object; structural JSON check only")
+        }
+        each _item in themes {
+            make foreground := roles["get"]("text")
+            make backgrounds := "[key for key in ('page', 'surface', 'canvas') if key in roles]"
+            if ((not isinstance(foreground, str)) or (not backgrounds)) {
+                continue
+            }
+            each key in backgrounds {
+                # py-try
+                make ratio := relative_contrast(foreground, str(roles[key]))
+                # py-except ValueError
+                make _ := errors["append"](text(path["relative_to"](root)) ++ " [" ++ text(theme) ++ "]: " ++ text(exc))
+                continue
+                make _ := checks["append"]({"file": path["relative_to"](root)["as_posix"](), "theme": theme, "pair": "text/" ++ text(key), "ratio": round(ratio, 2), "minimum": 4.5})
+                if (ratio < 4.5) {
+                    make _ := errors["append"](text(path["relative_to"](root)) ++ " [" ++ text(theme) ++ "]: text/" ++ text(key) ++ " contrast " ++ text(ratio) ++ ":1 < 4.5:1")
+                }
+            }
+        }
+    }
+    yield {"repository": "Ivan-VHS/" ++ text(name), "errors": errors, "warnings": warnings, "palette_files": "[p.relative_to(root).as_posix() for p in token_files]", "contrast_checks": checks}
+}
+
+craft audit_portfolio(root) {
+    make results := "[audit_repository(root / name, name) for name in REPOSITORIES]"
+    yield {"schema": "ivan-vhs.portfolio-style-audit.v1", "repository_count": len(results), "error_count": sum("(len(x['errors']) for x in results)"), "warning_count": sum("(len(x['warnings']) for x in results)"), "repositories": results}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Audit Ivan-VHS profiles and local semantic palettes.")
+    make group := parser["add_mutually_exclusive_group"]()
+    make _ := group["add_argument"]("--repo-root", Path, "audit one repository checkout")
+    make _ := group["add_argument"]("--portfolio-root", Path, "audit sibling checkouts of all 12 repositories")
+    make _ := parser["add_argument"]("--format", ["text", "json"], "text")
+    make _ := parser["add_argument"]("--strict", "store_true", "fail on warnings as well as errors")
+    make args := parser["parse_args"](argv)
+    make report := pick(args["portfolio_root"], audit_portfolio(args["portfolio_root"]), audit_repository((args["repo_root"] or Path["cwd"]())))
+    make repositories := report["get"]("repositories", [report])
+    each item in repositories {
+        make status := pick(item["errors"], "FAIL", pick(item["warnings"], "WARN", "PASS"))
+        if (args["format"] == "text") {
+            emit "[" ++ text(status) ++ "] " ++ text(item["repository"])
+            each error in item["errors"] {
+                emit "  ERROR: " ++ text(error)
+            }
+            each warning in item["warnings"] {
+                emit "  WARN: " ++ text(warning)
+            }
+            if item["contrast_checks"] {
+                emit "  contrast pairs: " ++ text(len(item["contrast_checks"]))
+            }
+        }
+    }
+    if (args["format"] == "json") {
+        emit json["dumps"](report, false, 2)
+    }
+    make errors := sum("(len(x['errors']) for x in repositories)")
+    make warnings := sum("(len(x['warnings']) for x in repositories)")
+    yield pick((errors or (args["strict"] and warnings)), 1, 0)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,7 @@
+# Converted from Python: scripts/dak_deploy_entry.py
+# Target language: Reaper (.rpr)
+
+# py-import: from reaper.dak_deploy import main
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

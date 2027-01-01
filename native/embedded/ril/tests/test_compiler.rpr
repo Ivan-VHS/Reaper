@@ -1,0 +1,91 @@
+# Converted from Python: native/embedded/ril/tests/test_compiler.py
+# Target language: Reaper (.rpr)
+
+# py-import: from pathlib import Path
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import unittest
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make EXAMPLES := (ROOT / "examples")
+make _ := sys["path"]["insert"](0, str(((ROOT / "integration") / "reaper")))
+# py-import: from ril_toolchain import RILToolchain
+# class RILCompilerTests(unittest.TestCase)
+craft RILCompilerTests__run_cli(self) {
+    yield subprocess["run"]([sys["executable"], "-m", "rilc", map(str, args)], ROOT, true, true)
+}
+
+craft RILCompilerTests__test_examples_typecheck(self) {
+    each source in EXAMPLES["glob"]("*.ril") {
+        # py-with: self.subTest(source=source.name)
+        make result := self["run_cli"]("check", source)
+        make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+    }
+}
+
+craft RILCompilerTests__test_native_build_and_execution(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make output := (Path(tmp) / "ril-smoke")
+    make result := self["run_cli"]("build", (EXAMPLES / "add.ril"), "--emit", "exe", "-o", output)
+    make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+    make _ := self["assertEqual"](subprocess["run"]([str(output)], false)["returncode"], 0)
+}
+
+craft RILCompilerTests__test_memory_program(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make output := (Path(tmp) / "ril-memory")
+    make result := self["run_cli"]("build", (EXAMPLES / "memory.ril"), "--emit", "exe", "-o", output)
+    make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+    make _ := self["assertEqual"](subprocess["run"]([str(output)], false)["returncode"], 0)
+}
+
+craft RILCompilerTests__test_external_c_abi_call(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make output := (Path(tmp) / "ril-abi")
+    make result := self["run_cli"]("build", (EXAMPLES / "abi.ril"), "--emit", "exe", "-o", output)
+    make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+    make _ := self["assertEqual"](subprocess["run"]([str(output)], false)["returncode"], 0)
+}
+
+craft RILCompilerTests__test_casts(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make output := (Path(tmp) / "ril-casts")
+    make result := self["run_cli"]("build", (EXAMPLES / "casts.ril"), "--emit", "exe", "-o", output)
+    make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+    make _ := self["assertEqual"](subprocess["run"]([str(output)], false)["returncode"], 0)
+}
+
+craft RILCompilerTests__test_python_host_adapter(self) {
+    make toolchain := RILToolchain()
+    make checked := toolchain["check"]((EXAMPLES / "add.ril"))
+    make _ := self["assertTrue"](checked["ok"], checked["stderr"])
+    # py-with: tempfile.TemporaryDirectory()
+    make output := (Path(tmp) / "adapter.o")
+    make built := toolchain["build"]((EXAMPLES / "add.ril"), output, "obj")
+    make _ := self["assertTrue"](built["ok"], built["stderr"])
+    make _ := self["assertTrue"](output["is_file"]())
+}
+
+craft RILCompilerTests__test_constant_out_of_range_is_rejected(self) {
+    make bad := "module overflow\nfn main() -> i32 {\nentry:\n    %too_big = const i8 300\n    %zero = const i32 0\n    ret %zero\n}\n"
+    # py-with: tempfile.TemporaryDirectory()
+    make source := (Path(tmp) / "overflow.ril")
+    make _ := source["write_text"](bad, "utf-8")
+    make result := self["run_cli"]("check", source)
+    make _ := self["assertNotEqual"](result["returncode"], 0)
+    make _ := self["assertIn"]("does not fit in i8", result["stderr"])
+}
+
+craft RILCompilerTests__test_bad_type_is_rejected(self) {
+    make bad := "module bad\nfn main() -> i32 {\nentry:\n    %a = const i64 1\n    %b = const i32 2\n    %c = add %a, %b\n    ret %b\n}\n"
+    # py-with: tempfile.TemporaryDirectory()
+    make source := (Path(tmp) / "bad.ril")
+    make _ := source["write_text"](bad, "utf-8")
+    make result := self["run_cli"]("check", source)
+    make _ := self["assertNotEqual"](result["returncode"], 0)
+    make _ := self["assertIn"]("same integer type", result["stderr"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,47 @@
+# Converted from Python: reaper/federation/opl/ir.py
+# Target language: Reaper (.rpr)
+
+# Versioned, immutable OPL intermediate representation.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from typing import TypeAlias
+# py-import: from .diagnostics import SourceSpan
+# class WorkspaceIR
+# py-ann: name: str
+# py-ann: root: str
+# py-ann: max_files: int
+# py-ann: max_file_bytes: int
+# class PolicyIR
+# py-ann: name: str
+# py-ann: allowed_architectures: tuple[str, ...]
+# py-ann: require_signature: bool
+# class IRExpression
+# py-ann: op: str
+# py-ann: value_type: str
+# py-ann: span: SourceSpan
+make value := nothing
+make alias := nothing
+make field := nothing
+make operator := nothing
+make left := nothing
+make right := nothing
+make items := []
+# class InspectInstruction
+# py-ann: kind: str
+# py-ann: path: str
+# py-ann: alias: str
+# py-ann: span: SourceSpan
+# class RequireInstruction
+# py-ann: expression: IRExpression
+# py-ann: message: str | None
+# py-ann: span: SourceSpan
+# class ReportInstruction
+# py-ann: format: str
+# py-ann: span: SourceSpan
+make Instruction := bin_op("BitOr", bin_op("BitOr", InspectInstruction, RequireInstruction), ReportInstruction)
+# class ProgramIR
+# py-ann: version: int
+# py-ann: workspace: WorkspaceIR
+# py-ann: policy: PolicyIR
+# py-ann: instructions: tuple[Instruction, ...]
+make ir_schema := "opl.ir.v1"

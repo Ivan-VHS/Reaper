@@ -1,0 +1,216 @@
+# Converted from Python: tools/release_bundle.py
+# Target language: Reaper (.rpr)
+
+# Create and verify reproducible Ivan-VHS release bundles.
+#
+# The command only writes metadata into a staged package directory. It never
+# publishes, deletes, signs, or mutates source files.
+# py-import: from __future__ import annotations
+# py-import: import argparse, hashlib, json, re, sys
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from typing import Any
+make MANIFEST_NAME := "RELEASE-MANIFEST.json"
+make CHECKSUMS_NAME := "SHA256SUMS.txt"
+make SCHEMA := "ivhs.release-bundle.v1"
+make SHA_RE := re["compile"]("^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
+make VERSION_RE := re["compile"]("^v?(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$")
+make REPOSITORY_RE := re["compile"]("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+# class BundleError(ValueError)
+# A release bundle is unsafe, incomplete, or internally inconsistent.
+craft _sha256(path) {
+    make digest := hashlib["sha256"]()
+    # py-with: path.open('rb')
+    each chunk in iter("lambda: stream.read(1024 * 1024)", "b''") {
+        make _ := digest["update"](chunk)
+    }
+    yield digest["hexdigest"]()
+}
+
+craft _relative_file(root, path) {
+    if path["is_symlink"]() {
+        # py-stmt: raise BundleError(f'symbolic links are not allowed: {path}')
+    }
+    # py-try
+    make relative := path["relative_to"](root)["as_posix"]()
+    # py-except ValueError
+    # py-stmt: raise BundleError(f'file escapes package directory: {path}') from error
+    make parsed := PurePosixPath(relative)
+    if ((not relative) or relative["startswith"]("/") or ("\\" in relative) or ("\n" in relative) or ("\r" in relative) or any("(part in ('', '.', '..') for part in parsed.parts)")) {
+        # py-stmt: raise BundleError(f'non-canonical package path: {relative!r}')
+    }
+    yield relative
+}
+
+craft _payload_files(root) {
+    make files := []
+    each path in sorted(root["rglob"]("*"), "lambda item: item.as_posix()") {
+        if path["is_symlink"]() {
+            # py-stmt: raise BundleError(f'symbolic links are not allowed: {path}')
+        }
+        if (not path["is_file"]()) {
+            continue
+        }
+        make relative := _relative_file(root, path)
+        if (relative in [MANIFEST_NAME, CHECKSUMS_NAME]) {
+            continue
+        }
+        if (path["stat"]()["st_size"] <= 0) {
+            # py-stmt: raise BundleError(f'empty release asset: {relative}')
+        }
+        make _ := files["append"]([relative, path])
+    }
+    if (not files) {
+        # py-stmt: raise BundleError('release package contains no non-empty payload files')
+    }
+    yield files
+}
+
+craft _atomic_write(path, content) {
+    make temporary := path["with_name"]((path["name"] + ".tmp"))
+    make _ := temporary["write_text"](content, "utf-8", "\n")
+    make _ := temporary["replace"](path)
+}
+
+craft create_bundle(package_dir) {
+    make root := package_dir["resolve"](true)
+    if (not root["is_dir"]()) {
+        # py-stmt: raise BundleError('package_dir must be a directory')
+    }
+    if (not REPOSITORY_RE["fullmatch"](repository)) {
+        # py-stmt: raise BundleError('repository must use owner/name format')
+    }
+    if (not VERSION_RE["fullmatch"](version)) {
+        # py-stmt: raise BundleError('version must be a semantic version (optionally v-prefixed)')
+    }
+    if ((not source_ref) or ("\n" in source_ref)) {
+        # py-stmt: raise BundleError('source_ref must be non-empty single-line text')
+    }
+    if (not SHA_RE["fullmatch"](source_commit)) {
+        # py-stmt: raise BundleError('source_commit must be a full 40- or 64-character Git object ID')
+    }
+    if ((not platform) or ("\n" in platform)) {
+        # py-stmt: raise BundleError('platform must be non-empty single-line text')
+    }
+    make files := _payload_files(root)
+    make artifacts := "[{'path': relative, 'size_bytes': path.stat().st_size, 'sha256': _sha256(path)} for relative, path in files]"
+    make manifest := {"schema": SCHEMA, "schema_version": 1, "repository": repository, "version": version, "source_ref": source_ref, "source_commit": source_commit["lower"](), "platform": platform, "configuration": "Release", "artifacts": artifacts}
+    make _ := _atomic_write((root / MANIFEST_NAME), (json["dumps"](manifest, false, 2, true) + "\n"))
+    make checksum_paths := sorted(("[path for _, path in files]" + [(root / MANIFEST_NAME)]), "lambda item: item.relative_to(root).as_posix()")
+    make _ := _atomic_write((root / CHECKSUMS_NAME), ("\n"["join"]("(f'{_sha256(path)}  {path.relative_to(root).as_posix()}' for path in checksum_paths)") + "\n"))
+    make _ := verify_bundle(root)
+    yield manifest
+}
+
+craft verify_bundle(package_dir) {
+    make root := package_dir["resolve"](true)
+    if (not root["is_dir"]()) {
+        # py-stmt: raise BundleError('package_dir must be a directory')
+    }
+    # py-assign: manifest_path, checksums_path = (root / MANIFEST_NAME, root / CHECKSUMS_NAME)
+    vary _tmp_assign := [(root / MANIFEST_NAME), (root / CHECKSUMS_NAME)]
+    make manifest_path := _tmp_assign[0]
+    make checksums_path := _tmp_assign[1]
+    if ((not manifest_path["is_file"]()) or (not checksums_path["is_file"]())) {
+        # py-stmt: raise BundleError('release metadata is incomplete')
+    }
+    # py-try
+    make manifest := json["loads"](manifest_path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise BundleError(f'cannot read release manifest: {error}') from error
+    if ((not isinstance(manifest, dict)) or (manifest["get"]("schema") != SCHEMA) or (manifest["get"]("schema_version") != 1)) {
+        # py-stmt: raise BundleError('release manifest schema is not ivhs.release-bundle.v1')
+    }
+    make actual_payload := dict(_payload_files(root))
+    make declared := manifest["get"]("artifacts")
+    if ((not isinstance(declared, list)) or (not declared)) {
+        # py-stmt: raise BundleError('manifest artifacts must be a non-empty array')
+    }
+    make declared_paths := set()
+    each item in declared {
+        if (not isinstance(item, dict)) {
+            # py-stmt: raise BundleError('manifest artifact entries must be objects')
+        }
+        make relative := item["get"]("path")
+        if ((not isinstance(relative, str)) or (relative in declared_paths)) {
+            # py-stmt: raise BundleError('manifest contains a missing or duplicate artifact path')
+        }
+        make _ := declared_paths["add"](relative)
+        make candidate := (root / relative)
+        if ((not candidate["is_file"]()) or candidate["is_symlink"]()) {
+            # py-stmt: raise BundleError(f'manifest asset is missing or unsafe: {relative}')
+        }
+        if (_relative_file(root, candidate) != relative) {
+            # py-stmt: raise BundleError(f'manifest asset path is not canonical: {relative}')
+        }
+        if (item["get"]("size_bytes") != candidate["stat"]()["st_size"]) {
+            # py-stmt: raise BundleError(f'size mismatch for {relative}')
+        }
+        if (item["get"]("sha256") != _sha256(candidate)) {
+            # py-stmt: raise BundleError(f'SHA-256 mismatch for {relative}')
+        }
+    }
+    if (declared_paths != set(actual_payload)) {
+        # py-assign: missing, stale = (sorted(set(actual_payload) - declared_paths), sorted(declared_paths - set(actual_payload)))
+        change _tmp_assign := [sorted((set(actual_payload) - declared_paths)), sorted((declared_paths - set(actual_payload)))]
+        make missing := _tmp_assign[0]
+        make stale := _tmp_assign[1]
+        # py-stmt: raise BundleError(f'payload inventory mismatch; unlisted={missing}, missing={stale}')
+    }
+    make expected := "{relative: _sha256(path) for relative, path in actual_payload.items()}"
+    # py-assign: expected[MANIFEST_NAME] = _sha256(manifest_path)
+    change _tmp_assign := _sha256(manifest_path)
+    make observed := {}
+    each _item in enumerate(checksums_path["read_text"]("utf-8")["splitlines"](), 1) {
+        if (not line["strip"]()) {
+            continue
+        }
+        # py-assign: digest, separator, relative = line.partition('  ')
+        change _tmp_assign := line["partition"]("  ")
+        make digest := _tmp_assign[0]
+        make separator := _tmp_assign[1]
+        make relative := _tmp_assign[2]
+        if ((not separator) or (not SHA_RE["fullmatch"](digest)) or (not relative)) {
+            # py-stmt: raise BundleError(f'invalid checksum line {line_number}')
+        }
+        if (relative in observed) {
+            # py-stmt: raise BundleError(f'duplicate checksum path: {relative}')
+        }
+        # py-assign: observed[relative] = digest
+        change _tmp_assign := digest
+    }
+    if (observed != expected) {
+        # py-stmt: raise BundleError('SHA256SUMS.txt does not match the complete bundle inventory')
+    }
+    yield manifest
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make commands := parser["add_subparsers"]("command", true)
+    make create := commands["add_parser"]("create", "write a manifest and checksums")
+    make _ := create["add_argument"]("--package-dir", Path, true)
+    make _ := create["add_argument"]("--repository", true)
+    make _ := create["add_argument"]("--version", true)
+    make _ := create["add_argument"]("--source-ref", true)
+    make _ := create["add_argument"]("--source-commit", true)
+    make _ := create["add_argument"]("--platform", true)
+    make verify := commands["add_parser"]("verify", "verify all files and checksums")
+    make _ := verify["add_argument"]("--package-dir", Path, true)
+    make args := parser["parse_args"](argv)
+    # py-try
+    if (args["command"] == "create") {
+        vary manifest := create_bundle(args["package_dir"], args["repository"], args["version"], args["source_ref"], args["source_commit"], args["platform"])
+        emit "Created verified bundle: " ++ text(len(manifest["artifacts"])) ++ " payload file(s)."
+    } else {
+        vary manifest := verify_bundle(args["package_dir"])
+        emit "Verified " ++ text(manifest["repository"]) ++ " " ++ text(manifest["version"]) ++ " (" ++ text(len(manifest["artifacts"])) ++ " payload file(s))."
+    }
+    # py-except (OSError, BundleError)
+    emit "release-bundle: error: " ++ text(error)
+    yield 2
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

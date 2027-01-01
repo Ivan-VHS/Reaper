@@ -1,0 +1,71 @@
+# Converted from Python: tests/test_web_handlers.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.compile_web_handlers import WebHandlerCompileError, compile_web_handlers, stable_handler_id
+make SOURCE := "\ncraft press(node_id, event_kind, payload_kind, payload_length, payload_value) {\n    yield node_id + event_kind + payload_value + payload_length\n}\ncraft search(node_id, event_kind, payload_kind, payload_length, payload_value) {\n    when payload_kind == 4 {\n        yield payload_value + payload_length\n    } otherwise {\n        yield 0\n    }\n}\n"
+# class WebHandlerCompileTests(unittest.TestCase)
+craft WebHandlerCompileTests__test_compiles_reaper_craft_functions_to_a_stable_dispatch_abi(self) {
+    # py-assign: source, metadata = compile_web_handlers(SOURCE, 'handlers.rpr', ['press', 'search'])
+    vary _tmp_assign := compile_web_handlers(SOURCE, "handlers.rpr", ["press", "search"])
+    make source := _tmp_assign[0]
+    make metadata := _tmp_assign[1]
+    make _ := self["assertIn"]("reaper_web_handler_abi_version", source)
+    make _ := self["assertIn"]("reaper_web_handler_dispatch", source)
+    make _ := self["assertIn"]((("case " + str(stable_handler_id("press"))) + "u:"), source)
+    make _ := self["assertIn"]((("case " + str(stable_handler_id("search"))) + "u:"), source)
+    make _ := self["assertEqual"](metadata["abi"], "reaper.web.handler.scalar/1")
+    make _ := self["assertEqual"](metadata["handler_count"], 2)
+    make _ := self["assertTrue"](metadata["native_aot"])
+    make _ := self["assertNotIn"]("fprintf(stderr", source)
+}
+
+craft WebHandlerCompileTests__test_generated_handler_module_is_valid_c17(self) {
+    # py-assign: source, _ = compile_web_handlers(SOURCE, 'handlers.rpr', ['press', 'search'])
+    vary _tmp_assign := compile_web_handlers(SOURCE, "handlers.rpr", ["press", "search"])
+    make source := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    make compiler := (shutil["which"]("cc") or shutil["which"]("clang"))
+    if (compiler == nothing) {
+        make _ := self["skipTest"]("C17 compiler is not installed")
+    }
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-web-handlers-')
+    make source_path := (Path(folder) / "handlers.c")
+    make object_path := (Path(folder) / "handlers.o")
+    make _ := source_path["write_text"](source, "utf-8")
+    make result := subprocess["run"]([compiler, "-std=c17", "-Wall", "-Wextra", "-Wpedantic", "-Wconversion", "-Wshadow", "-I", str((Path(__file__)["resolve"]()["parents"][1] / "include")), "-c", str(source_path), "-o", str(object_path)], true, true, false)
+    make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+    make _ := self["assertTrue"](object_path["is_file"]())
+}
+
+craft WebHandlerCompileTests__test_rejects_unresolved_handler_symbols(self) {
+    # py-with: self.assertRaisesRegex(WebHandlerCompileError, 'missing')
+    make _ := compile_web_handlers(SOURCE, "handlers.rpr", ["absent"])
+}
+
+craft WebHandlerCompileTests__test_rejects_wrong_handler_signature(self) {
+    make source := "craft short(node_id, value) { yield node_id + value }"
+    # py-with: self.assertRaisesRegex(WebHandlerCompileError, 'exact scalar ABI')
+    make _ := compile_web_handlers(source, "wrong-signature.rpr", ["short"])
+}
+
+craft WebHandlerCompileTests__test_rejects_misnamed_scalar_abi_parameters(self) {
+    make source := "\ncraft renamed(a, b, c, d, e) {\n    yield a + b + c + d + e\n}\n"
+    # py-with: self.assertRaisesRegex(WebHandlerCompileError, 'exact scalar ABI')
+    make _ := compile_web_handlers(source, "renamed.rpr", ["renamed"])
+}
+
+craft WebHandlerCompileTests__test_rejects_effectful_handler_body(self) {
+    make source := "\ncraft unsafe(node_id, event_kind, payload_kind, payload_length, payload_value) {\n    emit payload_value\n    yield 0\n}\n"
+    # py-with: self.assertRaises(WebHandlerCompileError)
+    make _ := compile_web_handlers(source, "effect.rpr", ["unsafe"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

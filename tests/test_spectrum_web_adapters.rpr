@@ -1,0 +1,102 @@
+# Converted from Python: tests/test_spectrum_web_adapters.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.syntax_spectrum import DARK_SYNTAX_PALETTE, HIGH_CONTRAST_SYNTAX_PALETTE, LIGHT_SYNTAX_PALETTE
+make ROOT := Path(__file__)["parents"][1]
+# class ReaperSpectrumWebAdapterTests(unittest.TestCase)
+craft ReaperSpectrumWebAdapterTests__test_all_palettes_publish_the_same_role_contract(self) {
+    make expected := set(DARK_SYNTAX_PALETTE)
+    make _ := self["assertEqual"](set(LIGHT_SYNTAX_PALETTE), expected)
+    make _ := self["assertEqual"](set(HIGH_CONTRAST_SYNTAX_PALETTE), expected)
+}
+
+craft ReaperSpectrumWebAdapterTests__test_prism_adapter_exposes_reaper_and_rpr_grammar(self) {
+    make source := (ROOT / "editors/prism/reaper.js")["read_text"]("utf-8")
+    make theme := (ROOT / "editors/prism/reaper-spectrum.css")["read_text"]("utf-8")
+    make _ := self["assertIn"]("Prism.languages.reaper", source)
+    make _ := self["assertIn"]("Prism.languages.rpr", source)
+    make _ := self["assertIn"]("pipeline", source)
+    each role in ["declaration", "control", "type"] {
+        make _ := self["assertIn"](DARK_SYNTAX_PALETTE[role], theme)
+    }
+}
+
+craft ReaperSpectrumWebAdapterTests__test_highlightjs_and_monaco_adapters_use_spectrum_colours(self) {
+    make folder := ((ROOT / "editors") / "highlightjs")
+    make highlightjs := (folder / "reaper.js")["read_text"]("utf-8")
+    vary highlightjs_theme := (folder / "reaper-spectrum.css")["read_text"]("utf-8")
+    make monaco := (ROOT / "editors/monaco/reaper.ts")["read_text"]("utf-8")
+    change highlightjs_theme := (folder / "reaper-spectrum.css")["read_text"]("utf-8")
+    make _ := self["assertIn"]("aliases: [\"rpr\", \"most\"]", highlightjs)
+    make _ := self["assertIn"]("extensions: [\".rpr\", \".most\"]", monaco)
+    each role in ["declaration", "control", "import", "reserved", "type"] {
+        make _ := self["assertIn"](DARK_SYNTAX_PALETTE[role], highlightjs_theme)
+        make _ := self["assertIn"](LIGHT_SYNTAX_PALETTE[role], highlightjs_theme)
+    }
+    each role in ["declaration", "control", "import", "reserved", "type"] {
+        make _ := self["assertIn"](DARK_SYNTAX_PALETTE[role]["lstrip"]("#"), monaco)
+        make _ := self["assertIn"](DARK_SYNTAX_PALETTE[role], highlightjs_theme)
+        make _ := self["assertIn"](LIGHT_SYNTAX_PALETTE[role], highlightjs_theme)
+    }
+    make _ := self["assertIn"]("reaper-spectrum-light", monaco)
+    make _ := self["assertIn"]("reaper-spectrum-dark", monaco)
+}
+
+craft ReaperSpectrumWebAdapterTests__test_codemirror_and_shiki_use_the_shared_role_contract(self) {
+    make codemirror := (ROOT / "editors/codemirror/reaper.ts")["read_text"]("utf-8")
+    make shiki := (ROOT / "editors/shiki/README.md")["read_text"]("utf-8")
+    make _ := self["assertIn"]("StreamLanguage.define", codemirror)
+    make _ := self["assertIn"](DARK_SYNTAX_PALETTE["declaration"], codemirror)
+    make _ := self["assertIn"]("Reaper.tmLanguage.json", shiki)
+    make _ := self["assertIn"]("source.reaper", shiki)
+}
+
+craft ReaperSpectrumWebAdapterTests__test_browser_extension_targets_major_code_hosts_without_network_access(self) {
+    make folder := ((ROOT / "editors") / "browser")
+    make manifest := json["loads"]((folder / "manifest.json")["read_text"]("utf-8"))
+    make hosts := set(manifest["host_permissions"])
+    make expected_hosts := ["github.com", "gist.github.com", "gitlab.com", "bitbucket.org", "codeberg.org", "sr.ht"]
+    each host in expected_hosts {
+        make _ := self["assertTrue"](any("(host in entry for entry in hosts)"), host)
+    }
+    make script := (folder / "content.js")["read_text"]("utf-8")
+    make _ := self["assertNotIn"]("fetch(", script)
+    make _ := self["assertNotIn"]("XMLHttpRequest", script)
+}
+
+craft ReaperSpectrumWebAdapterTests__test_vscode_spectrum_themes_are_valid_and_registered(self) {
+    make folder := ((ROOT / "editors") / "vscode")
+    make package := json["loads"]((folder / "package.json")["read_text"]("utf-8"))
+    make themes := "{entry['label']: entry for entry in package['contributes']['themes']}"
+    make labels := ["Reaper Spectrum Dark", "Reaper Spectrum Light", "Reaper Spectrum High Contrast"]
+    each label in labels {
+        make _ := self["assertIn"](label, themes)
+        make relative_path := themes[label]["path"]["removeprefix"]("./")
+        make theme := json["loads"]((folder / relative_path)["read_text"]("utf-8"))
+        make _ := self["assertTrue"](theme["semanticHighlighting"])
+    }
+    make dark := json["loads"]((folder / "themes/reaper-spectrum-dark-color-theme.json")["read_text"]("utf-8"))
+    make _ := self["assertEqual"](dark["tokenColors"][1]["settings"]["foreground"], DARK_SYNTAX_PALETTE["declaration"])
+    make high_contrast := json["loads"]((folder / "themes/reaper-spectrum-high-contrast-color-theme.json")["read_text"]("utf-8"))
+    make _ := self["assertEqual"](high_contrast["type"], "hc-black")
+    make _ := self["assertEqual"](high_contrast["colors"]["editor.background"], "#000000")
+}
+
+craft ReaperSpectrumWebAdapterTests__test_rouge_and_linguist_submission_materials_are_present(self) {
+    make rouge := (ROOT / "editors/rouge/reaper.rb")["read_text"]("utf-8")
+    make linguist := (ROOT / "integrations/github-linguist/README.md")["read_text"]("utf-8")
+    make sample := (ROOT / "integrations/github-linguist/sample.rpr")["read_text"]("utf-8")
+    make _ := self["assertIn"]("tag \"reaper\"", rouge)
+    make _ := self["assertIn"]("filenames \"*.rpr\", \"*.most\"", rouge)
+    make _ := self["assertIn"]("source.reaper", linguist)
+    make _ := self["assertIn"]("sample.rpr", linguist)
+    make _ := self["assertIn"]("module image::pipeline", sample)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

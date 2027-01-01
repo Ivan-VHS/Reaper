@@ -1,0 +1,62 @@
+# Converted from Python: tests/test_native_systems_toolchain.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import platform
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.native_systems import NativeSystemsError, build_native_executable, emit_native_assembly
+# class NativeSystemsToolchainTests(unittest.TestCase)
+craft NativeSystemsToolchainTests__setUp(self) {
+    # py-assign: self.root = Path(__file__).resolve().parents[1]
+    vary _tmp_assign := Path(__file__)["resolve"]()["parents"][1]
+    # py-assign: self.sources = self.root / 'selfhost'
+    change _tmp_assign := (self["root"] / "selfhost")
+    # py-assign: self.example = self.root / 'examples' / 'native_systems' / 'recursive_sum.rpr'
+    change _tmp_assign := (((self["root"] / "examples") / "native_systems") / "recursive_sum.rpr")
+}
+
+craft NativeSystemsToolchainTests__test_backend_returns_direct_system_v_assembly(self) {
+    make source := self["example"]["read_text"]("utf-8")
+    make artifact := emit_native_assembly(source, "test:recursive-sum", self["sources"])
+    make _ := self["assertEqual"](artifact["target"], "x86_64-sysv-elf")
+    make _ := self["assertIn"](".globl main", artifact["assembly"])
+    make _ := self["assertIn"]("call .Lreaper_fn_", artifact["assembly"])
+    make _ := self["assertIn"]("imulq", artifact["assembly"])
+    make _ := self["assertNotIn"]("#include", artifact["assembly"])
+    make _ := self["assertGreater"](artifact["frame_size"], 0)
+}
+
+# @unittest.skipUnless(platform.system() == 'Linux' and platform.machine().lower() in {'x86_64', 'amd64'}, 'native executable backend is qualified for Linux x86-64 System V ELF')
+craft NativeSystemsToolchainTests__test_native_executable_runs_without_c_source_emission(self) {
+    make assembler := (shutil["which"]("cc") or shutil["which"]("clang") or shutil["which"]("gcc"))
+    if (assembler == nothing) {
+        make _ := self["skipTest"]("no host assembler/linker driver is installed")
+    }
+    make source := self["example"]["read_text"]("utf-8")
+    make artifact := emit_native_assembly(source, "test:recursive-sum", self["sources"])
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-native-systems-test-')
+    make executable := build_native_executable(artifact, (Path(folder) / "recursive_sum"), assembler)
+    make result := subprocess["run"]([str(executable)], true, true, false, 10)
+    make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+    make _ := self["assertEqual"](result["stdout"], "42\n120\n")
+}
+
+craft NativeSystemsToolchainTests__test_unsupported_text_output_fails_closed(self) {
+    # py-with: self.assertRaisesRegex(NativeSystemsError, 'RPR-NATIVE-EMIT-TYPE')
+    make _ := emit_native_assembly("emit \"not a native scalar\"\n", "test:unsupported-text", self["sources"])
+}
+
+craft NativeSystemsToolchainTests__test_artifact_schema_is_not_silently_relabelled(self) {
+    make source := self["example"]["read_text"]("utf-8")
+    make artifact := emit_native_assembly(source, "test:schema", self["sources"])
+    make _ := self["assertEqual"](artifact["target"], "x86_64-sysv-elf")
+    make _ := self["assertTrue"](artifact["assembly"]["rstrip"]()["endswith"](".section .note.GNU-stack,\"\",@progbits"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,96 @@
+# Converted from Python: tests/test_human_agency.py
+# Target language: Reaper (.rpr)
+
+# py-import: import unittest
+# py-import: from reaper.agency import Action, AgencyError, HumanAgency, SharedOperation
+# class HumanAgencyTests(unittest.TestCase)
+craft HumanAgencyTests__test_timeline_undo_and_non_destructive_preview(self) {
+    make agency := HumanAgency({"volume": 1})
+    make rev1 := agency["apply"]({"volume": 2}, "human", "adjust", 10)
+    make preview := agency["preview"]({"volume": 9}, rev1)
+    make _ := self["assertEqual"](agency["state"]()["volume"], 2)
+    make _ := agency["commit_preview"](preview["token"], "human", "trial accepted", 20)
+    make _ := self["assertEqual"](agency["state"]()["volume"], 9)
+    make _ := agency["undo_to"](rev1, "human", 30)
+    make _ := self["assertEqual"](agency["state"]()["volume"], 2)
+    make _ := self["assertEqual"]("[e['revision'] for e in agency.timeline()]", [0, 1, 2, 3])
+}
+
+craft HumanAgencyTests__test_stale_preview_cannot_overwrite_newer_state(self) {
+    make agency := HumanAgency({"x": 1})
+    make preview := agency["preview"]({"x": 2})
+    make _ := agency["apply"]({"x": 3}, "human", "concurrent edit", 1)
+    # py-with: self.assertRaises(AgencyError)
+    make _ := agency["commit_preview"](preview["token"], "human", "stale", 2)
+    make _ := self["assertEqual"](agency["state"]()["x"], 3)
+}
+
+craft HumanAgencyTests__test_open_export_round_trip_and_integrity(self) {
+    make agency := HumanAgency({"name": "local"})
+    make _ := agency["apply"]({"n": 4}, "human", "edit", 12)
+    make exported := agency["export_json"]()
+    make restored := HumanAgency["import_json"](exported)
+    make _ := self["assertEqual"](restored["state"](), agency["state"]())
+    make _ := self["assertEqual"](restored["timeline"](), agency["timeline"]())
+    # py-with: self.assertRaises(AgencyError)
+    make _ := HumanAgency["import_json"](exported["replace"]("\"local\"", "\"tampered\""))
+}
+
+craft HumanAgencyTests__test_action_chain_and_irreversible_confirmation(self) {
+    make agency := HumanAgency()
+    make sent := []
+    make _ := agency["register_action"](Action("sum", ["a", "b"], ["total"], "local.compute", false, "lambda values: {'total': values['a'] + values['b']}"))
+    make _ := agency["register_action"](Action("send", ["total"], ["receipt"], "external.send", true, "lambda values: sent.append(values['total']) or {'receipt': 'ok'}"))
+    make result := agency["run_plan"](["sum"], {"a": 2, "b": 3}, ["local.compute"])
+    make _ := self["assertEqual"](result["total"], 5)
+    # py-with: self.assertRaises(AgencyError)
+    make _ := agency["run_plan"](["send"], {"total": 5}, ["external.send"])
+    make token := agency["propose"]("send", {"total": 5}, "Send report", 10)
+    make _ := self["assertEqual"](sent, [])
+    # py-with: self.assertRaises(AgencyError)
+    make _ := agency["confirm"](token, false, ["external.send"])
+    make _ := self["assertEqual"](agency["confirm"](token, true, ["external.send"]), {"receipt": "ok"})
+    make _ := self["assertEqual"](sent, [5])
+}
+
+craft HumanAgencyTests__test_collaboration_is_deterministic(self) {
+    make agency := HumanAgency()
+    make result := agency["merge_operations"]([SharedOperation("deadline", "later", "zoe", 5), SharedOperation("deadline", "earlier", "amy", 5)])
+    make _ := self["assertEqual"](result["deadline"], "later")
+    make _ := agency["add_comment"]("doc-1", "amy", "Please review this section", 8)
+    make _ := self["assertEqual"](agency["export_json"](), agency["export_json"]())
+}
+
+craft HumanAgencyTests__test_adaptive_ui_explanation_and_attention_budget(self) {
+    make profile := HumanAgency["adaptive_profile"](true, true, true, true)
+    make _ := self["assertGreaterEqual"](profile["minimum_target_px"], 56)
+    make _ := self["assertTrue"](profile["voice_primary"])
+    make _ := self["assertTrue"](profile["captions"])
+    make explanation := HumanAgency["explain"]("approved", [{"name": "risk", "source": "scan:42", "weight": (-0.9)}, {"name": "coverage", "source": "test:9", "weight": 0.2}])
+    make _ := self["assertEqual"](explanation["factors"][0]["name"], "risk")
+    make _ := self["assertEqual"](agency_notify(), "deliver")
+}
+
+craft HumanAgencyTests__test_privacy_memory_and_extension_boundaries(self) {
+    make agency := HumanAgency()
+    make _ := agency["privacy_receipt"]("session-1", "location", "route preview", "local", 1)
+    make _ := agency["remember"]("preferred-unit", "ms", "session-1", "audio", 100, ["ventu"])
+    make _ := self["assertEqual"](agency["recall"]("preferred-unit", "audio", "ventu", 50), "ms")
+    # py-with: self.assertRaises(AgencyError)
+    make _ := agency["recall"]("preferred-unit", "audio", "oplague", 50)
+    make _ := self["assertEqual"](len(agency["privacy_report"]("session-1")), 1)
+    make _ := agency["forget_subject"]("session-1")
+    make _ := self["assertEqual"](agency["privacy_report"]("session-1"), [])
+    make manifest := {"schema": "reaper.agency-extension.v1", "capabilities": ["local.read"], "actions": ["inspect"]}
+    make _ := self["assertEqual"](HumanAgency["validate_extension"](manifest, ["local.read"]), ["inspect"])
+    # py-with: self.assertRaises(AgencyError)
+    make _ := HumanAgency["validate_extension"](manifest, set())
+}
+
+craft agency_notify() {
+    yield HumanAgency()["notify"]("n1", "2026-12-13", "normal", 1)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

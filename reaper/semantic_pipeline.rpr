@@ -1,0 +1,188 @@
+# Converted from Python: reaper/semantic_pipeline.py
+# Target language: Reaper (.rpr)
+
+# Unified orchestration for Reaper's versioned source and target semantics.
+#
+# The default profile delegates to the existing Platform v2 compiler pipeline,
+# including its typed-AST v2 producer. The v1 source checker remains available as
+# an explicit compatibility profile. Neither profile turns static requirements
+# into runtime capability grants.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Iterable, Literal
+# py-import: from .errors import ReaperError
+# py-import: from .semantic_obligations import SemanticAnalysis as TargetSemanticAnalysis, SemanticObligationContract, SemanticObligationError, analyze_semantic_obligations
+# py-import: from .typecheck import TypeCheckResult, check_source
+# py-import: from .platform_v2.core import CoreCompilation, compile_source
+make SemanticProfile := Literal[["platform-v2", "source-v1"]]
+make StageStatus := Literal[["passed", "failed", "partial", "not_requested", "not_evaluated", "not_implemented"]]
+# class SemanticStageResult
+# Evidence from one bounded stage of the unified semantic pipeline.
+# py-ann: name: str
+# py-ann: status: StageStatus
+# py-ann: scope: str
+make diagnostic_codes := []
+make detail := ""
+craft SemanticStageResult__as_dict(self) {
+    yield {"name": self["name"], "status": self["status"], "scope": self["scope"], "diagnostic_codes": list(self["diagnostic_codes"]), "detail": self["detail"]}
+}
+
+# class UnifiedSemanticResult
+# Unified report over a versioned source profile and optional target contract.
+# py-ann: profile: SemanticProfile
+# py-ann: source_id: str
+# py-ann: source: TypeCheckResult | None
+# py-ann: compilation: CoreCompilation | None
+# py-ann: target_analysis: TargetSemanticAnalysis | None
+# py-ann: target_error: SemanticObligationError | None
+# py-ann: stages: tuple[SemanticStageResult, ...]
+# @property
+craft UnifiedSemanticResult__filename(self) {
+    yield self["source_id"]
+}
+
+# @property
+craft UnifiedSemanticResult__source_ok(self) {
+    if (self["compilation"] != nothing) {
+        yield self["compilation"]["ok"]
+    }
+    yield ((self["source"] != nothing) and self["source"]["ok"])
+}
+
+# @property
+craft UnifiedSemanticResult__ok(self) {
+    # True when source compilation and every requested static check passed.
+    yield (self["source_ok"] and (self["target_error"] == nothing))
+}
+
+# @property
+craft UnifiedSemanticResult__target_obligations_verified(self) {
+    # True only when an explicitly supplied target contract passed.
+    yield ((self["target_analysis"] != nothing) and (self["target_error"] == nothing))
+}
+
+craft UnifiedSemanticResult__as_dict(self) {
+    if (self["target_error"] != nothing) {
+        vary target_obligations := {"status": "rejected", "error": {"code": self["target_error"]["code"], "path": self["target_error"]["path"], "message": str(self["target_error"])}}
+    } else {
+        if (self["target_analysis"] != nothing) {
+            vary target_obligations := {"status": "verified", "inferred_effects": "[{'function_id': function_id, 'effects': list(effects)} for function_id, effects in self.target_analysis.inferred_effects]", "required_effects": list(self["target_analysis"]["required_effects"])}
+        } else {
+            vary target_obligations := {"status": "not_requested"}
+        }
+    }
+    make payload := {"schema": "reaper.unified-semantic-report/v1", "profile": self["profile"], "file": self["filename"], "ok": self["ok"], "target_obligations_verified": self["target_obligations_verified"], "stages": "[stage.as_dict() for stage in self.stages]", "diagnostics": self["_diagnostics"](), "target_obligations": target_obligations, "runtime_capability_authority": {"status": "not_evaluated", "detail": "Runtime capabilities are authenticated and checked by the host at the actual operation boundary; source declarations are not grants."}}
+    if (self["source"] != nothing) {
+        # py-assign: payload['typecheck'] = self.source.as_dict()
+        vary _tmp_assign := self["source"]["as_dict"]()
+        # py-assign: payload['function_effects'] = [summary.as_dict() for summary in self.source.function_effects]
+        vary _tmp_assign := "[summary.as_dict() for summary in self.source.function_effects]"
+    }
+    if (self["compilation"] != nothing) {
+        # py-assign: payload['source_digest'] = self.compilation.source_digest
+        vary _tmp_assign := self["compilation"]["source_digest"]
+        # py-assign: payload['syntax_version'] = self.compilation.syntax_version
+        vary _tmp_assign := self["compilation"]["syntax_version"]
+        # py-assign: payload['platform_v2_effects'] = None if self.compilation.effects is None else self.compilation.effects.as_dict()
+        vary _tmp_assign := pick((self["compilation"]["effects"] == nothing), nothing, self["compilation"]["effects"]["as_dict"]())
+        # py-assign: payload['typed_ast'] = self.compilation.typed_ast
+        vary _tmp_assign := self["compilation"]["typed_ast"]
+        if (self["source"] == nothing) {
+            # py-assign: payload['function_effects'] = []
+            vary _tmp_assign := []
+        }
+    }
+    yield payload
+}
+
+craft UnifiedSemanticResult___diagnostics(self) {
+    if (self["compilation"] != nothing) {
+        yield "[dict(item) for item in self.compilation.diagnostics]"
+    }
+    if (self["source"] != nothing) {
+        yield "[item.as_dict() for item in self.source.diagnostics]"
+    }
+    yield []
+}
+
+craft _codes(diagnostics, prefix) {
+    yield tuple(sorted("{code for item in diagnostics if item.get('severity', 'error') == 'error' for code in (item.get('code'),) if isinstance(code, str) and code.startswith(prefix)}"))
+}
+
+craft _target_stage(target_contract, target_analysis, target_error) {
+    make scope := "target ABI, fine-grained effects, regions, ownership trace and budgets"
+    if (target_contract == nothing) {
+        yield SemanticStageResult("target-obligations", "not_requested", scope, "Supply an explicit versioned target contract to run this validator.")
+    }
+    if ((target_error == nothing) and (target_analysis != nothing)) {
+        yield SemanticStageResult("target-obligations", "passed", scope, "The supplied target contract passed the deterministic v1 validator.")
+    }
+    yield SemanticStageResult("target-obligations", "failed", scope, pick((target_error == nothing), [], [target_error["code"]]), pick((target_error == nothing), "Target verification did not produce a successful result.", text(target_error["path"]) ++ ": " ++ text(target_error)))
+}
+
+craft analyze_source_semantics(source_text, filename) {
+    # Run the existing compiler pipeline and optional target admission checks.
+    #
+    #     The platform-v2 profile delegates to reaper.platform_v2.core.compile_source
+    #     so parsing, type checking, effect analysis, binding resolution and typed-AST
+    #     v2 validation stay on the existing compiler entry point.
+    #
+    #     The source-v1 profile remains an explicit compatibility route using the
+    #     coarse console/filesystem/native effect vocabulary.
+    #
+    if (not isinstance(source_text, str)) {
+        # py-stmt: raise TypeError('source_text must be text')
+    }
+    if ((not isinstance(filename, str)) or (not filename)) {
+        # py-stmt: raise ValueError('filename must be non-empty text')
+    }
+    if (not (profile in ["platform-v2", "source-v1"])) {
+        # py-stmt: raise ValueError("profile must be 'platform-v2' or 'source-v1'")
+    }
+    if ((profile == "source-v1") and (allowed_effects != nothing)) {
+        # py-stmt: raise ValueError('allowed_effects is available only for the platform-v2 profile')
+    }
+    if ((target_contract != nothing) and (not isinstance(target_contract, SemanticObligationContract))) {
+        # py-stmt: raise TypeError('target_contract must be a SemanticObligationContract')
+    }
+    vary source_result := nothing
+    vary compilation := nothing
+    if (profile == "platform-v2") {
+        change compilation := compile_source(source_text, filename, allowed_effects)
+        change source_result := compilation["type_result"]
+        vary source_diagnostics := "[dict(item) for item in compilation.diagnostics]"
+    } else {
+        # py-try
+        change source_result := check_source(source_text, filename)
+        vary source_diagnostics := "[item.as_dict() for item in source_result.diagnostics]"
+        # py-except ReaperError
+        change source_diagnostics := [{"code": "RPR-SYN-0001", "message": str(error), "severity": "error", "stage": "syntax"}]
+    }
+    make type_codes := _codes(source_diagnostics, "RPR-T")
+    make effect_codes := _codes(source_diagnostics, "RPR-EFF")
+    make ownership_codes := _codes(source_diagnostics, "RPR-O")
+    make typed_ast_codes := tuple(sorted("{code for item in source_diagnostics for code in (item.get('code'),) if isinstance(code, str) and code.startswith('RPR-V2-') and (item.get('severity', 'error') == 'error')}"))
+    make syntax_failed := any("(item.get('stage') == 'syntax' for item in source_diagnostics)")
+    make type_status := pick(((source_result == nothing) and (not type_codes)), "not_evaluated", pick(type_codes, "failed", "passed"))
+    make ownership_status := pick((source_result == nothing), "not_evaluated", pick(ownership_codes, "failed", "passed"))
+    make cap_affine_status := pick((source_result == nothing), "not_evaluated", pick(ownership_codes, "failed", "partial"))
+    if (profile == "source-v1") {
+        vary typed_ast_status := "not_requested"
+    } else {
+        if ((compilation == nothing) or (compilation["typed_ast"] == nothing)) {
+            vary typed_ast_status := pick(syntax_failed, "not_evaluated", "failed")
+        } else {
+            vary typed_ast_status := pick(typed_ast_codes, "failed", "passed")
+        }
+    }
+    vary target_analysis := nothing
+    vary target_error := nothing
+    if (target_contract != nothing) {
+        # py-try
+        change target_analysis := analyze_semantic_obligations(target_contract)
+        # py-except SemanticObligationError
+        change target_error := error
+    }
+    make stages := [SemanticStageResult("source-parse", pick(syntax_failed, "failed", "passed"), "shared Reaper lexer and parser", _codes(source_diagnostics, "RPR-SYN"), pick(syntax_failed, "The Platform v2 parser rejected this source unit.", "The selected source profile parsed without a syntax error.")), SemanticStageResult("type-solve", type_status, "existing Reaper conservative typechecker under the selected effect profile", type_codes, "Unknown host/import values may remain Any; full language-wide type soundness is not claimed."), SemanticStageResult("effect-row", pick((syntax_failed or ((profile == "platform-v2") and (compilation != nothing) and (compilation["effects"] == nothing))), "not_evaluated", pick(effect_codes, "failed", "passed")), pick((profile == "platform-v2"), "platform-v2 effect rows: io, mmio, irq, dma, alloc, panic and related effects", "source-v1 coarse effects: console, filesystem, native and related effects"), effect_codes, "Transitive known-call and builtin requirements; declarations are not runtime capability grants."), SemanticStageResult("source-ownership", ownership_status, "known File, Library, Bridge and Region resource operations", ownership_codes, "Current linear-owner checker subset; not a general affine capability or CFG borrow proof."), SemanticStageResult("cap-affine", cap_affine_status, "implemented source resource checks and explicit target ownership traces", ownership_codes, "Known resource transitions are checked; general affine capabilities and path-sensitive CFG borrow proofs remain unimplemented."), SemanticStageResult("typed-ast-v2", typed_ast_status, "reaper.typed-ast.v2 node IDs, bindings, recursive types, effects and UTF-8 byte spans", typed_ast_codes, "Produced and structurally checked by the existing Platform v2 compiler pipeline."), SemanticStageResult("selfhost-effect-contract", "not_implemented", "selfhost/effects.rpr function effect and host capability manifest validation", "The Reaper-native descriptor validator is not yet invoked by the Python Platform v2 orchestration facade."), SemanticStageResult("source-to-target-effect-map", "not_implemented", "source profile effects to fine-grained target admission effects", "No implicit coarse-to-fine mapping is attempted; a versioned operation-aware adapter is required."), SemanticStageResult("proof-ir", "not_implemented", "machine-checkable evidence bound to canonical typed IR, source maps, verifier and target profile", "Current validators emit structured reports, not a canonical proof-carrying IR artifact."), _target_stage(target_contract, target_analysis, target_error), SemanticStageResult("runtime-capability-authority", "not_evaluated", "actual host operation boundary", "The host must independently authenticate, scope, expire, and revoke capabilities when operations are invoked.")]
+    yield UnifiedSemanticResult(profile, filename, source_result, compilation, target_analysis, target_error, stages)
+}

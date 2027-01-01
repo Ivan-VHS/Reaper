@@ -1,0 +1,77 @@
+# Converted from Python: integrations/ril/integration/reaper/ril_toolchain.py
+# Target language: Reaper (.rpr)
+
+# Small Python adapter for calling RIL from Reaper's host/runtime layer.
+#
+# The adapter intentionally talks to the stable `rilc` CLI instead of importing
+# compiler internals. This keeps Reaper insulated from compiler implementation changes.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: import importlib.util
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from typing import Sequence
+# class ToolResult
+# py-ann: command: tuple[str, ...]
+# py-ann: returncode: int
+# py-ann: stdout: str
+# py-ann: stderr: str
+# @property
+craft ToolResult__ok(self) {
+    yield (self["returncode"] == 0)
+}
+
+# class RILToolchain
+craft RILToolchain____init__(self, compiler) {
+    if compiler {
+        # py-assign: self.command_prefix = (str(compiler),)
+        vary _tmp_assign := [str(compiler)]
+    } else {
+        make resolved := shutil["which"]("rilc")
+        if resolved {
+            # py-assign: self.command_prefix = (resolved,)
+            vary _tmp_assign := [resolved]
+        } else {
+            if (importlib["util"]["find_spec"]("rilc") != nothing) {
+                # py-assign: self.command_prefix = (sys.executable, '-m', 'rilc')
+                vary _tmp_assign := [sys["executable"], "-m", "rilc"]
+            } else {
+                # py-stmt: raise FileNotFoundError('rilc was not found; install reaper-ril or pass its executable path')
+            }
+        }
+    }
+}
+
+craft RILToolchain___invoke(self, args) {
+    make command := [self["command_prefix"], "(str(arg) for arg in args)"]
+    make completed := subprocess["run"](command, true, true, false)
+    yield ToolResult(command, completed["returncode"], completed["stdout"], completed["stderr"])
+}
+
+craft RILToolchain__check(self, source) {
+    yield self["_invoke"](["check", source])
+}
+
+craft RILToolchain__build(self, source, output) {
+    if (not (emit_py in ["llvm", "obj", "exe"])) {
+        # py-stmt: raise ValueError('emit must be one of: llvm, obj, exe')
+    }
+    make args := ["build", source, "--emit", emit_py, "-o", output]
+    if target {
+        make _ := args["extend"](["--target", target])
+    }
+    if cpu {
+        make _ := args["extend"](["--cpu", cpu])
+    }
+    if clang {
+        make _ := args["extend"](["--clang", clang])
+    }
+    yield self["_invoke"](args)
+}
+
+craft build_object(source, output, compiler) {
+    # Convenience entry point intended for Reaper's native tool registry.
+    yield RILToolchain(compiler)["build"](source, output, "obj")
+}

@@ -1,0 +1,62 @@
+# Converted from Python: tests/test_nextgen_semantic_fabric.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class NextGenerationSemanticFabricTests(unittest.TestCase)
+# @classmethod
+craft NextGenerationSemanticFabricTests__setUpClass(cls) {
+    # py-assign: cls.module = (ROOT / 'stdlib' / 'nextgen_fabric.rpr').resolve()
+    vary _tmp_assign := ((ROOT / "stdlib") / "nextgen_fabric.rpr")["resolve"]()
+    # py-assign: cls.example = ROOT / 'examples' / 'nextgen_fabric.rpr'
+    change _tmp_assign := ((ROOT / "examples") / "nextgen_fabric.rpr")
+    # py-assign: cls.registry = json.loads((ROOT / 'language' / 'nextgen_fabric.v1.json').read_text(encoding='utf-8'))
+    change _tmp_assign := json["loads"](((ROOT / "language") / "nextgen_fabric.v1.json")["read_text"]("utf-8"))
+}
+
+craft NextGenerationSemanticFabricTests__run_expressions(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make entry := (Path(directory) / "check.rpr")
+    make source := (("import \"" ++ text(self["module"]["as_posix"]()) ++ "\" as ngf\n" + "\n"["join"]("(f'emit {expression}' for expression in expressions)")) + "\n")
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, str(entry))
+    yield output
+}
+
+craft NextGenerationSemanticFabricTests__test_catalog_matches_versioned_registry(self) {
+    make output := self["run_expressions"]("size(ngf[\"ngf_catalog\"]())", "ngf[\"ngf_catalog_valid\"]()", "ngf[\"ngf_catalog\"]()[0][0]", "ngf[\"ngf_catalog\"]()[13][0]")
+    make capabilities := self["registry"]["capabilities"]
+    make _ := self["assertEqual"](output, [str(len(capabilities)), "true", capabilities[0]["id"], capabilities[(-1)]["id"]])
+    make _ := self["assertEqual"](len(capabilities), 14)
+    make _ := self["assertEqual"](self["registry"]["schema"], "reaper.nextgen-fabric.v1")
+}
+
+craft NextGenerationSemanticFabricTests__test_typed_profile_checks_effect_and_target_subsets(self) {
+    make output := self["run_expressions"]("ngf[\"ngf_profile_valid\"]([\"reaper.ngf.tensor.v1\", \"Tensor\", \"tensor\", 2, [\"model.infer\"], [\"model.infer\"], [\"simd\"], [\"simd\", \"matrix\"], \"pytyliki.sve2.v1\", \"\", \"\", \"\", \"\", \"\", false, false])", "ngf[\"ngf_profile_valid\"]([\"reaper.ngf.crypto.v1\", \"PQC\", \"crypto\", 2, [\"crypto\", \"network\"], [\"crypto\"], [], [], \"\", \"\", \"\", \"\", \"\", \"\", false, false])", "ngf[\"ngf_profile_valid\"]([\"reaper.ngf.tensor.v1\", \"Tensor\", \"tensor\", 2, [], [], [\"simd\"], [\"matrix\"], \"pytyliki.sve2.v1\", \"\", \"\", \"\", \"\", \"\", false, false])")
+    make _ := self["assertEqual"](output, ["true", "false", "false"])
+}
+
+craft NextGenerationSemanticFabricTests__test_evidence_is_required_before_verified_lowered_and_executed_stages(self) {
+    make output := self["run_expressions"]("ngf[\"ngf_profile_valid\"]([\"reaper.ngf.semantic.v1\", \"Semantic\", \"semantics\", 3, [], [], [], [], \"\", \"\", \"\", \"\", \"\", \"\", false, false])", "ngf[\"ngf_profile_valid\"]([\"reaper.ngf.semantic.v1\", \"Semantic\", \"semantics\", 3, [], [], [], [], \"\", \"reaper.verifier.v1\", \"0000000000000000000000000000000000000000000000000000000000000000\", \"\", \"\", \"\", false, false])", "ngf[\"ngf_profile_valid\"]([\"reaper.ngf.machine.v1\", \"Machine\", \"machine-code\", 4, [], [], [], [], \"\", \"reaper.verifier.v1\", \"0000000000000000000000000000000000000000000000000000000000000000\", \"\", \"\", \"\", false, false])", "ngf[\"ngf_profile_valid\"]([\"reaper.ngf.machine.v1\", \"Machine\", \"machine-code\", 5, [], [], [], [], \"x86_64.sysv.v1\", \"reaper.verifier.v1\", \"0000000000000000000000000000000000000000000000000000000000000000\", \"\", \"\", \"\", false, false])")
+    make _ := self["assertEqual"](output, ["false", "true", "false", "false"])
+}
+
+craft NextGenerationSemanticFabricTests__test_claims_need_receipts_and_named_comparisons(self) {
+    make output := self["run_expressions"]("ngf[\"ngf_profile_valid\"]([\"reaper.ngf.bench.v1\", \"Benchmark\", \"tensor\", 5, [], [], [], [], \"pytyliki.sve2.v1\", \"reaper.verifier.v1\", \"abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789\", \"receipt.001\", \"\", \"\", true, false])", "ngf[\"ngf_profile_valid\"]([\"reaper.ngf.bench.v1\", \"Benchmark\", \"tensor\", 5, [], [], [], [], \"pytyliki.sve2.v1\", \"reaper.verifier.v1\", \"abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789\", \"receipt.001\", \"\", \"\", false, true])", "ngf[\"ngf_profile_valid\"]([\"reaper.ngf.bench.v1\", \"Benchmark\", \"tensor\", 5, [], [], [], [], \"pytyliki.sve2.v1\", \"reaper.verifier.v1\", \"abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789\", \"receipt.001\", \"bench.001\", \"baseline.001\", false, true])")
+    make _ := self["assertEqual"](output, ["true", "false", "true"])
+}
+
+craft NextGenerationSemanticFabricTests__test_end_to_end_example_is_executable_in_reference_runtime(self) {
+    make output := []
+    make _ := Interpreter(output["append"])["run"](self["example"]["read_text"]("utf-8"), str(self["example"]["resolve"]()))
+    make _ := self["assertEqual"](output, ["REAPER_NEXTGEN_SEMANTIC_FABRIC:PASS"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

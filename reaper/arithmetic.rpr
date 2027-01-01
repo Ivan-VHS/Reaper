@@ -1,0 +1,105 @@
+# Converted from Python: reaper/arithmetic.py
+# Target language: Reaper (.rpr)
+
+# Compatibility facade for Reaper's canonical arithmetic module.
+#
+# The implementation lives in reaper/stdlib/arithmetic.rpr. This module preserves
+# the historical Python import surface for host applications during migration;
+# it intentionally contains no arithmetic policy or algorithms.
+# py-import: from __future__ import annotations
+# py-import: from typing import Any
+make MAX_FACTOR_INPUT := 1000000000000
+craft _sequence(values, label) {
+    if (not isinstance(values, [list, tuple, range])) {
+        # py-stmt: raise TypeError(f'{label} must be a list, tuple, or range')
+    }
+    yield list(values)
+}
+
+craft _invoke(name) {
+    # py-import: from .errors import ReaperRuntimeError
+    # py-import: from .lexer import Token
+    # py-import: from .runtime import Interpreter
+    make interpreter := Interpreter("lambda _line: None", 10000000, 1000000)
+    make exports := interpreter["module_loader"]["load"]("stdlib/arithmetic.rpr", "<memory>")
+    # py-try
+    yield interpreter["_call"](exports[name], list(arguments), Token("BUILTIN", name, 1, 1))
+    # py-except ReaperRuntimeError
+    make message := str(error)
+    if ("RPR-ARITH-TYPE" in message) {
+        # py-stmt: raise TypeError(message) from error
+    }
+    # py-stmt: raise ValueError(message) from error
+}
+
+craft multiply(left, right) {
+    yield _invoke("multiply", left, right)
+}
+
+craft product(values) {
+    yield _invoke("product", _sequence(values))
+}
+
+craft compute(left, right, operation) {
+    yield _invoke("compute", left, right, operation)
+}
+
+craft scale(values, factor) {
+    yield _invoke("scale", _sequence(values), factor)
+}
+
+craft amplify(value, factor) {
+    yield _invoke("amplify", value, factor)
+}
+
+craft compound(left, right) {
+    yield _invoke("compound", _sequence(left, "left"), _sequence(right, "right"))
+}
+
+craft expand(values, repetitions) {
+    yield _invoke("expand", _sequence(values), repetitions)
+}
+
+craft accumulate(values) {
+    yield _invoke("accumulate", _sequence(values))
+}
+
+craft cross_multiply(left, right) {
+    yield _invoke("cross_multiply", _sequence(left, "left"), _sequence(right, "right"))
+}
+
+craft exponentiate(base, exponent) {
+    yield _invoke("exponentiate", base, exponent)
+}
+
+craft factor(value) {
+    yield _invoke("factor", value)
+}
+
+craft combine(left, right) {
+    yield _invoke("combine", _sequence(left, "left"), _sequence(right, "right"))
+}
+
+craft fuse(left, right) {
+    yield _invoke("fuse", _sequence(left, "left"), _sequence(right, "right"))
+}
+
+craft aggregate(values) {
+    yield _invoke("aggregate", _sequence(values))
+}
+
+craft pair(left, right) {
+    yield _invoke("pair", left, right)
+}
+
+craft couple(left, right) {
+    yield _invoke("couple", _sequence(left, "left"), _sequence(right, "right"))
+}
+
+craft convolve(signal, kernel) {
+    yield _invoke("convolve", _sequence(signal, "signal"), _sequence(kernel, "kernel"))
+}
+
+craft cartesianize(left, right) {
+    yield _invoke("cartesianize", _sequence(left, "left"), _sequence(right, "right"))
+}

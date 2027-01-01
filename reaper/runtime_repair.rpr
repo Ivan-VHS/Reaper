@@ -1,0 +1,197 @@
+# Converted from Python: reaper/runtime_repair.py
+# Target language: Reaper (.rpr)
+
+# Conservative runtime-error repair for the Reaper developer workbench.
+#
+# Repairs remain proposals until the complete candidate passes bounded,
+# capability-restricted execution in a fresh interpreter.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from difflib import SequenceMatcher
+# py-import: import re
+# py-import: from .errors import ReaperRuntimeError
+make _DECLARATION := re["compile"]("\\b(?P<keyword>make|vary)\\s+(?P<name>[^\\W\\d]\\w*)", re["UNICODE"])
+make _UNKNOWN_NAME := re["compile"]("unknown name ['\\\"](?P<name>[^'\\\"]+)['\\\"]")
+make _IMMUTABLE_BINDING := re["compile"]("['\\\"](?P<name>[^'\\\"]+)['\\\"] was declared with ['\\\"]make['\\\"] and cannot be changed; use ['\\\"]vary['\\\"]")
+make _EXTERNAL_EFFECT_WORDS := re["compile"]("\\b(import|maza|native|process|filesystem|network|device|unsafe|ffi|socket|http|read_file|write_file|open_file|spawn|exec)\\b", re["IGNORECASE"])
+# class RepairStep
+# One deterministic source transformation.
+# py-ann: rule_id: str
+# py-ann: title: str
+# py-ann: explanation: str
+# py-ann: start: int
+# py-ann: end: int
+# py-ann: replacement: str
+# class RepairResult
+# Candidate source and evidence, separated by verification state.
+# py-ann: verified: bool
+# py-ann: repaired_source: str | None
+# py-ann: suggested_source: str | None
+# py-ann: steps: tuple[RepairStep, ...]
+# py-ann: output: tuple[str, ...]
+# py-ann: reason: str
+# class _RepairOutputLimit(RuntimeError)
+# Stop candidate verification when captured output exceeds its budget.
+craft _mask_strings_and_comments(source) {
+    # Keep offsets stable while hiding text that is not executable syntax.
+    yield re["sub"]("\"(?:\\\\.|[^\"\\\\])*\"|#.*$", "lambda match: ' ' * len(match.group(0))", source, re["MULTILINE"])
+}
+
+craft _declared_names(masked_source) {
+    yield "[match.group('name') for match in _DECLARATION.finditer(masked_source)]"
+}
+
+craft _unknown_name_step(source, error) {
+    make match_py := _UNKNOWN_NAME["search"](str(error))
+    if (match_py == nothing) {
+        yield nothing
+    }
+    make unknown := match_py["group"]("name")
+    if ((not unknown) or (not re["fullmatch"]("[^\\W\\d]\\w*", unknown, re["UNICODE"]))) {
+        yield nothing
+    }
+    make masked := _mask_strings_and_comments(source)
+    make declarations := list(dict["fromkeys"](_declared_names(masked)))
+    if ((unknown in declarations) or (not declarations)) {
+        yield nothing
+    }
+    make occurrences := list(re["finditer"]((("(?<!\\w)" + re["escape"](unknown)) + "(?!\\w)"), masked, re["UNICODE"]))
+    if (len(occurrences) != 1) {
+        yield nothing
+    }
+    make ranked := sorted("((SequenceMatcher(None, unknown.casefold(), candidate.casefold()).ratio(), candidate) for candidate in declarations)", "lambda item: (-item[0], item[1].casefold())")
+    # py-assign: best_score, candidate = ranked[0]
+    vary _tmp_assign := ranked[0]
+    make best_score := _tmp_assign[0]
+    make candidate := _tmp_assign[1]
+    make second_score := pick((len(ranked) > 1), ranked[1][0], 0.0)
+    if ((best_score < 0.78) or ((best_score - second_score) < 0.12)) {
+        yield nothing
+    }
+    make occurrence := occurrences[0]
+    yield RepairStep("unknown-name-typo", "Replace '" ++ text(unknown) ++ "' with '" ++ text(candidate) ++ "'", "'" ++ text(unknown) ++ "' is not declared; '" ++ text(candidate) ++ "' is the single close declared-name match in this source.", occurrence["start"](), occurrence["end"](), candidate)
+}
+
+craft _immutable_binding_step(source, error) {
+    make match_py := _IMMUTABLE_BINDING["search"](str(error))
+    if (match_py == nothing) {
+        yield nothing
+    }
+    make name := match_py["group"]("name")
+    make masked := _mask_strings_and_comments(source)
+    make declaration_pattern := re["compile"]((("\\bmake(?=\\s+" + re["escape"](name)) + "(?!\\w))"), re["UNICODE"])
+    make declarations := list(declaration_pattern["finditer"](masked))
+    if (len(declarations) != 1) {
+        yield nothing
+    }
+    make declaration := declarations[0]
+    yield RepairStep("immutable-binding", "Change '" ++ text(name) ++ "' declaration from make to vary", "'" ++ text(name) ++ "' is reassigned, so its declaration must use the mutable binding keyword 'vary'.", declaration["start"](), declaration["end"](), "vary")
+}
+
+craft propose_runtime_repair(source, error) {
+    # Return one narrow source edit, without running or modifying the input.
+    vary step := _unknown_name_step(source, error)
+    if (step == nothing) {
+        change step := _immutable_binding_step(source, error)
+    }
+    if (step == nothing) {
+        yield nothing
+    }
+    make candidate := ((source[slice_range(0, step["start"])] + step["replacement"]) + source[slice_range(step["end"], nothing)])
+    if (candidate == source) {
+        yield nothing
+    }
+    yield [candidate, step]
+}
+
+craft _is_replay_safe(source) {
+    # Reject code whose execution could perform unreviewed external effects.
+    if (len(source["encode"]("utf-8")) > (64 * 1024)) {
+        yield [false, "candidate exceeds the 64 KiB replay safety limit"]
+    }
+    make masked := _mask_strings_and_comments(source)
+    if (("(" in masked) or (")" in masked) or ("~>" in masked)) {
+        yield [false, "automatic verification was skipped because calls, flow invocations or grouped expressions may have side effects"]
+    }
+    if _EXTERNAL_EFFECT_WORDS["search"](masked) {
+        yield [false, "automatic verification was skipped because the source contains an external-effect operation"]
+    }
+    yield [true, ""]
+}
+
+craft _verify_candidate(source, filename) {
+    # Run a fresh, capability-restricted interpreter with strict resource caps.
+    # py-assign: safe, reason = _is_replay_safe(source)
+    vary _tmp_assign := _is_replay_safe(source)
+    make safe := _tmp_assign[0]
+    make reason := _tmp_assign[1]
+    if (not safe) {
+        yield [false, [], reason, nothing]
+    }
+    make captured := []
+    make captured_size := 0
+    craft capture(line) {
+        # py-stmt: nonlocal captured_size
+        make rendered := str(line)
+        change captured_size := (captured_size + len(rendered["encode"]("utf-8")))
+        if ((len(captured) >= 256) or (captured_size > (64 * 1024))) {
+            # py-stmt: raise _RepairOutputLimit('candidate output exceeded the replay budget')
+        }
+        make _ := captured["append"](rendered)
+    }
+
+    # py-try
+    # py-import: from .runtime import Interpreter
+    make _ := Interpreter(capture, 5000, 32, 1000, 16384, false, ((4 * 1024) * 1024), 0)["run"](source, filename)
+    # py-except Exception
+    yield [false, tuple(captured), "candidate still fails: " ++ text(error), error]
+    yield [true, tuple(captured), "candidate passed bounded isolated execution", nothing]
+}
+
+craft repair_runtime_source(source, filename, error) {
+    # Propose and verify bounded repairs without mutating the original source.
+    #
+    #     Only a completely successful candidate is returned as repaired source.
+    #     Unsafe or still-failing candidates are returned separately as suggestions.
+    #
+    if ((not isinstance(source, str)) or (not isinstance(filename, str))) {
+        # py-stmt: raise TypeError('source and filename must be text')
+    }
+    if (isinstance(max_repairs, bool) or (not isinstance(max_repairs, int)) or (not ((1 <= max_repairs) and (max_repairs <= 5)))) {
+        # py-stmt: raise ValueError('max_repairs must be between 1 and 5')
+    }
+    make candidate := source
+    make steps := []
+    vary current_error := error
+    vary last_output := []
+    vary reason := "no deterministic runtime repair rule matched this error"
+    each _ in range(max_repairs) {
+        make proposal := propose_runtime_repair(candidate, current_error)
+        if (proposal == nothing) {
+            change reason := "no safe source edit available: " ++ text(current_error)
+            break
+        }
+        # py-assign: candidate, step = proposal
+        vary _tmp_assign := proposal
+        change candidate := _tmp_assign[0]
+        make step := _tmp_assign[1]
+        make _ := steps["append"](step)
+        # py-assign: verified, output, verification_reason, verification_error = _verify_candidate(candidate, filename)
+        change _tmp_assign := _verify_candidate(candidate, filename)
+        make verified := _tmp_assign[0]
+        make output := _tmp_assign[1]
+        make verification_reason := _tmp_assign[2]
+        make verification_error := _tmp_assign[3]
+        change last_output := output
+        if verified {
+            yield RepairResult(true, candidate, nothing, tuple(steps), output, verification_reason)
+        }
+        change reason := verification_reason
+        if isinstance(verification_error, ReaperRuntimeError) {
+            change current_error := verification_error
+            continue
+        }
+        break
+    }
+    yield RepairResult(false, nothing, pick(steps, candidate, nothing), tuple(steps), last_output, reason)
+}

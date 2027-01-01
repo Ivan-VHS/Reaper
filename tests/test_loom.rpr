@@ -1,0 +1,74 @@
+# Converted from Python: tests/test_loom.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.loom import analyze_module_graph, scan_workspace
+# class ReaperLoomTests(unittest.TestCase)
+craft ReaperLoomTests__test_inventory_uses_canonical_source_registry(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := (root / "hello.rpr")["write_text"]("make greeting := \"hello\"\nemit greeting\n", "utf-8")
+    make _ := (root / "hello.ka")["write_text"]("зроби greeting := \"привіт\"\n", "utf-8")
+    make report := scan_workspace(root, false)
+    make _ := self["assertEqual"](report["schema"], "reaper.loom.workspace.v1")
+    make _ := self["assertEqual"](report["summary"]["reaper_source_count"], 1)
+    make _ := self["assertEqual"](report["summary"]["ukrainian_source_count"], 1)
+    make by_path := "{item['path']: item for item in report['inventory']}"
+    make _ := self["assertEqual"](by_path["hello.rpr"]["format_id"], "reaper.source")
+    make _ := self["assertEqual"](by_path["hello.ka"]["format_id"], "reaper.source-ukrainian")
+    make _ := self["assertEqual"](len(report["workspace_sha256"]), 64)
+}
+
+craft ReaperLoomTests__test_inventory_does_not_follow_symlinks(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temporary) / "workspace")
+    make outside := (Path(temporary) / "outside")
+    make _ := root["mkdir"]()
+    make _ := outside["mkdir"]()
+    make _ := (outside / "hidden.rpr")["write_text"]("emit 1\n", "utf-8")
+    make _ := (root / "visible.rpr")["write_text"]("emit 2\n", "utf-8")
+    make _ := (root / "linked-dir")["symlink_to"](outside, true)
+    make _ := (root / "linked.rpr")["symlink_to"]((outside / "hidden.rpr"))
+    make report := scan_workspace(root, false)
+    make _ := self["assertEqual"]("{item['path'] for item in report['inventory']}", ["visible.rpr"])
+}
+
+craft ReaperLoomTests__test_graph_reuses_module_loader_and_reports_exports(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := (root / "helper.rpr")["write_text"]("export craft increment(value: Number) -> Number effects() {\n    yield value + 1\n}\n", "utf-8")
+    make entry := (root / "main.rpr")
+    make _ := entry["write_text"]("import \"helper.rpr\" as helper\nmake value := 41\n", "utf-8")
+    make graph := analyze_module_graph(entry, root)
+    make _ := self["assertTrue"](graph["ok"])
+    make _ := self["assertEqual"](graph["module_count"], 2)
+    make helper := next("(item for item in graph['modules'] if item['path'] == 'helper.rpr')")
+    make _ := self["assertEqual"](helper["exports"][0]["name"], "increment")
+    make _ := self["assertEqual"](graph["edges"], [{"from": "main.rpr", "to": "helper.rpr", "label": "imports"}])
+}
+
+craft ReaperLoomTests__test_graph_rejects_import_cycles(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := (root / "first.rpr")["write_text"]("import \"second.rpr\" as second\n", "utf-8")
+    make _ := (root / "second.rpr")["write_text"]("import \"first.rpr\" as first\n", "utf-8")
+    # py-with: self.assertRaises(Exception)
+    make _ := analyze_module_graph((root / "first.rpr"), root)
+}
+
+craft ReaperLoomTests__test_graph_rejects_entry_outside_workspace(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temporary) / "workspace")
+    make _ := root["mkdir"]()
+    make outside := (Path(temporary) / "outside.rpr")
+    make _ := outside["write_text"]("emit 1\n", "utf-8")
+    # py-with: self.assertRaisesRegex(ValueError, 'inside')
+    make _ := analyze_module_graph(outside, root)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

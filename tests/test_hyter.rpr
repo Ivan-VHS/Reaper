@@ -1,0 +1,197 @@
+# Converted from Python: tests/test_hyter.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import shutil
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.hyter import HyterError, _decode_plan, _normalize_manifest, _render_lock, _build_plan, promote_project, rollback_project, solve_project, verify_project
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make EXAMPLE := (((ROOT / "examples") / "hyter") / "hyter.json")
+# class HyterManifestTests(unittest.TestCase)
+craft HyterManifestTests__test_manifest_normalization_is_order_independent(self) {
+    make source := json["loads"](EXAMPLE["read_text"]("utf-8"))
+    # py-with: tempfile.TemporaryDirectory()
+    make first := (Path(directory) / "first.json")
+    make second := (Path(directory) / "second.json")
+    make _ := first["write_text"](json["dumps"](source), "utf-8")
+    make _ := source["frameworks"]["reverse"]()
+    make _ := source["bridges"]["reverse"]()
+    make _ := second["write_text"](json["dumps"](source), "utf-8")
+    # py-assign: _normalized_first, digest_first = _normalize_manifest(first)
+    vary _tmp_assign := _normalize_manifest(first)
+    make _normalized_first := _tmp_assign[0]
+    make digest_first := _tmp_assign[1]
+    # py-assign: _normalized_second, digest_second = _normalize_manifest(second)
+    change _tmp_assign := _normalize_manifest(second)
+    make _normalized_second := _tmp_assign[0]
+    make digest_second := _tmp_assign[1]
+    make _ := self["assertEqual"](digest_first, digest_second)
+}
+
+craft HyterManifestTests__test_unknown_bridge_and_cycle_fail_before_planning(self) {
+    make source := json["loads"](EXAMPLE["read_text"]("utf-8"))
+    make _ := source["bridges"]["append"]({"from": "io::flush", "to": "rt::dispatch", "kind": "dependency"})
+    # py-with: tempfile.TemporaryDirectory()
+    make manifest := (Path(directory) / "hyter.json")
+    make _ := manifest["write_text"](json["dumps"](source), "utf-8")
+    # py-with: self.assertRaisesRegex(HyterError, 'cycle')
+    make _ := _normalize_manifest(manifest)
+}
+
+craft HyterManifestTests__test_unknown_manifest_fields_and_duplicate_effects_are_rejected(self) {
+    vary source := json["loads"](EXAMPLE["read_text"]("utf-8"))
+    # py-assign: source['unexpected'] = 'ignored input must never affect the build'
+    vary _tmp_assign := "ignored input must never affect the build"
+    # py-with: tempfile.TemporaryDirectory()
+    vary manifest := (Path(directory) / "hyter.json")
+    make _ := manifest["write_text"](json["dumps"](source), "utf-8")
+    # py-with: self.assertRaisesRegex(HyterError, 'unsupported field')
+    make _ := _normalize_manifest(manifest)
+    change source := json["loads"](EXAMPLE["read_text"]("utf-8"))
+    # py-assign: source['frameworks'][0]['nodes'][0]['domains'] = ['RT', 'RT']
+    change _tmp_assign := ["RT", "RT"]
+    # py-with: tempfile.TemporaryDirectory()
+    change manifest := (Path(directory) / "hyter.json")
+    make _ := manifest["write_text"](json["dumps"](source), "utf-8")
+    # py-with: self.assertRaisesRegex(HyterError, 'duplicate')
+    make _ := _normalize_manifest(manifest)
+}
+
+craft HyterManifestTests__test_unreachable_mandatory_node_fails_closed(self) {
+    make source := json["loads"](EXAMPLE["read_text"]("utf-8"))
+    make _ := source["frameworks"][0]["nodes"]["append"]({"id": "commit_orphan", "phase": "FLUSH", "mandatory": true})
+    # py-with: tempfile.TemporaryDirectory()
+    make manifest := (Path(directory) / "hyter.json")
+    make _ := manifest["write_text"](json["dumps"](source), "utf-8")
+    # py-with: self.assertRaisesRegex(HyterError, 'HYTER-E0013')
+    # py-assign: normalized, fingerprint = _normalize_manifest(manifest)
+    vary _tmp_assign := _normalize_manifest(manifest)
+    make normalized := _tmp_assign[0]
+    make fingerprint := _tmp_assign[1]
+    make _ := _build_plan(normalized, fingerprint)
+}
+
+craft HyterManifestTests__test_path_traversal_in_framework_manifest_is_rejected(self) {
+    make source := json["loads"](EXAMPLE["read_text"]("utf-8"))
+    # py-assign: source['frameworks'][0]['manifest_path'] = '../outside.json'
+    vary _tmp_assign := "../outside.json"
+    # py-with: tempfile.TemporaryDirectory()
+    make manifest := (Path(directory) / "hyter.json")
+    make _ := manifest["write_text"](json["dumps"](source), "utf-8")
+    # py-with: self.assertRaisesRegex(HyterError, 'unsafe')
+    make _ := _normalize_manifest(manifest)
+}
+
+craft HyterManifestTests__test_plan_binary_contains_a_verified_digest(self) {
+    # py-assign: normalized, fingerprint = _normalize_manifest(EXAMPLE)
+    vary _tmp_assign := _normalize_manifest(EXAMPLE)
+    make normalized := _tmp_assign[0]
+    make fingerprint := _tmp_assign[1]
+    # py-assign: plan, binary, digest = _build_plan(normalized, fingerprint)
+    change _tmp_assign := _build_plan(normalized, fingerprint)
+    make plan := _tmp_assign[0]
+    make binary := _tmp_assign[1]
+    make digest := _tmp_assign[2]
+    # py-assign: decoded, decoded_digest = _decode_plan(binary)
+    change _tmp_assign := _decode_plan(binary)
+    make decoded := _tmp_assign[0]
+    make decoded_digest := _tmp_assign[1]
+    make _ := self["assertEqual"](decoded_digest, digest)
+    make _ := self["assertEqual"](decoded, plan)
+    make corrupted := bytearray(binary)
+    # py-aug: corrupted[-1] ^= 1
+    # py-with: self.assertRaisesRegex(HyterError, 'digest')
+    make _ := _decode_plan(bytes(corrupted))
+}
+
+craft HyterManifestTests__test_lock_is_canonical_and_contains_all_pruning_reasons(self) {
+    # py-assign: normalized, fingerprint = _normalize_manifest(EXAMPLE)
+    vary _tmp_assign := _normalize_manifest(EXAMPLE)
+    make normalized := _tmp_assign[0]
+    make fingerprint := _tmp_assign[1]
+    # py-assign: plan, _binary, digest = _build_plan(normalized, fingerprint)
+    change _tmp_assign := _build_plan(normalized, fingerprint)
+    make plan := _tmp_assign[0]
+    make _binary := _tmp_assign[1]
+    make digest := _tmp_assign[2]
+    make lock := _render_lock(plan, digest, 3, digest)
+    make _ := self["assertIn"]("policy = \"ccp_l0_l4_v1\"", lock)
+    make _ := self["assertIn"]("reason = \"domain_capability\"", lock)
+    make _ := self["assertIn"]("reason = \"idempotent_read_only_hook\"", lock)
+    make _ := self["assertIn"]("[[linear_leaves]]", lock)
+    make _ := self["assertIn"]("epoch = 3", lock)
+    make _ := self["assertEqual"](lock, _render_lock(plan, digest, 3, digest))
+}
+
+# class HyterPublicationTests(unittest.TestCase)
+craft HyterPublicationTests__make_project(self, directory) {
+    make source := (Path(directory) / "hyter.json")
+    make _ := shutil["copyfile"](EXAMPLE, source)
+    yield source
+}
+
+craft HyterPublicationTests__test_snapshot_lock_tampering_is_detected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make manifest := self["make_project"](directory)
+    make _ := solve_project(manifest)
+    make promoted := promote_project(manifest, "integrity-test")
+    make snapshot_lock := (Path(promoted["snapshot"]) / "workframe.lock")
+    make _ := snapshot_lock["write_text"]((snapshot_lock["read_text"]("utf-8") + "# altered\\n"), "utf-8")
+    # py-with: self.assertRaisesRegex(HyterError, 'lock integrity')
+    make _ := rollback_project(manifest, 1, true)
+}
+
+craft HyterPublicationTests__test_solve_verify_promote_and_deterministic_rollback(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make manifest := self["make_project"](directory)
+    make built := solve_project(manifest)
+    make verified := verify_project(manifest)
+    make _ := self["assertEqual"](built["tensor_digest"], verified["tensor_digest"])
+    make promoted := promote_project(manifest, "hyter-smoke-canary")
+    make _ := self["assertEqual"](promoted["epoch"], 1)
+    make restored := rollback_project(manifest, 1, true)
+    make _ := self["assertEqual"](restored["restored_epoch"], 1)
+    make _ := self["assertEqual"](restored["current_epoch"], 2)
+    make _ := self["assertEqual"](verify_project(manifest)["epoch"], 2)
+}
+
+craft HyterPublicationTests__test_changed_inputs_require_explicit_update(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make manifest := self["make_project"](directory)
+    make _ := solve_project(manifest)
+    make source := json["loads"](manifest["read_text"]("utf-8"))
+    # py-assign: source['frameworks'][0]['version'] = '3.0.0'
+    vary _tmp_assign := "3.0.0"
+    make _ := manifest["write_text"](json["dumps"](source), "utf-8")
+    # py-with: self.assertRaisesRegex(HyterError, '--update')
+    make _ := solve_project(manifest)
+    make _ := solve_project(manifest, true)
+    make _ := self["assertTrue"](verify_project(manifest)["ok"])
+}
+
+craft HyterPublicationTests__test_major_rollback_requires_explicit_operator_confirmation(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make manifest := self["make_project"](directory)
+    make _ := solve_project(manifest)
+    make _ := promote_project(manifest, "v1-known-good")
+    make source := json["loads"](manifest["read_text"]("utf-8"))
+    # py-assign: source['frameworks'][0]['version'] = '2.0.0'
+    vary _tmp_assign := "2.0.0"
+    make _ := manifest["write_text"](json["dumps"](source), "utf-8")
+    make _ := solve_project(manifest, true)
+    make _ := promote_project(manifest, "v2-canary")
+    make _ := shutil["copyfile"](EXAMPLE, manifest)
+    # py-with: self.assertRaisesRegex(HyterError, 'major versions')
+    make _ := rollback_project(manifest, 1, true)
+    make restored := rollback_project(manifest, 1, true, true)
+    make _ := self["assertTrue"](restored["major_downgrade_confirmed"])
+    make _ := self["assertEqual"](restored["current_epoch"], 3)
+    make _ := self["assertTrue"](verify_project(manifest)["ok"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

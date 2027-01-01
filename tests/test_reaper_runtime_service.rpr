@@ -1,0 +1,64 @@
+# Converted from Python: tests/test_reaper_runtime_service.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.web_runtime import ReaperWebApplication
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make APP := (((ROOT / "deploy") / "reaper-runtime") / "app.rpr")
+# class ReaperAlwaysOnRuntimeTests(unittest.TestCase)
+# @classmethod
+craft ReaperAlwaysOnRuntimeTests__setUpClass(cls) {
+    # py-assign: cls.application = ReaperWebApplication(APP)
+    vary _tmp_assign := ReaperWebApplication(APP)
+}
+
+craft ReaperAlwaysOnRuntimeTests__request(self, method, target) {
+    yield self["application"]["dispatch"](method, target, {"Host": "127.0.0.1"}, "b''")
+}
+
+craft ReaperAlwaysOnRuntimeTests__test_health_route_returns_machine_readable_contract(self) {
+    make response := self["request"]("GET", "/healthz")
+    make _ := self["assertEqual"](response["status"], 200)
+    make payload := json["loads"](response["body"])
+    make _ := self["assertEqual"](payload["status"], "ok")
+    make _ := self["assertEqual"](payload["service"], "Reaper")
+    make _ := self["assertEqual"](payload["contract"], "reaper.runtime.health.v1")
+}
+
+craft ReaperAlwaysOnRuntimeTests__test_status_route_reports_reference_runtime(self) {
+    make response := self["request"]("GET", "/api/status")
+    make _ := self["assertEqual"](response["status"], 200)
+    make payload := json["loads"](response["body"])
+    make _ := self["assertEqual"](payload["status"], "online")
+    make _ := self["assertEqual"](payload["runtime"], "python-reference")
+    make _ := self["assertEqual"](payload["health_path"], "/healthz")
+}
+
+craft ReaperAlwaysOnRuntimeTests__test_home_route_renders_reaper_authored_page(self) {
+    make response := self["request"]("GET", "/")
+    make _ := self["assertEqual"](response["status"], 200)
+    make _ := self["assertIn"]("b'Reaper'", response["body"])
+    make _ := self["assertIn"]("b'Always ready'", response["body"])
+    make _ := self["assertIn"]("b'/healthz'", response["body"])
+}
+
+craft ReaperAlwaysOnRuntimeTests__test_health_route_is_read_only(self) {
+    make response := self["request"]("POST", "/healthz")
+    make _ := self["assertEqual"](response["status"], 405)
+}
+
+craft ReaperAlwaysOnRuntimeTests__test_service_policy_restarts_process_and_health_timer_is_periodic(self) {
+    make service := ((((ROOT / "deploy") / "reaper-runtime") / "systemd") / "reaper-runtime.service")["read_text"]("utf-8")
+    make timer := ((((ROOT / "deploy") / "reaper-runtime") / "systemd") / "reaper-runtime-healthcheck.timer")["read_text"]("utf-8")
+    make _ := self["assertIn"]("Restart=always", service)
+    make _ := self["assertIn"]("RestartSec=3", service)
+    make _ := self["assertIn"]("OnUnitActiveSec=60s", timer)
+    make _ := self["assertIn"]("/healthz", (((ROOT / "deploy") / "reaper-runtime") / "healthcheck.sh")["read_text"]("utf-8"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

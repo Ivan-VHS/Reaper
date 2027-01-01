@@ -1,0 +1,325 @@
+# Converted from Python: tests/test_imageforge.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.imageforge import ImageForge, ImageForgeError, ImageRequest, discover_models
+# py-import: from reaper.imageforge.service import ImageForgeConflict, ImageForgeService
+# class ImageRequestTests(unittest.TestCase)
+craft ImageRequestTests__test_valid_text_to_image_request(self) {
+    make request := ImageRequest["from_payload"]({"model": "local-sdxl", "prompt": "A cinematic mountain landscape"})
+    make _ := self["assertEqual"](request["task"], "text2img")
+    make _ := self["assertEqual"](request["steps"], 30)
+}
+
+craft ImageRequestTests__test_rejects_unknown_fields(self) {
+    # py-with: self.assertRaisesRegex(ImageForgeError, 'Unknown request fields')
+    make _ := ImageRequest["from_payload"]({"model": "x", "prompt": "y", "remote_url": "https://example.invalid"})
+}
+
+craft ImageRequestTests__test_rejects_non_aligned_dimensions(self) {
+    # py-with: self.assertRaisesRegex(ImageForgeError, 'multiples of 8')
+    make _ := ImageRequest["from_payload"]({"model": "x", "prompt": "y", "width": 513})
+}
+
+craft ImageRequestTests__test_inpaint_requires_mask(self) {
+    # py-with: self.assertRaisesRegex(ImageForgeError, 'requires an input image')
+    make _ := ImageRequest["from_payload"]({"model": "x", "prompt": "y", "task": "inpaint"})
+}
+
+craft ImageRequestTests__test_rejects_oversized_image(self) {
+    # py-with: self.assertRaisesRegex(ImageForgeError, '16-megapixel')
+    make _ := ImageRequest["from_payload"]({"model": "x", "prompt": "y", "width": 4096, "height": 4096})
+}
+
+craft ImageRequestTests__test_batch_size_is_bounded(self) {
+    # py-with: self.assertRaisesRegex(ImageForgeError, 'num_images')
+    make _ := ImageRequest["from_payload"]({"model": "x", "prompt": "y", "num_images": 9})
+}
+
+craft ImageRequestTests__test_aggregate_batch_pixel_budget_is_bounded(self) {
+    # py-with: self.assertRaisesRegex(ImageForgeError, 'aggregate generation budget')
+    make _ := ImageRequest["from_payload"]({"model": "x", "prompt": "y", "width": 4096, "height": 2048, "num_images": 8})
+}
+
+craft ImageRequestTests__test_dimension_type_is_checked(self) {
+    # py-with: self.assertRaisesRegex(ImageForgeError, 'width must be an integer')
+    make _ := ImageRequest["from_payload"]({"model": "x", "prompt": "y", "width": "1024"})
+}
+
+craft ImageRequestTests__test_non_finite_guidance_is_rejected(self) {
+    # py-with: self.assertRaisesRegex(ImageForgeError, 'finite number')
+    make _ := ImageRequest["from_payload"]({"model": "x", "prompt": "y", "guidance_scale": float("nan")})
+}
+
+craft ImageRequestTests__test_guidance_scale_maps_to_true_cfg_scale(self) {
+    # class ModernPipeline
+    craft ModernPipeline____call__(self, prompt, true_cfg_scale) {
+        yield nothing
+    }
+
+    make adapted := ImageForge["_adapt_pipeline_kwargs"](ModernPipeline(), {"prompt": "a portrait", "guidance_scale": 5.5, "negative_prompt": "blur"})
+    make _ := self["assertEqual"](adapted["true_cfg_scale"], 5.5)
+    make _ := self["assertNotIn"]("guidance_scale", adapted)
+    make _ := self["assertNotIn"]("negative_prompt", adapted)
+}
+
+craft ImageRequestTests__test_image_alias_is_mapped_without_losing_source_image(self) {
+    # class EditPipeline
+    craft EditPipeline____call__(self, prompt, input_image) {
+        yield nothing
+    }
+
+    make adapted := ImageForge["_adapt_pipeline_kwargs"](EditPipeline(), {"prompt": "edit the image", "image": "source.png"}, ["prompt", "image"])
+    make _ := self["assertEqual"](adapted["input_image"], "source.png")
+    make _ := self["assertNotIn"]("image", adapted)
+}
+
+craft ImageRequestTests__test_missing_required_pipeline_input_is_rejected(self) {
+    # class TextOnlyPipeline
+    craft TextOnlyPipeline____call__(self, prompt) {
+        yield nothing
+    }
+
+    # py-with: self.assertRaisesRegex(ImageForgeError, 'required generation inputs.*image')
+    make _ := ImageForge["_adapt_pipeline_kwargs"](TextOnlyPipeline(), {"prompt": "edit", "image": "source.png"}, ["prompt", "image"])
+}
+
+craft ImageRequestTests__test_text_to_image_requires_requested_dimensions(self) {
+    # class PipelineWithoutSize
+    craft PipelineWithoutSize____call__(self, prompt, num_inference_steps, guidance_scale) {
+        yield nothing
+    }
+
+    # py-with: self.assertRaisesRegex(ImageForgeError, 'width, height')
+    make _ := ImageForge["_adapt_pipeline_kwargs"](PipelineWithoutSize(), {"prompt": "landscape", "num_inference_steps": 30, "guidance_scale": 7.0, "width": 1536, "height": 1024}, ["prompt", "num_inference_steps", "guidance_scale", "width", "height"])
+}
+
+craft ImageRequestTests__test_inference_steps_alias_is_mapped(self) {
+    # class StepsPipeline
+    craft StepsPipeline____call__(self, prompt, steps, true_cfg_scale) {
+        yield nothing
+    }
+
+    make adapted := ImageForge["_adapt_pipeline_kwargs"](StepsPipeline(), {"prompt": "portrait", "num_inference_steps": 28, "guidance_scale": 6.0}, ["prompt", "num_inference_steps", "guidance_scale"])
+    make _ := self["assertEqual"](adapted["steps"], 28)
+    make _ := self["assertEqual"](adapted["true_cfg_scale"], 6.0)
+}
+
+# class ModelDiscoveryTests(unittest.TestCase)
+craft ModelDiscoveryTests__test_discovers_manifest_and_default_diffusers_model(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make first := (root / "cinematic-xl")
+    make _ := first["mkdir"]()
+    make _ := (first / "imageforge.json")["write_text"](json["dumps"]({"id": "cinema-xl", "name": "Cinema XL", "tasks": ["text2img", "img2img"]}), "utf-8")
+    make second := (root / "portrait")
+    make _ := second["mkdir"]()
+    make _ := (second / "model_index.json")["write_text"]("{}", "utf-8")
+    make _ := (root / "not-a-model")["mkdir"]()
+    make models := discover_models(root)
+    make _ := self["assertEqual"]("[item.model_id for item in models]", ["cinema-xl", "portrait"])
+    make _ := self["assertTrue"](models[0]["supports"]("img2img"))
+    make _ := self["assertEqual"](models[1]["pipeline_for"]("text2img"), "DiffusionPipeline")
+    make _ := self["assertFalse"](models[1]["supports"]("img2img"), "editing must be explicitly declared in the model manifest")
+}
+
+craft ModelDiscoveryTests__test_discovers_fp16_model_variant(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make folder := (Path(temporary) / "sdxl-base")
+    make _ := folder["mkdir"]()
+    make _ := (folder / "imageforge.json")["write_text"](json["dumps"]({"id": "sdxl-base", "tasks": ["text2img"], "variant": "fp16", "pipelines": {"text2img": "StableDiffusionXLPipeline"}}), "utf-8")
+    make model := discover_models(temporary)[0]
+    make _ := self["assertEqual"](model["variant"], "fp16")
+    make _ := self["assertEqual"](model["to_dict"]()["variant"], "fp16")
+}
+
+craft ModelDiscoveryTests__test_rejects_invalid_model_variant(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make folder := (Path(temporary) / "bad")
+    make _ := folder["mkdir"]()
+    make _ := (folder / "imageforge.json")["write_text"](json["dumps"]({"id": "bad", "tasks": ["text2img"], "variant": "../outside"}), "utf-8")
+    # py-with: self.assertRaisesRegex(ValueError, 'Invalid Diffusers weight variant')
+    make _ := discover_models(temporary)
+}
+
+craft ModelDiscoveryTests__test_discovers_task_specific_model_pipelines(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make folder := (Path(temporary) / "qwen-image")
+    make _ := folder["mkdir"]()
+    make _ := (folder / "imageforge.json")["write_text"](json["dumps"]({"id": "qwen-image", "tasks": ["text2img", "img2img", "inpaint"], "pipelines": {"text2img": "QwenImagePipeline", "img2img": "QwenImageImg2ImgPipeline", "inpaint": "QwenImageInpaintPipeline"}}), "utf-8")
+    make model := discover_models(temporary)[0]
+    make _ := self["assertEqual"](model["pipeline_for"]("text2img"), "QwenImagePipeline")
+    make _ := self["assertEqual"](model["pipeline_for"]("img2img"), "QwenImageImg2ImgPipeline")
+    make _ := self["assertEqual"](model["pipeline_for"]("inpaint"), "QwenImageInpaintPipeline")
+}
+
+craft ModelDiscoveryTests__test_rejects_import_paths_and_dynamic_code_names(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make folder := (Path(temporary) / "bad")
+    make _ := folder["mkdir"]()
+    make _ := (folder / "imageforge.json")["write_text"](json["dumps"]({"id": "bad", "tasks": ["text2img"], "pipeline": "evil.module.Pipeline"}), "utf-8")
+    # py-with: self.assertRaisesRegex(ValueError, 'Invalid Diffusers pipeline')
+    make _ := discover_models(temporary)
+}
+
+craft ModelDiscoveryTests__test_rejects_duplicate_model_ids(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    each folder_name in ["first", "second"] {
+        make folder := (root / folder_name)
+        make _ := folder["mkdir"]()
+        make _ := (folder / "imageforge.json")["write_text"](json["dumps"]({"id": "duplicate-id", "tasks": ["text2img"]}), "utf-8")
+    }
+    # py-with: self.assertRaisesRegex(ValueError, 'Duplicate local model id')
+    make _ := discover_models(root)
+}
+
+craft ModelDiscoveryTests__test_rejects_unknown_pipeline_tasks(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make folder := (Path(temporary) / "bad")
+    make _ := folder["mkdir"]()
+    make _ := (folder / "imageforge.json")["write_text"](json["dumps"]({"id": "bad", "tasks": ["text2img"], "pipelines": {"video": "VideoPipeline"}}), "utf-8")
+    # py-with: self.assertRaisesRegex(ValueError, 'Unknown pipeline task')
+    make _ := discover_models(temporary)
+}
+
+# class _BlockingEngine
+craft _BlockingEngine____init__(self) {
+    # py-import: import threading
+    # py-assign: self.started = threading.Event()
+    vary _tmp_assign := threading["Event"]()
+    # py-assign: self.release = threading.Event()
+    change _tmp_assign := threading["Event"]()
+}
+
+craft _BlockingEngine__generate(self, _request) {
+    make _ := self["started"]["set"]()
+    if (not self["release"]["wait"](5)) {
+        # py-stmt: raise RuntimeError('test generation release timed out')
+    }
+    # class Result
+    craft Result__to_dict(self) {
+        yield {"image_path": "test.png"}
+    }
+
+    yield Result()
+}
+
+# class _FastEngine
+craft _FastEngine__generate(self, _request) {
+    # class Result
+    craft Result__to_dict(self) {
+        yield {"image_path": "test.png"}
+    }
+
+    yield Result()
+}
+
+# class ImageForgeServiceTests(unittest.TestCase)
+# @staticmethod
+craft ImageForgeServiceTests___payload() {
+    yield {"model": "test-model", "prompt": "a test image"}
+}
+
+craft ImageForgeServiceTests__test_pending_queue_is_bounded(self) {
+    # py-import: import queue
+    make engine := _BlockingEngine()
+    make service := ImageForgeService(engine, 1, 8)
+    # py-try
+    make _ := service["submit"](self["_payload"]())
+    make _ := self["assertTrue"](engine["started"]["wait"](2), "worker did not start first job")
+    make _ := service["submit"](self["_payload"]())
+    # py-with: self.assertRaises(queue.Full)
+    make _ := service["submit"](self["_payload"]())
+    # py-finally
+    make _ := engine["release"]["set"]()
+    make _ := service["close"](true)
+}
+
+craft ImageForgeServiceTests__test_idempotent_submit_returns_the_original_job(self) {
+    make engine := _BlockingEngine()
+    make service := ImageForgeService(engine, 1, 8)
+    # py-try
+    make first := service["submit"](self["_payload"](), "potreby:fighter-1:request-1")
+    make _ := self["assertTrue"](engine["started"]["wait"](2), "worker did not start first job")
+    make repeated := service["submit"](self["_payload"](), "potreby:fighter-1:request-1")
+    make _ := self["assertEqual"](repeated["id"], first["id"])
+    make _ := self["assertEqual"](repeated["status"], "running")
+    # py-finally
+    make _ := engine["release"]["set"]()
+    make _ := service["close"](true)
+}
+
+craft ImageForgeServiceTests__test_reusing_idempotency_key_with_different_payload_conflicts(self) {
+    make engine := _BlockingEngine()
+    make service := ImageForgeService(engine, 1, 8)
+    # py-try
+    make _ := service["submit"](self["_payload"](), "dind:film-1:shot-1")
+    make _ := self["assertTrue"](engine["started"]["wait"](2), "worker did not start first job")
+    make different := {"model": "test-model", "prompt": "a different image"}
+    # py-with: self.assertRaisesRegex(ImageForgeConflict, 'different request body')
+    make _ := service["submit"](different, "dind:film-1:shot-1")
+    # py-finally
+    make _ := engine["release"]["set"]()
+    make _ := service["close"](true)
+}
+
+craft ImageForgeServiceTests__test_idempotency_key_format_is_bounded(self) {
+    make engine := _BlockingEngine()
+    make _ := engine["release"]["set"]()
+    make service := ImageForgeService(engine, 1, 8)
+    # py-try
+    # py-with: self.assertRaisesRegex(ImageForgeError, 'Idempotency-Key')
+    make _ := service["submit"](self["_payload"](), "bad key with spaces")
+    # py-finally
+    make _ := service["close"](true)
+}
+
+craft ImageForgeServiceTests__test_service_rejects_submissions_after_close(self) {
+    make engine := _BlockingEngine()
+    make _ := engine["release"]["set"]()
+    make service := ImageForgeService(engine, 1, 8)
+    make _ := service["close"](true)
+    # py-with: self.assertRaisesRegex(ImageForgeError, 'shutting down')
+    make _ := service["submit"](self["_payload"]())
+}
+
+craft ImageForgeServiceTests__test_history_prunes_oldest_completed_jobs(self) {
+    # py-import: import time
+    make service := ImageForgeService(_FastEngine(), 1, 2)
+    # py-try
+    make first := service["submit"](self["_payload"]())
+    vary deadline := (time["monotonic"]() + 2)
+    while (time["monotonic"]() < deadline) {
+        vary record := service["get_job"](first["id"])
+        if (record and (record["status"] == "completed")) {
+            break
+        }
+        make _ := time["sleep"](0.01)
+    }
+    make _ := self["assertEqual"](service["get_job"](first["id"])["status"], "completed")
+    make second := service["submit"](self["_payload"]())
+    change deadline := (time["monotonic"]() + 2)
+    while (time["monotonic"]() < deadline) {
+        vary record := service["get_job"](second["id"])
+        if (record and (record["status"] == "completed")) {
+            break
+        }
+        make _ := time["sleep"](0.01)
+    }
+    make _ := self["assertEqual"](service["get_job"](second["id"])["status"], "completed")
+    make third := service["submit"](self["_payload"]())
+    make _ := self["assertIsNone"](service["get_job"](first["id"]))
+    make _ := self["assertIsNotNone"](service["get_job"](second["id"]))
+    make _ := self["assertIsNotNone"](service["get_job"](third["id"]))
+    # py-finally
+    make _ := service["close"](true)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

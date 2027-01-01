@@ -1,0 +1,48 @@
+# Converted from Python: tests/test_ui_ux_builder_mouse.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.ui_ux_builder import resize_node_geometry, snap_to_grid
+# class MouseCanvasGeometryTests(unittest.TestCase)
+craft MouseCanvasGeometryTests__test_snap_to_eight_pixel_grid(self) {
+    make _ := self["assertEqual"](snap_to_grid(83), 80)
+    make _ := self["assertEqual"](snap_to_grid(85), 88)
+    make _ := self["assertEqual"](snap_to_grid(85, 4), 84)
+}
+
+craft MouseCanvasGeometryTests__test_snap_rejects_invalid_input(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := snap_to_grid(float("nan"))
+    # py-with: self.assertRaises(ValueError)
+    make _ := snap_to_grid(8, 0)
+}
+
+craft MouseCanvasGeometryTests__test_resize_respects_interactive_touch_target(self) {
+    make node := {"type": "button", "width": 144, "height": 44}
+    make _ := self["assertEqual"](resize_node_geometry(node, (-500), (-500)), [48, 48])
+}
+
+craft MouseCanvasGeometryTests__test_resize_keeps_divider_thickness(self) {
+    make node := {"type": "divider", "width": 240, "height": 2}
+    make _ := self["assertEqual"](resize_node_geometry(node, (-500), 80), [24, 80])
+}
+
+craft MouseCanvasGeometryTests__test_resize_snaps_to_grid(self) {
+    make node := {"type": "card", "width": 160, "height": 64}
+    make _ := self["assertEqual"](resize_node_geometry(node, 21, 15), [184, 80])
+}
+
+craft MouseCanvasGeometryTests__test_resize_can_disable_snap(self) {
+    make node := {"type": "card", "width": 160, "height": 64}
+    make _ := self["assertEqual"](resize_node_geometry(node, 7.4, 4.4, false), [167, 68])
+}
+
+craft MouseCanvasGeometryTests__test_resize_caps_dimensions_at_schema_limit(self) {
+    make node := {"type": "image", "width": 8192, "height": 8192}
+    make _ := self["assertEqual"](resize_node_geometry(node, 10000, 10000), [8192, 8192])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

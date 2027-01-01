@@ -1,0 +1,75 @@
+# Converted from Python: tools/reaper-loom-v0.1.0/tests/test_loom.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: import reaper_loom
+# class ReaperLoomTests(unittest.TestCase)
+craft ReaperLoomTests__make_workspace(self, root) {
+    make _ := (root / "src")["mkdir"]()
+    make _ := (root / "projects")["mkdir"]()
+    make _ := (root / "assets")["mkdir"]()
+    make _ := (root / "reaper-loom.json")["write_text"](json["dumps"]({"schema_version": 1, "workspace_name": "Test Loom", "roots": ["src", "projects", "assets"], "source_globs": ["**/*.reaper"], "project_globs": ["**/*.rpr"], "asset_globs": ["**/*.wav"], "exclude_dirs": [".git", ".loom"], "max_file_bytes": 2000000}), "utf-8")
+}
+
+craft ReaperLoomTests__test_import_and_project_resource_resolution(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(tmp)
+    make _ := self["make_workspace"](root)
+    make _ := (root / "src/main.reaper")["write_text"]("import \"math.reaper\"\n", "utf-8")
+    make _ := (root / "src/math.reaper")["write_text"]("module math\n", "utf-8")
+    make _ := (root / "projects/demo.rpr")["write_text"]("FILE \"../assets/kick.wav\"\n", "utf-8")
+    make _ := (root / "assets/kick.wav")["write_bytes"]("b'audio'")
+    make data := reaper_loom["scan_workspace"](root)
+    make _ := self["assertIn"]({"from": "src/main.reaper", "to": "src/math.reaper", "kind": "imports", "label": "math.reaper"}, data["edges"])
+    make _ := self["assertIn"]({"from": "projects/demo.rpr", "to": "assets/kick.wav", "kind": "references", "label": "../assets/kick.wav"}, data["edges"])
+    make _ := self["assertEqual"](data["summary"]["diagnostics"]["warning"], 0)
+}
+
+craft ReaperLoomTests__test_unresolved_import_is_reported(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(tmp)
+    make _ := self["make_workspace"](root)
+    make _ := (root / "src/main.reaper")["write_text"]("import missing_module\n", "utf-8")
+    make data := reaper_loom["scan_workspace"](root)
+    make _ := self["assertTrue"](any("(d['code'] == 'LOOM-W001' for d in data['diagnostics'])"))
+}
+
+craft ReaperLoomTests__test_comments_do_not_create_import_edges(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(tmp)
+    make _ := self["make_workspace"](root)
+    make _ := (root / "src/main.reaper")["write_text"]("// import absent_module\n# this is an ordinary comment\n", "utf-8")
+    make data := reaper_loom["scan_workspace"](root)
+    make _ := self["assertEqual"](data["edges"], [])
+    make _ := self["assertEqual"](data["summary"]["diagnostics"]["warning"], 0)
+}
+
+craft ReaperLoomTests__test_hash_include_directive_is_resolved(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(tmp)
+    make _ := self["make_workspace"](root)
+    make _ := (root / "src/main.reaper")["write_text"]("#include \"math.reaper\"\n", "utf-8")
+    make _ := (root / "src/math.reaper")["write_text"]("module math\n", "utf-8")
+    make data := reaper_loom["scan_workspace"](root)
+    make _ := self["assertTrue"](any("(e['kind'] == 'imports' and e['to'] == 'src/math.reaper' for e in data['edges'])"))
+}
+
+craft ReaperLoomTests__test_original_files_are_not_rewritten(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(tmp)
+    make _ := self["make_workspace"](root)
+    make source := (root / "src/main.reaper")
+    make _ := source["write_bytes"]("b'import nothing\\r\\n'")
+    make before := source["read_bytes"]()
+    make data := reaper_loom["scan_workspace"](root)
+    make _ := reaper_loom["write_index"](root, data)
+    make _ := reaper_loom["write_dashboard"](root, data)
+    make _ := self["assertEqual"](source["read_bytes"](), before)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

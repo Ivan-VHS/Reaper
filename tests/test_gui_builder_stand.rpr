@@ -1,0 +1,121 @@
+# Converted from Python: tests/test_gui_builder_stand.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.gui_builder_project import snap_coordinate, validate_project
+# py-import: from reaper.gui_builder_rpr import GuiBuilderRprError, load_rpr_project, parse_rpr_declarations, project_from_rpr_source, project_to_payload, save_rpr_project, serialize_rpr_project
+make PRESETS := ((Path(__file__)["resolve"]()["parents"][1] / "reaper") / "gui_builder_presets.rpr")
+# class ReaperGuiBuilderPresetTests(unittest.TestCase)
+craft ReaperGuiBuilderPresetTests__test_three_starter_presets_parse_and_validate(self) {
+    make expected := {"studio": ["RPR UI Builder // Stand v4", 1440, 900], "deck": ["VentuSample // 93 BPM", 1024, 640], "fighters": ["Potreby // 60Hz Queue", 1024, 640]}
+    each _item in expected["items"]() {
+        # py-with: self.subTest(declaration=declaration)
+        make project := load_rpr_project(PRESETS, declaration)
+        make _ := validate_project(project)
+        make _ := self["assertEqual"](project["metadata"]["title"], title)
+        make _ := self["assertEqual"](project["viewport"], {"width": width, "height": height})
+        make _ := self["assertGreaterEqual"](len(project["nodes"]), 4)
+        make _ := self["assertEqual"](project["schema"], "reaper.gui-builder.v1")
+    }
+}
+
+craft ReaperGuiBuilderPresetTests__test_exported_source_round_trips_without_losing_project_fields(self) {
+    each declaration in ["studio", "deck", "fighters"] {
+        # py-with: self.subTest(declaration=declaration)
+        make original := load_rpr_project(PRESETS, declaration)
+        make exported := serialize_rpr_project(original, "round_trip")
+        make restored := project_from_rpr_source(exported, "round_trip")
+        make _ := self["assertEqual"](restored, original)
+    }
+}
+
+craft ReaperGuiBuilderPresetTests__test_export_round_trips_negative_geometry_and_supported_string_escapes(self) {
+    make project := load_rpr_project(PRESETS, "deck")
+    make button := next("(node for node in project['nodes'] if node['text'] == 'CHOP A')")
+    # py-assign: button['frame']['x'] = -24
+    vary _tmp_assign := (-24)
+    # py-assign: button['frame']['y'] = -8
+    change _tmp_assign := (-8)
+    # py-assign: button['text'] = 'Say "hello" \\ safely\nnext\tline'
+    change _tmp_assign := "Say \"hello\" \\ safely\nnext\tline"
+    # py-assign: button['on_click'] = 'show-message'
+    change _tmp_assign := "show-message"
+    # py-assign: button['event_message'] = 'first line\r\nsecond line'
+    change _tmp_assign := "first line\r\nsecond line"
+    make exported := serialize_rpr_project(project, "escaped_round_trip")
+    make restored := project_from_rpr_source(exported, "escaped_round_trip")
+    make _ := self["assertEqual"](restored, project)
+}
+
+craft ReaperGuiBuilderPresetTests__test_export_rejects_strings_outside_native_utf8_contract(self) {
+    make project := load_rpr_project(PRESETS, "studio")
+    make label := next("(node for node in project['nodes'] if node['component'] == 'label')")
+    # py-assign: label['text'] = 'я' * 64
+    vary _tmp_assign := ("я" * 64)
+    # py-with: self.assertRaisesRegex(GuiBuilderRprError, '127-byte native UTF-8')
+    make _ := serialize_rpr_project(project, "too_wide")
+    # py-assign: label['text'] = 'invalid\x08control'
+    change _tmp_assign := "invalidcontrol"
+    # py-with: self.assertRaisesRegex(GuiBuilderRprError, 'unsupported control characters')
+    make _ := serialize_rpr_project(project, "invalid_control")
+}
+
+craft ReaperGuiBuilderPresetTests__test_atomic_rpr_save_can_be_imported_again(self) {
+    make project := load_rpr_project(PRESETS, "studio")
+    # py-with: tempfile.TemporaryDirectory()
+    make destination := (Path(directory) / "layout.rpr")
+    make saved := save_rpr_project(project, destination, "studio_layout")
+    make _ := self["assertEqual"](saved, destination)
+    make _ := self["assertTrue"](destination["is_file"]())
+    make _ := self["assertEqual"](load_rpr_project(destination, "studio_layout"), project)
+}
+
+craft ReaperGuiBuilderPresetTests__test_payload_export_is_non_mutating(self) {
+    make project := load_rpr_project(PRESETS, "deck")
+    make before := {"document_id": project["document_id"], "nodes": "[dict(node) for node in project['nodes']]"}
+    make payload := project_to_payload(project)
+    make _ := self["assertEqual"](payload[0], "reaper.gui-builder.source.v1")
+    make _ := self["assertEqual"](project["document_id"], before["document_id"])
+    make _ := self["assertEqual"](project["nodes"], before["nodes"])
+}
+
+craft ReaperGuiBuilderPresetTests__test_source_import_rejects_executable_values(self) {
+    # py-with: self.assertRaisesRegex(GuiBuilderRprError, 'not allowed')
+    make _ := parse_rpr_declarations("make payload := [danger()]")
+}
+
+craft ReaperGuiBuilderPresetTests__test_export_rejects_non_identifier_declaration_names(self) {
+    make project := load_rpr_project(PRESETS, "studio")
+    # py-with: self.assertRaisesRegex(GuiBuilderRprError, 'ASCII Reaper identifier')
+    make _ := serialize_rpr_project(project, "not-a-name")
+}
+
+# class ReaperGuiBuilderGridTests(unittest.TestCase)
+craft ReaperGuiBuilderGridTests__test_snap_rounds_positive_and_negative_coordinates_symmetrically(self) {
+    make _ := self["assertEqual"](snap_coordinate(3.9, 8), 0.0)
+    make _ := self["assertEqual"](snap_coordinate(4, 8), 8.0)
+    make _ := self["assertEqual"](snap_coordinate(12, 8), 16.0)
+    make _ := self["assertEqual"](snap_coordinate((-3.9), 8), 0.0)
+    make _ := self["assertEqual"](snap_coordinate((-4), 8), (-8.0))
+    make _ := self["assertEqual"](snap_coordinate((-12), 8), (-16.0))
+}
+
+craft ReaperGuiBuilderGridTests__test_snap_rejects_invalid_values_and_steps(self) {
+    each value in [true, float("inf"), float("nan"), "12"] {
+        # py-with: self.subTest(value=value)
+        # py-with: self.assertRaises(ValueError)
+        make _ := snap_coordinate(value, 8)
+    }
+    each step in [0, 257, true, 1.5] {
+        # py-with: self.subTest(step=step)
+        # py-with: self.assertRaises(ValueError)
+        make _ := snap_coordinate(12, step)
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

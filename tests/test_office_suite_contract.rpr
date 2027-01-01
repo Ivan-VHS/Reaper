@@ -1,0 +1,61 @@
+# Converted from Python: tests/test_office_suite_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make CONFORMANCE := (((ROOT / "domains") / "office_suite") / "conformance.rpr")
+make SCHEMA := ((ROOT / "schemas") / "reaper.office-suite.v1.schema.json")
+make README := (((ROOT / "domains") / "office_suite") / "README.md")
+make PASS_MARKER := "OFFICE_SUITE_CONTRACT:PASS"
+make EXPECTED_MODULES := ["writer", "sheets", "slides", "pdf", "forms", "notes", "automation", "collaboration"]
+# class OfficeSuiteContractTests(unittest.TestCase)
+craft OfficeSuiteContractTests__run_reaper(self) {
+    yield subprocess["run"]([sys["executable"], "-m", "reaper", arguments, str(CONFORMANCE)], ROOT, false, true, true, "utf-8", 30)
+}
+
+craft OfficeSuiteContractTests__test_contract_parses_and_typechecks(self) {
+    make result := self["run_reaper"]("--check")
+    make _ := self["assertEqual"](result["returncode"], 0, (result["stdout"] + result["stderr"]))
+}
+
+craft OfficeSuiteContractTests__test_contract_passes_treewalk_runtime(self) {
+    make result := self["run_reaper"]()
+    make _ := self["assertEqual"](result["returncode"], 0, (result["stdout"] + result["stderr"]))
+    make _ := self["assertIn"](PASS_MARKER, result["stdout"]["splitlines"]())
+}
+
+craft OfficeSuiteContractTests__test_contract_passes_bytecode_vm(self) {
+    make result := self["run_reaper"]("--engine", "vm")
+    make _ := self["assertEqual"](result["returncode"], 0, (result["stdout"] + result["stderr"]))
+    make _ := self["assertIn"](PASS_MARKER, result["stdout"]["splitlines"]())
+}
+
+craft OfficeSuiteContractTests__test_schema_has_stable_module_ids_and_explicit_maturity(self) {
+    make schema := json["loads"](SCHEMA["read_text"]("utf-8"))
+    make _ := self["assertEqual"](schema["properties"]["schema"]["const"], "reaper.office-suite/v1")
+    make _ := self["assertEqual"](schema["properties"]["version"]["const"], 1)
+    make modules := schema["properties"]["modules"]
+    make _ := self["assertEqual"]([modules["minItems"], modules["maxItems"]], [8, 8])
+    make module := modules["items"]
+    make _ := self["assertEqual"](module["properties"]["id"]["enum"], EXPECTED_MODULES)
+    make _ := self["assertIn"]("planned", module["properties"]["maturity"]["enum"])
+    make _ := self["assertIn"]("blocked", module["properties"]["maturity"]["enum"])
+    make _ := self["assertEqual"](schema["properties"]["audio_owner"]["const"], "VentuSample")
+}
+
+craft OfficeSuiteContractTests__test_release_document_does_not_claim_unimplemented_parity(self) {
+    make readme := README["read_text"]("utf-8")
+    make _ := self["assertIn"]("not a complete office implementation", readme)
+    make _ := self["assertIn"]("DOCX/ODT/XLSX/ODS/PPTX/ODP engines", readme)
+    make _ := self["assertIn"]("Collaboration", readme)
+    make _ := self["assertIn"]("VentuSample", readme)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

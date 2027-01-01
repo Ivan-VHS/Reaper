@@ -1,0 +1,38 @@
+# Converted from Python: tests/run_native_expression_elf64.py
+# Target language: Reaper (.rpr)
+
+# Execute static ELF64 images produced directly from Reaper expression source.
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: import pathlib
+# py-import: import subprocess
+# py-import: import sys
+make CASES := [["answer.elf", 42], ["negative.elf", 172], ["composed.elf", 77], ["overflow.elf", 1]]
+craft main() {
+    if (len(sys["argv"]) != 2) {
+        emit "usage: run_native_expression_elf64.py <fixture-directory>"
+        yield 2
+    }
+    if ((sys["platform"] != "linux") or (not (os["uname"]()["machine"] in ["x86_64", "amd64"]))) {
+        emit "native Reaper ELF execution requires Linux x86-64"
+        yield 2
+    }
+    make fixture_dir := pathlib["Path"](sys["argv"][1])
+    each _item in CASES {
+        make image := (fixture_dir / filename)
+        if (not image["is_file"]()) {
+            # py-stmt: raise FileNotFoundError(f'Reaper executable image is missing: {image}')
+        }
+        make _ := image["chmod"](448)
+        make result := subprocess["run"]([str(image)], subprocess["DEVNULL"], subprocess["PIPE"], subprocess["PIPE"], false, 5)
+        if (result["returncode"] != expected_status) {
+            # py-stmt: raise RuntimeError(f"{filename}: expected exit status {expected_status}, got {result.returncode}; stderr={result.stderr.decode(errors='replace')!r}")
+        }
+    }
+    emit "Reaper native AOT: " ++ text(len(CASES)) ++ " static ELF64 programs executed successfully"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

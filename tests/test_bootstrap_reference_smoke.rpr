@@ -1,0 +1,29 @@
+# Converted from Python: tests/test_bootstrap_reference_smoke.py
+# Target language: Reaper (.rpr)
+
+# Cross-feature smoke for the reference runtime during native bootstrap work.
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+# class BootstrapReferenceSmokeTests(unittest.TestCase)
+craft BootstrapReferenceSmokeTests__test_function_loop_list_import_and_output_on_both_engines(self) {
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-bootstrap-smoke-')
+    make root := Path(directory)
+    make helper := (root / "helper.rpr")
+    make entry := (root / "main.rpr")
+    make _ := helper["write_text"]("export craft increment(value) {\n    yield value + 1\n}\n", "utf-8")
+    make _ := entry["write_text"]("import \"helper.rpr\" as helper\n\ncraft sum_items(values) {\n    vary total := 0\n    each item in values {\n        change total := total + item\n    }\n    yield total\n}\n\nmake values := [1, 2, 3]\nemit helper[\"increment\"](sum_items(values))\n", "utf-8")
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        make output := []
+        make interpreter := Interpreter(output["append"])
+        make _ := interpreter["run"](entry["read_text"]("utf-8"), str(entry), engine)
+        make _ := self["assertEqual"](output, ["7"])
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,135 @@
+# Converted from Python: tests/test_neko_runtime.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.neko import NekoError
+# py-import: from reaper.neko_runtime import NekoRuntime, crc32c, inspect_container, pack_files, unpack_container
+# class NekoContainerTests(unittest.TestCase)
+craft NekoContainerTests__test_crc32c_known_vector_and_incremental_updates(self) {
+    make _ := self["assertEqual"](crc32c("b'123456789'"), 3808858755)
+    make _ := self["assertEqual"](crc32c("b'56789'", crc32c("b'1234'")), 3808858755)
+}
+
+craft NekoContainerTests__test_pack_inspect_unpack_round_trip_is_byte_exact(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    # py-assign: first_dir, second_dir = (root / 'a', root / 'b')
+    vary _tmp_assign := [(root / "a"), (root / "b")]
+    make first_dir := _tmp_assign[0]
+    make second_dir := _tmp_assign[1]
+    make _ := first_dir["mkdir"]()
+    make _ := second_dir["mkdir"]()
+    make first := (first_dir / "cover.JPEG")
+    make second := (second_dir / "archive.tar.GZ")
+    make first_bytes := (bytes(range(256)) * 7)
+    make second_bytes := "b'\\x00\\xffbinary\\x00payload'"
+    make _ := first["write_bytes"](first_bytes)
+    make _ := second["write_bytes"](second_bytes)
+    make packed := pack_files(first, second, root, "media")
+    make _ := self["assertEqual"](packed["extension_code"], "jpgz")
+    make _ := self["assertEqual"]("[part.name for part in packed.parts]", ["cover.JPEG", "archive.tar.GZ"])
+    make _ := self["assertEqual"](packed["total_bytes"], (len(first_bytes) + len(second_bytes)))
+    make inspected := inspect_container(packed["path"])
+    make _ := self["assertEqual"](inspected["extension_code"], "jpgz")
+    make _ := self["assertEqual"](inspected["parts"][0]["sha256"], packed["parts"][0]["sha256"])
+    make _ := self["assertEqual"](inspected["parts"][1]["size"], len(second_bytes))
+    make unpacked := unpack_container(packed["path"], (root / "out"))
+    make _ := self["assertEqual"](unpacked["parts"][0]["read_bytes"](), first_bytes)
+    make _ := self["assertEqual"](unpacked["parts"][1]["read_bytes"](), second_bytes)
+}
+
+craft NekoContainerTests__test_same_basenames_are_disambiguated_without_data_loss(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    # py-assign: left, right = (root / 'left', root / 'right')
+    vary _tmp_assign := [(root / "left"), (root / "right")]
+    make left := _tmp_assign[0]
+    make right := _tmp_assign[1]
+    make _ := left["mkdir"]()
+    make _ := right["mkdir"]()
+    make _ := (left / "same.bin")["write_bytes"]("b'left'")
+    make _ := (right / "same.bin")["write_bytes"]("b'right'")
+    make packed := pack_files((left / "same.bin"), (right / "same.bin"), root)
+    make unpacked := unpack_container(packed["path"], (root / "out"))
+    make _ := self["assertNotEqual"](unpacked["parts"][0]["name"], unpacked["parts"][1]["name"])
+    make _ := self["assertEqual"]("{path.read_bytes() for path in unpacked.parts}", ["b'left'", "b'right'"])
+}
+
+craft NekoContainerTests__test_corrupt_header_and_payload_are_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    # py-assign: first, second = (root / 'a.txt', root / 'b.bin')
+    vary _tmp_assign := [(root / "a.txt"), (root / "b.bin")]
+    make first := _tmp_assign[0]
+    make second := _tmp_assign[1]
+    make _ := first["write_bytes"]("b'alpha'")
+    make _ := second["write_bytes"]("b'bravo'")
+    make packed := pack_files(first, second, root, "good")
+    make bad_header := (root / "bad-header.copy")
+    vary data := bytearray(packed["path"]["read_bytes"]())
+    # py-aug: data[16] ^= 1
+    make _ := bad_header["write_bytes"](data)
+    # py-with: self.assertRaisesRegex(NekoError, 'CRC32C')
+    make _ := inspect_container(bad_header)
+    make bad_payload := (root / "bad-payload.copy")
+    change data := bytearray(packed["path"]["read_bytes"]())
+    # py-aug: data[-1] ^= 1
+    make _ := bad_payload["write_bytes"](data)
+    # py-with: self.assertRaisesRegex(NekoError, 'integrity')
+    make _ := inspect_container(bad_payload)
+}
+
+craft NekoContainerTests__test_limits_collisions_and_same_file_are_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    # py-assign: first, second = (root / 'a.txt', root / 'b.bin')
+    vary _tmp_assign := [(root / "a.txt"), (root / "b.bin")]
+    make first := _tmp_assign[0]
+    make second := _tmp_assign[1]
+    make _ := first["write_bytes"]("b'alpha'")
+    make _ := second["write_bytes"]("b'bravo'")
+    # py-with: self.assertRaisesRegex(NekoError, 'byte limit')
+    make _ := pack_files(first, second, root, 4)
+    # py-with: self.assertRaisesRegex(NekoError, 'different files')
+    make _ := pack_files(first, first, root)
+    make _ := pack_files(first, second, root, "result")
+    # py-with: self.assertRaisesRegex(NekoError, 'already exists')
+    make _ := pack_files(first, second, root, "result")
+}
+
+craft NekoContainerTests__test_runtime_routes_only_registered_handlers_and_gates_execution(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    # py-assign: first, second = (root / 'notes.txt', root / 'tool.bin')
+    vary _tmp_assign := [(root / "notes.txt"), (root / "tool.bin")]
+    make first := _tmp_assign[0]
+    make second := _tmp_assign[1]
+    make _ := first["write_text"]("notes", "utf-8")
+    make _ := second["write_bytes"]("b'opaque'")
+    make packed := pack_files(first, second, root, "runtime")
+    make calls := []
+    make runtime := NekoRuntime()
+    make _ := runtime["register_handler"]("bin", "lambda path, part: calls.append(path.read_bytes()) or 'host accepted'", "execute")
+    make blocked := runtime["open"](packed["path"], (root / "blocked"))
+    make _ := self["assertEqual"](blocked["plan"]["mode"], "document-and-payload-inspector")
+    make _ := self["assertEqual"](blocked["adapters"][1]["status"], "blocked")
+    make _ := self["assertEqual"](calls, [])
+    make allowed := runtime["open"](packed["path"], (root / "allowed"), true)
+    make _ := self["assertEqual"](allowed["adapters"][1]["status"], "handled")
+    make _ := self["assertEqual"](calls, ["b'opaque'"])
+}
+
+craft NekoContainerTests__test_unsafe_registered_extension_and_handler_are_rejected(self) {
+    make runtime := NekoRuntime()
+    # py-with: self.assertRaisesRegex(NekoError, 'simple ASCII')
+    make _ := runtime["register_handler"]("../exe", "lambda *_: None")
+    # py-with: self.assertRaisesRegex(NekoError, 'callable')
+    make _ := runtime["register_handler"]("txt", nothing)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}
