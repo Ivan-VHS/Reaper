@@ -928,3 +928,26 @@ Each supporting document remains available for technical detail and provenance. 
 7. Keep old source documents read-only as decision history; do not delete them merely to simulate consolidation.
 
 **Canonical rule:** this file is the only combined project roadmap and priority register. Per-project specifications and machine-readable schemas provide detail and validation, not competing roadmap authority.
+
+
+## 18. Per-repository canonical master roadmaps
+
+Every repository now owns its substantive, role-specific docs/MASTER_ROADMAP_2027.md. The matching docs/PORTFOLIO_ROADMAP_2027.md is a compatibility index only. The central work order and machine-readable portfolio projection link to these masters.
+
+| Repository | Canonical master | Project boundary |
+|---|---|---|
+| Reaper | [Reaper master](https://github.com/Ivan-VHS/Reaper/blob/feat/portfolio-roadmap-auto-realization-2027-01-01/docs/MASTER_ROADMAP_2027.md) | Language, compiler, portfolio policy and coordination |
+| DAK | [DAK master](https://github.com/Ivan-VHS/DAK/blob/feat/portfolio-roadmap-auto-realization-2027-01-01/docs/MASTER_ROADMAP_2027.md) | Desktop OS and separate DAK Anthem mobile OS |
+| Pytyliki | [Pytyliki master](https://github.com/Ivan-VHS/Pytyliki/blob/feat/portfolio-roadmap-auto-realization-2027-01-01/docs/MASTER_ROADMAP_2027.md) | Native C11 systems workbench and read-only hardware evidence |
+| OPlague | [OPlague master](https://github.com/Ivan-VHS/OPlague/blob/feat/portfolio-roadmap-auto-realization-2027-01-01/docs/MASTER_ROADMAP_2027.md) | Read-only device and package evidence |
+| VentuSample | [VentuSample master](https://github.com/Ivan-VHS/VentuSample/blob/feat/portfolio-roadmap-auto-realization-2027-01-01/docs/MASTER_ROADMAP_2027.md) | Exclusive audio/DSP/production owner |
+| Kaskad | [Kaskad master](https://github.com/Ivan-VHS/Kaskad/blob/feat/portfolio-roadmap-auto-realization-2027-01-01/docs/MASTER_ROADMAP_2027.md) | Mathematical research, proofs and reproducible computation |
+| SAM | [SAM master](https://github.com/Ivan-VHS/SAM/blob/feat/portfolio-roadmap-auto-realization-2027-01-01/docs/MASTER_ROADMAP_2027.md) | GitHub policy, queue and remote reconciliation |
+| Kungen | [Kungen master](https://github.com/Ivan-VHS/Kungen/blob/feat/portfolio-roadmap-auto-realization-2027-01-01/docs/MASTER_ROADMAP_2027.md) | Karate curriculum, provenance and safeguarding |
+| Potreby | [Potreby master](https://github.com/Ivan-VHS/Potreby/blob/feat/portfolio-roadmap-auto-realization-2027-01-01/docs/MASTER_ROADMAP_2027.md) | Independent fighting-game application |
+| DIND | [DIND master](https://github.com/Ivan-VHS/DIND/blob/feat/portfolio-roadmap-auto-realization-2027-01-01/docs/MASTER_ROADMAP_2027.md) | Video/animation production and render-job planning |
+| Noi | [Noi master](https://github.com/Ivan-VHS/Noi/blob/feat/portfolio-roadmap-auto-realization-2027-01-01/docs/MASTER_ROADMAP_2027.md) | Offline playback and visual review |
+| Builder-UPT | [Builder-UPT master](https://github.com/Ivan-VHS/Builder-UPT/blob/feat/portfolio-roadmap-auto-realization-2027-01-01/docs/MASTER_ROADMAP_2027.md) | Bounded local build/test/package execution |
+| HopeYouRise | [HopeYouRise master](https://github.com/Ivan-VHS/HopeYouRise/blob/feat/portfolio-roadmap-auto-realization-2027-01-01/docs/MASTER_ROADMAP_2027.md) | Reusable game-agnostic C17 engine |
+
+The master in each repository is the local authority for its own implementation priorities and acceptance gates. Reaper's master coordinates cross-project dependencies but does not absorb peer implementation ownership. A source document remains subordinate when the master indexes and reconciles it; it is not deleted and does not become evidence of implementation by reference.
