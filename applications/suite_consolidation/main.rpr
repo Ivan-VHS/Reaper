@@ -1,0 +1,13 @@
+# Reaper application: ecosystem suite consolidation report.
+import "domain.rpr" as consolidation
+
+make report := consolidation["validate_registry"]()
+emit "DAK Ecosystem Application Suites"
+emit "Suites: " ++ text(report["suite_count"])
+emit "Legacy routes: " ++ text(report["alias_count"])
+emit "Canonical DAK applications: " ++ text(report["canonical_application_count"])
+emit "Owner repositories: " ++ text(report["repository_owner_count"])
+emit "Audio/DSP owner: " ++ report["audio_owner"]
+emit "HopeYouRise: reusable game-engine module"
+emit "Potreby: separate game consumer; Android port required"
+emit "Policy: source owners remain authoritative; legacy IDs remain compatible"
