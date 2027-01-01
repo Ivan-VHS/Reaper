@@ -1,0 +1,30 @@
+# Reaper Ecosystem Addon: Ivan-VHS/OPlague
+# Layer: device-safety-and-drivers | Native target: elf64
+
+make ADDON_SCHEMA := "reaper.ecosystem-addon.v1"
+make ADDON_ID := "reaper.addon.oplague"
+make SOURCE_REPO := "Ivan-VHS/OPlague"
+make ADDON_LAYER := "device-safety-and-drivers"
+make NATIVE_TARGET := "elf64"
+make ADDON_ROLE := "Windows/host device safety guards, OPL policy lowering, and bounded driver inspection"
+make CAPABILITIES := ["device-safety", "opl-lowering", "driver-boundaries"]
+
+craft capabilities() {
+    yield CAPABILITIES
+}
+
+craft register_backend_extension() {
+    yield {
+        "schema": ADDON_SCHEMA,
+        "id": ADDON_ID,
+        "source_repo": SOURCE_REPO,
+        "layer": ADDON_LAYER,
+        "native_target": NATIVE_TARGET,
+        "capabilities": CAPABILITIES,
+        "parity_required": true
+    }
+}
+
+craft addon_status() {
+    yield ADDON_ID ++ " | target=" ++ NATIVE_TARGET ++ " | layer=" ++ ADDON_LAYER
+}
