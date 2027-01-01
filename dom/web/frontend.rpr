@@ -55,7 +55,7 @@ craft valid_style_name(name) {
 craft valid_event_kind(event_kind) {
     make names := [
         "click", "input", "change", "submit", "focus", "blur",
-        "key_down", "key_up", "pointer_down", "pointer_up"
+        "key_down", "key_up", "pointer_down", "pointer_up", "pointer_move"
     ]
     yield includes(names, event_kind)
 }
