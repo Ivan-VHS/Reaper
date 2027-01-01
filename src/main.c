@@ -13,6 +13,7 @@
 #include "reaper/optimizer.h"
 #include "reaper/ir.h"
 #include "reaper/source_extension.h"
+#include "reaper/source_admission.h"
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -674,6 +675,23 @@ int main(int argc,char **argv) {
        (emit_assembly&&(!target_selected||target==NULL||
            strcmp(target,"dak-dabi64-v1")!=0))||
        (!emit_assembly&&(output_path!=NULL||target_selected))){usage(stderr);return 2;}
+    {
+        ReaperSourceAdmissionInfo admission;
+        ReaperSourceAdmissionStatus admission_status =
+            reaper_source_admission_resolve(path, &admission);
+        if (admission_status != REAPER_SOURCE_ADMISSION_OK) {
+            fprintf(stderr, "reaper-c: source admission rejected %s: %s\\n",
+                    path, reaper_source_admission_status_name(admission_status));
+            return 2;
+        }
+        if (!reaper_source_admission_native_c17_allowed(&admission)) {
+            fprintf(stderr,
+                "reaper-c: %s is assigned to %s via %s; this native C17 entry point accepts only canonical .rpr.\\n"
+                "Use the Reaper source admission route before invoking the owning adapter.\\n",
+                path, admission.owner_repository, admission.adapter_id);
+            return 2;
+        }
+    }
     char *source=read_file(path);
     if(!source){fprintf(stderr,"reaper-c: cannot read %s\n",path);return 2;}
     ReaperTokenArray tokens={0}; ReaperLexError error={{0},0,0};
