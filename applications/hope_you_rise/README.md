@@ -12,4 +12,4 @@ HopeYouRise composes the HYR C17 runtime with Reaper-owned game and combat polic
 
 The game audio module is separate from fixed-step simulation. The canonical HyrAudioEngine API provides up to 64 fixed voices, eight buses, float32 PCM playback, pitch/pan, looping, gain ramps, bounded SPSC command admission and runtime signal-character profiles. VentuSample remains the offline authoring, generation, DSP and mastering owner. Duck or another trusted host owns physical audio-device operations, decoded-asset workers, callback scheduling and device lifecycle.
 
-The game remains fully playable offline. No network audio service or server dependency is introduced. No game application or engine code is executed inside the Duck kernel.
+The simulation and game-audio runtime do not require a network service or server dependency. This composition remains an unprivileged user-space application; no game code is loaded into the Duck kernel.
