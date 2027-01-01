@@ -1,8 +1,8 @@
 <!-- Reaper README · 简体中文 · project maintainer: Ivan-VHS -->
 <div align="center">
 <img src="assets/reaper-hero.svg" alt="Reaper 语言与工具链主视觉" width="100%" />
-<img src="assets/reaper-architecture.svg" alt="Reaper 从源代码到运行时的架构图" width="32%" />
-<img src="assets/screenshots/reaper-studio.png" alt="Reaper Studio 桌面界面截图" width="32%" />
+<img src="assets/reaper-architecture.svg" alt="Reaper 从源代码到运行时的架构图" width="49%" />
+<img src="assets/screenshots/reaper-studio.png" alt="Reaper Studio 桌面界面截图" width="49%" />
 
 # Reaper — Flow-First 流程优先编程语言
 
