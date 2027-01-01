@@ -1,0 +1,996 @@
+{
+  "schema": "reaper.web.source-inventory.v1",
+  "version": "1.0.0",
+  "repository": "Ivan-VHS/Reaper",
+  "default_branch": "main",
+  "repository_role": "Canonical Reaper language, compiler, web frontend and generated browser host",
+  "canonical_language": "Reaper",
+  "canonical_source_extension": ".rpr",
+  "source_extensions": [
+    ".html",
+    ".htm",
+    ".css",
+    ".js",
+    ".mjs",
+    ".webmanifest"
+  ],
+  "source_counts": {
+    "html": 21,
+    "htm": 0,
+    "css": 45,
+    "js": 11,
+    "mjs": 27,
+    "webmanifest": 1,
+    "total": 105
+  },
+  "sources": [
+    {
+      "path": ".github/scripts/browser-visual-regression.mjs",
+      "kind": "javascript",
+      "blob_sha": "e24589fa6a9e644d398950445074b671dfb71b84",
+      "target_path": "reaper-migration/sources/.github/scripts/browser-visual-regression.mjs.rpr",
+      "status": "inventory",
+      "scope": "tooling",
+      "legacy_retained": true
+    },
+    {
+      "path": ".github/scripts/pno-independent-review.mjs",
+      "kind": "javascript",
+      "blob_sha": "c97c7c9ccc6f819e3f22c9590c63350338e43ed8",
+      "target_path": "reaper-migration/sources/.github/scripts/pno-independent-review.mjs.rpr",
+      "status": "inventory",
+      "scope": "tooling",
+      "legacy_retained": true
+    },
+    {
+      "path": ".github/scripts/pno-independent-review.test.mjs",
+      "kind": "javascript",
+      "blob_sha": "2bcf863bc0ed3a8a90bcc74b93d1f864366bc9f2",
+      "target_path": "reaper-migration/sources/.github/scripts/pno-independent-review.test.mjs.rpr",
+      "status": "inventory",
+      "scope": "tooling",
+      "legacy_retained": true
+    },
+    {
+      "path": ".github/scripts/verify_bootstrap_subset.mjs",
+      "kind": "javascript",
+      "blob_sha": "a5d6800e88c3221585e71c81e0f9a1e5c3c3c22e",
+      "target_path": "reaper-migration/sources/.github/scripts/verify_bootstrap_subset.mjs.rpr",
+      "status": "inventory",
+      "scope": "tooling",
+      "legacy_retained": true
+    },
+    {
+      "path": "PROJECT_ATLAS.html",
+      "kind": "html",
+      "blob_sha": "72efc78d11b48d31d1b44d666c20127c52365448",
+      "target_path": "reaper-migration/sources/PROJECT_ATLAS.html.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "applications/memento/app.js",
+      "kind": "javascript",
+      "blob_sha": "1219aad1ebfeec12bf43b7c8dd7c8913f00c95cb",
+      "target_path": "reaper-migration/sources/applications/memento/app.js.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "applications/memento/index.html",
+      "kind": "html",
+      "blob_sha": "c002386ca9d990f1c78c02e0c31dd6854659c5f6",
+      "target_path": "reaper-migration/sources/applications/memento/index.html.rpr",
+      "status": "inventory",
+      "scope": "site",
+      "legacy_retained": true
+    },
+    {
+      "path": "applications/memento/manifest.webmanifest",
+      "kind": "webmanifest",
+      "blob_sha": "b79b264ae8b6b7134ac90d0f520e25c46fdb5c11",
+      "target_path": "reaper-migration/sources/applications/memento/manifest.webmanifest.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "applications/memento/policy.js",
+      "kind": "javascript",
+      "blob_sha": "757e9cb160c8061c33ed860851fd965fbd0dfbff",
+      "target_path": "reaper-migration/sources/applications/memento/policy.js.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "applications/memento/scripts/build.mjs",
+      "kind": "javascript",
+      "blob_sha": "02b3ae2342f5d9a73eb836563e4e52695075c9c2",
+      "target_path": "reaper-migration/sources/applications/memento/scripts/build.mjs.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "applications/memento/styles-part-2.css",
+      "kind": "css",
+      "blob_sha": "84c47ff07b041d0e7696616c5ffdc45f24c0f775",
+      "target_path": "reaper-migration/sources/applications/memento/styles-part-2.css.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "applications/memento/styles-part-3.css",
+      "kind": "css",
+      "blob_sha": "e917fb7dcec272ba4bbd829998c7018582505ffb",
+      "target_path": "reaper-migration/sources/applications/memento/styles-part-3.css.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "applications/memento/styles-part-4.css",
+      "kind": "css",
+      "blob_sha": "41e0d6d8ba21f175d2625c16e5c1f3b73c8be7db",
+      "target_path": "reaper-migration/sources/applications/memento/styles-part-4.css.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "applications/memento/styles-theme-2027.css",
+      "kind": "css",
+      "blob_sha": "a621484b43940e4e15165bed9ef58042d5fb9b8c",
+      "target_path": "reaper-migration/sources/applications/memento/styles-theme-2027.css.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "applications/memento/styles.css",
+      "kind": "css",
+      "blob_sha": "ec937ec46c53782eb8b46edaeaca36948f9784ed",
+      "target_path": "reaper-migration/sources/applications/memento/styles.css.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "applications/memento/sw.js",
+      "kind": "javascript",
+      "blob_sha": "b6fcb5da0757e8bff549aa2b692d20a7f47946e1",
+      "target_path": "reaper-migration/sources/applications/memento/sw.js.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "applications/memento/tests/policy.test.mjs",
+      "kind": "javascript",
+      "blob_sha": "293140807218b781c33e60466d9d52e818c34c7a",
+      "target_path": "reaper-migration/sources/applications/memento/tests/policy.test.mjs.rpr",
+      "status": "inventory",
+      "scope": "test",
+      "legacy_retained": true
+    },
+    {
+      "path": "assets/identity/concept-polish-2027.css",
+      "kind": "css",
+      "blob_sha": "a130ff427f598732e8a7efd4bd00458be4123893",
+      "target_path": "reaper-migration/sources/assets/identity/concept-polish-2027.css.rpr",
+      "status": "inventory",
+      "scope": "design-system",
+      "legacy_retained": true
+    },
+    {
+      "path": "assets/identity/tokens.css",
+      "kind": "css",
+      "blob_sha": "6c886576cc925f7d3d5f4c1b30cc854fc4ea5e46",
+      "target_path": "reaper-migration/sources/assets/identity/tokens.css.rpr",
+      "status": "inventory",
+      "scope": "design-system",
+      "legacy_retained": true
+    },
+    {
+      "path": "control-center/app.js",
+      "kind": "javascript",
+      "blob_sha": "c01627c7e5087737d7e072d1df8803beb7341dcb",
+      "target_path": "reaper-migration/sources/control-center/app.js.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "control-center/index.html",
+      "kind": "html",
+      "blob_sha": "d652d54c5229ae64d6f03c739aa4226819e7364b",
+      "target_path": "reaper-migration/sources/control-center/index.html.rpr",
+      "status": "inventory",
+      "scope": "site",
+      "legacy_retained": true
+    },
+    {
+      "path": "control-center/quality-2027.css",
+      "kind": "css",
+      "blob_sha": "e6e3605f9a8c498b9b3d6a9e08bda0f7706f4eef",
+      "target_path": "reaper-migration/sources/control-center/quality-2027.css.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "control-center/styles.css",
+      "kind": "css",
+      "blob_sha": "1a5f99d9884d4ba0ef1dd1e73d9e11d721fe42c0",
+      "target_path": "reaper-migration/sources/control-center/styles.css.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "deploy/reaper-runtime/public/site.css",
+      "kind": "css",
+      "blob_sha": "c84113a280cc4b38004d9cafe46d6d289ecc5edd",
+      "target_path": "reaper-migration/sources/deploy/reaper-runtime/public/site.css.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "deploy/reaper-runtime/templates/index.html",
+      "kind": "html",
+      "blob_sha": "0ed31d2151fd75a517dc8d4c0440997150357800",
+      "target_path": "reaper-migration/sources/deploy/reaper-runtime/templates/index.html.rpr",
+      "status": "inventory",
+      "scope": "site",
+      "legacy_retained": true
+    },
+    {
+      "path": "design-system/complete-surface-v1.css",
+      "kind": "css",
+      "blob_sha": "1ccdb74f61b0b773a0f82a15f676ad0648e72cf3",
+      "target_path": "reaper-migration/sources/design-system/complete-surface-v1.css.rpr",
+      "status": "inventory",
+      "scope": "design-system",
+      "legacy_retained": true
+    },
+    {
+      "path": "design-system/concept-polish-2027.css",
+      "kind": "css",
+      "blob_sha": "a130ff427f598732e8a7efd4bd00458be4123893",
+      "target_path": "reaper-migration/sources/design-system/concept-polish-2027.css.rpr",
+      "status": "inventory",
+      "scope": "design-system",
+      "legacy_retained": true
+    },
+    {
+      "path": "design-system/concept-refresh.v1.css",
+      "kind": "css",
+      "blob_sha": "9836f012f10e60ebd2cd62c939c7124f011d5550",
+      "target_path": "reaper-migration/sources/design-system/concept-refresh.v1.css.rpr",
+      "status": "inventory",
+      "scope": "design-system",
+      "legacy_retained": true
+    },
+    {
+      "path": "design-system/concept-visual-system.v1.css",
+      "kind": "css",
+      "blob_sha": "0a1ab4ddac3468cede1cb37d12ff1cbe0136723e",
+      "target_path": "reaper-migration/sources/design-system/concept-visual-system.v1.css.rpr",
+      "status": "inventory",
+      "scope": "design-system",
+      "legacy_retained": true
+    },
+    {
+      "path": "design-system/duck-yellow-2027.css",
+      "kind": "css",
+      "blob_sha": "59faf2db281ea982ecdfd95762a65b9c85983014",
+      "target_path": "reaper-migration/sources/design-system/duck-yellow-2027.css.rpr",
+      "status": "inventory",
+      "scope": "design-system",
+      "legacy_retained": true
+    },
+    {
+      "path": "design-system/east-coast-night-v1.css",
+      "kind": "css",
+      "blob_sha": "acf57b44e797bd518bdaf7d48be27c1ed347553f",
+      "target_path": "reaper-migration/sources/design-system/east-coast-night-v1.css.rpr",
+      "status": "inventory",
+      "scope": "design-system",
+      "legacy_retained": true
+    },
+    {
+      "path": "design-system/future-luminous-functionalism-v1.css",
+      "kind": "css",
+      "blob_sha": "c085e5f6ca8332a43ea194ea2e1cbe2002db336d",
+      "target_path": "reaper-migration/sources/design-system/future-luminous-functionalism-v1.css.rpr",
+      "status": "inventory",
+      "scope": "design-system",
+      "legacy_retained": true
+    },
+    {
+      "path": "design-system/ghost-cable/components.css",
+      "kind": "css",
+      "blob_sha": "f3e827e8fad4b6978fa020028b13b375b422e621",
+      "target_path": "reaper-migration/sources/design-system/ghost-cable/components.css.rpr",
+      "status": "inventory",
+      "scope": "design-system",
+      "legacy_retained": true
+    },
+    {
+      "path": "design-system/ghost-cable/preview.html",
+      "kind": "html",
+      "blob_sha": "8ee9aad29ed322c9677435170fa5978bbb2ea46a",
+      "target_path": "reaper-migration/sources/design-system/ghost-cable/preview.html.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "design-system/ghost-cable/tokens.css",
+      "kind": "css",
+      "blob_sha": "d589d2d2ce2e6808542c0f1b9a17ca94044e5b4c",
+      "target_path": "reaper-migration/sources/design-system/ghost-cable/tokens.css.rpr",
+      "status": "inventory",
+      "scope": "design-system",
+      "legacy_retained": true
+    },
+    {
+      "path": "design-system/ivhs-color-system-v1.css",
+      "kind": "css",
+      "blob_sha": "d26852f3ee2a081f461d83f33b5791681fdacb90",
+      "target_path": "reaper-migration/sources/design-system/ivhs-color-system-v1.css.rpr",
+      "status": "inventory",
+      "scope": "design-system",
+      "legacy_retained": true
+    },
+    {
+      "path": "design-system/ivhs-concept-2027.css",
+      "kind": "css",
+      "blob_sha": "3f9a018870d9b8f1e3335bde453544e676a8dc99",
+      "target_path": "reaper-migration/sources/design-system/ivhs-concept-2027.css.rpr",
+      "status": "inventory",
+      "scope": "design-system",
+      "legacy_retained": true
+    },
+    {
+      "path": "design-system/ivhs-concept-surface.v2.css",
+      "kind": "css",
+      "blob_sha": "b2dd6611327945a6a878d493da0744a4f2a73bd4",
+      "target_path": "reaper-migration/sources/design-system/ivhs-concept-surface.v2.css.rpr",
+      "status": "inventory",
+      "scope": "design-system",
+      "legacy_retained": true
+    },
+    {
+      "path": "design-system/memento-mora-native.v1.css",
+      "kind": "css",
+      "blob_sha": "b16968923f03702db1364dfbb1b74da9607f4a8b",
+      "target_path": "reaper-migration/sources/design-system/memento-mora-native.v1.css.rpr",
+      "status": "inventory",
+      "scope": "design-system",
+      "legacy_retained": true
+    },
+    {
+      "path": "design-system/mora/components.css",
+      "kind": "css",
+      "blob_sha": "2e03281583346540d9521c64e6c319d84d4ca72e",
+      "target_path": "reaper-migration/sources/design-system/mora/components.css.rpr",
+      "status": "inventory",
+      "scope": "design-system",
+      "legacy_retained": true
+    },
+    {
+      "path": "design-system/mora/preview.html",
+      "kind": "html",
+      "blob_sha": "61fbd813e272e5abcd3be9af8a02ef0cac8b7725",
+      "target_path": "reaper-migration/sources/design-system/mora/preview.html.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "design-system/mora/tokens.css",
+      "kind": "css",
+      "blob_sha": "626577ec1a094bb3dbd3a277e110dcc712c27df9",
+      "target_path": "reaper-migration/sources/design-system/mora/tokens.css.rpr",
+      "status": "inventory",
+      "scope": "design-system",
+      "legacy_retained": true
+    },
+    {
+      "path": "design-system/portfolio-polish-2027.css",
+      "kind": "css",
+      "blob_sha": "858d73512f1775b351bc01c70505db3fbed5754a",
+      "target_path": "reaper-migration/sources/design-system/portfolio-polish-2027.css.rpr",
+      "status": "inventory",
+      "scope": "design-system",
+      "legacy_retained": true
+    },
+    {
+      "path": "design-system/product-palette.v2.css",
+      "kind": "css",
+      "blob_sha": "8bdb0234627e563cb4deb1de8028d7322e804da8",
+      "target_path": "reaper-migration/sources/design-system/product-palette.v2.css.rpr",
+      "status": "inventory",
+      "scope": "design-system",
+      "legacy_retained": true
+    },
+    {
+      "path": "design-system/reaper-studio-white-2027.css",
+      "kind": "css",
+      "blob_sha": "c59ea8a219a22313d9963d871cc9516025fa62e9",
+      "target_path": "reaper-migration/sources/design-system/reaper-studio-white-2027.css.rpr",
+      "status": "inventory",
+      "scope": "design-system",
+      "legacy_retained": true
+    },
+    {
+      "path": "design-system/sovereign-depth.v2.css",
+      "kind": "css",
+      "blob_sha": "50167c218d5bddd733712f9d5e4e224a77024e8f",
+      "target_path": "reaper-migration/sources/design-system/sovereign-depth.v2.css.rpr",
+      "status": "inventory",
+      "scope": "design-system",
+      "legacy_retained": true
+    },
+    {
+      "path": "design-system/sovereign-theme.css",
+      "kind": "css",
+      "blob_sha": "f3894a0b4bff6e78fec91d95525598bc4ea1b491",
+      "target_path": "reaper-migration/sources/design-system/sovereign-theme.css.rpr",
+      "status": "inventory",
+      "scope": "design-system",
+      "legacy_retained": true
+    },
+    {
+      "path": "design-system/sovereign/sovereign.css",
+      "kind": "css",
+      "blob_sha": "efd0520fd5285d18ace16119aca996cf714fffb7",
+      "target_path": "reaper-migration/sources/design-system/sovereign/sovereign.css.rpr",
+      "status": "inventory",
+      "scope": "design-system",
+      "legacy_retained": true
+    },
+    {
+      "path": "design-system/typography-v1.css",
+      "kind": "css",
+      "blob_sha": "cd28669401725389351472cb86d3b1ed85b07867",
+      "target_path": "reaper-migration/sources/design-system/typography-v1.css.rpr",
+      "status": "inventory",
+      "scope": "design-system",
+      "legacy_retained": true
+    },
+    {
+      "path": "design-system/ui-resolution-layout-v2.css",
+      "kind": "css",
+      "blob_sha": "e71e4483824ce1b0efae46cfa7d2a0ab6717a5bd",
+      "target_path": "reaper-migration/sources/design-system/ui-resolution-layout-v2.css.rpr",
+      "status": "inventory",
+      "scope": "design-system",
+      "legacy_retained": true
+    },
+    {
+      "path": "design-system/utka-noir-yellow.v1.css",
+      "kind": "css",
+      "blob_sha": "7bbc51fa5e33f0c5f0b5329b2b121d7ca176297d",
+      "target_path": "reaper-migration/sources/design-system/utka-noir-yellow.v1.css.rpr",
+      "status": "inventory",
+      "scope": "design-system",
+      "legacy_retained": true
+    },
+    {
+      "path": "docs/reaper2-launcher/index.html",
+      "kind": "html",
+      "blob_sha": "f41146389b8953f9ca9468089075f7c5d7db9c4b",
+      "target_path": "reaper-migration/sources/docs/reaper2-launcher/index.html.rpr",
+      "status": "inventory",
+      "scope": "site",
+      "legacy_retained": true
+    },
+    {
+      "path": "docs/reaper2-launcher/launcher.css",
+      "kind": "css",
+      "blob_sha": "9bfac406a8bbba2d484c7d269388c4019c6f70fe",
+      "target_path": "reaper-migration/sources/docs/reaper2-launcher/launcher.css.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "docs/resource-allocation-500-uah.html",
+      "kind": "html",
+      "blob_sha": "13ff6bbc563929c96ee69c94dd18d1b1459d4e14",
+      "target_path": "reaper-migration/sources/docs/resource-allocation-500-uah.html.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "editors/browser/content.js",
+      "kind": "javascript",
+      "blob_sha": "f411711a383decdc11a2f897ef91580d59121fb6",
+      "target_path": "reaper-migration/sources/editors/browser/content.js.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "editors/browser/theme.css",
+      "kind": "css",
+      "blob_sha": "13de5fdf7b10b9674860197b253ffeba5b817713",
+      "target_path": "reaper-migration/sources/editors/browser/theme.css.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "editors/highlightjs/reaper-spectrum.css",
+      "kind": "css",
+      "blob_sha": "4e847a53103aca1d0eb7acc8335220fa30d59ec6",
+      "target_path": "reaper-migration/sources/editors/highlightjs/reaper-spectrum.css.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "editors/highlightjs/reaper.js",
+      "kind": "javascript",
+      "blob_sha": "daa9b608ce5efc88764bd74be3371f0481d1797b",
+      "target_path": "reaper-migration/sources/editors/highlightjs/reaper.js.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "editors/prism/reaper-spectrum.css",
+      "kind": "css",
+      "blob_sha": "3752275760e698ef4be1360958ff722990b39e25",
+      "target_path": "reaper-migration/sources/editors/prism/reaper-spectrum.css.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "editors/prism/reaper.js",
+      "kind": "javascript",
+      "blob_sha": "2211b7dded35492aec2f90fa6191ef526118d749",
+      "target_path": "reaper-migration/sources/editors/prism/reaper.js.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "examples/reaper_web/public/site.css",
+      "kind": "css",
+      "blob_sha": "b601a491040ed97a57d219e8aae6bf2f45bde19f",
+      "target_path": "reaper-migration/sources/examples/reaper_web/public/site.css.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "examples/reaper_web/templates/hello.html",
+      "kind": "html",
+      "blob_sha": "70118c108d7c170ea818a54873fd9c973ac22414",
+      "target_path": "reaper-migration/sources/examples/reaper_web/templates/hello.html.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "examples/reaper_web/templates/index.html",
+      "kind": "html",
+      "blob_sha": "47e1d11b888b72486e7cb40e1897e0c119e72479",
+      "target_path": "reaper-migration/sources/examples/reaper_web/templates/index.html.rpr",
+      "status": "inventory",
+      "scope": "site",
+      "legacy_retained": true
+    },
+    {
+      "path": "kontexa/web/app.css",
+      "kind": "css",
+      "blob_sha": "fdebeb57fbffea59b48a1f61b84d9f96562640b7",
+      "target_path": "reaper-migration/sources/kontexa/web/app.css.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "kontexa/web/app.js",
+      "kind": "javascript",
+      "blob_sha": "e08cd2eb580a9e309c56a617ae59518e32531716",
+      "target_path": "reaper-migration/sources/kontexa/web/app.js.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "kontexa/web/cognition.css",
+      "kind": "css",
+      "blob_sha": "1573c23fae3d32dbe027172a835d4bc15ae07fd1",
+      "target_path": "reaper-migration/sources/kontexa/web/cognition.css.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "kontexa/web/cognition.js",
+      "kind": "javascript",
+      "blob_sha": "8bfba46031581888375e8fd096455e76c6ba8fc3",
+      "target_path": "reaper-migration/sources/kontexa/web/cognition.js.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "kontexa/web/index.html",
+      "kind": "html",
+      "blob_sha": "aff82da90f37d58cf384bd0fb3349f8519569a7a",
+      "target_path": "reaper-migration/sources/kontexa/web/index.html.rpr",
+      "status": "inventory",
+      "scope": "site",
+      "legacy_retained": true
+    },
+    {
+      "path": "kontexa/web/linguistics.css",
+      "kind": "css",
+      "blob_sha": "7f9be62b5489be70a30b4c8579e21f9b8cd40d1f",
+      "target_path": "reaper-migration/sources/kontexa/web/linguistics.css.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "kontexa/web/linguistics.js",
+      "kind": "javascript",
+      "blob_sha": "279de272c98eb476536bcca5acac0804fad7ccac",
+      "target_path": "reaper-migration/sources/kontexa/web/linguistics.js.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "mini-apps/index.html",
+      "kind": "html",
+      "blob_sha": "230c2f9048d24ce9ddc1bf865957060baa42fff9",
+      "target_path": "reaper-migration/sources/mini-apps/index.html.rpr",
+      "status": "inventory",
+      "scope": "site",
+      "legacy_retained": true
+    },
+    {
+      "path": "mini-apps/reaper-studio.html",
+      "kind": "html",
+      "blob_sha": "790231afeb8277842870429915a4a13ee9af3cb0",
+      "target_path": "reaper-migration/sources/mini-apps/reaper-studio.html.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "product-site/guides/alternatives.html",
+      "kind": "html",
+      "blob_sha": "89ae9fef8ee725cfffb46f668520ea6029a180df",
+      "target_path": "reaper-migration/sources/product-site/guides/alternatives.html.rpr",
+      "status": "inventory",
+      "scope": "site",
+      "legacy_retained": true
+    },
+    {
+      "path": "product-site/guides/enterprise-evaluation.html",
+      "kind": "html",
+      "blob_sha": "043ed37560da6422280a0e231a60d82edf2b2709",
+      "target_path": "reaper-migration/sources/product-site/guides/enterprise-evaluation.html.rpr",
+      "status": "inventory",
+      "scope": "site",
+      "legacy_retained": true
+    },
+    {
+      "path": "product-site/guides/quick-start.html",
+      "kind": "html",
+      "blob_sha": "5113f7384a3b2f7981e3d07e323c226f5d3663aa",
+      "target_path": "reaper-migration/sources/product-site/guides/quick-start.html.rpr",
+      "status": "inventory",
+      "scope": "site",
+      "legacy_retained": true
+    },
+    {
+      "path": "product-site/index.html",
+      "kind": "html",
+      "blob_sha": "8b281a11c13ffcd89101f05707033ee843d3fb35",
+      "target_path": "reaper-migration/sources/product-site/index.html.rpr",
+      "status": "inventory",
+      "scope": "site",
+      "legacy_retained": true
+    },
+    {
+      "path": "product-site/site.css",
+      "kind": "css",
+      "blob_sha": "35198bdca1763b49fb8c62690e657b570a0c48e3",
+      "target_path": "reaper-migration/sources/product-site/site.css.rpr",
+      "status": "inventory",
+      "scope": "site",
+      "legacy_retained": true
+    },
+    {
+      "path": "runtime/web/reaper_web_host.css",
+      "kind": "css",
+      "blob_sha": "235db85a38edd9188e7e472409518e771cd20eac",
+      "target_path": "reaper-migration/sources/runtime/web/reaper_web_host.css.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "runtime/web/reaper_web_host.template.js",
+      "kind": "javascript",
+      "blob_sha": "6a4439c325feb442b73f150ae9beb9aa0e8095de",
+      "target_path": "reaper-migration/sources/runtime/web/reaper_web_host.template.js.rpr",
+      "status": "inventory",
+      "scope": "application",
+      "legacy_retained": true
+    },
+    {
+      "path": "site/index.html",
+      "kind": "html",
+      "blob_sha": "70dcd3eca9e8c90151edd2bd91481ae8959d4000",
+      "target_path": "reaper-migration/sources/site/index.html.rpr",
+      "status": "inventory",
+      "scope": "site",
+      "legacy_retained": true
+    },
+    {
+      "path": "site/utka-noir-yellow.css",
+      "kind": "css",
+      "blob_sha": "7bbc51fa5e33f0c5f0b5329b2b121d7ca176297d",
+      "target_path": "reaper-migration/sources/site/utka-noir-yellow.css.rpr",
+      "status": "inventory",
+      "scope": "site",
+      "legacy_retained": true
+    },
+    {
+      "path": "tests/conformance-traceability.test.mjs",
+      "kind": "javascript",
+      "blob_sha": "10c4f521212e0b87a7100497965fba7fe038112f",
+      "target_path": "reaper-migration/sources/tests/conformance-traceability.test.mjs.rpr",
+      "status": "inventory",
+      "scope": "test",
+      "legacy_retained": true
+    },
+    {
+      "path": "tests/ivan-vhs-ecosystem-mesh-peer.test.mjs",
+      "kind": "javascript",
+      "blob_sha": "8accfcade76aeb4bc3d5e900297769472c417ec2",
+      "target_path": "reaper-migration/sources/tests/ivan-vhs-ecosystem-mesh-peer.test.mjs.rpr",
+      "status": "inventory",
+      "scope": "test",
+      "legacy_retained": true
+    },
+    {
+      "path": "tests/noo_tah/conformance.test.mjs",
+      "kind": "javascript",
+      "blob_sha": "b71c7664927dc95bb344ccecc7f7ad31173bf675",
+      "target_path": "reaper-migration/sources/tests/noo_tah/conformance.test.mjs.rpr",
+      "status": "inventory",
+      "scope": "test",
+      "legacy_retained": true
+    },
+    {
+      "path": "tests/plan-ir-conformance.test.mjs",
+      "kind": "javascript",
+      "blob_sha": "00a1c70648561ceae276dc3f09a9b4f268cc9170",
+      "target_path": "reaper-migration/sources/tests/plan-ir-conformance.test.mjs.rpr",
+      "status": "inventory",
+      "scope": "test",
+      "legacy_retained": true
+    },
+    {
+      "path": "tests/project-ladder.test.mjs",
+      "kind": "javascript",
+      "blob_sha": "3671d8fe2bb701dc375be0df4fe8812371bc7bc4",
+      "target_path": "reaper-migration/sources/tests/project-ladder.test.mjs.rpr",
+      "status": "inventory",
+      "scope": "test",
+      "legacy_retained": true
+    },
+    {
+      "path": "tests/test_processor_fabric_import.mjs",
+      "kind": "javascript",
+      "blob_sha": "37d8efd5dc20f3b6da91149da59a5cf50a7fbd1e",
+      "target_path": "reaper-migration/sources/tests/test_processor_fabric_import.mjs.rpr",
+      "status": "inventory",
+      "scope": "test",
+      "legacy_retained": true
+    },
+    {
+      "path": "tests/web/browser/conformance.mjs",
+      "kind": "javascript",
+      "blob_sha": "6bdae4d37d781a9e3d7b3fb05ebcd2602794974b",
+      "target_path": "reaper-migration/sources/tests/web/browser/conformance.mjs.rpr",
+      "status": "inventory",
+      "scope": "test",
+      "legacy_retained": true
+    },
+    {
+      "path": "tests/web/browser/studio.mjs",
+      "kind": "javascript",
+      "blob_sha": "ac5155bb98ec6aff81d3bd77de39569f9cf6a12f",
+      "target_path": "reaper-migration/sources/tests/web/browser/studio.mjs.rpr",
+      "status": "inventory",
+      "scope": "test",
+      "legacy_retained": true
+    },
+    {
+      "path": "tools/check_i18n.mjs",
+      "kind": "javascript",
+      "blob_sha": "de8b13626d6252986208a93c25744ecc66f15c5d",
+      "target_path": "reaper-migration/sources/tools/check_i18n.mjs.rpr",
+      "status": "inventory",
+      "scope": "tooling",
+      "legacy_retained": true
+    },
+    {
+      "path": "tools/import_processor_fabric.mjs",
+      "kind": "javascript",
+      "blob_sha": "c1a1258ddf19aa88c9180edc03081067432fe84d",
+      "target_path": "reaper-migration/sources/tools/import_processor_fabric.mjs.rpr",
+      "status": "inventory",
+      "scope": "tooling",
+      "legacy_retained": true
+    },
+    {
+      "path": "tools/plan_ir.mjs",
+      "kind": "javascript",
+      "blob_sha": "2983fa5303847e1200514b32c8838355429f141f",
+      "target_path": "reaper-migration/sources/tools/plan_ir.mjs.rpr",
+      "status": "inventory",
+      "scope": "tooling",
+      "legacy_retained": true
+    },
+    {
+      "path": "tools/plan_ir_conformance.mjs",
+      "kind": "javascript",
+      "blob_sha": "b7d5204b0946cf2c15e3e5d4c61c59c6b59271ea",
+      "target_path": "reaper-migration/sources/tools/plan_ir_conformance.mjs.rpr",
+      "status": "inventory",
+      "scope": "tooling",
+      "legacy_retained": true
+    },
+    {
+      "path": "tools/reaper-loom-dashboard.html",
+      "kind": "html",
+      "blob_sha": "5169ba79c36d9dc65085ed125e1bd01c20ef540d",
+      "target_path": "reaper-migration/sources/tools/reaper-loom-dashboard.html.rpr",
+      "status": "inventory",
+      "scope": "tooling",
+      "legacy_retained": true
+    },
+    {
+      "path": "tools/validate_conformance_traceability.mjs",
+      "kind": "javascript",
+      "blob_sha": "3112c84d33e8980b870c6e36303d356f30554d2f",
+      "target_path": "reaper-migration/sources/tools/validate_conformance_traceability.mjs.rpr",
+      "status": "inventory",
+      "scope": "tooling",
+      "legacy_retained": true
+    },
+    {
+      "path": "tools/validate_continuity_doctrine.mjs",
+      "kind": "javascript",
+      "blob_sha": "1f9f1c813539cbd5dec5b08da0e4de1026572fc9",
+      "target_path": "reaper-migration/sources/tools/validate_continuity_doctrine.mjs.rpr",
+      "status": "inventory",
+      "scope": "tooling",
+      "legacy_retained": true
+    },
+    {
+      "path": "tools/validate_gui_neuro_profile.mjs",
+      "kind": "javascript",
+      "blob_sha": "482f4057286fc7a1fb25efc32d3d8f3efd118d0c",
+      "target_path": "reaper-migration/sources/tools/validate_gui_neuro_profile.mjs.rpr",
+      "status": "inventory",
+      "scope": "tooling",
+      "legacy_retained": true
+    },
+    {
+      "path": "tools/validate_ivan_vhs_mesh_peer.mjs",
+      "kind": "javascript",
+      "blob_sha": "1af88eec30fa7d4399788ccb19f82c5ce7cc9358",
+      "target_path": "reaper-migration/sources/tools/validate_ivan_vhs_mesh_peer.mjs.rpr",
+      "status": "inventory",
+      "scope": "tooling",
+      "legacy_retained": true
+    },
+    {
+      "path": "tools/validate_neural_contract.mjs",
+      "kind": "javascript",
+      "blob_sha": "f89f55c22b0a537552b12c20df3337addc8aa3d1",
+      "target_path": "reaper-migration/sources/tools/validate_neural_contract.mjs.rpr",
+      "status": "inventory",
+      "scope": "tooling",
+      "legacy_retained": true
+    },
+    {
+      "path": "tools/validate_processor_project.mjs",
+      "kind": "javascript",
+      "blob_sha": "1e5776f5ddc99205b95f98e8135bd967ccbbdb7b",
+      "target_path": "reaper-migration/sources/tools/validate_processor_project.mjs.rpr",
+      "status": "inventory",
+      "scope": "tooling",
+      "legacy_retained": true
+    },
+    {
+      "path": "tools/validate_processor_workbench_report.mjs",
+      "kind": "javascript",
+      "blob_sha": "bcb465da3d3f912da7e9d03702e18c9c4505ea64",
+      "target_path": "reaper-migration/sources/tools/validate_processor_workbench_report.mjs.rpr",
+      "status": "inventory",
+      "scope": "tooling",
+      "legacy_retained": true
+    },
+    {
+      "path": "tools/validate_project_ladder.mjs",
+      "kind": "javascript",
+      "blob_sha": "e06d211693b9f912ecdeeacf61e0808b3cb637b9",
+      "target_path": "reaper-migration/sources/tools/validate_project_ladder.mjs.rpr",
+      "status": "inventory",
+      "scope": "tooling",
+      "legacy_retained": true
+    },
+    {
+      "path": "tools/validate_repo_lang_symbiosis.mjs",
+      "kind": "javascript",
+      "blob_sha": "d5af17536015257cb0f87afca54fc869ce2653e5",
+      "target_path": "reaper-migration/sources/tools/validate_repo_lang_symbiosis.mjs.rpr",
+      "status": "inventory",
+      "scope": "tooling",
+      "legacy_retained": true
+    },
+    {
+      "path": "ui/2027/index.html",
+      "kind": "html",
+      "blob_sha": "bd3294f13e17ef8467e9219eb2b1bbafb6e6a69b",
+      "target_path": "reaper-migration/sources/ui/2027/index.html.rpr",
+      "status": "inventory",
+      "scope": "site",
+      "legacy_retained": true
+    },
+    {
+      "path": "web-surfaces/reaper-loom/index.html",
+      "kind": "html",
+      "blob_sha": "28b2ddbebc942d5d90997a27f28a353b82a17819",
+      "target_path": "reaper-migration/sources/web-surfaces/reaper-loom/index.html.rpr",
+      "status": "inventory",
+      "scope": "site",
+      "legacy_retained": true
+    }
+  ],
+  "policy": {
+    "status": "inventory_only",
+    "old_sources_must_remain_until_parity_verified": true,
+    "target_paths_are_reserved_not_yet_materialized": true,
+    "required_retirement_evidence": [
+      "source_inventory",
+      "parse",
+      "typed_ui_ir",
+      "behavior_parity",
+      "renderer_parity",
+      "interaction_parity",
+      "accessibility_parity",
+      "capability_audit",
+      "differential_tests",
+      "target_build",
+      "rollback"
+    ]
+  },
+  "audit": {
+    "method": "GitHub recursive git tree",
+    "tree_sha": "2e27a67b63566ce00ba61a3336a26460f2fb068a",
+    "interpretation": "Includes screens, styles, JS/MJS, tests, tools, archives and vendored integrations; not a count of active UI screens."
+  }
+}
