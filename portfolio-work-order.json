@@ -46,7 +46,7 @@
       "task_id": "2027-01-01-reaper-portfolio-federation-v1",
       "branch": "feat/reaper-portfolio-federation-2027-01-01",
       "role": "Canonical language, compiler/runtime contracts, portfolio ingress and orchestration.",
-      "contribution": "Create the 13-repository ingress, 40-operation catalogue, fail-closed capability/budget planner, tests, design plan and branch-aware cross-repository work-order gate.",
+      "contribution": "Create the 13-repository ingress, 40-operation catalogue, fail-closed capability/budget planner, tests, design plan and branch-aware cross-repository work-order gate. Reaper CLI now exposes the federation through the `reaper portfolio` subcommand for discovery, operation lookup, validation, plans and pure reference checks.",
       "deliverables": [
         "backend/portfolio_gateway.v1.rpr",
         "tests/portfolio_gateway.v1.rpr",
@@ -55,9 +55,12 @@
         "tools/portfolio_work_order_gate.rpr",
         "portfolio-work-order.json",
         ".portfolio/task.json",
-        ".github/workflows/reaper-portfolio-gateway.yml"
+        ".github/workflows/reaper-portfolio-gateway.yml",
+        "reaper/portfolio_cli.rpr",
+        "reaper/cli.rpr",
+        "tests/portfolio_cli.v1.rpr"
       ],
-      "evidence": "The central 13-repository ingress, 40-operation catalog, fail-closed planner, and pure reference-call dispatch through existing Reaper adapters are committed on the task branch. Reaper now invokes existing pure validators for Pytyliki, OPlague, VentuSample, DAK, Kaskad, SAM and Kungen; native/provider operations remain gated. Runtime/CI execution is pending.",
+      "evidence": "The central 13-repository ingress, 40-operation catalog, fail-closed planner, and pure reference-call dispatch through existing Reaper adapters are committed on the task branch. Reaper now invokes existing pure validators for Pytyliki, OPlague, VentuSample, DAK, Kaskad, SAM and Kungen; native/provider operations remain gated. Runtime/CI execution is pending. The public Reaper CLI dispatcher and portfolio command module plus CLI conformance tests are committed; CI workflow covers both gateway and CLI tests.",
       "status": "implemented",
       "verification_status": "pending",
       "integration_maturity": "reference_runtime_contract"
