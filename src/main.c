@@ -492,12 +492,6 @@ static int emit_native_assembly(
     }
     if (freestanding_target &&
         !emit_freestanding_stage0_adapter(output, &codegen_error)) {
-        fprintf(stderr, "%s: freestanding adapter error: %s\\n",
-            source_path, codegen_error.message);
-        goto cleanup;
-    }
-    if (freestanding_target &&
-        !emit_freestanding_stage0_adapter(output, &codegen_error)) {
         fprintf(stderr, "%s: freestanding adapter error: %s\n",
             source_path, codegen_error.message);
         goto cleanup;
