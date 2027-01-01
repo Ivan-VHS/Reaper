@@ -56,6 +56,13 @@ ReaperSaturationStatus reaper_provider_runtime_load(
     size_t error_capacity
 );
 ReaperSaturationStatus reaper_provider_runtime_seal(ReaperProviderRuntime *runtime);
+ReaperSaturationStatus reaper_provider_runtime_bootstrap(
+    ReaperProviderRuntime *runtime,
+    const ReaperProviderManifestEntryV1 *manifest_entries,
+    size_t manifest_entry_count,
+    char *error,
+    size_t error_capacity
+);
 ReaperSaturationStatus reaper_provider_runtime_bind(
     const ReaperProviderRuntime *runtime,
     const char *contract_id,
