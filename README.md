@@ -8,7 +8,7 @@
 
 ![Reaper — Ivan-VHS portfolio hero](docs/uiux/hero.svg)
 
-**IVAN-VHS / IMPERIAL NOIR & GLASS.** This repository is part of an evidence-led engineering portfolio. The shared parent layer unifies contrast, typography and a restrained gold signal; Reaper's language identity, technical scope and maturity remain authoritative. [Portfolio brand standard](docs/IVAN_VHS_PORTFOLIO_BRAND_STANDARD_V1.md).
+**Visual atlas:** [Identity Profile](docs/visual-atlas/IDENTITY.md) · [Repository Atlas (SVG)](docs/visual-atlas/atlas.svg) · [Tooling Map (SVG)](docs/visual-atlas/TOOLING.svg). · [Studio Tactile Instrument System](docs/REAPER_STUDIO_TACTILE_HYBRID_V1.md) · [Material Instrument Redesign v1.3](docs/REAPER_STUDIO_MATERIAL_REDESIGN_V1.md)
 
 ![Ivan-VHS](assets/ivan-vhs-brand.svg)
 
