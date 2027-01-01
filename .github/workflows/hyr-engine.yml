@@ -42,3 +42,31 @@ jobs:
 
       - name: Run engine conformance tests
         run: ctest --test-dir build/hyr -C Release --output-on-failure
+
+  optional-hosts:
+    name: HYR optional SDL2 and image codecs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out Reaper
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install optional host and codec development packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-dev libpng-dev libjpeg-dev libwebp-dev
+
+      - name: Configure optional adapters and tests
+        run: >
+          cmake -S hyr -B build/hyr-optional
+          -DBUILD_TESTING=ON
+          -DHYR_ENABLE_SDL2_HOST=ON
+          -DHYR_ENABLE_IMAGE_CODECS=ON
+
+      - name: Build optional adapters
+        run: cmake --build build/hyr-optional --config Release --parallel 2
+
+      - name: Run portable and codec conformance tests
+        run: ctest --test-dir build/hyr-optional -C Release --output-on-failure
