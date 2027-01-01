@@ -26,8 +26,8 @@
   ],
   "repository_role": "Reaper native editor, IDE, terminal, diagnostics and desktop typography; native loader keeps platform font registration and script shaping in Reaper-owned code.",
   "integration_guidance": "Connect the existing native font subsystem and Duck Foundry tooling to the canonical registry; preserve per-face source licenses and use script-aware fallback stacks until verified binaries are restored.",
-  "status": "BUILD_TIME_EMBEDDING_READY_PULL_REQUEST_REQUIRED",
-  "font_binary_delivery": "workflow_downloads_verifies_and_opens_asset_pr_after_publication",
+  "status": "PROTECTED_BRANCH_ASSET_PR_FLOW_READY_CANONICAL_RELEASE_PENDING",
+  "font_binary_delivery": "workflow_downloads_verifies_and_opens_reviewable_pr_after_canonical_release",
   "policy": [
     "Do not fabricate or rename font binaries.",
     "Do not claim a custom family is installed until its real binary and SHA-256 have been verified.",
