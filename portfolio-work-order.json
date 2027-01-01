@@ -187,9 +187,11 @@
         "editor/HyrEditor/Program.cs",
         "docs/TECH_STACK_AND_OWNERSHIP_V1.md",
         "docs/ARCHITECTURE_V2.md",
-        "docs/ROADMAP.md"
+        "docs/ROADMAP.md",
+        ".github/workflows/contract-evidence-release.yml",
+        ".github/workflows/engine-ci.yml"
       ],
-      "evidence": "HopeYouRise PR #6 branch feat/hyr-editor-avalonia now includes the latest-main merge commit f336f0bd0da7204130a787d0a5ac7ff405b64044225dc28b2f3edff80377e4a8. The branch preserves the current multilingual README and Zig 0.17.1 updates; it adds editor ABI v1, native bridge tests, C# / .NET 10 / Avalonia authoring UI, and the Q16.16 rounding-overflow fix. Exact-head C17/ASan/UBSan/CTest, Zig, .NET editor and portfolio CI results remain pending; not verified.",
+      "evidence": "HopeYouRise PR #6 merged as b9edbdc7feed9dd0d59e69a0f406c595a317b05a58a60a8892421a6949357a88. The subsequent main commit 3d296c7d7d84efa92a08b399186ffeda788e95ee9dacdef35453b30b8d35a99e0 aligns the contract evidence gate to the canonical game-engine workstream and changes the legacy Windows/Linux matrix checkout to use an advertised branch or PR merge ref. OmniRepo portfolio participation passed on main; exact C17/Zig/.NET results must still be checked.",
       "status": "implemented"
     }
   ],

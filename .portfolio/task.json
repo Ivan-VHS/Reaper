@@ -10,6 +10,6 @@
     "applications/hope_you_rise/editor_bridge_policy.rpr",
     "docs/HYR_EDITOR_REAPER_COMMAND_CONTRACT_V1.md"
   ],
-  "evidence": "The 13-repository work order was reconciled in commit 6716b0bf04c5e62a1abfd64e6dc1bb96d5bbc7db. HopeYouRise PR #6 branch now includes latest-main merge commit f336f0bd0da7204130a787d0a5ac7ff405b64044225dc28b2f3edff80377e4a8, preserving multilingual docs and Zig updates while adding the C17 editor ABI and C# Avalonia shell. Exact-head native, Zig, .NET and portfolio CI remains pending; not verified.",
+  "evidence": "HopeYouRise PR #6 merged as b9edbdc7feed9dd0d59e69a0f406c595a317b05a58a60a8892421a6949357a88. Commit 3d296c7d7d84efa92a08b399186ffeda788e95ee9dacdef35453b30b8d35a99e aligns the release contract domain with the new engine role and makes legacy Windows matrix checkout use the advertised branch/PR ref. OmniRepo portfolio participation passed; native, Zig and desktop editor build checks are being verified.",
   "status": "implemented"
 }
