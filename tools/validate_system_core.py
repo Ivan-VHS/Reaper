@@ -188,6 +188,52 @@ def validate(root: Path) -> list[str]:
     if not isinstance(verification, dict) or verification.get("validator") != "tools/validate_system_core.py":
         errors.append("verification must point to the canonical validator")
 
+    requirement_groups = manifest.get("requirement_groups")
+    if requirement_groups is not None:
+        if not isinstance(requirement_groups, list):
+            errors.append("requirement_groups must be an array")
+        else:
+            group_ids: set[str] = set()
+            requirement_ids: set[str] = set()
+            known_module_ids = {m.get("id") for m in modules if isinstance(m, dict)}
+            for group_index, group in enumerate(requirement_groups):
+                group_label = f"requirement_groups[{group_index}]"
+                if not isinstance(group, dict):
+                    errors.append(f"{group_label}: group must be an object")
+                    continue
+                group_id = group.get("id")
+                if not isinstance(group_id, str) or not MODULE_ID.fullmatch(group_id):
+                    errors.append(f"{group_label}: invalid group id")
+                elif group_id in group_ids:
+                    errors.append(f"{group_label}: duplicate group id {group_id}")
+                else:
+                    group_ids.add(group_id)
+                if group.get("module") not in known_module_ids:
+                    errors.append(f"{group_label}: unknown owning module {group.get('module')}")
+                requirements = group.get("requirements")
+                if not isinstance(requirements, list) or not requirements:
+                    errors.append(f"{group_label}: requirements must be a non-empty array")
+                    continue
+                for item_index, item in enumerate(requirements):
+                    item_label = f"{group_label}.requirements[{item_index}]"
+                    if not isinstance(item, dict):
+                        errors.append(f"{item_label}: requirement must be an object")
+                        continue
+                    item_id = item.get("id")
+                    if not isinstance(item_id, str) or not item_id:
+                        errors.append(f"{item_label}: id must be non-empty")
+                    elif item_id in requirement_ids:
+                        errors.append(f"{item_label}: duplicate requirement id {item_id}")
+                    else:
+                        requirement_ids.add(item_id)
+                    for field in ("title", "acceptance", "applicability", "status", "analog", "next_action"):
+                        if not isinstance(item.get(field), str):
+                            errors.append(f"{item_label}: {field} must be text")
+                    if not isinstance(item.get("number"), int) or isinstance(item.get("number"), bool):
+                        errors.append(f"{item_label}: number must be an integer")
+                    if not isinstance(item.get("evidence"), list) or any(not isinstance(p, str) for p in item.get("evidence", [])):
+                        errors.append(f"{item_label}: evidence must be an array of path strings")
+
     return errors
 
 
