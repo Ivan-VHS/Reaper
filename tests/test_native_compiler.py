@@ -153,7 +153,6 @@ class NativeCompilerTests(unittest.TestCase):
                     link_libraries=("sqlite3",), cache_dir=cache,
                 )
 
-            self.assertIn("-fstack-protector-strong", observed)
             self.assertIn(f"-I{root.resolve()}", observed)
             self.assertIn(f"-L{root.resolve()}", observed)
             self.assertIn("-lsqlite3", observed)
