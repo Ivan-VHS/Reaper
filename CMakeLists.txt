@@ -668,6 +668,14 @@ else()
     target_compile_options(reaper_dak_kernel_artifact PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+add_executable(reaper-dak-kernel-image tools/dak_kernel_image.c)
+target_link_libraries(reaper-dak-kernel-image PRIVATE reaper_dak_kernel_artifact)
+if(MSVC)
+    target_compile_options(reaper-dak-kernel-image PRIVATE /W4)
+else()
+    target_compile_options(reaper-dak-kernel-image PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 add_library(reaper_native_x86_64_backend STATIC
     src/native_x86_64_backend.c
     src/machine_ir_x86_64.c
@@ -1442,6 +1450,10 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-dak-kernel-artifact-tests PRIVATE reaper_dak_kernel_artifact)
  reaper_enable_native_test_assertions(reaper-dak-kernel-artifact-tests)
  add_test(NAME native-dak-kernel-artifact COMMAND reaper-dak-kernel-artifact-tests)
+
+ add_test(NAME native-dak-kernel-image-help COMMAND reaper-dak-kernel-image --help)
+ set_tests_properties(native-dak-kernel-image-help PROPERTIES
+    PASS_REGULAR_EXPRESSION "DAK kernel image tool")
 
  add_executable(reaper-style-fabric-tests tests/test_style_fabric.c)
  target_link_libraries(reaper-style-fabric-tests PRIVATE reaper_core)
