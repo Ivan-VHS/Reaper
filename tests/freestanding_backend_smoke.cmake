@@ -28,6 +28,7 @@ foreach(required IN ITEMS
         "dak_program"
         ".note.dak.abi"
         "call dak_program"
+        "call dak_fn_1"
         ".size reaper_kernel_stage0")
     if(NOT assembly MATCHES "${required}")
         message(FATAL_ERROR "Freestanding assembly is missing required token: ${required}")
