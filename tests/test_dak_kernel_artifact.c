@@ -103,6 +103,8 @@ static int write_fixture_object(const char *path) {
         (void)fprintf(stderr, "cannot create DAK CLI fixture: %s\n", error.message);
         return 0;
     }
+    /* Simulate a raw host-assembler ET_REL before the native OSABI marker. */
+    object.data[7] = 0u;
     stream = fopen(path, "wb");
     if (stream == NULL) {
         (void)fprintf(stderr, "cannot open DAK CLI fixture '%s'\n", path);
