@@ -22,8 +22,8 @@
       "status": "PARTIAL"
     },
     "stage0_execution": {
-      "owner": "Python reference interpreter",
-      "status": "ACTIVE_COMPATIBILITY"
+      "owner": "transitional Python compatibility host referenced by legacy packaging and CI",
+      "status": "MIGRATION_BLOCKER"
     },
     "native_c17_runtime": {
       "owner": "C17",
@@ -34,20 +34,20 @@
       "status": "MISSING"
     },
     "cli": {
-      "owner": "Python package",
-      "status": "ACTIVE_COMPATIBILITY"
+      "owner": "legacy Python console entry points still declared in pyproject.toml",
+      "status": "MIGRATION_BLOCKER"
     },
     "studio": {
-      "owner": "Python/Tk host",
-      "status": "ACTIVE_COMPATIBILITY"
+      "owner": "legacy Python GUI entry point still declared in pyproject.toml",
+      "status": "MIGRATION_BLOCKER"
     },
     "lsp_dap": {
-      "owner": "Python package",
-      "status": "ACTIVE_COMPATIBILITY"
+      "owner": "legacy Python entry points still declared in pyproject.toml",
+      "status": "MIGRATION_BLOCKER"
     },
     "release_packaging": {
-      "owner": "Python packaging metadata and scripts",
-      "status": "ACTIVE_COMPATIBILITY"
+      "owner": "legacy setuptools/pyproject metadata and Python-based CI wheel job",
+      "status": "MIGRATION_BLOCKER"
     }
   },
   "hard_gates": [
@@ -61,11 +61,21 @@
     "Release artifacts contain no Python runtime or Python package dependencies"
   ],
   "retirement_policy": "Do not delete Python files or package metadata until all surface-specific parity and Python-absent gates pass.",
-  "known_scope": "This increment moves compiler authority validation and focused conformance into Reaper source. It does not replace the Python interpreter, public CLI, Studio, test host or all repository scripts.",
+  "known_scope": "The current main tree has zero tracked .py source files, but pyproject.toml and CI still reference Python-based compatibility entry points. The bounded C17 backend is real but partial; the full native Reaper CLI, VM, Studio, LSP/DAP, packaging and self-hosted bootstrap have not yet passed complete Python-absent acceptance.",
   "evidence_required": [
     "GitHub Actions success for the updated typed compiler workflow",
     "C17 build with Python discovery disabled",
     "Native Reaper seed binary and deterministic stage-1/stage-2 rebuild",
     "Differential golden corpus with zero unexplained mismatches"
-  ]
+  ],
+  "current_snapshot": {
+    "captured_on": "2027-01-01",
+    "tracked_python_source_files": 0,
+    "tracked_reaper_source_files": 3188,
+    "python_packaging_metadata": "pyproject.toml remains and declares setuptools/CPython entry points",
+    "python_ci_paths": "PRESENT: .github/workflows/ci.yml still invokes python -m reaper, unittest, pip wheel and venv",
+    "native_python_absent_gate": "A separate workflow builds/tests the bounded C17 subset without Python; it does not qualify the full Reaper CLI/VM/Studio/toolchain.",
+    "source_retirement_commit": "a135cb6c89fc17e79043443eef526e30799a9c72",
+    "supplementary_reaper_conversion_commit": "5fc2f30f6a6f6bf3b954a66c7c3f9e6974cb8469"
+  }
 }
