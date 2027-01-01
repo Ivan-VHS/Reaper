@@ -74,26 +74,9 @@ class Node:
         self._span_override = value
 
 
-def _cover_spans(*spans: SourceSpan | None) -> SourceSpan | None:
-    """Return a half-open source span covering the supplied source locations."""
-    present = [span for span in spans if span is not None]
-    if not present:
-        return None
-    first = present[0]
-    last = present[-1]
-    if any(span.source_id != first.source_id for span in present):
-        return first
-    return SourceSpan(
-        start=first.start,
-        end=last.end,
-        line=first.line,
-        column=first.column,
-        end_line=last.end_line,
-        end_column=last.end_column,
-        byte_start=first.byte_start,
-        byte_end=last.byte_end,
-        source_id=first.source_id,
-    )
+# Bound recursive descent before Python's own recursion limit is reached.
+MAX_EXPRESSION_DEPTH = 256
+MAX_BLOCK_DEPTH = 256
 
 _PRECEDENCE = {
     "::": 1, "->": 1,
@@ -740,9 +723,54 @@ class Parser:
         opening = self._consume("{", "expected '{' to start a block")
         statements = self._parse_statements("}")
         closing = self._consume("}", "expected '}' after block")
+        # Preserve the historical closing-brace token while retaining the
+        # opening brace for precise source-span construction.
         return Node(
-            "block", closing, children=statements,
-            end_token=closing, start_token=opening,
+            "block",
+            closing,
+            children=statements,
+            end_token=closing,
+            start_token=opening,
+        )
+
+    def _attempt(self, token: Token) -> Node:
+        body = self._block()
+        boundary = self.current
+        recover_name: str | None = None
+        recover: Node | None = None
+        final_block: Node | None = None
+
+        self._skip_newlines()
+        if self._match("RECOVER"):
+            recover_name = self._consume(
+                "IDENT", "expected an error binding after 'recover'"
+            ).value
+            recover = self._block()
+            boundary = self.current
+        else:
+            self.current = boundary
+
+        self._skip_newlines()
+        if self._match("FINALLY"):
+            final_block = self._block()
+        else:
+            self.current = boundary
+
+        if recover is None and final_block is None:
+            raise self._error(
+                self._peek(), "an attempt block needs a 'recover' or 'finally' clause"
+            )
+
+        children = [body]
+        if recover is not None:
+            children.append(recover)
+        if final_block is not None:
+            children.append(final_block)
+        return Node(
+            "attempt",
+            token,
+            value=(recover_name, recover is not None, final_block is not None),
+            children=children,
         )
 
     def _expression(self, minimum: int = 1) -> Node:

@@ -1903,12 +1903,20 @@ class Interpreter:
                 history.append(value)
             return history
 
-        register("ok", result_profile.ok, 1, 2)
-        register("err", make_error_result, 1, 4)
-        register("is_ok", result_profile.is_ok, 1, 1)
-        register("is_err", result_profile.is_err, 1, 1)
-        register("result_is_ok", result_profile.is_ok, 1, 1)
-        register("result_is_err", result_profile.is_err, 1, 1)
+        def make_stream(values: Any) -> StreamValue:
+            token = Token("BUILTIN", "stream", 1, 1)
+            return StreamValue(
+                values,
+                max_items=self.max_collection_items,
+                on_step=lambda: self._tick(token),
+            )
+
+        register("ok", ResultValue.ok, 1, 1)
+        register("err", ResultValue.err, 1, 1)
+        register("some", OptionValue.some, 1, 1)
+        register("none", OptionValue.none, 0, 0)
+        register("result_is_ok", lambda value: require_result(value).is_ok, 1, 1)
+        register("result_is_err", lambda value: not require_result(value).is_ok, 1, 1)
         register("result_value", result_value, 1, 1)
         register("result_error", result_error, 1, 1)
         register("result_context", result_context, 1, 1)
