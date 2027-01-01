@@ -221,12 +221,6 @@ The Python reference runtime is the current behavioral baseline. Canonical IR an
 
 - [Resource Handles, File I/O and SQLite Runtime v1](RESOURCE_HANDLE_IO_SQLITE_IR_RUNTIME_V1.md) — versioned HIR/MIR resource types, ownership, Path, block I/O, SQLite, transaction cleanup and C17 bootstrap contract.
 
+## Compute and inference
 
-## Game runtime
-
-- [HYR Engine v1](HYR_ENGINE_V1.md) — standalone C17 runtime, fixed-step simulation, deterministic state hash and ownership boundaries.
-- [HopeYouRise / Reaper integration v1](HOPE_YOU_RISE_REAPER_INTEGRATION_V1.md) — combat, sprite-presentation, game-audio and platform responsibility map.
-- [HopeYouRise Game Audio Integration v1](HOPE_YOU_RISE_AUDIO_V1.md) — cue policy, stream/mix flow and host/device ownership.
-- [HYR Game Audio Runtime v1](../hyr/AUDIO_ENGINE_V1.md) — callback, SPSC, voice, bus, profile and qualification contract.
-
-- [HYR ecosystem adapters v1](HYR_ECOSYSTEM_ADAPTERS_V1.md) — integration boundaries for DAK, Pytyliki, OPlague, Kaskad, MEMENTO, Ynifed, VentuSample and SAM.
+- [Reaper Compute Fabric v1](REAPER_COMPUTE_FABRIC_V1.md) — reference graph executor, matrix kernels, autodiff, packed quantization, KV-cache and implementation boundaries.
