@@ -12,7 +12,8 @@
     "language_surfaces",
     "framework_registry",
     "module_domains",
-    "improvement_policy"
+    "improvement_policy",
+    "omni_repo"
   ],
   "properties": {
     "schema": {
@@ -53,7 +54,8 @@
           "role",
           "default_branch",
           "head_sha",
-          "native_authority"
+          "native_authority",
+          "task_adapter"
         ],
         "properties": {
           "repository": {
@@ -66,6 +68,42 @@
           },
           "default_branch": {
             "type": "string"
+          },
+          "task_adapter": {
+            "type": "object",
+            "required": [
+              "role",
+              "task_translation",
+              "owned_capabilities",
+              "expected_outputs"
+            ],
+            "properties": {
+              "role": {
+                "type": "string",
+                "minLength": 1
+              },
+              "task_translation": {
+                "type": "string",
+                "minLength": 1
+              },
+              "owned_capabilities": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "expected_outputs": {
+                "type": "array",
+                "minItems": 5,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "additionalProperties": false
           }
         }
       }
@@ -137,6 +175,80 @@
         "promotion_gate",
         "prohibited_shortcuts"
       ]
+    },
+    "omni_repo": {
+      "type": "object",
+      "required": [
+        "schema",
+        "version",
+        "roster_size",
+        "participation_mode",
+        "every_task_requires_local_contribution",
+        "exclusion_outcomes_forbidden",
+        "minimum_deliverables",
+        "planner",
+        "dispatch_actuator",
+        "plan_schema",
+        "task_package_schema",
+        "completion_receipt_schema",
+        "enforcement"
+      ],
+      "properties": {
+        "schema": {
+          "const": "ivhs.omni-repo-program.v1"
+        },
+        "version": {
+          "const": "1.0.0"
+        },
+        "roster_size": {
+          "const": 13
+        },
+        "participation_mode": {
+          "const": "mandatory_all_repositories"
+        },
+        "every_task_requires_local_contribution": {
+          "const": true
+        },
+        "exclusion_outcomes_forbidden": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "minimum_deliverables": {
+          "type": "array",
+          "minItems": 5,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "planner": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dispatch_actuator": {
+          "type": "string",
+          "minLength": 1
+        },
+        "plan_schema": {
+          "type": "string",
+          "minLength": 1
+        },
+        "task_package_schema": {
+          "type": "string",
+          "minLength": 1
+        },
+        "completion_receipt_schema": {
+          "type": "string",
+          "minLength": 1
+        },
+        "enforcement": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": true

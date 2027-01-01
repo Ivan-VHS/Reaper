@@ -1,0 +1,38 @@
+name: OmniRepo Portfolio Contract
+
+on:
+  push:
+    branches: [main, "omni-repo/**"]
+    paths:
+      - "ecosystem/github_fleet.v1.json"
+      - "ecosystem/github_fleet.v1.rpr"
+      - "tools/omni_repo.py"
+      - "tests/ecosystem/test_omni_repo.py"
+      - ".github/workflows/omni-repo-program.yml"
+  pull_request:
+    paths:
+      - "ecosystem/github_fleet.v1.json"
+      - "ecosystem/github_fleet.v1.rpr"
+      - "tools/omni_repo.py"
+      - "tests/ecosystem/test_omni_repo.py"
+      - ".github/workflows/omni-repo-program.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  omni-repo-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Validate the complete roster
+        run: python tools/omni_repo.py validate
+      - name: Run planner conformance tests
+        run: python -m unittest tests.ecosystem.test_omni_repo -v

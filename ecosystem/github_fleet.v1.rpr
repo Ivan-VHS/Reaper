@@ -4,20 +4,27 @@
 
 export make FLEET_SCHEMA := "reaper.github-fleet-control.v1"
 export make FLEET_VERSION := "1.0.0"
-export make FLEET_SNAPSHOT_DATE := "2026-12-25"
+export make FLEET_SNAPSHOT_DATE := "2027-01-01"
 export make FLEET_CONTROL_REPOSITORY := "Ivan-VHS/Reaper"
-export make FLEET_REPOSITORY_COUNT := 9
+export make FLEET_REPOSITORY_COUNT := 13
+export make FLEET_OMNI_REPO_REQUIRED := true
+export make FLEET_OMNI_REPO_ROSTER_SIZE := 13
+export make FLEET_OMNI_REPO_DISPATCH_ACTUATOR := "Ivan-VHS/SAM"
 
 export make FLEET_REPOSITORIES := [
-    ["reaper", "Ivan-VHS/Reaper", "canonical_control_plane", "d8f4616c38e3dceda03e5371896d97173bda9e79"],
-    ["pytyliki", "Ivan-VHS/Pytyliki", "native_compute_and_processor", "67716f74b6be94cf1ba1ea67727cc602e77b9fd9"],
-    ["oplague", "Ivan-VHS/OPlague", "device_and_driver_inspection", "46a251d8a329eee1c6f991778b1b7bfe82f02ea7"],
-    ["ventusample", "Ivan-VHS/VentuSample", "audio_product_runtime", "88f834906d297e5b830a51a86a06354b66434487"],
-    ["dak", "Ivan-VHS/DAK", "operating_system_and_host_platform", "bc7f9206204c2297cc4837d3d556d72e063ce5ca"],
-    ["kaskad", "Ivan-VHS/Kaskad", "mathematical_research", "91262ebf2fd4eaea3e0a260253cbe5ae4853655d"],
-    ["sam", "Ivan-VHS/SAM", "polyglot_merge_queue_control", "6e2a9da949c7ad9bb6a3a8b48ef68d751c6126b7ae360665e9917110b9be903a"],
-    ["kungen", "Ivan-VHS/Kungen", "curriculum_and_publication", "5af332c4eb4772bd101c7bd3aa3643287956e5c6a43e8e7427b6133c325e5ea9"],
-    ["potreby", "Ivan-VHS/Potreby", "fighting_game_product", "ba95ff70437e05be2639970550b89cc53a30b841a770283575ece01f85e95ba4"]
+    ["reaper", "Ivan-VHS/Reaper", "canonical_control_plane", "65c421e4e1a58f2b8beb7eb91aed4a7ebd04adc4"],
+    ["pytyliki", "Ivan-VHS/Pytyliki", "native_compute_and_processor", "20600fa4675a758652763051a4201f1689c66e8b"],
+    ["oplague", "Ivan-VHS/OPlague", "device_and_driver_inspection", "25cb3b531f7f844f028e7e225d360d357e2006b5"],
+    ["ventusample", "Ivan-VHS/VentuSample", "audio_product_runtime", "e002e29747fb660c2581a67852da5bcbef7afada"],
+    ["dak", "Ivan-VHS/DAK", "operating_system_and_host_platform", "ca969cd20fefc60f098078dbf28d5588c6a00e44"],
+    ["kaskad", "Ivan-VHS/Kaskad", "mathematical_research", "479773937d8b021f64c6dc119389a5ac6ffd2839"],
+    ["sam", "Ivan-VHS/SAM", "polyglot_merge_queue_control", "5c2a385aa90bad6dd5f8d4030ed0470151c38a956b7354a33424db09d399933b"],
+    ["kungen", "Ivan-VHS/Kungen", "curriculum_and_publication", "e3d4cbe4d0c4e84c48a784aa01be535b7370112048f213495dc6d1a3be9674c2"],
+    ["potreby", "Ivan-VHS/Potreby", "fighting_game_product", "bb735ae4adf36077a84496e71adf9ac81f506844f252392091036f2d95e43e78"],
+    ["builder-upt", "Ivan-VHS/Builder-UPT", "project_build_planning_and_packaging", "0c85676cc48ca73dc6a14dba627e7a7607f7ca081836170939edfeaa0779c0a0"],
+    ["dind", "Ivan-VHS/DIND", "video_animation_production", "ff3e5bce63172cc18d951502f047ccd621ab0ea085dd2c1b52c369fb79186c33"],
+    ["noi", "Ivan-VHS/Noi", "media_review_and_look_development", "bed77f7dc3d0ef36ea373b8ac15a3a61e71126c39e9570a606d455f3cf781eb6"],
+    ["hopeyourise", "Ivan-VHS/HopeYouRise", "portfolio_incubation_and_acceptance_evidence", "2399259d2a4c02aec966b69e379b98ccd0d2f336671900fdc0a35c55e14409b8"]
 ]
 
 export make FLEET_LANGUAGE_SURFACES := [

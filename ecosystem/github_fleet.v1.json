@@ -1,8 +1,8 @@
 {
   "schema": "reaper.github-fleet-control.v1",
   "version": "1.0.0",
-  "snapshot_date": "2026-12-25",
-  "snapshot_scope": "Nine repositories visible through the connected GitHub account at inventory time; default branch main; immutable head SHAs recorded as the baseline.",
+  "snapshot_date": "2027-01-01",
+  "snapshot_scope": "All 13 repositories owned by Ivan-VHS and visible through the connected GitHub account on 2027-01-01; default branch main; default-branch head SHAs captured from GitHub.",
   "control_plane": {
     "language": "Reaper",
     "source_extension": ".rpr",
@@ -17,81 +17,337 @@
       "name": "Reaper",
       "repository": "Ivan-VHS/Reaper",
       "role": "canonical_control_plane",
-      "head_sha": "d8f4616c38e3dceda03e5371896d97173bda9e79",
+      "head_sha": "65c421e4e1a58f2b8beb7eb91aed4a7ebd04adc4",
       "default_branch": "main",
-      "native_authority": "Reaper language, reference runtime, compiler, module registry and orchestration"
+      "native_authority": "Reaper language, reference runtime, compiler, module registry, task planning and portfolio orchestration.",
+      "task_adapter": {
+        "role": "Reaper language, toolchain, policy contracts, and task planning",
+        "task_translation": "Translate each task into Reaper language semantics, typed contracts, compiler/runtime tooling, code generation, verification, or the canonical portfolio task plan; delegate foreign execution to the owning repository.",
+        "owned_capabilities": [
+          "language semantics and typed contracts",
+          "compiler, runtime, and standard library",
+          "developer tooling and code generation",
+          "portfolio plans and conformance verification"
+        ],
+        "expected_outputs": [
+          "project-native implementation, adapter, prototype, or authored content artifact",
+          "versioned integration contract or explicit interface",
+          "automated test, executable validation, or reproducible review check",
+          "evidence record with inputs, outputs, and result",
+          "documentation update describing the local contribution"
+        ]
+      }
     },
     {
       "id": "pytyliki",
       "name": "Pytyliki",
       "repository": "Ivan-VHS/Pytyliki",
       "role": "native_compute_and_processor",
-      "head_sha": "67716f74b6be94cf1ba1ea67727cc602e77b9fd9",
+      "head_sha": "20600fa4675a758652763051a4201f1689c66e8b",
       "default_branch": "main",
-      "native_authority": "C11 processor/ABI and bounded hardware tooling; Python workbench"
+      "native_authority": "C11 processor/ABI, bounded hardware tooling, Python diagnostics and workbench.",
+      "task_adapter": {
+        "role": "C11 processor systems and bounded hardware diagnostics",
+        "task_translation": "Translate each task into read-only hardware discovery, bounded measurement, C11 ABI, source diagnostics, memory tooling, or reproducible hardware evidence in Pytyliki.",
+        "owned_capabilities": [
+          "processor and instruction-set discovery",
+          "bounded CPU/memory measurement",
+          "native C11 ABI and memory primitives",
+          "static diagnostics and hardware evidence"
+        ],
+        "expected_outputs": [
+          "project-native implementation, adapter, prototype, or authored content artifact",
+          "versioned integration contract or explicit interface",
+          "automated test, executable validation, or reproducible review check",
+          "evidence record with inputs, outputs, and result",
+          "documentation update describing the local contribution"
+        ]
+      }
     },
     {
       "id": "oplague",
       "name": "OPlague",
       "repository": "Ivan-VHS/OPlague",
       "role": "device_and_driver_inspection",
-      "head_sha": "46a251d8a329eee1c6f991778b1b7bfe82f02ea7",
+      "head_sha": "25cb3b531f7f844f028e7e225d360d357e2006b5",
       "default_branch": "main",
-      "native_authority": "OPL bounded inspection plans; Python host; Rust 2024 and Slint desktop"
+      "native_authority": "Bounded device and driver inspection plans, Python host, Rust core and Slint desktop.",
+      "task_adapter": {
+        "role": "Device, driver, and package inspection",
+        "task_translation": "Translate each task into device inventory, driver/package inspection, compatibility or signature evidence, safe review planning, or explicit management approval boundaries in OPlague.",
+        "owned_capabilities": [
+          "PnP and device inventory",
+          "driver and INF package inspection",
+          "signature and compatibility evidence",
+          "bounded review plans and safety checks"
+        ],
+        "expected_outputs": [
+          "project-native implementation, adapter, prototype, or authored content artifact",
+          "versioned integration contract or explicit interface",
+          "automated test, executable validation, or reproducible review check",
+          "evidence record with inputs, outputs, and result",
+          "documentation update describing the local contribution"
+        ]
+      }
     },
     {
       "id": "ventusample",
       "name": "VentuSample",
       "repository": "Ivan-VHS/VentuSample",
       "role": "audio_product_runtime",
-      "head_sha": "88f834906d297e5b830a51a86a06354b66434487",
+      "head_sha": "e002e29747fb660c2581a67852da5bcbef7afada",
       "default_branch": "main",
-      "native_authority": "C++ audio product runtime and C11 DSP compatibility"
+      "native_authority": "Sole C++ audio product runtime, sample generation and C11 DSP compatibility.",
+      "task_adapter": {
+        "role": "Sole audio, sample, and DSP production owner",
+        "task_translation": "Translate each task into audio sample generation, synthesis, DSP, musical time, routing, multitrack sessions, offline rendering, or measurable audio-quality verification in VentuSample.",
+        "owned_capabilities": [
+          "audio engine and DSP",
+          "sample and arrangement generation",
+          "musical time, routing, and sessions",
+          "offline rendering and audio-quality evidence"
+        ],
+        "expected_outputs": [
+          "project-native implementation, adapter, prototype, or authored content artifact",
+          "versioned integration contract or explicit interface",
+          "automated test, executable validation, or reproducible review check",
+          "evidence record with inputs, outputs, and result",
+          "documentation update describing the local contribution"
+        ]
+      }
     },
     {
       "id": "dak",
       "name": "DAK",
       "repository": "Ivan-VHS/DAK",
       "role": "operating_system_and_host_platform",
-      "head_sha": "bc7f9206204c2297cc4837d3d556d72e063ce5ca",
+      "head_sha": "ca969cd20fefc60f098078dbf28d5588c6a00e44",
       "default_branch": "main",
-      "native_authority": "DAK OS C11/DABI64; C++17/Qt desktop; Python host services"
+      "native_authority": "Duck OS kernel and platform; C11/DABI64 native core; C++17/Qt desktop; Python host services.",
+      "task_adapter": {
+        "role": "Duck operating-system platform integration",
+        "task_translation": "Translate each task into Duck OS native platform, kernel/service/ABI, desktop/session, package/capability, or system-integration behavior without bypassing privilege and capability boundaries.",
+        "owned_capabilities": [
+          "kernel and boot contracts",
+          "native ABI and system services",
+          "Mora desktop/session integration",
+          "package, capability, and platform verification"
+        ],
+        "expected_outputs": [
+          "project-native implementation, adapter, prototype, or authored content artifact",
+          "versioned integration contract or explicit interface",
+          "automated test, executable validation, or reproducible review check",
+          "evidence record with inputs, outputs, and result",
+          "documentation update describing the local contribution"
+        ]
+      }
     },
     {
       "id": "kaskad",
       "name": "Kaskad",
       "repository": "Ivan-VHS/Kaskad",
       "role": "mathematical_research",
-      "head_sha": "91262ebf2fd4eaea3e0a260253cbe5ae4853655d",
+      "head_sha": "479773937d8b021f64c6dc119389a5ac6ffd2839",
       "default_branch": "main",
-      "native_authority": "Python exact finite K3 reference and C11 native research tools"
+      "native_authority": "Exact finite K3 mathematical reference implementation, proof records and C11 research tools.",
+      "task_adapter": {
+        "role": "K3 mathematical research and exact computation",
+        "task_translation": "Translate each task into a formal definition, exact reference operation, proof obligation, boundary analysis, or reproducible computational experiment while preserving the distinction between evidence and proof.",
+        "owned_capabilities": [
+          "K3 definitions and claim records",
+          "exact arithmetic reference implementation",
+          "proof obligations and counterexample fixtures",
+          "reproducible computational experiments"
+        ],
+        "expected_outputs": [
+          "project-native implementation, adapter, prototype, or authored content artifact",
+          "versioned integration contract or explicit interface",
+          "automated test, executable validation, or reproducible review check",
+          "evidence record with inputs, outputs, and result",
+          "documentation update describing the local contribution"
+        ]
+      }
     },
     {
       "id": "sam",
       "name": "SAM",
       "repository": "Ivan-VHS/SAM",
       "role": "polyglot_merge_queue_control",
-      "head_sha": "6e2a9da949c7ad9bb6a3a8b48ef68d751c6126b7ae360665e9917110b9be903a",
+      "head_sha": "5c2a385aa90bad6dd5f8d4030ed0470151c38a956b7354a33424db09d399933b",
       "default_branch": "main",
-      "native_authority": "Polyglot policy adapters; Bash/GitHub CLI is the explicit network side-effect boundary"
+      "native_authority": "Policy-first GitHub delivery control, cross-repository task dispatch, merge queue and reconciliation.",
+      "task_adapter": {
+        "role": "Policy-first GitHub delivery control and portfolio task dispatch",
+        "task_translation": "Translate each task into cross-repository issue fan-out, PR/CI evidence, idempotent delivery receipts, safe eligibility policy, or reconciliation without bypassing GitHub branch protections.",
+        "owned_capabilities": [
+          "portfolio registry and completeness checks",
+          "task issue dispatch across the full roster",
+          "idempotency and delivery receipts",
+          "PR eligibility, merge-queue policy, and reconciliation"
+        ],
+        "expected_outputs": [
+          "project-native implementation, adapter, prototype, or authored content artifact",
+          "versioned integration contract or explicit interface",
+          "automated test, executable validation, or reproducible review check",
+          "evidence record with inputs, outputs, and result",
+          "documentation update describing the local contribution"
+        ]
+      }
     },
     {
       "id": "kungen",
       "name": "Kungen",
       "repository": "Ivan-VHS/Kungen",
       "role": "curriculum_and_publication",
-      "head_sha": "5af332c4eb4772bd101c7bd3aa3643287956e5c6a43e8e7427b6133c325e5ea9",
+      "head_sha": "e3d4cbe4d0c4e84c48a784aa01be535b7370112048f213495dc6d1a3be9674c2",
       "default_branch": "main",
-      "native_authority": "Markdown curriculum and Python publication tooling; no DSL/runtime claimed"
+      "native_authority": "Authored Shotokan curriculum, learning progression, handbook and publication tooling.",
+      "task_adapter": {
+        "role": "Martial-arts curriculum and educational publication",
+        "task_translation": "Translate each task into a curriculum, terminology, safe training progression, instructor guidance, assessment method, or handbook publication improvement grounded in Kungen's documented methodology.",
+        "owned_capabilities": [
+          "technique and terminology corpus",
+          "curriculum progression and lesson structure",
+          "safety and safeguarding guidance",
+          "assessment and publication tooling"
+        ],
+        "expected_outputs": [
+          "project-native implementation, adapter, prototype, or authored content artifact",
+          "versioned integration contract or explicit interface",
+          "automated test, executable validation, or reproducible review check",
+          "evidence record with inputs, outputs, and result",
+          "documentation update describing the local contribution"
+        ]
+      }
     },
     {
       "id": "potreby",
       "name": "Potreby",
       "repository": "Ivan-VHS/Potreby",
       "role": "fighting_game_product",
-      "head_sha": "ba95ff70437e05be2639970550b89cc53a30b841a770283575ece01f85e95ba4",
+      "head_sha": "bb735ae4adf36077a84496e71adf9ac81f506844f252392091036f2d95e43e78",
       "default_branch": "main",
-      "native_authority": "C++20 tactical fighting game; optional C ABI module; Reaper fighting path is prototype-only"
+      "native_authority": "C++20 deterministic fighting game, fighter/arena content and combat simulation.",
+      "task_adapter": {
+        "role": "Native fighting-game simulation and content",
+        "task_translation": "Translate each task into deterministic game state, fighter/arena content, animation/combat resolution, input planning, or a tested game integration while preserving the eight-slot Hand/Foot/Guard round contract.",
+        "owned_capabilities": [
+          "fighter and arena content",
+          "eight-slot round planning",
+          "Hand/Foot/Guard combat actions",
+          "deterministic simulation and game-state tests"
+        ],
+        "expected_outputs": [
+          "project-native implementation, adapter, prototype, or authored content artifact",
+          "versioned integration contract or explicit interface",
+          "automated test, executable validation, or reproducible review check",
+          "evidence record with inputs, outputs, and result",
+          "documentation update describing the local contribution"
+        ]
+      }
+    },
+    {
+      "id": "builder-upt",
+      "name": "Builder-UPT",
+      "repository": "Ivan-VHS/Builder-UPT",
+      "role": "project_build_planning_and_packaging",
+      "head_sha": "0c85676cc48ca73dc6a14dba627e7a7607f7ca081836170939edfeaa0779c0a0",
+      "default_branch": "main",
+      "native_authority": "Manifest-driven project discovery, deterministic build planning, execution receipts and verified packaging.",
+      "task_adapter": {
+        "role": "Build orchestration and release evidence",
+        "task_translation": "Translate each task into deterministic project discovery, dependency planning, reviewed execution, validation receipts, artifact integrity, or portable packaging work in Builder-UPT.",
+        "owned_capabilities": [
+          "project manifests and dependency graphs",
+          "deterministic build plans",
+          "reviewed execution and SHA-256 receipts",
+          "artifact verification and portable archives"
+        ],
+        "expected_outputs": [
+          "project-native implementation, adapter, prototype, or authored content artifact",
+          "versioned integration contract or explicit interface",
+          "automated test, executable validation, or reproducible review check",
+          "evidence record with inputs, outputs, and result",
+          "documentation update describing the local contribution"
+        ]
+      }
+    },
+    {
+      "id": "dind",
+      "name": "DIND",
+      "repository": "Ivan-VHS/DIND",
+      "role": "video_animation_production",
+      "head_sha": "ff3e5bce63172cc18d951502f047ccd621ab0ea085dd2c1b52c369fb79186c33",
+      "default_branch": "main",
+      "native_authority": "Video/animation studio project model, timeline, motion, compositing and render planning.",
+      "task_adapter": {
+        "role": "Video and animation production pipeline",
+        "task_translation": "Translate each task into an editorial project, timeline, scene/motion/compositing/render-job, media handoff, or delivery-contract change in DIND.",
+        "owned_capabilities": [
+          "project and editorial state",
+          "timeline and frame evaluation",
+          "motion, compositing, and render planning",
+          "delivery manifests and quality evidence"
+        ],
+        "expected_outputs": [
+          "project-native implementation, adapter, prototype, or authored content artifact",
+          "versioned integration contract or explicit interface",
+          "automated test, executable validation, or reproducible review check",
+          "evidence record with inputs, outputs, and result",
+          "documentation update describing the local contribution"
+        ]
+      }
+    },
+    {
+      "id": "noi",
+      "name": "Noi",
+      "repository": "Ivan-VHS/Noi",
+      "role": "media_review_and_look_development",
+      "head_sha": "bed77f7dc3d0ef36ea373b8ac15a3a61e71126c39e9570a606d455f3cf781eb6",
+      "default_branch": "main",
+      "native_authority": "Offline media playback, frame review, image looks, lens profiles and motion tools.",
+      "task_adapter": {
+        "role": "Offline media review and look-development workstation",
+        "task_translation": "Translate each task into media playback, decode, frame/timecode review, image-look, lens-profile, motion-review, or bounded local media-tool improvements in Noi.",
+        "owned_capabilities": [
+          "offline playback and decode",
+          "frame and timecode review",
+          "look-development and lens profiles",
+          "motion review and media utilities"
+        ],
+        "expected_outputs": [
+          "project-native implementation, adapter, prototype, or authored content artifact",
+          "versioned integration contract or explicit interface",
+          "automated test, executable validation, or reproducible review check",
+          "evidence record with inputs, outputs, and result",
+          "documentation update describing the local contribution"
+        ]
+      }
+    },
+    {
+      "id": "hopeyourise",
+      "name": "HopeYouRise",
+      "repository": "Ivan-VHS/HopeYouRise",
+      "role": "portfolio_incubation_and_acceptance_evidence",
+      "head_sha": "2399259d2a4c02aec966b69e379b98ccd0d2f336671900fdc0a35c55e14409b8",
+      "default_branch": "main",
+      "native_authority": "Newly initialized cross-project prototype, adapter and acceptance-evidence workbench; product identity is established by an explicitly scoped task.",
+      "task_adapter": {
+        "role": "Cross-project prototype and acceptance-evidence workbench",
+        "task_translation": "Convert each incoming task into a small, independently testable prototype or acceptance fixture that exercises its relevant cross-project contract and returns concrete evidence to the owning repository.",
+        "owned_capabilities": [
+          "cross-project proof-of-concept fixtures",
+          "acceptance scenarios and reproducible demonstrations",
+          "integration adapters that do not duplicate canonical product logic"
+        ],
+        "expected_outputs": [
+          "task-specific prototype, adapter, or fixture",
+          "contract linking the fixture to its owning repository",
+          "automated or repeatable acceptance check",
+          "evidence record with reproducible result",
+          "documentation of the demonstrated behavior"
+        ]
+      }
     }
   ],
   "language_surfaces": [
@@ -895,5 +1151,30 @@
       "note": "Retained unchanged because it has a dedicated 774-system CI contract. Its membership includes Ynifed and MEMENTO and omits Potreby; do not interpret it as the current nine-repository connected-account inventory.",
       "migration": "A future federation v4 must add the live peer modules and positive/negative fixtures before replacing v3."
     }
+  },
+  "omni_repo": {
+    "schema": "ivhs.omni-repo-program.v1",
+    "version": "1.0.0",
+    "roster_size": 13,
+    "participation_mode": "mandatory_all_repositories",
+    "every_task_requires_local_contribution": true,
+    "exclusion_outcomes_forbidden": [
+      "not_applicable",
+      "skip",
+      "out_of_scope"
+    ],
+    "minimum_deliverables": [
+      "project-native implementation, adapter, prototype, or authored content artifact",
+      "versioned integration contract or explicit interface",
+      "automated test, executable validation, or reproducible review check",
+      "evidence record with inputs, outputs, and result",
+      "documentation update describing the local contribution"
+    ],
+    "planner": "Ivan-VHS/Reaper",
+    "dispatch_actuator": "Ivan-VHS/SAM",
+    "plan_schema": "ivhs.omni-repo-task-plan.v1",
+    "task_package_schema": "ivhs.omni-repo-task-package.v1",
+    "completion_receipt_schema": "ivhs.omni-repo-task-evidence.v1",
+    "enforcement": "Each task is decomposed into one repository-specific package for every roster entry; each package requires local implementation, contract, verification, evidence and documentation."
   }
 }
