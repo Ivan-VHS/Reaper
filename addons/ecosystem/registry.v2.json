@@ -1,0 +1,204 @@
+{
+  "schema": "reaper.ecosystem-addons-registry.v2",
+  "host_repository": "Ivan-VHS/Reaper",
+  "addon_count": 13,
+  "legacy_policy": "v1_preserved_as_historical_snapshot",
+  "execution_policy": "registry_and_contracts_do_not_register_or_execute native providers",
+  "addons": [
+    {
+      "id": "reaper.addon.reaper",
+      "source_repo": "Ivan-VHS/Reaper",
+      "layer": "language-and-toolchain",
+      "native_target": "reaper-c17-subset",
+      "addon_path": "addons/ecosystem/reaper/addon.rpr",
+      "capabilities": [
+        "language-semantics",
+        "compiler-facade",
+        "typed-flowir",
+        "effect-gate",
+        "verified-lowering",
+        "stdlib",
+        "studio",
+        "lsp-dap",
+        "package-tooling",
+        "portfolio-orchestration"
+      ],
+      "role": "Canonical Reaper language, compiler, typed FlowIR, verifier, runtime and Studio"
+    },
+    {
+      "id": "reaper.addon.dak",
+      "source_repo": "Ivan-VHS/DAK",
+      "layer": "kernel-and-os-abi",
+      "native_target": "dak-dabi64-v1",
+      "addon_path": "addons/ecosystem/dak/addon.rpr",
+      "capabilities": [
+        "dabi64-abi",
+        "ring3-boot",
+        "vm-paging",
+        "syscalls",
+        "fs-vfs",
+        "service-supervision"
+      ],
+      "role": "OS kernel, Ring 3 process ABI, DABI64 syscalls, paging, VFS and desktop"
+    },
+    {
+      "id": "reaper.addon.dind",
+      "source_repo": "Ivan-VHS/DIND",
+      "layer": "pipeline-and-orchestration",
+      "native_target": "x86_64",
+      "addon_path": "addons/ecosystem/dind/addon.rpr",
+      "capabilities": [
+        "pipeline-graph",
+        "stage-runner",
+        "shot-plan",
+        "provider-dispatch",
+        "artifact-attestation"
+      ],
+      "role": "Creative production plans, job graphs, stage execution and media delivery"
+    },
+    {
+      "id": "reaper.addon.builder_upt",
+      "source_repo": "Ivan-VHS/Builder-UPT",
+      "layer": "native-build-system",
+      "native_target": "elf64",
+      "addon_path": "addons/ecosystem/builder_upt/addon.rpr",
+      "capabilities": [
+        "build-manifest",
+        "toolchain-select",
+        "target-packaging",
+        "artifact-hash"
+      ],
+      "role": "Native toolchain builder, guarded execution and target packaging"
+    },
+    {
+      "id": "reaper.addon.noi",
+      "source_repo": "Ivan-VHS/Noi",
+      "layer": "graphics-and-media-review",
+      "native_target": "x86_64",
+      "addon_path": "addons/ecosystem/noi/addon.rpr",
+      "capabilities": [
+        "media-review",
+        "shader-contract",
+        "render-graph",
+        "surface-composition"
+      ],
+      "role": "Local media playback/review, LUTs, lens profiles and visual composition"
+    },
+    {
+      "id": "reaper.addon.kungen",
+      "source_repo": "Ivan-VHS/Kungen",
+      "layer": "learning-and-stdlib",
+      "native_target": "dak-dabi64-v1",
+      "addon_path": "addons/ecosystem/kungen/addon.rpr",
+      "capabilities": [
+        "curriculum",
+        "stdlib-guides",
+        "conformance-examples",
+        "interactive-specs"
+      ],
+      "role": "Curriculum, educational runtime examples, safeguarding and conformance snippets"
+    },
+    {
+      "id": "reaper.addon.sam",
+      "source_repo": "Ivan-VHS/SAM",
+      "layer": "control-plane-and-merge",
+      "native_target": "x86_64",
+      "addon_path": "addons/ecosystem/sam/addon.rpr",
+      "capabilities": [
+        "merge-policy",
+        "gate-telemetry",
+        "queue-coordination",
+        "decision-receipts"
+      ],
+      "role": "Safe merge control plane, policy evaluation, queue and CI telemetry"
+    },
+    {
+      "id": "reaper.addon.kaskad",
+      "source_repo": "Ivan-VHS/Kaskad",
+      "layer": "research-and-math-ir",
+      "native_target": "x86_64",
+      "addon_path": "addons/ecosystem/kaskad/addon.rpr",
+      "capabilities": [
+        "cascade-ir",
+        "differential-checks",
+        "numeric-verification",
+        "proof-evidence"
+      ],
+      "role": "Exact mathematics, cascade IR, formal research and differential checks"
+    },
+    {
+      "id": "reaper.addon.ventusample",
+      "source_repo": "Ivan-VHS/VentuSample",
+      "layer": "audio-dsp-native",
+      "native_target": "x86_64",
+      "addon_path": "addons/ecosystem/ventusample/addon.rpr",
+      "capabilities": [
+        "audio-dsp",
+        "pcm-buffers",
+        "realtime-contracts",
+        "sample-generation"
+      ],
+      "role": "Audio generation, native DSP, PCM, arrangement and deterministic export"
+    },
+    {
+      "id": "reaper.addon.pytyliki",
+      "source_repo": "Ivan-VHS/Pytyliki",
+      "layer": "hardware-and-low-level-ir",
+      "native_target": "elf64",
+      "addon_path": "addons/ecosystem/pytyliki/addon.rpr",
+      "capabilities": [
+        "hardware-ir",
+        "mmio-descriptors",
+        "ptl-lowering",
+        "baremetal-abi"
+      ],
+      "role": "Processor/hardware workbench, MMIO, PTL IR and bounded measurement"
+    },
+    {
+      "id": "reaper.addon.oplague",
+      "source_repo": "Ivan-VHS/OPlague",
+      "layer": "device-safety-and-drivers",
+      "native_target": "elf64",
+      "addon_path": "addons/ecosystem/oplague/addon.rpr",
+      "capabilities": [
+        "device-safety",
+        "opl-lowering",
+        "driver-boundaries",
+        "compatibility-evidence"
+      ],
+      "role": "Device safety guards, package inspection, OPL policy and driver boundaries"
+    },
+    {
+      "id": "reaper.addon.potreby",
+      "source_repo": "Ivan-VHS/Potreby",
+      "layer": "game-and-asset-runtime",
+      "native_target": "x86_64",
+      "addon_path": "addons/ecosystem/potreby/addon.rpr",
+      "capabilities": [
+        "game-loop",
+        "asset-integrity",
+        "sim-tick",
+        "combat-rules"
+      ],
+      "role": "Native fighting-game simulation, deterministic rounds and asset integrity"
+    },
+    {
+      "id": "reaper.addon.hope_you_rise",
+      "source_repo": "Ivan-VHS/HopeYouRise",
+      "layer": "deterministic-game-engine",
+      "native_target": "hyr-c17",
+      "addon_path": "addons/ecosystem/hope_you_rise/addon.rpr",
+      "capabilities": [
+        "world-entity-runtime",
+        "fixed-step-simulation",
+        "state-hashing",
+        "cpu-renderer",
+        "collision",
+        "animation-scenes",
+        "input-timeline",
+        "rollback-replay"
+      ],
+      "role": "Reusable engine simulation, state hashing, CPU rendering, input and replay"
+    }
+  ]
+}
