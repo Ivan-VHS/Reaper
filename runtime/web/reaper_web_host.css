@@ -14,6 +14,12 @@
   --rpr-color-border-subtle: #66645D;
   --rpr-color-border-strong: #8F897E;
   --rpr-color-focus: #FFF4C2;
+  --rpr-color-text-warning: #DDA000;
+  --rpr-color-text-success: #438253;
+  --rpr-color-text-danger: #D84A45;
+  --rpr-color-text-info: #3975A8;
+  --rpr-color-text-identity: #8E73C4;
+  --rpr-color-text-brand-signal: #FFE600;
   --rpr-radius: 12px;
   --rpr-font-size: 1rem;
   font-family: Inter, "Segoe UI", system-ui, sans-serif;
@@ -55,6 +61,12 @@
   --rpr-color-border-subtle: #D3CEC2;
   --rpr-color-border-strong: #A6A6A6;
   --rpr-color-focus: #285B87;
+  --rpr-color-text-warning: #B88200;
+  --rpr-color-text-success: #2F6843;
+  --rpr-color-text-danger: #8F252F;
+  --rpr-color-text-info: #285B87;
+  --rpr-color-text-identity: #3975A8;
+  --rpr-color-text-brand-signal: #B88200;
 }
 
 [data-rpr-node] {
