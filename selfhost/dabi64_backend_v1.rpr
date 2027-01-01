@@ -1,0 +1,170 @@
+# Reaper-native DABI64 scalar entry backend v1.
+# Emits a real x86-64 function body for the first qualified DAK scalar slice:
+# write one i64 DuckCallResult, set DUCK_STATUS_OK in EAX, and return.
+# DABI64 entry: R10 = DuckCallFrame*, R11 = DuckCallResult*.
+# No SysV parameter mapping, assembler, C compiler or host runtime is used.
+
+make DABI64_SCHEMA := "reaper.dabi64.native-artifact.v1"
+make DABI64_MAGIC := 1229078852
+make DABI64_MAJOR := 1
+make DABI64_MINOR := 0
+make DABI64_FRAME_SIZE := 48
+make DABI64_VALUE_SIZE := 16
+make DABI64_RESULT_SIZE := 16
+make DABI64_MAX_ARGUMENTS := 64
+make DABI64_KIND_I64 := 1
+make DABI64_STATUS_OK := 0
+
+export craft dabi64_extend(left, right) {
+    vary output := left
+    each value in right {
+        change output := push(output, value)
+    }
+    yield output
+}
+
+export craft dabi64_little_endian(value, width) {
+    when kind(value) != "number" or value % 1 != 0 or
+         value < -9223372036854775808 or value > 9223372036854775807 {
+        yield ["ERR", "RPR-DABI64-0004", "little-endian input is outside signed i64"]
+    }
+    when width != 8 {
+        yield ["ERR", "RPR-DABI64-0005", "DABI64 v1 scalar writer requires eight bytes"]
+    }
+    vary remaining := value
+    vary output := []
+    vary index := 0
+    loop while index < width {
+        vary quotient := remaining // 256
+        vary remainder := remaining - quotient * 256
+        when remainder < 0 {
+            change quotient := quotient - 1
+            change remainder := remainder + 256
+        }
+        change output := push(output, remainder)
+        change remaining := quotient
+        change index := index + 1
+    }
+    yield ["OK", output]
+}
+
+export craft dabi64_error(code, message) {
+    yield ["ERR", code, message]
+}
+
+export craft dabi64_frame_layout() {
+    yield [
+        ["magic", 0, 4], ["abi_major", 4, 2], ["abi_minor", 6, 2],
+        ["byte_size", 8, 4], ["argument_count", 12, 4],
+        ["capture_count", 16, 4], ["flags", 20, 4],
+        ["reserved0", 24, 4], ["reserved1", 28, 4],
+        ["arguments", 32, 8], ["captures", 40, 8]
+    ]
+}
+
+export craft dabi64_value_layout() {
+    yield [["payload", 0, 8], ["kind", 8, 4], ["flags", 12, 4]]
+}
+
+export craft dabi64_result_layout() {
+    yield [["value", 0, 16], ["payload", 0, 8], ["kind", 8, 4], ["flags", 12, 4]]
+}
+
+export craft dabi64_frame_descriptor_valid(frame) {
+    when kind(frame) != "list" or size(frame) != 11 { yield false }
+    vary index := 0
+    loop while index < 11 {
+        when kind(frame[index]) != "number" or frame[index] % 1 != 0 { yield false }
+        change index := index + 1
+    }
+    when frame[0] != DABI64_MAGIC or frame[1] != DABI64_MAJOR or frame[2] != DABI64_MINOR { yield false }
+    when frame[3] != DABI64_FRAME_SIZE or frame[4] < 0 or frame[4] > DABI64_MAX_ARGUMENTS { yield false }
+    when frame[5] != 0 or frame[6] != 0 or frame[7] != 0 or frame[8] != 0 { yield false }
+    when frame[9] < 0 or frame[10] < 0 { yield false }
+    when frame[4] > 0 and (frame[9] == 0 or frame[9] % 16 != 0) { yield false }
+    when frame[4] == 0 and frame[9] != 0 and frame[9] % 16 != 0 { yield false }
+    when frame[10] != 0 and frame[10] % 16 != 0 { yield false }
+    yield true
+}
+
+export craft dabi64_pointer_alignment_valid(frame_pointer, result_pointer, stack_before_call) {
+    when kind(frame_pointer) != "number" or kind(result_pointer) != "number" or
+         kind(stack_before_call) != "number" { yield false }
+    when frame_pointer <= 0 or result_pointer <= 0 or stack_before_call < 0 { yield false }
+    yield frame_pointer % 16 == 0 and result_pointer % 16 == 0 and stack_before_call % 32 == 0
+}
+
+export craft dabi64_i64_value_valid(value) {
+    when kind(value) != "list" or size(value) != 3 { yield false }
+    when kind(value[0]) != "number" or kind(value[1]) != "number" or kind(value[2]) != "number" { yield false }
+    when value[0] < -9223372036854775808 or value[0] > 9223372036854775807 or value[0] % 1 != 0 { yield false }
+    yield value[1] == DABI64_KIND_I64 and value[2] == 0
+}
+
+export craft dabi64_scalar_arguments_valid(arguments) {
+    when kind(arguments) != "list" or size(arguments) > DABI64_MAX_ARGUMENTS { yield false }
+    each value in arguments {
+        when not dabi64_i64_value_valid(value) { yield false }
+    }
+    yield true
+}
+
+export craft dabi64_call_admission(frame, frame_pointer, result_pointer, stack_before_call, arguments) {
+    when not dabi64_frame_descriptor_valid(frame) { yield "deny-invalid-call-frame" }
+    when not dabi64_pointer_alignment_valid(frame_pointer, result_pointer, stack_before_call) {
+        yield "deny-pointer-or-stack-alignment"
+    }
+    when size(arguments) != frame[4] or not dabi64_scalar_arguments_valid(arguments) {
+        yield "deny-argument-layout"
+    }
+    yield "admit-dabi64-scalar-call"
+}
+
+export craft dabi64_artifact_valid(artifact) {
+    when kind(artifact) != "list" or size(artifact) != 7 { yield false }
+    when artifact[0] != DABI64_SCHEMA or artifact[1] != "x86_64-unknown-dak" or
+         artifact[2] != "DABI64" or artifact[3] != "i64-return" { yield false }
+    when kind(artifact[4]) != "list" or size(artifact[4]) != 33 { yield false }
+    when artifact[5] != "R10=frame;R11=result;EAX=status" or artifact[6] != true { yield false }
+    each byte in artifact[4] {
+        when kind(byte) != "number" or byte % 1 != 0 or byte < 0 or byte > 255 { yield false }
+    }
+    yield true
+}
+
+export craft dabi64_emit_i64_return(value) {
+    when kind(value) != "number" or value % 1 != 0 or
+         value < -9223372036854775808 or value > 9223372036854775807 {
+        yield dabi64_error("RPR-DABI64-0001", "DABI64 i64 return requires a signed 64-bit integer")
+    }
+
+    make immediate := dabi64_little_endian(value, 8)
+    when immediate[0] != "OK" {
+        yield dabi64_error("RPR-DABI64-0002", "cannot encode DABI64 i64 return immediate")
+    }
+
+    # movabs rax, imm64
+    # mov [r11], rax            ; DuckValue.payload
+    # mov dword [r11+8], 1      ; DuckValue.kind = I64
+    # mov dword [r11+12], 0     ; DuckValue.flags = 0
+    # xor eax, eax              ; DUCK_STATUS_OK
+    # ret
+    vary code := [72, 184]
+    change code := dabi64_extend(code, immediate[1])
+    change code := x64["aot_x64_extend"](code, [
+        73, 137, 3,
+        65, 199, 67, 8, 1, 0, 0, 0,
+        65, 199, 67, 12, 0, 0, 0, 0,
+        49, 192, 195
+    ])
+
+    make artifact := [
+        DABI64_SCHEMA, "x86_64-unknown-dak", "DABI64",
+        "i64-return", code,
+        "R10=frame;R11=result;EAX=status", true
+    ]
+    when not dabi64_artifact_valid(artifact) {
+        yield dabi64_error("RPR-DABI64-0003", "emitted DABI64 machine artifact failed self-validation")
+    }
+    yield ["OK", artifact]
+}

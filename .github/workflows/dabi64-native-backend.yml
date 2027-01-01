@@ -1,0 +1,37 @@
+name: DABI64 native backend contracts
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "selfhost/dabi64_backend_v1.rpr"
+      - "selfhost/dabi64_backend_v1_tests.rpr"
+      - ".github/workflows/dabi64-native-backend.yml"
+  pull_request:
+    paths:
+      - "selfhost/dabi64_backend_v1.rpr"
+      - "selfhost/dabi64_backend_v1_tests.rpr"
+      - ".github/workflows/dabi64-native-backend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dabi64-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check DABI64 backend and execute reference/VM tests
+        run: |
+          set -euo pipefail
+          python -m reaper --check selfhost/dabi64_backend_v1.rpr
+          python -m reaper --check selfhost/dabi64_backend_v1_tests.rpr
+          python -m reaper selfhost/dabi64_backend_v1_tests.rpr | tee dabi64-reference.txt
+          grep -qx "REAPER_DABI64_NATIVE_BACKEND_V1:PASS" dabi64-reference.txt
+          python -m reaper --engine vm selfhost/dabi64_backend_v1_tests.rpr | tee dabi64-vm.txt
+          grep -qx "REAPER_DABI64_NATIVE_BACKEND_V1:PASS" dabi64-vm.txt

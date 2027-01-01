@@ -1,0 +1,111 @@
+# DAK Hyper-Kinetic target profile for the Reaper compiler.
+# Reaper is the only authored language. Target intrinsics are compiler-lowered;
+# they do not call a C, C++, Rust, Python or handwritten-Assembly runtime.
+
+make DAK_TARGET_SCHEMA := "reaper.dak.hyper-kinetic-target.v1"
+make DAK_REQUIRED_COMPILER_FEATURES := [
+    "frontend.incremental-spans",
+    "semantic.effects-and-capabilities",
+    "ownership.generational-borrows",
+    "ir.verified-ssa-cfg",
+    "optimizer.dataflow-alias-escape",
+    "vm.deterministic-fuel-memory",
+    "codegen.dabi64-x86_64",
+    "elf64.relocations-and-segments",
+    "runtime.freestanding-core",
+    "bootstrap.stage2-reproducible"
+]
+
+export craft dak_target_profile() {
+    yield [DAK_TARGET_SCHEMA, "x86_64-unknown-dak", "x86_64", "DABI64", 64, "little", "freestanding", false]
+}
+
+export craft dak_target_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 8 or profile[0] != DAK_TARGET_SCHEMA { yield false }
+    when profile[1] != "x86_64-unknown-dak" or profile[2] != "x86_64" { yield false }
+    when profile[3] != "DABI64" or profile[4] != 64 or profile[5] != "little" { yield false }
+    when profile[6] != "freestanding" or profile[7] != false { yield false }
+    yield true
+}
+
+export craft dak_kernel_intrinsics() {
+    yield [
+        ["dak.irq.mask", "interrupt", "kernel.irq.control", "token", true, "compiler-lowered"],
+        ["dak.irq.restore", "interrupt", "kernel.irq.control", "unit", true, "compiler-lowered"],
+        ["dak.atomic.compare-exchange", "atomic", "kernel.atomic", "bool", true, "compiler-lowered"],
+        ["dak.page.map", "memory", "kernel.memory.map", "result", true, "compiler-lowered"],
+        ["dak.tlb.invalidate", "memory", "kernel.tlb.manage", "unit", true, "compiler-lowered"],
+        ["dak.context.switch", "scheduler", "kernel.scheduler", "unit", true, "compiler-lowered"],
+        ["dak.syscall.enter", "privilege", "kernel.syscall.dispatch", "result", true, "compiler-lowered"],
+        ["dak.mmio.read", "device", "device.mmio.read", "word", true, "compiler-lowered"],
+        ["dak.mmio.write", "device", "device.mmio.write", "unit", true, "compiler-lowered"],
+        ["dak.frame.present", "graphics", "display.present", "fence", true, "compiler-lowered"]
+    ]
+}
+
+export craft dak_intrinsic_valid(intrinsic) {
+    when kind(intrinsic) != "list" or size(intrinsic) != 6 { yield false }
+    when size(intrinsic[0]) < 5 or intrinsic[0][0] != "d" or intrinsic[0][1] != "a" or intrinsic[0][2] != "k" or intrinsic[0][3] != "." { yield false }
+    when intrinsic[1] != "interrupt" and intrinsic[1] != "atomic" and
+         intrinsic[1] != "memory" and intrinsic[1] != "scheduler" and
+         intrinsic[1] != "privilege" and intrinsic[1] != "device" and
+         intrinsic[1] != "graphics" { yield false }
+    when size(intrinsic[2]) == 0 or size(intrinsic[3]) == 0 { yield false }
+    when intrinsic[4] != true or intrinsic[5] != "compiler-lowered" { yield false }
+    yield true
+}
+
+export craft dak_intrinsic_registry_valid(intrinsics) {
+    when kind(intrinsics) != "list" or size(intrinsics) != 10 { yield false }
+    vary index := 0
+    loop while index < size(intrinsics) {
+        when not dak_intrinsic_valid(intrinsics[index]) { yield false }
+        vary previous := 0
+        loop while previous < index {
+            when intrinsics[previous][0] == intrinsics[index][0] { yield false }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft dak_module_admission(source_path, authoring_language, execution_domain, bounded, foreign_source, host_runtime) {
+    when kind(source_path) != "text" or size(source_path) < 5 { yield "deny-source-path" }
+    when source_path[size(source_path) - 4] != "." or source_path[size(source_path) - 3] != "r" or
+         source_path[size(source_path) - 2] != "p" or source_path[size(source_path) - 1] != "r" {
+        yield "deny-non-reaper-source"
+    }
+    when authoring_language != "Reaper" { yield "deny-authoring-language" }
+    when execution_domain != "kernel" and execution_domain != "service" and execution_domain != "user" {
+        yield "deny-execution-domain"
+    }
+    when bounded != true { yield "deny-unbounded-effect" }
+    when foreign_source == true { yield "deny-foreign-source" }
+    when host_runtime == true { yield "deny-host-runtime-dependency" }
+    yield "admit-reaper-only-module"
+}
+
+export craft dak_compiler_required_features() {
+    yield DAK_REQUIRED_COMPILER_FEATURES
+}
+
+export craft dak_compiler_missing_features(required, available) {
+    when kind(required) != "list" or kind(available) != "list" { yield ["ERR", "feature-lists-required"] }
+    vary missing := []
+    each feature in required {
+        when not contains(available, feature) {
+            change missing := push(missing, feature)
+        }
+    }
+    yield ["OK", missing]
+}
+
+export craft dak_release_gate(reaper_only, compiler_selfhosted, native_artifact_verified, boot_tests_passed, hardware_evidence) {
+    when reaper_only != true { yield "blocked-not-reaper-only" }
+    when compiler_selfhosted != true { yield "blocked-self-hosted-compiler" }
+    when native_artifact_verified != true { yield "blocked-native-artifact-evidence" }
+    when boot_tests_passed != true { yield "blocked-boot-evidence" }
+    when hardware_evidence != true { yield "blocked-hardware-evidence" }
+    yield "qualified-for-release-review"
+}
