@@ -10,7 +10,7 @@
     "reaper_tools": "Ivan-VHS/Reaper/reaper/apps/manifest.json",
     "repositories": "config/federation/repositories.v5.json",
     "application_suite_policy": "Ivan-VHS/Reaper/applications/suite_consolidation/suites.v1.json",
-    "projection_policy": "DAK owns shell/UI and generates the Mora/ANTHEM projections from the Reaper-owned suite contract"
+    "projection_policy": "Reaper owns grouping and stable legacy routing policy; DAK owns the user-interface and runtime-specific projections."
   },
   "launcher_policy": {
     "launcher_entries": "suites-only",
@@ -26,9 +26,10 @@
     "unique_mora_legacy_ids": 38,
     "mora_belle_modules": 15,
     "reaper_tools": 20,
-    "owner_repositories": 11,
+    "owner_repositories": 13,
     "suites": 20,
-    "legacy_routes": 100
+    "legacy_routes": 102,
+    "repository_modules": 13
   },
   "suites": [
     {
@@ -232,6 +233,18 @@
             "compat.inspect",
             "compat.prefix.create.request"
           ]
+        },
+        {
+          "id": "repo:dak",
+          "name": "DAK",
+          "kind": "repository-workbench",
+          "owner_repository": "Ivan-VHS/DAK",
+          "source": "Ivan-VHS/DAK@dadc4d0411353619b3a8781ffff28a0014d485d9",
+          "source_revision": "dadc4d0411353619b3a8781ffff28a0014d485d9",
+          "status": "operating-system-owner",
+          "runtime_boundary": "Mobile OS kernel, capability broker, system services and shell ownership; not an ordinary app",
+          "preserve_storage_key": "repo:dak",
+          "capabilities": []
         }
       ]
     },
@@ -1010,6 +1023,18 @@
           "source": "Ivan-VHS/Potreby",
           "status": "android-port-required",
           "preserve_storage_key": "repo:potreby",
+          "capabilities": []
+        },
+        {
+          "id": "repo:hope-you-rise",
+          "name": "HopeYouRise",
+          "kind": "repository-workbench",
+          "owner_repository": "Ivan-VHS/HopeYouRise",
+          "source": "Ivan-VHS/HopeYouRise@3a66ce6fe97b7a393c1bc4d063dd30db9b7eb17caa0ca326ea5c68cd053174c0",
+          "source_revision": "3a66ce6fe97b7a393c1bc4d063dd30db9b7eb17caa0ca326ea5c68cd053174c0",
+          "status": "engine-contract-only",
+          "runtime_boundary": "Reusable game engine host bridge; no direct kernel, device-driver or permission authority",
+          "preserve_storage_key": "repo:hope-you-rise",
           "capabilities": []
         }
       ]
@@ -3166,6 +3191,28 @@
       "source": "Ivan-VHS/Builder-UPT",
       "preserve_storage_key": "repo:builder-upt",
       "launchable_alias": true
+    },
+    {
+      "legacy_id": "repo:dak",
+      "suite_id": "dak-system",
+      "module_id": "repo:dak",
+      "kind": "repository-workbench",
+      "source": "Ivan-VHS/DAK",
+      "source_revision": "dadc4d0411353619b3a8781ffff28a0014d485d9",
+      "preserve_storage_key": "repo:dak",
+      "launchable_alias": false,
+      "owner_repository": "Ivan-VHS/DAK"
+    },
+    {
+      "legacy_id": "repo:hope-you-rise",
+      "suite_id": "dak-play",
+      "module_id": "repo:hope-you-rise",
+      "kind": "repository-workbench",
+      "source": "Ivan-VHS/HopeYouRise",
+      "source_revision": "3a66ce6fe97b7a393c1bc4d063dd30db9b7eb17caa0ca326ea5c68cd053174c0",
+      "preserve_storage_key": "repo:hope-you-rise",
+      "launchable_alias": false,
+      "owner_repository": "Ivan-VHS/HopeYouRise"
     }
   ],
   "deletion_policy": {
