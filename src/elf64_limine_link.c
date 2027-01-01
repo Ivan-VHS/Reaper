@@ -464,17 +464,28 @@ static ReaperElf64Status apply_limine_profile(
             continue;
         }
         if (read32(program) == LIMINE_ELF_PT_LOAD) {
+            const uint64_t file_offset = read64(program + 8u);
             const uint64_t virtual_address = read64(program + 16u);
-            if (virtual_address < virtual_base) {
+            const uint64_t file_size = read64(program + 32u);
+            const uint64_t memory_size = read64(program + 40u);
+            uint64_t virtual_end = 0u;
+            if (virtual_address < virtual_base || memory_size == 0u ||
+                file_size > memory_size ||
+                !range_ok(file_offset, file_size, old_size) ||
+                !checked_add(virtual_address, memory_size, &virtual_end) ||
+                !canonical_x86_64(virtual_end - 1u)) {
                 status = fail(error, pi, REAPER_ELF64_RANGE_ERROR,
-                              "PT_LOAD virtual address precedes Limine virtual base");
+                              "PT_LOAD virtual or file range is invalid for the Limine high-half profile");
                 goto done;
             }
             const uint64_t relative = virtual_address - virtual_base;
             uint64_t physical_address = 0u;
-            if (!checked_add(physical_base, relative, &physical_address)) {
+            uint64_t physical_end = 0u;
+            if (!checked_add(physical_base, relative, &physical_address) ||
+                !checked_add(physical_address, memory_size, &physical_end) ||
+                physical_end > (UINT64_C(1) << 52u)) {
                 status = fail(error, pi, REAPER_ELF64_RANGE_ERROR,
-                              "PT_LOAD physical address overflows");
+                              "PT_LOAD physical address range exceeds x86-64 physical address limits");
                 goto done;
             }
             write64(program + 24u, physical_address);
