@@ -568,6 +568,6 @@ int main(void)
     test_source_size_limit_is_enforced();
     test_token_count_limit_is_enforced();
 
-    puts("native lexer tests: passed");
+    puts("native lexer tests: 17 groups passed");
     return 0;
 }
