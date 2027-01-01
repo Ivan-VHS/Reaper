@@ -1,0 +1,202 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ivan-vhs:pytyliki-audio-loudness:v1",
+  "title": "Pytyliki Audio Loudness Report v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "algorithm",
+    "mode",
+    "sample_rate",
+    "channels",
+    "frames",
+    "momentary_valid",
+    "momentary_lufs_milli",
+    "short_term_valid",
+    "short_term_lufs_milli",
+    "integrated_valid",
+    "integrated_lufs_milli",
+    "integrated_blocks_total",
+    "integrated_blocks_used"
+  ],
+  "properties": {
+    "schema": {
+      "const": "pytyliki.audio-loudness.v1"
+    },
+    "algorithm": {
+      "const": "itu-r.bs.1770-5"
+    },
+    "mode": {
+      "const": "ebu-r128"
+    },
+    "sample_rate": {
+      "const": 48000
+    },
+    "channels": {
+      "type": "integer",
+      "enum": [
+        1,
+        2
+      ]
+    },
+    "frames": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 20000000
+    },
+    "momentary_valid": {
+      "type": "boolean"
+    },
+    "momentary_lufs_milli": {
+      "type": "integer",
+      "minimum": -1000000,
+      "maximum": 1000000
+    },
+    "short_term_valid": {
+      "type": "boolean"
+    },
+    "short_term_lufs_milli": {
+      "type": "integer",
+      "minimum": -1000000,
+      "maximum": 1000000
+    },
+    "integrated_valid": {
+      "type": "boolean"
+    },
+    "integrated_lufs_milli": {
+      "type": "integer",
+      "minimum": -70000,
+      "maximum": 1000000
+    },
+    "integrated_blocks_total": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4163
+    },
+    "integrated_blocks_used": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4163
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "momentary_valid": {
+            "const": true
+          }
+        },
+        "required": [
+          "momentary_valid"
+        ]
+      },
+      "then": {
+        "properties": {
+          "frames": {
+            "minimum": 19200
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "momentary_valid": {
+            "const": false
+          }
+        },
+        "required": [
+          "momentary_valid"
+        ]
+      },
+      "then": {
+        "properties": {
+          "momentary_lufs_milli": {
+            "const": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "short_term_valid": {
+            "const": true
+          }
+        },
+        "required": [
+          "short_term_valid"
+        ]
+      },
+      "then": {
+        "properties": {
+          "frames": {
+            "minimum": 144000
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "short_term_valid": {
+            "const": false
+          }
+        },
+        "required": [
+          "short_term_valid"
+        ]
+      },
+      "then": {
+        "properties": {
+          "short_term_lufs_milli": {
+            "const": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "integrated_valid": {
+            "const": true
+          }
+        },
+        "required": [
+          "integrated_valid"
+        ]
+      },
+      "then": {
+        "properties": {
+          "integrated_blocks_used": {
+            "minimum": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "integrated_valid": {
+            "const": false
+          }
+        },
+        "required": [
+          "integrated_valid"
+        ]
+      },
+      "then": {
+        "properties": {
+          "integrated_lufs_milli": {
+            "const": 0
+          },
+          "integrated_blocks_used": {
+            "const": 0
+          }
+        }
+      }
+    }
+  ]
+}
