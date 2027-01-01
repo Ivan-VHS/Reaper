@@ -1,4 +1,6 @@
-# Reaper evolution policy
+> **Authority:** Task selection/order is governed by [SOVEREIGN-ROADMAP.md](../SOVEREIGN-ROADMAP.md) and [sovereign-roadmap.v1.json](../sovereign-roadmap.v1.json). This document describes the local-only evolution agent; remote multi-repository execution remains blocked until the signed host adapter is implemented.
+
+# Reaper Local Evolution Agent — Safety and Transaction Specification
 
 Automation may inspect, test, measure and propose isolated changes. Source writes are a separate capability that requires an authenticated host and a reviewable evidence trail.
 
