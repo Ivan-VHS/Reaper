@@ -56,7 +56,7 @@ A frontend may present a different workflow, but it cannot fork parsing, type ch
 
 ## Ownership boundaries
 
-Reaper owns language and compiler semantics. DAK OS (in the DAK repository) owns kernel and OS policy; Pytyliki owns host characterization; VentuSample owns all audio/DSP; OPlague owns supported device/driver lifecycle; Kaskad owns K3 mathematical authority. Integrations use documented versioned contracts, never private source imports.
+Reaper owns language and compiler semantics. Duck OS (in the DAK repository) owns kernel and OS policy; Pytyliki owns host characterization; VentuSample owns all audio/DSP; OPlague owns supported device/driver lifecycle; Kaskad owns K3 mathematical authority. Integrations use documented versioned contracts, never private source imports.
 
 ## Acceptance gates
 
