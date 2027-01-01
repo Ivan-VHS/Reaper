@@ -44,7 +44,7 @@ Stages are dependency ordered, not calendar promises. Each repository roadmap co
 
 ## 3. Reaper execution controller
 
-The pure policy module is automation/portfolio/roadmap_controller.rpr; its conformance program is tests/portfolio_roadmap_controller.rpr. It evaluates dependency readiness, allowed effect classes, pinned-base/clean-workspace/approval/idempotency/retry admission, state transitions, reforecast triggers, receipt completeness and the 13-repository completion gate.
+The pure policy module is automation/portfolio/roadmap_controller.rpr. The companion automation/portfolio/step_executor.rpr validates a candidate and builds a typed dispatch envelope for an approved host adapter; tests/portfolio_roadmap_controller.rpr exercises both modules. The controller evaluates dependency readiness, allowed effect classes, pinned-base/clean-workspace/approval/idempotency/retry admission, state transitions, reforecast triggers, receipt completeness and the 13-repository completion gate. The executor emits no command for main, an unapproved mutation, an unsafe path, a duplicate receipt, or an unbounded request.
 
 ### Automatic realization loop
 
