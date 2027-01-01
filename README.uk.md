@@ -1,19 +1,10 @@
 <!-- Reaper README · Українська · project maintainer: Ivan-VHS -->
+<!-- Reaper / editorial README identity 2027 -->
 <div align="center">
-<img src="assets/reaper-hero.svg" alt="Головна графіка мови та інструментів Reaper" width="100%" />
-<img src="assets/reaper-architecture.svg" alt="Архітектура Reaper від вихідного коду до виконання" width="49%" />
-<img src="assets/screenshots/reaper-studio.png" alt="Знімок настільного середовища Reaper Studio" width="49%" />
-
-# Reaper — мова програмування з потоком виконання
-
-**Єдине семантичне ядро. Типізований FlowIR. Перевірюване зниження. Передбачуване виконання.**
-
-[English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
-
-<img src="https://img.shields.io/badge/Language-.rpr-161616?style=for-the-badge" alt="Reaper .rpr language" />
-<img src="https://img.shields.io/badge/Pipeline-typed_FlowIR-f0c94a?style=for-the-badge" alt="Typed FlowIR" />
-<img src="https://img.shields.io/badge/Tooling-CLI%20%7C%20Studio-161616?style=for-the-badge" alt="CLI and Studio tooling" />
-<img src="https://img.shields.io/badge/README-4_languages-f0c94a?style=for-the-badge" alt="Four languages" />
+<img src="docs/brand/readme-cover-2027.svg" alt="Reaper editorial identity cover" width="100%" />
+<h1>Reaper — мова програмування з потоком виконання</h1>
+<p><strong>Єдине семантичне ядро. Типізований FlowIR. Перевірюване зниження. Передбачуване виконання.</strong></p>
+<p><a href="README.md">English</a> · <a href="README.uk.md">Українська</a> · <a href="README.ru.md">Русский</a> · <a href="README.zh-CN.md">简体中文</a></p>
 </div>
 
 ## Про проєкт
@@ -100,7 +91,14 @@ Reaper (`.rpr`) є канонічною мовою та джерелом сем�
 
 [ Ivan-VHS ](https://github.com/Ivan-VHS) · [Ліцензія](LICENSE)
 
-
 ## Архітектура Reaper-first
 
 Reaper (`.rpr`) — канонічна мова прикладної логіки, предметних правил, оркестрації, тестів і власних інструментів. Нативний код зберігається для ABI, системних інтерфейсів та обмежених runtime-цілей. Перехід виконується за поведінкою й conformance-тестами; старі реалізації не видаляються до підтвердження еквівалентності. Див. [архітектуру Reaper-first](docs/REAPER_FIRST_ARCHITECTURE_V1.md).
+
+## Візуальна айдентика та докази
+
+Обкладинка — редакційний бренд-матеріал, а не знімок продукту. Раніше доданий `assets/screenshots/reaper-studio.png` показує робочий стіл Windows із логами runner, а не Reaper Studio, тому його навмисно виключено з візуальної презентації. Справжній знімок має бути зроблений із конкретної збірки та пов’язаний із її комітом, платформою й умовами захоплення.
+
+---
+
+> 以简驭繁，以法成形。
