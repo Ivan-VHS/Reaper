@@ -2,13 +2,13 @@ import "../stdlib/ecosystem_ui_contract.rpr" as ui
 
 # Executable positive, negative and boundary fixtures for ecosystem_ui_contract.rpr.
 
-make duck := ui["eui_duck_mora_shell"]()
-assert(duck[0] == "OK", "Duck Mora surface did not validate")
-assert(duck[1][0] == ui["EUI_SCHEMA"] and duck[1][2] == "duck.mora.desktop", "Duck surface identity drifted")
-assert(duck[1][6] == "desktop_shell" and size(duck[1][11]) == 7, "Duck shell tree is incomplete")
+make dak := ui["eui_dak_mora_shell"]()
+assert(dak[0] == "OK", "DAK Mora surface did not validate")
+assert(dak[1][0] == ui["EUI_SCHEMA"] and dak[1][2] == "dak.mora.desktop", "DAK surface identity drifted")
+assert(dak[1][6] == "desktop_shell" and size(dak[1][11]) == 7, "DAK shell tree is incomplete")
 
-make launcher := duck[1][13][0]
-make launch_app := duck[1][13][1]
+make launcher := dak[1][13][0]
+make launch_app := dak[1][13][1]
 make launcher_allowed := ui["eui_transition_decision"](launcher, "closed", [], false)
 assert(launcher_allowed[0] == "ALLOW" and launcher_allowed[1][2] == "open", "unprivileged launcher transition failed")
 assert(ui["eui_transition_decision"](launcher, "open", [], false)[0] == "DENY", "stale transition was accepted")
