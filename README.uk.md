@@ -1,8 +1,8 @@
 <!-- Reaper README · Українська · project maintainer: Ivan-VHS -->
 <div align="center">
 <img src="assets/reaper-hero.svg" alt="Головна графіка мови та інструментів Reaper" width="100%" />
-<img src="assets/reaper-architecture.svg" alt="Архітектура Reaper від вихідного коду до виконання" width="32%" />
-<img src="assets/screenshots/reaper-studio.png" alt="Знімок настільного середовища Reaper Studio" width="32%" />
+<img src="assets/reaper-architecture.svg" alt="Архітектура Reaper від вихідного коду до виконання" width="49%" />
+<img src="assets/screenshots/reaper-studio.png" alt="Знімок настільного середовища Reaper Studio" width="49%" />
 
 # Reaper — мова програмування з потоком виконання
 
