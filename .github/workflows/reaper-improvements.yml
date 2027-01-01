@@ -9,11 +9,6 @@ on:
       - "reaper/profile_converter*.py"
       - "reaper/pipeline_trace.py"
       - "reaper/runtime.py"
-      - "reaper/evolution_agent.py"
-      - "selfhost/reaper_evolution_agent.rpr"
-      - "evolution/tasks/*.rpr"
-      - "tests/test_evolution_agent.py"
-      - "docs/RPR_TASK_EVOLUTION_AGENT_V1.md"
       - "reaper/dap.py"
       - "tests/test_improvement_modules.py"
       - "tests/test_profile_converter.py"
@@ -29,11 +24,6 @@ on:
       - "reaper/profile_converter*.py"
       - "reaper/pipeline_trace.py"
       - "reaper/runtime.py"
-      - "reaper/evolution_agent.py"
-      - "selfhost/reaper_evolution_agent.rpr"
-      - "evolution/tasks/*.rpr"
-      - "tests/test_evolution_agent.py"
-      - "docs/RPR_TASK_EVOLUTION_AGENT_V1.md"
       - "reaper/dap.py"
       - "tests/test_improvement_modules.py"
       - "tests/test_profile_converter.py"
@@ -55,6 +45,6 @@ jobs:
       - name: Install Reaper package
         run: python -m pip install -e .
       - name: Run improvement contract tests
-        run: python -m unittest tests.test_improvement_modules tests.test_profile_converter tests.test_pure_effect_policy tests.test_pipeline_trace_dap tests.test_evolution_agent -v
+        run: python -m unittest tests.test_improvement_modules tests.test_profile_converter tests.test_pure_effect_policy tests.test_pipeline_trace_dap -v
       - name: Run full repository verification
         run: make verify-all

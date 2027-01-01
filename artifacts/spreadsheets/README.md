@@ -14,4 +14,4 @@ Bundle:
 - 162385 bytes
 - SHA-256: `47579f28831d70b883689c6aa1c267d8ea37e300acf463e7053904fe82701be0`
 
-The workbooks were assembled as part of the RPR improvement workstream. This index records their exact hashes and provenance; it does not claim that the XLSX/ZIP binary payloads are stored in the repository.
+The workbooks are generated deliverables in the ChatGPT conversation. The GitHub connector available for this change can create UTF-8 files and Git blobs from base64 text but does not expose a direct binary-file upload endpoint from the local workspace. Therefore this index records exact hashes and provenance; it does not claim that the XLSX/ZIP binary payloads are stored in the repository.
