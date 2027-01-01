@@ -1,0 +1,25 @@
+{
+  "schema": "reaper.runtime-registry.v1",
+  "primary_language": "reaper",
+  "extension": ".rpr",
+  "standalone": true,
+  "python_policy": "retired",
+  "native_compiler": "reaper-c",
+  "self_exec_entry": "runtime/reaper_self_exec.rpr",
+  "host_bridge_header": "include/reaper/self_exec.h",
+  "host_bridge_source": "src/self_exec.c",
+  "repositories": [
+    "Ivan-VHS/Reaper",
+    "Ivan-VHS/DAK",
+    "Ivan-VHS/DIND",
+    "Ivan-VHS/Builder-UPT",
+    "Ivan-VHS/Noi",
+    "Ivan-VHS/Kungen",
+    "Ivan-VHS/SAM",
+    "Ivan-VHS/Kaskad",
+    "Ivan-VHS/VentuSample",
+    "Ivan-VHS/Pytyliki",
+    "Ivan-VHS/OPlague",
+    "Ivan-VHS/Potreby"
+  ]
+}
