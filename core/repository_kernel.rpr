@@ -1,0 +1,60 @@
+# Reaper Unified Repository Kernel v1.
+# This is the canonical language-level catalogue. Native execution is performed only
+# by the C17 host ABI after an owner adapter is explicitly registered.
+make REPOSITORY_KERNEL_SCHEMA := "reaper.repository-kernel.v1"
+make REPOSITORY_KERNEL_VERSION := 1
+make REPOSITORY_COUNT := 13
+make REPOSITORY_ROWS := [
+    {"id": "reaper", "repository": "Ivan-VHS/Reaper", "role": "canonical-language-and-toolchain", "provider_state": "in_process_core", "provider_contract": "core/repository_kernel.rpr"},
+    {"id": "dak", "repository": "Ivan-VHS/DAK", "role": "operating-system-kernel", "provider_state": "contract_only", "provider_contract": "integrations/reaper/provider.v1.json"},
+    {"id": "pytyliki", "repository": "Ivan-VHS/Pytyliki", "role": "native-hardware-and-compute", "provider_state": "contract_only", "provider_contract": "integrations/reaper/provider.v1.json"},
+    {"id": "oplague", "repository": "Ivan-VHS/OPlague", "role": "device-and-driver-safety", "provider_state": "contract_only", "provider_contract": "integrations/reaper/provider.v1.json"},
+    {"id": "ventusample", "repository": "Ivan-VHS/VentuSample", "role": "audio-and-dsp", "provider_state": "contract_only", "provider_contract": "integrations/reaper/provider.v1.json"},
+    {"id": "kaskad", "repository": "Ivan-VHS/Kaskad", "role": "exact-mathematics-and-research", "provider_state": "contract_only", "provider_contract": "integrations/reaper/provider.v1.json"},
+    {"id": "sam", "repository": "Ivan-VHS/SAM", "role": "guarded-git-delivery", "provider_state": "contract_only", "provider_contract": "integrations/reaper/provider.v1.json"},
+    {"id": "kungen", "repository": "Ivan-VHS/Kungen", "role": "curriculum-and-knowledge", "provider_state": "contract_only", "provider_contract": "integrations/reaper/provider.v1.json"},
+    {"id": "potreby", "repository": "Ivan-VHS/Potreby", "role": "fighting-game-runtime", "provider_state": "contract_only", "provider_contract": "integrations/reaper/provider.v1.json"},
+    {"id": "dind", "repository": "Ivan-VHS/DIND", "role": "creative-production-orchestration", "provider_state": "contract_only", "provider_contract": "integrations/reaper/provider.v1.json"},
+    {"id": "noi", "repository": "Ivan-VHS/Noi", "role": "local-media-review-and-image-pipeline", "provider_state": "contract_only", "provider_contract": "integrations/reaper/provider.v1.json"},
+    {"id": "builder-upt", "repository": "Ivan-VHS/Builder-UPT", "role": "build-toolchain-and-artifact-delivery", "provider_state": "contract_only", "provider_contract": "integrations/reaper/provider.v1.json"},
+    {"id": "hope-you-rise", "repository": "Ivan-VHS/HopeYouRise", "role": "deterministic-game-engine", "provider_state": "contract_only", "provider_contract": "src/integrations/reaper/hyr/provider.v1.json"}
+]
+
+export craft repository_catalog_v1() {
+    yield REPOSITORY_ROWS
+}
+
+export craft repository_find_v1(repository_id) {
+    each row in REPOSITORY_ROWS {
+        if (row["id"] == repository_id) {
+            yield row
+        }
+    }
+    yield nothing
+}
+
+export craft repository_catalog_valid_v1() {
+    make identifiers := []
+    each row in REPOSITORY_ROWS {
+        if (row["id"] in identifiers) {
+            yield false
+        }
+        make _ := identifiers["append"](row["id"])
+    }
+    yield size(identifiers) == REPOSITORY_COUNT
+        and size(REPOSITORY_ROWS) == REPOSITORY_COUNT
+}
+
+export craft repository_kernel_manifest_v1() {
+    yield {
+        "schema": REPOSITORY_KERNEL_SCHEMA,
+        "version": REPOSITORY_KERNEL_VERSION,
+        "repository_count": REPOSITORY_COUNT,
+        "canonical_language": "Reaper",
+        "native_entrypoint": "reaper_repository_call_v1",
+        "provider_registration": "reaper_repository_provider_register_v1",
+        "effect_policy": "repository allowlist plus explicit per-call grant; deny by default",
+        "runtime_state": "dispatcher implemented; external native providers require registration",
+        "catalog_valid": repository_catalog_valid_v1()
+    }
+}
