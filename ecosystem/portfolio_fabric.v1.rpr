@@ -1,0 +1,126 @@
+# Reaper Portfolio Fabric v1 — executable topology and ownership contract.
+# This program validates local graph declarations; it does not call networks or peer runtimes.
+
+make project_ids := [
+    "reaper",
+    "pytyliki",
+    "oplague",
+    "ventusample",
+    "dak",
+    "kaskad",
+    "sam",
+    "kungen",
+    "potreby",
+    "dind",
+    "noi",
+    "builder-upt",
+    "hope-you-rise"
+]
+
+make route_rows := [
+    ["hub-context-pytyliki", "reaper", "pytyliki", "reaper.project-context.v1", "none", "contract-only"],
+    ["hub-export-pytyliki-hardware-profile", "pytyliki", "reaper", "pytyliki.hardware-profile.v1", "none", "contract-only"],
+    ["hub-export-pytyliki-native-diagnostics", "pytyliki", "reaper", "pytyliki.native-diagnostics.v1", "none", "contract-only"],
+    ["hub-context-oplague", "reaper", "oplague", "reaper.project-context.v1", "none", "contract-only"],
+    ["hub-export-oplague-device-evidence", "oplague", "reaper", "oplage.device-evidence.v1", "none", "contract-only"],
+    ["hub-context-ventusample", "reaper", "ventusample", "reaper.project-context.v1", "none", "contract-only"],
+    ["hub-export-ventusample-offline-pack", "ventusample", "reaper", "ventusample.offline-pack.v1", "none", "contract-only"],
+    ["hub-export-ventusample-render-receipt", "ventusample", "reaper", "ventusample.render-receipt.v1", "none", "contract-only"],
+    ["hub-context-dak", "reaper", "dak", "reaper.project-context.v1", "none", "contract-only"],
+    ["hub-export-dak-target-profile", "dak", "reaper", "dak.target-profile.v1", "none", "contract-only"],
+    ["hub-export-dak-service-contract", "dak", "reaper", "dak.service-contract.v1", "none", "contract-only"],
+    ["hub-context-kaskad", "reaper", "kaskad", "reaper.project-context.v1", "none", "contract-only"],
+    ["hub-export-kaskad-research-evidence", "kaskad", "reaper", "kaskad.research-evidence.v1", "none", "contract-only"],
+    ["hub-context-sam", "reaper", "sam", "reaper.project-context.v1", "none", "contract-only"],
+    ["hub-export-sam-delivery-decision", "sam", "reaper", "sam.delivery-decision.v1", "none", "contract-only"],
+    ["hub-export-sam-merge-evidence", "sam", "reaper", "sam.merge-evidence.v1", "none", "contract-only"],
+    ["hub-context-kungen", "reaper", "kungen", "reaper.project-context.v1", "none", "contract-only"],
+    ["hub-export-kungen-handbook-index", "kungen", "reaper", "kungen.handbook-index.v1", "none", "contract-only"],
+    ["hub-context-potreby", "reaper", "potreby", "reaper.project-context.v1", "none", "contract-only"],
+    ["hub-export-potreby-game-content-manifest", "potreby", "reaper", "potreby.game-content-manifest.v1", "none", "contract-only"],
+    ["hub-export-potreby-audio-generation-request", "potreby", "reaper", "potreby.audio-generation-request.v1", "none", "contract-only"],
+    ["hub-context-dind", "reaper", "dind", "reaper.project-context.v1", "none", "contract-only"],
+    ["hub-export-dind-media-delivery-manifest", "dind", "reaper", "dind.media-delivery-manifest.v1", "none", "contract-only"],
+    ["hub-export-dind-production-plan", "dind", "reaper", "dind.production-plan.v1", "none", "contract-only"],
+    ["hub-export-dind-audio-generation-request", "dind", "reaper", "dind.audio-generation-request.v1", "none", "contract-only"],
+    ["hub-context-noi", "reaper", "noi", "reaper.project-context.v1", "none", "contract-only"],
+    ["hub-export-noi-media-review-receipt", "noi", "reaper", "noi.media-review-receipt.v1", "none", "contract-only"],
+    ["hub-context-builder-upt", "reaper", "builder-upt", "reaper.project-context.v1", "none", "contract-only"],
+    ["hub-export-builder-upt-build-receipt", "builder-upt", "reaper", "builder-upt.build-receipt.v1", "none", "contract-only"],
+    ["hub-export-builder-upt-artifact-inventory", "builder-upt", "reaper", "builder-upt.artifact-inventory.v1", "none", "contract-only"],
+    ["hub-context-hope-you-rise", "reaper", "hope-you-rise", "reaper.project-context.v1", "none", "contract-only"],
+    ["hub-export-hope-you-rise-engine-capability", "hope-you-rise", "reaper", "hyr.engine-capability.v1", "none", "contract-only"],
+    ["hub-export-hope-you-rise-simulation-receipt", "hope-you-rise", "reaper", "hyr.simulation-receipt.v1", "none", "contract-only"],
+    ["hub-special-pytyliki-build-intent", "reaper", "pytyliki", "reaper.build-intent.v1", "none", "contract-only"],
+    ["hub-special-dak-build-intent", "reaper", "dak", "reaper.build-intent.v1", "none", "contract-only"],
+    ["hub-special-kaskad-research-validation-request", "reaper", "kaskad", "reaper.research-validation-request.v1", "none", "contract-only"],
+    ["hub-special-sam-delivery-evidence", "reaper", "sam", "reaper.delivery-evidence.v1", "none", "contract-only"],
+    ["hub-special-kungen-reader-navigation", "reaper", "kungen", "reaper.reader-navigation.v1", "none", "contract-only"],
+    ["hub-special-noi-review-project", "reaper", "noi", "reaper.review-project.v1", "none", "contract-only"],
+    ["hub-special-builder-upt-build-intent", "reaper", "builder-upt", "reaper.build-intent.v1", "none", "contract-only"],
+    ["hub-special-hope-you-rise-runtime-target", "reaper", "hope-you-rise", "reaper.runtime-target.v1", "none", "contract-only"],
+    ["peer-pytyliki-dak-hardware-profile", "pytyliki", "dak", "pytyliki.hardware-profile.v1", "reaper", "contract-only"],
+    ["peer-dak-pytyliki-target-profile", "dak", "pytyliki", "dak.target-profile.v1", "reaper", "contract-only"],
+    ["peer-oplague-dak-device-evidence", "oplague", "dak", "oplage.device-evidence.v1", "reaper", "contract-only"],
+    ["peer-dak-oplague-service-contract", "dak", "oplague", "dak.service-contract.v1", "reaper", "contract-only"],
+    ["peer-hope-you-rise-potreby-engine-capability", "hope-you-rise", "potreby", "hyr.engine-capability.v1", "reaper", "contract-only"],
+    ["peer-potreby-hope-you-rise-game-content-manifest", "potreby", "hope-you-rise", "potreby.game-content-manifest.v1", "reaper", "contract-only"],
+    ["peer-ventusample-potreby-offline-pack", "ventusample", "potreby", "ventusample.offline-pack.v1", "reaper", "contract-only"],
+    ["peer-potreby-ventusample-audio-generation-request", "potreby", "ventusample", "potreby.audio-generation-request.v1", "reaper", "contract-only"],
+    ["peer-ventusample-dind-offline-pack", "ventusample", "dind", "ventusample.offline-pack.v1", "reaper", "contract-only"],
+    ["peer-dind-ventusample-audio-generation-request", "dind", "ventusample", "dind.audio-generation-request.v1", "reaper", "contract-only"],
+    ["peer-dind-noi-media-delivery-manifest", "dind", "noi", "dind.media-delivery-manifest.v1", "reaper", "contract-only"],
+    ["peer-noi-dind-media-review-receipt", "noi", "dind", "noi.media-review-receipt.v1", "reaper", "contract-only"],
+    ["peer-builder-upt-sam-build-receipt", "builder-upt", "sam", "builder-upt.build-receipt.v1", "reaper", "contract-only"],
+    ["peer-sam-builder-upt-delivery-decision", "sam", "builder-upt", "sam.delivery-decision.v1", "reaper", "contract-only"]
+]
+
+craft count_items(items) {
+    vary total := 0
+    each item in items { change total := total + 1 }
+    yield total
+}
+
+craft contains_id(items, wanted) {
+    vary found := false
+    each item in items {
+        when item == wanted { change found := true }
+    }
+    yield found
+}
+
+craft route_graph_is_valid() {
+    vary valid := count_items(project_ids) == 13 and count_items(route_rows) == 55
+    vary seen_ids := []
+    each route in route_rows {
+        when count_items(route) != 6 { change valid := false }
+        when contains_id(project_ids, route[1]) == false { change valid := false }
+        when contains_id(project_ids, route[2]) == false { change valid := false }
+        when route[1] == route[2] { change valid := false }
+        when contains_id(seen_ids, route[0]) { change valid := false }
+        change seen_ids := seen_ids + [route[0]]
+        when route[1] != "reaper" and route[2] != "reaper" {
+            when route[4] != "reaper" { change valid := false }
+        }
+        when route[1] == "reaper" or route[2] == "reaper" {
+            when route[4] != "none" { change valid := false }
+        }
+        when route[5] != "contract-only" { change valid := false }
+    }
+    each peer_id in project_ids {
+        when peer_id != "reaper" {
+            vary inbound := false
+            vary outbound := false
+            each route in route_rows {
+                when route[1] == "reaper" and route[2] == peer_id { change inbound := true }
+                when route[1] == peer_id and route[2] == "reaper" { change outbound := true }
+            }
+            when inbound == false or outbound == false { change valid := false }
+        }
+    }
+    yield valid
+}
+
+assert(route_graph_is_valid(), "portfolio graph has 13 nodes, unique routes, two-way hub and Reaper mediation")
+assert(not contains_id(project_ids, "unknown-project"), "unknown projects must not be admitted")
+emit "REAPER_PORTFOLIO_FABRIC_V1:PASS"
