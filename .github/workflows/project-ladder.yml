@@ -5,6 +5,8 @@ on:
     branches: [main, "feat/**", "integration/**"]
   pull_request:
     branches: [main]
+  schedule:
+    - cron: "41 05 * * 0"
   workflow_dispatch:
 
 permissions:
@@ -12,6 +14,7 @@ permissions:
 
 jobs:
   maturity:
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     name: Validate cumulative maturity gates
     runs-on: ubuntu-latest
     timeout-minutes: 10

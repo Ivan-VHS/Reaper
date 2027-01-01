@@ -1,0 +1,28 @@
+name: Prose quality
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "46 05 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  markdown-review:
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    name: Markdown editorial diagnostics
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Report obvious prose issues
+        run: python tools/check_prose_quality.py
