@@ -192,3 +192,12 @@ export craft hyr_audio_contract_valid() {
         HYR_AUDIO_MAX_BLOCK_FRAMES == 2048 and
         size(HYR_AUDIO_BUSES) == 8
 }
+
+export craft hyr_audio_contract_valid() {
+    yield HYR_AUDIO_SCHEMA == "hope-you-rise.audio/v1" and
+        HYR_AUDIO_PROVIDER_SCHEMA == "ventusample.game-audio/v1" and
+        HYR_AUDIO_MAX_VOICES == 64 and
+        HYR_AUDIO_MAX_COMMANDS == 256 and
+        HYR_AUDIO_MAX_BLOCK_FRAMES == 2048 and
+        size(HYR_AUDIO_BUSES) == 8
+}

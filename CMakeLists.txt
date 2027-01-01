@@ -1972,16 +1972,42 @@ else()
     target_compile_options(reaper_hope_you_rise_presentation PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+add_library(reaper_hope_you_rise_architecture STATIC src/hope_you_rise_architecture.c)
+target_include_directories(reaper_hope_you_rise_architecture PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_hope_you_rise_architecture PRIVATE /W4 /UNDEBUG)
+else()
+    target_compile_options(reaper_hope_you_rise_architecture PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+# One consumer-facing product target composes the existing HYR engine and
+# Reaper-owned combat, presentation and architecture contracts. No duplicate
+# runtime implementation is introduced at this integration boundary.
+add_library(hope_you_rise_runtime INTERFACE)
+add_library(HopeYouRise::Runtime ALIAS hope_you_rise_runtime)
+target_link_libraries(hope_you_rise_runtime INTERFACE
+    hyr
+    reaper_hope_you_rise_combat
+    reaper_hope_you_rise_presentation
+    reaper_hope_you_rise_architecture
+)
+target_compile_features(hope_you_rise_runtime INTERFACE c_std_17)
+
 if(REAPER_BUILD_TESTS)
     add_executable(reaper-hyr-combat-tests tests/test_hope_you_rise_combat.c)
-    target_link_libraries(reaper-hyr-combat-tests PRIVATE reaper_hope_you_rise_combat)
+    target_link_libraries(reaper-hyr-combat-tests PRIVATE HopeYouRise::Runtime)
     reaper_enable_native_test_assertions(reaper-hyr-combat-tests)
     add_test(NAME hope-you-rise-combat-policy COMMAND reaper-hyr-combat-tests)
 
     add_executable(reaper-hyr-presentation-tests tests/test_hope_you_rise_presentation.c)
-    target_link_libraries(reaper-hyr-presentation-tests PRIVATE reaper_hope_you_rise_presentation)
+    target_link_libraries(reaper-hyr-presentation-tests PRIVATE HopeYouRise::Runtime)
     reaper_enable_native_test_assertions(reaper-hyr-presentation-tests)
     add_test(NAME hope-you-rise-sprite-presentation COMMAND reaper-hyr-presentation-tests)
+
+    add_executable(reaper-hyr-architecture-tests tests/test_hope_you_rise_architecture.c)
+    target_link_libraries(reaper-hyr-architecture-tests PRIVATE HopeYouRise::Runtime)
+    reaper_enable_native_test_assertions(reaper-hyr-architecture-tests)
+    add_test(NAME hope-you-rise-architecture-policy COMMAND reaper-hyr-architecture-tests)
 endif()
 
 add_library(reaper_fundamental_atoms STATIC src/fundamental_atoms.c)
