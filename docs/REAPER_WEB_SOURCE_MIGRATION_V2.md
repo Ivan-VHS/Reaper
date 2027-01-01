@@ -104,3 +104,10 @@ The following Reaper sources are now materialized in this branch rather than res
 - The smoke fixtures `examples/web_migration_product_smoke.rpr` and `examples/hyr_frame_inspector_smoke.rpr` compile the product surfaces and test the frame utility functions.
 
 This is a first executable conversion batch, not completion of the 1,331-file inventory. In particular, the current browser host still forwards named events to a host adapter; it does not yet resolve and execute arbitrary Reaper handler functions inside the browser. File decoding, canvas drawing, clipboard access and PNG encoding remain explicit host services. Legacy HTML/CSS/JS stays in place until each exact source has differential behavior, interaction, visual, accessibility, capability, target-build and rollback evidence.
+
+
+### Product-site conversion extension
+
+A shared semantic builder `stdlib/ivhs_product_site.rpr` and twelve product-specific sources under `applications/*/product_site.rpr` now re-author the main product-site content for Pytyliki, OPlague, VentuSample, DAK, Kaskad, SAM, Kungen, Potreby, DIND, Noi, Builder-UPT and Reaper. These sources preserve the first-release hero statement, capability cards, workflow stages, explicit scope boundaries, repository and README links. Layout is expressed through Reaper semantic layout, spacing, surface, type and responsive grid tokens rather than copied CSS selectors.
+
+The exact original HTML/CSS files remain present. This first product-site source pass preserves the primary information architecture, not every decorative detail, embedded style declaration, animation, or external link in each legacy page. Visual comparison and per-surface refinement are still required. The corresponding `examples/web_migration_product_site_smoke.rpr` fixture is included in the Reaper CI gate.
