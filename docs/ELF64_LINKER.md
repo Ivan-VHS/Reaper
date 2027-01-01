@@ -48,6 +48,14 @@ range symbols). The current DAK boot workflow still uses its pinned LLD
 linker script; replacing it requires those symbols and exact PT_LOAD parity
 to be qualified against the DAK kernel's existing Limine ABI.
 
+The profile also validates all non-request PT_LOAD file/memory ranges,
+requires canonical high-half virtual extents, enforces the x86-64 52-bit
+physical-address bound and preserves p_vaddr while deriving p_paddr from the
+requested physical base. Its dedicated test exercises a distinct
+virtual/physical mapping and rejects a kernel object set without the required
+markers.
+
+
 ## DAK kernel artifact admission
 
 `reaper_dak_kernel_image_build` is the DAK-specific layer above this linker.
