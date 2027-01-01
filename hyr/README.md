@@ -61,3 +61,16 @@ HYR is a bounded engine foundation, not a complete commercial game or a drop-in 
 - Host input must be normalized, ordered and supplied for an identified simulation tick.
 
 A hash is a divergence detector, not an authentication signature or anti-cheat proof.
+
+
+## Agent runtime
+
+The `hyr_ai` static library adds deterministic Behavior Trees, bounded GOAP planning, Utility AI selection, round-robin agent scheduling, four-way grid A* navigation and a guarded external LLM/RL proposal boundary. It reuses `HyrHandle` and caller-owned scratch memory; inference, Python, network clients and model weights remain outside the fixed-step runtime.
+
+- Behavior graphs: maximum 64 nodes; cycles and invalid node arity are rejected.
+- GOAP: maximum 32 actions and 256 explored states; positive costs and stable action IDs.
+- Navigation: at most 4,096 cells with deterministic neighbour ordering.
+- Scheduling: up to 128 generation-qualified agents per call.
+- Model bridge: exact tick, actor generation and game-provided legal-action allowlist; rejected proposals use the declared deterministic fallback.
+
+See [AI Agent Runtime v1](docs/AI_AGENT_RUNTIME_V1.md) and [Ecosystem Adapters v2](../../docs/HYR_ECOSYSTEM_ADAPTERS_V2.md). The AI runtime is a reusable decision substrate, not a built-in LLM or RL inference engine.
