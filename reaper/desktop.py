@@ -107,23 +107,96 @@ class ReaperStudio(tk.Tk):
         self.protocol("WM_DELETE_WINDOW", self._on_close)
 
     def _configure_styles(self) -> None:
+        """Apply the active semantic palette to native Studio controls."""
         style = ttk.Style(self)
         try:
             style.theme_use("clam")
         except tk.TclError:
             pass
-        style.configure("Treeview", rowheight=42)
+
+        palette = getattr(self, "_dak_palette", {})
+        page = palette.get("bg", "#050505")
+        surface = palette.get("surface", "#101010")
+        raised = palette.get("elevated", "#181818")
+        foreground = palette.get("fg", "#FFFFFF")
+        secondary = palette.get("secondary", "#D8D8D8")
+        muted = palette.get("muted", "#A3A3A3")
+        accent = palette.get("brand", palette.get("blue", "#FFE600"))
+        border = palette.get("border", "#343434")
+        selection = palette.get("selection", "#3B3000")
+
         try:
             installed = {family.casefold(): family for family in tkfont.families(self)}
         except tk.TclError:
             installed = {}
-        heading_font = next(
-            (installed[name.casefold()] for name in ("Caveat", "Marck Script", "Lobster") if name.casefold() in installed),
-            "Segoe UI Semibold",
+        ui_font = next(
+            (installed[name.casefold()] for name in ("Inter", "Segoe UI Variable", "Segoe UI")
+             if name.casefold() in installed),
+            "TkDefaultFont",
         )
-        style.configure("PaneTitle.TLabel", font=(heading_font, 18))
-        style.configure("Toolbar.TButton", padding=(12, 9), focusthickness=3)
+        mono_font = next(
+            (installed[name.casefold()] for name in ("JetBrains Mono", "IBM Plex Mono", "Cascadia Code", "Consolas")
+             if name.casefold() in installed),
+            "TkFixedFont",
+        )
 
+        style.configure(".", font=(ui_font, 10), background=page, foreground=foreground)
+        style.configure("TFrame", background=page)
+        style.configure("TLabel", background=page, foreground=foreground, font=(ui_font, 10))
+        style.configure(
+            "PaneTitle.TLabel", background=surface, foreground=accent,
+            font=(ui_font, 12, "bold"), padding=(6, 8),
+        )
+        style.configure(
+            "Toolbar.TButton", font=(ui_font, 9, "bold"), padding=(14, 10),
+            focusthickness=2, background=raised, foreground=foreground,
+            bordercolor=border,
+        )
+        style.map(
+            "Toolbar.TButton",
+            background=[("pressed", selection), ("active", raised)],
+            foreground=[("disabled", muted), ("active", accent)],
+            bordercolor=[("focus", accent), ("active", accent)],
+        )
+        style.configure(
+            "TButton", font=(ui_font, 9, "bold"), padding=(11, 8),
+            background=raised, foreground=foreground, bordercolor=border,
+            focusthickness=2,
+        )
+        style.map(
+            "TButton",
+            background=[("pressed", selection), ("active", surface)],
+            foreground=[("disabled", muted), ("active", accent)],
+            bordercolor=[("focus", accent), ("active", accent)],
+        )
+        style.configure("TNotebook", background=page, borderwidth=0, tabmargins=(3, 4, 3, 0))
+        style.configure(
+            "TNotebook.Tab", font=(ui_font, 9, "bold"), padding=(14, 9),
+            background=raised, foreground=muted,
+        )
+        style.map(
+            "TNotebook.Tab",
+            background=[("selected", surface), ("active", raised)],
+            foreground=[("selected", accent), ("active", foreground)],
+        )
+        style.configure(
+            "Treeview", rowheight=36, background=surface, fieldbackground=surface,
+            foreground=secondary, borderwidth=0, font=(ui_font, 9),
+        )
+        style.configure(
+            "Treeview.Heading", background=raised, foreground=accent,
+            font=(mono_font, 8, "bold"), relief="flat", padding=(10, 8),
+        )
+        style.map(
+            "Treeview", background=[("selected", selection)],
+            foreground=[("selected", foreground)],
+        )
+        style.configure("TPanedwindow", background=page)
+        style.configure("TSeparator", background=border)
+        style.configure(
+            "TScrollbar", background=raised, troughcolor=page,
+            bordercolor=page, arrowcolor=muted,
+        )
     def _build_brand_strip(self) -> None:
         """Paint the shared white-blue-red identity without changing editor layout."""
         strip = tk.Frame(self, height=5, bd=0, highlightthickness=0)
@@ -777,7 +850,7 @@ class ReaperStudio(tk.Tk):
 
         editor_shell = ttk.Frame(editor_frame)
         editor_shell.pack(fill="both", expand=True)
-        self.line_numbers = tk.Canvas(editor_shell, width=48, highlightthickness=0, background="#f1f5f9")
+        self.line_numbers = tk.Canvas(editor_shell, width=52, highlightthickness=0, background="#181818")
         self.line_numbers.pack(side="left", fill="y")
         self.editor = ScrolledText(
             editor_shell, wrap="none", undo=True, maxundo=-1,
@@ -926,7 +999,8 @@ class ReaperStudio(tk.Tk):
             self.run_button.set_palette(self._studio_palette)
 
     def _apply_editor_visuals(self) -> None:
-        """Apply Reaper 2027 opaque source and syntax surfaces."""
+        """Keep the code editor, syntax colors and line gutter in the active theme."""
+        self._configure_styles()
         palette = getattr(self, "_dak_palette", {})
         theme_name = getattr(self, "_dak_theme", self._theme_name)
         dark = theme_name in {"dark", "night"}
