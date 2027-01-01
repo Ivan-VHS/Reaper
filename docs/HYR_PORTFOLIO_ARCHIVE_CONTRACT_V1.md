@@ -35,7 +35,7 @@ Any failed check blocks packaging. A workflow artifact is not a release until th
 
 - HopeYouRise owns reusable C17 engine mechanisms, the versioned editor ABI and the bounded desktop integration shell.
 - Reaper owns language-side policy, gameplay contracts and the global contribution matrix.
-- Duck owns operating-system and user-space host providers.
+- DAK owns operating-system and user-space host providers.
 - Potreby and other consuming games own game-domain rules, roster, content and balance.
 - VentuSample owns creative audio, DSP and audio rendering; the engine bundle does not add an audio runtime.
 - The ZIP preserves upstream license and notice files; it does not relicense companion code under the HopeYouRise root license.

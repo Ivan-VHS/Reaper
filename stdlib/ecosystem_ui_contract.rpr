@@ -225,7 +225,7 @@ export craft eui_transition_decision(event, current_state, granted_capabilities,
 }
 
 # First application surfaces are real Reaper-authored descriptors, not mock HTML.
-export craft eui_duck_mora_shell() {
+export craft eui_dak_mora_shell() {
     make nodes := [
         eui_node(1, 0, "desktop_shell", "DAK desktop shell", 0, 1600, 900, true),
         eui_node(2, 1, "navigation_rail", "Primary navigation", 1, 80, 760, true),
@@ -244,7 +244,7 @@ export craft eui_duck_mora_shell() {
         eui_event("launcher.open", "closed", "open", "show_launcher", "none", false),
         eui_event("application.launch", "open", "running", "launch_selected_application", "apps.launch", true)
     ]
-    yield eui_surface("duck.mora.desktop", "Ivan-VHS/DAK", "DAK · Mora Desktop",
+    yield eui_surface("dak.mora.desktop", "Ivan-VHS/DAK", "DAK · Mora Desktop",
         1, "dock", "DAK desktop", 1600, 900, nodes, states, events, ["apps.launch"])
 }
 

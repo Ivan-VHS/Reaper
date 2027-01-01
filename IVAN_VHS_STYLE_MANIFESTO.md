@@ -128,7 +128,7 @@ The live GitHub-connected Ivan-VHS portfolio contains 13 repositories. Every use
 | [Pytyliki](https://github.com/Ivan-VHS/Pytyliki) | Native C11 processor diagnostics and bounded hardware measurements. |
 | [OPlague](https://github.com/Ivan-VHS/OPlague) | Device/driver inspection, compatibility evidence and guarded management workflows. |
 | [VentuSample](https://github.com/Ivan-VHS/VentuSample) | Sole owner of audio production, sample creation, DSP and music workstation functionality. |
-| [DAK](https://github.com/Ivan-VHS/DAK) | Duck operating-system project; DAK remains the repository slug. |
+| [DAK](https://github.com/Ivan-VHS/DAK) | DAK operating-system project; native kernel/platform runtime. |
 | [Kaskad](https://github.com/Ivan-VHS/Kaskad) | Mathematical research corpus and exact reference implementations. |
 | [SAM](https://github.com/Ivan-VHS/SAM) | Guarded GitHub delivery, pull-request policy and merge orchestration. |
 | [Kungen](https://github.com/Ivan-VHS/Kungen) | Karate school methodology, curriculum and governance handbook. |
@@ -138,7 +138,7 @@ The live GitHub-connected Ivan-VHS portfolio contains 13 repositories. Every use
 | [Builder-UPT](https://github.com/Ivan-VHS/Builder-UPT) | Local build planning, guarded execution, receipts and release packaging. |
 | [HopeYouRise](https://github.com/Ivan-VHS/HopeYouRise) | Reusable bounded C17 game-engine runtime (HYR), deterministic simulation and staged rendering foundations. |
 
-Cross-repository execution is mandatory without collapsing ownership. Each project contributes through the implementation, contract, adapter, test, verification, tooling, research, documentation or other durable artifact that fits its actual role. Audio production remains owned by VentuSample; merge actuation remains guarded by SAM; operating-system product naming is Duck (repository slug DAK); Reaper remains the programming language and portfolio coordinator.
+Cross-repository execution is mandatory without collapsing ownership. Each project contributes through the implementation, contract, adapter, test, verification, tooling, research, documentation or other durable artifact that fits its actual role. Audio production remains owned by VentuSample; merge actuation remains guarded by SAM; operating-system product naming is DAK; Reaper remains the programming language and portfolio coordinator.
 
 ## 8. Adoption and review
 

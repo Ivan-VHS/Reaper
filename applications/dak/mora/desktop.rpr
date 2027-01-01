@@ -58,7 +58,7 @@ make reaper_event := web["event"]("click", "open_reaper_studio")
 make kaskad_event := web["event"]("click", "open_kaskad")
 make notification_event := web["event"]("click", "open_notifications")
 
-make brand := web["node"]("heading", "duck-brand",
+make brand := web["node"]("heading", "dak-brand",
     [["text", "DAK"], ["accessible_name", "DAK operating system"]],
     title_style[1], [], [])
 make workspace_title := web["node"]("heading", "workspace-title",
@@ -188,7 +188,7 @@ make dock := web["node"]("row", "application-dock",
     [["accessible_name", "Application dock"]],
     dock_style[1], [], [dock_files[1], dock_reaper[1], dock_kaskad[1], dock_launcher[1]])
 
-make root := web["node"]("screen", "duck-mora-app",
+make root := web["node"]("screen", "dak-mora-app",
     [["role", "main"], ["accessible_name", "DAK Mora desktop application"]],
     canvas_style[1], [], [main_screen[1], settings_screen[1], dock[1]])
 
@@ -200,7 +200,7 @@ assert(search_signal[0] and search_binding[0], "DAK desktop search state is vali
 assert(home_route[0] and settings_route[0], "DAK desktop routes are valid")
 
 make app := web["application"](
-    "duck.mora.desktop",
+    "dak.mora.desktop",
     root[1],
     canvas_style[1][1],
     [search_signal[1]],

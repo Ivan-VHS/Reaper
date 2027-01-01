@@ -19,7 +19,7 @@ The current increment adds **five domain systems for each of nine peer repositor
 | Pytyliki | `ecosystem/pytyliki.rpr` | Processor profile validation; bounded measurement planner; measurement evidence validator; memory-budget admission; C ABI version compatibility |
 | OPlague | `ecosystem/oplague.rpr` | Device fact validation; UDRV package manifest validation; exact hardware-ID matching; signature-metadata validation; read-only inspection planning |
 | VentuSample | `ecosystem/ventusample.rpr` | Session validation; musical timebase validation; PCM pack validation; four-slice frame planner; audio analysis envelope validation |
-| Duck platform (repository `Ivan-VHS/DAK`) | `ecosystem/duck.rpr` | Boot contract validation; service dependency ordering; scoped capability request validation; update evidence gate; read-only hardware snapshot validation |
+| DAK platform | `ecosystem/duck.rpr` | Boot contract validation; service dependency ordering; scoped capability request validation; update evidence gate; read-only hardware snapshot validation |
 | Kaskad | `ecosystem/kaskad.rpr` | Base-1000 group validation; exact bounded K3 addition; claim ledger validation; finite experiment validation; proof-result admission |
 | Ynifed | `ecosystem/ynifed.rpr` | Decision record validation; YNI graph validation; bounded read-oriented NQL plan; typed YNQ record validation; strict proof admission |
 | MEMENTO | `ecosystem/memento.rpr` | RIFT sticker validation; lifecycle transition gate; explicit-time notification projection; workspace validation; stale-safe restore guard |
@@ -53,7 +53,7 @@ A passing source check establishes parsing and semantic validation for the invok
 
 **VentuSample** remains the audio workstation and owner of offline sample generation, DSP, musical export and audio files. Reaper validates deterministic session/timebase/pack contracts and plans slice boundaries. Reaper does not render, play, capture or own audio kernels.
 
-**Duck** remains the platform and operating-system owner. Reaper validates boot metadata, service graphs, capability requests and update evidence. Actual syscalls, kernel operations, update transactions, package installation and device access remain with a separately authorized Duck host adapter.
+**DAK** remains the platform and operating-system owner. Reaper validates boot metadata, service graphs, capability requests and update evidence. Actual syscalls, kernel operations, update transactions, package installation and device access remain with a separately authorized DAK host adapter.
 
 **Kaskad** remains the canonical owner of finite K3 definitions and mathematical research records. The Reaper addition performs exact finite radix-1000 addition over least-significant-first coefficient arrays and checks evidence linkage. A calculated value is not a proof of a conjecture.
 

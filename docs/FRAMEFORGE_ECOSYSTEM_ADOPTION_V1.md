@@ -10,7 +10,7 @@
 
 - **Reaper:** project policy, versioned interchange semantics, workflow orchestration, deterministic validation and adapter contracts.
 - **Pytyliki:** future bounded host characterization and optional native mechanisms only after an explicit ABI and conformance evidence. It is not a second renderer in this increment.
-- **DAK / Duck:** native desktop application, C11 timeline/keyframe evaluator, user-space image composition, file dialogs, process supervision and optional local FFmpeg invocation. The app is not kernel code and receives no privileged capability.
+- **DAK:** native desktop application, C11 timeline/keyframe evaluator, user-space image composition, file dialogs, process supervision and optional local FFmpeg invocation. The app is not kernel code and receives no privileged capability.
 - **Potreby:** domain-owned fighting-game motion data and 60 Hz combat truth. FrameForge may import/export presentation clips; it cannot change hitboxes, fighter identity, timing or simulation state.
 - **VentuSample:** optional offline soundtrack and final audio asset production. FrameForge itself is silent and owns no audio engine.
 - **Kaskad:** research-only reference for deterministic timing/interpolation analysis. Visual output is not mathematical proof and must not alter research claims.
@@ -34,4 +34,4 @@ Keyframes carry position, rotation, scale, opacity and outgoing easing (linear, 
 
 ## Maturity gates
 
-A file-format validator passing is not proof that a native editor was built. A C core test passing is not proof that Qt, FFmpeg, GPU acceleration or Duck kernel integration works on every host. Keep source, build, host test, native packaging, codec and domain-adapter evidence separate.
+A file-format validator passing is not proof that a native editor was built. A C core test passing is not proof that Qt, FFmpeg, GPU acceleration or DAK kernel integration works on every host. Keep source, build, host test, native packaging, codec and domain-adapter evidence separate.

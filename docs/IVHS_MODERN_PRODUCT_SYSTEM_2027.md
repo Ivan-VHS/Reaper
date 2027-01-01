@@ -32,7 +32,7 @@ Use semantic roles, not one-off hex values scattered through the UI.
 | `--ivhs-accent` | Product-owned | Brand accent and primary action |
 | `--ivhs-focus` | Product-owned, high contrast | Keyboard focus indicator |
 
-The shared Duck/Mora desktop theme specifically uses black, white and yellow. That palette is not imposed on products with established identities. KUNGEN retains Quiet Prism; OPlague retains Imperial Blue / Charcoal / Alabaster. Product accents must remain legible in light and dark modes.
+The shared DAK/Mora desktop theme specifically uses black, white and yellow. That palette is not imposed on products with established identities. KUNGEN retains Quiet Prism; OPlague retains Imperial Blue / Charcoal / Alabaster. Product accents must remain legible in light and dark modes.
 
 Semantic states are consistent across the portfolio: success, warning, danger, information, pending, blocked and disabled. Never communicate a state by color alone; pair color with a label, icon or shape.
 

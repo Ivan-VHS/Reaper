@@ -123,8 +123,8 @@
     "keyboard_navigation_required": true
   },
   "product_skins": {
-    "duck": {
-      "display_name": "Duck",
+    "dak": {
+      "display_name": "DAK",
       "repository": "Ivan-VHS/DAK",
       "primary": "#FFD800",
       "palette": {

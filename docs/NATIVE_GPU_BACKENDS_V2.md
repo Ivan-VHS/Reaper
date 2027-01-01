@@ -2,7 +2,7 @@
 
 **Policy owner:** Reaper (.rpr)  
 **Native execution owner:** Pytyliki optional CUDA Driver API / AMD HIP / Vulkan / Direct3D 12 providers  
-**Privilege and process owner:** Duck GPU service
+**Privilege and process owner:** DAK GPU service
 
 Reaper selects a provider based on device identity, generation, API, device class, advertised feature set, memory ceiling and workload type. It does not load driver libraries, create API resources, map memory or submit native commands.
 
@@ -36,7 +36,7 @@ Every device is generation-qualified. CPU software adapters must set hardware_ac
 
 The reaper.native-gpu-request/v1 record contains sequence, workload kind (graphics, compute, present or general), required features, minimum device-memory capacity, whether software providers are allowed and whether WARP is allowed.
 
-The selection result is a route description only. Duck's trusted host must re-check the caller process, capability grant, current device generation, resource ownership, byte ranges and command validity before dispatching to the API.
+The selection result is a route description only. DAK's trusted host must re-check the caller process, capability grant, current device generation, resource ownership, byte ranges and command validity before dispatching to the API.
 
 ## Verification
 
@@ -44,4 +44,4 @@ tests/native_gpu_backend_router.rpr covers CUDA/HIP compute selection, D3D12-fir
 
 ## Non-goals and maturity
 
-This policy does not establish that a shader compiler, Vulkan graphics pipeline, Direct3D 12 PSO, swapchain or CUDA Runtime compatibility layer is complete. It does not enable raw hardware access. The actual execution adapters and their test results remain independently reported by Pytyliki and the Duck system service.
+This policy does not establish that a shader compiler, Vulkan graphics pipeline, Direct3D 12 PSO, swapchain or CUDA Runtime compatibility layer is complete. It does not enable raw hardware access. The actual execution adapters and their test results remain independently reported by Pytyliki and the DAK system service.

@@ -5,7 +5,7 @@
 import "../ecosystem/pytyliki.rpr" as pytyliki
 import "../ecosystem/oplague.rpr" as oplague
 import "../ecosystem/ventusample.rpr" as ventusample
-import "../ecosystem/duck.rpr" as duck
+import "../ecosystem/dak.rpr" as dak
 import "../ecosystem/kaskad.rpr" as kaskad
 import "../ecosystem/ynifed.rpr" as ynifed
 import "../ecosystem/memento.rpr" as memento
@@ -23,7 +23,7 @@ export craft repository_catalog() {
         ["pytyliki", "Ivan-VHS/Pytyliki", "native_processor_provider", "ecosystem/pytyliki.rpr", "fcde9441e51712c1fd6b19fbdfb3712de50c75cb", "reciprocal_native_abi_partial", 86],
         ["oplague", "Ivan-VHS/OPlague", "read_only_device_evidence", "ecosystem/oplague.rpr", "59c00b62442d184d03657326ff2a33257c0aa2cb", "read_only_evidence_contract_partial", 86],
         ["ventusample", "Ivan-VHS/VentuSample", "offline_audio_workstation", "ecosystem/ventusample.rpr", "5b2088d4476ac1fb07d41bb351ba4c369610f1bc", "pack_and_analysis_contract_partial", 86],
-        ["duck", "Ivan-VHS/DAK", "duck_platform_runtime", "ecosystem/duck.rpr", "c4151c61760093f71040a6702823329ec35997dc", "host_and_policy_contract_partial", 86],
+        ["dak", "Ivan-VHS/DAK", "dak_platform_runtime", "ecosystem/dak.rpr", "c4151c61760093f71040a6702823329ec35997dc", "host_and_policy_contract_partial", 86],
         ["kaskad", "Ivan-VHS/Kaskad", "mathematical_research", "ecosystem/kaskad.rpr", "22ff1e99b824ee259623a056a28cb166ccc363d9", "finite_research_evidence", 86],
         ["ynifed", "Ivan-VHS/Ynifed", "decision_graph_and_proof", "ecosystem/ynifed.rpr", "d686c020757b23ce6f5939dd860a659e3e8724808c3b12ecaef1a1dc68d6204d", "nexus_and_contract_integration", 86],
         ["memento", "Ivan-VHS/MEMENTO", "local_first_context_records", "ecosystem/memento.rpr", "957d59c85b7f37e9e829e64f647c08d3551139721d8dd28a66414c70e29f7829", "reference_contract_integration", 86],
@@ -45,7 +45,7 @@ export craft repository_systems(identifier) {
     when identifier == "pytyliki" { yield pytyliki["systems"]() }
     when identifier == "oplague" { yield oplague["systems"]() }
     when identifier == "ventusample" { yield ventusample["systems"]() }
-    when identifier == "duck" { yield duck["systems"]() }
+    when identifier == "dak" { yield dak["systems"]() }
     when identifier == "kaskad" { yield kaskad["systems"]() }
     when identifier == "ynifed" { yield ynifed["systems"]() }
     when identifier == "memento" { yield memento["systems"]() }

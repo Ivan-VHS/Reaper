@@ -62,7 +62,7 @@ tools/ui_tokens_export.rpr is an executable Reaper entry point for inspecting/ex
 
 A shared builder at stdlib/ivhs_control_center.rpr defines a reusable Reaper control-center surface. Nine product-specific .rpr sources configure it:
 
-- applications/duck/control_center.rpr
+- applications/dak/control_center.rpr
 - applications/kaskad/control_center.rpr
 - applications/pytyliki/control_center.rpr
 - applications/oplague/control_center.rpr
@@ -72,7 +72,7 @@ A shared builder at stdlib/ivhs_control_center.rpr defines a reusable Reaper con
 - applications/kungen/control_center.rpr
 - applications/reaper/control_center.rpr
 
-Two additional, more detailed product pilots are present: applications/duck/mora/desktop.rpr and applications/kaskad/matrix_studio.rpr. The existing examples/web_browser_conformance.rpr imports all eleven product sources and both Reaper conformance fixtures, so the current web package test compiles them through the normal Reaper reference-runtime path.
+Two additional, more detailed product pilots are present: applications/dak/mora/desktop.rpr and applications/kaskad/matrix_studio.rpr. The existing examples/web_browser_conformance.rpr imports all eleven product sources and both Reaper conformance fixtures, so the current web package test compiles them through the normal Reaper reference-runtime path.
 
 These are real, source-controlled Reaper render-plan descriptors, not yet complete product integrations. Their buttons declare named host actions; they do not claim to execute those actions. DAK, Kaskad, Pytyliki, OPlague, VentuSample, Potreby, SAM and Kungen adapters must call the actual product APIs with the correct authorization and error semantics. The Kaskad starter matrix remains explicitly illustrative and does not run the solver. None of the product release builds has yet been switched to these sources.
 

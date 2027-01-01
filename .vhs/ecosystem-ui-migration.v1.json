@@ -117,7 +117,7 @@
       "inventory_status": "partial",
       "known_surfaces": [
         {
-          "id": "duck-browser-reference-desktop",
+          "id": "dak-browser-reference-desktop",
           "source_roots": [
             "desktop/"
           ],
@@ -125,12 +125,12 @@
           "status": "legacy_compatibility",
           "note": "README confirms a browser reference desktop; exact HTML/CSS/JS paths require a complete source scan.",
           "reaper_source_files": [
-            "applications/duck/mora/desktop.rpr"
+            "applications/dak/mora/desktop.rpr"
           ],
           "reaper_source_status": "pilot_render_plan_source_added_in_Reaper_not_yet_wired_into_DAK_release"
         },
         {
-          "id": "duck-mobile-pwa",
+          "id": "dak-mobile-pwa",
           "source_roots": [
             "mobile-dak/"
           ],
@@ -145,8 +145,8 @@
       ],
       "renderer_status": "not_implemented",
       "reaper_application_sources": [
-        "applications/duck/control_center.rpr",
-        "applications/duck/mora/desktop.rpr"
+        "applications/dak/control_center.rpr",
+        "applications/dak/mora/desktop.rpr"
       ]
     },
     {
@@ -513,8 +513,8 @@
     {
       "repository": "Ivan-VHS/DAK",
       "sources": [
-        "applications/duck/control_center.rpr",
-        "applications/duck/mora/desktop.rpr"
+        "applications/dak/control_center.rpr",
+        "applications/dak/mora/desktop.rpr"
       ],
       "status": "reaper_source_added_conformance_pending_product_integration",
       "host": "reaper_web_render_plan",

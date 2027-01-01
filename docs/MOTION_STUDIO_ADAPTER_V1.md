@@ -6,7 +6,7 @@ Reaper exposes Motion Studio project validation and declarative render planning 
 - Project schema: `dind.motion-project.v1`.
 - Tasks: `catalog`, `validate`, `plan`.
 - All handlers are JSON-in/JSON-out and side-effect free.
-- A render plan remains a plan; Duck capability admission and DIND's explicit render action own all consequential local operations.
+- A render plan remains a plan; DAK capability admission and DIND's explicit render action own all consequential local operations.
 
 Run:
 

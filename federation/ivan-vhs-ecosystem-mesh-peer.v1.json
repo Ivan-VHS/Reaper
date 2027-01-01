@@ -77,7 +77,7 @@
       "channel": "Pinned source + local user-space handoff",
       "status": "specified_not_runtime_certified",
       "guardrails": [
-        "No peer code is loaded into the Duck kernel; reference/runtime capability is checked per exact revision."
+        "No peer code is loaded into the DAK kernel; reference/runtime capability is checked per exact revision."
       ]
     },
     {

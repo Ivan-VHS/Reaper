@@ -2,7 +2,7 @@
 import "../../stdlib/ivhs_control_center.rpr" as shell
 
 export make compiled_plan := shell["build_control_center"](
-    "duck.control-center",
+    "dak.control-center",
     "DAK",
     "MORA DESKTOP · OPERATING SYSTEM CONTROL CENTER",
     "A Reaper-authored command surface for DAK workspaces, local applications, system settings and launchable tools. Kernel and compositor work stay in DAK's native host.",

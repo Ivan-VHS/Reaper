@@ -64,7 +64,7 @@
     {
       "id": "dak",
       "repository": "Ivan-VHS/DAK",
-      "role": "duck_os_runtime",
+      "role": "dak_os_runtime",
       "integration_mode": "backend_federation",
       "maturity": "tested_path",
       "reaper_relationship": "Consumes Reaper-authored service contracts; DAK owns OS lifecycle, IPC, VFS and storage policy; Pytyliki owns delegated native mechanisms.",

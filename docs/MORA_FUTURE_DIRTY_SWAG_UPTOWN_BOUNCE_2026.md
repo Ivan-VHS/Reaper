@@ -34,7 +34,7 @@ Feedback is 90 ms, standard transitions 150 ms and spatial movement 210 ms. The 
 |---|---|---|
 | Reaper | Code Studio | file/project tree, editor, diagnostics/output, debugger, command palette, theme/settings |
 | Pytyliki | Processor Lab | CPU/topology, bounded benchmarks, memory, diagnostics, audio tools, evidence/report |
-| DAK | DuckOS / MORA desktop | application launcher, workspaces, windows, notifications, system settings and command palette |
+| DAK | DAK / MORA desktop | application launcher, workspaces, windows, notifications, system settings and command palette |
 | OPlague | Device Workbench | read-only inventory, bus topology, driver evidence, package forge and inspection details |
 | VentuSample | Audio Workshop | generation controls, sampler/tempo, presets, DSP lab, render queue and logs |
 | Kaskad | Research Atlas | theory, definitions, claims, proofs, counterexamples, computational evidence and references |

@@ -4,7 +4,7 @@ import "../backend/repository_federation.v3.rpr" as federation
 import "../ecosystem/pytyliki.rpr" as pytyliki
 import "../ecosystem/oplague.rpr" as oplague
 import "../ecosystem/ventusample.rpr" as ventusample
-import "../ecosystem/duck.rpr" as duck
+import "../ecosystem/dak.rpr" as dak
 import "../ecosystem/kaskad.rpr" as kaskad
 import "../ecosystem/ynifed.rpr" as ynifed
 import "../ecosystem/memento.rpr" as memento
@@ -19,7 +19,7 @@ assert(federation["total_system_count"]() == 774, "system count is stable")
 assert(size(federation["repository_system_ids"]("pytyliki")) == 86, "Pytyliki has 86 systems")
 assert(size(federation["repository_system_ids"]("oplague")) == 86, "OPlague has 86 systems")
 assert(size(federation["repository_system_ids"]("ventusample")) == 86, "VentuSample has 86 systems")
-assert(size(federation["repository_system_ids"]("duck")) == 86, "Duck has 86 systems")
+assert(size(federation["repository_system_ids"]("dak")) == 86, "DAK has 86 systems")
 assert(size(federation["repository_system_ids"]("kaskad")) == 86, "Kaskad has 86 systems")
 assert(size(federation["repository_system_ids"]("ynifed")) == 86, "Ynifed has 86 systems")
 assert(size(federation["repository_system_ids"]("memento")) == 86, "MEMENTO has 86 systems")
@@ -53,14 +53,14 @@ assert(ventusample["chop_plan"](1000, 4)[1] == [0, 250, 500, 750, 1000], "four s
 assert(ventusample["analysis_valid"](["ventusample.analysis.v1", 48000, 0.9, 0.4, 2.2, -14.0])[0], "audio analysis envelope")
 assert(not ventusample["chop_plan"](1000, 3)[0], "unsupported slice count rejected")
 
-# Duck: boot metadata, dependency order, capability request, update gate and inventory.
-assert(duck["boot_contract_valid"](["duck.boot-info.v1", "x86_64", "limine", 1073741824, 64])[0], "Duck boot contract")
-make duck_order := duck["service_graph_valid"](["vfs", "memory", "scheduler"], [["scheduler", "memory"], ["vfs", "memory"]])
-assert(duck_order[0] and duck_order[1][0] == "memory", "Duck service graph order")
-assert(duck["capability_request_valid"](["duck.capability-request.v1", "reaper-host", "repo.inspect", "workspace", "explicit user task", 30])[0], "scoped capability request")
-assert(duck["update_gate"]([true, true, true, true, true])[0], "update evidence gate")
-assert(duck["hardware_snapshot_valid"](["duck.hardware-snapshot.v1", "local-read-only", [], 1000, true])[0], "read-only hardware snapshot")
-assert(not duck["update_gate"]([true, true, false, true, true])[0], "missing update evidence blocks admission")
+# DAK: boot metadata, dependency order, capability request, update gate and inventory.
+assert(dak["boot_contract_valid"](["dak.boot-info.v1", "x86_64", "limine", 1073741824, 64])[0], "DAK boot contract")
+make dak_order := dak["service_graph_valid"](["vfs", "memory", "scheduler"], [["scheduler", "memory"], ["vfs", "memory"]])
+assert(dak_order[0] and dak_order[1][0] == "memory", "DAK service graph order")
+assert(dak["capability_request_valid"](["dak.capability-request.v1", "reaper-host", "repo.inspect", "workspace", "explicit user task", 30])[0], "scoped capability request")
+assert(dak["update_gate"]([true, true, true, true, true])[0], "update evidence gate")
+assert(dak["hardware_snapshot_valid"](["dak.hardware-snapshot.v1", "local-read-only", [], 1000, true])[0], "read-only hardware snapshot")
+assert(not dak["update_gate"]([true, true, false, true, true])[0], "missing update evidence blocks admission")
 
 # Kaskad: finite groups, exact addition, claim, experiment and strict proof gate.
 assert(kaskad["k3_groups_valid"]([999, 999]), "finite radix-1000 groups")
@@ -1084,329 +1084,329 @@ assert(not ventusample["system_085_offline_job"](["wrong.ventusample.system.085.
 assert(ventusample["system_086_production_report"](["ventusample.system.086.v2", "ventusample", 1, [], "fixture:VS-086"])[0], "VS-086 accepts its schema")
 assert(not ventusample["system_086_production_report"](["wrong.ventusample.system.086.v2", "ventusample", 1, [], "fixture:VS-086"])[0], "VS-086 rejects a mismatched schema")
 
-# DUCK-006: system_006_boot_stage
-assert(duck["system_006_boot_stage"](["duck.system.006.v2", "duck", 1, [], "fixture:DUCK-006"])[0], "DUCK-006 accepts its schema")
-assert(not duck["system_006_boot_stage"](["wrong.duck.system.006.v2", "duck", 1, [], "fixture:DUCK-006"])[0], "DUCK-006 rejects a mismatched schema")
-
-# DUCK-007: system_007_boot_handoff
-assert(duck["system_007_boot_handoff"](["duck.system.007.v2", "duck", 1, [], "fixture:DUCK-007"])[0], "DUCK-007 accepts its schema")
-assert(not duck["system_007_boot_handoff"](["wrong.duck.system.007.v2", "duck", 1, [], "fixture:DUCK-007"])[0], "DUCK-007 rejects a mismatched schema")
-
-# DUCK-008: system_008_boot_argument
-assert(duck["system_008_boot_argument"](["duck.system.008.v2", "duck", 1, [], "fixture:DUCK-008"])[0], "DUCK-008 accepts its schema")
-assert(not duck["system_008_boot_argument"](["wrong.duck.system.008.v2", "duck", 1, [], "fixture:DUCK-008"])[0], "DUCK-008 rejects a mismatched schema")
-
-# DUCK-009: system_009_limine_metadata
-assert(duck["system_009_limine_metadata"](["duck.system.009.v2", "duck", 1, [], "fixture:DUCK-009"])[0], "DUCK-009 accepts its schema")
-assert(not duck["system_009_limine_metadata"](["wrong.duck.system.009.v2", "duck", 1, [], "fixture:DUCK-009"])[0], "DUCK-009 rejects a mismatched schema")
-
-# DUCK-010: system_010_memory_map
-assert(duck["system_010_memory_map"](["duck.system.010.v2", "duck", 1, [], "fixture:DUCK-010"])[0], "DUCK-010 accepts its schema")
-assert(not duck["system_010_memory_map"](["wrong.duck.system.010.v2", "duck", 1, [], "fixture:DUCK-010"])[0], "DUCK-010 rejects a mismatched schema")
-
-# DUCK-011: system_011_frame_allocator
-assert(duck["system_011_frame_allocator"](["duck.system.011.v2", "duck", 1, [], "fixture:DUCK-011"])[0], "DUCK-011 accepts its schema")
-assert(not duck["system_011_frame_allocator"](["wrong.duck.system.011.v2", "duck", 1, [], "fixture:DUCK-011"])[0], "DUCK-011 rejects a mismatched schema")
-
-# DUCK-012: system_012_boot_journal
-assert(duck["system_012_boot_journal"](["duck.system.012.v2", "duck", 1, [], "fixture:DUCK-012"])[0], "DUCK-012 accepts its schema")
-assert(not duck["system_012_boot_journal"](["wrong.duck.system.012.v2", "duck", 1, [], "fixture:DUCK-012"])[0], "DUCK-012 rejects a mismatched schema")
-
-# DUCK-013: system_013_early_console
-assert(duck["system_013_early_console"](["duck.system.013.v2", "duck", 1, [], "fixture:DUCK-013"])[0], "DUCK-013 accepts its schema")
-assert(not duck["system_013_early_console"](["wrong.duck.system.013.v2", "duck", 1, [], "fixture:DUCK-013"])[0], "DUCK-013 rejects a mismatched schema")
-
-# DUCK-014: system_014_boot_audit
-assert(duck["system_014_boot_audit"](["duck.system.014.v2", "duck", 1, [], "fixture:DUCK-014"])[0], "DUCK-014 accepts its schema")
-assert(not duck["system_014_boot_audit"](["wrong.duck.system.014.v2", "duck", 1, [], "fixture:DUCK-014"])[0], "DUCK-014 rejects a mismatched schema")
-
-# DUCK-015: system_015_physical_memory
-assert(duck["system_015_physical_memory"](["duck.system.015.v2", "duck", 1, [], "fixture:DUCK-015"])[0], "DUCK-015 accepts its schema")
-assert(not duck["system_015_physical_memory"](["wrong.duck.system.015.v2", "duck", 1, [], "fixture:DUCK-015"])[0], "DUCK-015 rejects a mismatched schema")
-
-# DUCK-016: system_016_virtual_memory
-assert(duck["system_016_virtual_memory"](["duck.system.016.v2", "duck", 1, [], "fixture:DUCK-016"])[0], "DUCK-016 accepts its schema")
-assert(not duck["system_016_virtual_memory"](["wrong.duck.system.016.v2", "duck", 1, [], "fixture:DUCK-016"])[0], "DUCK-016 rejects a mismatched schema")
-
-# DUCK-017: system_017_kernel_heap
-assert(duck["system_017_kernel_heap"](["duck.system.017.v2", "duck", 1, [], "fixture:DUCK-017"])[0], "DUCK-017 accepts its schema")
-assert(not duck["system_017_kernel_heap"](["wrong.duck.system.017.v2", "duck", 1, [], "fixture:DUCK-017"])[0], "DUCK-017 rejects a mismatched schema")
-
-# DUCK-018: system_018_page_table
-assert(duck["system_018_page_table"](["duck.system.018.v2", "duck", 1, [], "fixture:DUCK-018"])[0], "DUCK-018 accepts its schema")
-assert(not duck["system_018_page_table"](["wrong.duck.system.018.v2", "duck", 1, [], "fixture:DUCK-018"])[0], "DUCK-018 rejects a mismatched schema")
-
-# DUCK-019: system_019_address_space
-assert(duck["system_019_address_space"](["duck.system.019.v2", "duck", 1, [], "fixture:DUCK-019"])[0], "DUCK-019 accepts its schema")
-assert(not duck["system_019_address_space"](["wrong.duck.system.019.v2", "duck", 1, [], "fixture:DUCK-019"])[0], "DUCK-019 rejects a mismatched schema")
-
-# DUCK-020: system_020_memory_region
-assert(duck["system_020_memory_region"](["duck.system.020.v2", "duck", 1, [], "fixture:DUCK-020"])[0], "DUCK-020 accepts its schema")
-assert(not duck["system_020_memory_region"](["wrong.duck.system.020.v2", "duck", 1, [], "fixture:DUCK-020"])[0], "DUCK-020 rejects a mismatched schema")
-
-# DUCK-021: system_021_allocation_policy
-assert(duck["system_021_allocation_policy"](["duck.system.021.v2", "duck", 1, [], "fixture:DUCK-021"])[0], "DUCK-021 accepts its schema")
-assert(not duck["system_021_allocation_policy"](["wrong.duck.system.021.v2", "duck", 1, [], "fixture:DUCK-021"])[0], "DUCK-021 rejects a mismatched schema")
-
-# DUCK-022: system_022_page_cache
-assert(duck["system_022_page_cache"](["duck.system.022.v2", "duck", 1, [], "fixture:DUCK-022"])[0], "DUCK-022 accepts its schema")
-assert(not duck["system_022_page_cache"](["wrong.duck.system.022.v2", "duck", 1, [], "fixture:DUCK-022"])[0], "DUCK-022 rejects a mismatched schema")
-
-# DUCK-023: system_023_memory_recovery
-assert(duck["system_023_memory_recovery"](["duck.system.023.v2", "duck", 1, [], "fixture:DUCK-023"])[0], "DUCK-023 accepts its schema")
-assert(not duck["system_023_memory_recovery"](["wrong.duck.system.023.v2", "duck", 1, [], "fixture:DUCK-023"])[0], "DUCK-023 rejects a mismatched schema")
-
-# DUCK-024: system_024_dabi64_call
-assert(duck["system_024_dabi64_call"](["duck.system.024.v2", "duck", 1, [], "fixture:DUCK-024"])[0], "DUCK-024 accepts its schema")
-assert(not duck["system_024_dabi64_call"](["wrong.duck.system.024.v2", "duck", 1, [], "fixture:DUCK-024"])[0], "DUCK-024 rejects a mismatched schema")
-
-# DUCK-025: system_025_syscall_descriptor
-assert(duck["system_025_syscall_descriptor"](["duck.system.025.v2", "duck", 1, [], "fixture:DUCK-025"])[0], "DUCK-025 accepts its schema")
-assert(not duck["system_025_syscall_descriptor"](["wrong.duck.system.025.v2", "duck", 1, [], "fixture:DUCK-025"])[0], "DUCK-025 rejects a mismatched schema")
-
-# DUCK-026: system_026_abi_argument
-assert(duck["system_026_abi_argument"](["duck.system.026.v2", "duck", 1, [], "fixture:DUCK-026"])[0], "DUCK-026 accepts its schema")
-assert(not duck["system_026_abi_argument"](["wrong.duck.system.026.v2", "duck", 1, [], "fixture:DUCK-026"])[0], "DUCK-026 rejects a mismatched schema")
-
-# DUCK-027: system_027_abi_result
-assert(duck["system_027_abi_result"](["duck.system.027.v2", "duck", 1, [], "fixture:DUCK-027"])[0], "DUCK-027 accepts its schema")
-assert(not duck["system_027_abi_result"](["wrong.duck.system.027.v2", "duck", 1, [], "fixture:DUCK-027"])[0], "DUCK-027 rejects a mismatched schema")
-
-# DUCK-028: system_028_calling_convention
-assert(duck["system_028_calling_convention"](["duck.system.028.v2", "duck", 1, [], "fixture:DUCK-028"])[0], "DUCK-028 accepts its schema")
-assert(not duck["system_028_calling_convention"](["wrong.duck.system.028.v2", "duck", 1, [], "fixture:DUCK-028"])[0], "DUCK-028 rejects a mismatched schema")
-
-# DUCK-029: system_029_elf_object
-assert(duck["system_029_elf_object"](["duck.system.029.v2", "duck", 1, [], "fixture:DUCK-029"])[0], "DUCK-029 accepts its schema")
-assert(not duck["system_029_elf_object"](["wrong.duck.system.029.v2", "duck", 1, [], "fixture:DUCK-029"])[0], "DUCK-029 rejects a mismatched schema")
-
-# DUCK-030: system_030_elf_section
-assert(duck["system_030_elf_section"](["duck.system.030.v2", "duck", 1, [], "fixture:DUCK-030"])[0], "DUCK-030 accepts its schema")
-assert(not duck["system_030_elf_section"](["wrong.duck.system.030.v2", "duck", 1, [], "fixture:DUCK-030"])[0], "DUCK-030 rejects a mismatched schema")
-
-# DUCK-031: system_031_relocation_record
-assert(duck["system_031_relocation_record"](["duck.system.031.v2", "duck", 1, [], "fixture:DUCK-031"])[0], "DUCK-031 accepts its schema")
-assert(not duck["system_031_relocation_record"](["wrong.duck.system.031.v2", "duck", 1, [], "fixture:DUCK-031"])[0], "DUCK-031 rejects a mismatched schema")
-
-# DUCK-032: system_032_loader_contract
-assert(duck["system_032_loader_contract"](["duck.system.032.v2", "duck", 1, [], "fixture:DUCK-032"])[0], "DUCK-032 accepts its schema")
-assert(not duck["system_032_loader_contract"](["wrong.duck.system.032.v2", "duck", 1, [], "fixture:DUCK-032"])[0], "DUCK-032 rejects a mismatched schema")
-
-# DUCK-033: system_033_vfs_mount
-assert(duck["system_033_vfs_mount"](["duck.system.033.v2", "duck", 1, [], "fixture:DUCK-033"])[0], "DUCK-033 accepts its schema")
-assert(not duck["system_033_vfs_mount"](["wrong.duck.system.033.v2", "duck", 1, [], "fixture:DUCK-033"])[0], "DUCK-033 rejects a mismatched schema")
-
-# DUCK-034: system_034_filesystem_node
-assert(duck["system_034_filesystem_node"](["duck.system.034.v2", "duck", 1, [], "fixture:DUCK-034"])[0], "DUCK-034 accepts its schema")
-assert(not duck["system_034_filesystem_node"](["wrong.duck.system.034.v2", "duck", 1, [], "fixture:DUCK-034"])[0], "DUCK-034 rejects a mismatched schema")
-
-# DUCK-035: system_035_file_descriptor
-assert(duck["system_035_file_descriptor"](["duck.system.035.v2", "duck", 1, [], "fixture:DUCK-035"])[0], "DUCK-035 accepts its schema")
-assert(not duck["system_035_file_descriptor"](["wrong.duck.system.035.v2", "duck", 1, [], "fixture:DUCK-035"])[0], "DUCK-035 rejects a mismatched schema")
-
-# DUCK-036: system_036_path_resolution
-assert(duck["system_036_path_resolution"](["duck.system.036.v2", "duck", 1, [], "fixture:DUCK-036"])[0], "DUCK-036 accepts its schema")
-assert(not duck["system_036_path_resolution"](["wrong.duck.system.036.v2", "duck", 1, [], "fixture:DUCK-036"])[0], "DUCK-036 rejects a mismatched schema")
-
-# DUCK-037: system_037_permission_record
-assert(duck["system_037_permission_record"](["duck.system.037.v2", "duck", 1, [], "fixture:DUCK-037"])[0], "DUCK-037 accepts its schema")
-assert(not duck["system_037_permission_record"](["wrong.duck.system.037.v2", "duck", 1, [], "fixture:DUCK-037"])[0], "DUCK-037 rejects a mismatched schema")
-
-# DUCK-038: system_038_namespace_record
-assert(duck["system_038_namespace_record"](["duck.system.038.v2", "duck", 1, [], "fixture:DUCK-038"])[0], "DUCK-038 accepts its schema")
-assert(not duck["system_038_namespace_record"](["wrong.duck.system.038.v2", "duck", 1, [], "fixture:DUCK-038"])[0], "DUCK-038 rejects a mismatched schema")
-
-# DUCK-039: system_039_atomic_write
-assert(duck["system_039_atomic_write"](["duck.system.039.v2", "duck", 1, [], "fixture:DUCK-039"])[0], "DUCK-039 accepts its schema")
-assert(not duck["system_039_atomic_write"](["wrong.duck.system.039.v2", "duck", 1, [], "fixture:DUCK-039"])[0], "DUCK-039 rejects a mismatched schema")
-
-# DUCK-040: system_040_snapshot_mount
-assert(duck["system_040_snapshot_mount"](["duck.system.040.v2", "duck", 1, [], "fixture:DUCK-040"])[0], "DUCK-040 accepts its schema")
-assert(not duck["system_040_snapshot_mount"](["wrong.duck.system.040.v2", "duck", 1, [], "fixture:DUCK-040"])[0], "DUCK-040 rejects a mismatched schema")
-
-# DUCK-041: system_041_filesystem_audit
-assert(duck["system_041_filesystem_audit"](["duck.system.041.v2", "duck", 1, [], "fixture:DUCK-041"])[0], "DUCK-041 accepts its schema")
-assert(not duck["system_041_filesystem_audit"](["wrong.duck.system.041.v2", "duck", 1, [], "fixture:DUCK-041"])[0], "DUCK-041 rejects a mismatched schema")
-
-# DUCK-042: system_042_process_record
-assert(duck["system_042_process_record"](["duck.system.042.v2", "duck", 1, [], "fixture:DUCK-042"])[0], "DUCK-042 accepts its schema")
-assert(not duck["system_042_process_record"](["wrong.duck.system.042.v2", "duck", 1, [], "fixture:DUCK-042"])[0], "DUCK-042 rejects a mismatched schema")
-
-# DUCK-043: system_043_thread_record
-assert(duck["system_043_thread_record"](["duck.system.043.v2", "duck", 1, [], "fixture:DUCK-043"])[0], "DUCK-043 accepts its schema")
-assert(not duck["system_043_thread_record"](["wrong.duck.system.043.v2", "duck", 1, [], "fixture:DUCK-043"])[0], "DUCK-043 rejects a mismatched schema")
-
-# DUCK-044: system_044_process_lifecycle
-assert(duck["system_044_process_lifecycle"](["duck.system.044.v2", "duck", 1, [], "fixture:DUCK-044"])[0], "DUCK-044 accepts its schema")
-assert(not duck["system_044_process_lifecycle"](["wrong.duck.system.044.v2", "duck", 1, [], "fixture:DUCK-044"])[0], "DUCK-044 rejects a mismatched schema")
-
-# DUCK-045: system_045_exit_status
-assert(duck["system_045_exit_status"](["duck.system.045.v2", "duck", 1, [], "fixture:DUCK-045"])[0], "DUCK-045 accepts its schema")
-assert(not duck["system_045_exit_status"](["wrong.duck.system.045.v2", "duck", 1, [], "fixture:DUCK-045"])[0], "DUCK-045 rejects a mismatched schema")
-
-# DUCK-046: system_046_process_capability
-assert(duck["system_046_process_capability"](["duck.system.046.v2", "duck", 1, [], "fixture:DUCK-046"])[0], "DUCK-046 accepts its schema")
-assert(not duck["system_046_process_capability"](["wrong.duck.system.046.v2", "duck", 1, [], "fixture:DUCK-046"])[0], "DUCK-046 rejects a mismatched schema")
-
-# DUCK-047: system_047_environment_block
-assert(duck["system_047_environment_block"](["duck.system.047.v2", "duck", 1, [], "fixture:DUCK-047"])[0], "DUCK-047 accepts its schema")
-assert(not duck["system_047_environment_block"](["wrong.duck.system.047.v2", "duck", 1, [], "fixture:DUCK-047"])[0], "DUCK-047 rejects a mismatched schema")
-
-# DUCK-048: system_048_argument_vector
-assert(duck["system_048_argument_vector"](["duck.system.048.v2", "duck", 1, [], "fixture:DUCK-048"])[0], "DUCK-048 accepts its schema")
-assert(not duck["system_048_argument_vector"](["wrong.duck.system.048.v2", "duck", 1, [], "fixture:DUCK-048"])[0], "DUCK-048 rejects a mismatched schema")
-
-# DUCK-049: system_049_resource_limit
-assert(duck["system_049_resource_limit"](["duck.system.049.v2", "duck", 1, [], "fixture:DUCK-049"])[0], "DUCK-049 accepts its schema")
-assert(not duck["system_049_resource_limit"](["wrong.duck.system.049.v2", "duck", 1, [], "fixture:DUCK-049"])[0], "DUCK-049 rejects a mismatched schema")
-
-# DUCK-050: system_050_process_snapshot
-assert(duck["system_050_process_snapshot"](["duck.system.050.v2", "duck", 1, [], "fixture:DUCK-050"])[0], "DUCK-050 accepts its schema")
-assert(not duck["system_050_process_snapshot"](["wrong.duck.system.050.v2", "duck", 1, [], "fixture:DUCK-050"])[0], "DUCK-050 rejects a mismatched schema")
-
-# DUCK-051: system_051_scheduler_task
-assert(duck["system_051_scheduler_task"](["duck.system.051.v2", "duck", 1, [], "fixture:DUCK-051"])[0], "DUCK-051 accepts its schema")
-assert(not duck["system_051_scheduler_task"](["wrong.duck.system.051.v2", "duck", 1, [], "fixture:DUCK-051"])[0], "DUCK-051 rejects a mismatched schema")
-
-# DUCK-052: system_052_scheduler_queue
-assert(duck["system_052_scheduler_queue"](["duck.system.052.v2", "duck", 1, [], "fixture:DUCK-052"])[0], "DUCK-052 accepts its schema")
-assert(not duck["system_052_scheduler_queue"](["wrong.duck.system.052.v2", "duck", 1, [], "fixture:DUCK-052"])[0], "DUCK-052 rejects a mismatched schema")
-
-# DUCK-053: system_053_priority_class
-assert(duck["system_053_priority_class"](["duck.system.053.v2", "duck", 1, [], "fixture:DUCK-053"])[0], "DUCK-053 accepts its schema")
-assert(not duck["system_053_priority_class"](["wrong.duck.system.053.v2", "duck", 1, [], "fixture:DUCK-053"])[0], "DUCK-053 rejects a mismatched schema")
-
-# DUCK-054: system_054_cpu_affinity
-assert(duck["system_054_cpu_affinity"](["duck.system.054.v2", "duck", 1, [], "fixture:DUCK-054"])[0], "DUCK-054 accepts its schema")
-assert(not duck["system_054_cpu_affinity"](["wrong.duck.system.054.v2", "duck", 1, [], "fixture:DUCK-054"])[0], "DUCK-054 rejects a mismatched schema")
-
-# DUCK-055: system_055_timer_event
-assert(duck["system_055_timer_event"](["duck.system.055.v2", "duck", 1, [], "fixture:DUCK-055"])[0], "DUCK-055 accepts its schema")
-assert(not duck["system_055_timer_event"](["wrong.duck.system.055.v2", "duck", 1, [], "fixture:DUCK-055"])[0], "DUCK-055 rejects a mismatched schema")
-
-# DUCK-056: system_056_synchronization
-assert(duck["system_056_synchronization"](["duck.system.056.v2", "duck", 1, [], "fixture:DUCK-056"])[0], "DUCK-056 accepts its schema")
-assert(not duck["system_056_synchronization"](["wrong.duck.system.056.v2", "duck", 1, [], "fixture:DUCK-056"])[0], "DUCK-056 rejects a mismatched schema")
-
-# DUCK-057: system_057_worker_pool
-assert(duck["system_057_worker_pool"](["duck.system.057.v2", "duck", 1, [], "fixture:DUCK-057"])[0], "DUCK-057 accepts its schema")
-assert(not duck["system_057_worker_pool"](["wrong.duck.system.057.v2", "duck", 1, [], "fixture:DUCK-057"])[0], "DUCK-057 rejects a mismatched schema")
-
-# DUCK-058: system_058_deadlock_report
-assert(duck["system_058_deadlock_report"](["duck.system.058.v2", "duck", 1, [], "fixture:DUCK-058"])[0], "DUCK-058 accepts its schema")
-assert(not duck["system_058_deadlock_report"](["wrong.duck.system.058.v2", "duck", 1, [], "fixture:DUCK-058"])[0], "DUCK-058 rejects a mismatched schema")
-
-# DUCK-059: system_059_scheduler_trace
-assert(duck["system_059_scheduler_trace"](["duck.system.059.v2", "duck", 1, [], "fixture:DUCK-059"])[0], "DUCK-059 accepts its schema")
-assert(not duck["system_059_scheduler_trace"](["wrong.duck.system.059.v2", "duck", 1, [], "fixture:DUCK-059"])[0], "DUCK-059 rejects a mismatched schema")
-
-# DUCK-060: system_060_driver_manifest
-assert(duck["system_060_driver_manifest"](["duck.system.060.v2", "duck", 1, [], "fixture:DUCK-060"])[0], "DUCK-060 accepts its schema")
-assert(not duck["system_060_driver_manifest"](["wrong.duck.system.060.v2", "duck", 1, [], "fixture:DUCK-060"])[0], "DUCK-060 rejects a mismatched schema")
-
-# DUCK-061: system_061_device_node
-assert(duck["system_061_device_node"](["duck.system.061.v2", "duck", 1, [], "fixture:DUCK-061"])[0], "DUCK-061 accepts its schema")
-assert(not duck["system_061_device_node"](["wrong.duck.system.061.v2", "duck", 1, [], "fixture:DUCK-061"])[0], "DUCK-061 rejects a mismatched schema")
-
-# DUCK-062: system_062_pci_descriptor
-assert(duck["system_062_pci_descriptor"](["duck.system.062.v2", "duck", 1, [], "fixture:DUCK-062"])[0], "DUCK-062 accepts its schema")
-assert(not duck["system_062_pci_descriptor"](["wrong.duck.system.062.v2", "duck", 1, [], "fixture:DUCK-062"])[0], "DUCK-062 rejects a mismatched schema")
-
-# DUCK-063: system_063_interrupt_binding
-assert(duck["system_063_interrupt_binding"](["duck.system.063.v2", "duck", 1, [], "fixture:DUCK-063"])[0], "DUCK-063 accepts its schema")
-assert(not duck["system_063_interrupt_binding"](["wrong.duck.system.063.v2", "duck", 1, [], "fixture:DUCK-063"])[0], "DUCK-063 rejects a mismatched schema")
-
-# DUCK-064: system_064_dma_buffer
-assert(duck["system_064_dma_buffer"](["duck.system.064.v2", "duck", 1, [], "fixture:DUCK-064"])[0], "DUCK-064 accepts its schema")
-assert(not duck["system_064_dma_buffer"](["wrong.duck.system.064.v2", "duck", 1, [], "fixture:DUCK-064"])[0], "DUCK-064 rejects a mismatched schema")
-
-# DUCK-065: system_065_mmio_region
-assert(duck["system_065_mmio_region"](["duck.system.065.v2", "duck", 1, [], "fixture:DUCK-065"])[0], "DUCK-065 accepts its schema")
-assert(not duck["system_065_mmio_region"](["wrong.duck.system.065.v2", "duck", 1, [], "fixture:DUCK-065"])[0], "DUCK-065 rejects a mismatched schema")
-
-# DUCK-066: system_066_driver_capability
-assert(duck["system_066_driver_capability"](["duck.system.066.v2", "duck", 1, [], "fixture:DUCK-066"])[0], "DUCK-066 accepts its schema")
-assert(not duck["system_066_driver_capability"](["wrong.duck.system.066.v2", "duck", 1, [], "fixture:DUCK-066"])[0], "DUCK-066 rejects a mismatched schema")
-
-# DUCK-067: system_067_device_event
-assert(duck["system_067_device_event"](["duck.system.067.v2", "duck", 1, [], "fixture:DUCK-067"])[0], "DUCK-067 accepts its schema")
-assert(not duck["system_067_device_event"](["wrong.duck.system.067.v2", "duck", 1, [], "fixture:DUCK-067"])[0], "DUCK-067 rejects a mismatched schema")
-
-# DUCK-068: system_068_driver_audit
-assert(duck["system_068_driver_audit"](["duck.system.068.v2", "duck", 1, [], "fixture:DUCK-068"])[0], "DUCK-068 accepts its schema")
-assert(not duck["system_068_driver_audit"](["wrong.duck.system.068.v2", "duck", 1, [], "fixture:DUCK-068"])[0], "DUCK-068 rejects a mismatched schema")
-
-# DUCK-069: system_069_package_manifest
-assert(duck["system_069_package_manifest"](["duck.system.069.v2", "duck", 1, [], "fixture:DUCK-069"])[0], "DUCK-069 accepts its schema")
-assert(not duck["system_069_package_manifest"](["wrong.duck.system.069.v2", "duck", 1, [], "fixture:DUCK-069"])[0], "DUCK-069 rejects a mismatched schema")
-
-# DUCK-070: system_070_package_index
-assert(duck["system_070_package_index"](["duck.system.070.v2", "duck", 1, [], "fixture:DUCK-070"])[0], "DUCK-070 accepts its schema")
-assert(not duck["system_070_package_index"](["wrong.duck.system.070.v2", "duck", 1, [], "fixture:DUCK-070"])[0], "DUCK-070 rejects a mismatched schema")
-
-# DUCK-071: system_071_dependency_closure
-assert(duck["system_071_dependency_closure"](["duck.system.071.v2", "duck", 1, [], "fixture:DUCK-071"])[0], "DUCK-071 accepts its schema")
-assert(not duck["system_071_dependency_closure"](["wrong.duck.system.071.v2", "duck", 1, [], "fixture:DUCK-071"])[0], "DUCK-071 rejects a mismatched schema")
-
-# DUCK-072: system_072_update_transaction
-assert(duck["system_072_update_transaction"](["duck.system.072.v2", "duck", 1, [], "fixture:DUCK-072"])[0], "DUCK-072 accepts its schema")
-assert(not duck["system_072_update_transaction"](["wrong.duck.system.072.v2", "duck", 1, [], "fixture:DUCK-072"])[0], "DUCK-072 rejects a mismatched schema")
-
-# DUCK-073: system_073_rollback_snapshot
-assert(duck["system_073_rollback_snapshot"](["duck.system.073.v2", "duck", 1, [], "fixture:DUCK-073"])[0], "DUCK-073 accepts its schema")
-assert(not duck["system_073_rollback_snapshot"](["wrong.duck.system.073.v2", "duck", 1, [], "fixture:DUCK-073"])[0], "DUCK-073 rejects a mismatched schema")
-
-# DUCK-074: system_074_channel_promotion
-assert(duck["system_074_channel_promotion"](["duck.system.074.v2", "duck", 1, [], "fixture:DUCK-074"])[0], "DUCK-074 accepts its schema")
-assert(not duck["system_074_channel_promotion"](["wrong.duck.system.074.v2", "duck", 1, [], "fixture:DUCK-074"])[0], "DUCK-074 rejects a mismatched schema")
-
-# DUCK-075: system_075_install_plan
-assert(duck["system_075_install_plan"](["duck.system.075.v2", "duck", 1, [], "fixture:DUCK-075"])[0], "DUCK-075 accepts its schema")
-assert(not duck["system_075_install_plan"](["wrong.duck.system.075.v2", "duck", 1, [], "fixture:DUCK-075"])[0], "DUCK-075 rejects a mismatched schema")
-
-# DUCK-076: system_076_recovery_plan
-assert(duck["system_076_recovery_plan"](["duck.system.076.v2", "duck", 1, [], "fixture:DUCK-076"])[0], "DUCK-076 accepts its schema")
-assert(not duck["system_076_recovery_plan"](["wrong.duck.system.076.v2", "duck", 1, [], "fixture:DUCK-076"])[0], "DUCK-076 rejects a mismatched schema")
-
-# DUCK-077: system_077_release_evidence
-assert(duck["system_077_release_evidence"](["duck.system.077.v2", "duck", 1, [], "fixture:DUCK-077"])[0], "DUCK-077 accepts its schema")
-assert(not duck["system_077_release_evidence"](["wrong.duck.system.077.v2", "duck", 1, [], "fixture:DUCK-077"])[0], "DUCK-077 rejects a mismatched schema")
-
-# DUCK-078: system_078_mora_window
-assert(duck["system_078_mora_window"](["duck.system.078.v2", "duck", 1, [], "fixture:DUCK-078"])[0], "DUCK-078 accepts its schema")
-assert(not duck["system_078_mora_window"](["wrong.duck.system.078.v2", "duck", 1, [], "fixture:DUCK-078"])[0], "DUCK-078 rejects a mismatched schema")
-
-# DUCK-079: system_079_mora_panel
-assert(duck["system_079_mora_panel"](["duck.system.079.v2", "duck", 1, [], "fixture:DUCK-079"])[0], "DUCK-079 accepts its schema")
-assert(not duck["system_079_mora_panel"](["wrong.duck.system.079.v2", "duck", 1, [], "fixture:DUCK-079"])[0], "DUCK-079 rejects a mismatched schema")
-
-# DUCK-080: system_080_desktop_layout
-assert(duck["system_080_desktop_layout"](["duck.system.080.v2", "duck", 1, [], "fixture:DUCK-080"])[0], "DUCK-080 accepts its schema")
-assert(not duck["system_080_desktop_layout"](["wrong.duck.system.080.v2", "duck", 1, [], "fixture:DUCK-080"])[0], "DUCK-080 rejects a mismatched schema")
-
-# DUCK-081: system_081_compositor_surface
-assert(duck["system_081_compositor_surface"](["duck.system.081.v2", "duck", 1, [], "fixture:DUCK-081"])[0], "DUCK-081 accepts its schema")
-assert(not duck["system_081_compositor_surface"](["wrong.duck.system.081.v2", "duck", 1, [], "fixture:DUCK-081"])[0], "DUCK-081 rejects a mismatched schema")
-
-# DUCK-082: system_082_focus_order
-assert(duck["system_082_focus_order"](["duck.system.082.v2", "duck", 1, [], "fixture:DUCK-082"])[0], "DUCK-082 accepts its schema")
-assert(not duck["system_082_focus_order"](["wrong.duck.system.082.v2", "duck", 1, [], "fixture:DUCK-082"])[0], "DUCK-082 rejects a mismatched schema")
-
-# DUCK-083: system_083_input_route
-assert(duck["system_083_input_route"](["duck.system.083.v2", "duck", 1, [], "fixture:DUCK-083"])[0], "DUCK-083 accepts its schema")
-assert(not duck["system_083_input_route"](["wrong.duck.system.083.v2", "duck", 1, [], "fixture:DUCK-083"])[0], "DUCK-083 rejects a mismatched schema")
-
-# DUCK-084: system_084_theme_token
-assert(duck["system_084_theme_token"](["duck.system.084.v2", "duck", 1, [], "fixture:DUCK-084"])[0], "DUCK-084 accepts its schema")
-assert(not duck["system_084_theme_token"](["wrong.duck.system.084.v2", "duck", 1, [], "fixture:DUCK-084"])[0], "DUCK-084 rejects a mismatched schema")
-
-# DUCK-085: system_085_application_manifest
-assert(duck["system_085_application_manifest"](["duck.system.085.v2", "duck", 1, [], "fixture:DUCK-085"])[0], "DUCK-085 accepts its schema")
-assert(not duck["system_085_application_manifest"](["wrong.duck.system.085.v2", "duck", 1, [], "fixture:DUCK-085"])[0], "DUCK-085 rejects a mismatched schema")
-
-# DUCK-086: system_086_desktop_session
-assert(duck["system_086_desktop_session"](["duck.system.086.v2", "duck", 1, [], "fixture:DUCK-086"])[0], "DUCK-086 accepts its schema")
-assert(not duck["system_086_desktop_session"](["wrong.duck.system.086.v2", "duck", 1, [], "fixture:DUCK-086"])[0], "DUCK-086 rejects a mismatched schema")
+# DAK-006: system_006_boot_stage
+assert(dak["system_006_boot_stage"](["dak.system.006.v2", "dak", 1, [], "fixture:DAK-006"])[0], "DAK-006 accepts its schema")
+assert(not dak["system_006_boot_stage"](["wrong.dak.system.006.v2", "dak", 1, [], "fixture:DAK-006"])[0], "DAK-006 rejects a mismatched schema")
+
+# DAK-007: system_007_boot_handoff
+assert(dak["system_007_boot_handoff"](["dak.system.007.v2", "dak", 1, [], "fixture:DAK-007"])[0], "DAK-007 accepts its schema")
+assert(not dak["system_007_boot_handoff"](["wrong.dak.system.007.v2", "dak", 1, [], "fixture:DAK-007"])[0], "DAK-007 rejects a mismatched schema")
+
+# DAK-008: system_008_boot_argument
+assert(dak["system_008_boot_argument"](["dak.system.008.v2", "dak", 1, [], "fixture:DAK-008"])[0], "DAK-008 accepts its schema")
+assert(not dak["system_008_boot_argument"](["wrong.dak.system.008.v2", "dak", 1, [], "fixture:DAK-008"])[0], "DAK-008 rejects a mismatched schema")
+
+# DAK-009: system_009_limine_metadata
+assert(dak["system_009_limine_metadata"](["dak.system.009.v2", "dak", 1, [], "fixture:DAK-009"])[0], "DAK-009 accepts its schema")
+assert(not dak["system_009_limine_metadata"](["wrong.dak.system.009.v2", "dak", 1, [], "fixture:DAK-009"])[0], "DAK-009 rejects a mismatched schema")
+
+# DAK-010: system_010_memory_map
+assert(dak["system_010_memory_map"](["dak.system.010.v2", "dak", 1, [], "fixture:DAK-010"])[0], "DAK-010 accepts its schema")
+assert(not dak["system_010_memory_map"](["wrong.dak.system.010.v2", "dak", 1, [], "fixture:DAK-010"])[0], "DAK-010 rejects a mismatched schema")
+
+# DAK-011: system_011_frame_allocator
+assert(dak["system_011_frame_allocator"](["dak.system.011.v2", "dak", 1, [], "fixture:DAK-011"])[0], "DAK-011 accepts its schema")
+assert(not dak["system_011_frame_allocator"](["wrong.dak.system.011.v2", "dak", 1, [], "fixture:DAK-011"])[0], "DAK-011 rejects a mismatched schema")
+
+# DAK-012: system_012_boot_journal
+assert(dak["system_012_boot_journal"](["dak.system.012.v2", "dak", 1, [], "fixture:DAK-012"])[0], "DAK-012 accepts its schema")
+assert(not dak["system_012_boot_journal"](["wrong.dak.system.012.v2", "dak", 1, [], "fixture:DAK-012"])[0], "DAK-012 rejects a mismatched schema")
+
+# DAK-013: system_013_early_console
+assert(dak["system_013_early_console"](["dak.system.013.v2", "dak", 1, [], "fixture:DAK-013"])[0], "DAK-013 accepts its schema")
+assert(not dak["system_013_early_console"](["wrong.dak.system.013.v2", "dak", 1, [], "fixture:DAK-013"])[0], "DAK-013 rejects a mismatched schema")
+
+# DAK-014: system_014_boot_audit
+assert(dak["system_014_boot_audit"](["dak.system.014.v2", "dak", 1, [], "fixture:DAK-014"])[0], "DAK-014 accepts its schema")
+assert(not dak["system_014_boot_audit"](["wrong.dak.system.014.v2", "dak", 1, [], "fixture:DAK-014"])[0], "DAK-014 rejects a mismatched schema")
+
+# DAK-015: system_015_physical_memory
+assert(dak["system_015_physical_memory"](["dak.system.015.v2", "dak", 1, [], "fixture:DAK-015"])[0], "DAK-015 accepts its schema")
+assert(not dak["system_015_physical_memory"](["wrong.dak.system.015.v2", "dak", 1, [], "fixture:DAK-015"])[0], "DAK-015 rejects a mismatched schema")
+
+# DAK-016: system_016_virtual_memory
+assert(dak["system_016_virtual_memory"](["dak.system.016.v2", "dak", 1, [], "fixture:DAK-016"])[0], "DAK-016 accepts its schema")
+assert(not dak["system_016_virtual_memory"](["wrong.dak.system.016.v2", "dak", 1, [], "fixture:DAK-016"])[0], "DAK-016 rejects a mismatched schema")
+
+# DAK-017: system_017_kernel_heap
+assert(dak["system_017_kernel_heap"](["dak.system.017.v2", "dak", 1, [], "fixture:DAK-017"])[0], "DAK-017 accepts its schema")
+assert(not dak["system_017_kernel_heap"](["wrong.dak.system.017.v2", "dak", 1, [], "fixture:DAK-017"])[0], "DAK-017 rejects a mismatched schema")
+
+# DAK-018: system_018_page_table
+assert(dak["system_018_page_table"](["dak.system.018.v2", "dak", 1, [], "fixture:DAK-018"])[0], "DAK-018 accepts its schema")
+assert(not dak["system_018_page_table"](["wrong.dak.system.018.v2", "dak", 1, [], "fixture:DAK-018"])[0], "DAK-018 rejects a mismatched schema")
+
+# DAK-019: system_019_address_space
+assert(dak["system_019_address_space"](["dak.system.019.v2", "dak", 1, [], "fixture:DAK-019"])[0], "DAK-019 accepts its schema")
+assert(not dak["system_019_address_space"](["wrong.dak.system.019.v2", "dak", 1, [], "fixture:DAK-019"])[0], "DAK-019 rejects a mismatched schema")
+
+# DAK-020: system_020_memory_region
+assert(dak["system_020_memory_region"](["dak.system.020.v2", "dak", 1, [], "fixture:DAK-020"])[0], "DAK-020 accepts its schema")
+assert(not dak["system_020_memory_region"](["wrong.dak.system.020.v2", "dak", 1, [], "fixture:DAK-020"])[0], "DAK-020 rejects a mismatched schema")
+
+# DAK-021: system_021_allocation_policy
+assert(dak["system_021_allocation_policy"](["dak.system.021.v2", "dak", 1, [], "fixture:DAK-021"])[0], "DAK-021 accepts its schema")
+assert(not dak["system_021_allocation_policy"](["wrong.dak.system.021.v2", "dak", 1, [], "fixture:DAK-021"])[0], "DAK-021 rejects a mismatched schema")
+
+# DAK-022: system_022_page_cache
+assert(dak["system_022_page_cache"](["dak.system.022.v2", "dak", 1, [], "fixture:DAK-022"])[0], "DAK-022 accepts its schema")
+assert(not dak["system_022_page_cache"](["wrong.dak.system.022.v2", "dak", 1, [], "fixture:DAK-022"])[0], "DAK-022 rejects a mismatched schema")
+
+# DAK-023: system_023_memory_recovery
+assert(dak["system_023_memory_recovery"](["dak.system.023.v2", "dak", 1, [], "fixture:DAK-023"])[0], "DAK-023 accepts its schema")
+assert(not dak["system_023_memory_recovery"](["wrong.dak.system.023.v2", "dak", 1, [], "fixture:DAK-023"])[0], "DAK-023 rejects a mismatched schema")
+
+# DAK-024: system_024_dabi64_call
+assert(dak["system_024_dabi64_call"](["dak.system.024.v2", "dak", 1, [], "fixture:DAK-024"])[0], "DAK-024 accepts its schema")
+assert(not dak["system_024_dabi64_call"](["wrong.dak.system.024.v2", "dak", 1, [], "fixture:DAK-024"])[0], "DAK-024 rejects a mismatched schema")
+
+# DAK-025: system_025_syscall_descriptor
+assert(dak["system_025_syscall_descriptor"](["dak.system.025.v2", "dak", 1, [], "fixture:DAK-025"])[0], "DAK-025 accepts its schema")
+assert(not dak["system_025_syscall_descriptor"](["wrong.dak.system.025.v2", "dak", 1, [], "fixture:DAK-025"])[0], "DAK-025 rejects a mismatched schema")
+
+# DAK-026: system_026_abi_argument
+assert(dak["system_026_abi_argument"](["dak.system.026.v2", "dak", 1, [], "fixture:DAK-026"])[0], "DAK-026 accepts its schema")
+assert(not dak["system_026_abi_argument"](["wrong.dak.system.026.v2", "dak", 1, [], "fixture:DAK-026"])[0], "DAK-026 rejects a mismatched schema")
+
+# DAK-027: system_027_abi_result
+assert(dak["system_027_abi_result"](["dak.system.027.v2", "dak", 1, [], "fixture:DAK-027"])[0], "DAK-027 accepts its schema")
+assert(not dak["system_027_abi_result"](["wrong.dak.system.027.v2", "dak", 1, [], "fixture:DAK-027"])[0], "DAK-027 rejects a mismatched schema")
+
+# DAK-028: system_028_calling_convention
+assert(dak["system_028_calling_convention"](["dak.system.028.v2", "dak", 1, [], "fixture:DAK-028"])[0], "DAK-028 accepts its schema")
+assert(not dak["system_028_calling_convention"](["wrong.dak.system.028.v2", "dak", 1, [], "fixture:DAK-028"])[0], "DAK-028 rejects a mismatched schema")
+
+# DAK-029: system_029_elf_object
+assert(dak["system_029_elf_object"](["dak.system.029.v2", "dak", 1, [], "fixture:DAK-029"])[0], "DAK-029 accepts its schema")
+assert(not dak["system_029_elf_object"](["wrong.dak.system.029.v2", "dak", 1, [], "fixture:DAK-029"])[0], "DAK-029 rejects a mismatched schema")
+
+# DAK-030: system_030_elf_section
+assert(dak["system_030_elf_section"](["dak.system.030.v2", "dak", 1, [], "fixture:DAK-030"])[0], "DAK-030 accepts its schema")
+assert(not dak["system_030_elf_section"](["wrong.dak.system.030.v2", "dak", 1, [], "fixture:DAK-030"])[0], "DAK-030 rejects a mismatched schema")
+
+# DAK-031: system_031_relocation_record
+assert(dak["system_031_relocation_record"](["dak.system.031.v2", "dak", 1, [], "fixture:DAK-031"])[0], "DAK-031 accepts its schema")
+assert(not dak["system_031_relocation_record"](["wrong.dak.system.031.v2", "dak", 1, [], "fixture:DAK-031"])[0], "DAK-031 rejects a mismatched schema")
+
+# DAK-032: system_032_loader_contract
+assert(dak["system_032_loader_contract"](["dak.system.032.v2", "dak", 1, [], "fixture:DAK-032"])[0], "DAK-032 accepts its schema")
+assert(not dak["system_032_loader_contract"](["wrong.dak.system.032.v2", "dak", 1, [], "fixture:DAK-032"])[0], "DAK-032 rejects a mismatched schema")
+
+# DAK-033: system_033_vfs_mount
+assert(dak["system_033_vfs_mount"](["dak.system.033.v2", "dak", 1, [], "fixture:DAK-033"])[0], "DAK-033 accepts its schema")
+assert(not dak["system_033_vfs_mount"](["wrong.dak.system.033.v2", "dak", 1, [], "fixture:DAK-033"])[0], "DAK-033 rejects a mismatched schema")
+
+# DAK-034: system_034_filesystem_node
+assert(dak["system_034_filesystem_node"](["dak.system.034.v2", "dak", 1, [], "fixture:DAK-034"])[0], "DAK-034 accepts its schema")
+assert(not dak["system_034_filesystem_node"](["wrong.dak.system.034.v2", "dak", 1, [], "fixture:DAK-034"])[0], "DAK-034 rejects a mismatched schema")
+
+# DAK-035: system_035_file_descriptor
+assert(dak["system_035_file_descriptor"](["dak.system.035.v2", "dak", 1, [], "fixture:DAK-035"])[0], "DAK-035 accepts its schema")
+assert(not dak["system_035_file_descriptor"](["wrong.dak.system.035.v2", "dak", 1, [], "fixture:DAK-035"])[0], "DAK-035 rejects a mismatched schema")
+
+# DAK-036: system_036_path_resolution
+assert(dak["system_036_path_resolution"](["dak.system.036.v2", "dak", 1, [], "fixture:DAK-036"])[0], "DAK-036 accepts its schema")
+assert(not dak["system_036_path_resolution"](["wrong.dak.system.036.v2", "dak", 1, [], "fixture:DAK-036"])[0], "DAK-036 rejects a mismatched schema")
+
+# DAK-037: system_037_permission_record
+assert(dak["system_037_permission_record"](["dak.system.037.v2", "dak", 1, [], "fixture:DAK-037"])[0], "DAK-037 accepts its schema")
+assert(not dak["system_037_permission_record"](["wrong.dak.system.037.v2", "dak", 1, [], "fixture:DAK-037"])[0], "DAK-037 rejects a mismatched schema")
+
+# DAK-038: system_038_namespace_record
+assert(dak["system_038_namespace_record"](["dak.system.038.v2", "dak", 1, [], "fixture:DAK-038"])[0], "DAK-038 accepts its schema")
+assert(not dak["system_038_namespace_record"](["wrong.dak.system.038.v2", "dak", 1, [], "fixture:DAK-038"])[0], "DAK-038 rejects a mismatched schema")
+
+# DAK-039: system_039_atomic_write
+assert(dak["system_039_atomic_write"](["dak.system.039.v2", "dak", 1, [], "fixture:DAK-039"])[0], "DAK-039 accepts its schema")
+assert(not dak["system_039_atomic_write"](["wrong.dak.system.039.v2", "dak", 1, [], "fixture:DAK-039"])[0], "DAK-039 rejects a mismatched schema")
+
+# DAK-040: system_040_snapshot_mount
+assert(dak["system_040_snapshot_mount"](["dak.system.040.v2", "dak", 1, [], "fixture:DAK-040"])[0], "DAK-040 accepts its schema")
+assert(not dak["system_040_snapshot_mount"](["wrong.dak.system.040.v2", "dak", 1, [], "fixture:DAK-040"])[0], "DAK-040 rejects a mismatched schema")
+
+# DAK-041: system_041_filesystem_audit
+assert(dak["system_041_filesystem_audit"](["dak.system.041.v2", "dak", 1, [], "fixture:DAK-041"])[0], "DAK-041 accepts its schema")
+assert(not dak["system_041_filesystem_audit"](["wrong.dak.system.041.v2", "dak", 1, [], "fixture:DAK-041"])[0], "DAK-041 rejects a mismatched schema")
+
+# DAK-042: system_042_process_record
+assert(dak["system_042_process_record"](["dak.system.042.v2", "dak", 1, [], "fixture:DAK-042"])[0], "DAK-042 accepts its schema")
+assert(not dak["system_042_process_record"](["wrong.dak.system.042.v2", "dak", 1, [], "fixture:DAK-042"])[0], "DAK-042 rejects a mismatched schema")
+
+# DAK-043: system_043_thread_record
+assert(dak["system_043_thread_record"](["dak.system.043.v2", "dak", 1, [], "fixture:DAK-043"])[0], "DAK-043 accepts its schema")
+assert(not dak["system_043_thread_record"](["wrong.dak.system.043.v2", "dak", 1, [], "fixture:DAK-043"])[0], "DAK-043 rejects a mismatched schema")
+
+# DAK-044: system_044_process_lifecycle
+assert(dak["system_044_process_lifecycle"](["dak.system.044.v2", "dak", 1, [], "fixture:DAK-044"])[0], "DAK-044 accepts its schema")
+assert(not dak["system_044_process_lifecycle"](["wrong.dak.system.044.v2", "dak", 1, [], "fixture:DAK-044"])[0], "DAK-044 rejects a mismatched schema")
+
+# DAK-045: system_045_exit_status
+assert(dak["system_045_exit_status"](["dak.system.045.v2", "dak", 1, [], "fixture:DAK-045"])[0], "DAK-045 accepts its schema")
+assert(not dak["system_045_exit_status"](["wrong.dak.system.045.v2", "dak", 1, [], "fixture:DAK-045"])[0], "DAK-045 rejects a mismatched schema")
+
+# DAK-046: system_046_process_capability
+assert(dak["system_046_process_capability"](["dak.system.046.v2", "dak", 1, [], "fixture:DAK-046"])[0], "DAK-046 accepts its schema")
+assert(not dak["system_046_process_capability"](["wrong.dak.system.046.v2", "dak", 1, [], "fixture:DAK-046"])[0], "DAK-046 rejects a mismatched schema")
+
+# DAK-047: system_047_environment_block
+assert(dak["system_047_environment_block"](["dak.system.047.v2", "dak", 1, [], "fixture:DAK-047"])[0], "DAK-047 accepts its schema")
+assert(not dak["system_047_environment_block"](["wrong.dak.system.047.v2", "dak", 1, [], "fixture:DAK-047"])[0], "DAK-047 rejects a mismatched schema")
+
+# DAK-048: system_048_argument_vector
+assert(dak["system_048_argument_vector"](["dak.system.048.v2", "dak", 1, [], "fixture:DAK-048"])[0], "DAK-048 accepts its schema")
+assert(not dak["system_048_argument_vector"](["wrong.dak.system.048.v2", "dak", 1, [], "fixture:DAK-048"])[0], "DAK-048 rejects a mismatched schema")
+
+# DAK-049: system_049_resource_limit
+assert(dak["system_049_resource_limit"](["dak.system.049.v2", "dak", 1, [], "fixture:DAK-049"])[0], "DAK-049 accepts its schema")
+assert(not dak["system_049_resource_limit"](["wrong.dak.system.049.v2", "dak", 1, [], "fixture:DAK-049"])[0], "DAK-049 rejects a mismatched schema")
+
+# DAK-050: system_050_process_snapshot
+assert(dak["system_050_process_snapshot"](["dak.system.050.v2", "dak", 1, [], "fixture:DAK-050"])[0], "DAK-050 accepts its schema")
+assert(not dak["system_050_process_snapshot"](["wrong.dak.system.050.v2", "dak", 1, [], "fixture:DAK-050"])[0], "DAK-050 rejects a mismatched schema")
+
+# DAK-051: system_051_scheduler_task
+assert(dak["system_051_scheduler_task"](["dak.system.051.v2", "dak", 1, [], "fixture:DAK-051"])[0], "DAK-051 accepts its schema")
+assert(not dak["system_051_scheduler_task"](["wrong.dak.system.051.v2", "dak", 1, [], "fixture:DAK-051"])[0], "DAK-051 rejects a mismatched schema")
+
+# DAK-052: system_052_scheduler_queue
+assert(dak["system_052_scheduler_queue"](["dak.system.052.v2", "dak", 1, [], "fixture:DAK-052"])[0], "DAK-052 accepts its schema")
+assert(not dak["system_052_scheduler_queue"](["wrong.dak.system.052.v2", "dak", 1, [], "fixture:DAK-052"])[0], "DAK-052 rejects a mismatched schema")
+
+# DAK-053: system_053_priority_class
+assert(dak["system_053_priority_class"](["dak.system.053.v2", "dak", 1, [], "fixture:DAK-053"])[0], "DAK-053 accepts its schema")
+assert(not dak["system_053_priority_class"](["wrong.dak.system.053.v2", "dak", 1, [], "fixture:DAK-053"])[0], "DAK-053 rejects a mismatched schema")
+
+# DAK-054: system_054_cpu_affinity
+assert(dak["system_054_cpu_affinity"](["dak.system.054.v2", "dak", 1, [], "fixture:DAK-054"])[0], "DAK-054 accepts its schema")
+assert(not dak["system_054_cpu_affinity"](["wrong.dak.system.054.v2", "dak", 1, [], "fixture:DAK-054"])[0], "DAK-054 rejects a mismatched schema")
+
+# DAK-055: system_055_timer_event
+assert(dak["system_055_timer_event"](["dak.system.055.v2", "dak", 1, [], "fixture:DAK-055"])[0], "DAK-055 accepts its schema")
+assert(not dak["system_055_timer_event"](["wrong.dak.system.055.v2", "dak", 1, [], "fixture:DAK-055"])[0], "DAK-055 rejects a mismatched schema")
+
+# DAK-056: system_056_synchronization
+assert(dak["system_056_synchronization"](["dak.system.056.v2", "dak", 1, [], "fixture:DAK-056"])[0], "DAK-056 accepts its schema")
+assert(not dak["system_056_synchronization"](["wrong.dak.system.056.v2", "dak", 1, [], "fixture:DAK-056"])[0], "DAK-056 rejects a mismatched schema")
+
+# DAK-057: system_057_worker_pool
+assert(dak["system_057_worker_pool"](["dak.system.057.v2", "dak", 1, [], "fixture:DAK-057"])[0], "DAK-057 accepts its schema")
+assert(not dak["system_057_worker_pool"](["wrong.dak.system.057.v2", "dak", 1, [], "fixture:DAK-057"])[0], "DAK-057 rejects a mismatched schema")
+
+# DAK-058: system_058_deadlock_report
+assert(dak["system_058_deadlock_report"](["dak.system.058.v2", "dak", 1, [], "fixture:DAK-058"])[0], "DAK-058 accepts its schema")
+assert(not dak["system_058_deadlock_report"](["wrong.dak.system.058.v2", "dak", 1, [], "fixture:DAK-058"])[0], "DAK-058 rejects a mismatched schema")
+
+# DAK-059: system_059_scheduler_trace
+assert(dak["system_059_scheduler_trace"](["dak.system.059.v2", "dak", 1, [], "fixture:DAK-059"])[0], "DAK-059 accepts its schema")
+assert(not dak["system_059_scheduler_trace"](["wrong.dak.system.059.v2", "dak", 1, [], "fixture:DAK-059"])[0], "DAK-059 rejects a mismatched schema")
+
+# DAK-060: system_060_driver_manifest
+assert(dak["system_060_driver_manifest"](["dak.system.060.v2", "dak", 1, [], "fixture:DAK-060"])[0], "DAK-060 accepts its schema")
+assert(not dak["system_060_driver_manifest"](["wrong.dak.system.060.v2", "dak", 1, [], "fixture:DAK-060"])[0], "DAK-060 rejects a mismatched schema")
+
+# DAK-061: system_061_device_node
+assert(dak["system_061_device_node"](["dak.system.061.v2", "dak", 1, [], "fixture:DAK-061"])[0], "DAK-061 accepts its schema")
+assert(not dak["system_061_device_node"](["wrong.dak.system.061.v2", "dak", 1, [], "fixture:DAK-061"])[0], "DAK-061 rejects a mismatched schema")
+
+# DAK-062: system_062_pci_descriptor
+assert(dak["system_062_pci_descriptor"](["dak.system.062.v2", "dak", 1, [], "fixture:DAK-062"])[0], "DAK-062 accepts its schema")
+assert(not dak["system_062_pci_descriptor"](["wrong.dak.system.062.v2", "dak", 1, [], "fixture:DAK-062"])[0], "DAK-062 rejects a mismatched schema")
+
+# DAK-063: system_063_interrupt_binding
+assert(dak["system_063_interrupt_binding"](["dak.system.063.v2", "dak", 1, [], "fixture:DAK-063"])[0], "DAK-063 accepts its schema")
+assert(not dak["system_063_interrupt_binding"](["wrong.dak.system.063.v2", "dak", 1, [], "fixture:DAK-063"])[0], "DAK-063 rejects a mismatched schema")
+
+# DAK-064: system_064_dma_buffer
+assert(dak["system_064_dma_buffer"](["dak.system.064.v2", "dak", 1, [], "fixture:DAK-064"])[0], "DAK-064 accepts its schema")
+assert(not dak["system_064_dma_buffer"](["wrong.dak.system.064.v2", "dak", 1, [], "fixture:DAK-064"])[0], "DAK-064 rejects a mismatched schema")
+
+# DAK-065: system_065_mmio_region
+assert(dak["system_065_mmio_region"](["dak.system.065.v2", "dak", 1, [], "fixture:DAK-065"])[0], "DAK-065 accepts its schema")
+assert(not dak["system_065_mmio_region"](["wrong.dak.system.065.v2", "dak", 1, [], "fixture:DAK-065"])[0], "DAK-065 rejects a mismatched schema")
+
+# DAK-066: system_066_driver_capability
+assert(dak["system_066_driver_capability"](["dak.system.066.v2", "dak", 1, [], "fixture:DAK-066"])[0], "DAK-066 accepts its schema")
+assert(not dak["system_066_driver_capability"](["wrong.dak.system.066.v2", "dak", 1, [], "fixture:DAK-066"])[0], "DAK-066 rejects a mismatched schema")
+
+# DAK-067: system_067_device_event
+assert(dak["system_067_device_event"](["dak.system.067.v2", "dak", 1, [], "fixture:DAK-067"])[0], "DAK-067 accepts its schema")
+assert(not dak["system_067_device_event"](["wrong.dak.system.067.v2", "dak", 1, [], "fixture:DAK-067"])[0], "DAK-067 rejects a mismatched schema")
+
+# DAK-068: system_068_driver_audit
+assert(dak["system_068_driver_audit"](["dak.system.068.v2", "dak", 1, [], "fixture:DAK-068"])[0], "DAK-068 accepts its schema")
+assert(not dak["system_068_driver_audit"](["wrong.dak.system.068.v2", "dak", 1, [], "fixture:DAK-068"])[0], "DAK-068 rejects a mismatched schema")
+
+# DAK-069: system_069_package_manifest
+assert(dak["system_069_package_manifest"](["dak.system.069.v2", "dak", 1, [], "fixture:DAK-069"])[0], "DAK-069 accepts its schema")
+assert(not dak["system_069_package_manifest"](["wrong.dak.system.069.v2", "dak", 1, [], "fixture:DAK-069"])[0], "DAK-069 rejects a mismatched schema")
+
+# DAK-070: system_070_package_index
+assert(dak["system_070_package_index"](["dak.system.070.v2", "dak", 1, [], "fixture:DAK-070"])[0], "DAK-070 accepts its schema")
+assert(not dak["system_070_package_index"](["wrong.dak.system.070.v2", "dak", 1, [], "fixture:DAK-070"])[0], "DAK-070 rejects a mismatched schema")
+
+# DAK-071: system_071_dependency_closure
+assert(dak["system_071_dependency_closure"](["dak.system.071.v2", "dak", 1, [], "fixture:DAK-071"])[0], "DAK-071 accepts its schema")
+assert(not dak["system_071_dependency_closure"](["wrong.dak.system.071.v2", "dak", 1, [], "fixture:DAK-071"])[0], "DAK-071 rejects a mismatched schema")
+
+# DAK-072: system_072_update_transaction
+assert(dak["system_072_update_transaction"](["dak.system.072.v2", "dak", 1, [], "fixture:DAK-072"])[0], "DAK-072 accepts its schema")
+assert(not dak["system_072_update_transaction"](["wrong.dak.system.072.v2", "dak", 1, [], "fixture:DAK-072"])[0], "DAK-072 rejects a mismatched schema")
+
+# DAK-073: system_073_rollback_snapshot
+assert(dak["system_073_rollback_snapshot"](["dak.system.073.v2", "dak", 1, [], "fixture:DAK-073"])[0], "DAK-073 accepts its schema")
+assert(not dak["system_073_rollback_snapshot"](["wrong.dak.system.073.v2", "dak", 1, [], "fixture:DAK-073"])[0], "DAK-073 rejects a mismatched schema")
+
+# DAK-074: system_074_channel_promotion
+assert(dak["system_074_channel_promotion"](["dak.system.074.v2", "dak", 1, [], "fixture:DAK-074"])[0], "DAK-074 accepts its schema")
+assert(not dak["system_074_channel_promotion"](["wrong.dak.system.074.v2", "dak", 1, [], "fixture:DAK-074"])[0], "DAK-074 rejects a mismatched schema")
+
+# DAK-075: system_075_install_plan
+assert(dak["system_075_install_plan"](["dak.system.075.v2", "dak", 1, [], "fixture:DAK-075"])[0], "DAK-075 accepts its schema")
+assert(not dak["system_075_install_plan"](["wrong.dak.system.075.v2", "dak", 1, [], "fixture:DAK-075"])[0], "DAK-075 rejects a mismatched schema")
+
+# DAK-076: system_076_recovery_plan
+assert(dak["system_076_recovery_plan"](["dak.system.076.v2", "dak", 1, [], "fixture:DAK-076"])[0], "DAK-076 accepts its schema")
+assert(not dak["system_076_recovery_plan"](["wrong.dak.system.076.v2", "dak", 1, [], "fixture:DAK-076"])[0], "DAK-076 rejects a mismatched schema")
+
+# DAK-077: system_077_release_evidence
+assert(dak["system_077_release_evidence"](["dak.system.077.v2", "dak", 1, [], "fixture:DAK-077"])[0], "DAK-077 accepts its schema")
+assert(not dak["system_077_release_evidence"](["wrong.dak.system.077.v2", "dak", 1, [], "fixture:DAK-077"])[0], "DAK-077 rejects a mismatched schema")
+
+# DAK-078: system_078_mora_window
+assert(dak["system_078_mora_window"](["dak.system.078.v2", "dak", 1, [], "fixture:DAK-078"])[0], "DAK-078 accepts its schema")
+assert(not dak["system_078_mora_window"](["wrong.dak.system.078.v2", "dak", 1, [], "fixture:DAK-078"])[0], "DAK-078 rejects a mismatched schema")
+
+# DAK-079: system_079_mora_panel
+assert(dak["system_079_mora_panel"](["dak.system.079.v2", "dak", 1, [], "fixture:DAK-079"])[0], "DAK-079 accepts its schema")
+assert(not dak["system_079_mora_panel"](["wrong.dak.system.079.v2", "dak", 1, [], "fixture:DAK-079"])[0], "DAK-079 rejects a mismatched schema")
+
+# DAK-080: system_080_desktop_layout
+assert(dak["system_080_desktop_layout"](["dak.system.080.v2", "dak", 1, [], "fixture:DAK-080"])[0], "DAK-080 accepts its schema")
+assert(not dak["system_080_desktop_layout"](["wrong.dak.system.080.v2", "dak", 1, [], "fixture:DAK-080"])[0], "DAK-080 rejects a mismatched schema")
+
+# DAK-081: system_081_compositor_surface
+assert(dak["system_081_compositor_surface"](["dak.system.081.v2", "dak", 1, [], "fixture:DAK-081"])[0], "DAK-081 accepts its schema")
+assert(not dak["system_081_compositor_surface"](["wrong.dak.system.081.v2", "dak", 1, [], "fixture:DAK-081"])[0], "DAK-081 rejects a mismatched schema")
+
+# DAK-082: system_082_focus_order
+assert(dak["system_082_focus_order"](["dak.system.082.v2", "dak", 1, [], "fixture:DAK-082"])[0], "DAK-082 accepts its schema")
+assert(not dak["system_082_focus_order"](["wrong.dak.system.082.v2", "dak", 1, [], "fixture:DAK-082"])[0], "DAK-082 rejects a mismatched schema")
+
+# DAK-083: system_083_input_route
+assert(dak["system_083_input_route"](["dak.system.083.v2", "dak", 1, [], "fixture:DAK-083"])[0], "DAK-083 accepts its schema")
+assert(not dak["system_083_input_route"](["wrong.dak.system.083.v2", "dak", 1, [], "fixture:DAK-083"])[0], "DAK-083 rejects a mismatched schema")
+
+# DAK-084: system_084_theme_token
+assert(dak["system_084_theme_token"](["dak.system.084.v2", "dak", 1, [], "fixture:DAK-084"])[0], "DAK-084 accepts its schema")
+assert(not dak["system_084_theme_token"](["wrong.dak.system.084.v2", "dak", 1, [], "fixture:DAK-084"])[0], "DAK-084 rejects a mismatched schema")
+
+# DAK-085: system_085_application_manifest
+assert(dak["system_085_application_manifest"](["dak.system.085.v2", "dak", 1, [], "fixture:DAK-085"])[0], "DAK-085 accepts its schema")
+assert(not dak["system_085_application_manifest"](["wrong.dak.system.085.v2", "dak", 1, [], "fixture:DAK-085"])[0], "DAK-085 rejects a mismatched schema")
+
+# DAK-086: system_086_desktop_session
+assert(dak["system_086_desktop_session"](["dak.system.086.v2", "dak", 1, [], "fixture:DAK-086"])[0], "DAK-086 accepts its schema")
+assert(not dak["system_086_desktop_session"](["wrong.dak.system.086.v2", "dak", 1, [], "fixture:DAK-086"])[0], "DAK-086 rejects a mismatched schema")
 
 # K3-006: system_006_k3_parse
 assert(kaskad["system_006_k3_parse"](["kaskad.system.006.v2", "kaskad", 1, [], "fixture:K3-006"])[0], "K3-006 accepts its schema")

@@ -17,7 +17,7 @@ This is a source-level audit, not a claim that every individual dialog, settings
 | Repository | Main UI surfaces inspected | Source-level finding | Change in this branch |
 |---|---|---|---|
 | Reaper | Control Center, product surface, embedded workbench, native UI scene contract | Control Center is a long page; its embedded app frame used a viewport-height range instead of a guaranteed 16:9 viewport. The shared layout JSON still named 4K as the canonical regression image. | Embedded app frame now uses 16:9; adds the Reaper-native geometry policy and deterministic contract checks. |
-| Duck (DAK repository) | Qt Blackline desktop shell, window/page stack, sidebar, system tray and common desktop surfaces | Initial native window was 1600 × 960 (5:3), with a fixed 1080 × 720 minimum. | Starts from 1600 × 900, fits and centers within the active screen work area, keeps 16:9 during initial fit, and uses Duck product naming in the shell. |
+| DAK | Qt Blackline desktop shell, window/page stack, sidebar, system tray and common desktop surfaces | Initial native window was 1600 × 960 (5:3), with a fixed 1080 × 720 minimum. | Starts from 1600 × 900, fits and centers within the active screen work area, keeps 16:9 during initial fit, and uses Duck product naming in the shell. |
 | Pytyliki | Tk workbench, seven work areas, notebook and scrollable report/log panels; native Win32 UI | Tk launch path already uses 16:9 and Windows Per-Monitor-V2 DPI awareness. Several reports are intentionally scrollable. | Shared 8K layout contract and opt-in workspace/scroll/modal geometry helpers; source contract tests. |
 | OPlague | Tk device-management UI and web example | Device-management panels use fill/expand layout rather than a fixed-size canvas. The web example is a content page and should retain document flow. | Shared contract and UI stylesheet integration; no unnecessary 16:9 lock added to the device-management page. |
 | VentuSample | Qt workstation, generator tab, inspector, output/log views, dialogs, splitters and scroll areas | Main window already fits a preferred 1600 × 900 window to available screen geometry with Qt::KeepAspectRatio; multiple dense surfaces use QScrollArea. | Shared 8K layout contract and source-level checks; existing Qt sizing strategy is preserved. |
@@ -50,7 +50,7 @@ Additional targeted changes:
 - Reaper/control-center/index.html: embedded application viewport is now explicitly 16:9.
 - Reaper/frameworks/ui_layout_16x9_8k_v1.rpr: native Reaper contract for 16:9 geometry, maximum logical bounds, reflow, modal bounds, DPI scales, and hit-target size.
 - Reaper/tests/ui_layout_16x9_8k_v1.rpr: deterministic Reaper contract tests.
-- DAK/desktop-native/src/blackline_shell.cpp: initial window fit and Duck product-facing name.
+- DAK/desktop-native/src/blackline_shell.cpp: initial window fit and DAK product-facing name.
 - SAM/ui/index.html: 8K logical workspace cap, preserving scroll regions and mobile fallback.
 - Potreby/Potreby_Combo_Arena.html: 8K logical workspace cap with internal overflow scrolling.
 
@@ -71,7 +71,7 @@ Do not mark the portfolio as fully 8K verified until runtime captures and intera
 
 ## 7. Physical 8K browser regression
 
-All nine repositories now expose a Playwright-based Browser Visual Regression workflow: Reaper, Pytyliki, OPlague, VentuSample, Duck, Kaskad, SAM, Kungen and Potreby. Their scripts now include these viewport profiles:
+All nine repositories now expose a Playwright-based Browser Visual Regression workflow: Reaper, Pytyliki, OPlague, VentuSample, DAK, Kaskad, SAM, Kungen and Potreby. Their scripts now include these viewport profiles:
 
 - 1440×1000 desktop compatibility.
 - 1920×1080 full-HD 16:9.

@@ -13,7 +13,7 @@ Consolidate the reusable engine runtime and its game-engine research in HopeYouR
 
 - HopeYouRise owns reusable engine runtime, simulation, rendering primitives, animation and engine-native test fixtures.
 - Reaper owns deterministic language policies, versioned game-domain contracts and the portfolio/global verification gate.
-- Duck owns OS/session/window/input/surface/device providers in user space.
+- DAK owns OS/session/window/input/surface/device providers in user space.
 - Potreby owns its authoritative fighting-game match state and content.
 - VentuSample owns creative audio, samples, DSP and all audio-device rendering.
 - Remaining projects supply target evidence, device-safety boundaries, mathematical or visual review, build receipts and curriculum/production integration.
@@ -26,7 +26,7 @@ Consolidate the reusable engine runtime and its game-engine research in HopeYouR
 | Reaper | docs/HYR_ENGINE_CONSOLIDATION_PORTFOLIO_V1.md and portfolio-work-order.json | Source-policy integration and portfolio orchestration |
 | OPlague | docs/HYR_GRAPHICS_DEVICE_EVIDENCE_BOUNDARY_V1.md | Safe graphics-device/driver evidence boundary |
 | VentuSample | docs/HYR_GAME_AUDIO_CUE_HANDOFF_V1.md | Semantic cue handoff while audio stays owned by VentuSample |
-| DAK / Duck | docs/HYR_HOST_INTEGRATION_RECONCILIATION_V1.md | User-space host transaction and capability boundary |
+| DAK | docs/HYR_HOST_INTEGRATION_RECONCILIATION_V1.md | User-space host transaction and capability boundary |
 | Kaskad | docs/07-applied-models/HYR_Q16_16_REPRODUCIBLE_NUMERIC_PROFILE_V1.md | Exact numeric model and property obligations |
 | SAM | docs/engineering/HYR_PORTFOLIO_DELIVERY_RECEIPT_V1.md | Delivery receipt and protected-ref reconciliation |
 | Kungen | docs/curriculum/hyr-frame-and-timing-literacy-module.md | Learning module for timing and movement observation |

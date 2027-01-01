@@ -6,7 +6,7 @@
 
 The operating system is named **DAK**. Use `DAK` in every user-facing title, interface, release note, diagram, product description and cross-repository document.
 
-Do not use `Duck`, `Dak`, `Dac` or other variants as the operating-system product name.
+Use **DAK** as the exact operating-system product name in every user-facing surface. Do not introduce alternate product spellings.
 
 The lowercase string `dak` may remain where an established technical namespace requires it. Preserve existing file paths, branch names, ABI symbols, schema fields, package identifiers, source filenames and serialized values unless a versioned migration explicitly changes their contract. A technical identifier is not an alternate product spelling.
 
