@@ -11,7 +11,8 @@ POTREBY_SOURCE = ROOT / "ecosystem" / "potreby.rpr"
 
 EXPECTED_REPOSITORIES = {
     "reaper", "pytyliki", "oplague", "ventusample", "dak",
-    "kaskad", "sam", "kungen", "potreby",
+    "kaskad", "sam", "kungen", "potreby", "builder-upt",
+    "dind", "noi", "hopeyourise",
 }
 EXPECTED_PUBLIC_FAMILIES = {
     "jora.framework.kapsul.v1",
@@ -31,16 +32,16 @@ class GithubFleetManifestTests(unittest.TestCase):
     def test_manifest_schema_and_snapshot(self):
         manifest = load_manifest()
         self.assertEqual(manifest["schema"], "reaper.github-fleet-control.v1")
-        self.assertEqual(manifest["snapshot_date"], "2026-12-25")
+        self.assertEqual(manifest["snapshot_date"], "2027-01-01")
         self.assertEqual(manifest["control_plane"]["language"], "Reaper")
         self.assertEqual(manifest["control_plane"]["repository"], "Ivan-VHS/Reaper")
 
-    def test_all_nine_connected_repositories_are_present_once(self):
+    def test_all_thirteen_connected_repositories_are_present_once(self):
         repositories = load_manifest()["repositories"]
         ids = [item["id"] for item in repositories]
         self.assertEqual(set(ids), EXPECTED_REPOSITORIES)
         self.assertEqual(len(ids), len(set(ids)))
-        self.assertEqual(len(repositories), 9)
+        self.assertEqual(len(repositories), 13)
         for item in repositories:
             self.assertRegex(item["head_sha"], re.compile(r"^[0-9a-f]{40,64}$"))
             self.assertEqual(item["default_branch"], "main")
