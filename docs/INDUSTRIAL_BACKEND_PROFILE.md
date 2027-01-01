@@ -84,7 +84,7 @@ Run the checked-in example:
 python -m reaper --check examples/backend_pipeline.rpr
 python -m reaper examples/backend_pipeline.rpr
 python -m reaper --engine vm examples/backend_pipeline.rpr
-python -m unittest tests.test_result_runtime tests.test_duck_profile -v
+python -m unittest tests.test_result_runtime tests.test_dak_profile -v
 ~~~
 
 ## Industrial architecture rules
