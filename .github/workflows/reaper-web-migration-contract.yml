@@ -13,6 +13,7 @@ on:
       - "examples/dak_mora_behavior_smoke.rpr"
       - "examples/dak_mora_ui_smoke.rpr"
       - "examples/potreby_visual_showcase_smoke.rpr"
+      - "examples/dak_mora_system_app_smoke.rpr"
       - "stdlib/ivhs_product_site.rpr"
       - "examples/web_migration_product_site_smoke.rpr"
       - "dom/web/frontend.rpr"
@@ -32,6 +33,7 @@ on:
       - "docs/REAPER_WEB_SOURCE_MIGRATION_V2.md"
       - "applications/**"
       - "stdlib/ivhs_control_center.rpr"
+      - "examples/dak_mora_system_app_smoke.rpr"
       - "dom/web/frontend.rpr"
       - "runtime/web/**"
       - "include/reaper/web_frontend.h"
@@ -72,5 +74,7 @@ jobs:
         run: python -m reaper examples/dak_mora_ui_smoke.rpr
       - name: Verify Potreby visual showcase behavior and UI
         run: python -m reaper examples/potreby_visual_showcase_smoke.rpr
+      - name: Verify DAK Mora system app registry and safe command contract
+        run: python -m reaper examples/dak_mora_system_app_smoke.rpr
       - name: Verify range controls and pointer-move frontend descriptors
         run: python -m reaper examples/web_frontend_smoke.rpr
