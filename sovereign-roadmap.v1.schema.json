@@ -65,7 +65,8 @@
             "preserve_rendering_and_accessibility",
             "contentful_expansion_only",
             "forbidden_methods",
-            "required_checks"
+            "required_checks",
+            "audit_baseline"
           ],
           "properties": {
             "svg_min_bytes": {
@@ -98,6 +99,303 @@
               "minItems": 4,
               "items": {
                 "type": "string"
+              }
+            },
+            "audit_baseline": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "snapshot",
+                "branch",
+                "source",
+                "repositories",
+                "total_svg",
+                "below_floor"
+              ],
+              "properties": {
+                "snapshot": {
+                  "type": "string"
+                },
+                "branch": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string"
+                },
+                "repositories": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "pytyliki",
+                    "reaper",
+                    "oplague",
+                    "ventusample",
+                    "dak",
+                    "kaskad",
+                    "sam",
+                    "kungen",
+                    "potreby",
+                    "dind",
+                    "noi",
+                    "builder-upt",
+                    "hope-you-rise"
+                  ],
+                  "properties": {
+                    "pytyliki": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "total_svg",
+                        "below_floor"
+                      ],
+                      "properties": {
+                        "total_svg": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "below_floor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 30
+                        }
+                      }
+                    },
+                    "reaper": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "total_svg",
+                        "below_floor"
+                      ],
+                      "properties": {
+                        "total_svg": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "below_floor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 31
+                        }
+                      }
+                    },
+                    "oplague": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "total_svg",
+                        "below_floor"
+                      ],
+                      "properties": {
+                        "total_svg": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "below_floor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 28
+                        }
+                      }
+                    },
+                    "ventusample": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "total_svg",
+                        "below_floor"
+                      ],
+                      "properties": {
+                        "total_svg": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "below_floor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 15
+                        }
+                      }
+                    },
+                    "dak": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "total_svg",
+                        "below_floor"
+                      ],
+                      "properties": {
+                        "total_svg": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "below_floor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 334
+                        }
+                      }
+                    },
+                    "kaskad": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "total_svg",
+                        "below_floor"
+                      ],
+                      "properties": {
+                        "total_svg": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "below_floor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 13
+                        }
+                      }
+                    },
+                    "sam": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "total_svg",
+                        "below_floor"
+                      ],
+                      "properties": {
+                        "total_svg": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "below_floor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 12
+                        }
+                      }
+                    },
+                    "kungen": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "total_svg",
+                        "below_floor"
+                      ],
+                      "properties": {
+                        "total_svg": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "below_floor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 112
+                        }
+                      }
+                    },
+                    "potreby": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "total_svg",
+                        "below_floor"
+                      ],
+                      "properties": {
+                        "total_svg": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "below_floor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 114
+                        }
+                      }
+                    },
+                    "dind": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "total_svg",
+                        "below_floor"
+                      ],
+                      "properties": {
+                        "total_svg": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "below_floor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 3
+                        }
+                      }
+                    },
+                    "noi": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "total_svg",
+                        "below_floor"
+                      ],
+                      "properties": {
+                        "total_svg": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "below_floor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 3
+                        }
+                      }
+                    },
+                    "builder-upt": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "total_svg",
+                        "below_floor"
+                      ],
+                      "properties": {
+                        "total_svg": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "below_floor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 3
+                        }
+                      }
+                    },
+                    "hope-you-rise": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "total_svg",
+                        "below_floor"
+                      ],
+                      "properties": {
+                        "total_svg": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "below_floor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 3
+                        }
+                      }
+                    }
+                  }
+                },
+                "total_svg": {
+                  "const": 701
+                },
+                "below_floor": {
+                  "const": 625
+                }
               }
             }
           }
