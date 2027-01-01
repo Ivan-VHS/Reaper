@@ -1,0 +1,46 @@
+name: README live desktop screenshot
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/readme-screenshots.yml"
+      - ".github/scripts/capture_desktop_screenshot.ps1"
+      - "reaper/**"
+      - "reaper_desktop.py"
+      - "README.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONPATH: ${{ github.workspace }}
+
+jobs:
+  capture-live-studio:
+    name: Capture the running Reaper Studio
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+      - name: Validate Python syntax
+        run: python -m compileall -q reaper reaper_desktop.py
+      - name: Capture the running Studio
+        shell: pwsh
+        run: |
+          $python = (Get-Command python).Source
+          $pythonw = $python -replace 'python.exe$', 'pythonw.exe'
+          if (-not (Test-Path $pythonw)) { throw "pythonw.exe was not found beside the configured Python runtime." }
+          try { .github/scripts/capture_desktop_screenshot.ps1 -FilePath $pythonw -Arguments @(".github/scripts/reaper_screenshot_runner.py", "reaper-studio-startup.log") -OutputPath "assets/screenshots/reaper-studio.png" -StartupSeconds 15 } catch { if (Test-Path "reaper-studio-startup.log") { Get-Content "reaper-studio-startup.log" } throw }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: reaper-live-studio
+          path: assets/screenshots/reaper-studio.png
+          if-no-files-found: error
+          retention-days: 30
