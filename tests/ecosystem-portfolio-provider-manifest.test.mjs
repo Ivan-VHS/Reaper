@@ -7,6 +7,8 @@ const addonRegistry = JSON.parse(readFileSync("addons/ecosystem/registry.v1.json
 const coreRegistry = JSON.parse(readFileSync("core/ecosystem_core.v1.json", "utf8"));
 const legacyCatalog = JSON.parse(readFileSync("ecosystem/catalog.v1.json", "utf8"));
 const nativeSource = readFileSync("src/ecosystem_provider.c", "utf8");
+const publicProviderHeader = readFileSync("include/reaper/ecosystem_provider.h", "utf8");
+const hostBridgeHeader = readFileSync("include/reaper/ecosystem_provider_host.h", "utf8");
 const addonIndex = readFileSync("addons/ecosystem/index.rpr", "utf8");
 
 const expected = [
@@ -72,4 +74,12 @@ test("no provider receives implicit filesystem, process, network or device grant
   assert.equal(catalog.activation_policy.native_provider_isolation,
     "in-process-trusted-code; this ABI is not a sandbox");
   assert.ok(catalog.promotion_gates.length >= 6);
+});
+
+test("peer provider ABI is independent from Reaper host-runtime headers", () => {
+  assert.doesNotMatch(publicProviderHeader, /host_gateway\\.h|platform_runtime\\.h/);
+  assert.match(hostBridgeHeader, /reaper\\/ecosystem_provider\\.h/);
+  assert.match(hostBridgeHeader, /reaper\\/host_gateway\\.h/);
+  assert.match(publicProviderHeader, /rpr_ecosystem_invoke\\(/);
+  assert.match(hostBridgeHeader, /rpr_ecosystem_invoke_with_host_grant_v1\\(/);
 });
