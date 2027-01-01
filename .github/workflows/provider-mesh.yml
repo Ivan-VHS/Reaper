@@ -48,6 +48,6 @@ jobs:
       - name: Install Reaper reference runtime
         run: python -m pip install --no-deps -e .
       - name: Check integrated Reaper program
-        run: python -m reaper --check tests/cross_repo_production_task_v1.rpr
+        run: python -m src.reaper --check tests/cross_repo_production_task_v1.rpr
       - name: Execute cross-repository production plan
-        run: python -m reaper tests/cross_repo_production_task_v1.rpr
+        run: python -m src.reaper tests/cross_repo_production_task_v1.rpr
