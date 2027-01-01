@@ -61,3 +61,8 @@ The Reaper language facade is reaper/stdlib/neko_runtime.rpr. It builds launch/p
 The existing reaper-neko compose command and Python/C extension-code APIs remain unchanged. A legacy raw concatenation file does not have enough metadata to be launched safely; inspect reports that it is not a runtime package. Repackage the two original files with reaper neko package.
 
 The native C17 interface in include/reaper/neko_runtime.h validates the fixed envelope header and bounded manifest length. JSON schema validation, payload hashing and process supervision remain in the Python host adapter; this C interface does not claim a native OS process sandbox.
+
+
+## Runtime qualification correction — 2027-01-01
+
+The `reaper neko run` command shown in the initial design section is a target contract, not a verified command in the current implementation. The current `reaper/neko_runtime.rpr` CLI parser exposes extension/composition, pack, inspect, unpack, open and catalog operations; it does not expose a universal `run` subcommand. NEKO v2 is a byte-preserving data container and does not execute payloads. Until a Reaper-owned dispatcher, language adapters, capability enforcement, resource controls and execution conformance are implemented and tested, treat foreign child execution as NOT_QUALIFIED and do not launch the payload through a raw interpreter or shell fallback.
