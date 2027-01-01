@@ -13,6 +13,6 @@
     "portfolio-work-order.json",
     ".portfolio/task.json"
   ],
-  "evidence": "Canonical module schema and portfolio migration standard committed on feat/modular-apps-20270101; the prior portfolio work order and Reaper task record are archived; the new work order lists all 13 repositories with distinct role-fit contributions, manifests, documentation and archived history. Source extraction, alias inventory, parity, global gate and physical cleanup remain later gated phases.",
+  "evidence": "Canonical module schema and portfolio migration standard committed on feat/modular-apps-20270101; the prior portfolio work order and Reaper task record are archived; the new work order lists all 13 repositories with distinct role-fit contributions, manifests, documentation and archived history. Source extraction, alias inventory, parity, global gate and physical cleanup remain later gated phases. Twelve repositories also retain their existing config/.portfolio/task.json path as an active compatibility mirror with an archived prior record; Reaper uses only the canonical root .portfolio task record.",
   "status": "implemented"
 }
