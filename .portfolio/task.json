@@ -5,6 +5,7 @@
   "contribution": "Add the canonical 13-repository portfolio roadmap, dependency stages, pure Reaper step-admission/state controller, typed dispatch-envelope generator, guarded host-adapter contract, policy conformance tests and operating guide.",
   "deliverables": [
     "docs/PORTFOLIO_ROADMAP_2027.md",
+    "docs/NEXT10_PORTFOLIO_FORECAST_2027-01-01.md",
     "portfolio-roadmap.v1.json",
     "portfolio-roadmap.v1.schema.json",
     "automation/portfolio/roadmap_controller.rpr",
