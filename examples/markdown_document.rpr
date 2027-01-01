@@ -1,0 +1,23 @@
+# Reaper Markdown Document Core — native FFI example.
+#
+# Build the reaper_markdown_ffi target and replace this path with its absolute
+# output path. Run with --allow-native-ffi because native libraries are trusted
+# executable code.
+
+make markdown_library := ffi_open("C:/absolute/path/to/reaper_markdown_ffi.dll")
+make markdown_is_valid := ffi_bind(markdown_library, "reaper_markdown_is_valid_v1", "bool", "cstr")
+make markdown_codepoints := ffi_bind(markdown_library, "reaper_markdown_codepoint_count_v1", "u64", "cstr")
+make markdown_lines := ffi_bind(markdown_library, "reaper_markdown_line_count_v1", "u64", "cstr")
+make markdown_blocks := ffi_bind(markdown_library, "reaper_markdown_block_count_v1", "u64", "cstr")
+make markdown_headings := ffi_bind(markdown_library, "reaper_markdown_heading_count_v1", "u64", "cstr")
+
+make document := "# Reaper\n\nСимволы сохраняются без нормализации.\n"
+when markdown_is_valid(document) {
+    emit "Unicode scalar values: " ++ text(markdown_codepoints(document))
+    emit "Lines: " ++ text(markdown_lines(document))
+    emit "Blocks: " ++ text(markdown_blocks(document))
+    emit "Headings: " ++ text(markdown_headings(document))
+} otherwise {
+    emit "Document is not valid bounded UTF-8 Markdown text"
+}
+ffi_close(markdown_library)
