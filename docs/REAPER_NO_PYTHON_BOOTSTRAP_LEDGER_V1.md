@@ -21,6 +21,20 @@
 | Python-absent native build | `.github/workflows/native-python-absent.yml` | Builds the C-only `reaper-c` toolchain with Python absent. This does not yet compile the Reaper-authored `.rpr` compiler from a verified seed. |
 | Bootstrap contract | `selfhost/bootstrap_contract.rpr`, `selfhost/bootstrap_contract_tests.rpr` | Contract and test code exist; passing them under the Python reference runtime is not a no-Python bootstrap. |
 
+
+## Status reconciliation — 2027-01-01
+
+The current `main` tree has **zero tracked `.py` source files** and 3,188 tracked `.rpr` files after the source-retirement and 18-file conversion commits (`a135cb6`, `5fc2f30`). This is a source-tree milestone, not proof that the Python runtime/toolchain dependency has been retired.
+
+The remaining blockers are visible in the repository itself:
+
+- `pyproject.toml` still declares setuptools, a CPython version floor, Python console entry points for CLI/Studio/LSP/DAP, and Python packaging.
+- `.github/workflows/ci.yml` still contains a Python-version matrix, `python -m reaper`, `unittest`, wheel packaging and virtual-environment installation steps. The workflow labels now identify this as a transitional compatibility-host job; they do not remove its Python dependency.
+- The separate `native-python-absent.yml` workflow proves only the bounded C17 compiler/runtime subset can build and run with Python absent. It does not qualify the complete Reaper language, VM, CLI, Studio, LSP/DAP, test runner, package manager or release path.
+- The machine-readable `reaper.ecosystem.json` therefore reports `TRANSITIONAL_COMPATIBILITY_ONLY`, not `retired`.
+
+The release gate remains **PARTIAL / NOT VERIFIED** until the packaging metadata and all Python CI entry points are replaced by Reaper-native tooling, and the full native bootstrap and parity corpus pass on a clean host with Python absent.
+
 ## Release gates
 
 The programme's decisive gates remain **NOT VERIFIED**:
