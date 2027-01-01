@@ -27,8 +27,8 @@ jobs:
       - name: Use Reaper toolchain (Python retired)
         run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
       - name: Compile the profile verifier
-        run: python -m py_compile tools/verify_repository_completeness.rpr
+        run: python -m py_compile scripts/tools/verify_repository_completeness.rpr
       - name: Verify declared repository completeness profile
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
-        run: reaper-c tools/verify_repository_completeness.rpr
+        run: reaper-c scripts/tools/verify_repository_completeness.rpr

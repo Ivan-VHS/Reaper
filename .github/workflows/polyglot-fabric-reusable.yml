@@ -32,7 +32,7 @@ on:
         default: sha1
         type: string
       system_packages:
-        description: Optional Ubuntu packages required by this repository's native build.
+        description: Optional Ubuntu packages required by this repository's src/native build.
         required: false
         default: ""
         type: string
@@ -45,7 +45,7 @@ env:
 
 jobs:
   execute:
-    name: Parallel language fabric
+    name: Parallel src/language fabric
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -76,7 +76,7 @@ jobs:
           ref: ${{ inputs.engine_ref }}
           path: .polyglot-fabric-engine
           persist-credentials: false
-      - name: Install repository-specific native dependencies
+      - name: Install repository-specific src/native dependencies
         if: inputs.system_packages != ''
         env:
           FABRIC_APT_PACKAGES: ${{ inputs.system_packages }}
@@ -84,9 +84,9 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y $FABRIC_APT_PACKAGES
-      - name: Verify the shared runner's contracts
+      - name: Verify the shared runner's config/contracts
         run: python -m unittest discover -s .polyglot-fabric-engine/tests -p test_polyglot_fabric.rpr -v
-      - name: Install the Reaper language runtime
+      - name: Install the Reaper src/language src/runtime
         run: python -m pip install --disable-pip-version-check -e .polyglot-fabric-engine --no-deps
       - name: Validate the project fabric contract
         env:
@@ -106,7 +106,7 @@ jobs:
             --manifest "$GITHUB_WORKSPACE/$FABRIC_MANIFEST" scan --json | tee "$RUNNER_TEMP/polyglot-fabric-inventory.json"
           echo "## Polyglot Fabric inventory" >> "$GITHUB_STEP_SUMMARY"
           cat "$RUNNER_TEMP/polyglot-fabric-inventory.json" >> "$GITHUB_STEP_SUMMARY"
-      - name: Execute independent build and language lanes in parallel
+      - name: Execute independent build and src/language lanes in parallel
         env:
           FABRIC_MANIFEST: ${{ inputs.manifest_path }}
           FABRIC_TARGET: ${{ inputs.build_target }}

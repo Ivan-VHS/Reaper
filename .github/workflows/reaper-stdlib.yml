@@ -4,37 +4,37 @@ on:
   push:
     branches: [main, "feat/**"]
     paths:
-      - "reaper/stdlib/**"
-      - "reaper/apps/manifest.json"
-      - "reaper/apps/__init__.rpr"
-      - "reaper/effects.rpr"
+      - "src/reaper/stdlib/**"
+      - "src/reaper/apps/manifest.json"
+      - "src/reaper/apps/__init__.rpr"
+      - "src/reaper/effects.rpr"
       - "tests/test_apps.rpr"
-      - "reaper/runtime.rpr"
-      - "reaper/parser.rpr"
-      - "reaper/modules.rpr"
-      - "reaper/typecheck.rpr"
-      - "reaper/native_compiler.rpr"
-      - "reaper/selfhost_compiler.rpr"
+      - "src/reaper/runtime.rpr"
+      - "src/reaper/parser.rpr"
+      - "src/reaper/modules.rpr"
+      - "src/reaper/typecheck.rpr"
+      - "src/reaper/native_compiler.rpr"
+      - "src/reaper/selfhost_compiler.rpr"
       - "tests/test_standard_library.rpr"
       - "tests/test_native_compiler.rpr"
-      - "pyproject.toml"
+      - "scripts/pyproject.toml"
       - ".github/workflows/reaper-stdlib.yml"
   pull_request:
     paths:
-      - "reaper/stdlib/**"
-      - "reaper/apps/manifest.json"
-      - "reaper/apps/__init__.rpr"
-      - "reaper/effects.rpr"
+      - "src/reaper/stdlib/**"
+      - "src/reaper/apps/manifest.json"
+      - "src/reaper/apps/__init__.rpr"
+      - "src/reaper/effects.rpr"
       - "tests/test_apps.rpr"
-      - "reaper/runtime.rpr"
-      - "reaper/parser.rpr"
-      - "reaper/modules.rpr"
-      - "reaper/typecheck.rpr"
-      - "reaper/native_compiler.rpr"
-      - "reaper/selfhost_compiler.rpr"
+      - "src/reaper/runtime.rpr"
+      - "src/reaper/parser.rpr"
+      - "src/reaper/modules.rpr"
+      - "src/reaper/typecheck.rpr"
+      - "src/reaper/native_compiler.rpr"
+      - "src/reaper/selfhost_compiler.rpr"
       - "tests/test_standard_library.rpr"
       - "tests/test_native_compiler.rpr"
-      - "pyproject.toml"
+      - "scripts/pyproject.toml"
       - ".github/workflows/reaper-stdlib.yml"
   workflow_dispatch:
 
@@ -59,9 +59,9 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install .
-      - name: Run standard library conformance
+      - name: Run standard library tests/conformance
         run: python -m unittest discover -s tests -p "test_standard_library.rpr" -v
-      - name: Build wheel and verify bundled modules
+      - name: Build wheel and verify bundled src/modules
         shell: bash
         run: |
           python -m pip wheel . --no-deps --wheel-dir wheelhouse
@@ -80,20 +80,20 @@ jobs:
               present = {
                   Path(name).name
                   for name in archive.namelist()
-                  if name.startswith("reaper/stdlib/") and name.endswith(".rpr")
+                  if name.startswith("src/reaper/stdlib/") and name.endswith(".rpr")
               }
           missing = expected - present
           if missing:
-              raise SystemExit(f"wheel is missing standard-library modules: {sorted(missing)}")
-          manifest = "reaper/stdlib/manifest.v1.json"
+              raise SystemExit(f"wheel is missing standard-library src/modules: {sorted(missing)}")
+          manifest = "src/reaper/stdlib/manifest.v1.json"
           with ZipFile(wheel) as archive:
               if manifest not in archive.namelist():
-                  raise SystemExit("wheel is missing reaper/stdlib/manifest.v1.json")
-          print(f"REAPER_STDLIB_WHEEL:PASS ({len(expected)} modules + manifest)")
+                  raise SystemExit("wheel is missing src/reaper/stdlib/manifest.v1.json")
+          print(f"REAPER_STDLIB_WHEEL:PASS ({len(expected)} src/modules + manifest)")
           PY
-      - name: Measure tree-walk, VM and native AOT performance
+      - name: Measure tree-walk, VM and src/native AOT performance
         if: runner.os == 'Linux'
-        run: reaper-c benchmarks/reaper_runtime_bench.rpr --iterations 100000 --rounds 5 --optimization 2 > reaper-runtime-benchmark.json
+        run: reaper-c tests/benchmarks/reaper_runtime_bench.rpr --iterations 100000 --rounds 5 --optimization 2 > reaper-runtime-benchmark.json
       - name: Upload performance baseline
         if: runner.os == 'Linux' && always()
         uses: actions/upload-artifact@v4

@@ -4,12 +4,12 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - "native/embedded/ril/**"
+      - "src/native/embedded/ril/**"
       - ".github/workflows/reaper-ril-toolchain.yml"
   push:
     branches: [main]
     paths:
-      - "native/embedded/ril/**"
+      - "src/native/embedded/ril/**"
       - ".github/workflows/reaper-ril-toolchain.yml"
   workflow_dispatch:
 
@@ -27,18 +27,18 @@ jobs:
       - name: Install Clang and CMake
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang cmake
+          sudo apt-get install -y clang scripts/cmake
       - name: Install RIL
-        run: python -m pip install ./native/embedded/ril
+        run: python -m pip install src/native/embedded/ril
       - name: Run RIL compiler tests
-        run: python -m unittest discover -s native/embedded/ril/tests -v
+        run: python -m unittest discover -s src/native/embedded/ril/tests -v
       - name: Configure C ABI bridge and smoke tests
         run: >-
-          cmake -S native/embedded/ril/integration/reaper
+          scripts/cmake -S src/native/embedded/ril/integration/reaper
           -B build/reaper-ril-bridge
           -DREAPER_RIL_BUILD_SMOKE_TEST=ON
           -DCMAKE_BUILD_TYPE=Release
       - name: Build C ABI bridge
-        run: cmake --build build/reaper-ril-bridge --parallel 2
+        run: scripts/cmake --build build/reaper-ril-bridge --parallel 2
       - name: Run C ABI and end-to-end bridge tests
         run: ctest --test-dir build/reaper-ril-bridge --output-on-failure

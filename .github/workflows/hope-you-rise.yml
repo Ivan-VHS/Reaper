@@ -1,20 +1,20 @@
-name: HopeYouRise native runtime
+name: HopeYouRise src/native src/runtime
 
 on:
   push:
     branches: [main]
     paths:
-      - "hyr/**"
-      - "applications/hope_you_rise/**"
+      - "src/hyr/**"
+      - "src/applications/hope_you_rise/**"
       - "src/hope_you_rise_*.c"
-      - "include/reaper/hope_you_rise_*.h"
+      - "src/include/reaper/hope_you_rise_*.h"
       - ".github/workflows/hope-you-rise.yml"
   pull_request:
     paths:
-      - "hyr/**"
-      - "applications/hope_you_rise/**"
+      - "src/hyr/**"
+      - "src/applications/hope_you_rise/**"
       - "src/hope_you_rise_*.c"
-      - "include/reaper/hope_you_rise_*.h"
+      - "src/include/reaper/hope_you_rise_*.h"
       - ".github/workflows/hope-you-rise.yml"
   workflow_dispatch:
 
@@ -22,8 +22,8 @@ permissions:
   contents: read
 
 jobs:
-  native:
-    name: C17 runtime · ${{ matrix.os }}
+  src/native:
+    name: C17 src/runtime · ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
@@ -32,16 +32,16 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Configure standalone runtime
-        run: cmake -S hyr -B build/hyr -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Release
-      - name: Build runtime and tests
-        run: cmake --build build/hyr --config Release --parallel 2
+      - name: Configure standalone src/runtime
+        run: scripts/cmake -S src/hyr -B build/hyr -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Release
+      - name: Build src/runtime and tests
+        run: scripts/cmake --build build/hyr --config Release --parallel 2
       - name: Run CTest
         run: ctest --test-dir build/hyr -C Release --output-on-failure --no-tests=error
       - name: Verify install tree
         shell: bash
         run: |
-          cmake --install build/hyr --config Release --prefix "$RUNNER_TEMP/hyr-install"
+          scripts/cmake --install build/hyr --config Release --prefix "$RUNNER_TEMP/hyr-install"
           test -f "$RUNNER_TEMP/hyr-install/include/hyr/hyr.h"
           test -f "$RUNNER_TEMP/hyr-install/include/hyr/hyr_scene.h"
           test -f "$RUNNER_TEMP/hyr-install/include/hyr/hyr_collision.h"

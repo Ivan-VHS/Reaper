@@ -3,16 +3,16 @@ name: VentuSample generation copilot contract
 on:
   pull_request:
     paths:
-      - "integrations/audio/ventu_generation_copilot_v1.rpr"
-      - "integrations/audio/ventu_generation_copilot_v1_tests.rpr"
-      - "stdlib/neural_systems.rpr"
+      - "src/integrations/audio/ventu_generation_copilot_v1.rpr"
+      - "src/integrations/audio/ventu_generation_copilot_v1_tests.rpr"
+      - "src/stdlib/neural_systems.rpr"
       - ".github/workflows/ventu-generation-copilot.yml"
   push:
     branches: [main]
     paths:
-      - "integrations/audio/ventu_generation_copilot_v1.rpr"
-      - "integrations/audio/ventu_generation_copilot_v1_tests.rpr"
-      - "stdlib/neural_systems.rpr"
+      - "src/integrations/audio/ventu_generation_copilot_v1.rpr"
+      - "src/integrations/audio/ventu_generation_copilot_v1_tests.rpr"
+      - "src/stdlib/neural_systems.rpr"
   workflow_dispatch:
 
 permissions:
@@ -29,11 +29,11 @@ jobs:
       - name: Validate source and regression fixture
         run: |
           set -euo pipefail
-          python -m reaper --check integrations/audio/ventu_generation_copilot_v1.rpr
-          python -m reaper --check integrations/audio/ventu_generation_copilot_v1_tests.rpr
-      - name: Execute reference runtime and bytecode VM regression
+          python -m src/reaper --check src/integrations/audio/ventu_generation_copilot_v1.rpr
+          python -m src/reaper --check src/integrations/audio/ventu_generation_copilot_v1_tests.rpr
+      - name: Execute reference src/runtime and bytecode VM regression
         run: |
           set -euo pipefail
-          python -m reaper integrations/audio/ventu_generation_copilot_v1_tests.rpr | tee copilot-tests.txt
+          python -m src/reaper src/integrations/audio/ventu_generation_copilot_v1_tests.rpr | tee copilot-tests.txt
           grep -qx "VENTUSAMPLE_GENERATION_COPILOT_V1:PASS" copilot-tests.txt
-          python -m reaper --engine vm integrations/audio/ventu_generation_copilot_v1_tests.rpr
+          python -m src/reaper --engine vm src/integrations/audio/ventu_generation_copilot_v1_tests.rpr

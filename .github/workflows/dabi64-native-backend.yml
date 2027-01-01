@@ -1,16 +1,16 @@
-name: DABI64 native backend contracts
+name: DABI64 src/native src/backend config/contracts
 
 on:
   push:
     branches: ["**"]
     paths:
-      - "selfhost/dabi64_backend_v1.rpr"
-      - "selfhost/dabi64_backend_v1_tests.rpr"
+      - "src/selfhost/dabi64_backend_v1.rpr"
+      - "src/selfhost/dabi64_backend_v1_tests.rpr"
       - ".github/workflows/dabi64-native-backend.yml"
   pull_request:
     paths:
-      - "selfhost/dabi64_backend_v1.rpr"
-      - "selfhost/dabi64_backend_v1_tests.rpr"
+      - "src/selfhost/dabi64_backend_v1.rpr"
+      - "src/selfhost/dabi64_backend_v1_tests.rpr"
       - ".github/workflows/dabi64-native-backend.yml"
   workflow_dispatch:
 
@@ -25,12 +25,12 @@ jobs:
       - uses: actions/checkout@v7
       - name: Use Reaper toolchain (Python retired)
         run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
-      - name: Check DABI64 backend and execute reference/VM tests
+      - name: Check DABI64 src/backend and execute reference/VM tests
         run: |
           set -euo pipefail
-          python -m reaper --check selfhost/dabi64_backend_v1.rpr
-          python -m reaper --check selfhost/dabi64_backend_v1_tests.rpr
-          python -m reaper selfhost/dabi64_backend_v1_tests.rpr | tee dabi64-reference.txt
+          python -m src/reaper --check src/selfhost/dabi64_backend_v1.rpr
+          python -m src/reaper --check src/selfhost/dabi64_backend_v1_tests.rpr
+          python -m src/reaper src/selfhost/dabi64_backend_v1_tests.rpr | tee dabi64-reference.txt
           grep -qx "REAPER_DABI64_NATIVE_BACKEND_V1:PASS" dabi64-reference.txt
-          python -m reaper --engine vm selfhost/dabi64_backend_v1_tests.rpr | tee dabi64-vm.txt
+          python -m src/reaper --engine vm src/selfhost/dabi64_backend_v1_tests.rpr | tee dabi64-vm.txt
           grep -qx "REAPER_DABI64_NATIVE_BACKEND_V1:PASS" dabi64-vm.txt

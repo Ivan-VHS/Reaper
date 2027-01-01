@@ -26,7 +26,7 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Validate release tag and package version
+      - name: Validate scripts/release tag and package version
         id: version
         shell: bash
         run: |
@@ -38,17 +38,17 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Run the SPIT regression suite
-        run: dotnet run --project polyglot/csharp/spit-smoke/Reaper.SPIT.Smoke.csproj --configuration Release
+        run: dotnet run --project src/polyglot/csharp/spit-smoke/Reaper.SPIT.Smoke.csproj --configuration Release
 
       - name: Verify the API snapshot and comparison CLI
         shell: bash
         run: |
-          dotnet run --project polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj -- api snapshot polyglot/csharp/spit/Reaper.SPIT.csproj --out "${{ runner.temp }}/spit-api.json"
-          dotnet run --project polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj -- api compare "${{ runner.temp }}/spit-api.json" polyglot/csharp/spit/Reaper.SPIT.csproj
+          dotnet run --project src/polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj -- api snapshot src/polyglot/csharp/spit/Reaper.SPIT.csproj --out "${{ runner.temp }}/spit-api.json"
+          dotnet run --project src/polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj -- api compare "${{ runner.temp }}/spit-api.json" src/polyglot/csharp/spit/Reaper.SPIT.csproj
 
       - name: Restore and pack library
         run: >-
-          dotnet pack polyglot/csharp/spit/Reaper.SPIT.csproj
+          dotnet pack src/polyglot/csharp/spit/Reaper.SPIT.csproj
           --configuration Release
           --output "${{ runner.temp }}/spit-packages"
           -p:Version=${{ steps.version.outputs.version }}
@@ -56,7 +56,7 @@ jobs:
 
       - name: Restore and pack Roslyn API Radar package
         run: >-
-          dotnet pack polyglot/csharp/spit-roslyn/Reaper.SPIT.Roslyn.csproj
+          dotnet pack src/polyglot/csharp/spit-roslyn/Reaper.SPIT.Roslyn.csproj
           --configuration Release
           --output "${{ runner.temp }}/spit-packages"
           -p:Version=${{ steps.version.outputs.version }}
@@ -64,7 +64,7 @@ jobs:
 
       - name: Restore and pack global tool
         run: >-
-          dotnet pack polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj
+          dotnet pack src/polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj
           --configuration Release
           --output "${{ runner.temp }}/spit-packages"
           -p:Version=${{ steps.version.outputs.version }}

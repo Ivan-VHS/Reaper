@@ -3,26 +3,26 @@ name: RVoid Code Runtime
 on:
   pull_request:
     paths:
-      - "reaper/rvoid_runtime.rpr"
-      - "reaper/rvoid_transformer.rpr"
-      - "reaper/chat_assistant.rpr"
-      - "reaper/chat_assistant_ui.rpr"
+      - "src/reaper/rvoid_runtime.rpr"
+      - "src/reaper/rvoid_transformer.rpr"
+      - "src/reaper/chat_assistant.rpr"
+      - "src/reaper/chat_assistant_ui.rpr"
       - "tests/test_rvoid_runtime.rpr"
       - "tests/test_rvoid_transformer.rpr"
       - "tests/test_chat_assistant.rpr"
-      - "domains/rvoid/**"
+      - "src/domains/rvoid/**"
   push:
     branches:
       - "feature/reaper-chat-mode-v1"
     paths:
-      - "reaper/rvoid_runtime.rpr"
-      - "reaper/rvoid_transformer.rpr"
-      - "reaper/chat_assistant.rpr"
-      - "reaper/chat_assistant_ui.rpr"
+      - "src/reaper/rvoid_runtime.rpr"
+      - "src/reaper/rvoid_transformer.rpr"
+      - "src/reaper/chat_assistant.rpr"
+      - "src/reaper/chat_assistant_ui.rpr"
       - "tests/test_rvoid_runtime.rpr"
       - "tests/test_rvoid_transformer.rpr"
       - "tests/test_chat_assistant.rpr"
-      - "domains/rvoid/**"
+      - "src/domains/rvoid/**"
   workflow_dispatch:
 
 permissions:
@@ -47,10 +47,10 @@ jobs:
       - name: Compile RVoid and Studio integration
         run: |
           python -m py_compile \
-            reaper/rvoid_runtime.rpr \
-            reaper/rvoid_transformer.rpr \
-            reaper/chat_assistant.rpr \
-            reaper/chat_assistant_ui.rpr \
+            src/reaper/rvoid_runtime.rpr \
+            src/reaper/rvoid_transformer.rpr \
+            src/reaper/chat_assistant.rpr \
+            src/reaper/chat_assistant_ui.rpr \
             tests/test_rvoid_runtime.rpr \
             tests/test_rvoid_transformer.rpr \
             tests/test_chat_assistant.rpr
@@ -64,19 +64,19 @@ jobs:
 
       - name: Validate Reaper-native RVoid Code contract
         run: |
-          python -m reaper --check domains/rvoid/examples/rvoid_code_runtime.rpr
-          python -m reaper domains/rvoid/examples/rvoid_code_runtime.rpr
-          python -m reaper --check domains/rvoid/examples/rvoid_transformer_runtime.rpr
-          python -m reaper domains/rvoid/examples/rvoid_transformer_runtime.rpr
+          python -m src/reaper --check src/domains/rvoid/examples/rvoid_code_runtime.rpr
+          python -m src/reaper src/domains/rvoid/examples/rvoid_code_runtime.rpr
+          python -m src/reaper --check src/domains/rvoid/examples/rvoid_transformer_runtime.rpr
+          python -m src/reaper src/domains/rvoid/examples/rvoid_transformer_runtime.rpr
 
-      - name: Verify the model runtime has no network transport imports
+      - name: Verify the model src/runtime has no network transport imports
         run: |
           python - <<'PY'
           from pathlib import Path
 
           runtime_sources = (
-              Path("reaper/rvoid_runtime.rpr"),
-              Path("reaper/rvoid_transformer.rpr"),
+              Path("src/reaper/rvoid_runtime.rpr"),
+              Path("src/reaper/rvoid_transformer.rpr"),
           )
           source = "\n".join(path.read_text(encoding="utf-8") for path in runtime_sources).casefold()
           forbidden = ("urllib", "requests.", "httpx", "socket.", "openai")

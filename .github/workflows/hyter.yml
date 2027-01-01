@@ -3,30 +3,30 @@ name: Hyter
 on:
   pull_request:
     paths:
-      - "reaper/hyter.rpr"
-      - "reaper/hyter_core.rpr"
-      - "include/reaper/hyter.h"
+      - "src/reaper/hyter.rpr"
+      - "src/reaper/hyter_core.rpr"
+      - "src/include/reaper/hyter.h"
       - "src/hyter.c"
-      - "hyter/**"
+      - "src/hyter/**"
       - "tests/test_hyter.rpr"
       - "tests/test_hyter.c"
-      - "examples/hyter/**"
-      - "schemas/reaper.hyter-project.v1.schema.json"
-      - "pyproject.toml"
+      - "config/examples/hyter/**"
+      - "config/schemas/reaper.hyter-project.v1.schema.json"
+      - "scripts/pyproject.toml"
       - ".github/workflows/hyter.yml"
   push:
     branches: [main]
     paths:
-      - "reaper/hyter.rpr"
-      - "reaper/hyter_core.rpr"
-      - "include/reaper/hyter.h"
+      - "src/reaper/hyter.rpr"
+      - "src/reaper/hyter_core.rpr"
+      - "src/include/reaper/hyter.h"
       - "src/hyter.c"
-      - "hyter/**"
+      - "src/hyter/**"
       - "tests/test_hyter.rpr"
       - "tests/test_hyter.c"
-      - "examples/hyter/**"
-      - "schemas/reaper.hyter-project.v1.schema.json"
-      - "pyproject.toml"
+      - "config/examples/hyter/**"
+      - "config/schemas/reaper.hyter-project.v1.schema.json"
+      - "scripts/pyproject.toml"
       - ".github/workflows/hyter.yml"
 
 permissions:
@@ -54,9 +54,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - name: Configure native kernel
-        run: cmake -S hyter -B build/hyter -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Debug
-      - name: Build native kernel
-        run: cmake --build build/hyter --config Debug --parallel
-      - name: Run native conformance tests
+      - name: Configure src/native kernel
+        run: scripts/cmake -S src/hyter -B build/hyter -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Debug
+      - name: Build src/native kernel
+        run: scripts/cmake --build build/hyter --config Debug --parallel
+      - name: Run src/native tests/conformance tests
         run: ctest --test-dir build/hyter -C Debug --output-on-failure

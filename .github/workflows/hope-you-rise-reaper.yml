@@ -1,17 +1,17 @@
-name: HopeYouRise Reaper runtime v2
+name: HopeYouRise Reaper src/runtime v2
 
 on:
   push:
     paths:
-      - "games/hope_you_rise/runtime/**"
+      - "src/games/hope_you_rise/runtime/**"
       - "tests/hope_you_rise_runtime_v2.rpr"
-      - "hyr/backend/hope_you_rise.rpr"
+      - "src/hyr/backend/hope_you_rise.rpr"
       - ".github/workflows/hope-you-rise-reaper.yml"
   pull_request:
     paths:
-      - "games/hope_you_rise/runtime/**"
+      - "src/games/hope_you_rise/runtime/**"
       - "tests/hope_you_rise_runtime_v2.rpr"
-      - "hyr/backend/hope_you_rise.rpr"
+      - "src/hyr/backend/hope_you_rise.rpr"
       - ".github/workflows/hope-you-rise-reaper.yml"
   workflow_dispatch:
 
@@ -32,18 +32,18 @@ jobs:
         run: python -m pip install -e .
 
       - name: Check HopeYouRise Reaper source
-        run: python -m reaper --check tests/hope_you_rise_runtime_v2.rpr
+        run: python -m src/reaper --check tests/hope_you_rise_runtime_v2.rpr
 
-      - name: Run reference-engine conformance
+      - name: Run reference-engine tests/conformance
         shell: bash
         run: |
           set -o pipefail
-          python -m reaper tests/hope_you_rise_runtime_v2.rpr | tee hyr-reaper-reference.txt
+          python -m src/reaper tests/hope_you_rise_runtime_v2.rpr | tee hyr-reaper-reference.txt
           grep -qx "HOPE_YOU_RISE_REAPER_RUNTIME_V2:PASS" hyr-reaper-reference.txt
 
-      - name: Run VM conformance
+      - name: Run VM tests/conformance
         shell: bash
         run: |
           set -o pipefail
-          python -m reaper --engine vm tests/hope_you_rise_runtime_v2.rpr | tee hyr-reaper-vm.txt
+          python -m src/reaper --engine vm tests/hope_you_rise_runtime_v2.rpr | tee hyr-reaper-vm.txt
           grep -qx "HOPE_YOU_RISE_REAPER_RUNTIME_V2:PASS" hyr-reaper-vm.txt

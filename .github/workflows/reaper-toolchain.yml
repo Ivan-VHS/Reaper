@@ -16,18 +16,18 @@ jobs:
     container: debian:bookworm-slim
     timeout-minutes: 20
     steps:
-      - name: Install native build essentials only
+      - name: Install src/native build essentials only
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential cmake git ca-certificates
           rm -rf /var/lib/apt/lists/*
       - uses: actions/checkout@v4
-      - name: Enforce zero Python files policy
+      - name: Enforce zero Python files config/policy
         run: |
           PY_COUNT=$(find . -type f -name '*.py' ! -path '*/.git/*' | wc -l)
           echo "Found ${PY_COUNT} .py files"
           test "${PY_COUNT}" -eq 0
-      - name: Build Reaper native toolchain without Python
+      - name: Build Reaper src/native toolchain without Python
         run: |
           cmake -S . -B build/reaper -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON -DCMAKE_DISABLE_FIND_PACKAGE_Python3=TRUE
           cmake --build build/reaper --target reaper-c reaper-stdlib-host-tests --parallel 2

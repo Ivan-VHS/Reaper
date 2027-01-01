@@ -3,7 +3,7 @@ name: CodeQL Security Analysis
 on:
   push:
     branches:
-      - "security/**"
+      - "config/security/**"
       - main
       - feat/mental-wellbeing-code-safety-v1
     paths:
@@ -15,10 +15,10 @@ on:
       - ".github/workflows/**"
       - ".github/actions/**"
       - ".github/scripts/**"
-      - "pyproject.toml"
+      - "scripts/pyproject.toml"
       - "requirements*.txt"
-      - "CMakeLists.txt"
-      - "cmake/**"
+      - "scripts/CMakeLists.txt"
+      - "scripts/cmake/**"
   pull_request:
     paths:
       - "**/*.py"
@@ -29,10 +29,10 @@ on:
       - ".github/workflows/**"
       - ".github/actions/**"
       - ".github/scripts/**"
-      - "pyproject.toml"
+      - "scripts/pyproject.toml"
       - "requirements*.txt"
-      - "CMakeLists.txt"
-      - "cmake/**"
+      - "scripts/CMakeLists.txt"
+      - "scripts/cmake/**"
   schedule:
     - cron: "23 4 * * 1"
   workflow_dispatch:

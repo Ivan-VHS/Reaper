@@ -1,16 +1,16 @@
-name: DAK target conformance
+name: DAK target tests/conformance
 
 on:
   push:
     branches: ["**"]
     paths:
-      - "targets/dak/hyper_kinetic_target_v1.rpr"
-      - "targets/dak/hyper_kinetic_target_v1_tests.rpr"
+      - "src/targets/dak/hyper_kinetic_target_v1.rpr"
+      - "src/targets/dak/hyper_kinetic_target_v1_tests.rpr"
       - ".github/workflows/dak-hyper-kinetic-target.yml"
   pull_request:
     paths:
-      - "targets/dak/hyper_kinetic_target_v1.rpr"
-      - "targets/dak/hyper_kinetic_target_v1_tests.rpr"
+      - "src/targets/dak/hyper_kinetic_target_v1.rpr"
+      - "src/targets/dak/hyper_kinetic_target_v1_tests.rpr"
       - ".github/workflows/dak-hyper-kinetic-target.yml"
   workflow_dispatch:
 
@@ -28,9 +28,9 @@ jobs:
       - name: Check the DAK target and its tests
         run: |
           set -euo pipefail
-          python -m reaper --check targets/dak/hyper_kinetic_target_v1.rpr
-          python -m reaper --check targets/dak/hyper_kinetic_target_v1_tests.rpr
-          python -m reaper targets/dak/hyper_kinetic_target_v1_tests.rpr | tee dak-target-reference.txt
+          python -m src/reaper --check src/targets/dak/hyper_kinetic_target_v1.rpr
+          python -m src/reaper --check src/targets/dak/hyper_kinetic_target_v1_tests.rpr
+          python -m src/reaper src/targets/dak/hyper_kinetic_target_v1_tests.rpr | tee dak-target-reference.txt
           grep -qx "REAPER_DAK_HYPER_KINETIC_TARGET_V1:PASS" dak-target-reference.txt
-          python -m reaper --engine vm targets/dak/hyper_kinetic_target_v1_tests.rpr | tee dak-target-vm.txt
+          python -m src/reaper --engine vm src/targets/dak/hyper_kinetic_target_v1_tests.rpr | tee dak-target-vm.txt
           grep -qx "REAPER_DAK_HYPER_KINETIC_TARGET_V1:PASS" dak-target-vm.txt

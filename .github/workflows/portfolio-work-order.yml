@@ -4,9 +4,9 @@ on:
   push:
     branches: [main]
     paths:
-      - ".portfolio/task.json"
-      - "portfolio-work-order.json"
-      - "tools/portfolio_work_order_gate.rpr"
+      - "config/.portfolio/task.json"
+      - "config/portfolio-work-order.json"
+      - "scripts/tools/portfolio_work_order_gate.rpr"
       - ".github/workflows/portfolio-work-order.yml"
   pull_request:
     branches: [main]
@@ -30,4 +30,4 @@ jobs:
         run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
 
       - name: Validate local task, full matrix and remote repository records
-        run: reaper-c tools/portfolio_work_order_gate.rpr
+        run: reaper-c scripts/tools/portfolio_work_order_gate.rpr

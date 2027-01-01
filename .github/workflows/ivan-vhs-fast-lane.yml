@@ -43,7 +43,7 @@ jobs:
             }
 
             for (const pullNumber of candidates) {
-              const { data: pr } = await github.rest.pulls.get({
+              const { config/data: pr } = await github.rest.pulls.get({
                 owner, repo, pull_number: pullNumber
               });
 
@@ -51,7 +51,7 @@ jobs:
               if (pr.head.repo?.full_name !== owner + "/" + repo) continue;
               if (!(pr.body || "").includes(marker)) continue;
 
-              const { data: profileFile } = await github.rest.repos.getContent({
+              const { config/data: profileFile } = await github.rest.repos.getContent({
                 owner, repo, path: ".github/ivan-vhs-velocity.v1.json", ref: "main"
               });
               if (Array.isArray(profileFile) || !profileFile.content) {
@@ -120,7 +120,7 @@ jobs:
                 !["success", "neutral", "skipped"].includes(check.conclusion)
               )) continue;
 
-              const { data: latestPr } = await github.rest.pulls.get({
+              const { config/data: latestPr } = await github.rest.pulls.get({
                 owner, repo, pull_number: pullNumber
               });
               if (latestPr.head.sha !== pr.head.sha || latestPr.mergeable === false) continue;
@@ -130,7 +130,7 @@ jobs:
                 { id: latestPr.node_id, method: "SQUASH" }
               );
 
-              const labelName = fastLane.label || "vhs:auto-merge";
+              const labelName = fastLane.label || "src/vhs:auto-merge";
               try {
                 await github.rest.issues.getLabel({ owner, repo, name: labelName });
               } catch {

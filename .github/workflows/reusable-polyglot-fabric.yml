@@ -10,7 +10,7 @@ on:
       profile_path:
         description: "Repository-relative Polyglot Fabric inventory manifest"
         required: false
-        default: "POLYGLOT_FABRIC.json"
+        default: "config/POLYGLOT_FABRIC.json"
         type: string
       expected_repository:
         description: "Expected owner/repository identity"
@@ -21,8 +21,8 @@ permissions:
   contents: read
 
 jobs:
-  conformance:
-    name: Mixed-language runtime conformance
+  tests/conformance:
+    name: Mixed-language src/runtime tests/conformance
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -31,7 +31,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check out the pinned Reaper language engine
+      - name: Check out the pinned Reaper src/language engine
         uses: actions/checkout@v4
         with:
           repository: Ivan-VHS/Reaper
@@ -42,7 +42,7 @@ jobs:
       - name: Use Reaper toolchain (Python retired)
         run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
 
-      - name: Validate repository language inventory
+      - name: Validate repository src/language inventory
         env:
           PROFILE_PATH: ${{ inputs.profile_path }}
           EXPECTED_REPOSITORY: ${{ inputs.expected_repository }}

@@ -1,7 +1,7 @@
 name: Release Trust
 
 on:
-  release:
+  scripts/release:
     types: [published]
   workflow_dispatch:
     inputs:
@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   release-trust:
-    name: Sign and verify published release
+    name: Sign and verify published scripts/release
     permissions:
       contents: write
       id-token: write
