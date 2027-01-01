@@ -240,6 +240,7 @@ HyrAiStatus hyr_utility_choose(
     size_t selected = SIZE_MAX;
     if (options == NULL || option_count == 0u || out_action_id == NULL ||
         out_score_q16 == NULL) return HYR_AI_INVALID;
+    if (option_count > (size_t)HYR_AI_MAX_UTILITY_OPTIONS) return HYR_AI_CAPACITY;
     for (i = 0u; i < option_count; ++i) {
         size_t j;
         if (options[i].action_id == 0u || options[i].enabled > 1u) return HYR_AI_INVALID;

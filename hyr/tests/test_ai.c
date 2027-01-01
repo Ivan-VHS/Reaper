@@ -53,6 +53,11 @@ static void test_utility(void) {
     int32_t score = 0;
     assert(hyr_utility_choose(options, 3u, &id, &score) == HYR_AI_OK);
     assert(id == 5u && score == 100);
+    {
+        HyrUtilityOption oversized[HYR_AI_MAX_UTILITY_OPTIONS + 1u];
+        assert(hyr_utility_choose(oversized, HYR_AI_MAX_UTILITY_OPTIONS + 1u,
+            &id, &score) == HYR_AI_CAPACITY);
+    }
 }
 
 static void test_scheduler(void) {

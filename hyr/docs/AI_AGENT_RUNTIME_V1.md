@@ -34,6 +34,7 @@ This module adds engine-neutral agent primitives without introducing a second EC
 | Behavior graph nodes | 64 |
 | GOAP actions per plan | 32 |
 | GOAP explored states | 256 |
+| Utility options per selection | 256 |
 | Navigation cells | 4,096 |
 | Scheduled agents | 128 |
 | External legal actions | 256 |
