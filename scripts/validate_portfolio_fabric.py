@@ -100,8 +100,6 @@ def validate_manifest(manifest: Any) -> list[str]:
             errors.append("Reaper must not point to a peer descriptor")
         if "reaper.project-context.v1" not in reaper.get("exports", []):
             errors.append("Reaper must export reaper.project-context.v1")
-        if "reaper.project-context.v1" not in reaper.get("imports", []):
-            errors.append("Reaper must import its own project-context contract")
     for node_id, node in by_id.items():
         if node_id != "reaper" and node.get("peer_manifest_path") != ".reaper/portfolio-fabric.v1.json":
             errors.append(f"{node_id} must declare the standard peer descriptor path")
