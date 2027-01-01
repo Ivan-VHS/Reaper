@@ -324,16 +324,6 @@
 | 46 | Cross-platform and multi-architecture portability | Partial |
 | 47 | GPU and accelerator readiness | Specified |
 | 48 | Small, reversible evolution | Partial |
-| 1 | Explicit effects and capability-scoped I/O | Typed effect declarations and some call checks exist; transitive effect closure and host-enforced capability parity are incomplete. |
-| 2 | Composable, type-transparent pipelines | The canonical `::` operator and reference collection functions exist. A complete shared typed pipeline and lazy, bounded iterator model do not. |
-| 3 | Type narrowing and algebraic data types | Runtime `Result`/`Option` values and generic-arity checks exist, but branch-sensitive refinement, full enum matching and exhaustiveness are not complete across compiler paths. |
-| 4 | Actionable structured diagnostics | Source-aware diagnostics and machine-readable codes exist in parts of the toolchain; one canonical cross-stage diagnostic and source-map contract is incomplete. |
-| 5 | Deterministic ownership and resource control | Reference heap/resource accounting and scoped cleanup exist; compiler-enforced ownership, borrow checking and native deterministic drop are incomplete. |
-| 6 | Gradual typing with an enforceable strict profile | The current checker is intentionally conservative and leaves unknown host values as `Any`; a documented per-module or CI strictness policy is not yet established. |
-| 7 | Structured errors with preserved causes | Result values, context helpers and JSON diagnostics exist in separate areas; a single typed error/cause/context contract and exhaustive propagation model remain incomplete. |
-| 8 | Typed data contracts and serialization | JSON read/write operations and schema-based contracts exist in parts of the repository; one first-class, versioned language-facing data contract is incomplete. |
-| 9 | A coherent toolchain by default | Formatter, LSP, DAP, CLI and test infrastructure exist; authoritative formatter guarantees, independent lint rules and a complete language-level test workflow are not uniform. |
-| 10 | Versioned ABI and safe FFI | Typed C-ABI/Pytyliki adapters and DABI64 contracts exist; complete native layout, ownership and cross-version execution parity remain open. |
 
 ### Практический 10-пунктовый uplift
 
@@ -348,6 +338,8 @@
 9. Coherent formatter/linter/test/LSP/DAP/CLI workflows sharing one semantic source.
 10. Versioned ABI/FFI with layout, calling convention, ownership, effects, errors and compatibility tests.
 
+
+
 ## 7. Game-engine ENG-000…ENG-100 — все 101 записи
 
 Источник: backend/game_engine_roadmap_100.rpr, contract reaper.game-engine-roadmap/100-v1. The workbook’s original Russian status column is retained only as source metadata; it is not used to set maturity.
@@ -355,112 +347,114 @@
 **Текущий maturity snapshot:** 31 specified, 41 delegated, 3 reference_policy, 24 planned, 2 partial. Это статусы контракта/владельца, не процент завершения движка. ENG-040 partial: fixed-point 2D OBB solver есть, broader 2D/3D scope remains. ENG-042 partial: OBB SAT narrow phase exists, other shapes and CCD remain. Реальные GPU/audio/network/window/process operations delegated to Pytyliki/platform host or owner services.
 
 | ID | Маркер source | Название | Категория | Домен | Владелец | Maturity | Depends |
-|---|---:|---|---|---|---|---|
-| ENG-000 | 0% | Инициализация репозитория и структуры модулей | Core & Build | reaper | planned | — |
-| ENG-001 | 1% | Сборочный контракт Reaper и воспроизводимый pipeline | Core & Build | reaper | planned | ENG-000 |
-| ENG-002 | 2% | Логгер и уровни трассировки (Trace–Fatal) | Core & Build | reaper | planned | ENG-001 |
-| ENG-003 | 3% | Ассерты, краш-дампы и обработчик сигналов | Core & Build | reaper | planned | ENG-002 |
-| ENG-004 | 4% | Линейный (Arena) и стековый аллокаторы | Core & Build | pytyliki | planned | ENG-003 |
-| ENG-005 | 5% | Пул-аллокатор фиксированных блоков | Core & Build | pytyliki | planned | ENG-004 |
-| ENG-006 | 6% | Менеджер виртуальной памяти и трекинг утечек | Core & Build | pytyliki | planned | ENG-005 |
-| ENG-007 | 7% | Базовые контейнеры без STL-оверхеда | Core & Build | reaper | planned | ENG-006 |
-| ENG-008 | 8% | Система строк, String View и Interning | Core & Build | reaper | planned | ENG-007 |
-| ENG-009 | 9% | Файловая система VFS и асинхронный I/O | Core & Build | platform-host | specified | ENG-008 |
-| ENG-010 | 10% | Оконный слой (Win32 API) и High-DPI | Platform & Input | platform-host | planned | ENG-009 |
-| ENG-011 | 11% | Главный цикл приложения (Fixed + Variable Timestep) | Platform & Input | reaper | specified | ENG-010 |
-| ENG-012 | 12% | Абстракция таймера высокого разрешения | Platform & Input | platform-host | planned | ENG-011 |
-| ENG-013 | 13% | Опрос клавиатуры и мыши (Raw Input) | Platform & Input | platform-host | planned | ENG-012 |
-| ENG-014 | 14% | Поддержка геймпадов (XInput / DirectInput) | Platform & Input | platform-host | planned | ENG-013 |
-| ENG-015 | 15% | Буферизация ввода (Input Buffer) для файтинга | Platform & Input | reaper | specified | ENG-014 |
-| ENG-016 | 16% | Распознавание моушенов (QCF, DP, Charge) | Platform & Input | reaper | specified | ENG-015 |
-| ENG-017 | 17% | Система маппинга клавиш и профилей игроков | Platform & Input | reaper | specified | ENG-016 |
-| ENG-018 | 18% | Работа с буфером обмена и системными диалогами | Platform & Input | platform-host | planned | ENG-017 |
-| ENG-019 | 19% | Менеджер потоков и Job System (Work-Stealing) | Platform & Input | pytyliki | specified | ENG-018 |
-| ENG-020 | 20% | Математическая библиотека (Vec2/3/4, Mat4, Quat) | Math & ECS | reaper | planned | ENG-019 |
-| ENG-021 | 21% | SIMD-ускорение (SSE4.2 / AVX2) для математики | Math & ECS | reaper | planned | ENG-020 |
-| ENG-022 | 22% | Генератор детерминированного PRNG (xoshiro/PCG) | Math & ECS | reaper | specified | ENG-021 |
-| ENG-023 | 23% | Архитектура ECS: Entity ID и поколения | Math & ECS | reaper | specified | ENG-022 |
-| ENG-024 | 24% | ECS: Хранилище компонентов (Sparse Set / Archetype) | Math & ECS | pytyliki | specified | ENG-023 |
-| ENG-025 | 25% | ECS: Планировщик систем и граф зависимостей | Math & ECS | reaper | specified | ENG-024 |
-| ENG-026 | 26% | Иерархия трансформаций (Scene Graph) | Math & ECS | reaper | specified | ENG-025 |
-| ENG-027 | 27% | Система событий и шина сообщений (Event Bus) | Math & ECS | reaper | planned | ENG-026 |
-| ENG-028 | 28% | Простая машина состояний (FSM) для сущностей | Math & ECS | reaper | specified | ENG-027 |
-| ENG-029 | 29% | Интеграция модульных юнит-тестов движка | Math & ECS | reaper | planned | ENG-028 |
-| ENG-030 | 30% | Инициализация графического API и Swapchain | Rendering | pytyliki | delegated | ENG-029 |
-| ENG-031 | 31% | Управление барьерами памяти и синхронизацией | Rendering | pytyliki | delegated | ENG-030 |
-| ENG-032 | 32% | Абстракция буферов (Vertex, Index, Uniform, SSBO) | Rendering | pytyliki | delegated | ENG-031 |
-| ENG-033 | 33% | Загрузчик текстур и мип-маппинг (RGBA/BCn) | Rendering | pytyliki | delegated | ENG-032 |
-| ENG-034 | 34% | Компиляция шейдеров и Hot-Reload | Rendering | pytyliki | delegated | ENG-033 |
-| ENG-035 | 35% | 2D-рендерер спрайтов и батчинг (Instanced Draw) | Rendering | pytyliki | delegated | ENG-034 |
-| ENG-036 | 36% | 3D-рендерер мешей, PBR-материалы и текстуры | Rendering | pytyliki | delegated | ENG-035 |
-| ENG-037 | 37% | Система камер (2D/3D, орто и перспектива) | Rendering | pytyliki | delegated | ENG-036 |
-| ENG-038 | 38% | Освещение, направленные тени и rim-light | Rendering | pytyliki | delegated | ENG-037 |
-| ENG-039 | 39% | Пост-обработка: Bloom, Tone Mapping, Vignette | Rendering | pytyliki | delegated | ENG-038 |
-| ENG-040 | 40% | Детерминированная 2D/3D физика и гравитация | Physics & Combat | pytyliki | partial | ENG-039 |
-| ENG-041 | 41% | Широкая фаза коллизий (Sweep & Prune / Grid) | Physics & Combat | pytyliki | delegated | ENG-040 |
-| ENG-042 | 42% | Узкая фаза: AABB, OBB, Circle, Capsule | Physics & Combat | pytyliki | partial | ENG-041 |
-| ENG-043 | 43% | Разделение Pushbox, Hurtbox и Hitbox | Physics & Combat | pytyliki | delegated | ENG-042 |
-| ENG-044 | 44% | Система приоритетов ударов и Clash/Trade | Physics & Combat | pytyliki | delegated | ENG-043 |
-| ENG-045 | 45% | Детекция границ арены и Corner Pushback | Physics & Combat | pytyliki | delegated | ENG-044 |
-| ENG-046 | 46% | Рэйкастинг и свип-тесты для снарядов | Physics & Combat | pytyliki | delegated | ENG-045 |
-| ENG-047 | 47% | Физика отскоков: Wall Bounce и Ground Bounce | Physics & Combat | pytyliki | delegated | ENG-046 |
-| ENG-048 | 48% | Отладочная отрисовка хитбоксов (Debug Draw) | Physics & Combat | pytyliki | delegated | ENG-047 |
-| ENG-049 | 49% | Система хитстопа (Freeze Frames) на уровне ядра | Physics & Combat | pytyliki | delegated | ENG-048 |
-| ENG-050 | 50% | Скелетная иерархия, кости и Bind Pose | Animation | pytyliki | specified | ENG-049 |
-| ENG-051 | 51% | Скиннинг на GPU (Compute / Vertex Shader) | Animation | pytyliki | specified | ENG-050 |
-| ENG-052 | 52% | Смешивание анимаций (Blend Trees / Crossfade) | Animation | reaper | specified | ENG-051 |
-| ENG-053 | 53% | Покадровая спрайтовая анимация с фреймдатой | Animation | reaper | specified | ENG-052 |
-| ENG-054 | 54% | Текстурные атласы и упаковщик спрайтов | Animation | reaper | specified | ENG-053 |
-| ENG-055 | 55% | Инверсная кинематика (IK) для ног и рук | Animation | pytyliki | specified | ENG-054 |
-| ENG-056 | 56% | События в анимации (Anim Notifies) | Animation | reaper | specified | ENG-055 |
-| ENG-057 | 57% | Система частиц (Particle System) и эмиттеры | Animation | pytyliki | specified | ENG-056 |
-| ENG-058 | 58% | Ленточные шлейфы (Weapon/Limb Trails) | Animation | pytyliki | specified | ENG-057 |
-| ENG-059 | 59% | Процедурный тряска камеры (Screen Shake) | Animation | reaper | specified | ENG-058 |
-| ENG-060 | 60% | Инициализация аудио-бэкенда (WASAPI / XAudio2) | Audio | pytyliki | delegated | ENG-059 |
-| ENG-061 | 61% | Декодирование WAV/PCM16 и потокового OGG/FLAC | Audio | pytyliki | delegated | ENG-060 |
-| ENG-062 | 62% | Программный микшер с шинами (Master/SFX/BGM/VO) | Audio | pytyliki | delegated | ENG-061 |
-| ENG-063 | 63% | 3D-позиционирование звука и панорамирование | Audio | pytyliki | delegated | ENG-062 |
-| ENG-064 | 64% | Пул голосов и защита от клиппинга | Audio | pytyliki | delegated | ENG-063 |
-| ENG-065 | 65% | Рандомизация питча и громкости SFX | Audio | pytyliki | delegated | ENG-064 |
-| ENG-066 | 66% | Адаптивный музыкальный контроллер (Слои/Stems) | Audio | pytyliki | delegated | ENG-065 |
-| ENG-067 | 67% | Система реверберации и DSP-фильтров | Audio | pytyliki | delegated | ENG-066 |
-| ENG-068 | 68% | Синхронизация звуковых событий с хитстопом | Audio | pytyliki | delegated | ENG-067 |
-| ENG-069 | 69% | Защита от аудио-просадок при сворачивании окна | Audio | pytyliki | delegated | ENG-068 |
-| ENG-070 | 70% | Единый формат ассет-паков (.pak / .dat) | Assets & UI | platform-host | specified | ENG-069 |
-| ENG-071 | 71% | Асинхронная подгрузка ресурсов (Asset Streaming) | Assets & UI | platform-host | specified | ENG-070 |
-| ENG-072 | 72% | Hot-Reload ассетов (текстуры, конфиги, фреймдата) | Assets & UI | platform-host | specified | ENG-071 |
-| ENG-073 | 73% | Сериализация сцен и настроек (JSON / Binary) | Assets & UI | platform-host | delegated | ENG-072 |
-| ENG-074 | 74% | Система локализации и таблиц строк (UTF-8) | Assets & UI | reaper | planned | ENG-073 |
-| ENG-075 | 75% | Рендеринг шрифтов (SDF / MSDF Bitmap Fonts) | Assets & UI | platform-host | delegated | ENG-074 |
-| ENG-076 | 76% | Ядро UI-фреймворка (Layout, Anchors, Bento) | Assets & UI | platform-host | delegated | ENG-075 |
-| ENG-077 | 77% | Анимации интерфейса и Glassmorphism-шейдер | Assets & UI | platform-host | delegated | ENG-076 |
-| ENG-078 | 78% | Встроенный редактор / оверлей (ImGui) | Assets & UI | platform-host | delegated | ENG-077 |
-| ENG-079 | 79% | Система сохранений прогресса и настроек | Assets & UI | platform-host | delegated | ENG-078 |
-| ENG-080 | 80% | Низкоуровневый UDP-сокет и сериализация битов | Netcode & Scripting | platform-host | delegated | ENG-079 |
-| ENG-081 | 81% | Слой синхронизации времени и RTT/Jitter | Netcode & Scripting | platform-host | delegated | ENG-080 |
-| ENG-082 | 82% | Детерминированный снапшот состояния игры | Netcode & Scripting | reaper | specified | ENG-081 |
-| ENG-083 | 83% | Rollback-неткод (предсказание и откат кадров) | Netcode & Scripting | platform-host | delegated | ENG-082 |
-| ENG-084 | 84% | Компенсация задержки (Input Delay 0–4f) | Netcode & Scripting | platform-host | delegated | ENG-083 |
-| ENG-085 | 85% | Лобби, матчмейкинг и защита от десинков | Netcode & Scripting | platform-host | delegated | ENG-084 |
-| ENG-086 | 86% | Система записи и воспроизведения реплеев | Netcode & Scripting | reaper | specified | ENG-085 |
-| ENG-087 | 87% | Скриптовый слой для логики бойцов и режимов | Netcode & Scripting | reaper | specified | ENG-086 |
-| ENG-088 | 88% | Деревья поведения и ИИ-бот (Behavior Trees) | Netcode & Scripting | reaper | specified | ENG-087 |
-| ENG-089 | 89% | API для модов и пользовательских сценариев | Netcode & Scripting | platform-host | specified | ENG-088 |
-| ENG-090 | 90% | Встроенный CPU/GPU профайлер (Tracy / зоны) | Optimization & Ship | reaper | reference_policy | ENG-089 |
-| ENG-091 | 91% | Оптимизация кэш-промахов и выравнивания структур | Optimization & Ship | reaper | reference_policy | ENG-090 |
-| ENG-092 | 92% | Пакетный рендер и отсечение невидимого (Culling) | Optimization & Ship | pytyliki | delegated | ENG-091 |
-| ENG-093 | 93% | Анализ графических кадров (RenderDoc) | Optimization & Ship | pytyliki | delegated | ENG-092 |
-| ENG-094 | 94% | Автоматизированные стресс-тесты и soak-тест | Optimization & Ship | reaper | planned | ENG-093 |
-| ENG-095 | 95% | Проверка стабильности 60 FPS на мин. железе | Optimization & Ship | reaper | reference_policy | ENG-094 |
-| ENG-096 | 96% | Конвейер CI/CD и автоматическая сборка билдов | Optimization & Ship | platform-host | planned | ENG-095 |
-| ENG-097 | 97% | Инструменты телеметрии и краш-репортинга | Optimization & Ship | reaper | specified | ENG-096 |
-| ENG-098 | 98% | Упаковщик релиза и проверка целостности | Optimization & Ship | platform-host | planned | ENG-097 |
-| ENG-099 | 99% | Документация архитектуры и API движка | Optimization & Ship | reaper | planned | ENG-098 |
-| ENG-100 | 100% | Финальный релизный замороз (Gold Master 100%) | Optimization & Ship | platform-host | planned | ENG-099 |
+|---|---:|---|---|---|---|---|---|
+| ENG-000 | 0% | Инициализация репозитория и структуры модулей | Core & Build | game.runtime.foundation | reaper | planned | — |
+| ENG-001 | 1% | Сборочный контракт Reaper и воспроизводимый pipeline | Core & Build | game.runtime.build | reaper | planned | ENG-000 |
+| ENG-002 | 2% | Логгер и уровни трассировки (Trace–Fatal) | Core & Build | game.runtime.diagnostics | reaper | planned | ENG-001 |
+| ENG-003 | 3% | Ассерты, краш-дампы и обработчик сигналов | Core & Build | game.runtime.failure_policy | reaper | planned | ENG-002 |
+| ENG-004 | 4% | Линейный (Arena) и стековый аллокаторы | Core & Build | game.memory.lifetime | pytyliki | planned | ENG-003 |
+| ENG-005 | 5% | Пул-аллокатор фиксированных блоков | Core & Build | game.memory.lifetime | pytyliki | planned | ENG-004 |
+| ENG-006 | 6% | Менеджер виртуальной памяти и трекинг утечек | Core & Build | game.memory.lifetime | pytyliki | planned | ENG-005 |
+| ENG-007 | 7% | Базовые контейнеры без STL-оверхеда | Core & Build | game.runtime.containers | reaper | planned | ENG-006 |
+| ENG-008 | 8% | Система строк, String View и Interning | Core & Build | game.runtime.text | reaper | planned | ENG-007 |
+| ENG-009 | 9% | Файловая система VFS и асинхронный I/O | Core & Build | game.resource.lifecycle | platform-host | specified | ENG-008 |
+| ENG-010 | 10% | Оконный слой (Win32 API) и High-DPI | Platform & Input | game.input.device_adapter | platform-host | planned | ENG-009 |
+| ENG-011 | 11% | Главный цикл приложения (Fixed + Variable Timestep) | Platform & Input | game.simulation.fixed_tick | reaper | specified | ENG-010 |
+| ENG-012 | 12% | Абстракция таймера высокого разрешения | Platform & Input | game.input.device_adapter | platform-host | planned | ENG-011 |
+| ENG-013 | 13% | Опрос клавиатуры и мыши (Raw Input) | Platform & Input | game.input.device_adapter | platform-host | planned | ENG-012 |
+| ENG-014 | 14% | Поддержка геймпадов (XInput / DirectInput) | Platform & Input | game.input.device_adapter | platform-host | planned | ENG-013 |
+| ENG-015 | 15% | Буферизация ввода (Input Buffer) для файтинга | Platform & Input | game.input.timeline | reaper | specified | ENG-014 |
+| ENG-016 | 16% | Распознавание моушенов (QCF, DP, Charge) | Platform & Input | game.input.timeline | reaper | specified | ENG-015 |
+| ENG-017 | 17% | Система маппинга клавиш и профилей игроков | Platform & Input | game.input.timeline | reaper | specified | ENG-016 |
+| ENG-018 | 18% | Работа с буфером обмена и системными диалогами | Platform & Input | game.input.device_adapter | platform-host | planned | ENG-017 |
+| ENG-019 | 19% | Менеджер потоков и Job System (Work-Stealing) | Platform & Input | game.ai.scheduler | pytyliki | specified | ENG-018 |
+| ENG-020 | 20% | Математическая библиотека (Vec2/3/4, Mat4, Quat) | Math & ECS | game.math.fixed | reaper | planned | ENG-019 |
+| ENG-021 | 21% | SIMD-ускорение (SSE4.2 / AVX2) для математики | Math & ECS | game.math.fixed | reaper | planned | ENG-020 |
+| ENG-022 | 22% | Генератор детерминированного PRNG (xoshiro/PCG) | Math & ECS | game.world.identity | reaper | specified | ENG-021 |
+| ENG-023 | 23% | Архитектура ECS: Entity ID и поколения | Math & ECS | game.entity.lifecycle | reaper | specified | ENG-022 |
+| ENG-024 | 24% | ECS: Хранилище компонентов (Sparse Set / Archetype) | Math & ECS | game.component.storage | pytyliki | specified | ENG-023 |
+| ENG-025 | 25% | ECS: Планировщик систем и граф зависимостей | Math & ECS | game.ai.scheduler | reaper | specified | ENG-024 |
+| ENG-026 | 26% | Иерархия трансформаций (Scene Graph) | Math & ECS | game.entity.lifecycle | reaper | specified | ENG-025 |
+| ENG-027 | 27% | Система событий и шина сообщений (Event Bus) | Math & ECS | game.simulation.event_bus | reaper | planned | ENG-026 |
+| ENG-028 | 28% | Простая машина состояний (FSM) для сущностей | Math & ECS | game.entity.lifecycle | reaper | specified | ENG-027 |
+| ENG-029 | 29% | Интеграция модульных юнит-тестов движка | Math & ECS | game.quality.conformance | reaper | planned | ENG-028 |
+| ENG-030 | 30% | Инициализация графического API и Swapchain | Rendering | game.render.commands | pytyliki | delegated | ENG-029 |
+| ENG-031 | 31% | Управление барьерами памяти и синхронизацией | Rendering | game.render.commands | pytyliki | delegated | ENG-030 |
+| ENG-032 | 32% | Абстракция буферов (Vertex, Index, Uniform, SSBO) | Rendering | game.render.commands | pytyliki | delegated | ENG-031 |
+| ENG-033 | 33% | Загрузчик текстур и мип-маппинг (RGBA/BCn) | Rendering | game.render.commands | pytyliki | delegated | ENG-032 |
+| ENG-034 | 34% | Компиляция шейдеров и Hot-Reload | Rendering | game.render.commands | pytyliki | delegated | ENG-033 |
+| ENG-035 | 35% | 2D-рендерер спрайтов и батчинг (Instanced Draw) | Rendering | game.render.commands | pytyliki | delegated | ENG-034 |
+| ENG-036 | 36% | 3D-рендерер мешей, PBR-материалы и текстуры | Rendering | game.render.commands | pytyliki | delegated | ENG-035 |
+| ENG-037 | 37% | Система камер (2D/3D, орто и перспектива) | Rendering | game.render.commands | pytyliki | delegated | ENG-036 |
+| ENG-038 | 38% | Освещение, направленные тени и rim-light | Rendering | game.render.commands | pytyliki | delegated | ENG-037 |
+| ENG-039 | 39% | Пост-обработка: Bloom, Tone Mapping, Vignette | Rendering | game.render.commands | pytyliki | delegated | ENG-038 |
+| ENG-040 | 40% | Детерминированная 2D/3D физика и гравитация | Physics & Combat | game.physics.world | pytyliki | partial | ENG-039 |
+| ENG-041 | 41% | Широкая фаза коллизий (Sweep & Prune / Grid) | Physics & Combat | game.physics.world | pytyliki | delegated | ENG-040 |
+| ENG-042 | 42% | Узкая фаза: AABB, OBB, Circle, Capsule | Physics & Combat | game.physics.world | pytyliki | partial | ENG-041 |
+| ENG-043 | 43% | Разделение Pushbox, Hurtbox и Hitbox | Physics & Combat | game.physics.world | pytyliki | delegated | ENG-042 |
+| ENG-044 | 44% | Система приоритетов ударов и Clash/Trade | Physics & Combat | game.physics.world | pytyliki | delegated | ENG-043 |
+| ENG-045 | 45% | Детекция границ арены и Corner Pushback | Physics & Combat | game.physics.world | pytyliki | delegated | ENG-044 |
+| ENG-046 | 46% | Рэйкастинг и свип-тесты для снарядов | Physics & Combat | game.physics.world | pytyliki | delegated | ENG-045 |
+| ENG-047 | 47% | Физика отскоков: Wall Bounce и Ground Bounce | Physics & Combat | game.physics.world | pytyliki | delegated | ENG-046 |
+| ENG-048 | 48% | Отладочная отрисовка хитбоксов (Debug Draw) | Physics & Combat | game.physics.world | pytyliki | delegated | ENG-047 |
+| ENG-049 | 49% | Система хитстопа (Freeze Frames) на уровне ядра | Physics & Combat | game.physics.world | pytyliki | delegated | ENG-048 |
+| ENG-050 | 50% | Скелетная иерархия, кости и Bind Pose | Animation | game.animation.graph | pytyliki | specified | ENG-049 |
+| ENG-051 | 51% | Скиннинг на GPU (Compute / Vertex Shader) | Animation | game.animation.graph | pytyliki | specified | ENG-050 |
+| ENG-052 | 52% | Смешивание анимаций (Blend Trees / Crossfade) | Animation | game.animation.graph | reaper | specified | ENG-051 |
+| ENG-053 | 53% | Покадровая спрайтовая анимация с фреймдатой | Animation | game.animation.graph | reaper | specified | ENG-052 |
+| ENG-054 | 54% | Текстурные атласы и упаковщик спрайтов | Animation | game.animation.graph | reaper | specified | ENG-053 |
+| ENG-055 | 55% | Инверсная кинематика (IK) для ног и рук | Animation | game.animation.graph | pytyliki | specified | ENG-054 |
+| ENG-056 | 56% | События в анимации (Anim Notifies) | Animation | game.animation.graph | reaper | specified | ENG-055 |
+| ENG-057 | 57% | Система частиц (Particle System) и эмиттеры | Animation | game.animation.graph | pytyliki | specified | ENG-056 |
+| ENG-058 | 58% | Ленточные шлейфы (Weapon/Limb Trails) | Animation | game.animation.graph | pytyliki | specified | ENG-057 |
+| ENG-059 | 59% | Процедурный тряска камеры (Screen Shake) | Animation | game.animation.graph | reaper | specified | ENG-058 |
+| ENG-060 | 60% | Инициализация аудио-бэкенда (WASAPI / XAudio2) | Audio | game.audio.graph | pytyliki | delegated | ENG-059 |
+| ENG-061 | 61% | Декодирование WAV/PCM16 и потокового OGG/FLAC | Audio | game.audio.graph | pytyliki | delegated | ENG-060 |
+| ENG-062 | 62% | Программный микшер с шинами (Master/SFX/BGM/VO) | Audio | game.audio.graph | pytyliki | delegated | ENG-061 |
+| ENG-063 | 63% | 3D-позиционирование звука и панорамирование | Audio | game.audio.graph | pytyliki | delegated | ENG-062 |
+| ENG-064 | 64% | Пул голосов и защита от клиппинга | Audio | game.audio.graph | pytyliki | delegated | ENG-063 |
+| ENG-065 | 65% | Рандомизация питча и громкости SFX | Audio | game.audio.graph | pytyliki | delegated | ENG-064 |
+| ENG-066 | 66% | Адаптивный музыкальный контроллер (Слои/Stems) | Audio | game.audio.graph | pytyliki | delegated | ENG-065 |
+| ENG-067 | 67% | Система реверберации и DSP-фильтров | Audio | game.audio.graph | pytyliki | delegated | ENG-066 |
+| ENG-068 | 68% | Синхронизация звуковых событий с хитстопом | Audio | game.audio.graph | pytyliki | delegated | ENG-067 |
+| ENG-069 | 69% | Защита от аудио-просадок при сворачивании окна | Audio | game.audio.graph | pytyliki | delegated | ENG-068 |
+| ENG-070 | 70% | Единый формат ассет-паков (.pak / .dat) | Assets & UI | game.resource.lifecycle | platform-host | specified | ENG-069 |
+| ENG-071 | 71% | Асинхронная подгрузка ресурсов (Asset Streaming) | Assets & UI | game.resource.lifecycle | platform-host | specified | ENG-070 |
+| ENG-072 | 72% | Hot-Reload ассетов (текстуры, конфиги, фреймдата) | Assets & UI | game.resource.lifecycle | platform-host | specified | ENG-071 |
+| ENG-073 | 73% | Сериализация сцен и настроек (JSON / Binary) | Assets & UI | game.persistence.snapshot | platform-host | delegated | ENG-072 |
+| ENG-074 | 74% | Система локализации и таблиц строк (UTF-8) | Assets & UI | game.ui.localization | reaper | planned | ENG-073 |
+| ENG-075 | 75% | Рендеринг шрифтов (SDF / MSDF Bitmap Fonts) | Assets & UI | game.ui.presentation | platform-host | delegated | ENG-074 |
+| ENG-076 | 76% | Ядро UI-фреймворка (Layout, Anchors, Bento) | Assets & UI | game.ui.presentation | platform-host | delegated | ENG-075 |
+| ENG-077 | 77% | Анимации интерфейса и Glassmorphism-шейдер | Assets & UI | game.ui.presentation | platform-host | delegated | ENG-076 |
+| ENG-078 | 78% | Встроенный редактор / оверлей (ImGui) | Assets & UI | game.ui.presentation | platform-host | delegated | ENG-077 |
+| ENG-079 | 79% | Система сохранений прогресса и настроек | Assets & UI | game.persistence.snapshot | platform-host | delegated | ENG-078 |
+| ENG-080 | 80% | Низкоуровневый UDP-сокет и сериализация битов | Netcode & Scripting | game.network.session | platform-host | delegated | ENG-079 |
+| ENG-081 | 81% | Слой синхронизации времени и RTT/Jitter | Netcode & Scripting | game.network.session | platform-host | delegated | ENG-080 |
+| ENG-082 | 82% | Детерминированный снапшот состояния игры | Netcode & Scripting | game.replay.journal | reaper | specified | ENG-081 |
+| ENG-083 | 83% | Rollback-неткод (предсказание и откат кадров) | Netcode & Scripting | game.network.session | platform-host | delegated | ENG-082 |
+| ENG-084 | 84% | Компенсация задержки (Input Delay 0–4f) | Netcode & Scripting | game.network.session | platform-host | delegated | ENG-083 |
+| ENG-085 | 85% | Лобби, матчмейкинг и защита от десинков | Netcode & Scripting | game.network.session | platform-host | delegated | ENG-084 |
+| ENG-086 | 86% | Система записи и воспроизведения реплеев | Netcode & Scripting | game.replay.journal | reaper | specified | ENG-085 |
+| ENG-087 | 87% | Скриптовый слой для логики бойцов и режимов | Netcode & Scripting | game.script.sandbox | reaper | specified | ENG-086 |
+| ENG-088 | 88% | Деревья поведения и ИИ-бот (Behavior Trees) | Netcode & Scripting | game.ai.scheduler | reaper | specified | ENG-087 |
+| ENG-089 | 89% | API для модов и пользовательских сценариев | Netcode & Scripting | game.mod.package | platform-host | specified | ENG-088 |
+| ENG-090 | 90% | Встроенный CPU/GPU профайлер (Tracy / зоны) | Optimization & Ship | game.performance.policy | reaper | reference_policy | ENG-089 |
+| ENG-091 | 91% | Оптимизация кэш-промахов и выравнивания структур | Optimization & Ship | game.performance.policy | reaper | reference_policy | ENG-090 |
+| ENG-092 | 92% | Пакетный рендер и отсечение невидимого (Culling) | Optimization & Ship | game.render.commands | pytyliki | delegated | ENG-091 |
+| ENG-093 | 93% | Анализ графических кадров (RenderDoc) | Optimization & Ship | game.render.commands | pytyliki | delegated | ENG-092 |
+| ENG-094 | 94% | Автоматизированные стресс-тесты и soak-тест | Optimization & Ship | game.quality.conformance | reaper | planned | ENG-093 |
+| ENG-095 | 95% | Проверка стабильности 60 FPS на мин. железе | Optimization & Ship | game.performance.policy | reaper | reference_policy | ENG-094 |
+| ENG-096 | 96% | Конвейер CI/CD и автоматическая сборка билдов | Optimization & Ship | game.release.pipeline | platform-host | planned | ENG-095 |
+| ENG-097 | 97% | Инструменты телеметрии и краш-репортинга | Optimization & Ship | game.telemetry.metrics | reaper | specified | ENG-096 |
+| ENG-098 | 98% | Упаковщик релиза и проверка целостности | Optimization & Ship | game.release.pipeline | platform-host | planned | ENG-097 |
+| ENG-099 | 99% | Документация архитектуры и API движка | Optimization & Ship | game.documentation.contract | reaper | planned | ENG-098 |
+| ENG-100 | 100% | Финальный релизный замороз (Gold Master 100%) | Optimization & Ship | game.release.pipeline | platform-host | planned | ENG-099 |
 
 Категории 101-step plan: Core & Build (0–9), Platform & Input (10–19), Math & ECS (20–29), Rendering (30–39), Physics & Combat (40–49), Animation (50–59), Audio (60–69), Assets & UI (70–79), Netcode & Scripting (80–89), Optimization & Ship (90–100).
 
 **Ownership correction:** engine catalog historically assigned audio mechanics to Pytyliki in some rows; system audio creation/DSP/product ownership remains in VentuSample. Pytyliki owns low-level native/ABI/device mechanisms only when specifically justified by a qualified boundary; VentuSample owns audio domain runtime, render, packs, mixing and output. Reconcile ENG-060…ENG-069 adapters accordingly before claiming execution.
+
+
 
 ## 8. Domain-specific additional waves and plans
 
