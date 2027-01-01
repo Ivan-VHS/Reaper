@@ -49,6 +49,19 @@
           ".gen"
         ],
         "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "most",
+        "aliases": [
+          "МОСТ",
+          "MOST",
+          "most",
+          "Reaper Russian Profile"
+        ],
+        "extensions": [
+          ".most"
+        ],
+        "configuration": "./language-configuration.json"
       }
     ],
     "grammars": [
@@ -66,6 +79,11 @@
         "language": "genreflow",
         "scopeName": "source.genreflow",
         "path": "./syntaxes/genreflow.tmLanguage.json"
+      },
+      {
+        "language": "most",
+        "scopeName": "source.most",
+        "path": "./syntaxes/most.tmLanguage.json"
       }
     ],
     "themes": [
