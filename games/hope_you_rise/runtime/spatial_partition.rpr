@@ -1,0 +1,146 @@
+# HopeYouRise deterministic spatial queries v2.
+# Broad-phase results are stable by slot order; narrow-phase authority remains native HYR.
+
+export make HYRSP_SCHEMA := "hope-you-rise.spatial-partition/v2"
+export make HYRSP_MAX_BOUNDS := 65536
+export make HYRSP_MAX_CELLS_PER_BOUNDS := 4096
+export make HYRSP_MAX_PAIRS := 1048576
+export make HYRSP_COORDINATE_LIMIT := 1073741824
+
+export craft hyrsp_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+# Bounds tuple: [slot, generation, min_x, min_y, max_x, max_y].
+export craft hyrsp_bounds_valid(bounds) {
+    when kind(bounds) != "list" or size(bounds) != 6 { yield false }
+    when not hyrsp_integer_between(bounds[0], 0, HYRSP_MAX_BOUNDS - 1) or
+         not hyrsp_integer_between(bounds[1], 1, 4294967295) {
+        yield false
+    }
+    each index in [2, 3, 4, 5] {
+        when not hyrsp_integer_between(bounds[index], -HYRSP_COORDINATE_LIMIT, HYRSP_COORDINATE_LIMIT) {
+            yield false
+        }
+    }
+    yield bounds[2] < bounds[4] and bounds[3] < bounds[5]
+}
+
+export craft hyrsp_bounds_table_valid(table, maximum_count) {
+    when kind(table) != "list" or
+         not hyrsp_integer_between(maximum_count, 1, HYRSP_MAX_BOUNDS) or
+         size(table) > maximum_count {
+        yield false
+    }
+    vary previous_slot := -1
+    each bounds in table {
+        when not hyrsp_bounds_valid(bounds) or bounds[0] <= previous_slot {
+            yield false
+        }
+        change previous_slot := bounds[0]
+    }
+    yield true
+}
+
+# Half-open bounds: edge touching is not an overlap.
+export craft hyrsp_aabb_overlaps(left, right) {
+    when not hyrsp_bounds_valid(left) or not hyrsp_bounds_valid(right) { yield false }
+    yield left[2] < right[4] and right[2] < left[4] and
+        left[3] < right[5] and right[3] < left[5]
+}
+
+export craft hyrsp_cell_coordinate(coordinate, cell_size) {
+    when not hyrsp_integer_between(coordinate, -HYRSP_COORDINATE_LIMIT, HYRSP_COORDINATE_LIMIT) or
+         not hyrsp_integer_between(cell_size, 1, 1048576) {
+        yield -2147483648
+    }
+    when coordinate >= 0 { yield coordinate // cell_size }
+    yield 0 - ((0 - coordinate + cell_size - 1) // cell_size)
+}
+
+# Returns [cell_x, cell_y, entity_slot, entity_generation] in X-major order.
+export craft hyrsp_grid_cells(bounds, cell_size, maximum_cells) {
+    when not hyrsp_bounds_valid(bounds) or
+         not hyrsp_integer_between(cell_size, 1, 1048576) or
+         not hyrsp_integer_between(maximum_cells, 1, HYRSP_MAX_CELLS_PER_BOUNDS) {
+        yield ["ERR", "HYRSP-E0001"]
+    }
+    make first_x := hyrsp_cell_coordinate(bounds[2], cell_size)
+    make first_y := hyrsp_cell_coordinate(bounds[3], cell_size)
+    make last_x := hyrsp_cell_coordinate(bounds[4] - 1, cell_size)
+    make last_y := hyrsp_cell_coordinate(bounds[5] - 1, cell_size)
+    make width := last_x - first_x + 1
+    make height := last_y - first_y + 1
+    when width <= 0 or height <= 0 or width > maximum_cells or
+         height > maximum_cells or width * height > maximum_cells {
+        yield ["ERR", "HYRSP-E0002"]
+    }
+    vary cells := []
+    vary x := first_x
+    loop while x <= last_x {
+        vary y := first_y
+        loop while y <= last_y {
+            change cells := push(cells, [x, y, bounds[0], bounds[1]])
+            change y := y + 1
+        }
+        change x := x + 1
+    }
+    yield ["OK", cells]
+}
+
+# Stable all-pairs broad-phase oracle. The grid table above is for bounded
+# cell indexing; this O(n^2) oracle is retained for small deterministic fixtures.
+export craft hyrsp_pair_candidates(table, maximum_pairs) {
+    when not hyrsp_bounds_table_valid(table, HYRSP_MAX_BOUNDS) or
+         not hyrsp_integer_between(maximum_pairs, 1, HYRSP_MAX_PAIRS) {
+        yield ["ERR", "HYRSP-E0003"]
+    }
+    vary pairs := []
+    vary left_index := 0
+    loop while left_index < size(table) {
+        make left := table[left_index]
+        vary right_index := left_index + 1
+        loop while right_index < size(table) {
+            make right := table[right_index]
+            when hyrsp_aabb_overlaps(left, right) {
+                when size(pairs) >= maximum_pairs { yield ["ERR", "HYRSP-E0004"] }
+                change pairs := push(pairs, [left[0], left[1], right[0], right[1]])
+            }
+            change right_index := right_index + 1
+        }
+        change left_index := left_index + 1
+    }
+    yield ["OK", pairs]
+}
+
+export craft hyrsp_point_query(table, point_x, point_y, maximum_hits) {
+    when not hyrsp_bounds_table_valid(table, HYRSP_MAX_BOUNDS) or
+         not hyrsp_integer_between(point_x, -HYRSP_COORDINATE_LIMIT, HYRSP_COORDINATE_LIMIT) or
+         not hyrsp_integer_between(point_y, -HYRSP_COORDINATE_LIMIT, HYRSP_COORDINATE_LIMIT) or
+         not hyrsp_integer_between(maximum_hits, 1, HYRSP_MAX_BOUNDS) {
+        yield ["ERR", "HYRSP-E0005"]
+    }
+    vary hits := []
+    each bounds in table {
+        when point_x >= bounds[2] and point_x < bounds[4] and
+             point_y >= bounds[3] and point_y < bounds[5] {
+            when size(hits) >= maximum_hits { yield ["ERR", "HYRSP-E0006"] }
+            change hits := push(hits, [bounds[0], bounds[1]])
+        }
+    }
+    yield ["OK", hits]
+}
+
+export craft hyrsp_contract_valid() {
+    make a := [1, 2, -65536, -65536, 0, 0]
+    make b := [2, 1, -32768, -32768, 32768, 32768]
+    when not hyrsp_aabb_overlaps(a, b) { yield false }
+    when hyrsp_cell_coordinate(-1, 65536) != -1 { yield false }
+    when hyrsp_cell_coordinate(-65536, 65536) != -1 { yield false }
+    when hyrsp_cell_coordinate(-65537, 65536) != -2 { yield false }
+    make cells := hyrsp_grid_cells(a, 65536, 16)
+    when cells[0] != "OK" or size(cells[1]) != 1 { yield false }
+    make pairs := hyrsp_pair_candidates([a, b], 8)
+    yield pairs[0] == "OK" and size(pairs[1]) == 1 and pairs[1][0] == [1, 2, 2, 1]
+}
