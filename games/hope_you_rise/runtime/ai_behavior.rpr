@@ -1,0 +1,180 @@
+# HopeYouRise deterministic utility AI v2.
+# Decisions are pure, integer-scored and budgeted. The authoritative simulation applies the result.
+
+export make HYRAI_SCHEMA := "hope-you-rise.utility-ai/v2"
+export make HYRAI_MAX_ACTIONS := 256
+export make HYRAI_MAX_DECISION_WORK := 65536
+export make HYRAI_MAX_COORDINATE := 1048576
+export make HYRAI_GUARD_STATES := ["none", "standing", "crouching", "air", "stun"]
+
+export craft hyrai_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+# Agent: [id, health, max_health, stamina, max_stamina, meter, max_meter,
+#         x, y, facing, style_id, state].
+export craft hyrai_agent_valid(agent) {
+    when kind(agent) != "list" or size(agent) != 12 or
+         not hyrai_integer_between(agent[0], 1, 9007199254740991) or
+         not hyrai_integer_between(agent[1], 0, 1000000) or
+         not hyrai_integer_between(agent[2], 1, 1000000) or
+         agent[1] > agent[2] or
+         not hyrai_integer_between(agent[3], 0, 1000000) or
+         not hyrai_integer_between(agent[4], 1, 1000000) or
+         agent[3] > agent[4] or
+         not hyrai_integer_between(agent[5], 0, 1000000) or
+         not hyrai_integer_between(agent[6], 1, 1000000) or
+         agent[5] > agent[6] or
+         not hyrai_integer_between(agent[7], -HYRAI_MAX_COORDINATE, HYRAI_MAX_COORDINATE) or
+         not hyrai_integer_between(agent[8], -HYRAI_MAX_COORDINATE, HYRAI_MAX_COORDINATE) or
+         (agent[9] != -1 and agent[9] != 1) or
+         not hyrai_integer_between(agent[10], 0, 65535) or
+         not contains(HYRAI_GUARD_STATES, agent[11]) {
+        yield false
+    }
+    yield true
+}
+
+# Target: [id, health, max_health, x, y, threat, guard_state].
+export craft hyrai_target_valid(target) {
+    when kind(target) != "list" or size(target) != 7 or
+         not hyrai_integer_between(target[0], 1, 9007199254740991) or
+         not hyrai_integer_between(target[1], 0, 1000000) or
+         not hyrai_integer_between(target[2], 1, 1000000) or
+         target[1] > target[2] or
+         not hyrai_integer_between(target[3], -HYRAI_MAX_COORDINATE, HYRAI_MAX_COORDINATE) or
+         not hyrai_integer_between(target[4], -HYRAI_MAX_COORDINATE, HYRAI_MAX_COORDINATE) or
+         not hyrai_integer_between(target[5], 0, 1000000) or
+         not contains(HYRAI_GUARD_STATES, target[6]) {
+        yield false
+    }
+    yield true
+}
+
+# Action:
+# [id, minimum_range_sq, maximum_range_sq, stamina_cost, meter_cost,
+#  base_score, priority, close_range_bonus, low_health_threshold,
+#  low_health_bonus, anti_guard_bonus, style_id].
+export craft hyrai_action_valid(action) {
+    when kind(action) != "list" or size(action) != 12 or
+         kind(action[0]) != "text" or size(action[0]) == 0 or
+         not hyrai_integer_between(action[1], 0, 2199023255552) or
+         not hyrai_integer_between(action[2], action[1], 2199023255552) or
+         not hyrai_integer_between(action[3], 0, 1000000) or
+         not hyrai_integer_between(action[4], 0, 1000000) or
+         not hyrai_integer_between(action[5], -1000000, 1000000) or
+         not hyrai_integer_between(action[6], 0, 65535) or
+         not hyrai_integer_between(action[7], -1000000, 1000000) or
+         not hyrai_integer_between(action[8], 0, 1000000) or
+         not hyrai_integer_between(action[9], -1000000, 1000000) or
+         not hyrai_integer_between(action[10], -1000000, 1000000) or
+         not hyrai_integer_between(action[11], 0, 65535) {
+        yield false
+    }
+    yield true
+}
+
+export craft hyrai_distance_squared(agent, target) {
+    when not hyrai_agent_valid(agent) or not hyrai_target_valid(target) {
+        yield -1
+    }
+    make dx := agent[7] - target[3]
+    make dy := agent[8] - target[4]
+    yield dx * dx + dy * dy
+}
+
+export craft hyrai_action_eligible(agent, target, action) {
+    when not hyrai_agent_valid(agent) or
+         not hyrai_target_valid(target) or
+         not hyrai_action_valid(action) {
+        yield false
+    }
+    make distance_sq := hyrai_distance_squared(agent, target)
+    yield distance_sq >= action[1] and
+        distance_sq <= action[2] and
+        agent[3] >= action[3] and
+        agent[5] >= action[4] and
+        (action[11] == 0 or action[11] == agent[10])
+}
+
+export craft hyrai_action_score(agent, target, action) {
+    when not hyrai_action_eligible(agent, target, action) { yield -2147483648 }
+    vary score := action[5]
+    make distance_sq := hyrai_distance_squared(agent, target)
+    when distance_sq <= 65536 { change score := score + action[7] }
+    when target[1] <= action[8] { change score := score + action[9] }
+    when target[6] == "standing" or target[6] == "crouching" {
+        change score := score + action[10]
+    }
+    yield score
+}
+
+# Profile: [schema, max_actions, max_work, prefer_priority_on_tie].
+export craft hyrai_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 4 or
+         profile[0] != HYRAI_SCHEMA or
+         not hyrai_integer_between(profile[1], 1, HYRAI_MAX_ACTIONS) or
+         not hyrai_integer_between(profile[2], 1, HYRAI_MAX_DECISION_WORK) or
+         kind(profile[3]) != "boolean" {
+        yield false
+    }
+    yield true
+}
+
+# Result: ["OK", action_id, score, priority, evaluated_count] or ["OK", "", min, 0, count].
+# Stable input order breaks equal-score/equal-priority ties.
+export craft hyrai_choose_action(agent, target, actions, profile) {
+    when not hyrai_agent_valid(agent) or
+         not hyrai_target_valid(target) or
+         not hyrai_profile_valid(profile) or
+         kind(actions) != "list" or
+         size(actions) > profile[1] or
+         size(actions) * 16 > profile[2] {
+        yield ["ERR", "HYRAI-E0001"]
+    }
+    vary action_ids := []
+    each action in actions {
+        when not hyrai_action_valid(action) or contains(action_ids, action[0]) {
+            yield ["ERR", "HYRAI-E0002"]
+        }
+        change action_ids := push(action_ids, action[0])
+    }
+
+    vary selected_id := ""
+    vary best_score := -2147483648
+    vary best_priority := -1
+    vary evaluated := 0
+    each action in actions {
+        make score := hyrai_action_score(agent, target, action)
+        change evaluated := evaluated + 1
+        when score > best_score {
+            change selected_id := action[0]
+            change best_score := score
+            change best_priority := action[6]
+        } otherwise {
+            when score == best_score and profile[3] and action[6] > best_priority {
+                change selected_id := action[0]
+                change best_priority := action[6]
+            }
+        }
+    }
+    yield ["OK", selected_id, best_score, best_priority, evaluated]
+}
+
+export craft hyrai_contract_valid() {
+    make agent := [1, 800, 1000, 80, 100, 20, 100, 0, 0, 1, 7, "neutral"]
+    make target := [2, 120, 1000, 100, 0, 50, "standing"]
+    make actions := [
+        ["wait", 0, 1000000, 0, 0, 100, 1, 0, 0, 0, 0, 0],
+        ["strike", 0, 65536, 20, 0, 120, 3, 40, 200, 300, 100, 7],
+        ["super", 0, 65536, 80, 100, 250, 9, 60, 200, 400, 200, 7]
+    ]
+    make profile := [HYRAI_SCHEMA, 16, 1024, true]
+    when not hyrai_agent_valid(agent) or not hyrai_target_valid(target) or
+         not hyrai_profile_valid(profile) {
+        yield false
+    }
+    make choice := hyrai_choose_action(agent, target, actions, profile)
+    yield choice[0] == "OK" and choice[1] == "strike" and choice[4] == 3
+}
