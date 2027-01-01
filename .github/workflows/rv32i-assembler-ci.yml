@@ -1,0 +1,56 @@
+name: RV32I assembler and processor backend
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "CMakeLists.txt"
+      - "include/reaper/processor_backends.h"
+      - "src/processor_backend_status.c"
+      - "src/processor_rv32_*.c"
+      - "src/processor_logic_net.c"
+      - "src/processor_rtl_backend.c"
+      - "src/processor_formal_backend.c"
+      - "tests/test_processor_*.c"
+      - "docs/RV32I_ASSEMBLER_V1.md"
+      - ".github/workflows/rv32i-assembler-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-tests:
+    name: Native C17 backend tests (${{ matrix.compiler }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+    env:
+      CC: ${{ matrix.compiler }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile strict backend test executables
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/processor-backends
+          flags=(-std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror -Iinclude -Isrc)
+          "$CC" "${flags[@]}" src/processor_backend_status.c src/processor_rv32_assembler.c src/processor_rv32_source.c tests/test_processor_assembler.c -o build/processor-backends/assembler
+          "$CC" "${flags[@]}" src/processor_backend_status.c src/processor_rv32_assembler.c src/processor_rv32_linker.c tests/test_processor_linker.c -o build/processor-backends/linker
+          "$CC" "${flags[@]}" src/processor_backend_status.c src/processor_rv32_assembler.c src/processor_rv32_source.c src/processor_rv32_linker.c src/processor_rv32_emulator.c tests/test_processor_emulator.c -o build/processor-backends/emulator
+          "$CC" "${flags[@]}" src/processor_backend_status.c src/processor_logic_net.c src/processor_rtl_backend.c tests/test_processor_rtl.c -o build/processor-backends/rtl
+          "$CC" "${flags[@]}" src/processor_backend_status.c src/processor_logic_net.c src/processor_formal_backend.c tests/test_processor_formal.c -o build/processor-backends/formal
+      - name: Run assembler, linker, emulator, RTL and formal tests
+        run: |
+          set -euo pipefail
+          for test in build/processor-backends/*; do
+            "$test"
+          done
+      - name: Configure root CMake project
+        run: cmake -S . -B build/cmake -DREAPER_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Debug
+      - name: Build processor backend targets
+        run: cmake --build build/cmake --parallel 2 --target reaper-processor-assembler-tests reaper-processor-linker-tests reaper-processor-emulator-tests reaper-processor-rtl-tests reaper-processor-formal-tests
+      - name: Run processor backend CTest suite
+        run: ctest --test-dir build/cmake --output-on-failure -R "processor-(native-assembler-rv32i|native-linker-flat-image|bounded-rv32i-emulator|systemverilog-rtl-emitter|bounded-formal-equivalence)"
