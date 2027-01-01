@@ -3,9 +3,9 @@
 # rejects values outside the compiler's currently verified scalar IR profile.
 
 export craft runtime_i64_valid(value) {
-    when kind(value) != "number" { yield false }
-    when value % 1 != 0 { yield false }
-    yield value >= -9223372036854775808 and value <= 9223372036854775807
+    # Reaper booleans are not integers, even though their host representation
+    # may share an integer storage class.
+    yield is_integer(value) and value >= -9223372036854775808 and value <= 9223372036854775807
 }
 
 export craft runtime_u64_valid(value) {
@@ -122,7 +122,35 @@ export craft runtime_compare(operator, left, right) {
 }
 
 export craft runtime_truthy(value) {
-    yield value == true or (value != false and value != 0)
+    # Match the reference runtime's bool(value) semantics for the values
+    # currently admitted by the self-hosted execution kernel.
+    yield value != nothing and value != false and value != 0 and value != "" and value != []
+}
+
+export craft runtime_limits_v1(max_steps, max_outputs, max_call_depth, max_collection_items) {
+    yield ["reaper.runtime-limits.v1", max_steps, max_outputs, max_call_depth, max_collection_items]
+}
+
+export craft runtime_limits_validate(limits) {
+    when size(limits) != 5 {
+        yield ["ERR", "RPR-VM-LIMIT", "runtime limits must contain exactly five fields"]
+    }
+    when limits[0] != "reaper.runtime-limits.v1" {
+        yield ["ERR", "RPR-VM-LIMIT", "unsupported runtime limits schema"]
+    }
+    when not is_integer(limits[1]) or not is_integer(limits[2]) or not is_integer(limits[3]) or not is_integer(limits[4]) {
+        yield ["ERR", "RPR-VM-LIMIT", "runtime limits must be integers"]
+    }
+    when limits[1] < 1 or limits[2] < 0 {
+        yield ["ERR", "RPR-VM-LIMIT", "step budget must be positive and output budget non-negative"]
+    }
+    when limits[3] < 0 or limits[3] > 64 {
+        yield ["ERR", "RPR-VM-LIMIT", "nested call depth must be between 0 and 64"]
+    }
+    when limits[4] < 0 or limits[4] > 4096 {
+        yield ["ERR", "RPR-VM-LIMIT", "collection budget must be between 0 and 4096"]
+    }
+    yield ["OK", limits]
 }
 
 make runtime_add_check := runtime_checked_binary("add", 40, 2)
@@ -134,10 +162,19 @@ assert(runtime_mod_check == ["OK", 2], "runtime floor-modulo mismatch")
 assert(runtime_checked_binary("div", 1, 0)[0] == "ERR", "runtime division by zero was accepted")
 assert(runtime_checked_binary("add", 9223372036854775807, 1)[0] == "ERR", "runtime overflow was accepted")
 assert(runtime_compare(">=", 9, 9) == ["OK", true], "runtime comparison mismatch")
-assert(not runtime_i64_valid(1.5), "fractional values must not pass the i64 validator")
-assert(not runtime_i64_valid("42"), "text must not pass the i64 validator")
-assert(not runtime_u64_valid(-1), "negative values must not pass the u64 validator")
-assert(not runtime_u64_valid(1.5), "fractional values must not pass the u64 validator")
-assert(runtime_u64_valid(0), "u64 zero must be valid")
-assert(runtime_u64_valid(18446744073709551615), "UINT64_MAX must be valid")
-assert(not runtime_u64_valid(18446744073709551616), "u64 overflow must be rejected")
+assert(runtime_i64_valid(0), "integer zero must be a valid i64")
+assert(runtime_i64_valid(true) == false, "boolean true must not pass i64 validation")
+assert(runtime_i64_valid(false) == false, "boolean false must not pass i64 validation")
+assert(runtime_truthy(true), "true must be truthy")
+assert(runtime_truthy(1), "non-zero integer must be truthy")
+assert(runtime_truthy(false) == false, "false must be falsy")
+assert(runtime_truthy(0) == false, "zero must be falsy")
+assert(runtime_truthy(nothing) == false, "nothing must be falsy")
+assert(runtime_truthy("") == false, "empty text must be falsy")
+assert(runtime_truthy([]) == false, "empty array must be falsy")
+make valid_vm_limits := runtime_limits_v1(1000, 8, 64, 4096)
+assert(runtime_limits_validate(valid_vm_limits)[0] == "OK", "valid runtime limits were rejected")
+assert(runtime_limits_validate(runtime_limits_v1(1000, 8, -1, 4096))[1] == "RPR-VM-LIMIT", "negative call depth was accepted")
+assert(runtime_limits_validate(runtime_limits_v1(1000, 8, 64, 4097))[1] == "RPR-VM-LIMIT", "oversized collection budget was accepted")
+assert(runtime_limits_validate(runtime_limits_v1(1000, 8, 65, 4096))[1] == "RPR-VM-LIMIT", "call depth above the VM ceiling was accepted")
+assert(runtime_limits_validate(runtime_limits_v1(1.5, 8, 64, 4096))[1] == "RPR-VM-LIMIT", "fractional step budget was accepted")

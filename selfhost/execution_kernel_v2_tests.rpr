@@ -1,6 +1,7 @@
 # Reaper-native v2 end-to-end execution-kernel fixture.
 import "execution_kernel.rpr" as kernel
 import "compiler.rpr" as compiler
+import "runtime_core.rpr" as runtime
 
 make source := "craft add(left, right) {\n    yield left + right\n}\n\ncraft factorial(value) {\n    when value <= 1 {\n        yield 1\n    } otherwise {\n        yield value * factorial(value - 1)\n    }\n}\n\nvary total := 0\neach item in [1, 2, 3, 4] {\n    change total := total + item\n}\n\nmatch total {\n    case 9 {\n        emit add(total, 1)\n    }\n    case 10 {\n        emit add(total, 2)\n    }\n    otherwise {\n        emit 0\n    }\n}\n\nemit factorial(5)\n\nvary cleanup_value := 7\ndefer {\n    emit cleanup_value\n}\ndefer {\n    emit 1\n}\ndefer {\n    emit 2\n}\nemit 99\n"
 make compiled := compiler["compile_source"](source, "memory:execution-kernel-v2")
@@ -15,6 +16,37 @@ assert(executed[1][0] == "reaper.execution-result.v2", "execution result envelop
 assert(executed[1][2][0] == "reaper.vm-result.v2", "VM result schema mismatch")
 assert(executed[1][2][1] == [12, 120, 99, 2, 1, 7], "each/match/recursion/defer output or LIFO order mismatch")
 assert(executed[1][2][3] > 0, "VM instruction accounting is missing")
+
+# Every execution budget is explicit and enforced by the Reaper-authored VM.
+make depth_limited := kernel["kernel_run_with_limits"](
+    source, "memory:runtime-depth-limit",
+    runtime["runtime_limits_v1"](20000, 32, 3, 4096)
+)
+assert(depth_limited[0] == "ERR" and depth_limited[1] == "RPR-VM-DEPTH", "configured call-depth limit was not enforced")
+
+make step_limited := kernel["kernel_run_with_limits"](
+    source, "memory:runtime-step-limit",
+    runtime["runtime_limits_v1"](1, 32, 64, 4096)
+)
+assert(step_limited[0] == "ERR" and step_limited[1] == "RPR-VM-STEP-LIMIT", "configured instruction budget was not enforced")
+
+make output_limited := kernel["kernel_run_with_limits"](
+    source, "memory:runtime-output-limit",
+    runtime["runtime_limits_v1"](20000, 1, 64, 4096)
+)
+assert(output_limited[0] == "ERR" and output_limited[1] == "RPR-VM-OUTPUT-LIMIT", "configured output limit was not enforced")
+
+make collection_limited := kernel["kernel_run_with_limits"](
+    source, "memory:runtime-collection-limit",
+    runtime["runtime_limits_v1"](20000, 32, 64, 3)
+)
+assert(collection_limited[0] == "ERR" and collection_limited[1] == "RPR-VM-COLLECTION-LIMIT", "configured collection limit was not enforced")
+
+make invalid_limits := kernel["kernel_run_with_limits"](
+    source, "memory:runtime-invalid-limits",
+    runtime["runtime_limits_v1"](20000, 32, -1, 4096)
+)
+assert(invalid_limits[0] == "ERR" and invalid_limits[1] == "RPR-VM-LIMIT", "invalid runtime limits were accepted")
 
 make native := kernel["kernel_emit_native"](source, "memory:execution-kernel-v2-native")
 assert(native[0] == "OK", "x86-64 backend rejected verified v2 IR")
