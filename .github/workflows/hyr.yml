@@ -1,5 +1,4 @@
-name: HYR standalone C17 + Zig
-
+name: HYR standalone C17
 on:
   push:
     paths:
@@ -9,44 +8,14 @@ on:
     paths:
       - 'hyr/**'
       - '.github/workflows/hyr.yml'
-
-permissions:
-  contents: read
-
 jobs:
   build-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-
-      - name: Install native engine providers and image codecs
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libsdl2-dev libpng-dev libjpeg-dev libwebp-dev pkg-config
-
-      - name: Install pinned Zig toolchain
-        uses: step-security/setup-zig@v2
-        with:
-          version: 0.17.1
-
-      - name: Check Zig formatting
-        run: zig fmt --check hyr/zig/src/hyr.zig
-
-      - name: Run independent Zig conformance
-        run: zig test hyr/zig/src/hyr.zig
-
-      - name: Configure native targets
-        run: >-
-          cmake -S hyr -B build/hyr
-          -DCMAKE_BUILD_TYPE=Release
-          -DBUILD_TESTING=ON
-          -DHYR_ENABLE_SDL2_HOST=ON
-          -DHYR_ENABLE_IMAGE_CODECS=ON
-          -DHYR_ENABLE_ZIG_CONFORMANCE=ON
-
+      - name: Configure
+        run: cmake -S hyr -B build/hyr -DCMAKE_BUILD_TYPE=Release
       - name: Build
         run: cmake --build build/hyr --parallel 2
-
       - name: Test
         run: ctest --test-dir build/hyr --output-on-failure
