@@ -1,0 +1,57 @@
+{
+  "schema": "ivhs.reaper.presentation-voice-event.v1",
+  "producer": "Potreby native presentation adapter",
+  "sequence": {
+    "type": "uint64",
+    "source": "authoritative combat event sequence",
+    "monotonic": true
+  },
+  "fields": {
+    "cue": {
+      "enum": [
+        "impact",
+        "counter",
+        "guard_break",
+        "signature",
+        "ultimate",
+        "victory",
+        "defeat"
+      ]
+    },
+    "actor_slot": {
+      "type": "uint8",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "profile": {
+      "enum": [
+        "lower_register",
+        "higher_register"
+      ],
+      "source": "application setting"
+    },
+    "placement": {
+      "const": "centre_dual_mono"
+    },
+    "resource_bank": {
+      "enum": [
+        "male",
+        "female"
+      ],
+      "description": "Asset directory keys for the low/high pitch presets."
+    }
+  },
+  "invariants": [
+    "no_simulation_feedback",
+    "no_combat_rng_access",
+    "no_render_clock_sequence",
+    "missing_asset_fails_silent",
+    "no_character_gender_inference"
+  ],
+  "consumer_policy": {
+    "may_drop": true,
+    "may_rate_limit": true,
+    "may_mute": true,
+    "may_block_simulation": false
+  }
+}
