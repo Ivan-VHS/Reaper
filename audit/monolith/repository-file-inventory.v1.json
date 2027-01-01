@@ -3,12 +3,12 @@
   "version": "1.0.0",
   "repository": "Ivan-VHS/Reaper",
   "baseline_ref": "main",
-  "baseline_tree_sha": "c4b77a16bc9d66a4fdafe8e21b9f90009ff72827",
+  "baseline_tree_sha": "9f97603879728e29943bef1f053732c0191da8e2",
   "generated_at": "2026-12-21",
-  "inventory_method": "complete recursive Git tree; Git blob SHA proves exact content identity",
+  "inventory_method": "GitHub recursive Git tree; Git blob SHA identifies exact byte-for-byte content",
   "truncated": false,
-  "file_count": 4888,
-  "byte_count": 35339517,
+  "file_count": 4892,
+  "byte_count": 35339393,
   "language_counts": {
     "json": 588,
     "unknown": 85,
@@ -18,7 +18,7 @@
     "shell": 6,
     "powershell": 2,
     "javascript": 31,
-    "reaper": 1718,
+    "reaper": 1722,
     "toml": 3,
     "c": 358,
     "c-header": 162,
@@ -40,7 +40,7 @@
     "configuration-and-data": 352,
     "other": 118,
     "documentation": 963,
-    "source": 2307,
+    "source": 2311,
     "ci-and-governance": 177,
     "tests-and-conformance": 644,
     "assets": 25,
@@ -172,7 +172,7 @@
     "REPOSITORY_COMPRESSION_STANDARD.md": 1,
     "REPOSITORY_ORDER.md": 1,
     "SECURITY.md": 1,
-    "applications": 168,
+    "applications": 170,
     "artifacts": 1,
     "assets": 25,
     "audit-reports": 2,
@@ -208,7 +208,7 @@
     "improvement-conflict.v1.json": 1,
     "include": 144,
     "independent-review-policy.v1.json": 1,
-    "integrations": 47,
+    "integrations": 49,
     "ivhs_installer": 5,
     "kontexa": 20,
     "language-fabric": 28,
@@ -3861,8 +3861,8 @@
     },
     {
       "path": "applications/chatgpt_code_helper/main.rpr",
-      "git_blob_sha": "3c1a28df5c1f59138a3692c147dfe42b670f1c51",
-      "size_bytes": 10898,
+      "git_blob_sha": "4d020cc9617444aec23d7bf4e0a791f8170b7897",
+      "size_bytes": 10994,
       "mode": "100644",
       "language": "reaper",
       "category": "source",
@@ -3905,9 +3905,18 @@
       "component": "applications"
     },
     {
+      "path": "applications/chatgpt_code_helper/src/cache/key_builder.rpr",
+      "git_blob_sha": "0c9c72e9c1fee0b01e1f767b2727751599d1fc35",
+      "size_bytes": 551,
+      "mode": "100644",
+      "language": "reaper",
+      "category": "source",
+      "component": "applications"
+    },
+    {
       "path": "applications/chatgpt_code_helper/src/cache/store.rpr",
-      "git_blob_sha": "e97a6d87780b98e19988cc5e5ab3116c97e16b9d",
-      "size_bytes": 1903,
+      "git_blob_sha": "aee8a71282c65abe33df2239f45059b2d26067c7",
+      "size_bytes": 1351,
       "mode": "100644",
       "language": "reaper",
       "category": "source",
@@ -4022,9 +4031,18 @@
       "component": "applications"
     },
     {
-      "path": "applications/chatgpt_code_helper/src/prompt/prompt_tools.rpr",
-      "git_blob_sha": "393983df82e05fd6a1e163ad2a19841095ab43c9",
-      "size_bytes": 1397,
+      "path": "applications/chatgpt_code_helper/src/prompt/guard.rpr",
+      "git_blob_sha": "b3261e05b8a67776403fe497183e2c6a9a355fce",
+      "size_bytes": 683,
+      "mode": "100644",
+      "language": "reaper",
+      "category": "source",
+      "component": "applications"
+    },
+    {
+      "path": "applications/chatgpt_code_helper/src/prompt/sections.rpr",
+      "git_blob_sha": "b79db5a6eced42a102a615e180abc5d443abae3e",
+      "size_bytes": 713,
       "mode": "100644",
       "language": "reaper",
       "category": "source",
@@ -4077,8 +4095,8 @@
     },
     {
       "path": "applications/chatgpt_code_helper/tests/conformance.rpr",
-      "git_blob_sha": "b78082e09a8f2a0feae7d7db8d56a5ae713c49ec",
-      "size_bytes": 1896,
+      "git_blob_sha": "4a8baf2040b86acb0003b91aab381c2d719c8b9f",
+      "size_bytes": 1872,
       "mode": "100644",
       "language": "reaper",
       "category": "tests-and-conformance",
@@ -24875,15 +24893,6 @@
       "component": "integrations"
     },
     {
-      "path": "integrations/chatgpt/assistant_profile.rpr",
-      "git_blob_sha": "635af40657456f4ac611aaad4ed295b8e3c42bb8",
-      "size_bytes": 2230,
-      "mode": "100644",
-      "language": "reaper",
-      "category": "source",
-      "component": "integrations"
-    },
-    {
       "path": "integrations/chatgpt/core/access_policy.rpr",
       "git_blob_sha": "0536c084c582c9d3da7f5b1434222aaa3624c80c",
       "size_bytes": 681,
@@ -25037,6 +25046,15 @@
       "component": "integrations"
     },
     {
+      "path": "integrations/chatgpt/memory_profile.rpr",
+      "git_blob_sha": "484fb726c5fb0169990f95d2a8bc5739f92438c1",
+      "size_bytes": 498,
+      "mode": "100644",
+      "language": "reaper",
+      "category": "source",
+      "component": "integrations"
+    },
+    {
       "path": "integrations/chatgpt/native/assistant_guard.c",
       "git_blob_sha": "372c5871b215da2101b41fa111d5e9fe4f9cc1d2",
       "size_bytes": 7048,
@@ -25069,6 +25087,24 @@
       "size_bytes": 2792,
       "mode": "100644",
       "language": "c",
+      "category": "source",
+      "component": "integrations"
+    },
+    {
+      "path": "integrations/chatgpt/repository_context.rpr",
+      "git_blob_sha": "c502cd8f8bfccae79ec853b15c828c6a0cd1bc45",
+      "size_bytes": 862,
+      "mode": "100644",
+      "language": "reaper",
+      "category": "source",
+      "component": "integrations"
+    },
+    {
+      "path": "integrations/chatgpt/review_profile.rpr",
+      "git_blob_sha": "7b15a10f3436532c2cb265d01b9fecb0e9b867ea",
+      "size_bytes": 676,
+      "mode": "100644",
+      "language": "reaper",
       "category": "source",
       "component": "integrations"
     },
