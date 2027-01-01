@@ -14,9 +14,17 @@ import "SWO/src/pipeline.rpr" as swo
 import "ScoHOPE/src/application.rpr" as scohope
 import "Silko/src/atmosphere.rpr" as silko
 
-assert(family["framework_count"]() == 11, "family registry must expose eleven frameworks")
-assert(framework_stdlib["framework_count"]() == 11, "stdlib facade must expose eleven frameworks")
-assert(framework_stdlib["framework_available"]("Shinnn"), "stdlib must resolve a framework module")
+assert(family["framework_count"]() == 6, "public family registry must expose exactly six final frameworks")
+assert(framework_stdlib["framework_count"]() == 6, "stdlib facade must expose exactly six final frameworks")
+assert(family["framework_name"](0) == "Kapsul", "Kapsul must be the first canonical family")
+assert(family["framework_name"](5) == "Zozo", "Zozo must be the sixth canonical family")
+assert(family["framework_available"]("Odin-Odin"), "Odin-Odin must be discoverable by name")
+assert(family["framework_available"]("jora.framework.hwgx.v1"), "HWGX must be discoverable by stable ID")
+assert(not framework_stdlib["framework_available"]("Shinnn"), "legacy modules must not appear as public families")
+assert(framework_stdlib["framework_available"]("Zozo"), "stdlib must resolve a final family")
+assert(family["framework_validate"](), "canonical family metadata must be valid")
+assert(legacy_family["framework_count"]() == 10, "legacy ten-module facade must remain available for migration")
+assert(legacy_family["framework_get"]("Shinnn") != nothing, "legacy implementation lookup must remain available")
 
 make locales := [
     lokaliza["locale_record"]("en", "", "ltr"),

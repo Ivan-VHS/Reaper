@@ -141,26 +141,12 @@ static const ReaperFrameworkFunction FAMILY_FUNCTIONS_ZOZO[] = {
 #define REAPER_ARRAY_COUNT(array) ((uint32_t)(sizeof(array) / sizeof((array)[0])))
 
 static const ReaperFramework FRAMEWORKS[] = {
-    { "codex-no", "VHS Forge", "Compiler and language feature catalog", "RPR-FWK-001", "contract-only", FUNCTIONS_001, REAPER_FRAMEWORK_FUNCTIONS_PER_MODULE },
-    { "joint-baby", "Joint Baby", "Cross-language composition and ABI binding", "RPR-FWK-002", "contract-only", FUNCTIONS_002, REAPER_FRAMEWORK_FUNCTIONS_PER_MODULE },
-    { "correpse", "Correpse", "Contracts, consistency and reconciliation", "RPR-FWK-003", "contract-only", FUNCTIONS_003, REAPER_FRAMEWORK_FUNCTIONS_PER_MODULE },
-    { "allocate-purpose", "Allocate Purpose", "Memory, allocation and resource budgets", "RPR-FWK-004", "contract-only", FUNCTIONS_004, REAPER_FRAMEWORK_FUNCTIONS_PER_MODULE },
-    { "collillioi", "Collillioi", "Collections and deterministic algorithms", "RPR-FWK-005", "contract-only", FUNCTIONS_005, REAPER_FRAMEWORK_FUNCTIONS_PER_MODULE },
-    { "aspdoi", "Aspdoi", "Asynchronous tasks and structured scheduling", "RPR-FWK-006", "contract-only", FUNCTIONS_006, REAPER_FRAMEWORK_FUNCTIONS_PER_MODULE },
-    { "asjiop", "ASJIOP", "ABI, serialization and binary layouts", "RPR-FWK-007", "contract-only", FUNCTIONS_007, REAPER_FRAMEWORK_FUNCTIONS_PER_MODULE },
-    { "alllll", "ALLLLL", "Language feature registry and compatibility", "RPR-FWK-008", "contract-only", FUNCTIONS_008, REAPER_FRAMEWORK_FUNCTIONS_PER_MODULE },
-    { "zabor", "Zabor", "Capability grants and policy scopes", "RPR-FWK-009", "contract-only", FUNCTIONS_009, REAPER_FRAMEWORK_FUNCTIONS_PER_MODULE },
-    { "vjinz", "Vjinz", "Source maps, diagnostics and tracing", "RPR-FWK-010", "contract-only", FUNCTIONS_010, REAPER_FRAMEWORK_FUNCTIONS_PER_MODULE },
-    { "supreme-boy", "SupremeBoy", "Quality gates and release evidence", "RPR-FWK-011", "contract-only", FUNCTIONS_011, REAPER_FRAMEWORK_FUNCTIONS_PER_MODULE },
-    { "chee-now", "CheeNow", "Channels, concurrency and back-pressure", "RPR-FWK-012", "contract-only", FUNCTIONS_012, REAPER_FRAMEWORK_FUNCTIONS_PER_MODULE },
-    { "humble-bumble", "HumbleBumble", "Result values, error taxonomy and recovery", "RPR-FWK-013", "contract-only", FUNCTIONS_013, REAPER_FRAMEWORK_FUNCTIONS_PER_MODULE },
-    { "hub2", "Hub2", "Service discovery and event distribution", "RPR-FWK-014", "contract-only", FUNCTIONS_014, REAPER_FRAMEWORK_FUNCTIONS_PER_MODULE },
-    { "kloz", "Kloz", "Modules, packages and dependency lifecycle", "RPR-FWK-015", "contract-only", FUNCTIONS_015, REAPER_FRAMEWORK_FUNCTIONS_PER_MODULE },
-    { "co", "CO", "Core primitives and deterministic identity", "RPR-FWK-016", "contract-only", FUNCTIONS_016, REAPER_FRAMEWORK_FUNCTIONS_PER_MODULE },
-    { "cripplebo", "CrippleBO", "Fault records and resilience policies", "RPR-FWK-017", "contract-only", FUNCTIONS_017, REAPER_FRAMEWORK_FUNCTIONS_PER_MODULE },
-    { "ripplecripple", "RippleCripple", "Reactive streams and flow control", "RPR-FWK-018", "contract-only", FUNCTIONS_018, REAPER_FRAMEWORK_FUNCTIONS_PER_MODULE },
-    { "secator", "Secator", "Security policy and secret references", "RPR-FWK-019", "contract-only", FUNCTIONS_019, REAPER_FRAMEWORK_FUNCTIONS_PER_MODULE },
-    { "pollatia", "PollATIA", "Public statistics and privacy-aware metrics", "RPR-FWK-020", "contract-only", FUNCTIONS_020, REAPER_FRAMEWORK_FUNCTIONS_PER_MODULE }
+    { "kapsul", "Kapsul", "Application composition, packages, language foundations and resource primitives", "JORA-FWK-KAPSUL", "contract-only", FAMILY_FUNCTIONS_KAPSUL, REAPER_ARRAY_COUNT(FAMILY_FUNCTIONS_KAPSUL) },
+    { "estromo", "ESTROMO", "Workflow graphs, asynchronous jobs, events and bounded execution", "JORA-FWK-ESTROMO", "contract-only", FAMILY_FUNCTIONS_ESTROMO, REAPER_ARRAY_COUNT(FAMILY_FUNCTIONS_ESTROMO) },
+    { "pzero", "PZERO", "Security, capability policy, consistency, recovery and release evidence", "JORA-FWK-PZERO", "contract-only", FAMILY_FUNCTIONS_PZERO, REAPER_ARRAY_COUNT(FAMILY_FUNCTIONS_PZERO) },
+    { "odin-odin", "Odin-Odin", "Neural model and provider contracts; no native domain handlers are registered", "JORA-FWK-ODIN-ODIN", "contract-only", NULL, 0U },
+    { "hwgx", "HWGX", "Native ABI, cross-language composition, hardware and media backend contracts", "JORA-FWK-HWGX", "contract-only", FAMILY_FUNCTIONS_HWGX, REAPER_ARRAY_COUNT(FAMILY_FUNCTIONS_HWGX) },
+    { "zozo", "Zozo", "Application experience, diagnostics, result values and user-facing service contracts", "JORA-FWK-ZOZO", "contract-only", FAMILY_FUNCTIONS_ZOZO, REAPER_ARRAY_COUNT(FAMILY_FUNCTIONS_ZOZO) }
 };
 
 static int ascii_equal_ci(const char *left, const char *right) {
