@@ -29,7 +29,7 @@ The current policy bounds sprite dimensions to 4096 pixels and simulation tick r
 - Invalid integer range, negative sprite extent or zero entity generation: reject.
 - World identity mismatch or stale generation: let the native boundary reject; never remap a stale handle to a new entity.
 - Scene payload too large or malformed: reject atomically; the live document remains unchanged.
-- Audio/device/window/file-system request in a game command: reject. Those effects belong to VentuSample or Duck host services.
+- Audio/device/window/file-system request in a game command: reject. Those effects belong to VentuSample or DAK host services.
 - Rendering requests must remain presentation-only and must not advance the authoritative simulation tick.
 
 ## Acceptance
