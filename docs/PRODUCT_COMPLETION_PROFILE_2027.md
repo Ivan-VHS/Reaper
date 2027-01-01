@@ -1,5 +1,7 @@
 # Reaper — Product Completion Profile (2027)
 
+
+> **Portfolio baseline:** [Free Toolchain and Product Quality Standard — 2027](https://github.com/Ivan-VHS/Reaper/blob/docs/free-toolchain-standard-2027/docs/FREE_TOOLCHAIN_AND_PRODUCT_QUALITY_2027.md). The shared contract owns default free toolchains, release evidence and common security gates; this profile defines the product-specific implementation.
 **Product boundary:** Reaper is the Flow-First programming language and its parser/compiler/runtime/toolchain, CLI, Studio, editor and explicitly versioned integrations. Its language semantics and conformance contracts are canonical; downstream products must not silently fork those semantics.
 
 ## Approved free toolchain
