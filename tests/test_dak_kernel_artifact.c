@@ -90,6 +90,36 @@ static ReaperElf64Status build_fixture(
     return status;
 }
 
+static int write_fixture_object(const char *path) {
+    ReaperElf64Buffer object = {0};
+    ReaperElf64Error error = {0};
+    FILE *stream;
+    int write_ok;
+    int close_ok;
+
+    if (path == NULL ||
+        build_fixture(0x6u, 1, REAPER_DABI64_MAJOR, &object, &error) !=
+            REAPER_ELF64_OK) {
+        (void)fprintf(stderr, "cannot create DAK CLI fixture: %s\\n", error.message);
+        return 0;
+    }
+    stream = fopen(path, "wb");
+    if (stream == NULL) {
+        (void)fprintf(stderr, "cannot open DAK CLI fixture '%s'\\n", path);
+        reaper_elf64_buffer_destroy(&object);
+        return 0;
+    }
+    write_ok = fwrite(object.data, 1u, (size_t)object.size, stream) ==
+               (size_t)object.size;
+    close_ok = fclose(stream) == 0;
+    reaper_elf64_buffer_destroy(&object);
+    if (!write_ok || !close_ok) {
+        (void)fprintf(stderr, "cannot write DAK CLI fixture '%s'\\n", path);
+        return 0;
+    }
+    return 1;
+}
+
 static void builds_and_verifies_dak_et_exec_image(void) {
     ReaperElf64Buffer object = {0};
     ReaperElf64Error error = {0};
@@ -188,7 +218,14 @@ static void rejects_unmarked_linked_images(void) {
     reaper_elf64_buffer_destroy(&object);
 }
 
-int main(void) {
+int main(int argc, char **argv) {
+    if (argc == 3 && strcmp(argv[1], "--write-cli-fixture") == 0) {
+        return write_fixture_object(argv[2]) ? 0 : 1;
+    }
+    if (argc != 1) {
+        (void)fprintf(stderr, "usage: %s [--write-cli-fixture PATH]\\n", argv[0]);
+        return 2;
+    }
     builds_and_verifies_dak_et_exec_image();
     rejects_object_without_dak_note();
     rejects_incompatible_abi_version();
