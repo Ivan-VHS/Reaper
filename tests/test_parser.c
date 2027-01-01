@@ -1,5 +1,6 @@
 #include "reaper/lexer.h"
 #include "reaper/ast.h"
+#include "reaper/parser_contract_generated.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -280,4 +281,31 @@ static void zdmo_operator_precedence_test(void)
  assert(!strcmp(a.items[a.root].text,"=$="));
  reaper_ast_free(&a);
 }
-int main(void){expressive_v2_parser_test();zdmo_operator_precedence_test();zdmo_operator_associativity_test();invalid_input_clears_ast_test();precedence_test();power_test();bridge_test();legacy_flow_test();literal_test();trailing_test();paren_test();nesting_limit_test();byte_span_test();json_test();puts("native parser tests: 13 groups passed");return 0;}
+
+static void generated_contract_order_test(void)
+{
+    const int pipeline = reaper_contract_precedence("::", 1);
+    const int logical_or = reaper_contract_precedence("or", 1);
+    const int logical_and = reaper_contract_precedence("and", 1);
+    const int equality = reaper_contract_precedence("==", 1);
+    const int membership = reaper_contract_precedence("in", 1);
+    const int concat = reaper_contract_precedence("++", 1);
+    const int sum = reaper_contract_precedence("+", 1);
+    const int product = reaper_contract_precedence("*", 1);
+    const int power = reaper_contract_precedence("**", 1);
+
+    assert(pipeline > 0);
+    assert(pipeline < logical_or);
+    assert(logical_or < logical_and);
+    assert(logical_and < equality);
+    assert(equality <= membership);
+    assert(membership < concat);
+    assert(concat < sum);
+    assert(sum < product);
+    assert(product < power);
+    assert(reaper_contract_right_associative("**", 1));
+    assert(reaper_contract_right_associative("??", 1));
+    assert(!reaper_contract_right_associative("+", 1));
+}
+
+int main(void){expressive_v2_parser_test();zdmo_operator_precedence_test();zdmo_operator_associativity_test();generated_contract_order_test();invalid_input_clears_ast_test();precedence_test();power_test();bridge_test();legacy_flow_test();literal_test();trailing_test();paren_test();nesting_limit_test();byte_span_test();json_test();puts("native parser tests: 13 groups passed");return 0;}

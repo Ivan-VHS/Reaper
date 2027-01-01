@@ -1,0 +1,27 @@
+# Reaper parser operator contract — generated; do not edit by hand.
+export craft operator_precedence(kind) {
+    when kind == "::" { yield 1 }
+    when kind == "OR" { yield 2 }
+    when kind == "AND" { yield 3 }
+    when kind == "==" { yield 4 }
+    when kind == "!=" { yield 4 }
+    when kind == "<" { yield 4 }
+    when kind == "<=" { yield 4 }
+    when kind == ">" { yield 4 }
+    when kind == ">=" { yield 4 }
+    when kind == "++" { yield 5 }
+    when kind == "+" { yield 6 }
+    when kind == "-" { yield 6 }
+    when kind == "*" { yield 7 }
+    when kind == "/" { yield 7 }
+    when kind == "//" { yield 7 }
+    when kind == "%" { yield 7 }
+    when kind == "**" { yield 8 }
+    when kind == "IN" { yield 4 }
+    yield 0
+}
+
+export craft operator_right_associative(kind) {
+    when kind == "**" { yield true }
+    yield false
+}

@@ -69,6 +69,7 @@ packages = ["reaper", "reaper.apps", "reaper.kora", "reaper.harvest_bundle", "re
     "selfhost/lexer.rpr",
     "selfhost/lexer_core.rpr",
     "selfhost/program_parser_core.rpr",
+    "selfhost/parser_contract_generated.rpr",
     "selfhost/typed_ast_core.rpr",
     "selfhost/ir_core.rpr",
     "selfhost/optimizer_core.rpr",

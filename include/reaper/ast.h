@@ -2,7 +2,8 @@
 #define REAPER_AST_H
 
 /* Maximum recursive expression/program nesting accepted by the C17 parser. */
-#define REAPER_PARSE_MAX_DEPTH 256u
+#include "reaper/parser_contract_generated.h"
+#define REAPER_PARSE_MAX_DEPTH REAPER_CONTRACT_MAX_PARSE_DEPTH
 
 #include "reaper/lexer.h"
 #include "reaper/memory.h"

@@ -1,4 +1,5 @@
 #include "reaper/ast.h"
+#include "reaper/parser_contract_generated.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -206,52 +207,8 @@ static uint32_t add_node(
 
 static int precedence(const char *text, int expressive_v2)
 {
-    if (expressive_v2) {
-        if (strcmp(text, "::") == 0) return 1;
-        if (strcmp(text, "??") == 0) return 2;
-        if (strcmp(text, "=+") == 0 || strcmp(text, "=$=") == 0) return 2;
-        if (strcmp(text, "or") == 0 || strcmp(text, "||") == 0) return 3;
-        if (strcmp(text, "and") == 0 || strcmp(text, "&&") == 0) return 4;
-        if (strcmp(text, "==") == 0 || strcmp(text, "!=") == 0) return 5;
-        if (strcmp(text, "<") == 0 || strcmp(text, ">") == 0 ||
-            strcmp(text, "<=") == 0 || strcmp(text, ">=") == 0) return 6;
-        if (strcmp(text, "..") == 0 || strcmp(text, "..<") == 0 ||
-            strcmp(text, "..=") == 0) return 7;
-        if (strcmp(text, "++") == 0) return 8;
-        if (strcmp(text, "|") == 0) return 9;
-        if (strcmp(text, "^") == 0) return 10;
-        if (strcmp(text, "&") == 0) return 11;
-        if (strcmp(text, "<<") == 0 || strcmp(text, ">>") == 0) return 12;
-        if (strcmp(text, "+") == 0 || strcmp(text, "-") == 0 ||
-            strcmp(text, "+-") == 0 || strcmp(text, "--") == 0 ||
-            strcmp(text, "+%") == 0 || strcmp(text, "+|") == 0) return 13;
-        if (strcmp(text, "*") == 0 || strcmp(text, "/") == 0 ||
-            strcmp(text, "%") == 0) return 14;
-        if (strcmp(text, "**") == 0) return 15;
-        return 0;
-    }
-    if (strcmp(text, "::") == 0) return 1;
-    if (strcmp(text, "??") == 0 ||
-        strcmp(text, "=+") == 0 ||
-        strcmp(text, "=$=") == 0) return 2;
-    if (strcmp(text, "or") == 0 || strcmp(text, "||") == 0) return 3;
-    if (strcmp(text, "and") == 0 || strcmp(text, "&&") == 0) return 4;
-    if (strcmp(text, "==") == 0 || strcmp(text, "!=") == 0) return 5;
-    if (strcmp(text, "<") == 0 || strcmp(text, ">") == 0 ||
-        strcmp(text, "<=") == 0 || strcmp(text, ">=") == 0) return 6;
-    if (strcmp(text, "|") == 0) return 7;
-    if (strcmp(text, "^") == 0) return 8;
-    if (strcmp(text, "&") == 0) return 9;
-    if (strcmp(text, "<<") == 0 || strcmp(text, ">>") == 0) return 10;
-    if (strcmp(text, "+") == 0 || strcmp(text, "-") == 0 ||
-        strcmp(text, "+-") == 0 || strcmp(text, "--") == 0 ||
-        strcmp(text, "+%") == 0 || strcmp(text, "+|") == 0) return 11;
-    if (strcmp(text, "*") == 0 || strcmp(text, "/") == 0 ||
-        strcmp(text, "%") == 0) return 12;
-    if (strcmp(text, "**") == 0) return 13;
-    return 0;
+    return reaper_contract_precedence(text, expressive_v2);
 }
-
 static uint32_t parse_bp(Parser *parser, int min_binding_power);
 
 static uint32_t parse_primary(Parser *parser)
@@ -452,10 +409,7 @@ static uint32_t parse_bp(Parser *parser, int min_binding_power)
 
         {
             const int right_associative =
-                strcmp(name, "**") == 0 ||
-                strcmp(name, "=+") == 0 ||
-                strcmp(name, "=$=") == 0 ||
-                (parser->expressive_v2 && strcmp(name, "??") == 0);
+                reaper_contract_right_associative(name, parser->expressive_v2);
             next_binding_power = binding_power +
                 (right_associative ? 0 : 1);
         }

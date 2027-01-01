@@ -1,0 +1,436 @@
+{
+  "schema": "reaper.frontend-contract.v1",
+  "version": "1.0.0",
+  "intent": "One versioned contract for the Python reference frontend, C17 native frontend, and Reaper-authored bootstrap frontend. The per-frontend tables explicitly preserve existing profiles while conformance work closes the documented gaps.",
+  "unification_model": {
+    "kernel_layers": [
+      "source_profile_and_normalization",
+      "lexer_and_token_stream",
+      "token_catalog_and_keyword_aliases",
+      "operator_precedence_and_associativity",
+      "statement_and_expression_grammar",
+      "canonical_ast_construction",
+      "source_spans_and_source_maps",
+      "structured_diagnostics",
+      "bounded_error_recovery",
+      "canonical_ast_serialization"
+    ],
+    "extended_services": [
+      "bounded_lookahead",
+      "contextual_keywords",
+      "versioned_syntax_profiles",
+      "generic_type_expressions",
+      "typed_function_signatures",
+      "pattern_destructuring",
+      "match_guards_and_exhaustiveness",
+      "loop_control_context",
+      "structured_attempt_recover_finally",
+      "stable_diagnostic_codes",
+      "localized_diagnostic_messages",
+      "utf8_byte_codepoint_utf16_coordinates",
+      "partial_ast_recovery",
+      "cross_frontend_ast_normalization",
+      "golden_conformance_corpus"
+    ],
+    "coverage_goal": "At least twice the currently shared executable grammar surface, measured by passing common golden fixtures across all three frontends. This is a target, not a claim of current completion."
+  },
+  "limits": {
+    "max_block_depth": 256,
+    "max_expression_depth": 256,
+    "max_pattern_depth": 128,
+    "max_type_depth": 128,
+    "recovery_default_diagnostics": 64,
+    "recovery_max_diagnostics": 256
+  },
+  "python_profiles": {
+    "reaper.syntax/implemented-v1": {
+      "::": 1,
+      "->": 1,
+      "??": 2,
+      "=+": 2,
+      "=$=": 2,
+      "OR": 3,
+      "AND": 4,
+      "==": 5,
+      "!=": 5,
+      "<": 5,
+      "<=": 5,
+      ">": 5,
+      ">=": 5,
+      "IN": 5,
+      "..": 6,
+      "..=": 6,
+      "..<": 6,
+      "++": 7,
+      "+": 8,
+      "-": 8,
+      "+-": 8,
+      "*": 9,
+      "/": 9,
+      "//": 9,
+      "%": 9,
+      "**": 10
+    },
+    "reaper.syntax/expressive-v2": {
+      "::": 1,
+      "??": 2,
+      "=+": 2,
+      "=$=": 2,
+      "OR": 3,
+      "AND": 4,
+      "==": 5,
+      "!=": 5,
+      "<": 6,
+      "<=": 6,
+      ">": 6,
+      ">=": 6,
+      "..": 7,
+      "..<": 7,
+      "..=": 7,
+      "++": 8,
+      "+": 9,
+      "-": 9,
+      "+-": 9,
+      "--": 9,
+      "*": 10,
+      "/": 10,
+      "//": 10,
+      "%": 10,
+      "**": 11,
+      "IN": 6
+    }
+  },
+  "c17_profiles": {
+    "reaper.native-expression-v1": {
+      "::": 1,
+      "??": 2,
+      "=+": 2,
+      "=$=": 2,
+      "or": 3,
+      "||": 3,
+      "and": 4,
+      "&&": 4,
+      "==": 5,
+      "!=": 5,
+      "<": 6,
+      ">": 6,
+      "<=": 6,
+      ">=": 6,
+      "|": 7,
+      "^": 8,
+      "&": 9,
+      "<<": 10,
+      ">>": 10,
+      "+": 11,
+      "-": 11,
+      "+-": 11,
+      "--": 11,
+      "+%": 11,
+      "+|": 11,
+      "*": 12,
+      "/": 12,
+      "%": 12,
+      "**": 13,
+      "in": 6,
+      "//": 12
+    },
+    "reaper.native-expression-v2": {
+      "::": 1,
+      "??": 2,
+      "=+": 2,
+      "=$=": 2,
+      "or": 3,
+      "||": 3,
+      "and": 4,
+      "&&": 4,
+      "==": 5,
+      "!=": 5,
+      "<": 6,
+      ">": 6,
+      "<=": 6,
+      ">=": 6,
+      "..": 7,
+      "..<": 7,
+      "..=": 7,
+      "++": 8,
+      "|": 9,
+      "^": 10,
+      "&": 11,
+      "<<": 12,
+      ">>": 12,
+      "+": 13,
+      "-": 13,
+      "+-": 13,
+      "--": 13,
+      "+%": 13,
+      "+|": 13,
+      "*": 14,
+      "/": 14,
+      "%": 14,
+      "**": 15,
+      "in": 6,
+      "//": 14
+    }
+  },
+  "bootstrap_profiles": {
+    "reaper.bootstrap-v1": {
+      "::": 1,
+      "OR": 2,
+      "AND": 3,
+      "==": 4,
+      "!=": 4,
+      "<": 4,
+      "<=": 4,
+      ">": 4,
+      ">=": 4,
+      "++": 5,
+      "+": 6,
+      "-": 6,
+      "*": 7,
+      "/": 7,
+      "//": 7,
+      "%": 7,
+      "**": 8,
+      "IN": 4
+    }
+  },
+  "right_associative": {
+    "python": {
+      "reaper.syntax/implemented-v1": [
+        "**",
+        "??",
+        "=+",
+        "=$="
+      ],
+      "reaper.syntax/expressive-v2": [
+        "**",
+        "??",
+        "=+",
+        "=$="
+      ]
+    },
+    "c17": {
+      "reaper.native-expression-v1": [
+        "**",
+        "=+",
+        "=$="
+      ],
+      "reaper.native-expression-v2": [
+        "**",
+        "??",
+        "=+",
+        "=$="
+      ]
+    },
+    "bootstrap": {
+      "reaper.bootstrap-v1": [
+        "**"
+      ]
+    }
+  },
+  "common_operator_order": {
+    "python": [
+      "::",
+      "OR",
+      "AND",
+      "==",
+      "IN",
+      "++",
+      "+",
+      "*",
+      "**"
+    ],
+    "c17": [
+      "::",
+      "or",
+      "and",
+      "==",
+      "in",
+      "++",
+      "+",
+      "*",
+      "**"
+    ],
+    "bootstrap": [
+      "::",
+      "OR",
+      "AND",
+      "==",
+      "IN",
+      "++",
+      "+",
+      "*",
+      "**"
+    ]
+  },
+  "canonical_ast": [
+    {
+      "canonical": "program",
+      "python": "program",
+      "c17": "REAPER_AST_PROGRAM",
+      "bootstrap": "program",
+      "children": "ordered statements"
+    },
+    {
+      "canonical": "block",
+      "python": "block",
+      "c17": "REAPER_AST_BLOCK",
+      "bootstrap": "block",
+      "children": "ordered statements"
+    },
+    {
+      "canonical": "sequence",
+      "python": "statement list",
+      "c17": "REAPER_AST_SEQUENCE",
+      "bootstrap": "ordered array",
+      "children": "left item, right tail"
+    },
+    {
+      "canonical": "literal",
+      "python": "literal",
+      "c17": "INTEGER|DECIMAL|STRING|BOOLEAN|NULL",
+      "bootstrap": "literal",
+      "children": "none"
+    },
+    {
+      "canonical": "name",
+      "python": "name",
+      "c17": "REAPER_AST_IDENTIFIER",
+      "bootstrap": "name",
+      "children": "none"
+    },
+    {
+      "canonical": "unary",
+      "python": "unary",
+      "c17": "REAPER_AST_UNARY",
+      "bootstrap": "unary",
+      "children": "operand"
+    },
+    {
+      "canonical": "binary",
+      "python": "binary",
+      "c17": "REAPER_AST_BINARY",
+      "bootstrap": "binary",
+      "children": "left, right"
+    },
+    {
+      "canonical": "call",
+      "python": "call",
+      "c17": "REAPER_AST_CALL",
+      "bootstrap": "call",
+      "children": "callee, ordered arguments"
+    },
+    {
+      "canonical": "list",
+      "python": "list",
+      "c17": "REAPER_AST_LIST",
+      "bootstrap": "list",
+      "children": "ordered elements"
+    },
+    {
+      "canonical": "index",
+      "python": "index",
+      "c17": "REAPER_AST_INDEX",
+      "bootstrap": "index",
+      "children": "receiver, index"
+    },
+    {
+      "canonical": "declare",
+      "python": "declare",
+      "c17": "DECLARE_IMMUTABLE|DECLARE_MUTABLE",
+      "bootstrap": "declare",
+      "children": "initializer"
+    },
+    {
+      "canonical": "change",
+      "python": "change",
+      "c17": "REAPER_AST_CHANGE",
+      "bootstrap": "change",
+      "children": "new value"
+    },
+    {
+      "canonical": "function",
+      "python": "function",
+      "c17": "REAPER_AST_FUNCTION",
+      "bootstrap": "function",
+      "children": "parameters, body"
+    },
+    {
+      "canonical": "emit",
+      "python": "emit",
+      "c17": "REAPER_AST_EMIT",
+      "bootstrap": "emit",
+      "children": "value"
+    },
+    {
+      "canonical": "yield",
+      "python": "yield",
+      "c17": "REAPER_AST_YIELD",
+      "bootstrap": "yield",
+      "children": "optional value"
+    },
+    {
+      "canonical": "when",
+      "python": "when",
+      "c17": "REAPER_AST_WHEN",
+      "bootstrap": "when",
+      "children": "condition, then, optional otherwise"
+    },
+    {
+      "canonical": "each",
+      "python": "each",
+      "c17": "REAPER_AST_EACH",
+      "bootstrap": "each",
+      "children": "iterable, body"
+    },
+    {
+      "canonical": "while",
+      "python": "while",
+      "c17": "REAPER_AST_WHILE",
+      "bootstrap": "while",
+      "children": "condition, body"
+    },
+    {
+      "canonical": "match",
+      "python": "match",
+      "c17": "not implemented in program AST",
+      "bootstrap": "available in legacy core slice",
+      "children": "subject, ordered arms"
+    },
+    {
+      "canonical": "attempt",
+      "python": "attempt",
+      "c17": "not implemented in program AST",
+      "bootstrap": "recovery adapter only",
+      "children": "body, recover handlers, optional finally"
+    },
+    {
+      "canonical": "throw",
+      "python": "throw",
+      "c17": "not implemented in program AST",
+      "bootstrap": "not implemented in program AST",
+      "children": "value"
+    }
+  ],
+  "diagnostics": {
+    "code_namespace": "RPR-E",
+    "parser_default_code": "RPR-E0013",
+    "fields": [
+      "code",
+      "message",
+      "stage",
+      "severity",
+      "span",
+      "source_id",
+      "syntax_profile",
+      "locale"
+    ],
+    "span_convention": "half-open source range; UTF-8 byte offsets plus line/column projection",
+    "recovery_report_fields": [
+      "roots_or_tree",
+      "diagnostics",
+      "diagnostics_dropped",
+      "diagnostics_truncated"
+    ]
+  }
+}
