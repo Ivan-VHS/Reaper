@@ -1,18 +1,9 @@
-# HopeYouRise audio integration v1
+# HopeYouRise Audio Provider Boundary
 
-HopeYouRise is the canonical C17 game-audio runtime under hyr/. Reaper is consumed by DAK as a complete pinned Git submodule; the engine is not duplicated into the kernel or partially copied into DAK's toolchain mirror.
+The PCM mixer and public C API are owned by VentuSample. The canonical provider is `include/ventusample/game_audio.h`, `src/game_audio.c`, and `tests/test_game_audio.c` in `Ivan-VHS/VentuSample`, API `ventusample.game-audio/v1`.
 
-## Responsibility split
+Reaper retains gameplay cue policy in `applications/hope_you_rise/audio_policy.rpr` under `hope-you-rise.audio/v1`. HYR contains no mixer, DSP callback or audio-device API. Its SDL host is limited to window, input, controller and visual presentation services.
 
-- **HYR:** fixed-capacity voice mixer, music/SFX playback, fractional sample-rate conversion, bus routing and bounded DSP.
-- **Reaper:** gameplay-side sound policies, profile/voice validation and the existing backend/game_audio_device.rpr device/stream request contract.
-- **DAK user space:** physical device enumeration, callback/thread lifecycle, device format negotiation, PCM transport, device loss and underrun recovery.
-- **DAK kernel:** process/device isolation and ordinary system scheduling only; no gameplay mixing or per-frame DSP in kernel context.
+Duck or another trusted host maps approved cue IDs to immutable decoded PCM buffers and owns physical device lifecycle. Audio failures are presentation-only and cannot change deterministic combat state.
 
-## DAK bridge
-
-The DAK tree adds integrations/hope_you_rise, a C17 callback bridge named dak_hyr_audio_host. It accepts negotiated float32 or signed 16-bit mono/stereo streams, checks stream generations and callback buffer bounds, owns the open/running/paused/faulted/closed stream state and records realtime-safe counters. The S16 path uses caller-owned scratch. The bridge deliberately does not claim to implement a native device provider.
-
-## Platform qualification
-
-A WASAPI, ALSA/PipeWire, CoreAudio or other platform provider must bind the DAK service contract to the bridge, stop and join callbacks before teardown, and qualify callback deadlines, underruns/overruns, output latency, hot-unplug, suspend/resume and recovery on physical target hardware.
+See `docs/HOPE_YOU_RISE_AUDIO_RUNTIME_V1.md` for event flow, limits and device qualification requirements.
