@@ -1,0 +1,37 @@
+{
+  "schema": "dak.repository-shell-adapter.v1",
+  "version": 1,
+  "repository": "Ivan-VHS/Reaper",
+  "product": "Reaper",
+  "role": "shell-policy-validator",
+  "shell_surfaces": [
+    "mora.desktop",
+    "anthem.mobile"
+  ],
+  "runtime_status": "policy-only",
+  "contracts": [
+    "dak.shell-session.v1"
+  ],
+  "providers": [
+    "policy.validate-shell-request"
+  ],
+  "requested_capabilities": [
+    "policy.read",
+    "policy.validate"
+  ],
+  "provider_boundary": "Validates bounded requests and plans policy decisions. Never grants capabilities or performs privileged kernel/device effects.",
+  "trust": {
+    "default_deny": true,
+    "capabilities_granted_by": "DAK native session and capability service",
+    "reaper_is_policy_not_authority": true,
+    "live_data_requires_timestamp_and_provider_status": true
+  },
+  "verification": {
+    "status": "pending-ci",
+    "required": [
+      "schema-validation",
+      "adapter-contract-tests",
+      "native-build-where-applicable"
+    ]
+  }
+}
