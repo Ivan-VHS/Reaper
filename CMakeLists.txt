@@ -676,6 +676,13 @@ else()
     target_compile_options(reaper-dak-kernel-image PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+add_executable(reaper-dak-elf-mark-osabi tools/dak_elf_mark_osabi.c)
+if(MSVC)
+    target_compile_options(reaper-dak-elf-mark-osabi PRIVATE /W4)
+else()
+    target_compile_options(reaper-dak-elf-mark-osabi PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 add_library(reaper_native_x86_64_backend STATIC
     src/native_x86_64_backend.c
     src/machine_ir_x86_64.c
