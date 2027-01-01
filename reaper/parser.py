@@ -5,7 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from .errors import FAILURE_KINDS, ParseError
+from .errors import ParseError
+from .morph import MORPH_ROLES
 from .lexer import Token, tokenize
 from .source import SourceSpan, Span
 from .source_profile import localize_parse_message, span_for_token
@@ -183,18 +184,8 @@ class Parser:
         )
 
     def _statement(self) -> Node:
-        if self._mood_modifier_declaration_start():
-            modifiers: list[str] = []
-            while True:
-                modifier = self._mood_modifier_at(self.current)
-                if modifier is None:
-                    break
-                word, next_index = modifier
-                modifiers.append(word)
-                self.current = next_index
-            declaration = self._advance()
-            return self._function_declaration(declaration, modifiers)
-
+        if self._match("MORPH"):
+            return self._morph_declaration(self._previous())
         if self._match("MAZA"):
             token = self._previous()
             specifier = self._consume("STRING", "expected a quoted .rpr foundation path after 'maza'")
@@ -452,7 +443,7 @@ class Parser:
 
         self._consume(")", "expected ')' after parameters")
 
-        return_type = self._type_expression() if self._match("::", "->") else None
+        return_type = self._type_expression() if self._match("->", "::") else None
         effects: tuple[str, ...] | None = None
         if self._check("IDENT") and self._peek().value == "effects":
             self._advance()
@@ -483,15 +474,16 @@ class Parser:
         return Node("function", token, value=(name.value, params), children=[body], metadata=metadata)
 
     def _type_expression(self) -> str:
+        """Parse a type expression, including generic and reference types."""
         borrowed = self._match("&")
         mutable_borrow = False
         if borrowed and self._check("IDENT") and self._peek().value == "mut":
             self._advance()
             mutable_borrow = True
-
         name = self._consume("IDENT", "expected a type name")
-        arguments: list[str] = []
+        type_name = name.value
         if self._match("<"):
+            arguments: list[str] = []
             self._skip_newlines()
             if self._check(">"):
                 raise self._error(self._peek(), "generic type arguments cannot be empty")
@@ -502,9 +494,6 @@ class Parser:
                     break
                 self._skip_newlines()
             self._consume(">", "expected '>' after generic type arguments")
-
-        type_name = name.value
-        if arguments:
             type_name += "<" + ", ".join(arguments) + ">"
         if borrowed:
             type_name = ("&mut " if mutable_borrow else "&") + type_name

@@ -767,9 +767,7 @@ class Interpreter:
                         except MorphRoleError as error:
                             raise self._error(node.token, str(error)) from error
                         arguments = [self._evaluate(arg, environment) for arg in right.children[1:]]
-                        result = self._call(role_value, arguments, node.token)
-                        self._observe_pipeline_stage(node, right, left, result)
-                        return result
+                        return self._call(role_value, arguments, node.token)
                     raise self._error(node.token, "a morph role must be selected by name or called by role name")
                 if right.kind == "call":
                     callee = self._evaluate(right.children[0], environment)

@@ -41,7 +41,7 @@ MAX_NUMERIC_LITERAL_CHARS = 256
 
 
 KEYWORDS = {
-    "make", "vary", "reg", "change", "craft", "scenario", "yield", "emit", "when",
+    "make", "vary", "morph", "reg", "change", "craft", "scenario", "yield", "emit", "when",
     "otherwise", "each", "in", "loop", "while", "continue", "true", "false",
     "nothing", "and", "or", "not", "import", "export", "as",
     "attempt", "recover", "finally", "throw",
@@ -536,23 +536,23 @@ class Lexer:
 
         if pair in {"->", "|>"}:
             mode, _locale = self._profile_at(self.index)
-            if mode != "flow":
+            line_start = self.source.rfind("\n", 0, self.index) + 1
+            is_line_step = not self.source[line_start:self.index].strip(" \t")
+            if pair == "|>" and mode != "flow":
                 self._raise_lex_error(
                     "unsupported operator sequence '|>>'",
                     start, start + 3,
                 )
-            self._raise_lex_error(
-                "'|>' is not supported; use '::' for data flow",
-                start, start + len(pair),
-            )
-        if pair == "|=" and self._peek(2) == ">":
-            self._raise_lex_error(
-                "unsupported operator sequence '|=>'",
-                start, start + 3,
-            )
-        if pair == "->" and self._is_function_return_arrow():
             self._advance()
             self._advance()
+            if pair == "->" and mode != "flow":
+                # In non-flow profiles this token belongs to function return annotations.
+                # Expression parsing still rejects it as a flow operator.
+                kind, value = "->", "->"
+            else:
+                # Preserve the original flow-profile behavior for both arrow spellings.
+                kind = "PIPE" if is_line_step else "::"
+                value = pair if is_line_step else "::"
             self._append_token(Token(
                 "->", "->", start_line, start_column,
                 self._span(start, byte_start, start_line, start_column),
