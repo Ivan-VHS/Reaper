@@ -64,7 +64,7 @@ typedef struct ReaperAst {
 } ReaperAst;
 typedef struct { char message[256]; size_t line; size_t column; } ReaperParseError;
 int reaper_parse_expression(const ReaperTokenArray *tokens, ReaperAst *out, ReaperParseError *error);
-/* Parse tokens produced by reaper_lex_expressive_v2; rejects v2-only operators otherwise. */
+/* Parse tokens produced by reaper_lex_expressive_v2. */
 int reaper_parse_expression_expressive_v2(
     const ReaperTokenArray *tokens, ReaperAst *out, ReaperParseError *error
 );

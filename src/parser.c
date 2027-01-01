@@ -209,6 +209,7 @@ static int precedence(const char *text, int expressive_v2)
     if (expressive_v2) {
         if (strcmp(text, "::") == 0) return 1;
         if (strcmp(text, "??") == 0) return 2;
+        if (strcmp(text, "=+") == 0 || strcmp(text, "=$=") == 0) return 2;
         if (strcmp(text, "or") == 0 || strcmp(text, "||") == 0) return 3;
         if (strcmp(text, "and") == 0 || strcmp(text, "&&") == 0) return 4;
         if (strcmp(text, "==") == 0 || strcmp(text, "!=") == 0) return 5;
@@ -222,6 +223,7 @@ static int precedence(const char *text, int expressive_v2)
         if (strcmp(text, "&") == 0) return 11;
         if (strcmp(text, "<<") == 0 || strcmp(text, ">>") == 0) return 12;
         if (strcmp(text, "+") == 0 || strcmp(text, "-") == 0 ||
+            strcmp(text, "+-") == 0 || strcmp(text, "--") == 0 ||
             strcmp(text, "+%") == 0 || strcmp(text, "+|") == 0) return 13;
         if (strcmp(text, "*") == 0 || strcmp(text, "/") == 0 ||
             strcmp(text, "%") == 0) return 14;
@@ -452,7 +454,8 @@ static uint32_t parse_bp(Parser *parser, int min_binding_power)
             const int right_associative =
                 strcmp(name, "**") == 0 ||
                 strcmp(name, "=+") == 0 ||
-                strcmp(name, "=$=") == 0;
+                strcmp(name, "=$=") == 0 ||
+                (parser->expressive_v2 && strcmp(name, "??") == 0);
             next_binding_power = binding_power +
                 (right_associative ? 0 : 1);
         }

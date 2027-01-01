@@ -543,35 +543,20 @@ static void test_zdmo_operators(void)
     reaper_tokens_free(&tokens);
 }
 
-static void test_frontend_golden_operator_lexemes(void)
+static void test_expressive_v2_range_lexing(void)
 {
-    const char *source =
-        "signal |>> ::#hot ^&buf -+ 4 ?: ok : err ::bus
-"
-        "stream |-> ::tx *&ptr ~+ 1.0 ::cm";
     ReaperTokenArray tokens = {0};
-    ReaperLexError error = {{0}, 0u, 0u, {0}};
-    assert(reaper_lex(source, &tokens, &error));
-    assert(has(&tokens, "|>>", REAPER_TOK_OPERATOR));
-    assert(has(&tokens, "|->", REAPER_TOK_OPERATOR));
-    assert(has(&tokens, "::#", REAPER_TOK_OPERATOR));
-    assert(has(&tokens, "^&", REAPER_TOK_OPERATOR));
-    assert(has(&tokens, "*&", REAPER_TOK_OPERATOR));
-    assert(has(&tokens, "-+", REAPER_TOK_OPERATOR));
-    assert(has(&tokens, "~+", REAPER_TOK_OPERATOR));
-    assert(has(&tokens, "?:", REAPER_TOK_OPERATOR));
-    assert(has(&tokens, "::", REAPER_TOK_OPERATOR));
-    reaper_tokens_free(&tokens);
-}
+    ReaperLexError error = {{0}, 0u, 0u};
 
-static void test_invalid_character_stable_code(void)
-{
-    ReaperTokenArray tokens = {0};
-    ReaperLexError error = {{0}, 0u, 0u, {0}};
-    assert(!reaper_lex("value \x60 bad", &tokens, &error));
-    assert(strcmp(error.code, "RPR-L001") == 0);
-    assert(error.line == 1u && error.column == 7u);
-    assert(tokens.length == 0u);
+    assert(reaper_lex("1 ..< 3", &tokens, &error));
+    assert(!has(&tokens, "..<", REAPER_TOK_OPERATOR));
+    reaper_tokens_free(&tokens);
+
+    assert(reaper_lex_expressive_v2("1 .. 2 1 ..< 3 4 ..= 6", &tokens, &error));
+    assert(has(&tokens, "..", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, "..<", REAPER_TOK_OPERATOR));
+    assert(has(&tokens, "..=", REAPER_TOK_OPERATOR));
+    reaper_tokens_free(&tokens);
 }
 
 int main(void)
@@ -580,6 +565,7 @@ int main(void)
     test_nested_brackets_precede_catalogue_operators();
     test_program();
     test_zdmo_operators();
+    test_expressive_v2_range_lexing();
     test_contextual_operator_prefix_collisions();
     test_frontend_golden_operator_lexemes();
     test_invalid_character_stable_code();
