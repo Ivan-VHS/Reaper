@@ -13,6 +13,13 @@ import "../../games/hope_you_rise/runtime/asset_catalog.rpr" as assets
 import "../../games/hope_you_rise/runtime/particle_runtime.rpr" as particles
 import "../../games/hope_you_rise/runtime/frame_graph.rpr" as frame_graph
 import "../../games/hope_you_rise/runtime/ai_behavior.rpr" as ai
+import "../../games/hope_you_rise/runtime/input_router.rpr" as input_router
+import "../../games/hope_you_rise/runtime/deterministic_rng.rpr" as rng
+import "../../games/hope_you_rise/runtime/transform_hierarchy.rpr" as transforms
+import "../../games/hope_you_rise/runtime/navigation_graph.rpr" as navigation
+import "../../games/hope_you_rise/runtime/event_bus.rpr" as event_bus
+import "../../games/hope_you_rise/runtime/scene_streaming.rpr" as streaming
+import "../../games/hope_you_rise/runtime/material_pipeline.rpr" as materials
 
 export make HYR_SCHEMA := "hope-you-rise.engine/v1"
 export make HYR_POLICY_RUNTIME_SCHEMA := "hope-you-rise.reaper-runtime/v2"
@@ -28,6 +35,13 @@ export make HYR_SUPPORTED_MODULES := [
     "particles.fixed_step",
     "render.frame_graph",
     "ai.utility_decisions",
+    "input.normalization",
+    "random.independent_streams",
+    "scene.transform_hierarchy",
+    "navigation.deterministic_dijkstra",
+    "world.event_bus",
+    "scene.chunk_streaming",
+    "render.material_pipeline",
     "render.software_argb8888",
     "audio.realtime_f32_stereo",
     "audio.bus_mix",
@@ -42,13 +56,20 @@ export craft hyr_policy_runtime_valid() {
         assets["hyrac_contract_valid"]() and
         particles["hyrpt_contract_valid"]() and
         frame_graph["hyrfg_contract_valid"]() and
-        ai["hyrai_contract_valid"]()
+        ai["hyrai_contract_valid"]() and
+        input_router["hyrin_contract_valid"]() and
+        rng["hyrng_contract_valid"]() and
+        transforms["hyrtf_contract_valid"]() and
+        navigation["hyrnv_contract_valid"]() and
+        event_bus["hyreb_contract_valid"]() and
+        streaming["hyrsc_contract_valid"]() and
+        materials["hyrmp_contract_valid"]()
 }
 
 export craft hyr_contract_valid() {
     yield game_forge["game_forge_validate"]() and
         size(game_forge["game_forge_catalog"]()) == 24 and
-        size(HYR_SUPPORTED_MODULES) == 15 and
+        size(HYR_SUPPORTED_MODULES) == 22 and
         game_audio["hyr_audio_contract_valid"]() and
         hyr_policy_runtime_valid()
 }
