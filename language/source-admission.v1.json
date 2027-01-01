@@ -9,6 +9,70 @@
   "metadata_lookup_opens_files": false,
   "format_rules": [
     {
+      "extension": ".rflow",
+      "format_id": "reaper-flow",
+      "owner_repository": "Reaper",
+      "route": "reaper-profile",
+      "adapter_id": "reaper-flow-frontend",
+      "entrypoint": "Reaper reference frontend / VM",
+      "reaper_admission_required": true,
+      "read_only": false,
+      "reaper_managed_execution": true,
+      "native_c17": false,
+      "effects": [
+        "declared-reaper-runtime-effects"
+      ],
+      "profile_id": "reaper-flow"
+    },
+    {
+      "extension": ".rpru",
+      "format_id": "reaper-unicode",
+      "owner_repository": "Reaper",
+      "route": "reaper-profile",
+      "adapter_id": "reaper-unicode-frontend",
+      "entrypoint": "Reaper reference frontend / VM",
+      "reaper_admission_required": true,
+      "read_only": false,
+      "reaper_managed_execution": true,
+      "native_c17": false,
+      "effects": [
+        "declared-reaper-runtime-effects"
+      ],
+      "profile_id": "reaper-unicode"
+    },
+    {
+      "extension": ".rclass",
+      "format_id": "reaper-classic",
+      "owner_repository": "Reaper",
+      "route": "reaper-profile",
+      "adapter_id": "reaper-classic-frontend",
+      "entrypoint": "Reaper reference frontend / VM",
+      "reaper_admission_required": true,
+      "read_only": false,
+      "reaper_managed_execution": true,
+      "native_c17": false,
+      "effects": [
+        "declared-reaper-runtime-effects"
+      ],
+      "profile_id": "classic"
+    },
+    {
+      "extension": ".rpr2",
+      "format_id": "reaper-expressive-v2",
+      "owner_repository": "Reaper",
+      "route": "reaper-profile",
+      "adapter_id": "reaper-expressive-v2",
+      "entrypoint": "Reaper reference frontend / VM",
+      "reaper_admission_required": true,
+      "read_only": false,
+      "reaper_managed_execution": true,
+      "native_c17": false,
+      "effects": [
+        "declared-reaper-runtime-effects"
+      ],
+      "profile_id": "reaper-expressive-v2"
+    },
+    {
       "extension": ".rpr",
       "format_id": "reaper-canonical",
       "owner_repository": "Reaper",
@@ -81,25 +145,6 @@
       "canonical_lowering": "reaper.ir.lower"
     },
     {
-      "extension": ".most-uk",
-      "format_id": "reaper-most-uk",
-      "owner_repository": "Reaper",
-      "route": "reaper-profile",
-      "adapter_id": "reaper-profile-most-uk",
-      "entrypoint": "Reaper reference frontend / VM",
-      "reaper_admission_required": true,
-      "read_only": false,
-      "reaper_managed_execution": true,
-      "native_c17": false,
-      "effects": [
-        "declared-reaper-runtime-effects"
-      ],
-      "profile_id": "most-uk",
-      "locale": "uk",
-      "canonical_parser": "reaper.parser.Parser",
-      "canonical_lowering": "reaper.ir.lower"
-    },
-    {
       "extension": ".gdr",
       "format_id": "god-ra-source",
       "owner_repository": "Reaper",
@@ -114,20 +159,6 @@
       "grammar_version": "0.2.0",
       "semantic_status": "syntax-validation-only",
       "proof_obligations_are_proofs": false
-    },
-    {
-      "extension": ".gdx",
-      "format_id": "god-ra-exchange",
-      "owner_repository": "Reaper",
-      "route": "static-validator",
-      "adapter_id": "reaper-godra-gdx",
-      "entrypoint": "reaper-godra --check-exchange FILE.gdx",
-      "reaper_admission_required": true,
-      "read_only": true,
-      "reaper_managed_execution": false,
-      "native_c17": false,
-      "effects": [],
-      "exchange_version": "GDX/1"
     },
     {
       "extension": ".ptl",
@@ -184,68 +215,18 @@
       ]
     },
     {
-      "extension": ".rflow",
-      "format_id": "reaper-flow",
+      "extension": ".gdx",
+      "format_id": "god-ra-exchange",
       "owner_repository": "Reaper",
-      "route": "reaper-profile",
-      "adapter_id": "reaper-flow-frontend",
-      "entrypoint": "Reaper reference frontend / VM",
+      "route": "static-validator",
+      "adapter_id": "reaper-godra-gdx",
+      "entrypoint": "reaper-godra --check-exchange FILE.gdx",
       "reaper_admission_required": true,
-      "read_only": false,
-      "reaper_managed_execution": true,
+      "read_only": true,
+      "reaper_managed_execution": false,
       "native_c17": false,
-      "effects": [
-        "declared-reaper-runtime-effects"
-      ],
-      "profile_id": "reaper-flow"
-    },
-    {
-      "extension": ".rpru",
-      "format_id": "reaper-unicode",
-      "owner_repository": "Reaper",
-      "route": "reaper-profile",
-      "adapter_id": "reaper-unicode-frontend",
-      "entrypoint": "Reaper reference frontend / VM",
-      "reaper_admission_required": true,
-      "read_only": false,
-      "reaper_managed_execution": true,
-      "native_c17": false,
-      "effects": [
-        "declared-reaper-runtime-effects"
-      ],
-      "profile_id": "reaper-unicode"
-    },
-    {
-      "extension": ".rclass",
-      "format_id": "reaper-classic",
-      "owner_repository": "Reaper",
-      "route": "reaper-profile",
-      "adapter_id": "reaper-classic-frontend",
-      "entrypoint": "Reaper reference frontend / VM",
-      "reaper_admission_required": true,
-      "read_only": false,
-      "reaper_managed_execution": true,
-      "native_c17": false,
-      "effects": [
-        "declared-reaper-runtime-effects"
-      ],
-      "profile_id": "classic"
-    },
-    {
-      "extension": ".rpr2",
-      "format_id": "reaper-expressive-v2",
-      "owner_repository": "Reaper",
-      "route": "reaper-profile",
-      "adapter_id": "reaper-expressive-v2",
-      "entrypoint": "Reaper reference frontend / VM",
-      "reaper_admission_required": true,
-      "read_only": false,
-      "reaper_managed_execution": true,
-      "native_c17": false,
-      "effects": [
-        "declared-reaper-runtime-effects"
-      ],
-      "profile_id": "reaper-expressive-v2"
+      "effects": [],
+      "exchange_version": "GDX/1"
     }
   ]
 }
