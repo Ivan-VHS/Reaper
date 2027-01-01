@@ -328,17 +328,17 @@
       "id": "hopeyourise",
       "name": "HopeYouRise",
       "repository": "Ivan-VHS/HopeYouRise",
-      "role": "portfolio_incubation_and_acceptance_evidence",
+      "role": "Reusable C17 game engine runtime for deterministic simulation, entity lifecycle, CPU reference rendering, collision, animation, input and replay primitives.",
       "head_sha": "2399259d2a4c02aec966b69e379b98ccd0d2f336671900fdc0a35c55e14409b8",
       "default_branch": "main",
-      "native_authority": "Newly initialized cross-project prototype, adapter and acceptance-evidence workbench; product identity is established by an explicitly scoped task.",
+      "native_authority": "Authoritative reusable C17 game-engine runtime; C# editor and optional Zig conformance adapters.",
       "task_adapter": {
-        "role": "Cross-project prototype and acceptance-evidence workbench",
-        "task_translation": "Convert each incoming task into a small, independently testable prototype or acceptance fixture that exercises its relevant cross-project contract and returns concrete evidence to the owning repository.",
+        "role": "Reusable HopeYouRise engine integration and game-domain policy coordination; consuming games remain separate applications.",
+        "task_translation": "Translate each task into an engine-native C17 implementation or a Reaper-owned typed contract/adapter while preserving HYR as the reusable engine and keeping consuming games separate.",
         "owned_capabilities": [
-          "cross-project proof-of-concept fixtures",
-          "acceptance scenarios and reproducible demonstrations",
-          "integration adapters that do not duplicate canonical product logic"
+          "Reaper-facing engine and game-domain integration contracts",
+          "deterministic game policy, replay admission and acceptance evidence",
+          "cross-project engine adapters that do not duplicate the authoritative C17 runtime"
         ],
         "expected_outputs": [
           "task-specific prototype, adapter, or fixture",
@@ -347,7 +347,15 @@
           "evidence record with reproducible result",
           "documentation of the demonstrated behavior"
         ]
-      }
+      },
+      "capabilities": [
+        "caller-owned world and generation-qualified entity lifecycle",
+        "deterministic fixed-step simulation, state hashing and replay foundations",
+        "CPU reference renderer, texture registration and bounded image import",
+        "2D/3D collision query and contact primitives",
+        "tick-based animation, scene serialization and edit-command history",
+        "generation-safe input events, action bindings, utility AI, particles and camera rigs"
+      ]
     }
   ],
   "language_surfaces": [
