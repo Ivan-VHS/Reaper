@@ -120,11 +120,15 @@ Verdict precedence is monotonic:
 
 The unified risk score is the maximum of the component scores, not a sum; this avoids double-counting the same underlying exposure when both scanners observe it. All distinct findings remain in the report.
 
-### 6. BAV suite boundary and safety maturity
+#### 5.1 Reaper-language policy gate
 
-The Reaper module is one component of the broader [BAV suite architecture](https://github.com/Ivan-VHS/DAK/blob/main/docs/BAV_REPOSITORY_INTEGRATION.md). The endpoint engine, AppGuard runtime controls, Red Sparrow review tool and CareGuard fault-containment modules keep their own evidence contracts. A green Reaper report does not mean that endpoint files were scanned.
+The final decision is independently re-derived by `reaper/security/bav_policy_core.rpr`, executed by the Reaper reference runtime. It checks the report schema, required Beelzebul and Java Guard components, each component verdict and risk range, the exact findings count, and the aggregate maximum risk score. It then applies the monotonic verdict rule: `blocked` wins; otherwise findings or `review` produce `review`; only complete, consistent clear reports produce `clear`.
 
-## 7. Safety and maturity boundaries
+The Python/Java aggregation and the Reaper-language decision must match exactly. A missing policy module, malformed input, inconsistent score or disagreement is an execution error, never a green result. The .rpr module is included in the Python wheel and exercised by dedicated Reaper-runtime regression tests.
+
+This is a real Reaper-language policy component on the reference runtime. It is not evidence of native C17 backend parity: the Reaper native backend remains a limited subset. The file-scanning engines remain the existing read-only repository/source scanners; this gate does not turn them into an on-access endpoint antivirus.
+
+## 6. Safety and maturity boundaries
 
 BAV is a repository/source security scanner and CI gate. It is **not yet** a general-purpose endpoint antivirus, kernel anti-malware driver, firewall, runtime EDR, process monitor, malware-signature cloud, disk quarantine service or operating-system sandbox. It does not claim to deliver those capabilities.
 

@@ -196,7 +196,7 @@ def merge_reports(beelzebul: dict[str, Any], java_guard: dict[str, Any], root: P
     }
     return {
         "schema": "bav.security.report.v1",
-        "scanner": {"name": "BAV Repository Guard — Reaper component", "version": "1.0.0"},
+        "scanner": {"name": "BAV — Beelzebul Antivirus for Reaper", "version": "1.1.0"},
         "repository": str(root),
         "verdict": verdict,
         "risk_score": risk_score,
@@ -550,8 +550,15 @@ def scan(
         )
     if beelzebul_report.get("schema") not in (None, "beelzebul.report.v1"):
         raise BAVError("canonical Beelzebul engine returned an unexpected report schema")
-    repository_report = merge_reports(beelzebul_report, java_report, root)
-    return merge_federated_report(repository_report, endpoint_evidence)
+    report = merge_reports(beelzebul_report, java_report, root)
+    verdict, risk_score, findings_count = evaluate_reaper_policy(report)
+    if (
+        verdict != report["verdict"]
+        or risk_score != report["risk_score"]
+        or findings_count != report["findings_count"]
+    ):
+        raise BAVError("Python/Java aggregate diverges from the Reaper-language policy decision")
+    return report
 
 
 def main(argv: list[str] | None = None) -> int:
