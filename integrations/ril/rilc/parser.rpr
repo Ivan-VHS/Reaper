@@ -1,0 +1,293 @@
+# Converted from Python: integrations/ril/rilc/parser.py
+# Target language: Reaper (.rpr)
+
+# Parser for the deliberately small, line-oriented RIL v0.1 language.
+# py-import: from __future__ import annotations
+# py-import: import re
+# py-import: from pathlib import Path
+# py-import: from .errors import RILError
+# py-import: from .model import BasicBlock, Function, Instruction, Module, Parameter
+make _IDENT := "[A-Za-z_][A-Za-z0-9_]*"
+make _VALUE := "%[A-Za-z_][A-Za-z0-9_]*"
+make _TYPE := "(?:void|i(?:1|8|16|32|64|128)|ptr)"
+make _MODULE_RE := re["compile"]("module\\s+(" ++ text(_IDENT) ++ ")$")
+make _FN_RE := re["compile"]("(extern\\s+)?fn\\s+(" ++ text(_IDENT) ++ ")\\((.*)\\)\\s*->\\s*(" ++ text(_TYPE) ++ ")\\s*(\\{)?$")
+make _PARAM_RE := re["compile"]("(" ++ text(_IDENT) ++ ")\\s*:\\s*(" ++ text(_TYPE) ++ ")$")
+make _LABEL_RE := re["compile"]("(" ++ text(_IDENT) ++ "):$")
+make _ASSIGN_RE := re["compile"]("(" ++ text(_VALUE) ++ ")\\s*=\\s*(.+)$")
+craft _split_args(text) {
+    # Split comma-separated operands; nested call parentheses are supported.
+    if (not text["strip"]()) {
+        yield []
+    }
+    make parts := []
+    vary depth := 0
+    vary start := 0
+    each _item in enumerate(text) {
+        if (char == "(") {
+            change depth := (depth + 1)
+        } else {
+            if (char == ")") {
+                change depth := (depth - 1)
+                if (depth < 0) {
+                    # py-stmt: raise ValueError("unbalanced ')' in operand list")
+                }
+            } else {
+                if ((char == ",") and (depth == 0)) {
+                    make _ := parts["append"](text[slice_range(start, i)]["strip"]())
+                    change start := (i + 1)
+                }
+            }
+        }
+    }
+    if (depth != 0) {
+        # py-stmt: raise ValueError("unbalanced '(' in operand list")
+    }
+    make _ := parts["append"](text[slice_range(start, nothing)]["strip"]())
+    yield parts
+}
+
+craft parse_text(source, source_path) {
+    make lines := source["splitlines"]()
+    vary module_name := (Path(source_path)["stem"] or "anonymous")
+    make functions := []
+    vary current_fn := nothing
+    vary current_block := nothing
+    vary saw_module := false
+    vary in_function := false
+    craft fail(message, line_no) {
+        yield RILError(message, source_path, line_no)
+    }
+
+    each _item in enumerate(lines, 1) {
+        make line := raw["split"]("#", 1)[0]["strip"]()
+        if (not line) {
+            continue
+        }
+        if (current_fn == nothing) {
+            if line["startswith"]("module ") {
+                vary match_py := _MODULE_RE["fullmatch"](line)
+                if (not match_py) {
+                    # py-stmt: raise fail("invalid module declaration; expected 'module name'", line_no)
+                }
+                if saw_module {
+                    # py-stmt: raise fail('module may be declared only once', line_no)
+                }
+                change module_name := match_py["group"](1)
+                change saw_module := true
+                continue
+            }
+            vary match_py := _FN_RE["fullmatch"](line)
+            if (not match_py) {
+                # py-stmt: raise fail("expected function declaration: 'fn name(args) -> type {'", line_no)
+            }
+            # py-assign: external, name, params_text, return_type, has_brace = match.groups()
+            vary _tmp_assign := match_py["groups"]()
+            make external := _tmp_assign[0]
+            make name := _tmp_assign[1]
+            make params_text := _tmp_assign[2]
+            make return_type := _tmp_assign[3]
+            make has_brace := _tmp_assign[4]
+            if ((not external) and (not has_brace)) {
+                # py-stmt: raise fail("function body must start with '{' on the declaration line", line_no)
+            }
+            if (external and has_brace) {
+                # py-stmt: raise fail('external function cannot have a body', line_no)
+            }
+            make params := []
+            # py-try
+            each item in _split_args(params_text) {
+                if (not item) {
+                    continue
+                }
+                make p_match := _PARAM_RE["fullmatch"](item)
+                if (not p_match) {
+                    # py-stmt: raise ValueError(f"invalid parameter '{item}'; expected name: type")
+                }
+                make _ := params["append"](Parameter(p_match["group"](1), p_match["group"](2)))
+            }
+            # py-except ValueError
+            # py-stmt: raise fail(str(exc), line_no) from exc
+            if (len("{p.name for p in params}") != len(params)) {
+                # py-stmt: raise fail('duplicate parameter name', line_no)
+            }
+            change current_fn := Function(name, params, return_type, [], bool(external), line_no)
+            if external {
+                make _ := functions["append"](current_fn)
+                change current_fn := nothing
+            } else {
+                change in_function := true
+            }
+            continue
+        }
+        if (line == "}") {
+            if (current_block == nothing) {
+                # py-stmt: raise fail('function body must contain at least one basic block', line_no)
+            }
+            make _ := current_fn["blocks"]["append"](current_block)
+            make _ := functions["append"](current_fn)
+            change current_fn := nothing
+            change current_block := nothing
+            change in_function := false
+            continue
+        }
+        make label_match := _LABEL_RE["fullmatch"](line)
+        if label_match {
+            if (current_block != nothing) {
+                make _ := current_fn["blocks"]["append"](current_block)
+            }
+            change current_block := BasicBlock(label_match["group"](1), [], line_no)
+            continue
+        }
+        if (current_block == nothing) {
+            # py-stmt: raise fail("instruction must be inside a labeled basic block (for example 'entry:')", line_no)
+        }
+        make assign_match := _ASSIGN_RE["fullmatch"](line)
+        make result := nothing
+        make body := line
+        if assign_match {
+            # py-assign: result, body = assign_match.groups()
+            vary _tmp_assign := assign_match["groups"]()
+            change result := _tmp_assign[0]
+            change body := _tmp_assign[1]
+        }
+        # py-try
+        make instruction := _parse_instruction(body, result, line_no)
+        # py-except ValueError
+        # py-stmt: raise fail(str(exc), line_no) from exc
+        make _ := current_block["instructions"]["append"](instruction)
+    }
+    if ((current_fn != nothing) or in_function) {
+        # py-stmt: raise fail("unterminated function; expected '}'", len(lines) or 1)
+    }
+    if (not functions) {
+        # py-stmt: raise RILError('module contains no functions', path=source_path)
+    }
+    make names := "[fn.name for fn in functions]"
+    if (len(names) != len(set(names))) {
+        # py-stmt: raise RILError('duplicate function name', path=source_path)
+    }
+    yield Module(module_name, functions, source_path)
+}
+
+craft _parse_instruction(body, result, line_no) {
+    craft need_result(op) {
+        if (result == nothing) {
+            # py-stmt: raise ValueError(f"'{op}' must assign a result")
+        }
+    }
+
+    craft no_result(op) {
+        if (result != nothing) {
+            # py-stmt: raise ValueError(f"'{op}' does not produce a result")
+        }
+    }
+
+    if body["startswith"]("const ") {
+        make _ := need_result("const")
+        vary m := re["fullmatch"]("const\\s+(" ++ text(_TYPE) ++ ")\\s+(-?(?:0x[0-9A-Fa-f]+|[0-9]+)|true|false)", body)
+        if (not m) {
+            # py-stmt: raise ValueError("expected 'const iN integer' or 'const i1 true|false'")
+        }
+        yield Instruction("const", result, m["groups"](), line_no)
+    }
+    if body["startswith"]("alloca ") {
+        make _ := need_result("alloca")
+        vary m := re["fullmatch"]("alloca\\s+(i(?:1|8|16|32|64|128))", body)
+        if (not m) {
+            # py-stmt: raise ValueError("expected 'alloca iN'")
+        }
+        yield Instruction("alloca", result, [m["group"](1)], line_no)
+    }
+    if body["startswith"]("load ") {
+        make _ := need_result("load")
+        vary m := re["fullmatch"]("load\\s+(" ++ text(_TYPE) ++ ")\\s*,\\s*(" ++ text(_VALUE) ++ ")", body)
+        if (not m) {
+            # py-stmt: raise ValueError("expected 'load iN, %pointer'")
+        }
+        yield Instruction("load", result, m["groups"](), line_no)
+    }
+    if body["startswith"]("store ") {
+        make _ := no_result("store")
+        vary m := re["fullmatch"]("store\\s+(" ++ text(_TYPE) ++ ")\\s+(" ++ text(_VALUE) ++ ")\\s*,\\s*(" ++ text(_VALUE) ++ ")", body)
+        if (not m) {
+            # py-stmt: raise ValueError("expected 'store iN %value, %pointer'")
+        }
+        yield Instruction("store", nothing, m["groups"](), line_no)
+    }
+    if body["startswith"]("gep ") {
+        make _ := need_result("gep")
+        vary m := re["fullmatch"]("gep\\s+(i(?:1|8|16|32|64|128))\\s*,\\s*(" ++ text(_VALUE) ++ ")\\s*,\\s*(" ++ text(_VALUE) ++ ")", body)
+        if (not m) {
+            # py-stmt: raise ValueError("expected 'gep iN, %base, %index'")
+        }
+        yield Instruction("gep", result, m["groups"](), line_no)
+    }
+    if body["startswith"]("icmp ") {
+        make _ := need_result("icmp")
+        vary m := re["fullmatch"]("icmp\\s+(eq|ne|ugt|uge|ult|ule|sgt|sge|slt|sle)\\s+(" ++ text(_VALUE) ++ ")\\s*,\\s*(" ++ text(_VALUE) ++ ")", body)
+        if (not m) {
+            # py-stmt: raise ValueError("expected 'icmp predicate %left, %right'")
+        }
+        yield Instruction("icmp", result, m["groups"](), line_no)
+    }
+    if body["startswith"]("call ") {
+        vary m := re["fullmatch"]("call\\s+(" ++ text(_TYPE) ++ ")\\s+@(" ++ text(_IDENT) ++ ")\\((.*)\\)", body)
+        if (not m) {
+            # py-stmt: raise ValueError("expected 'call type @function(%arg, ...)' ")
+        }
+        yield Instruction("call", result, [m["group"](1), m["group"](2), _split_args(m["group"](3))], line_no)
+    }
+    if body["startswith"]("br ") {
+        make _ := no_result("br")
+        vary m := re["fullmatch"]("br\\s+(" ++ text(_IDENT) ++ ")", body)
+        if (not m) {
+            # py-stmt: raise ValueError("expected 'br label_name'")
+        }
+        yield Instruction("br", nothing, m["groups"](), line_no)
+    }
+    if body["startswith"]("cbr ") {
+        make _ := no_result("cbr")
+        vary m := re["fullmatch"]("cbr\\s+(" ++ text(_VALUE) ++ ")\\s*,\\s*(" ++ text(_IDENT) ++ ")\\s*,\\s*(" ++ text(_IDENT) ++ ")", body)
+        if (not m) {
+            # py-stmt: raise ValueError("expected 'cbr %condition, true_block, false_block'")
+        }
+        yield Instruction("cbr", nothing, m["groups"](), line_no)
+    }
+    if (body == "ret void") {
+        make _ := no_result("ret")
+        yield Instruction("ret", nothing, ["void"], line_no)
+    }
+    if body["startswith"]("ret ") {
+        make _ := no_result("ret")
+        vary m := re["fullmatch"]("ret\\s+(" ++ text(_VALUE) ++ ")", body)
+        if (not m) {
+            # py-stmt: raise ValueError("expected 'ret %value' or 'ret void'")
+        }
+        yield Instruction("ret", nothing, m["groups"](), line_no)
+    }
+    if (body == "unreachable") {
+        make _ := no_result("unreachable")
+        yield Instruction("unreachable", nothing, [], line_no)
+    }
+    vary m := re["fullmatch"]("(add|sub|mul|udiv|sdiv|urem|srem|and|or|xor|shl|lshr|ashr)\\s+(" ++ text(_VALUE) ++ ")\\s*,\\s*(" ++ text(_VALUE) ++ ")", body)
+    if m {
+        make _ := need_result(m["group"](1))
+        yield Instruction(m["group"](1), result, m["groups"]()[slice_range(1, nothing)], line_no)
+    }
+    change m := re["fullmatch"]("(zext|sext|trunc)\\s+(" ++ text(_TYPE) ++ ")\\s+(" ++ text(_VALUE) ++ ")", body)
+    if m {
+        make _ := need_result(m["group"](1))
+        yield Instruction(m["group"](1), result, m["groups"]()[slice_range(1, nothing)], line_no)
+    }
+    # py-stmt: raise ValueError(f"unknown instruction '{body.split()[0]}'")
+}
+
+craft parse_file(path) {
+    make file_path := Path(path)
+    # py-try
+    make source := file_path["read_text"]("utf-8")
+    # py-except OSError
+    # py-stmt: raise RILError(str(exc), path=str(file_path)) from exc
+    yield parse_text(source, str(file_path))
+}

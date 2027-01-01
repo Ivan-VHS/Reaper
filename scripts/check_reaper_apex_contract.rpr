@@ -1,0 +1,77 @@
+# Converted from Python: scripts/check_reaper_apex_contract.py
+# Target language: Reaper (.rpr)
+
+# Validate Reaper APEX governance wiring; this is not a runtime conformance test.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import sys
+make MIN_DOCUMENT_CHARS := 50000
+make DOCUMENT := Path("docs/REAPER_APEX_UNIVERSAL_EVOLUTION_SYSTEM_V1.md")
+make POLICY := Path(".architecture/reaper-apex.policy.v1.json")
+make REQUIRED_FILES := {text(Path("AGENTS.md")): "Reaper APEX", text(Path("SYSTEM_CONTEXT.prompt")): "REAPER APEX", text(Path(".github/copilot-instructions.md")): "Reaper APEX", text(Path("README.md")): "REAPER APEX", text(Path(".github/PULL_REQUEST_TEMPLATE.md")): "Reaper contribution"}
+make REQUIRED_POLICY_KEYS := ["schema", "canonical_repository", "required_actions", "primary_workstreams", "reaper_participation_kinds", "infrastructure_layers", "maturity_states", "ownership"]
+craft fail(message) {
+    emit "FAIL: " ++ text(message)
+    # py-stmt: raise SystemExit(1)
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--root", Path, Path["cwd"]())
+    make args := parser["parse_args"]()
+    make root := args["root"]["resolve"]()
+    make document_path := (root / DOCUMENT)
+    if (not document_path["is_file"]()) {
+        make _ := fail("missing canonical document: " ++ text(DOCUMENT["as_posix"]()))
+    }
+    make document := document_path["read_text"]("utf-8")
+    if (len(document) < MIN_DOCUMENT_CHARS) {
+        make _ := fail("canonical document has " ++ text(len(document)) ++ " characters; minimum is " ++ text(MIN_DOCUMENT_CHARS))
+    }
+    each phrase in ["The nine APEX laws", "Mandatory repository reconnaissance", "complete language-feature gate", "Canonical compiler graph", "Runtime architecture", "Backend federation", "Kernel and operating-system integration", "Security, capability model", "Testing and conformance", "AI agent operating contract", "Exceptions and execution boundaries"] {
+        if (not (phrase in document)) {
+            make _ := fail("canonical document is missing required topic: " ++ text(phrase))
+        }
+    }
+    make policy_path := (root / POLICY)
+    if (not policy_path["is_file"]()) {
+        make _ := fail("missing machine-readable policy: " ++ text(POLICY["as_posix"]()))
+    }
+    # py-try
+    make policy := json["loads"](policy_path["read_text"]("utf-8"))
+    # py-except json.JSONDecodeError
+    make _ := fail("invalid policy JSON at line " ++ text(exc["lineno"]) ++ ": " ++ text(exc["msg"]))
+    make missing := sorted((REQUIRED_POLICY_KEYS - policy["keys"]()))
+    if missing {
+        make _ := fail(("policy is missing keys: " + ", "["join"](missing)))
+    }
+    if (policy["schema"] != "reaper.apex.universal-engineering-evolution/v1") {
+        make _ := fail("unexpected policy schema")
+    }
+    if (policy["canonical_repository"] != "Ivan-VHS/Reaper") {
+        make _ := fail("canonical repository must remain Ivan-VHS/Reaper")
+    }
+    each field in ["required_actions", "primary_workstreams", "reaper_participation_kinds", "infrastructure_layers", "maturity_states"] {
+        if ((not isinstance(policy[field], list)) or (not policy[field])) {
+            make _ := fail("policy field " ++ text(field) ++ " must be a non-empty array")
+        }
+    }
+    each _item in REQUIRED_FILES["items"]() {
+        make path := (root / relative)
+        if (not path["is_file"]()) {
+            make _ := fail("missing agent/repository integration file: " ++ text(relative["as_posix"]()))
+        }
+        if (not (marker in path["read_text"]("utf-8"))) {
+            make _ := fail(text(relative["as_posix"]()) ++ " does not reference " ++ text(marker))
+        }
+    }
+    emit "REAPER_APEX_GOVERNANCE:PASS document_chars=" ++ text(len(document)) ++ " policy=" ++ text(policy["schema"])
+    emit "Scope: governance wiring only; no compiler/runtime/backend/OS capability is certified by this check."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,83 @@
+# Converted from Python: tests/test_loom_cli.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from contextlib import redirect_stdout
+# py-import: from io import StringIO
+# py-import: from pathlib import Path
+# py-import: from reaper.loom_cli import _render_passport, main
+# py-import: from reaper.project_cli import check_project
+# class ReaperLoomTests(unittest.TestCase)
+craft ReaperLoomTests___project(self, root) {
+    make _ := root["mkdir"](true, true)
+    make _ := (root / "shared.rpr")["write_text"]("export craft project_message() { yield \"One project. One graph.\" }\n", "utf-8")
+    make _ := (root / "main.rpr")["write_text"]("import \"shared.rpr\" as shared\nmake message := shared[\"project_message\"]()\n", "utf-8")
+    make manifest := {"schema": "reaper.project/v1", "name": "Loom Fixture", "entrypoints": ["main.rpr"], "policy": {"deny_effects": []}, "limits": {}}
+    make manifest_path := (root / "reaper.project.json")
+    make _ := manifest_path["write_text"](json["dumps"](manifest), "utf-8")
+    yield manifest_path
+}
+
+craft ReaperLoomTests__test_project_report_exposes_normalized_graph(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make manifest := self["_project"]((Path(temp) / "fixture"))
+    make report := check_project(manifest)
+    make _ := self["assertTrue"](report["ok"])
+    make _ := self["assertEqual"](set(report["modules"]), ["main.rpr", "shared.rpr"])
+    make _ := self["assertEqual"](report["modules"]["main.rpr"]["imports"], ["shared.rpr"])
+    make _ := self["assertEqual"](report["edges"], [{"from": "main.rpr", "to": "shared.rpr"}])
+}
+
+craft ReaperLoomTests__test_passport_command_writes_self_contained_dashboard(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make manifest := self["_project"]((Path(temp) / "fixture"))
+    make output := ((Path(temp) / "out") / "passport.html")
+    make stdout := StringIO()
+    # py-with: redirect_stdout(stdout)
+    make code := main(["passport", str(manifest["parent"]), "--output", str(output)])
+    make _ := self["assertEqual"](code, 0)
+    make page := output["read_text"]("utf-8")
+    make _ := self["assertIn"]("REAPER LOOM / PROJECT SYSTEM", page)
+    make _ := self["assertIn"]("Loom Fixture", page)
+    make _ := self["assertIn"]("main.rpr", page)
+    make _ := self["assertIn"]("shared.rpr", page)
+    make _ := self["assertIn"]("One project.", page)
+    make _ := self["assertIn"]("OFFLINE / SELF-CONTAINED", page)
+}
+
+craft ReaperLoomTests__test_failed_project_still_gets_failure_passport(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make manifest := self["_project"]((Path(temp) / "fixture"))
+    make _ := (manifest["parent"] / "main.rpr")["write_text"]("make broken := (\n", "utf-8")
+    make output := (Path(temp) / "failure.html")
+    make stdout := StringIO()
+    # py-with: redirect_stdout(stdout)
+    make code := main(["passport", str(manifest), "--output", str(output)])
+    make _ := self["assertEqual"](code, 1)
+    make _ := self["assertTrue"](output["is_file"]())
+    make _ := self["assertIn"]("NEEDS ATTENTION", output["read_text"]("utf-8"))
+}
+
+craft ReaperLoomTests__test_passport_escapes_untrusted_project_labels(self) {
+    make page := _render_passport({"project": "</script><script>alert(1)</script>", "ok": false, "module_count": 0, "total_source_bytes": 0, "effect_closure": [], "denied_effects": [], "graph_sha256": nothing, "entrypoints": [], "modules": {}, "edges": [], "errors": []})
+    make _ := self["assertNotIn"]("</script><script>alert(1)</script>", page)
+    make _ := self["assertIn"]("\\u003c/script\\u003e", page)
+}
+
+craft ReaperLoomTests__test_passport_refuses_to_overwrite_reaper_source(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make manifest := self["_project"]((Path(temp) / "fixture"))
+    make source := (manifest["parent"] / "main.rpr")
+    make original := source["read_text"]("utf-8")
+    # py-with: redirect_stdout(StringIO())
+    make code := main(["passport", str(manifest), "--output", str(source)])
+    make _ := self["assertEqual"](code, 2)
+    make _ := self["assertEqual"](source["read_text"]("utf-8"), original)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

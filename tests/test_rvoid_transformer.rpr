@@ -1,0 +1,126 @@
+# Converted from Python: tests/test_rvoid_transformer.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from reaper.rvoid_transformer import RVoidByteTokenizer, RVoidTransformer, RVoidTransformerError, TransformerConfig, train_transformer_project
+# class RVoidByteTokenizerTests(unittest.TestCase)
+craft RVoidByteTokenizerTests__test_round_trip_preserves_unicode_and_source_bytes(self) {
+    make source := "craft привет(name) {\n    yield name ++ \"світ\"\n}\n"
+    make _ := self["assertEqual"](RVoidByteTokenizer["decode"](RVoidByteTokenizer["encode"](source)), source)
+}
+
+# class RVoidTransformerArchitectureTests(unittest.TestCase)
+craft RVoidTransformerArchitectureTests__test_model_is_a_real_decoder_only_transformer(self) {
+    make model := RVoidTransformer()
+    make info := model["info"]()
+    make _ := self["assertEqual"](info["architecture"], "decoder_only_transformer")
+    make _ := self["assertEqual"](info["attention"], "causal_grouped_query_attention")
+    make _ := self["assertEqual"](info["position_encoding"], "rope")
+    make _ := self["assertEqual"](info["normalization"], "rmsnorm")
+    make _ := self["assertEqual"](info["feed_forward"], "swiglu")
+    make _ := self["assertEqual"](info["optimizer"], "adamw")
+    make _ := self["assertFalse"](info["pretrained_weights"])
+    make _ := self["assertFalse"](info["network"])
+    make _ := self["assertFalse"](info["trained"])
+}
+
+craft RVoidTransformerArchitectureTests__test_training_updates_weights_and_reduces_next_byte_loss(self) {
+    make config := TransformerConfig(16, 1, 2, 1, 32, 64)
+    make model := RVoidTransformer(config, 3)
+    make before := model["parameters"]["token_embedding"][slice_range(0, nothing)]
+    make corpus := [["alpha.rpr", ("craft alpha(value) {\n    yield value + 1\n}\n" * 2)], ["beta.rpr", ("craft beta(value) {\n    yield value + 2\n}\n" * 2)]]
+    make report := model["train"](corpus, 18, 0.002, 4)
+    make _ := self["assertEqual"](report["documents"], 2)
+    make _ := self["assertEqual"](report["steps"], 18)
+    make _ := self["assertLess"](report["final_loss"], report["initial_loss"])
+    make _ := self["assertNotEqual"](before, model["parameters"]["token_embedding"])
+    make _ := self["assertTrue"](model["trained"])
+    make _ := self["assertGreater"](report["training_tokens"], 0)
+}
+
+craft RVoidTransformerArchitectureTests__test_standard_library_training_fallback_is_executable(self) {
+    make config := TransformerConfig(16, 1, 2, 1, 32, 24)
+    make model := RVoidTransformer(config, 9)
+    # py-assign: model._np = None
+    vary _tmp_assign := nothing
+    # py-assign: model._np_parameters = None
+    change _tmp_assign := nothing
+    make report := model["train"]([["tiny.rpr", "craft one() {\n yield 1\n}\n"]], 3)
+    make _ := self["assertGreater"](report["steps"], 0)
+    make _ := self["assertTrue"](model["trained"])
+}
+
+craft RVoidTransformerArchitectureTests__test_program_generation_is_bounded_and_model_driven(self) {
+    make config := TransformerConfig(16, 1, 2, 1, 32, 64)
+    make model := RVoidTransformer(config, 11)
+    make _ := model["train"]([["main.rpr", ("craft main() {\n    emit 1\n}\n" * 3)]], 8)
+    make result := model["generate_program"]("Создай программу с точкой входа main", 80, 2)
+    make _ := self["assertIsInstance"](result["text"], str)
+    make _ := self["assertLessEqual"](result["generated_tokens"], 80)
+    make _ := self["assertEqual"](result["model_id"], "rvoid.reaper.decoder.v1")
+    # py-with: self.assertRaises(RVoidTransformerError)
+    make _ := model["generate_program"]("x", 0)
+}
+
+# class RVoidTransformerCheckpointTests(unittest.TestCase)
+craft RVoidTransformerCheckpointTests__test_checkpoint_round_trip_preserves_weights_and_generation(self) {
+    make config := TransformerConfig(16, 1, 2, 1, 32, 32)
+    make model := RVoidTransformer(config, 17)
+    make _ := model["train"]([["unit.rpr", "craft unit() {\n yield 7\n}\n"]], 5)
+    # py-with: tempfile.TemporaryDirectory()
+    make target := (Path(folder) / "model.rvwt")
+    make _ := model["save"](target)
+    make loaded := RVoidTransformer["load"](target)
+    make _ := self["assertEqual"](model["digest"](), loaded["digest"]())
+    make _ := self["assertEqual"](model["generate"]("craft ", 16, 1)["text"], loaded["generate"]("craft ", 16, 1)["text"])
+}
+
+craft RVoidTransformerCheckpointTests__test_checkpoint_tampering_is_rejected(self) {
+    make config := TransformerConfig(16, 1, 2, 1, 32, 32)
+    make model := RVoidTransformer(config)
+    make _ := model["train"]([["unit.rpr", "emit 1\n"]], 2)
+    # py-with: tempfile.TemporaryDirectory()
+    make target := (Path(folder) / "model.rvwt")
+    make _ := model["save"](target)
+    make raw := bytearray(target["read_bytes"]())
+    # py-aug: raw[20] ^= 1
+    make _ := target["write_bytes"](raw)
+    # py-with: self.assertRaisesRegex(RVoidTransformerError, 'SHA-256')
+    make _ := RVoidTransformer["load"](target)
+}
+
+craft RVoidTransformerCheckpointTests__test_project_training_skips_secret_files_and_saves_only_local_checkpoint(self) {
+    make config := TransformerConfig(16, 1, 2, 1, 32, 32)
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(folder) / "project")
+    make _ := root["mkdir"]()
+    make _ := (root / "main.rpr")["write_text"]("craft main() {\n emit 1\n}\n", "utf-8")
+    make _ := (root / "secrets.py")["write_text"]("api_key = \"very-secret-value-123456\"\n", "utf-8")
+    make _ := (root / "ignored.bin")["write_bytes"]("b'not source'")
+    make target := ((Path(folder) / "weights") / "rvoid.rvwt")
+    # py-assign: model, report, saved = train_transformer_project(root, output_path=target, steps=4, config=config)
+    vary _tmp_assign := train_transformer_project(root, target, 4, config)
+    make model := _tmp_assign[0]
+    make report := _tmp_assign[1]
+    make saved := _tmp_assign[2]
+    make _ := self["assertTrue"](saved["is_file"]())
+    make _ := self["assertEqual"](saved, target)
+    make _ := self["assertEqual"](report["documents"], 1)
+    make _ := self["assertTrue"](RVoidTransformer["load"](saved)["trained"])
+    make _ := self["assertNotIn"]("very-secret-value-123456", str(model["parameters"]))
+}
+
+craft RVoidTransformerCheckpointTests__test_untrained_model_cannot_generate_or_save(self) {
+    make model := RVoidTransformer()
+    # py-with: self.assertRaises(RVoidTransformerError)
+    make _ := model["generate"]("craft ")
+    # py-with: self.assertRaises(RVoidTransformerError)
+    make _ := model["save"]((Path(tempfile["gettempdir"]()) / "untrained.rvwt"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

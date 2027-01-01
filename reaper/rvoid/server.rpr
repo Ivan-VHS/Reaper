@@ -1,0 +1,228 @@
+# Converted from Python: reaper/rvoid/server.py
+# Target language: Reaper (.rpr)
+
+# Loopback-only HTTP host for the local RVoid Transformer runtime.
+#
+# The Reaper language owns request policy and model contracts. This module is a
+# narrow user-space execution adapter for the existing local tensor implementation.
+# It never downloads weights, accepts model paths from requests, executes tools, or
+# binds to a non-loopback interface.
+# py-import: from __future__ import annotations
+# py-import: from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+# py-import: import json
+# py-import: import math
+# py-import: from pathlib import Path
+# py-import: import threading
+# py-import: from typing import Any, Callable
+make REQUEST_SCHEMA := "rvoid.local-inference-request.v1"
+make RESULT_SCHEMA := "rvoid.local-inference-result.v1"
+make MAX_BODY_BYTES := ((2 * 1024) * 1024)
+make MAX_PROMPT_CHARS := 1048576
+make MAX_NEW_TOKENS := 4096
+craft _is_int(value) {
+    yield (isinstance(value, int) and (not isinstance(value, bool)))
+}
+
+# class RVoidInferenceService
+craft RVoidInferenceService____init__(self, model, tokenizer, model_id, weights_sha256) {
+    if ((not isinstance(model_id, str)) or (not model_id["strip"]())) {
+        # py-stmt: raise ValueError('model_id must be non-empty')
+    }
+    if ((not isinstance(weights_sha256, str)) or (len(weights_sha256) != 64)) {
+        # py-stmt: raise ValueError('weights_sha256 must be a SHA-256 hex digest')
+    }
+    # py-assign: self.model = model
+    vary _tmp_assign := model
+    # py-assign: self.tokenizer = tokenizer
+    change _tmp_assign := tokenizer
+    # py-assign: self.model_id = model_id
+    change _tmp_assign := model_id
+    # py-assign: self.weights_sha256 = weights_sha256.lower()
+    change _tmp_assign := weights_sha256["lower"]()
+    # py-assign: self.generate_fn = generate_fn
+    change _tmp_assign := generate_fn
+    # py-assign: self._generation_lock = threading.Lock()
+    change _tmp_assign := threading["Lock"]()
+}
+
+craft RVoidInferenceService__health(self) {
+    yield {"schema": "rvoid.local-inference-health.v1", "status": "ready", "model_id": self["model_id"], "runtime": "reaper.rvoid.native.v1", "weights_sha256": self["weights_sha256"], "context_tokens": self["model"]["config"]["context_tokens"], "execution": "local_user_space", "network_scope": "loopback_only", "tools": false}
+}
+
+craft RVoidInferenceService__infer(self, payload) {
+    if (not isinstance(payload, dict)) {
+        # py-stmt: raise ValueError('request body must be a JSON object')
+    }
+    make allowed := ["schema", "request_id", "model_id", "prompt", "max_new_tokens", "temperature", "top_k", "top_p", "repetition_penalty", "seed"]
+    if (set(payload) - allowed) {
+        # py-stmt: raise ValueError('request contains unknown fields')
+    }
+    if (payload["get"]("schema") != REQUEST_SCHEMA) {
+        # py-stmt: raise ValueError('unsupported request schema')
+    }
+    make request_id := payload["get"]("request_id")
+    if ((not isinstance(request_id, str)) or (not request_id["strip"]()) or (len(request_id) > 96)) {
+        # py-stmt: raise ValueError('request_id must be non-empty and at most 96 characters')
+    }
+    if (payload["get"]("model_id") != self["model_id"]) {
+        # py-stmt: raise ValueError('requested model is not bound to this service')
+    }
+    make prompt := payload["get"]("prompt")
+    if ((not isinstance(prompt, str)) or (not prompt) or (len(prompt) > MAX_PROMPT_CHARS)) {
+        # py-stmt: raise ValueError('prompt is empty or exceeds the input bound')
+    }
+    make max_new_tokens := payload["get"]("max_new_tokens", 512)
+    make temperature := payload["get"]("temperature", 0.2)
+    make top_k := payload["get"]("top_k", 50)
+    make top_p := payload["get"]("top_p", 0.95)
+    make repetition_penalty := payload["get"]("repetition_penalty", 1.05)
+    make seed := payload["get"]("seed")
+    if ((not _is_int(max_new_tokens)) or (not ((1 <= max_new_tokens) and (max_new_tokens <= MAX_NEW_TOKENS)))) {
+        # py-stmt: raise ValueError('max_new_tokens must be in 1..4096')
+    }
+    if (isinstance(temperature, bool) or (not isinstance(temperature, [int, float])) or (not math["isfinite"](temperature)) or (not ((0 <= temperature) and (temperature <= 5)))) {
+        # py-stmt: raise ValueError('temperature must be finite and in 0..5')
+    }
+    if ((not _is_int(top_k)) or (not ((0 <= top_k) and (top_k <= 4096)))) {
+        # py-stmt: raise ValueError('top_k must be in 0..4096')
+    }
+    if (isinstance(top_p, bool) or (not isinstance(top_p, [int, float])) or (not math["isfinite"](top_p)) or (not ((0 < top_p) and (top_p <= 1)))) {
+        # py-stmt: raise ValueError('top_p must be finite and in (0, 1]')
+    }
+    if (isinstance(repetition_penalty, bool) or (not isinstance(repetition_penalty, [int, float])) or (not math["isfinite"](repetition_penalty)) or (not ((0.5 <= repetition_penalty) and (repetition_penalty <= 2)))) {
+        # py-stmt: raise ValueError('repetition_penalty must be finite and in 0.5..2')
+    }
+    if ((seed != nothing) and ((not _is_int(seed)) or (not ((0 <= seed) and (seed <= 4294967295))))) {
+        # py-stmt: raise ValueError('seed must be null or an unsigned 32-bit integer')
+    }
+    make input_tokens := self["tokenizer"]["encode"](prompt)
+    if (not input_tokens) {
+        # py-stmt: raise ValueError('prompt tokenization produced an empty sequence')
+    }
+    if ((len(input_tokens) + max_new_tokens) > self["model"]["config"]["context_tokens"]) {
+        # py-stmt: raise ValueError('request exceeds the bound model context window')
+    }
+    if (not self["_generation_lock"]["acquire"](false)) {
+        # py-stmt: raise RuntimeError('local inference worker is busy; retry with a new request')
+    }
+    # py-try
+    make output := self["generate_fn"](self["model"], self["tokenizer"], prompt, max_new_tokens, float(temperature), top_k, float(top_p), float(repetition_penalty), seed)
+    # py-finally
+    make _ := self["_generation_lock"]["release"]()
+    if ((not isinstance(output, str)) or (len(output) > MAX_PROMPT_CHARS)) {
+        # py-stmt: raise RuntimeError('runtime returned an invalid or oversized output')
+    }
+    make output_tokens := len(self["tokenizer"]["encode"](output))
+    yield {"schema": RESULT_SCHEMA, "request_id": request_id, "model_id": self["model_id"], "text": output, "finish_reason": pick((output_tokens >= max_new_tokens), "length", "stop"), "input_tokens": len(input_tokens), "output_tokens": output_tokens, "weights_sha256": self["weights_sha256"], "execution": "local_user_space", "safety_state": "not_evaluated"}
+}
+
+craft create_handler(service) {
+    # class Handler(BaseHTTPRequestHandler)
+    make server_version := "RVoidLocal/1"
+    craft Handler___send(self, status, payload) {
+        make raw := json["dumps"](payload, false, [",", ":"])["encode"]("utf-8")
+        make _ := self["send_response"](status)
+        make _ := self["send_header"]("Content-Type", "application/json; charset=utf-8")
+        make _ := self["send_header"]("Content-Length", str(len(raw)))
+        make _ := self["send_header"]("Cache-Control", "no-store")
+        make _ := self["end_headers"]()
+        make _ := self["wfile"]["write"](raw)
+    }
+
+    craft Handler__do_GET(self) {
+        if (self["path"] == "/v1/health") {
+            make _ := self["_send"](200, service["health"]())
+        } else {
+            if (self["path"] == "/v1/models") {
+                make _ := self["_send"](200, {"schema": "rvoid.local-model-list.v1", "models": [{"model_id": service["model_id"], "runtime": "reaper.rvoid.native.v1", "tasks": ["chat", "reasoning", "coding", "summarization"], "modalities": ["text", "code"], "weights_sha256": service["weights_sha256"], "state": "bound"}]})
+            } else {
+                make _ := self["_send"](404, {"error": "not_found"})
+            }
+        }
+    }
+
+    craft Handler__do_POST(self) {
+        if (self["path"] != "/v1/generate") {
+            make _ := self["_send"](404, {"error": "not_found"})
+            yield nothing
+        }
+        make raw_length := self["headers"]["get"]("Content-Length")
+        # py-try
+        make length := int((raw_length or ""))
+        # py-except ValueError
+        make _ := self["_send"](411, {"error": "content_length_required"})
+        yield nothing
+        if ((length < 1) or (length > MAX_BODY_BYTES)) {
+            make _ := self["_send"](413, {"error": "request_body_out_of_range"})
+            yield nothing
+        }
+        make raw := self["rfile"]["read"](length)
+        # py-try
+        make payload := json["loads"](raw["decode"]("utf-8"))
+        make result := service["infer"](payload)
+        # py-except (UnicodeDecodeError, json.JSONDecodeError, ValueError)
+        make _ := self["_send"](400, {"error": "invalid_request", "detail": str(exc)})
+        yield nothing
+        # py-except RuntimeError
+        make _ := self["_send"](503, {"error": "runtime_unavailable", "detail": str(exc)})
+        yield nothing
+        make _ := self["_send"](200, result)
+    }
+
+    craft Handler__log_message(self, format) {
+        yield nothing
+    }
+
+    yield Handler
+}
+
+craft create_server(service) {
+    if (host != "127.0.0.1") {
+        # py-stmt: raise ValueError('RVoid local host must bind to 127.0.0.1 only')
+    }
+    if ((not _is_int(port)) or (not ((1 <= port) and (port <= 65535)))) {
+        # py-stmt: raise ValueError('port must be in 1..65535')
+    }
+    yield ThreadingHTTPServer([host, port], create_handler(service))
+}
+
+craft main() {
+    # py-import: import argparse
+    # py-import: from .checkpoint import load_checkpoint, sha256_file
+    # py-import: from .generation import generate
+    make parser := argparse["ArgumentParser"]("python -m reaper.rvoid.server")
+    make _ := parser["add_argument"]("--model", true, "trusted local checkpoint directory")
+    make _ := parser["add_argument"]("--model-id", nothing, "stable model id; defaults to the directory name")
+    make _ := parser["add_argument"]("--port", int, 8766)
+    make _ := parser["add_argument"]("--device", "cpu")
+    make args := parser["parse_args"]()
+    make model_dir := Path(args["model"])["expanduser"]()["resolve"](true)
+    if (not model_dir["is_dir"]()) {
+        # py-stmt: raise SystemExit('--model must be an existing checkpoint directory')
+    }
+    make weights_path := (model_dir / "weights.npz")
+    if (not weights_path["is_file"]()) {
+        # py-stmt: raise SystemExit('checkpoint weights.npz is missing')
+    }
+    make digest := sha256_file(weights_path)
+    # py-assign: model, tokenizer, _ = load_checkpoint(model_dir, device=args.device)
+    vary _tmp_assign := load_checkpoint(model_dir, args["device"])
+    make model := _tmp_assign[0]
+    make tokenizer := _tmp_assign[1]
+    make _ := _tmp_assign[2]
+    make model_id := (args["model_id"] or model_dir["name"])
+    make service := RVoidInferenceService(model, tokenizer, model_id, digest, generate)
+    make server := create_server(service, args["port"])
+    emit "RVoid local inference ready at http://127.0.0.1:" ++ text(args["port"])
+    # py-try
+    make _ := server["serve_forever"](0.5)
+    # py-except KeyboardInterrupt
+    # pass
+    # py-finally
+    make _ := server["server_close"]()
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

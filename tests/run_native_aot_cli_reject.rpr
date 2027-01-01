@@ -1,0 +1,64 @@
+# Converted from Python: tests/run_native_aot_cli_reject.py
+# Target language: Reaper (.rpr)
+
+# Assert that the Reaper native AOT CLI rejects unsupported source without output.
+# py-import: from __future__ import annotations
+# py-import: import pathlib
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import tempfile
+craft main() {
+    if (len(sys["argv"]) != 4) {
+        emit "usage: run_native_aot_cli_reject.py <compiler> <source.rpr> <output.elf>"
+        yield 2
+    }
+    make compiler := pathlib["Path"](sys["argv"][1])
+    make source := pathlib["Path"](sys["argv"][2])
+    make output := pathlib["Path"](sys["argv"][3])
+    make _ := output["unlink"](true)
+    make result := subprocess["run"]([str(compiler), str(source), "-o", str(output)], subprocess["DEVNULL"], subprocess["PIPE"], subprocess["PIPE"], true, false, 5)
+    if (result["returncode"] == 0) {
+        # py-stmt: raise RuntimeError('unsupported Reaper source unexpectedly compiled')
+    }
+    if (not ("unsupported" in result["stderr"]["lower"]())) {
+        # py-stmt: raise RuntimeError(f'expected an unsupported diagnostic, got: {result.stderr!r}')
+    }
+    if output["exists"]() {
+        # py-stmt: raise RuntimeError('failed native compilation left a partial executable behind')
+    }
+    make original_source := source["read_bytes"]()
+    make same_path := subprocess["run"]([str(compiler), str(source), "-o", str(source)], subprocess["DEVNULL"], subprocess["PIPE"], subprocess["PIPE"], true, false, 5)
+    if (same_path["returncode"] == 0) {
+        # py-stmt: raise RuntimeError('native AOT CLI allowed the output to overwrite its source')
+    }
+    if (source["read_bytes"]() != original_source) {
+        # py-stmt: raise RuntimeError('native AOT CLI modified the source while rejecting an aliased output path')
+    }
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-aot-input-')
+    make temporary_path := pathlib["Path"](temporary)
+    make nul_source := (temporary_path / "embedded-nul.rpr")
+    make nul_output := (temporary_path / "embedded-nul.elf")
+    make _ := nul_source["write_bytes"]("b'20 + 22\\x00 + 100'")
+    make embedded_nul := subprocess["run"]([str(compiler), str(nul_source), "-o", str(nul_output)], subprocess["DEVNULL"], subprocess["PIPE"], subprocess["PIPE"], true, false, 5)
+    if (embedded_nul["returncode"] == 0) {
+        # py-stmt: raise RuntimeError('native AOT CLI silently truncated source at an embedded NUL byte')
+    }
+    if nul_output["exists"]() {
+        # py-stmt: raise RuntimeError('embedded-NUL source unexpectedly produced an executable')
+    }
+    make alias_path := (temporary_path / "source-alias.rpr")
+    make _ := alias_path["symlink_to"](source["resolve"]())
+    make aliased_output := subprocess["run"]([str(compiler), str(source), "-o", str(alias_path)], subprocess["DEVNULL"], subprocess["PIPE"], subprocess["PIPE"], true, false, 5)
+    if (aliased_output["returncode"] == 0) {
+        # py-stmt: raise RuntimeError('native AOT CLI allowed a symlink output to overwrite its source')
+    }
+    if (source["read_bytes"]() != original_source) {
+        # py-stmt: raise RuntimeError('native AOT CLI changed the source through a symlink output')
+    }
+    emit "Reaper native AOT CLI: unsupported, malformed and aliased inputs rejected"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

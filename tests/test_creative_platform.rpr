@@ -1,0 +1,28 @@
+# Converted from Python: tests/test_creative_platform.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.runtime import Interpreter
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make FIXTURE := ((ROOT / "tests") / "creative_platform.rpr")
+# class CreativePlatformContractTests(unittest.TestCase)
+craft CreativePlatformContractTests___run(self, engine) {
+    make output := []
+    make source := FIXTURE["read_text"]("utf-8")
+    make result := Interpreter(output["append"])["run"](source, str(FIXTURE), engine)
+    make _ := self["assertIsNone"](result)
+    yield output
+}
+
+craft CreativePlatformContractTests__test_treewalk_and_vm_share_the_creative_platform_contract(self) {
+    make treewalk := self["_run"]("treewalk")
+    make vm := self["_run"]("vm")
+    make _ := self["assertEqual"](treewalk, ["creative-platform:10"])
+    make _ := self["assertEqual"](vm, treewalk)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

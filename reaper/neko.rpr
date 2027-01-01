@@ -1,0 +1,240 @@
+# Converted from Python: reaper/neko.py
+# Target language: Reaper (.rpr)
+
+# NEKO: one owner for extension-code composition and arbitrary file joining.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import os
+# py-import: import re
+# py-import: import tempfile
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Sequence
+make _PAIR := re["compile"]("[A-Za-z]{2}", re["ASCII"])
+make _CHAIN := re["compile"]("(?:[A-Za-z]{2})+", re["ASCII"])
+make _BASE_NAME := re["compile"]("[A-Za-z0-9][A-Za-z0-9._-]{0,127}", re["ASCII"])
+make _MAX_CODE_LENGTH := 64
+make _DEFAULT_CHUNK_SIZE := (1024 * 1024)
+# class NekoError(ValueError)
+# A filename, extension-code or file-composition operation failed.
+# class NekoArtifact
+# py-ann: output_path: Path
+# py-ann: extension_code: str
+# py-ann: first_extension_code: str
+# py-ann: second_extension_code: str
+# py-ann: source_hashes: tuple[str, str]
+# py-ann: source_bytes: int
+craft normalize_pair(code) {
+    if ((not isinstance(code, str)) or (_PAIR["fullmatch"](code) == nothing)) {
+        # py-stmt: raise NekoError(f'expected exactly two ASCII letters, got {code!r}')
+    }
+    yield code["lower"]()
+}
+
+craft validate_code_chain(code) {
+    if ((not isinstance(code, str)) or (_CHAIN["fullmatch"](code) == nothing)) {
+        # py-stmt: raise NekoError(f'invalid role-code chain: {code!r}')
+    }
+    make normalized := code["lower"]()
+    if (len(normalized) > _MAX_CODE_LENGTH) {
+        # py-stmt: raise NekoError(f'role-code chain exceeds {_MAX_CODE_LENGTH} letters')
+    }
+    yield normalized
+}
+
+craft compose_extension_codes() {
+    if (len(codes) < 2) {
+        # py-stmt: raise NekoError('composition requires at least two role-code chains')
+    }
+    make normalized := "[validate_code_chain(code) for code in codes]"
+    make combined := ""["join"](normalized)
+    if (len(combined) > _MAX_CODE_LENGTH) {
+        # py-stmt: raise NekoError(f'role-code chain exceeds {_MAX_CODE_LENGTH} letters')
+    }
+    yield combined
+}
+
+craft _extension_text(path) {
+    make raw_path := os["fspath"](path)
+    if ((not isinstance(raw_path, str)) or (not raw_path)) {
+        # py-stmt: raise NekoError('file path must be a non-empty string')
+    }
+    make filename := re["split"]("[/\\\\]", raw_path)[(-1)]
+    make dot := filename["rfind"](".")
+    if ((dot <= 0) or (dot == (len(filename) - 1))) {
+        yield ""
+    }
+    yield filename[slice_range((dot + 1), nothing)]
+}
+
+craft extension_pair(path) {
+    make extension := _extension_text(path)
+    make encoded := bytes("(byte + 32 if 65 <= byte <= 90 else byte for byte in extension.encode('utf-8'))")
+    make letters := "[chr(byte + 32 if 65 <= byte <= 90 else byte) for byte in encoded if 65 <= byte <= 90 or 97 <= byte <= 122]"
+    if (len(letters) >= 2) {
+        yield ""["join"](letters[slice_range(0, 2)])
+    }
+    vary value := 2166136261
+    each byte in encoded {
+        # py-aug: value ^= byte
+        change value := bin_op("BitAnd", (value * 16777619), 4294967295)
+    }
+    if (len(letters) == 1) {
+        yield (letters[0] + chr((ord("a") + (value % 26))))
+    }
+    yield (chr((ord("a") + (value % 26))) + chr((ord("a") + ((value // 26) % 26))))
+}
+
+craft compose_file_extension(first_path, second_path) {
+    yield compose_extension_codes(extension_pair(first_path), extension_pair(second_path))
+}
+
+craft extract_rpr_code(filename) {
+    make raw_path := os["fspath"](filename)
+    if ((not isinstance(raw_path, str)) or (not raw_path)) {
+        yield nothing
+    }
+    make name := re["split"]("[/\\\\]", raw_path)[(-1)]
+    if (not name["lower"]()["endswith"](".rpr")) {
+        yield nothing
+    }
+    make stem := name[slice_range(0, (-4))]
+    # py-assign: base, dot, code = stem.rpartition('.')
+    vary _tmp_assign := stem["rpartition"](".")
+    make base := _tmp_assign[0]
+    make dot := _tmp_assign[1]
+    make code := _tmp_assign[2]
+    if ((not dot) or (not base)) {
+        yield nothing
+    }
+    # py-try
+    yield validate_code_chain(code)
+    # py-except NekoError
+    yield nothing
+}
+
+craft _safe_output_name(value) {
+    if (value == nothing) {
+        yield "combined"
+    }
+    if ((not isinstance(value, str)) or (_BASE_NAME["fullmatch"](value) == nothing) or (value in [".", ".."])) {
+        # py-stmt: raise NekoError("output name must be 1..128 ASCII letters, digits, '.', '_' or '-' and start with a letter or digit")
+    }
+    yield value
+}
+
+craft _open_regular_file(path) {
+    # py-try
+    make candidate := Path(path)["expanduser"]()
+    make resolved := candidate["resolve"](true)
+    if (not resolved["is_file"]()) {
+        # py-stmt: raise NekoError(f'input is not a regular file: {candidate}')
+    }
+    yield resolved
+    # py-except (OSError, RuntimeError, TypeError, ValueError)
+    if isinstance(error, NekoError) {
+        # py-stmt: raise
+    }
+    # py-stmt: raise NekoError(f'cannot resolve input file {path!s}: {error}') from error
+}
+
+craft compose_files(first_path, second_path) {
+    # Stream any two distinct files into one byte-exact output in argument order.
+    make first := _open_regular_file(first_path)
+    make second := _open_regular_file(second_path)
+    # py-try
+    if os["path"]["samefile"](first, second) {
+        # py-stmt: raise NekoError('the two inputs must be different files')
+    }
+    # py-except OSError
+    # py-stmt: raise NekoError(f'cannot compare input file identities: {error}') from error
+    if (isinstance(chunk_size, bool) or (not isinstance(chunk_size, int)) or (chunk_size < 1)) {
+        # py-stmt: raise NekoError('chunk_size must be a positive integer')
+    }
+    if ((max_bytes != nothing) and (isinstance(max_bytes, bool) or (not isinstance(max_bytes, int)) or (max_bytes < 0))) {
+        # py-stmt: raise NekoError('max_bytes must be a non-negative integer or None')
+    }
+    # py-assign: first_code, second_code = (extension_pair(first), extension_pair(second))
+    vary _tmp_assign := [extension_pair(first), extension_pair(second)]
+    make first_code := _tmp_assign[0]
+    make second_code := _tmp_assign[1]
+    make extension_code := compose_extension_codes(first_code, second_code)
+    make directory := pick((output_dir != nothing), Path(output_dir)["expanduser"]()["resolve"](), first["parent"])
+    if (not directory["is_dir"]()) {
+        # py-stmt: raise NekoError(f'output directory does not exist: {directory}')
+    }
+    make destination := (directory / text(_safe_output_name(output_name)) ++ "." ++ text(extension_code))
+    each source in [first, second] {
+        if (destination == source) {
+            # py-stmt: raise NekoError('composition output must not overwrite an input')
+        }
+        if destination["exists"]() {
+            # py-try
+            if os["path"]["samefile"](destination, source) {
+                # py-stmt: raise NekoError('composition output must not refer to an input file')
+            }
+            # py-except OSError
+            # py-stmt: raise NekoError(f'cannot compare output and input identities: {error}') from error
+        }
+    }
+    if (destination["exists"]() and (not overwrite)) {
+        # py-stmt: raise NekoError(f'composition output already exists: {destination}')
+    }
+    vary temporary := nothing
+    # py-assign: first_hash, second_hash = (hashlib.sha256(), hashlib.sha256())
+    change _tmp_assign := [hashlib["sha256"](), hashlib["sha256"]()]
+    make first_hash := _tmp_assign[0]
+    make second_hash := _tmp_assign[1]
+    vary total_bytes := 0
+    # py-try
+    # py-with: tempfile.NamedTemporaryFile(mode='wb', prefix='.neko-', suffix='.tmp', dir=directory, delete=False)
+    change temporary := Path(output["name"])
+    each _item in [[first, first_hash], [second, second_hash]] {
+        # py-with: source.open('rb')
+        while true {
+            make chunk := input_stream["read"](chunk_size)
+            if (not chunk) {
+                break
+            }
+            change total_bytes := (total_bytes + len(chunk))
+            if ((max_bytes != nothing) and (total_bytes > max_bytes)) {
+                # py-stmt: raise NekoError(f'combined input exceeds the {max_bytes}-byte limit')
+            }
+            make _ := digest["update"](chunk)
+            make _ := output["write"](chunk)
+        }
+    }
+    make _ := output["flush"]()
+    make _ := os["fsync"](output["fileno"]())
+    if overwrite {
+        make _ := os["replace"](temporary, destination)
+        change temporary := nothing
+    } else {
+        make _ := os["link"](temporary, destination)
+    }
+    yield NekoArtifact(destination, extension_code, first_code, second_code, [first_hash["hexdigest"](), second_hash["hexdigest"]()], total_bytes)
+    # py-except FileExistsError
+    # py-stmt: raise NekoError(f'composition output already exists: {destination}') from error
+    # py-except NekoError
+    # py-stmt: raise
+    # py-except OSError
+    # py-stmt: raise NekoError(f'cannot create composed file {destination}: {error}') from error
+    # py-finally
+    if (temporary != nothing) {
+        # py-try
+        make _ := temporary["unlink"](true)
+        # py-except OSError
+        # pass
+    }
+}
+
+craft main(argv) {
+    # Run the unified NEKO CLI, including container and profile commands.
+    # py-import: from .neko_runtime import main as runtime_main
+    yield runtime_main(argv)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

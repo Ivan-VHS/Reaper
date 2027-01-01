@@ -1,0 +1,52 @@
+# Converted from Python: tests/test_archive_migration.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make EXAMPLES := ((ROOT / "examples") / "archive_migration")
+make MANIFEST := ((ROOT / ".vhs") / "archive-migration.v1.json")
+# class ArchiveMigrationTests(unittest.TestCase)
+craft ArchiveMigrationTests___run(self, name, engine) {
+    make source := (EXAMPLES / name)["read_text"]("utf-8")
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, engine)
+    yield output
+}
+
+craft ArchiveMigrationTests__test_flow_first_archive_example_uses_canonical_pipeline(self) {
+    make source := (EXAMPLES / "hello_world.rpr")["read_text"]("utf-8")
+    make _ := self["assertIn"]("::", source)
+    make _ := self["assertNotIn"]("|>", source)
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        make _ := self["assertEqual"](self["_run"]("hello_world.rpr", engine), ["20"])
+    }
+}
+
+craft ArchiveMigrationTests__test_recursive_fibonacci_archive_example_runs_in_both_engines(self) {
+    make expected := ["0", "1", "1", "2", "3", "5", "8", "13", "21", "34"]
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        make _ := self["assertEqual"](self["_run"]("fibonacci.rpr", engine), expected)
+    }
+}
+
+craft ArchiveMigrationTests__test_migration_inventory_accounts_for_every_archive_entry(self) {
+    make inventory := json["loads"](MANIFEST["read_text"]("utf-8"))
+    make _ := self["assertEqual"](inventory["schema"], "reaper.archive-migration.v1")
+    make entries := inventory["entries"]
+    make _ := self["assertEqual"](inventory["source_entry_count"], len(entries))
+    make _ := self["assertEqual"](len(entries), 44)
+    make keys := "[(item['archive'], item['path']) for item in entries]"
+    make _ := self["assertEqual"](len(keys), len(set(keys)))
+    make _ := self["assertTrue"](all("(item['disposition'] for item in entries)"))
+    make _ := self["assertTrue"](all("(item['target'] for item in entries)"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

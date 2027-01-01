@@ -1,0 +1,275 @@
+# Converted from Python: native/embedded/ril/rilc/validate.py
+# Target language: Reaper (.rpr)
+
+# Type checking and structural validation for RIL modules.
+# py-import: from __future__ import annotations
+# py-import: import re
+# py-import: from .errors import RILError
+# py-import: from .model import Function, Instruction, Module
+make INT_TYPES := "{f'i{n}' for n in (1, 8, 16, 32, 64, 128)}"
+make ARITH := ["add", "sub", "mul", "udiv", "sdiv", "urem", "srem", "and", "or", "xor", "shl", "lshr", "ashr"]
+make ALLOWED := bin_op("BitOr", INT_TYPES, ["ptr", "void"])
+craft validate_module(module) {
+    make signatures := {}
+    each fn in module["functions"] {
+        if (fn["name"] in signatures) {
+            # py-stmt: raise RILError(f"duplicate function '{fn.name}'", path=module.source_path, line=fn.line)
+        }
+        # py-assign: signatures[fn.name] = ([p.type_name for p in fn.parameters], fn.return_type)
+        vary _tmp_assign := ["[p.type_name for p in fn.parameters]", fn["return_type"]]
+    }
+    each fn in module["functions"] {
+        make _ := validate_function(module, fn, signatures)
+    }
+}
+
+craft validate_function(module, fn, signatures) {
+    if (not re["fullmatch"]("[A-Za-z_][A-Za-z0-9_]*", fn["name"])) {
+        # py-stmt: raise RILError(f"invalid function name '{fn.name}'", path=module.source_path, line=fn.line)
+    }
+    if (not (fn["return_type"] in ALLOWED)) {
+        # py-stmt: raise RILError(f"unsupported return type '{fn.return_type}'", path=module.source_path, line=fn.line)
+    }
+    each param in fn["parameters"] {
+        if (not (param["type_name"] in (ALLOWED - ["void"]))) {
+            # py-stmt: raise RILError(f"unsupported parameter type '{param.type_name}'", path=module.source_path, line=fn.line)
+        }
+    }
+    if fn["external"] {
+        yield nothing
+    }
+    make values := "{f'%{p.name}': p.type_name for p in fn.parameters}"
+    make blocks := "{block.name for block in fn.blocks}"
+    if (len(blocks) != len(fn["blocks"])) {
+        # py-stmt: raise RILError(f"function '{fn.name}' has duplicate block labels", path=module.source_path, line=fn.line)
+    }
+    if ((not fn["blocks"]) or (fn["blocks"][0]["name"] != "entry")) {
+        # py-stmt: raise RILError(f"function '{fn.name}' must begin with an 'entry:' block", path=module.source_path, line=fn.line)
+    }
+    each block in fn["blocks"] {
+        if (not block["instructions"]) {
+            # py-stmt: raise RILError(f"empty basic block '{block.name}'", path=module.source_path, line=block.line)
+        }
+        vary terminated := false
+        each ins in block["instructions"] {
+            if terminated {
+                make _ := fail(module, ins, "instruction appears after a block terminator")
+            }
+            make _ := check_instruction(module, fn, ins, values, signatures, blocks)
+            change terminated := (ins["opcode"] in ["br", "cbr", "ret", "unreachable"])
+        }
+        if (not terminated) {
+            # py-stmt: raise RILError(f"basic block '{block.name}' has no terminator", path=module.source_path, line=block.line)
+        }
+    }
+}
+
+craft fail(module, ins, message) {
+    # py-stmt: raise RILError(message, path=module.source_path, line=ins.line)
+}
+
+craft value_type(module, ins, operand, values) {
+    if (not (operand in values)) {
+        make _ := fail(module, ins, "use of undefined value '" ++ text(operand) ++ "' (values must be defined before use)")
+    }
+    yield values[operand]
+}
+
+craft define(module, ins, values, type_name) {
+    if (ins["result"] == nothing) {
+        make _ := fail(module, ins, "instruction '" ++ text(ins["opcode"]) ++ "' must assign a result")
+    }
+    if (ins["result"] in values) {
+        make _ := fail(module, ins, "value '" ++ text(ins["result"]) ++ "' is already defined")
+    }
+    # py-assign: values[ins.result] = type_name
+    vary _tmp_assign := type_name
+}
+
+craft check_instruction(module, fn, ins, values, signatures, blocks) {
+    # py-assign: op, args = (ins.opcode, ins.args)
+    vary _tmp_assign := [ins["opcode"], ins["args"]]
+    make op := _tmp_assign[0]
+    make args := _tmp_assign[1]
+    if (op == "const") {
+        # py-assign: ty, raw = args
+        change _tmp_assign := args
+        make ty := _tmp_assign[0]
+        make raw := _tmp_assign[1]
+        if (not (ty in INT_TYPES)) {
+            make _ := fail(module, ins, "const does not support type '" ++ text(ty) ++ "'")
+        }
+        if ((ty == "i1") and (not (raw in ["true", "false", "0", "1"]))) {
+            make _ := fail(module, ins, "i1 constant must be true, false, 0 or 1")
+        }
+        if (not (raw in ["true", "false"])) {
+            make number := pick(raw["lower"]()["startswith"]("0x"), int(raw, 0), int(raw, 10))
+            make bits := int(ty[slice_range(1, nothing)])
+            if ((number < (-bin_op("LShift", 1, (bits - 1)))) or (number > (bin_op("LShift", 1, bits) - 1))) {
+                make _ := fail(module, ins, "constant " ++ text(number) ++ " does not fit in " ++ text(ty))
+            }
+        }
+        make _ := define(module, ins, values, ty)
+        yield nothing
+    }
+    if (op == "alloca") {
+        if (not (args[0] in INT_TYPES)) {
+            make _ := fail(module, ins, "alloca does not support type '" ++ text(args[0]) ++ "'")
+        }
+        make _ := define(module, ins, values, "ptr")
+        yield nothing
+    }
+    if (op == "load") {
+        # py-assign: ty, ptr = args
+        change _tmp_assign := args
+        make ty := _tmp_assign[0]
+        make ptr := _tmp_assign[1]
+        if (not (ty in INT_TYPES)) {
+            make _ := fail(module, ins, "load does not support type '" ++ text(ty) ++ "'")
+        }
+        if (value_type(module, ins, ptr, values) != "ptr") {
+            make _ := fail(module, ins, "load address must have type ptr")
+        }
+        make _ := define(module, ins, values, ty)
+        yield nothing
+    }
+    if (op == "store") {
+        # py-assign: ty, value, ptr = args
+        change _tmp_assign := args
+        make ty := _tmp_assign[0]
+        make value := _tmp_assign[1]
+        make ptr := _tmp_assign[2]
+        if (value_type(module, ins, value, values) != ty) {
+            make _ := fail(module, ins, "store value must have type " ++ text(ty))
+        }
+        if (value_type(module, ins, ptr, values) != "ptr") {
+            make _ := fail(module, ins, "store address must have type ptr")
+        }
+        yield nothing
+    }
+    if (op == "gep") {
+        # py-assign: _, base, offset = args
+        change _tmp_assign := args
+        make _ := _tmp_assign[0]
+        make base := _tmp_assign[1]
+        make offset := _tmp_assign[2]
+        if (value_type(module, ins, base, values) != "ptr") {
+            make _ := fail(module, ins, "gep base must have type ptr")
+        }
+        if (not (value_type(module, ins, offset, values) in (INT_TYPES - ["i1"]))) {
+            make _ := fail(module, ins, "gep index must be an integer wider than i1")
+        }
+        make _ := define(module, ins, values, "ptr")
+        yield nothing
+    }
+    if (op in ARITH) {
+        make left := value_type(module, ins, args[0], values)
+        make right := value_type(module, ins, args[1], values)
+        if ((left != right) or (not (left in (INT_TYPES - ["i1"])))) {
+            make _ := fail(module, ins, text(op) ++ " operands must have the same integer type wider than i1")
+        }
+        make _ := define(module, ins, values, left)
+        yield nothing
+    }
+    if (op == "icmp") {
+        # py-assign: _, left, right = args
+        change _tmp_assign := args
+        make _ := _tmp_assign[0]
+        make left := _tmp_assign[1]
+        make right := _tmp_assign[2]
+        make left_ty := value_type(module, ins, left, values)
+        if ((value_type(module, ins, right, values) != left_ty) or (not (left_ty in INT_TYPES))) {
+            make _ := fail(module, ins, "icmp operands must have the same integer type")
+        }
+        make _ := define(module, ins, values, "i1")
+        yield nothing
+    }
+    if (op in ["zext", "sext", "trunc"]) {
+        # py-assign: target, value = args
+        change _tmp_assign := args
+        make target := _tmp_assign[0]
+        make value := _tmp_assign[1]
+        make source := value_type(module, ins, value, values)
+        if ((not (source in INT_TYPES)) or (not (target in INT_TYPES))) {
+            make _ := fail(module, ins, text(op) ++ " requires integer source and destination types")
+        }
+        if ((op == "trunc") and (int(target[slice_range(1, nothing)]) >= int(source[slice_range(1, nothing)]))) {
+            make _ := fail(module, ins, "trunc destination must be narrower than its source")
+        }
+        if ((op in ["zext", "sext"]) and (int(target[slice_range(1, nothing)]) <= int(source[slice_range(1, nothing)]))) {
+            make _ := fail(module, ins, text(op) ++ " destination must be wider than its source")
+        }
+        make _ := define(module, ins, values, target)
+        yield nothing
+    }
+    if (op == "call") {
+        # py-assign: return_ty, name, *operands = args
+        change _tmp_assign := args
+        make return_ty := _tmp_assign[0]
+        make name := _tmp_assign[1]
+        if (not (name in signatures)) {
+            make _ := fail(module, ins, "call to undeclared function '@" ++ text(name) ++ "'")
+        }
+        # py-assign: params, declared_return = signatures[name]
+        change _tmp_assign := signatures[name]
+        make params := _tmp_assign[0]
+        make declared_return := _tmp_assign[1]
+        if (return_ty != declared_return) {
+            make _ := fail(module, ins, "call return type does not match declaration of '@" ++ text(name) ++ "'")
+        }
+        if (len(operands) != len(params)) {
+            make _ := fail(module, ins, "call to '@" ++ text(name) ++ "' has " ++ text(len(operands)) ++ " arguments; expected " ++ text(len(params)))
+        }
+        each _item in zip(operands, params) {
+            if (value_type(module, ins, operand, values) != expected) {
+                make _ := fail(module, ins, "call argument type mismatch for '@" ++ text(name) ++ "': expected " ++ text(expected))
+            }
+        }
+        if (return_ty == "void") {
+            if (ins["result"] != nothing) {
+                make _ := fail(module, ins, "void call cannot assign a result")
+            }
+        } else {
+            make _ := define(module, ins, values, return_ty)
+        }
+        yield nothing
+    }
+    if (op == "br") {
+        if (not (args[0] in blocks)) {
+            make _ := fail(module, ins, "branch to unknown block '" ++ text(args[0]) ++ "'")
+        }
+        yield nothing
+    }
+    if (op == "cbr") {
+        # py-assign: cond, yes, no = args
+        change _tmp_assign := args
+        make cond := _tmp_assign[0]
+        make yes := _tmp_assign[1]
+        make no := _tmp_assign[2]
+        if (value_type(module, ins, cond, values) != "i1") {
+            make _ := fail(module, ins, "cbr condition must have type i1")
+        }
+        each target in [yes, no] {
+            if (not (target in blocks)) {
+                make _ := fail(module, ins, "branch to unknown block '" ++ text(target) ++ "'")
+            }
+        }
+        yield nothing
+    }
+    if (op == "ret") {
+        if (args[0] == "void") {
+            if (fn["return_type"] != "void") {
+                make _ := fail(module, ins, "function returns " ++ text(fn["return_type"]) ++ ", but ret void was used")
+            }
+        } else {
+            if (value_type(module, ins, args[0], values) != fn["return_type"]) {
+                make _ := fail(module, ins, "return type mismatch: function returns " ++ text(fn["return_type"]) ++ ", value is " ++ text(value_type(module, ins, args[0], values)))
+            }
+        }
+        yield nothing
+    }
+    if (op == "unreachable") {
+        yield nothing
+    }
+    make _ := fail(module, ins, "unsupported instruction '" ++ text(op) ++ "'")
+}

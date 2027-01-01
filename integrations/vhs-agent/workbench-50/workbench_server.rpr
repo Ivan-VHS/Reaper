@@ -1,0 +1,72 @@
+# Converted from Python: integrations/vhs-agent/workbench-50/workbench_server.py
+# Target language: Reaper (.rpr)
+
+# VHS Agent-facing MCP adapter for the Reaper Pro Workbench.
+#
+# The Reaper source registry is canonical for tool identity. This Python reference
+# adapter supplies the current MCP transport and deterministic local handlers.
+# py-import: from __future__ import annotations
+# py-import: import inspect
+# py-import: import json
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from mcp.server.fastmcp import FastMCP
+# py-import: from workbench_tools import WorkbenchInputError, run_tool
+make BASE_DIR := Path(__file__)["resolve"]()["parent"]
+make CATALOG_PATH := (BASE_DIR / "workbench_catalog.v1.json")
+make CATALOG := json["loads"](CATALOG_PATH["read_text"]("utf-8"))
+make mcp := FastMCP("Reaper Pro Workbench", os["environ"]["get"]("REAPER_MCP_HOST", "127.0.0.1"), int(os["environ"]["get"]("REAPER_MCP_PORT", "8765")), true, true)
+make _TYPE_MAP := {"string": str, "integer": int, "number": float, "boolean": bool, "array_string": list[str], "array_object": list[dict[[str, Any]]]}
+craft _build_signature(plugin) {
+    make parameters := []
+    make schema := plugin["input_schema"]
+    make required := set(schema["get"]("required", []))
+    each _item in schema["properties"]["items"]() {
+        make field_type := field["type"]
+        if (field_type == "array") {
+            make item_type := field["get"]("items", {})["get"]("type")
+            vary python_type := pick((item_type == "string"), list[str], list[dict[[str, Any]]])
+        } else {
+            vary python_type := _TYPE_MAP[field_type]
+        }
+        make default := pick((name in required), inspect["Parameter"]["empty"], field["get"]("default"))
+        make _ := parameters["append"](inspect["Parameter"](name, inspect["Parameter"]["POSITIONAL_OR_KEYWORD"], default, python_type))
+    }
+    yield inspect["Signature"](parameters, dict[[str, Any]])
+}
+
+craft _register(plugin) {
+    make tool_name := plugin["tool_name"]
+    make descriptions := "; "["join"]("(f\"{name}: {field['description']}\" for name, field in plugin['input_schema']['properties'].items())")
+    make description := text(plugin["description"]) ++ " Inputs: " ++ text(descriptions) ++ ". Local-only operation; no file, network or subprocess access."
+    craft invoke() {
+        # py-try
+        yield run_tool(tool_name, arguments)
+        # py-except WorkbenchInputError
+        yield {"tool": tool_name, "ok": false, "error": {"code": "INVALID_ARGUMENTS", "message": str(error)}}
+    }
+
+    # py-assign: invoke.__name__ = tool_name
+    vary _tmp_assign := tool_name
+    # py-assign: invoke.__doc__ = description
+    change _tmp_assign := description
+    # py-assign: invoke.__signature__ = _build_signature(plugin)
+    change _tmp_assign := _build_signature(plugin)
+    make _ := mcp["tool"](tool_name, description)(invoke)
+}
+
+each _plugin in CATALOG["tools"] {
+    make _ := _register(_plugin)
+}
+if (len(CATALOG["tools"]) != 50) {
+    # py-stmt: raise RuntimeError('Reaper Pro Workbench catalog must contain exactly 50 tools')
+}
+craft main() {
+    # Run the VHS Agent-compatible Streamable HTTP MCP endpoint.
+    make _ := mcp["run"]("streamable-http")
+}
+
+if (__name__ == "__main__") {
+    make _ := main()
+}

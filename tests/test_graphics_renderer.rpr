@@ -1,0 +1,21 @@
+# Converted from Python: tests/test_graphics_renderer.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+# class GraphicsRendererContractTests(unittest.TestCase)
+craft GraphicsRendererContractTests__test_renderer_contract_and_boundaries(self) {
+    make repository := Path(__file__)["resolve"]()["parents"][1]
+    make module := ((repository / "frameworks") / "graphics_renderer.rpr")
+    make fixture := ((repository / "tests") / "graphics_renderer_conformance.rpr")
+    make output := []
+    make program := ((module["read_text"]("utf-8") + "\n\n") + fixture["read_text"]("utf-8"))
+    make _ := Interpreter(output["append"], 100000)["run"](program, str(fixture))
+    make _ := self["assertEqual"](output, ["REAPER_GRAPHICS_RENDERER_V1_OK"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

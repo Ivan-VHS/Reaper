@@ -1,0 +1,700 @@
+# Converted from Python: reaper/neko_runtime.py
+# Target language: Reaper (.rpr)
+
+# NEKO v1: verified two-part containers and controlled adapter routing.
+#
+# The legacy compose API remains byte-exact concatenation. This module adds a
+# self-describing option for cases where the original file boundaries, names,
+# metadata and integrity checks must survive composition.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import os
+# py-import: import re
+# py-import: import shutil
+# py-import: import struct
+# py-import: import tempfile
+# py-import: import uuid
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Callable, Sequence
+# py-import: from .neko import NekoError, _open_regular_file, _safe_output_name, compose_extension_codes, extension_pair
+make _MAGIC := "b'NEKO\\x00\\x01\\x00\\x00'"
+make _VERSION := 1
+make _FIXED := struct["Struct"]("<8sII4s6I4Q32s32s3I")
+make _MAX_NAME_BYTES := 1024
+make _MAX_EXTENSION_BYTES := 255
+make _MAX_HEADER_BYTES := (64 * 1024)
+make _MAX_U64 := (bin_op("LShift", 1, 64) - 1)
+make _DEFAULT_CHUNK_SIZE := (1024 * 1024)
+make _CRC32C_POLYNOMIAL := 2197175160
+craft _make_crc32c_table() {
+    make table := []
+    each value in range(256) {
+        vary current := value
+        each _ in range(8) {
+            change current := bin_op("BitXor", bin_op("RShift", current, 1), pick(bin_op("BitAnd", current, 1), _CRC32C_POLYNOMIAL, 0))
+        }
+        make _ := table["append"](current)
+    }
+    yield tuple(table)
+}
+
+make _CRC32C_TABLE := _make_crc32c_table()
+craft crc32c(data, previous) {
+    # Return CRC32C (Castagnoli), supporting incremental updates.
+    vary value := bin_op("BitXor", previous, 4294967295)
+    each byte in data {
+        change value := bin_op("BitXor", _CRC32C_TABLE[bin_op("BitAnd", bin_op("BitXor", value, byte), 255)], bin_op("RShift", value, 8))
+    }
+    yield bin_op("BitXor", value, 4294967295)
+}
+
+# class NekoPartInfo
+# py-ann: name: str
+# py-ann: source_extension: str
+# py-ann: extension_pair: str
+# py-ann: size: int
+# py-ann: sha256: str
+# py-ann: crc32c: int
+# py-ann: offset: int
+# class NekoContainerInfo
+# py-ann: path: Path
+# py-ann: extension_code: str
+# py-ann: version: int
+# py-ann: parts: tuple[NekoPartInfo, NekoPartInfo]
+# py-ann: total_bytes: int
+# class NekoUnpackedArtifact
+# py-ann: directory: Path
+# py-ann: parts: tuple[Path, Path]
+# class NekoLaunchPlan
+# py-ann: container: Path
+# py-ann: extension_code: str
+# py-ann: mode: str
+# py-ann: part_names: tuple[str, str]
+# py-ann: requires_host_adapters: bool
+make automatic_execution := false
+# class NekoAdapterResult
+# py-ann: extension: str
+# py-ann: capability: str
+# py-ann: status: str
+make detail := ""
+# class NekoOpenResult
+# py-ann: plan: NekoLaunchPlan
+# py-ann: unpacked: NekoUnpackedArtifact
+# py-ann: adapters: tuple[NekoAdapterResult, ...]
+craft _source_extension(name) {
+    make dot := name["rfind"](".")
+    if ((dot <= 0) or (dot == (len(name) - 1))) {
+        yield ""
+    }
+    yield name[slice_range((dot + 1), nothing)]
+}
+
+craft _safe_source_name(value, field) {
+    if ((not isinstance(value, str)) or (not value) or (value in [".", ".."]) or ("/" in value) or ("\\" in value) or (":" in value) or any("(ord(char) < 32 or ord(char) == 127 for char in value)")) {
+        # py-stmt: raise NekoError(f'container {field} is not a safe basename')
+    }
+    # py-try
+    make encoded := value["encode"]("utf-8")
+    # py-except UnicodeError
+    # py-stmt: raise NekoError(f'container {field} is not valid UTF-8') from error
+    if (len(encoded) > _MAX_NAME_BYTES) {
+        # py-stmt: raise NekoError(f'container {field} exceeds {_MAX_NAME_BYTES} UTF-8 bytes')
+    }
+    yield value
+}
+
+craft _validate_chunk_size(chunk_size) {
+    if (isinstance(chunk_size, bool) or (not isinstance(chunk_size, int)) or (chunk_size < 1)) {
+        # py-stmt: raise NekoError('chunk_size must be a positive integer')
+    }
+}
+
+craft _measure_file(path, chunk_size) {
+    make digest := hashlib["sha256"]()
+    vary checksum := 0
+    vary size := 0
+    # py-with: path.open('rb')
+    while true {
+        make chunk := stream["read"](chunk_size)
+        if (not chunk) {
+            break
+        }
+        change size := (size + len(chunk))
+        if (size > _MAX_U64) {
+            # py-stmt: raise NekoError(f'input is too large for NEKO v1: {path}')
+        }
+        make _ := digest["update"](chunk)
+        change checksum := crc32c(chunk, checksum)
+    }
+    yield [size, digest["hexdigest"](), checksum]
+}
+
+craft _copy_and_measure(source, output, chunk_size) {
+    make digest := hashlib["sha256"]()
+    vary checksum := 0
+    vary size := 0
+    # py-with: source.open('rb')
+    while true {
+        make chunk := stream["read"](chunk_size)
+        if (not chunk) {
+            break
+        }
+        make _ := output["write"](chunk)
+        change size := (size + len(chunk))
+        make _ := digest["update"](chunk)
+        change checksum := crc32c(chunk, checksum)
+    }
+    yield [size, digest["hexdigest"](), checksum]
+}
+
+craft _resolve_output_directory(output_dir, default) {
+    # py-try
+    make directory := pick((output_dir != nothing), Path(output_dir)["expanduser"]()["resolve"](), default)
+    # py-except (OSError, RuntimeError, TypeError, ValueError)
+    # py-stmt: raise NekoError(f'cannot resolve output directory: {error}') from error
+    if (not directory["is_dir"]()) {
+        # py-stmt: raise NekoError(f'output directory does not exist: {directory}')
+    }
+    yield directory
+}
+
+craft pack_files(first_path, second_path) {
+    # Create a verified, recoverable NEKO v1 container.
+    make _ := _validate_chunk_size(chunk_size)
+    if ((max_bytes != nothing) and (isinstance(max_bytes, bool) or (not isinstance(max_bytes, int)) or (max_bytes < 0))) {
+        # py-stmt: raise NekoError('max_bytes must be a non-negative integer or None')
+    }
+    make first := _open_regular_file(first_path)
+    make second := _open_regular_file(second_path)
+    # py-try
+    if os["path"]["samefile"](first, second) {
+        # py-stmt: raise NekoError('the two inputs must be different files')
+    }
+    # py-except OSError
+    # py-stmt: raise NekoError(f'cannot compare input file identities: {error}') from error
+    make first_name := _safe_source_name(first["name"], "first filename")
+    make second_name := _safe_source_name(second["name"], "second filename")
+    make first_extension := _source_extension(first_name)
+    make second_extension := _source_extension(second_name)
+    each _item in [["first", first_extension], ["second", second_extension]] {
+        if (len(extension["encode"]("utf-8")) > _MAX_EXTENSION_BYTES) {
+            # py-stmt: raise NekoError(f'{label} source extension exceeds {_MAX_EXTENSION_BYTES} UTF-8 bytes')
+        }
+    }
+    make first_code := extension_pair(first_name)
+    make second_code := extension_pair(second_name)
+    make extension_code := compose_extension_codes(first_code, second_code)
+    # py-assign: first_size, first_sha, first_crc = _measure_file(first, chunk_size)
+    vary _tmp_assign := _measure_file(first, chunk_size)
+    make first_size := _tmp_assign[0]
+    make first_sha := _tmp_assign[1]
+    make first_crc := _tmp_assign[2]
+    # py-assign: second_size, second_sha, second_crc = _measure_file(second, chunk_size)
+    change _tmp_assign := _measure_file(second, chunk_size)
+    make second_size := _tmp_assign[0]
+    make second_sha := _tmp_assign[1]
+    make second_crc := _tmp_assign[2]
+    make total_bytes := (first_size + second_size)
+    if ((total_bytes > _MAX_U64) or ((max_bytes != nothing) and (total_bytes > max_bytes))) {
+        # py-stmt: raise NekoError('combined input exceeds the configured byte limit')
+    }
+    make metadata := (((first_name["encode"]("utf-8") + second_name["encode"]("utf-8")) + first_extension["encode"]("utf-8")) + second_extension["encode"]("utf-8"))
+    make header_size := (_FIXED["size"] + len(metadata))
+    make offset_a := header_size
+    make offset_b := (offset_a + first_size)
+    make end_offset := (offset_b + second_size)
+    if ((header_size > _MAX_HEADER_BYTES) or (end_offset > _MAX_U64)) {
+        # py-stmt: raise NekoError('NEKO v1 header or payload offsets exceed format limits')
+    }
+    make fields := [_MAGIC, header_size, _VERSION, extension_code["encode"]("ascii"), 0, 2, len(first_name["encode"]("utf-8")), len(second_name["encode"]("utf-8")), len(first_extension["encode"]("utf-8")), len(second_extension["encode"]("utf-8")), offset_a, first_size, offset_b, second_size, bytes["fromhex"](first_sha), bytes["fromhex"](second_sha), first_crc, second_crc, 0]
+    make header_crc := crc32c((_FIXED["pack"]() + metadata))
+    make fixed_header := _FIXED["pack"](header_crc)
+    make directory := _resolve_output_directory(output_dir, first["parent"])
+    make destination := (directory / text(_safe_output_name(output_name)) ++ "." ++ text(extension_code))
+    each source in [first, second] {
+        if (destination == source) {
+            # py-stmt: raise NekoError('NEKO container output must not overwrite an input')
+        }
+        if destination["exists"]() {
+            # py-try
+            if os["path"]["samefile"](destination, source) {
+                # py-stmt: raise NekoError('NEKO container output must not refer to an input')
+            }
+            # py-except OSError
+            # py-stmt: raise NekoError(f'cannot compare output and input identities: {error}') from error
+        }
+    }
+    if (destination["exists"]() and (not overwrite)) {
+        # py-stmt: raise NekoError(f'NEKO container already exists: {destination}')
+    }
+    vary temporary := nothing
+    # py-try
+    # py-with: tempfile.NamedTemporaryFile(mode='wb', prefix='.neko-container-', suffix='.tmp', dir=directory, delete=False)
+    change temporary := Path(output["name"])
+    make _ := output["write"](fixed_header)
+    make _ := output["write"](metadata)
+    each _item in [[first, [first_size, first_sha, first_crc]], [second, [second_size, second_sha, second_crc]]] {
+        make actual := _copy_and_measure(source, output, chunk_size)
+        if (actual != expected) {
+            # py-stmt: raise NekoError(f'input changed while packing: {source}')
+        }
+    }
+    make _ := output["flush"]()
+    make _ := os["fsync"](output["fileno"]())
+    if overwrite {
+        make _ := os["replace"](temporary, destination)
+        change temporary := nothing
+    } else {
+        make _ := os["link"](temporary, destination)
+    }
+    yield inspect_container(destination, true, chunk_size)
+    # py-except FileExistsError
+    # py-stmt: raise NekoError(f'NEKO container already exists: {destination}') from error
+    # py-except NekoError
+    # py-stmt: raise
+    # py-except OSError
+    # py-stmt: raise NekoError(f'cannot publish NEKO container {destination}: {error}') from error
+    # py-finally
+    if (temporary != nothing) {
+        # py-try
+        make _ := temporary["unlink"](true)
+        # py-except OSError
+        # pass
+    }
+}
+
+craft _read_exact(stream, size, description) {
+    make value := stream["read"](size)
+    if (len(value) != size) {
+        # py-stmt: raise NekoError(f'truncated NEKO container while reading {description}')
+    }
+    yield value
+}
+
+craft _decode_metadata(raw, description) {
+    # py-try
+    yield raw["decode"]("utf-8")
+    # py-except UnicodeError
+    # py-stmt: raise NekoError(f'NEKO {description} is not valid UTF-8') from error
+}
+
+craft _verify_region(stream, offset, size, expected_sha, expected_crc, chunk_size, description) {
+    make _ := stream["seek"](offset)
+    make digest := hashlib["sha256"]()
+    vary checksum := 0
+    vary remaining := size
+    while remaining {
+        make chunk := stream["read"](min(chunk_size, remaining))
+        if (not chunk) {
+            # py-stmt: raise NekoError(f'truncated NEKO payload: {description}')
+        }
+        change remaining := (remaining - len(chunk))
+        make _ := digest["update"](chunk)
+        change checksum := crc32c(chunk, checksum)
+    }
+    if ((digest["hexdigest"]() != expected_sha) or (checksum != expected_crc)) {
+        # py-stmt: raise NekoError(f'NEKO payload integrity check failed: {description}')
+    }
+}
+
+craft inspect_container(path) {
+    # Validate header, metadata, payload ranges and (optionally) both payload hashes.
+    make _ := _validate_chunk_size(chunk_size)
+    # py-try
+    make container := Path(path)["expanduser"]()["resolve"](true)
+    if (not container["is_file"]()) {
+        # py-stmt: raise NekoError(f'NEKO container is not a regular file: {container}')
+    }
+    make file_size := container["stat"]()["st_size"]
+    # py-except (OSError, RuntimeError, TypeError, ValueError)
+    if isinstance(error, NekoError) {
+        # py-stmt: raise
+    }
+    # py-stmt: raise NekoError(f'cannot open NEKO container {path!s}: {error}') from error
+    # py-with: container.open('rb')
+    make fixed := _read_exact(stream, _FIXED["size"], "fixed header")
+    make fields := _FIXED["unpack"](fixed)
+    # py-assign: magic, header_size, version, extension_raw, flags, source_count, name_a_len, name_b_len, ext_a_len, ext_b_len, offset_a, size_a, offset_b, size_b, sha_a_raw, sha_b_raw, crc_a, crc_b, header_crc = fields
+    vary _tmp_assign := fields
+    make magic := _tmp_assign[0]
+    make header_size := _tmp_assign[1]
+    make version := _tmp_assign[2]
+    make extension_raw := _tmp_assign[3]
+    make flags := _tmp_assign[4]
+    make source_count := _tmp_assign[5]
+    make name_a_len := _tmp_assign[6]
+    make name_b_len := _tmp_assign[7]
+    make ext_a_len := _tmp_assign[8]
+    make ext_b_len := _tmp_assign[9]
+    make offset_a := _tmp_assign[10]
+    make size_a := _tmp_assign[11]
+    make offset_b := _tmp_assign[12]
+    make size_b := _tmp_assign[13]
+    make sha_a_raw := _tmp_assign[14]
+    make sha_b_raw := _tmp_assign[15]
+    make crc_a := _tmp_assign[16]
+    make crc_b := _tmp_assign[17]
+    make header_crc := _tmp_assign[18]
+    if ((magic != _MAGIC) or (version != _VERSION)) {
+        # py-stmt: raise NekoError('unsupported NEKO container magic or version')
+    }
+    if ((flags != 0) or (source_count != 2)) {
+        # py-stmt: raise NekoError('unsupported NEKO v1 flags or source count')
+    }
+    if (not ((_FIXED["size"] <= header_size) and (header_size <= _MAX_HEADER_BYTES))) {
+        # py-stmt: raise NekoError('invalid NEKO header size')
+    }
+    if ((name_a_len < 1) or (name_b_len < 1) or (name_a_len > _MAX_NAME_BYTES) or (name_b_len > _MAX_NAME_BYTES) or (ext_a_len > _MAX_EXTENSION_BYTES) or (ext_b_len > _MAX_EXTENSION_BYTES)) {
+        # py-stmt: raise NekoError('NEKO metadata length is outside supported bounds')
+    }
+    make metadata_size := (((name_a_len + name_b_len) + ext_a_len) + ext_b_len)
+    if (header_size != (_FIXED["size"] + metadata_size)) {
+        # py-stmt: raise NekoError('NEKO header size does not match metadata lengths')
+    }
+    make metadata := _read_exact(stream, metadata_size, "metadata")
+    make fixed_without_crc := _FIXED["pack"](0)
+    if (crc32c((fixed_without_crc + metadata)) != header_crc) {
+        # py-stmt: raise NekoError('NEKO header CRC32C check failed')
+    }
+    vary cursor := 0
+    vary name_a := _decode_metadata(metadata[slice_range(cursor, (cursor + name_a_len))], "first filename")
+    change cursor := (cursor + name_a_len)
+    vary name_b := _decode_metadata(metadata[slice_range(cursor, (cursor + name_b_len))], "second filename")
+    change cursor := (cursor + name_b_len)
+    make ext_a := _decode_metadata(metadata[slice_range(cursor, (cursor + ext_a_len))], "first extension")
+    change cursor := (cursor + ext_a_len)
+    make ext_b := _decode_metadata(metadata[slice_range(cursor, (cursor + ext_b_len))], "second extension")
+    change name_a := _safe_source_name(name_a, "first filename")
+    change name_b := _safe_source_name(name_b, "second filename")
+    if ((_source_extension(name_a) != ext_a) or (_source_extension(name_b) != ext_b)) {
+        # py-stmt: raise NekoError('NEKO source filename and extension metadata disagree')
+    }
+    # py-try
+    make extension_code := extension_raw["decode"]("ascii")
+    # py-except UnicodeError
+    # py-stmt: raise NekoError('NEKO extension code is not ASCII') from error
+    if (re["fullmatch"]("[a-z]{4}", extension_code) == nothing) {
+        # py-stmt: raise NekoError('NEKO extension code must contain four lowercase ASCII letters')
+    }
+    make expected_code := compose_extension_codes(extension_pair(name_a), extension_pair(name_b))
+    if (extension_code != expected_code) {
+        # py-stmt: raise NekoError('NEKO extension code does not match source filenames')
+    }
+    if ((offset_a != header_size) or (offset_b != (offset_a + size_a)) or (offset_b > (_MAX_U64 - size_b)) or ((offset_b + size_b) != file_size)) {
+        # py-stmt: raise NekoError('NEKO payload offsets or sizes are invalid')
+    }
+    if verify {
+        make _ := _verify_region(stream, offset_a, size_a, sha_a_raw["hex"](), crc_a, chunk_size, "part A")
+        make _ := _verify_region(stream, offset_b, size_b, sha_b_raw["hex"](), crc_b, chunk_size, "part B")
+    }
+    make part_a := NekoPartInfo(name_a, ext_a, extension_pair(name_a), size_a, sha_a_raw["hex"](), crc_a, offset_a)
+    make part_b := NekoPartInfo(name_b, ext_b, extension_pair(name_b), size_b, sha_b_raw["hex"](), crc_b, offset_b)
+    yield NekoContainerInfo(container, extension_code, version, [part_a, part_b], (size_a + size_b))
+}
+
+craft _disambiguate_names(parts) {
+    if (parts[0]["name"] != parts[1]["name"]) {
+        yield [parts[0]["name"], parts[1]["name"]]
+    }
+    craft with_marker(name, marker) {
+        make dot := name["rfind"](".")
+        if (dot > 0) {
+            yield text(name[slice_range(0, dot)]) ++ "." ++ text(marker) ++ text(name[slice_range(dot, nothing)])
+        }
+        yield text(name) ++ "." ++ text(marker)
+    }
+
+    yield [with_marker(parts[0]["name"], "a"), with_marker(parts[1]["name"], "b")]
+}
+
+craft unpack_container(path) {
+    # Verify then publish both original files into one directory atomically.
+    make _ := _validate_chunk_size(chunk_size)
+    make info := inspect_container(path, true, chunk_size)
+    # py-try
+    make directory := pick((output_dir != nothing), Path(output_dir)["expanduser"]()["resolve"](), info["path"]["parent"])
+    make _ := directory["mkdir"](true, true)
+    # py-except (OSError, RuntimeError, TypeError, ValueError)
+    # py-stmt: raise NekoError(f'cannot prepare extraction directory: {error}') from error
+    make base_name := _safe_output_name(info["path"]["stem"])
+    make destination := (directory / base_name)
+    if (destination["exists"]() and (not overwrite)) {
+        # py-stmt: raise NekoError(f'NEKO extraction directory already exists: {destination}')
+    }
+    if (destination["exists"]() and (not destination["is_dir"]())) {
+        # py-stmt: raise NekoError(f'NEKO extraction destination is not a directory: {destination}')
+    }
+    make names := _disambiguate_names(info["parts"])
+    make stage := Path(tempfile["mkdtemp"]("." ++ text(base_name) ++ ".neko-", directory))
+    # py-try
+    # py-with: info.path.open('rb')
+    each _item in zip(info["parts"], names) {
+        make target := (stage / name)
+        make digest := hashlib["sha256"]()
+        vary checksum := 0
+        vary remaining := part["size"]
+        make _ := source["seek"](part["offset"])
+        # py-with: target.open('xb')
+        while remaining {
+            make chunk := source["read"](min(chunk_size, remaining))
+            if (not chunk) {
+                # py-stmt: raise NekoError(f'truncated NEKO payload while extracting {part.name}')
+            }
+            make _ := output["write"](chunk)
+            change remaining := (remaining - len(chunk))
+            make _ := digest["update"](chunk)
+            change checksum := crc32c(chunk, checksum)
+        }
+        make _ := output["flush"]()
+        make _ := os["fsync"](output["fileno"]())
+        if ((digest["hexdigest"]() != part["sha256"]) or (checksum != part["crc32c"])) {
+            # py-stmt: raise NekoError(f'NEKO payload integrity check failed while extracting {part.name}')
+        }
+    }
+    vary backup := nothing
+    if destination["exists"]() {
+        change backup := (directory / "." ++ text(base_name) ++ ".backup-" ++ text(uuid["uuid4"]()["hex"]))
+        make _ := os["replace"](destination, backup)
+    }
+    # py-try
+    make _ := os["replace"](stage, destination)
+    # py-except OSError
+    if ((backup != nothing) and backup["exists"]()) {
+        make _ := os["replace"](backup, destination)
+    }
+    # py-stmt: raise
+    if (backup != nothing) {
+        make _ := shutil["rmtree"](backup)
+    }
+    yield NekoUnpackedArtifact(destination, [(destination / names[0]), (destination / names[1])])
+    # py-except NekoError
+    # py-stmt: raise
+    # py-except OSError
+    # py-stmt: raise NekoError(f'cannot extract NEKO container {info.path}: {error}') from error
+    # py-finally
+    if stage["exists"]() {
+        make _ := shutil["rmtree"](stage, true)
+    }
+}
+
+craft plan_launch(info) {
+    # Choose a stable presentation mode without executing payloads.
+    make image := ["png", "jpg", "jpeg", "gif", "bmp", "webp", "tif", "tiff"]
+    make audio := ["wav", "mp3", "flac", "ogg", "opus", "m4a", "aac", "aiff"]
+    make video := ["mp4", "mkv", "mov", "avi", "webm", "m4v"]
+    make text := ["txt", "md", "json", "csv", "xml", "yaml", "yml", "rpr", "py", "c", "h"]
+    make extensions := "[part.source_extension.casefold() for part in info.parts]"
+    make extension_set := set(extensions)
+    if (bin_op("BitAnd", extension_set, image) and bin_op("BitAnd", extension_set, audio)) {
+        vary mode := "synchronized-image-audio"
+    } else {
+        if (sum("(extension in audio for extension in extensions)") == 2) {
+            vary mode := "dual-audio-inspector"
+        } else {
+            if (bin_op("BitAnd", extension_set, video) and bin_op("BitAnd", extension_set, audio)) {
+                vary mode := "video-audio-inspector"
+            } else {
+                if bin_op("BitAnd", extension_set, text) {
+                    vary mode := "document-and-payload-inspector"
+                } else {
+                    vary mode := "dual-payload-inspector"
+                }
+            }
+        }
+    }
+    yield NekoLaunchPlan(info["path"], info["extension_code"], mode, [info["parts"][0]["name"], info["parts"][1]["name"]], true, false)
+}
+
+# class NekoRuntime
+# Explicit adapter router.
+#
+#     This registry is a routing boundary, not an operating-system sandbox.
+#     Trusted host adapters must use Reaper's existing capability authority.
+#     No module is discovered or executed merely because it is inside a file.
+#
+craft NekoRuntime____init__(self) {
+    # py-ann: self._handlers: dict[str, tuple[Callable[[Path, NekoPartInfo], object], str]] = {}
+}
+
+craft NekoRuntime__register_handler(self, extension, handler) {
+    if (not isinstance(extension, str)) {
+        # py-stmt: raise NekoError('adapter extension must be text')
+    }
+    vary normalized := pick(extension["startswith"]("."), extension[slice_range(1, nothing)], extension)
+    change normalized := normalized["casefold"]()
+    if (re["fullmatch"]("[a-z0-9][a-z0-9_-]{0,254}", normalized, re["ASCII"]) == nothing) {
+        # py-stmt: raise NekoError('adapter extension must be a simple ASCII suffix')
+    }
+    if (not callable(handler)) {
+        # py-stmt: raise NekoError('adapter handler must be callable')
+    }
+    if (not (capability in ["inspect", "execute"])) {
+        # py-stmt: raise NekoError("adapter capability must be 'inspect' or 'execute'")
+    }
+    if (normalized in self["_handlers"]) {
+        # py-stmt: raise NekoError(f'adapter already registered for .{normalized}')
+    }
+    # py-assign: self._handlers[normalized] = (handler, capability)
+    vary _tmp_assign := [handler, capability]
+}
+
+craft NekoRuntime__open(self, path) {
+    make info := inspect_container(path)
+    make plan := plan_launch(info)
+    make unpacked := unpack_container(info["path"], output_dir, overwrite)
+    make results := []
+    each _item in zip(info["parts"], unpacked["parts"]) {
+        make registered := self["_handlers"]["get"](part["source_extension"]["casefold"]())
+        if (registered == nothing) {
+            make _ := results["append"](NekoAdapterResult(part["source_extension"], "none", "unhandled", "no adapter is registered; payload was only extracted"))
+            continue
+        }
+        # py-assign: handler, capability = registered
+        vary _tmp_assign := registered
+        make handler := _tmp_assign[0]
+        make capability := _tmp_assign[1]
+        if ((capability == "execute") and (not allow_execution)) {
+            make _ := results["append"](NekoAdapterResult(part["source_extension"], capability, "blocked", "execution requires an explicit host grant"))
+            continue
+        }
+        # py-try
+        make detail := handler(extracted_path, part)
+        make _ := results["append"](NekoAdapterResult(part["source_extension"], capability, "handled", str((detail or ""))))
+        # py-except Exception
+        make _ := results["append"](NekoAdapterResult(part["source_extension"], capability, "error", str(error)))
+    }
+    yield NekoOpenResult(plan, unpacked, tuple(results))
+}
+
+craft main(argv) {
+    # py-import: import argparse
+    make parser := argparse["ArgumentParser"]("reaper-neko", "Create, inspect, unpack and route verified NEKO containers.")
+    make commands := parser["add_subparsers"]("command", true)
+    make extension_parser := commands["add_parser"]("extension")
+    make _ := extension_parser["add_argument"]("path")
+    make code_parser := commands["add_parser"]("combine-extension")
+    make _ := code_parser["add_argument"]("first")
+    make _ := code_parser["add_argument"]("second")
+    make compose_parser := commands["add_parser"]("compose")
+    make _ := compose_parser["add_argument"]("first")
+    make _ := compose_parser["add_argument"]("second")
+    make _ := compose_parser["add_argument"]("--output-dir", Path)
+    make _ := compose_parser["add_argument"]("--name", "output_name")
+    make _ := compose_parser["add_argument"]("--overwrite", "store_true")
+    make _ := compose_parser["add_argument"]("--chunk-size", int, _DEFAULT_CHUNK_SIZE)
+    make _ := compose_parser["add_argument"]("--max-bytes", int)
+    make pack_parser := commands["add_parser"]("pack")
+    make _ := pack_parser["add_argument"]("first")
+    make _ := pack_parser["add_argument"]("second")
+    make _ := pack_parser["add_argument"]("--output-dir", Path)
+    make _ := pack_parser["add_argument"]("--name", "output_name")
+    make _ := pack_parser["add_argument"]("--overwrite", "store_true")
+    make _ := pack_parser["add_argument"]("--chunk-size", int, _DEFAULT_CHUNK_SIZE)
+    make _ := pack_parser["add_argument"]("--max-bytes", int)
+    make inspect_parser := commands["add_parser"]("inspect")
+    make _ := inspect_parser["add_argument"]("container")
+    make _ := inspect_parser["add_argument"]("--metadata-only", "store_true")
+    make unpack_parser := commands["add_parser"]("unpack")
+    make _ := unpack_parser["add_argument"]("container")
+    make _ := unpack_parser["add_argument"]("--output-dir", Path)
+    make _ := unpack_parser["add_argument"]("--overwrite", "store_true")
+    make open_parser := commands["add_parser"]("open")
+    make _ := open_parser["add_argument"]("container")
+    make _ := open_parser["add_argument"]("--output-dir", Path)
+    make _ := open_parser["add_argument"]("--overwrite", "store_true")
+    make catalog_parser := commands["add_parser"]("catalog")
+    make catalog_commands := catalog_parser["add_subparsers"]("catalog_command", true)
+    make _ := catalog_commands["add_parser"]("validate")
+    make catalog_list := catalog_commands["add_parser"]("list")
+    make _ := catalog_list["add_argument"]("--category", ["core-runtime", "language-adapter", "runtime-domain"])
+    make _ := catalog_list["add_argument"]("--json", "store_true", "as_json")
+    make catalog_show := catalog_commands["add_parser"]("show")
+    make _ := catalog_show["add_argument"]("module_id")
+    make _ := catalog_show["add_argument"]("--json", "store_true", "as_json")
+    make args := parser["parse_args"](argv)
+    # py-try
+    if (args["command"] == "extension") {
+        emit extension_pair(args["path"])
+        yield 0
+    }
+    if (args["command"] == "combine-extension") {
+        emit compose_extension_codes(extension_pair(args["first"]), extension_pair(args["second"]))
+        yield 0
+    }
+    if (args["command"] == "compose") {
+        # py-import: from .neko import compose_files
+        vary artifact := compose_files(args["first"], args["second"], args["output_dir"], args["output_name"], args["overwrite"], args["chunk_size"], args["max_bytes"])
+        emit "output=" ++ text(artifact["output_path"]) ++ " bytes=" ++ text(artifact["source_bytes"]) ++ " extension=." ++ text(artifact["extension_code"]) ++ " first_sha256=" ++ text(artifact["source_hashes"][0]) ++ " second_sha256=" ++ text(artifact["source_hashes"][1])
+        yield 0
+    }
+    if (args["command"] == "pack") {
+        vary info := pack_files(args["first"], args["second"], args["output_dir"], args["output_name"], args["overwrite"], args["chunk_size"], args["max_bytes"])
+        emit "container=" ++ text(info["path"]) ++ " extension=." ++ text(info["extension_code"]) ++ " bytes=" ++ text(info["total_bytes"]) ++ " parts=2 version=" ++ text(info["version"])
+        yield 0
+    }
+    if (args["command"] == "inspect") {
+        vary info := inspect_container(args["container"], (not args["metadata_only"]))
+        emit "NEKO v" ++ text(info["version"]) ++ " ." ++ text(info["extension_code"]) ++ " bytes=" ++ text(info["total_bytes"]) ++ " verified=" ++ text((not args["metadata_only"]))
+        each _item in enumerate(info["parts"]) {
+            emit "part_" ++ text(index) ++ "=" ++ text(part["name"]) ++ " source_ext=." ++ text(part["source_extension"]) ++ " size=" ++ text(part["size"]) ++ " sha256=" ++ text(part["sha256"]) ++ " offset=" ++ text(part["offset"])
+        }
+        yield 0
+    }
+    if (args["command"] == "unpack") {
+        vary artifact := unpack_container(args["container"], args["output_dir"], args["overwrite"])
+        emit "directory=" ++ text(artifact["directory"])
+        each part in artifact["parts"] {
+            emit "part=" ++ text(part)
+        }
+        yield 0
+    }
+    if (args["command"] == "open") {
+        make result := NekoRuntime()["open"](args["container"], args["output_dir"], args["overwrite"])
+        emit "mode=" ++ text(result["plan"]["mode"]) ++ " automatic_execution=" ++ text(str(result["plan"]["automatic_execution"])["lower"]())
+        each adapter in result["adapters"] {
+            emit "adapter=" ++ text((adapter["extension"] or "(none)")) ++ " capability=" ++ text(adapter["capability"]) ++ " status=" ++ text(adapter["status"])
+        }
+        yield 0
+    }
+    if (args["command"] == "catalog") {
+        # py-import: from .neko_profiles import NekoProfileRegistry, NekoProfileError
+        make registry := NekoProfileRegistry["load"]()
+        if (args["catalog_command"] == "validate") {
+            emit "NEKO profile catalog: " ++ text(len(registry["modules"])) ++ " modules; " ++ text(len(registry["adapter_modules"]())) ++ " adapter families catalog-only"
+            yield 0
+        }
+        if (args["catalog_command"] == "list") {
+            make modules := registry["list_modules"](args["category"])
+            if args["as_json"] {
+                # py-import: import json
+                emit json["dumps"]("[item.as_dict() for item in modules]", false, 2)
+            } else {
+                each item in modules {
+                    emit text(item["id"]) ++ " [" ++ text(item["category"]) ++ "] " ++ text(item["title"])
+                }
+            }
+            yield 0
+        }
+        make module := registry["get"](args["module_id"])
+        if args["as_json"] {
+            # py-import: import json
+            emit json["dumps"](module["as_dict"](), false, 2)
+        } else {
+            emit text(module["title"]) ++ " (" ++ text(module["id"]) ++ ")"
+            emit "Worksheet: " ++ text(module["sheet"])
+            emit "Category: " ++ text(module["category"])
+            emit "Vocabulary: " ++ text(", "["join"](module["vocabulary"]))
+            emit "Readiness: " ++ text(module["adapter_readiness"])
+        }
+        yield 0
+    }
+    # py-except NekoError
+    make _ := parser["exit"](2, "reaper-neko: " ++ text(error) ++ "\n")
+    # py-except Exception
+    if (args["command"] == "catalog") {
+        make _ := parser["exit"](2, "reaper-neko catalog: " ++ text(error) ++ "\n")
+    }
+    # py-stmt: raise
+    yield 2
+}

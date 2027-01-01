@@ -1,0 +1,603 @@
+# Converted from Python: tools/lower_web_plan.py
+# Target language: Reaper (.rpr)
+
+# Lower a validated Reaper web render plan into typed C17 node records.
+#
+# This is an adapter for the existing C17 render-plan validator. It does not
+# compile Reaper functions, execute event handlers, or claim native .rpr AOT.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import math
+# py-import: import re
+# py-import: from typing import Any
+# py-import: from reaper.web_typed_ui_ir import TypedUIApplication, create_typed_ui_ir
+make PLAN_SCHEMA := "reaper.web.render-plan.v1"
+make MAX_SIGNALS := 16384
+make MAX_BINDINGS := 262144
+make MAX_ROUTES := 16384
+make ROLES := {"screen": "REAPER_WEB_ROLE_SCREEN", "stack": "REAPER_WEB_ROLE_STACK", "row": "REAPER_WEB_ROLE_ROW", "grid": "REAPER_WEB_ROLE_GRID", "text": "REAPER_WEB_ROLE_TEXT", "heading": "REAPER_WEB_ROLE_HEADING", "button": "REAPER_WEB_ROLE_BUTTON", "input": "REAPER_WEB_ROLE_INPUT", "form": "REAPER_WEB_ROLE_FORM", "image": "REAPER_WEB_ROLE_IMAGE", "link": "REAPER_WEB_ROLE_LINK", "list": "REAPER_WEB_ROLE_LIST", "list_item": "REAPER_WEB_ROLE_LIST_ITEM", "canvas": "REAPER_WEB_ROLE_CANVAS", "component": "REAPER_WEB_ROLE_COMPONENT", "slot": "REAPER_WEB_ROLE_SLOT", "divider": "REAPER_WEB_ROLE_DIVIDER", "modal": "REAPER_WEB_ROLE_MODAL", "menu": "REAPER_WEB_ROLE_MENU", "menu_item": "REAPER_WEB_ROLE_MENU_ITEM", "table": "REAPER_WEB_ROLE_TABLE", "table_row": "REAPER_WEB_ROLE_TABLE_ROW", "table_cell": "REAPER_WEB_ROLE_TABLE_CELL"}
+make PROPERTY_KEYS := {"text": "REAPER_WEB_PROPERTY_TEXT", "label": "REAPER_WEB_PROPERTY_LABEL", "value": "REAPER_WEB_PROPERTY_VALUE", "placeholder": "REAPER_WEB_PROPERTY_PLACEHOLDER", "alt": "REAPER_WEB_PROPERTY_ALT", "url": "REAPER_WEB_PROPERTY_URL", "name": "REAPER_WEB_PROPERTY_NAME", "input_type": "REAPER_WEB_PROPERTY_INPUT_TYPE", "disabled": "REAPER_WEB_PROPERTY_DISABLED", "checked": "REAPER_WEB_PROPERTY_CHECKED", "required": "REAPER_WEB_PROPERTY_REQUIRED", "multiple": "REAPER_WEB_PROPERTY_MULTIPLE", "selected": "REAPER_WEB_PROPERTY_SELECTED", "visible": "REAPER_WEB_PROPERTY_VISIBLE", "component": "REAPER_WEB_PROPERTY_COMPONENT", "accessible_name": "REAPER_WEB_PROPERTY_ACCESSIBLE_NAME", "role": "REAPER_WEB_PROPERTY_ROLE", "min": "REAPER_WEB_PROPERTY_MIN", "max": "REAPER_WEB_PROPERTY_MAX", "step": "REAPER_WEB_PROPERTY_STEP", "tab_index": "REAPER_WEB_PROPERTY_TAB_INDEX", "busy": "REAPER_WEB_PROPERTY_BUSY", "expanded": "REAPER_WEB_PROPERTY_EXPANDED", "pressed": "REAPER_WEB_PROPERTY_PRESSED", "title": "REAPER_WEB_PROPERTY_TITLE", "read_only": "REAPER_WEB_PROPERTY_READ_ONLY", "autofocus": "REAPER_WEB_PROPERTY_AUTOFOCUS"}
+make EVENT_KINDS := {"click": "REAPER_WEB_EVENT_CLICK", "input": "REAPER_WEB_EVENT_INPUT", "change": "REAPER_WEB_EVENT_CHANGE", "submit": "REAPER_WEB_EVENT_SUBMIT", "focus": "REAPER_WEB_EVENT_FOCUS", "blur": "REAPER_WEB_EVENT_BLUR", "key_down": "REAPER_WEB_EVENT_KEY_DOWN", "key_up": "REAPER_WEB_EVENT_KEY_UP", "pointer_down": "REAPER_WEB_EVENT_POINTER_DOWN", "pointer_up": "REAPER_WEB_EVENT_POINTER_UP"}
+make STYLE_KEYS := {"layout": "REAPER_WEB_STYLE_LAYOUT", "direction": "REAPER_WEB_STYLE_DIRECTION", "align": "REAPER_WEB_STYLE_ALIGN", "justify": "REAPER_WEB_STYLE_JUSTIFY", "gap": "REAPER_WEB_STYLE_GAP", "padding": "REAPER_WEB_STYLE_PADDING", "width": "REAPER_WEB_STYLE_WIDTH", "height": "REAPER_WEB_STYLE_HEIGHT", "min_width": "REAPER_WEB_STYLE_MIN_WIDTH", "max_width": "REAPER_WEB_STYLE_MAX_WIDTH", "surface": "REAPER_WEB_STYLE_SURFACE", "ink": "REAPER_WEB_STYLE_INK", "font_scale": "REAPER_WEB_STYLE_FONT_SCALE", "font_weight": "REAPER_WEB_STYLE_FONT_WEIGHT", "corner": "REAPER_WEB_STYLE_CORNER", "border": "REAPER_WEB_STYLE_BORDER", "overflow": "REAPER_WEB_STYLE_OVERFLOW", "motion": "REAPER_WEB_STYLE_MOTION", "opacity": "REAPER_WEB_STYLE_OPACITY", "display": "REAPER_WEB_STYLE_DISPLAY", "position": "REAPER_WEB_STYLE_POSITION", "grid_columns": "REAPER_WEB_STYLE_GRID_COLUMNS", "grid_rows": "REAPER_WEB_STYLE_GRID_ROWS", "z_index": "REAPER_WEB_STYLE_Z_INDEX", "margin": "REAPER_WEB_STYLE_MARGIN", "border_width": "REAPER_WEB_STYLE_BORDER_WIDTH", "line_height": "REAPER_WEB_STYLE_LINE_HEIGHT", "letter_spacing": "REAPER_WEB_STYLE_LETTER_SPACING", "flex_grow": "REAPER_WEB_STYLE_FLEX_GROW", "flex_shrink": "REAPER_WEB_STYLE_FLEX_SHRINK", "grid_column_gap": "REAPER_WEB_STYLE_GRID_COLUMN_GAP", "grid_row_gap": "REAPER_WEB_STYLE_GRID_ROW_GAP", "aspect_ratio": "REAPER_WEB_STYLE_ASPECT_RATIO", "order": "REAPER_WEB_STYLE_ORDER", "outline_width": "REAPER_WEB_STYLE_OUTLINE_WIDTH", "overflow_x": "REAPER_WEB_STYLE_OVERFLOW_X", "overflow_y": "REAPER_WEB_STYLE_OVERFLOW_Y", "text_align": "REAPER_WEB_STYLE_TEXT_ALIGN", "font_style": "REAPER_WEB_STYLE_FONT_STYLE", "text_decoration": "REAPER_WEB_STYLE_TEXT_DECORATION", "white_space": "REAPER_WEB_STYLE_WHITE_SPACE", "flex_wrap": "REAPER_WEB_STYLE_FLEX_WRAP", "object_fit": "REAPER_WEB_STYLE_OBJECT_FIT", "border_style": "REAPER_WEB_STYLE_BORDER_STYLE", "cursor": "REAPER_WEB_STYLE_CURSOR", "visibility": "REAPER_WEB_STYLE_VISIBILITY", "user_select": "REAPER_WEB_STYLE_USER_SELECT", "pointer_events": "REAPER_WEB_STYLE_POINTER_EVENTS", "text_transform": "REAPER_WEB_STYLE_TEXT_TRANSFORM", "font_family": "REAPER_WEB_STYLE_FONT_FAMILY"}
+make CONTAINER_ROLES := ["screen", "stack", "row", "grid", "heading", "button", "form", "link", "list", "list_item", "component", "slot", "modal", "menu", "menu_item", "table", "table_row", "table_cell"]
+make STYLE_TOKENS := {"layout": {"flow": "REAPER_WEB_TOKEN_LAYOUT_FLOW", "block": "REAPER_WEB_TOKEN_LAYOUT_BLOCK", "flex": "REAPER_WEB_TOKEN_LAYOUT_FLEX", "grid": "REAPER_WEB_TOKEN_LAYOUT_GRID"}, "direction": {"row": "REAPER_WEB_TOKEN_DIRECTION_ROW", "column": "REAPER_WEB_TOKEN_DIRECTION_COLUMN"}, "align": {"start": "REAPER_WEB_TOKEN_ALIGN_START", "center": "REAPER_WEB_TOKEN_ALIGN_CENTER", "end": "REAPER_WEB_TOKEN_ALIGN_END", "stretch": "REAPER_WEB_TOKEN_ALIGN_STRETCH", "baseline": "REAPER_WEB_TOKEN_ALIGN_BASELINE"}, "justify": {"start": "REAPER_WEB_TOKEN_JUSTIFY_START", "center": "REAPER_WEB_TOKEN_JUSTIFY_CENTER", "end": "REAPER_WEB_TOKEN_JUSTIFY_END", "space_between": "REAPER_WEB_TOKEN_JUSTIFY_SPACE_BETWEEN", "space_around": "REAPER_WEB_TOKEN_JUSTIFY_SPACE_AROUND", "space_evenly": "REAPER_WEB_TOKEN_JUSTIFY_SPACE_EVENLY"}, "surface": {"canvas": "REAPER_WEB_TOKEN_SURFACE_CANVAS", "panel": "REAPER_WEB_TOKEN_SURFACE_PANEL", "raised": "REAPER_WEB_TOKEN_SURFACE_RAISED", "inset": "REAPER_WEB_TOKEN_SURFACE_INSET", "action.primary": "REAPER_WEB_TOKEN_SURFACE_ACTION_PRIMARY", "action.secondary": "REAPER_WEB_TOKEN_SURFACE_ACTION_SECONDARY"}, "ink": {"text.primary": "REAPER_WEB_TOKEN_INK_PRIMARY", "text.secondary": "REAPER_WEB_TOKEN_INK_SECONDARY", "text.muted": "REAPER_WEB_TOKEN_INK_MUTED", "text.inverse": "REAPER_WEB_TOKEN_INK_INVERSE", "text.on_action": "REAPER_WEB_TOKEN_INK_ON_ACTION"}, "border": {"none": "REAPER_WEB_TOKEN_BORDER_NONE", "subtle": "REAPER_WEB_TOKEN_BORDER_SUBTLE", "strong": "REAPER_WEB_TOKEN_BORDER_STRONG", "focus": "REAPER_WEB_TOKEN_BORDER_FOCUS"}, "overflow": {"visible": "REAPER_WEB_TOKEN_OVERFLOW_VISIBLE", "hidden": "REAPER_WEB_TOKEN_OVERFLOW_HIDDEN", "clip": "REAPER_WEB_TOKEN_OVERFLOW_CLIP", "auto": "REAPER_WEB_TOKEN_OVERFLOW_AUTO", "scroll": "REAPER_WEB_TOKEN_OVERFLOW_SCROLL"}, "motion": {"none": "REAPER_WEB_TOKEN_MOTION_NONE", "standard": "REAPER_WEB_TOKEN_MOTION_STANDARD", "emphasized": "REAPER_WEB_TOKEN_MOTION_EMPHASIZED"}, "display": {"block": "REAPER_WEB_TOKEN_DISPLAY_BLOCK", "inline": "REAPER_WEB_TOKEN_DISPLAY_INLINE", "flex": "REAPER_WEB_TOKEN_DISPLAY_FLEX", "grid": "REAPER_WEB_TOKEN_DISPLAY_GRID", "none": "REAPER_WEB_TOKEN_DISPLAY_NONE"}, "position": {"static": "REAPER_WEB_TOKEN_POSITION_STATIC", "relative": "REAPER_WEB_TOKEN_POSITION_RELATIVE", "absolute": "REAPER_WEB_TOKEN_POSITION_ABSOLUTE", "fixed": "REAPER_WEB_TOKEN_POSITION_FIXED", "sticky": "REAPER_WEB_TOKEN_POSITION_STICKY"}, "overflow_x": {"visible": "REAPER_WEB_TOKEN_OVERFLOW_VISIBLE", "hidden": "REAPER_WEB_TOKEN_OVERFLOW_HIDDEN", "clip": "REAPER_WEB_TOKEN_OVERFLOW_CLIP", "auto": "REAPER_WEB_TOKEN_OVERFLOW_AUTO", "scroll": "REAPER_WEB_TOKEN_OVERFLOW_SCROLL"}, "overflow_y": {"visible": "REAPER_WEB_TOKEN_OVERFLOW_VISIBLE", "hidden": "REAPER_WEB_TOKEN_OVERFLOW_HIDDEN", "clip": "REAPER_WEB_TOKEN_OVERFLOW_CLIP", "auto": "REAPER_WEB_TOKEN_OVERFLOW_AUTO", "scroll": "REAPER_WEB_TOKEN_OVERFLOW_SCROLL"}, "text_align": {"start": "REAPER_WEB_TOKEN_TEXT_ALIGN_START", "center": "REAPER_WEB_TOKEN_TEXT_ALIGN_CENTER", "end": "REAPER_WEB_TOKEN_TEXT_ALIGN_END", "justify": "REAPER_WEB_TOKEN_TEXT_ALIGN_JUSTIFY"}, "font_style": {"normal": "REAPER_WEB_TOKEN_FONT_STYLE_NORMAL", "italic": "REAPER_WEB_TOKEN_FONT_STYLE_ITALIC"}, "text_decoration": {"none": "REAPER_WEB_TOKEN_TEXT_DECORATION_NONE", "underline": "REAPER_WEB_TOKEN_TEXT_DECORATION_UNDERLINE", "line_through": "REAPER_WEB_TOKEN_TEXT_DECORATION_LINE_THROUGH", "overline": "REAPER_WEB_TOKEN_TEXT_DECORATION_OVERLINE"}, "white_space": {"normal": "REAPER_WEB_TOKEN_WHITE_SPACE_NORMAL", "nowrap": "REAPER_WEB_TOKEN_WHITE_SPACE_NOWRAP", "pre": "REAPER_WEB_TOKEN_WHITE_SPACE_PRE", "pre_wrap": "REAPER_WEB_TOKEN_WHITE_SPACE_PRE_WRAP", "pre_line": "REAPER_WEB_TOKEN_WHITE_SPACE_PRE_LINE"}, "flex_wrap": {"nowrap": "REAPER_WEB_TOKEN_FLEX_WRAP_NOWRAP", "wrap": "REAPER_WEB_TOKEN_FLEX_WRAP_WRAP", "wrap_reverse": "REAPER_WEB_TOKEN_FLEX_WRAP_WRAP_REVERSE"}, "object_fit": {"contain": "REAPER_WEB_TOKEN_OBJECT_FIT_CONTAIN", "cover": "REAPER_WEB_TOKEN_OBJECT_FIT_COVER", "fill": "REAPER_WEB_TOKEN_OBJECT_FIT_FILL", "none": "REAPER_WEB_TOKEN_OBJECT_FIT_NONE", "scale_down": "REAPER_WEB_TOKEN_OBJECT_FIT_SCALE_DOWN"}, "border_style": {"none": "REAPER_WEB_TOKEN_BORDER_STYLE_NONE", "solid": "REAPER_WEB_TOKEN_BORDER_STYLE_SOLID", "dashed": "REAPER_WEB_TOKEN_BORDER_STYLE_DASHED", "dotted": "REAPER_WEB_TOKEN_BORDER_STYLE_DOTTED", "double": "REAPER_WEB_TOKEN_BORDER_STYLE_DOUBLE"}, "cursor": {"default": "REAPER_WEB_TOKEN_CURSOR_DEFAULT", "pointer": "REAPER_WEB_TOKEN_CURSOR_POINTER", "text": "REAPER_WEB_TOKEN_CURSOR_TEXT", "grab": "REAPER_WEB_TOKEN_CURSOR_GRAB", "not_allowed": "REAPER_WEB_TOKEN_CURSOR_NOT_ALLOWED"}, "visibility": {"visible": "REAPER_WEB_TOKEN_VISIBILITY_VISIBLE", "hidden": "REAPER_WEB_TOKEN_VISIBILITY_HIDDEN"}, "user_select": {"auto": "REAPER_WEB_TOKEN_USER_SELECT_AUTO", "none": "REAPER_WEB_TOKEN_USER_SELECT_NONE", "text": "REAPER_WEB_TOKEN_USER_SELECT_TEXT"}, "pointer_events": {"auto": "REAPER_WEB_TOKEN_POINTER_EVENTS_AUTO", "none": "REAPER_WEB_TOKEN_POINTER_EVENTS_NONE"}, "text_transform": {"none": "REAPER_WEB_TOKEN_TEXT_TRANSFORM_NONE", "uppercase": "REAPER_WEB_TOKEN_TEXT_TRANSFORM_UPPERCASE", "lowercase": "REAPER_WEB_TOKEN_TEXT_TRANSFORM_LOWERCASE", "capitalize": "REAPER_WEB_TOKEN_TEXT_TRANSFORM_CAPITALIZE"}, "font_family": {"ui_sans": "REAPER_WEB_TOKEN_FONT_FAMILY_UI_SANS", "ui_serif": "REAPER_WEB_TOKEN_FONT_FAMILY_UI_SERIF", "ui_mono": "REAPER_WEB_TOKEN_FONT_FAMILY_UI_MONO"}}
+make NUMERIC_STYLES := ["gap", "padding", "width", "height", "min_width", "max_width", "font_scale", "font_weight", "corner", "opacity", "grid_columns", "grid_rows", "z_index", "margin", "border_width", "line_height", "letter_spacing", "flex_grow", "flex_shrink", "grid_column_gap", "grid_row_gap", "aspect_ratio", "order", "outline_width"]
+make BOOLEAN_PROPERTIES := ["disabled", "checked", "required", "multiple", "selected", "visible", "busy", "expanded", "pressed", "read_only", "autofocus"]
+make NUMERIC_PROPERTIES := ["min", "max", "step", "tab_index"]
+# class LoweringError(ValueError)
+# Raised when a render plan cannot be represented by the C17 UI ABI.
+craft _require_pair(value, where) {
+    if ((not isinstance(value, list)) or (len(value) != 2) or (not isinstance(value[0], str))) {
+        # py-stmt: raise LoweringError(f'{where} must be a [name, value] pair')
+    }
+    yield [value[0], value[1]]
+}
+
+craft _fnv1a(value) {
+    vary result := 2166136261
+    each byte in value["encode"]("utf-8") {
+        # py-aug: result ^= byte
+        change result := bin_op("BitAnd", (result * 16777619), 4294967295)
+    }
+    # py-aug: result &= 2147483647
+    yield (result or 1)
+}
+
+craft _child_role_allowed(parent_role, child_role) {
+    if (parent_role == "list") {
+        yield (child_role == "list_item")
+    }
+    if (parent_role == "table") {
+        yield (child_role == "table_row")
+    }
+    if (parent_role == "table_row") {
+        yield (child_role == "table_cell")
+    }
+    if (parent_role == "menu") {
+        yield (child_role == "menu_item")
+    }
+    yield (parent_role in CONTAINER_ROLES)
+}
+
+craft _stable_ids(names, prefix) {
+    make result := {}
+    make occupied := {}
+    each name in names {
+        make value := _fnv1a(((prefix + ":") + name))
+        make previous := occupied["get"](value)
+        if ((previous != nothing) and (previous != name)) {
+            # py-stmt: raise LoweringError(f'stable ID collision between {previous!r} and {name!r}')
+        }
+        # py-assign: occupied[value] = name
+        vary _tmp_assign := name
+        # py-assign: result[name] = value
+        change _tmp_assign := value
+    }
+    yield result
+}
+
+craft _c_string(value) {
+    make encoded := value["encode"]("utf-8")
+    if (len(encoded) > 65535) {
+        # py-stmt: raise LoweringError('text value exceeds the C17 render-plan ABI limit')
+    }
+    make pieces := ["\""]
+    each byte in encoded {
+        if (byte == 0) {
+            # py-stmt: raise LoweringError('NUL bytes are not permitted in UI text')
+        }
+        if (byte == 34) {
+            make _ := pieces["append"]("\\\"")
+        } else {
+            if (byte == 92) {
+                make _ := pieces["append"]("\\\\")
+            } else {
+                if (byte == 10) {
+                    make _ := pieces["append"]("\\n")
+                } else {
+                    if (byte == 13) {
+                        make _ := pieces["append"]("\\r")
+                    } else {
+                        if (byte == 9) {
+                            make _ := pieces["append"]("\\t")
+                        } else {
+                            if ((32 <= byte) and (byte <= 126)) {
+                                make _ := pieces["append"](chr(byte))
+                            } else {
+                                make _ := pieces["append"]("\\" ++ text(byte))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    make _ := pieces["append"]("\"")
+    yield ""["join"](pieces)
+}
+
+craft _c_number(value) {
+    if isinstance(value, bool) {
+        # py-stmt: raise LoweringError('boolean is not a numeric UI value')
+    }
+    if isinstance(value, int) {
+        if ((value < (-(2 ** 63))) or (value > ((2 ** 63) - 1))) {
+            # py-stmt: raise LoweringError('integer does not fit the C17 render-plan ABI')
+        }
+        yield str(value)
+    }
+    if (not math["isfinite"](value)) {
+        # py-stmt: raise LoweringError('non-finite numbers are not permitted in a render plan')
+    }
+    vary rendered := format(value, ".17g")
+    if ((not ("." in rendered)) and (not ("e" in rendered["lower"]()))) {
+        change rendered := (rendered + ".0")
+    }
+    yield rendered
+}
+
+craft _property_initializer(name, value) {
+    make key := PROPERTY_KEYS["get"](name)
+    if (key == nothing) {
+        # py-stmt: raise LoweringError(f'unsupported property {name!r}')
+    }
+    if (name in BOOLEAN_PROPERTIES) {
+        if (not isinstance(value, bool)) {
+            # py-stmt: raise LoweringError(f'property {name!r} must be boolean')
+        }
+        yield (((("{.key = " + key) + ", .value_kind = REAPER_WEB_VALUE_BOOLEAN, .value.boolean = ") + pick(value, "1u", "0u")) + "}")
+    }
+    if (name in NUMERIC_PROPERTIES) {
+        if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+            # py-stmt: raise LoweringError(f'property {name!r} must be numeric')
+        }
+        if ((name == "step") and (value <= 0)) {
+            # py-stmt: raise LoweringError("property 'step' must be positive")
+        }
+        vary kind := pick(isinstance(value, int), "REAPER_WEB_VALUE_INTEGER", "REAPER_WEB_VALUE_NUMBER")
+        vary field := pick(isinstance(value, int), "integer", "number")
+        yield (((((((("{.key = " + key) + ", .value_kind = ") + kind) + ", .value.") + field) + " = ") + _c_number(value)) + "}")
+    }
+    if ((name == "value") and isinstance(value, [int, float]) and (not isinstance(value, bool))) {
+        vary kind := pick(isinstance(value, int), "REAPER_WEB_VALUE_INTEGER", "REAPER_WEB_VALUE_NUMBER")
+        vary field := pick(isinstance(value, int), "integer", "number")
+        yield (((((((("{.key = " + key) + ", .value_kind = ") + kind) + ", .value.") + field) + " = ") + _c_number(value)) + "}")
+    }
+    if (not isinstance(value, str)) {
+        # py-stmt: raise LoweringError(f'property {name!r} must be text')
+    }
+    make literal := _c_string(value)
+    yield ((("{.key = " + key) + ", .value_kind = REAPER_WEB_VALUE_TEXT, .value.text = {" ++ text(literal) ++ ", " ++ text(len(value["encode"]("utf-8"))) ++ "u}") + "}")
+}
+
+craft _style_initializer(name, value) {
+    make key := STYLE_KEYS["get"](name)
+    if (key == nothing) {
+        # py-stmt: raise LoweringError(f'unsupported style {name!r}')
+    }
+    if (name in NUMERIC_STYLES) {
+        if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+            # py-stmt: raise LoweringError(f'style {name!r} must be numeric')
+        }
+        if (((value < 0) and (not (name in ["order", "margin", "letter_spacing"]))) or (value > 1000000)) {
+            # py-stmt: raise LoweringError(f'style {name!r} is outside the C17 ABI range')
+        }
+        if ((name == "opacity") and (value > 1)) {
+            # py-stmt: raise LoweringError("style 'opacity' must be between 0 and 1")
+        }
+        if ((name == "font_scale") and (value > 8)) {
+            # py-stmt: raise LoweringError("style 'font_scale' must be at most 8")
+        }
+        if ((name == "font_weight") and ((value < 100) or (value > 900) or ((value % 100) != 0))) {
+            # py-stmt: raise LoweringError("style 'font_weight' must be 100..900 in steps of 100")
+        }
+        if ((name in ["grid_columns", "grid_rows"]) and ((value < 1) or (value > 64) or (int(value) != value))) {
+            # py-stmt: raise LoweringError(f'style {name!r} must be an integer from 1 to 64')
+        }
+        if ((name == "z_index") and (int(value) != value)) {
+            # py-stmt: raise LoweringError("style 'z_index' must be an integer")
+        }
+        if ((name == "order") and ((value < (-1000)) or (value > 1000) or (int(value) != value))) {
+            # py-stmt: raise LoweringError("style 'order' must be an integer from -1000 to 1000")
+        }
+        if ((name == "line_height") and ((value < 0.8) or (value > 4.0))) {
+            # py-stmt: raise LoweringError("style 'line_height' must be from 0.8 to 4.0")
+        }
+        if ((name == "aspect_ratio") and (value <= 0)) {
+            # py-stmt: raise LoweringError("style 'aspect_ratio' must be positive")
+        }
+        if ((name in ["flex_grow", "flex_shrink"]) and (value > 1000)) {
+            # py-stmt: raise LoweringError(f'style {name!r} must not exceed 1000')
+        }
+        if ((name in ["border_width", "outline_width"]) and (value > 64)) {
+            # py-stmt: raise LoweringError(f'style {name!r} must not exceed 64')
+        }
+        yield (((("{.key = " + key) + ", .value_kind = REAPER_WEB_STYLE_NUMBER, .value.number = ") + _c_number(value)) + "}")
+    }
+    if (not isinstance(value, str)) {
+        # py-stmt: raise LoweringError(f'style {name!r} must be a semantic token')
+    }
+    make token := STYLE_TOKENS["get"](name, {})["get"](value)
+    if (token == nothing) {
+        # py-stmt: raise LoweringError(f'unsupported {name!r} style token {value!r}')
+    }
+    yield (((("{.key = " + key) + ", .value_kind = REAPER_WEB_STYLE_TOKEN, .value.token = ") + token) + "}")
+}
+
+craft _normalise_plan(plan) {
+    if ((not isinstance(plan, list)) or (len(plan) != 6) or (plan[0] != PLAN_SCHEMA) or (not isinstance(plan[1], str)) or (not plan[1]) or (not isinstance(plan[2], list)) or any("(not isinstance(plan[index], list) for index in (3, 4, 5))")) {
+        # py-stmt: raise LoweringError('unsupported Reaper render-plan envelope')
+    }
+    if ((len(plan[3]) > MAX_SIGNALS) or (len(plan[4]) > MAX_BINDINGS) or (len(plan[5]) > MAX_ROUTES)) {
+        # py-stmt: raise LoweringError('signal, binding or route descriptors exceed the Reaper web limits')
+    }
+    make nodes := {}
+    make ordered_ids := []
+    make parent_of := {}
+    vary global_styles := []
+    vary has_global_style := false
+    make binding_instructions := []
+    make route_instructions := []
+    make signal_ids := []
+    each signal in plan[3] {
+        if ((not isinstance(signal, list)) or (len(signal) != 5) or (not isinstance(signal[0], str)) or (not signal[0]) or (signal[0] in signal_ids)) {
+            # py-stmt: raise LoweringError('invalid or duplicate Reaper signal descriptor')
+        }
+        make _ := signal_ids["append"](signal[0])
+    }
+    make expected_bindings := []
+    make binding_targets := set()
+    each descriptor in plan[4] {
+        if ((not isinstance(descriptor, list)) or (len(descriptor) != 4) or (descriptor[0] != "reaper.web.binding.v1") or (not all("(isinstance(value, str) for value in descriptor[1:])")) or (not (descriptor[1] in signal_ids)) or (not (descriptor[3] in ["text", "value", "checked", "disabled", "selected", "visible"]))) {
+            # py-stmt: raise LoweringError('invalid Reaper signal binding descriptor')
+        }
+        make target := [descriptor[2], descriptor[3]]
+        if (target in binding_targets) {
+            # py-stmt: raise LoweringError('duplicate Reaper signal binding target')
+        }
+        make _ := binding_targets["add"](target)
+        make _ := expected_bindings["append"]([descriptor[1], descriptor[2], descriptor[3]])
+    }
+    make expected_routes := []
+    make route_paths := set()
+    each descriptor in plan[5] {
+        if ((not isinstance(descriptor, list)) or (len(descriptor) != 3) or (descriptor[0] != "reaper.web.route.v1") or (not isinstance(descriptor[1], str)) or (not descriptor[1]["startswith"]("/")) or (not isinstance(descriptor[2], str))) {
+            # py-stmt: raise LoweringError('invalid Reaper route descriptor')
+        }
+        if (descriptor[1] in route_paths) {
+            # py-stmt: raise LoweringError('duplicate Reaper route path')
+        }
+        make _ := route_paths["add"](descriptor[1])
+        make _ := expected_routes["append"]([descriptor[1], descriptor[2]])
+    }
+    each _item in enumerate(plan[2]) {
+        if ((not isinstance(instruction, list)) or (not instruction) or (not isinstance(instruction[0], str))) {
+            # py-stmt: raise LoweringError(f'instruction {index} has an invalid shape')
+        }
+        make opcode := instruction[0]
+        if (opcode == "set_global_style") {
+            if (has_global_style or (len(instruction) != 2) or (not isinstance(instruction[1], list))) {
+                # py-stmt: raise LoweringError('invalid or duplicate set_global_style instruction')
+            }
+            change has_global_style := true
+            change global_styles := "[_require_pair(entry, 'global style') for entry in instruction[1]]"
+        } else {
+            if (opcode == "create_node") {
+                if (len(instruction) != 3) {
+                    # py-stmt: raise LoweringError('create_node requires node ID and role')
+                }
+                # py-assign: node_id, role = (instruction[1], instruction[2])
+                vary _tmp_assign := [instruction[1], instruction[2]]
+                make node_id := _tmp_assign[0]
+                make role := _tmp_assign[1]
+                if ((not isinstance(node_id, str)) or (not re["fullmatch"]("[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}", node_id)) or (node_id in nodes)) {
+                    # py-stmt: raise LoweringError(f'invalid or duplicate node ID {node_id!r}')
+                }
+                if ((not isinstance(role, str)) or (not (role in ROLES))) {
+                    # py-stmt: raise LoweringError(f'unsupported node role {role!r}')
+                }
+                # py-assign: nodes[node_id] = {'id': node_id, 'role': role, 'properties': [], 'styles': [], 'handlers': []}
+                vary _tmp_assign := {"id": node_id, "role": role, "properties": [], "styles": [], "handlers": []}
+                make _ := ordered_ids["append"](node_id)
+            } else {
+                if (opcode in ["set_property", "set_style", "bind_event"]) {
+                    make expected_length := 4
+                    if ((len(instruction) != expected_length) or (not isinstance(instruction[1], str)) or (not (instruction[1] in nodes))) {
+                        # py-stmt: raise LoweringError(f'{opcode} has an invalid target or shape')
+                    }
+                    vary node := nodes[instruction[1]]
+                    if (opcode == "set_property") {
+                        # py-assign: name, value = (instruction[2], instruction[3])
+                        vary _tmp_assign := [instruction[2], instruction[3]]
+                        make name := _tmp_assign[0]
+                        make value := _tmp_assign[1]
+                        if (not isinstance(name, str)) {
+                            # py-stmt: raise LoweringError('property name must be text')
+                        }
+                        if any("(pair[0] == name for pair in node['properties'])") {
+                            # py-stmt: raise LoweringError(f'duplicate property {name!r} on {instruction[1]!r}')
+                        }
+                        make _ := node["properties"]["append"]([name, value])
+                    } else {
+                        if (opcode == "set_style") {
+                            # py-assign: name, value = (instruction[2], instruction[3])
+                            vary _tmp_assign := [instruction[2], instruction[3]]
+                            make name := _tmp_assign[0]
+                            make value := _tmp_assign[1]
+                            if (not isinstance(name, str)) {
+                                # py-stmt: raise LoweringError('style name must be text')
+                            }
+                            if any("(pair[0] == name for pair in node['styles'])") {
+                                # py-stmt: raise LoweringError(f'duplicate style {name!r} on {instruction[1]!r}')
+                            }
+                            make _ := node["styles"]["append"]([name, value])
+                        } else {
+                            # py-assign: event_kind, handler_name = (instruction[2], instruction[3])
+                            vary _tmp_assign := [instruction[2], instruction[3]]
+                            make event_kind := _tmp_assign[0]
+                            make handler_name := _tmp_assign[1]
+                            if ((not isinstance(event_kind, str)) or (not (event_kind in EVENT_KINDS)) or (not isinstance(handler_name, str)) or (not re["fullmatch"]("[A-Za-z_][A-Za-z0-9_]*", handler_name, re["ASCII"]))) {
+                                # py-stmt: raise LoweringError('unsupported event kind or handler symbol')
+                            }
+                            if any("(entry[0] == event_kind for entry in node['handlers'])") {
+                                # py-stmt: raise LoweringError(f'duplicate {event_kind!r} event on {instruction[1]!r}')
+                            }
+                            make _ := node["handlers"]["append"]([event_kind, handler_name])
+                        }
+                    }
+                } else {
+                    if (opcode == "bind_signal") {
+                        if ((len(instruction) != 4) or (not all("(isinstance(value, str) for value in instruction[1:])"))) {
+                            # py-stmt: raise LoweringError('bind_signal requires signal, node and property names')
+                        }
+                        # py-assign: signal_id, node_id, property_name = instruction[1:]
+                        vary _tmp_assign := instruction[slice_range(1, nothing)]
+                        make signal_id := _tmp_assign[0]
+                        make node_id := _tmp_assign[1]
+                        make property_name := _tmp_assign[2]
+                        if (not (node_id in nodes)) {
+                            # py-stmt: raise LoweringError(f'bind_signal refers to unknown node {node_id!r}')
+                        }
+                        if (not (property_name in ["text", "value", "checked", "disabled", "selected", "visible"])) {
+                            # py-stmt: raise LoweringError(f'unsupported signal binding property {property_name!r}')
+                        }
+                        if (not signal_id) {
+                            # py-stmt: raise LoweringError('signal binding requires a non-empty signal ID')
+                        }
+                        make _ := binding_instructions["append"]([signal_id, node_id, property_name])
+                    } else {
+                        if (opcode == "register_route") {
+                            if ((len(instruction) != 3) or (not isinstance(instruction[1], str)) or (not instruction[1]["startswith"]("/")) or (not isinstance(instruction[2], str)) or (not (instruction[2] in nodes))) {
+                                # py-stmt: raise LoweringError('register_route requires an absolute path and existing node')
+                            }
+                            make _ := route_instructions["append"]([instruction[1], instruction[2]])
+                        } else {
+                            if (opcode == "append_child") {
+                                if ((len(instruction) != 3) or (not isinstance(instruction[1], str)) or (not isinstance(instruction[2], str))) {
+                                    # py-stmt: raise LoweringError('append_child requires text parent and child IDs')
+                                }
+                                # py-assign: parent_id, child_id = (instruction[1], instruction[2])
+                                vary _tmp_assign := [instruction[1], instruction[2]]
+                                make parent_id := _tmp_assign[0]
+                                make child_id := _tmp_assign[1]
+                                if ((not (parent_id in nodes)) or (not (child_id in nodes)) or (child_id in parent_of)) {
+                                    # py-stmt: raise LoweringError('append_child refers to a missing node or repeats a parent')
+                                }
+                                # py-assign: parent_of[child_id] = parent_id
+                                vary _tmp_assign := parent_id
+                            } else {
+                                # py-stmt: raise LoweringError(f'unsupported render-plan opcode {opcode!r}')
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (binding_instructions != expected_bindings) {
+        # py-stmt: raise LoweringError('render-plan signal bindings do not match binding descriptors')
+    }
+    if (route_instructions != expected_routes) {
+        # py-stmt: raise LoweringError('render-plan routes do not match route descriptors')
+    }
+    if (not ordered_ids) {
+        # py-stmt: raise LoweringError('render plan contains no UI nodes')
+    }
+    make root_id := ordered_ids[0]
+    if ((nodes[root_id]["role"] != "screen") or (root_id in parent_of)) {
+        # py-stmt: raise LoweringError('render plan root must be an unparented screen node')
+    }
+    if (len(parent_of) != (len(ordered_ids) - 1)) {
+        # py-stmt: raise LoweringError('every non-root node must have exactly one parent')
+    }
+    make ordered_nodes := []
+    vary ancestry := []
+    each _item in enumerate(ordered_ids) {
+        vary node := nodes[node_id]
+        if (index == 0) {
+            vary depth := 0
+            change ancestry := [node_id]
+        } else {
+            make parent_id := parent_of["get"](node_id)
+            if ((parent_id == nothing) or (not (parent_id in ancestry))) {
+                # py-stmt: raise LoweringError(f"node {node_id!r} is not in its parent's preorder subtree")
+            }
+            make parent_node := nodes[parent_id]
+            if (not _child_role_allowed(parent_node["role"], node["role"])) {
+                # py-stmt: raise LoweringError(f"role {parent_node['role']!r} cannot contain {node['role']!r}")
+            }
+            vary depth := (ancestry["index"](parent_id) + 1)
+            if (depth >= 128) {
+                # py-stmt: raise LoweringError('render tree exceeds the C17 depth limit')
+            }
+            change ancestry := ancestry[slice_range(0, depth)]
+            make _ := ancestry["append"](node_id)
+        }
+        # py-assign: node['depth'] = depth
+        vary _tmp_assign := depth
+        # py-assign: node['parent'] = parent_of.get(node_id)
+        change _tmp_assign := parent_of["get"](node_id)
+        make _ := ordered_nodes["append"](node)
+    }
+    if global_styles {
+        make root := nodes[root_id]
+        make local_keys := "{name for name, _ in root['styles']}"
+        make global_keys := set()
+        make merged := []
+        each _item in global_styles {
+            if (name in global_keys) {
+                # py-stmt: raise LoweringError(f'duplicate global style {name!r}')
+            }
+            make _ := global_keys["add"](name)
+            if (not (name in local_keys)) {
+                make _ := merged["append"]([name, value])
+            }
+        }
+        # py-assign: root['styles'] = merged + root['styles']
+        vary _tmp_assign := (merged + root["styles"])
+    }
+    each node in ordered_nodes {
+        if ((len(node["properties"]) > 32) or (len(node["styles"]) > 32) or (len(node["handlers"]) > 16)) {
+            # py-stmt: raise LoweringError('a node exceeds the C17 per-node descriptor limits')
+        }
+        if (node["role"] == "text") {
+            vary text_values := "[value for name, value in node['properties'] if name == 'text']"
+            if ((len(text_values) != 1) or (not isinstance(text_values[0], str))) {
+                # py-stmt: raise LoweringError('text role requires exactly one text property')
+            }
+            # py-assign: node['text'] = text_values[0]
+            vary _tmp_assign := text_values[0]
+            # py-assign: node['has_text'] = True
+            vary _tmp_assign := true
+            # py-assign: node['properties'] = [(name, value) for name, value in node['properties'] if name != 'text']
+            vary _tmp_assign := "[(name, value) for name, value in node['properties'] if name != 'text']"
+        } else {
+            if (node["role"] == "heading") {
+                vary text_values := "[value for name, value in node['properties'] if name == 'text']"
+                if (len(text_values) > 1) {
+                    # py-stmt: raise LoweringError('heading role has duplicate text values')
+                }
+                # py-assign: node['text'] = text_values[0] if text_values else ''
+                vary _tmp_assign := pick(text_values, text_values[0], "")
+                # py-assign: node['has_text'] = bool(text_values)
+                vary _tmp_assign := bool(text_values)
+                # py-assign: node['properties'] = [(name, value) for name, value in node['properties'] if name != 'text']
+                vary _tmp_assign := "[(name, value) for name, value in node['properties'] if name != 'text']"
+            } else {
+                # py-assign: node['text'] = ''
+                vary _tmp_assign := ""
+                # py-assign: node['has_text'] = False
+                vary _tmp_assign := false
+            }
+        }
+    }
+    make node_names := "[node['id'] for node in ordered_nodes]"
+    make node_ids := _stable_ids(node_names, "node")
+    make handler_names := sorted("{handler_name for node in ordered_nodes for _, handler_name in node['handlers']}")
+    make handler_ids := _stable_ids(handler_names, "handler")
+    each node in ordered_nodes {
+        # py-assign: node['numeric_id'] = node_ids[node['id']]
+        vary _tmp_assign := node_ids[node["id"]]
+        # py-assign: node['parent_numeric_id'] = node_ids[node['parent']] if node['parent'] else 0
+        change _tmp_assign := pick(node["parent"], node_ids[node["parent"]], 0)
+        # py-assign: node['compiled_handlers'] = [(EVENT_KINDS[event_kind], handler_ids[handler_name]) for event_kind, handler_name in node['handlers']]
+        change _tmp_assign := "[(EVENT_KINDS[event_kind], handler_ids[handler_name]) for event_kind, handler_name in node['handlers']]"
+    }
+    yield [ordered_nodes, {"node_ids": node_ids, "handler_ids": handler_ids, "application_id": plan[1], "signal_count": pick(isinstance(plan[3], list), len(plan[3]), 0), "binding_count": pick(isinstance(plan[4], list), len(plan[4]), 0), "route_count": pick(isinstance(plan[5], list), len(plan[5]), 0)}]
+}
+
+craft lower_plan_artifacts(plan, source_sha256) {
+    # Return deterministic C17 records and the immutable Typed UI IR.
+    # py-assign: nodes, metadata = _normalise_plan(plan)
+    vary _tmp_assign := _normalise_plan(plan)
+    make nodes := _tmp_assign[0]
+    make metadata := _tmp_assign[1]
+    if (source_sha256 == nothing) {
+        make encoded_plan := json["dumps"](plan, false, false, [",", ":"])
+        change source_sha256 := hashlib["sha256"](encoded_plan["encode"]("utf-8"))["hexdigest"]()
+    }
+    make typed_ir := create_typed_ui_ir(nodes, metadata, plan, source_sha256)
+    make property_arrays := []
+    make style_arrays := []
+    make handler_arrays := []
+    make node_initializers := []
+    vary property_total := 0
+    vary style_total := 0
+    vary handler_total := 0
+    vary text_count := 0
+    each _item in enumerate(nodes) {
+        make properties := "[_property_initializer(name, value) for name, value in node['properties']]"
+        make styles := "[_style_initializer(name, value) for name, value in node['styles']]"
+        make handlers := "['{.event_kind = ' + event_kind + ', .handler_id = ' + str(handler_id) + 'u}' for event_kind, handler_id in node['compiled_handlers']]"
+        if properties {
+            make _ := property_arrays["append"]((("static const ReaperWebProperty properties_" ++ text(index) ++ "[] = {\n    " + ",\n    "["join"](properties)) + "\n};"))
+        }
+        if styles {
+            make _ := style_arrays["append"]((("static const ReaperWebStyle styles_" ++ text(index) ++ "[] = {\n    " + ",\n    "["join"](styles)) + "\n};"))
+        }
+        if handlers {
+            make _ := handler_arrays["append"]((("static const ReaperWebHandler handlers_" ++ text(index) ++ "[] = {\n    " + ",\n    "["join"](handlers)) + "\n};"))
+        }
+        make text := node["text"]
+        make has_text := node["has_text"]
+        make text_initializer := pick(has_text, (((("{" + _c_string(text)) + ", ") + str(len(text["encode"]("utf-8")))) + "u}"), "{NULL, 0u}")
+        if has_text {
+            change text_count := (text_count + 1)
+        }
+        make parent := node["parent_numeric_id"]
+        make _ := node_initializers["append"]("    {\n        .node_id = " ++ text(node["numeric_id"]) ++ "u,\n        .parent_id = " ++ text(parent) ++ "u,\n        .depth = " ++ text(node["depth"]) ++ "u,\n        .role = " ++ text(ROLES[node["role"]]) ++ ",\n        .text = " ++ text(text_initializer) ++ ",\n        .properties = " ++ text(pick(properties, ("properties_" + str(index)), "NULL")) ++ ",\n        .property_count = " ++ text(len(properties)) ++ "u,\n        .styles = " ++ text(pick(styles, ("styles_" + str(index)), "NULL")) ++ ",\n        .style_count = " ++ text(len(styles)) ++ "u,\n        .handlers = " ++ text(pick(handlers, ("handlers_" + str(index)), "NULL")) ++ ",\n        .handler_count = " ++ text(len(handlers)) ++ "u,\n        .source_file_id = 0u, .source_start = 0u, .source_end = 0u\n    }")
+        change property_total := (property_total + len(properties))
+        change style_total := (style_total + len(styles))
+        change handler_total := (handler_total + len(handlers))
+    }
+    make node_count := len(nodes)
+    make instruction_capacity := ((((((node_count + text_count) + property_total) + style_total) + handler_total) + node_count) - 1)
+    make scratch_capacity := ((node_count * 2) + 1)
+    if ((node_count > 16384) or (instruction_capacity > 262144)) {
+        # py-stmt: raise LoweringError('render plan exceeds the C17 node or instruction limit')
+    }
+    make source := ["/* Generated by tools/lower_web_plan.py. Do not edit by hand. */", "#include \"reaper/web_render_plan.h\"", ""]
+    make _ := source["extend"](property_arrays)
+    make _ := source["extend"](style_arrays)
+    make _ := source["extend"](handler_arrays)
+    make _ := source["extend"](["", "static const char application_id[] = " ++ text(_c_string(metadata["application_id"])) ++ ";", "static const ReaperWebNode application_nodes[] = {", ",\n"["join"](node_initializers), "};", "static ReaperWebInstruction application_instructions[" ++ text(max(1, instruction_capacity)) ++ "u];", "static uint32_t application_scratch[" ++ text(scratch_capacity) ++ "u];", "static ReaperWebRenderPlan application_plan = {0u, 0u};", "static uint32_t application_plan_ready = 0u;", "", "uint32_t reaper_web_app_abi_version(void) { return 1u; }", "uint32_t reaper_web_app_application_id_ptr(void) { return (uint32_t)(uintptr_t)application_id; }", "uint32_t reaper_web_app_application_id_length(void) { return " ++ text(len(metadata["application_id"]["encode"]("utf-8"))) ++ "u; }", "uint32_t reaper_web_app_node_count(void) { return " ++ text(node_count) ++ "u; }", "uint32_t reaper_web_app_handler_count(void) { return " ++ text(len(metadata["handler_ids"])) ++ "u; }", "uint32_t reaper_web_app_instruction_capacity(void) { return " ++ text(instruction_capacity) ++ "u; }", "", "uint32_t reaper_web_app_plan_build(void) {", "    const ReaperWebDocument document = {application_nodes, " ++ text(node_count) ++ "u};", "    ReaperWebPlanDiagnostic diagnostic = {REAPER_WEB_PLAN_OK, 0u, 0u};", "    const ReaperWebPlanStatus status = reaper_web_plan_build(", "        &document, application_instructions,", "        " ++ text(instruction_capacity) ++ "u, application_scratch, " ++ text(scratch_capacity) ++ "u,", "        &application_plan, &diagnostic);", "    application_plan_ready = status == REAPER_WEB_PLAN_OK ? 1u : 0u;", "    return (uint32_t)status;", "}", "uint32_t reaper_web_app_instruction_count(void) {", "    return application_plan_ready ? (uint32_t)application_plan.instruction_count : 0u;", "}", ""])
+    make _ := source["append"]("uint32_t reaper_web_app_handler_name_ptr(uint32_t handler_id) {")
+    make _ := source["append"]("    switch (handler_id) {")
+    each _item in sorted(metadata["handler_ids"]["items"](), "lambda item: item[1]") {
+        make _ := source["append"]("        case " ++ text(handler_id) ++ "u: return (uint32_t)(uintptr_t)" ++ text(_c_string(name)) ++ ";")
+    }
+    make _ := source["extend"](["        default: return 0u;", "    }", "}", ""])
+    make _ := source["append"]("uint32_t reaper_web_app_handler_name_length(uint32_t handler_id) {")
+    make _ := source["append"]("    switch (handler_id) {")
+    each _item in sorted(metadata["handler_ids"]["items"](), "lambda item: item[1]") {
+        make _ := source["append"]("        case " ++ text(handler_id) ++ "u: return " ++ text(len(name["encode"]("utf-8"))) ++ "u;")
+    }
+    make _ := source["extend"](["        default: return 0u;", "    }", "}", ""])
+    make _ := source["append"]("uint32_t reaper_web_app_node_name_ptr(uint32_t node_id) {")
+    make _ := source["append"]("    switch (node_id) {")
+    each _item in sorted(metadata["node_ids"]["items"](), "lambda item: item[1]") {
+        make _ := source["append"]("        case " ++ text(node_id) ++ "u: return (uint32_t)(uintptr_t)" ++ text(_c_string(name)) ++ ";")
+    }
+    make _ := source["extend"](["        default: return 0u;", "    }", "}", ""])
+    make _ := source["append"]("uint32_t reaper_web_app_node_name_length(uint32_t node_id) {")
+    make _ := source["append"]("    switch (node_id) {")
+    each _item in sorted(metadata["node_ids"]["items"](), "lambda item: item[1]") {
+        make _ := source["append"]("        case " ++ text(node_id) ++ "u: return " ++ text(len(name["encode"]("utf-8"))) ++ "u;")
+    }
+    make _ := source["extend"](["        default: return 0u;", "    }", "}", ""])
+    make _ := source["append"]((("uint32_t reaper_web_app_signal_count(void) { return " + str(metadata["signal_count"])) + "u; }"))
+    make _ := source["append"]((("uint32_t reaper_web_app_binding_count(void) { return " + str(metadata["binding_count"])) + "u; }"))
+    make _ := source["append"]((("uint32_t reaper_web_app_route_count(void) { return " + str(metadata["route_count"])) + "u; }"))
+    make _ := source["append"]("")
+    yield ["\n"["join"](source), typed_ir]
+}
+
+craft lower_plan(plan) {
+    # Compatibility helper returning only the C17 application descriptor.
+    # py-assign: source, _ = lower_plan_artifacts(plan)
+    vary _tmp_assign := lower_plan_artifacts(plan)
+    make source := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    yield source
+}

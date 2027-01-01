@@ -1,0 +1,61 @@
+# Converted from Python: tests/test_editor_language_manifest.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make EDITOR := ((ROOT / "editors") / "vscode")
+craft load_json(path) {
+    # py-with: path.open('r', encoding='utf-8')
+    make value := json["load"](handle)
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise AssertionError(f'{path.relative_to(ROOT)} must contain a JSON object')
+    }
+    yield value
+}
+
+# class EditorLanguageManifestTests(unittest.TestCase)
+# @classmethod
+craft EditorLanguageManifestTests__setUpClass(cls) {
+    # py-assign: cls.package = load_json(EDITOR / 'package.json')
+    vary _tmp_assign := load_json((EDITOR / "package.json"))
+    make contributions := cls["package"]["contributes"]
+    # py-assign: cls.languages = {item['id']: item for item in contributions['languages']}
+    change _tmp_assign := "{item['id']: item for item in contributions['languages']}"
+    # py-assign: cls.grammars = {item['language']: item for item in contributions['grammars']}
+    change _tmp_assign := "{item['language']: item for item in contributions['grammars']}"
+}
+
+craft EditorLanguageManifestTests__test_reaper_has_dedicated_id_and_extensions(self) {
+    make language := self["languages"]["reaper"]
+    make _ := self["assertEqual"](language["extensions"], [".rpr", ".rpr2"])
+    make _ := self["assertNotIn"](".rpr", self["languages"]["most"]["extensions"])
+    make grammar_entry := self["grammars"]["reaper"]
+    make _ := self["assertEqual"](grammar_entry["scopeName"], "source.reaper")
+    make grammar := load_json((EDITOR / grammar_entry["path"]["removeprefix"]("./")))
+    make _ := self["assertEqual"](grammar["scopeName"], "source.reaper")
+    make _ := self["assertEqual"](grammar["fileTypes"], ["rpr", "rpr2"])
+}
+
+craft EditorLanguageManifestTests__test_most_is_separate_and_uses_reaper_comments(self) {
+    make _ := self["assertEqual"](self["languages"]["most"]["extensions"], [".most"])
+    make grammar_entry := self["grammars"]["most"]
+    make _ := self["assertEqual"](grammar_entry["scopeName"], "source.most")
+    make grammar := load_json((EDITOR / grammar_entry["path"]["removeprefix"]("./")))
+    make _ := self["assertEqual"](grammar["scopeName"], "source.most")
+    make _ := self["assertEqual"](grammar["fileTypes"], ["most"])
+    make comments := grammar["repository"]["comments"]["patterns"]
+    make _ := self["assertTrue"](any("(item.get('match') == '#[^\\\\n]*$' for item in comments)"))
+}
+
+craft EditorLanguageManifestTests__test_ka_and_genreflow_are_registered(self) {
+    make _ := self["assertEqual"](self["languages"]["ka"]["extensions"], [".ka"])
+    make _ := self["assertEqual"](self["grammars"]["ka"]["scopeName"], "source.ka")
+    make _ := self["assertEqual"](self["languages"]["genreflow"]["extensions"], [".gen"])
+    make _ := self["assertEqual"](self["grammars"]["genreflow"]["scopeName"], "source.genreflow")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

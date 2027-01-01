@@ -1,0 +1,830 @@
+# Converted from Python: reaper/hyter.py
+# Target language: Reaper (.rpr)
+
+# Hyter: deterministic Reaper-native framework planning and lock management.
+#
+# The semantic planner lives in hyter_core.rpr and executes through Reaper's
+# reference interpreter. This module owns bounded host I/O, canonical digests,
+# artifact publication and explicit snapshots; it never executes imported
+# framework code or performs framework runtime side effects.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: from collections import deque
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: import re
+# py-import: import struct
+# py-import: import sys
+# py-import: import tempfile
+# py-import: from typing import Any
+make HYTER_VERSION := "1.0.0"
+make PROJECT_SCHEMA := "reaper.hyter.project.v1"
+make REQUEST_SCHEMA := "reaper.hyter.request.v1"
+make STATE_SCHEMA := "reaper.hyter.state.v1"
+make LOCK_VERSION := 1
+make PLAN_MAGIC := "b'HYTERWF1'"
+make PLAN_HEADER := struct["Struct"]("<IQ")
+make MAX_MANIFEST_BYTES := ((16 * 1024) * 1024)
+make MAX_PLAN_BYTES := ((64 * 1024) * 1024)
+make MAX_PLANNER_STEPS := 25000000
+make MAX_FRAMEWORKS := 64
+make MAX_NODES := 65536
+make MAX_BRIDGES := 262144
+make MAX_TEXT := 4096
+make _SEMVER := re["compile"]("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:[-+][0-9A-Za-z.-]+)?$")
+make _IDENTIFIER := re["compile"]("^[A-Za-z][A-Za-z0-9_.-]{0,127}$")
+make _HEX_DIGEST := re["compile"]("^[0-9a-f]{64}$")
+make _ALLOWED_BRIDGES := ["sync_barrier", "state", "event", "before", "after", "io_barrier", "dependency", "tap", "telemetry"]
+# class HyterError(ValueError)
+# A manifest, plan, lock or snapshot violates the Hyter contract.
+craft _canonical_json(value) {
+    # py-try
+    yield json["dumps"](value, false, true, [",", ":"], false)["encode"]("utf-8")
+    # py-except (TypeError, ValueError, OverflowError)
+    # py-stmt: raise HyterError(f'value is not canonical JSON: {error}') from error
+}
+
+craft _unique_object(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise HyterError(f'duplicate JSON key: {key}')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft _read_json(path) {
+    # py-try
+    make raw := path["read_bytes"]()
+    # py-except OSError
+    # py-stmt: raise HyterError(f'cannot read {path}: {error}') from error
+    if (len(raw) > limit) {
+        # py-stmt: raise HyterError(f'{path} exceeds the {limit}-byte input limit')
+    }
+    # py-try
+    make value := json["loads"](raw["decode"]("utf-8"), _unique_object, "lambda token: (_ for _ in ()).throw(HyterError(f'non-finite JSON number is forbidden: {token}'))")
+    # py-except (UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise HyterError(f'{path} is not valid UTF-8 JSON: {error}') from error
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise HyterError(f'{path} must contain a JSON object')
+    }
+    yield value
+}
+
+craft _require_keys(value, allowed, label) {
+    make unknown := sorted((set(value) - allowed))
+    if unknown {
+        # py-stmt: raise HyterError(f"{label} contains unsupported field(s): {', '.join(unknown)}")
+    }
+}
+
+craft _require_text(value, label) {
+    if ((not isinstance(value, str)) or (not value) or (len(value) > MAX_TEXT)) {
+        # py-stmt: raise HyterError(f'{label} must be non-empty text of at most {MAX_TEXT} characters')
+    }
+    if ((pattern != nothing) and (pattern["fullmatch"](value) == nothing)) {
+        # py-stmt: raise HyterError(f'{label} has an invalid format: {value!r}')
+    }
+    if any("(ord(character) < 32 for character in value)") {
+        # py-stmt: raise HyterError(f'{label} contains a control character')
+    }
+    yield value
+}
+
+craft _require_bool(value, label, default) {
+    if (value == nothing) {
+        yield default
+    }
+    if (type(value) != bool) {
+        # py-stmt: raise HyterError(f'{label} must be boolean')
+    }
+    yield value
+}
+
+craft _require_int(value, label, minimum, maximum, default) {
+    if ((value == nothing) and (default != nothing)) {
+        change value := default
+    }
+    if ((type(value) != int) or (not ((minimum <= value) and (value <= maximum)))) {
+        # py-stmt: raise HyterError(f'{label} must be an integer in {minimum}..{maximum}')
+    }
+    yield value
+}
+
+craft _string_list(value, label) {
+    if (value == nothing) {
+        yield []
+    }
+    if ((not isinstance(value, list)) or (len(value) > max_items)) {
+        # py-stmt: raise HyterError(f'{label} must be a list with at most {max_items} entries')
+    }
+    make items := "[_require_text(item, f'{label}[{index}]') for index, item in enumerate(value)]"
+    if (len(set(items)) != len(items)) {
+        # py-stmt: raise HyterError(f'{label} must not contain duplicate entries')
+    }
+    yield items
+}
+
+craft _sha256_file(path) {
+    make digest := hashlib["sha256"]()
+    vary total := 0
+    # py-try
+    # py-with: path.open('rb')
+    while true {
+        make block := stream["read"]((1024 * 1024))
+        if (not block) {
+            break
+        }
+        change total := (total + len(block))
+        if (total > limit) {
+            # py-stmt: raise HyterError(f'{path} exceeds the {limit}-byte digest input limit')
+        }
+        make _ := digest["update"](block)
+    }
+    # py-except OSError
+    # py-stmt: raise HyterError(f'cannot hash {path}: {error}') from error
+    yield digest["hexdigest"]()
+}
+
+craft _safe_manifest_path(root, raw_path) {
+    make relative := _require_text(raw_path, "framework.manifest_path")
+    make candidate := PurePosixPath(relative["replace"]("\\", "/"))
+    if (candidate["is_absolute"]() or (".." in candidate["parts"]) or (not candidate["parts"])) {
+        # py-stmt: raise HyterError(f'unsafe framework manifest path: {relative!r}')
+    }
+    make target := root["joinpath"]()
+    if target["is_symlink"]() {
+        # py-stmt: raise HyterError(f'symlink framework manifests are not accepted: {relative}')
+    }
+    # py-try
+    make resolved := target["resolve"](true)
+    make _ := resolved["relative_to"](root["resolve"]())
+    # py-except (OSError, ValueError)
+    # py-stmt: raise HyterError(f'framework manifest escapes the project or does not exist: {relative}') from error
+    if (not resolved["is_file"]()) {
+        # py-stmt: raise HyterError(f'framework manifest is not a regular file: {relative}')
+    }
+    yield resolved
+}
+
+craft _version_major(version) {
+    make match_py := _SEMVER["fullmatch"](version)
+    if (match_py == nothing) {
+        # py-stmt: raise HyterError(f'version is not semantic version text: {version!r}')
+    }
+    yield int(match_py["group"](1))
+}
+
+craft _validate_dag(nodes, bridges) {
+    make adjacency := "[[] for _ in nodes]"
+    make indegree := ([0] * len(nodes))
+    each bridge in bridges {
+        make source := bridge["from_index"]
+        make target := bridge["to_index"]
+        make _ := adjacency[source]["append"](target)
+        # py-aug: indegree[target] += 1
+    }
+    make ready := deque("(index for index, degree in enumerate(indegree) if degree == 0)")
+    vary visited := 0
+    while ready {
+        make current := ready["popleft"]()
+        change visited := (visited + 1)
+        each target in adjacency[current] {
+            # py-aug: indegree[target] -= 1
+            if (indegree[target] == 0) {
+                make _ := ready["append"](target)
+            }
+        }
+    }
+    if (visited != len(nodes)) {
+        # py-stmt: raise HyterError('framework bridge graph contains a cycle; Hyter requires a DAG')
+    }
+}
+
+craft _normalize_manifest(path) {
+    make manifest := _read_json(path)
+    make _ := _require_keys(manifest, ["schema", "version", "frameworks", "bridges", "pruning"], "project manifest")
+    if ((manifest["get"]("schema") != PROJECT_SCHEMA) or (type(manifest["get"]("version")) != int) or (manifest["get"]("version") != 1)) {
+        # py-stmt: raise HyterError(f'expected schema {PROJECT_SCHEMA} version 1')
+    }
+    make root := path["resolve"]()["parent"]
+    make raw_frameworks := manifest["get"]("frameworks")
+    make raw_bridges := manifest["get"]("bridges", [])
+    make raw_pruning := manifest["get"]("pruning", {})
+    if ((not isinstance(raw_frameworks, list)) or (not ((1 <= len(raw_frameworks)) and (len(raw_frameworks) <= MAX_FRAMEWORKS)))) {
+        # py-stmt: raise HyterError(f'frameworks must contain 1..{MAX_FRAMEWORKS} entries')
+    }
+    if ((not isinstance(raw_bridges, list)) or (len(raw_bridges) > MAX_BRIDGES)) {
+        # py-stmt: raise HyterError(f'bridges must contain at most {MAX_BRIDGES} entries')
+    }
+    if (not isinstance(raw_pruning, dict)) {
+        # py-stmt: raise HyterError('pruning must be an object')
+    }
+    make _ := _require_keys(raw_pruning, ["max_tensor_steps", "forbidden_domain_pairs"], "pruning")
+    make frameworks := []
+    make nodes := []
+    make framework_ids := set()
+    make node_keys := set()
+    vary total_nodes := 0
+    each _item in enumerate(raw_frameworks) {
+        if (not isinstance(source, dict)) {
+            # py-stmt: raise HyterError(f'frameworks[{framework_index}] must be an object')
+        }
+        make _ := _require_keys(source, ["id", "version", "namespace", "role", "manifest_path", "nodes"], "frameworks[" ++ text(framework_index) ++ "]")
+        make framework_id := _require_text(source["get"]("id"), "frameworks[" ++ text(framework_index) ++ "].id", _IDENTIFIER)
+        make version := _require_text(source["get"]("version"), "frameworks[" ++ text(framework_index) ++ "].version")
+        make _ := _version_major(version)
+        make namespace := _require_text(source["get"]("namespace"), "frameworks[" ++ text(framework_index) ++ "].namespace", _IDENTIFIER)
+        make role := _require_text(source["get"]("role", "component"), "frameworks[" ++ text(framework_index) ++ "].role")
+        if (framework_id in framework_ids) {
+            # py-stmt: raise HyterError(f'duplicate framework id: {framework_id}')
+        }
+        make _ := framework_ids["add"](framework_id)
+        make raw_nodes := source["get"]("nodes")
+        if ((not isinstance(raw_nodes, list)) or (not raw_nodes)) {
+            # py-stmt: raise HyterError(f'framework {framework_id} must declare at least one node')
+        }
+        change total_nodes := (total_nodes + len(raw_nodes))
+        if (total_nodes > MAX_NODES) {
+            # py-stmt: raise HyterError(f'project exceeds the {MAX_NODES}-node limit')
+        }
+        make framework_nodes := []
+        each _item in enumerate(raw_nodes) {
+            if (not isinstance(raw_node, dict)) {
+                # py-stmt: raise HyterError(f'{framework_id}.nodes[{node_index}] must be an object')
+            }
+            make _ := _require_keys(raw_node, ["id", "phase", "tier", "bridge_weight", "domains", "effects", "mandatory", "root", "read_only", "side_effect_free", "kind", "digest"], text(framework_id) ++ ".nodes[" ++ text(node_index) ++ "]")
+            make node_id := _require_text(raw_node["get"]("id"), text(framework_id) ++ ".nodes[" ++ text(node_index) ++ "].id", _IDENTIFIER)
+            make key := text(namespace) ++ "::" ++ text(node_id)
+            if (key in node_keys) {
+                # py-stmt: raise HyterError(f'duplicate canonical node key: {key}')
+            }
+            make _ := node_keys["add"](key)
+            make phase := _require_text(raw_node["get"]("phase"), text(key) ++ ".phase", _IDENTIFIER)
+            make tier := _require_int(raw_node["get"]("tier", 0), text(key) ++ ".tier", 0, 1000000)
+            make bridge_weight := _require_int(raw_node["get"]("bridge_weight", 0), text(key) ++ ".bridge_weight", 0, 1000000)
+            make domains := _string_list(raw_node["get"]("domains"), text(key) ++ ".domains")
+            make effects := _string_list(raw_node["get"]("effects"), text(key) ++ ".effects")
+            make mandatory := _require_bool(raw_node["get"]("mandatory"), text(key) ++ ".mandatory")
+            make is_root := _require_bool(raw_node["get"]("root"), text(key) ++ ".root")
+            make read_only := _require_bool(raw_node["get"]("read_only"), text(key) ++ ".read_only")
+            make side_effect_free := _require_bool(raw_node["get"]("side_effect_free"), text(key) ++ ".side_effect_free")
+            vary kind := raw_node["get"]("kind", "normal")
+            if (not (_require_text(kind, text(key) ++ ".kind") in ["normal", "barrier"])) {
+                # py-stmt: raise HyterError(f'{key}.kind must be normal or barrier')
+            }
+            vary digest := raw_node["get"]("digest")
+            if (digest == nothing) {
+                make digest_material := "{item_key: item_value for item_key, item_value in raw_node.items() if item_key != 'digest'}"
+                change digest := hashlib["sha256"](_canonical_json(digest_material))["hexdigest"]()
+            }
+            if ((not isinstance(digest, str)) or (_HEX_DIGEST["fullmatch"](digest) == nothing)) {
+                # py-stmt: raise HyterError(f'{key}.digest must be a lowercase SHA-256 hex digest')
+            }
+            make node := {"key": key, "framework_id": framework_id, "namespace": namespace, "id": node_id, "phase": phase, "tier": tier, "bridge_weight": bridge_weight, "domains": domains, "effects": effects, "mandatory": mandatory, "root": is_root, "read_only": read_only, "side_effect_free": side_effect_free, "kind": kind, "digest": digest}
+            make _ := nodes["append"](node)
+            make _ := framework_nodes["append"](node)
+        }
+        make _ := framework_nodes["sort"]("lambda item: (item['phase'], item['tier'], item['bridge_weight'], item['namespace'], item['id'])")
+        make framework_record := {"id": framework_id, "version": version, "namespace": namespace, "role": role, "node_count": len(framework_nodes), "nodes": framework_nodes}
+        make manifest_path := source["get"]("manifest_path")
+        if (manifest_path != nothing) {
+            make manifest_file := _safe_manifest_path(root, manifest_path)
+            # py-assign: framework_record['manifest_path'] = str(PurePosixPath(str(manifest_path).replace('\\', '/')))
+            vary _tmp_assign := str(PurePosixPath(str(manifest_path)["replace"]("\\", "/")))
+            # py-assign: framework_record['manifest_sha256'] = hashlib.sha256(manifest_file.read_bytes()).hexdigest()
+            vary _tmp_assign := hashlib["sha256"](manifest_file["read_bytes"]())["hexdigest"]()
+        } else {
+            # py-assign: framework_record['manifest_sha256'] = hashlib.sha256(_canonical_json({key: value for key, value in framework_record.items() if key != 'manifest_sha256'})).hexdigest()
+            vary _tmp_assign := hashlib["sha256"](_canonical_json("{key: value for key, value in framework_record.items() if key != 'manifest_sha256'}"))["hexdigest"]()
+        }
+        make _ := frameworks["append"](framework_record)
+    }
+    make _ := frameworks["sort"]("lambda item: item['id']")
+    make _ := nodes["sort"]("lambda item: (item['phase'], item['tier'], item['bridge_weight'], item['namespace'], item['id'])")
+    make node_indexes := "{node['key']: index for index, node in enumerate(nodes)}"
+    make bridges := []
+    make seen_bridges := set()
+    each _item in enumerate(raw_bridges) {
+        if (not isinstance(raw_bridge, dict)) {
+            # py-stmt: raise HyterError(f'bridges[{bridge_index}] must be an object')
+        }
+        make _ := _require_keys(raw_bridge, ["from", "to", "kind", "timeout_ms"], "bridges[" ++ text(bridge_index) ++ "]")
+        make source_key := _require_text(raw_bridge["get"]("from"), "bridges[" ++ text(bridge_index) ++ "].from")
+        make target_key := _require_text(raw_bridge["get"]("to"), "bridges[" ++ text(bridge_index) ++ "].to")
+        vary kind := _require_text(raw_bridge["get"]("kind"), "bridges[" ++ text(bridge_index) ++ "].kind")
+        if ((not (source_key in node_indexes)) or (not (target_key in node_indexes))) {
+            # py-stmt: raise HyterError(f'bridge references an unknown node: {source_key} -> {target_key}')
+        }
+        if (source_key == target_key) {
+            # py-stmt: raise HyterError(f'self-bridges are forbidden: {source_key}')
+        }
+        if (not (kind in _ALLOWED_BRIDGES)) {
+            # py-stmt: raise HyterError(f'unsupported bridge kind: {kind}')
+        }
+        make timeout_ms := _require_int(raw_bridge["get"]("timeout_ms", 0), "bridges[" ++ text(bridge_index) ++ "].timeout_ms", 0, 600000)
+        make identity := [source_key, target_key, kind]
+        if (identity in seen_bridges) {
+            # py-stmt: raise HyterError(f'duplicate bridge: {source_key} -> {target_key} ({kind})')
+        }
+        make _ := seen_bridges["add"](identity)
+        make _ := bridges["append"]({"from": source_key, "to": target_key, "kind": kind, "timeout_ms": timeout_ms, "from_index": node_indexes[source_key], "to_index": node_indexes[target_key]})
+    }
+    make _ := bridges["sort"]("lambda item: (item['from'], item['to'], item['kind'], item['timeout_ms'])")
+    make _ := _validate_dag(nodes, bridges)
+    make forbidden_pairs := raw_pruning["get"]("forbidden_domain_pairs", [])
+    if ((not isinstance(forbidden_pairs, list)) or (len(forbidden_pairs) > 256)) {
+        # py-stmt: raise HyterError('pruning.forbidden_domain_pairs must be a bounded list')
+    }
+    make normalized_pairs := []
+    each _item in enumerate(forbidden_pairs) {
+        if ((not isinstance(pair, list)) or (len(pair) != 2)) {
+            # py-stmt: raise HyterError(f'forbidden_domain_pairs[{pair_index}] must contain exactly two domain names')
+        }
+        make first := _require_text(pair[0], "forbidden_domain_pairs[" ++ text(pair_index) ++ "][0]")
+        make second := _require_text(pair[1], "forbidden_domain_pairs[" ++ text(pair_index) ++ "][1]")
+        if (first == second) {
+            # py-stmt: raise HyterError('a forbidden domain pair must name two distinct domains')
+        }
+        make _ := normalized_pairs["append"](sorted([first, second]))
+    }
+    make _ := normalized_pairs["sort"]()
+    make max_steps := _require_int(raw_pruning["get"]("max_tensor_steps", 4096), "pruning.max_tensor_steps", 1, MAX_NODES)
+    make pruning := {"max_tensor_steps": max_steps, "forbidden_domain_pairs": normalized_pairs, "policy": "ccp_l0_l4_v1"}
+    make normalized_frameworks := "[{key: value for key, value in item.items() if key != 'nodes'} for item in frameworks]"
+    make normalized := {"schema": PROJECT_SCHEMA, "version": 1, "frameworks": normalized_frameworks, "nodes": nodes, "bridges": "[{key: value for key, value in item.items() if not key.endswith('_index')} for item in bridges]", "pruning": pruning}
+    make fingerprint := hashlib["sha256"](_canonical_json(normalized))["hexdigest"]()
+    make request := {"schema": REQUEST_SCHEMA, "framework_count": len(frameworks), "nodes": nodes, "bridges": "[{'from': bridge['from'], 'to': bridge['to'], 'kind': bridge['kind']} for bridge in bridges]", "pruning": pruning}
+    yield [{"frameworks": frameworks, "nodes": nodes, "bridges": bridges, "pruning": pruning, "request": request, "normalized_manifest": normalized}, fingerprint]
+}
+
+craft _run_reaper_planner(request) {
+    # py-import: from .runtime import Interpreter
+    make source_module := Path(__file__)["with_name"]("hyter_core.rpr")
+    if (not source_module["is_file"]()) {
+        # py-stmt: raise HyterError(f'packaged Hyter Reaper core is missing: {source_module}')
+    }
+    make source := "import " ++ text(json["dumps"](source_module["as_posix"](), false)) ++ " as hyter\nmake request := json_decode(" ++ text(json["dumps"](_canonical_json(request)["decode"]("utf-8"), false)) ++ ")\nemit json_encode(hyter[\"hyter_solve\"](request))\n"
+    make output := []
+    # py-try
+    make _ := Interpreter(output["append"], MAX_PLANNER_STEPS, MAX_BRIDGES, MAX_PLAN_BYTES, ((256 * 1024) * 1024))["run"](source, "<hyter-solver>")
+    # py-except Exception
+    # py-stmt: raise HyterError(f'Reaper-native Hyter planner failed: {error}') from error
+    if (len(output) != 1) {
+        # py-stmt: raise HyterError(f'Reaper-native Hyter planner returned {len(output)} result lines, expected exactly one')
+    }
+    # py-try
+    make result := json["loads"](output[0], _unique_object)
+    # py-except (json.JSONDecodeError, TypeError)
+    # py-stmt: raise HyterError(f'Reaper-native Hyter planner returned invalid JSON: {error}') from error
+    if ((not isinstance(result, dict)) or (result["get"]("ok") != true)) {
+        make error_code := pick(isinstance(result, dict), result["get"]("error", "HYTER-E0099"), "HYTER-E0099")
+        make message := pick(isinstance(result, dict), result["get"]("message", "unknown planner error"), "planner returned a non-object")
+        # py-stmt: raise HyterError(f'{error_code}: {message}')
+    }
+    yield result
+}
+
+craft _build_plan(normalized, manifest_fingerprint) {
+    make result := _run_reaper_planner(normalized["request"])
+    make plan_document := {"schema": "reaper.hyter.plan.v1", "version": LOCK_VERSION, "generator": "hyter " ++ text(HYTER_VERSION), "source_manifest_sha256": manifest_fingerprint, "frameworks": "[{'id': item['id'], 'version': item['version'], 'namespace': item['namespace'], 'manifest_sha256': item['manifest_sha256'], 'role': item['role']} for item in normalized['frameworks']]", "bridges": "[{'from': item['from'], 'to': item['to'], 'kind': item['kind'], 'timeout_ms': item['timeout_ms']} for item in normalized['bridges']]", "pruning": normalized["pruning"], "plan": result["plan"], "pruned_entries": result["pruned_entries"], "folded_entries": result["folded_entries"], "linear_leaves": result["linear_leaves"], "summary": {"retained_steps": result["retained_steps"], "pruned_steps": result["pruned_steps"], "folded_steps": result["folded_steps"], "linear_leaf_steps": result["linear_leaf_steps"], "budget_exceeded": result["budget_exceeded"]}}
+    make payload := _canonical_json(plan_document)
+    if (len(payload) > MAX_PLAN_BYTES) {
+        # py-stmt: raise HyterError(f'compiled plan exceeds the {MAX_PLAN_BYTES}-byte artifact limit')
+    }
+    make digest := hashlib["sha256"](payload)["hexdigest"]()
+    make binary := (((PLAN_MAGIC + PLAN_HEADER["pack"](LOCK_VERSION, len(payload))) + bytes["fromhex"](digest)) + payload)
+    yield [plan_document, binary, digest]
+}
+
+craft _toml_string(value) {
+    yield json["dumps"](value, false)
+}
+
+craft _render_lock(plan, digest) {
+    make lines := ["# Generated by Hyter. Edit the project manifest, then run hyter solve.", "version = " ++ text(LOCK_VERSION), "generator = " ++ text(_toml_string(("hyter " + HYTER_VERSION))), "order_mode = \"phase_tier_bridge_weight_namespace\"", "source_manifest_sha256 = " ++ text(_toml_string(plan["source_manifest_sha256"])), "tensor_digest = " ++ text(_toml_string(("sha256:" + digest))), "plan_digest = " ++ text(_toml_string(("sha256:" + digest))), "plan_file = \".hyter/wfplan.bin\"", "", "[pruning]", "policy = " ++ text(_toml_string(plan["pruning"]["policy"])), "max_tensor_steps = " ++ text(plan["pruning"]["max_tensor_steps"]), "forbidden_domain_pairs = " ++ text(json["dumps"](plan["pruning"]["forbidden_domain_pairs"], false)), "retained_steps = " ++ text(plan["summary"]["retained_steps"]), "pruned_steps = " ++ text(plan["summary"]["pruned_steps"]), "folded_steps = " ++ text(plan["summary"]["folded_steps"]), "linear_leaf_steps = " ++ text(plan["summary"]["linear_leaf_steps"]), "budget_exceeded = false", ""]
+    each framework in plan["frameworks"] {
+        make _ := lines["extend"](["[[frameworks]]", "id = " ++ text(_toml_string(framework["id"])), "version = " ++ text(_toml_string(framework["version"])), "namespace = " ++ text(_toml_string(framework["namespace"])), "manifest_sha256 = " ++ text(_toml_string(framework["manifest_sha256"])), "role = " ++ text(_toml_string(framework["role"])), ""])
+    }
+    each bridge in plan["bridges"] {
+        make _ := lines["extend"](["[[bridges]]", "from = " ++ text(_toml_string(bridge["from"])), "to = " ++ text(_toml_string(bridge["to"])), "kind = " ++ text(_toml_string(bridge["kind"])), "timeout_ms = " ++ text(bridge["timeout_ms"]), ""])
+    }
+    each entry in plan["pruned_entries"] {
+        make _ := lines["extend"](["[[pruned_entries]]", "tuple_key = " ++ text(_toml_string(entry["tuple_key"])), "layer = " ++ text(_toml_string(entry["layer"])), "reason = " ++ text(_toml_string(entry["reason"])), ""])
+    }
+    each entry in plan["linear_leaves"] {
+        make _ := lines["extend"](["[[linear_leaves]]", "key = " ++ text(_toml_string(entry["key"])), "framework_id = " ++ text(_toml_string(entry["framework_id"])), "execution_mode = " ++ text(_toml_string(entry["execution_mode"])), ""])
+    }
+    each entry in plan["folded_entries"] {
+        make _ := lines["extend"](["[[folded_entries]]", "tuple_key = " ++ text(_toml_string(entry["tuple_key"])), "canonical_key = " ++ text(_toml_string(entry["canonical_key"])), "layer = " ++ text(_toml_string(entry["layer"])), "reason = " ++ text(_toml_string(entry["reason"])), ""])
+    }
+    make _ := lines["extend"](["[rollback]", "last_known_good_plan = " ++ text(_toml_string(last_known_good_plan)), "epoch = " ++ text(epoch), ""])
+    yield "\n"["join"](lines)
+}
+
+craft _atomic_write(path, data) {
+    make _ := path["parent"]["mkdir"](true, true)
+    vary file_descriptor := (-1)
+    vary temporary := nothing
+    # py-try
+    # py-assign: file_descriptor, temporary = tempfile.mkstemp(prefix=f'.{path.name}.', suffix='.tmp', dir=path.parent)
+    vary _tmp_assign := tempfile["mkstemp"]("." ++ text(path["name"]) ++ ".", ".tmp", path["parent"])
+    change file_descriptor := _tmp_assign[0]
+    change temporary := _tmp_assign[1]
+    # py-with: os.fdopen(file_descriptor, 'wb')
+    change file_descriptor := (-1)
+    make _ := stream["write"](data)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary, path)
+    change temporary := nothing
+    # py-except OSError
+    # py-stmt: raise HyterError(f'atomic write failed for {path}: {error}') from error
+    # py-finally
+    if (file_descriptor >= 0) {
+        make _ := os["close"](file_descriptor)
+    }
+    if (temporary != nothing) {
+        # py-try
+        make _ := os["unlink"](temporary)
+        # py-except OSError
+        # pass
+    }
+}
+
+craft _encode_state(manifest_fingerprint, digest) {
+    yield {"schema": STATE_SCHEMA, "schema_major": LOCK_VERSION, "manifest_sha256": manifest_fingerprint, "tensor_digest": digest, "epoch": epoch, "last_known_good_plan": last_known_good_plan, "framework_versions": "{item['id']: item['version'] for item in frameworks}"}
+}
+
+craft _write_publication(project, plan, binary, digest, manifest_fingerprint) {
+    make state := _encode_state(manifest_fingerprint, digest, epoch, last_known_good_plan, plan["frameworks"])
+    make lock_text := _render_lock(plan, digest, epoch, last_known_good_plan)
+    make report := {"schema": "reaper.hyter.report.v1", "generator": "hyter " ++ text(HYTER_VERSION), "tensor_digest": "sha256:" ++ text(digest), "summary": plan["summary"], "plan": plan["plan"], "pruned_entries": plan["pruned_entries"], "folded_entries": plan["folded_entries"], "linear_leaves": plan["linear_leaves"]}
+    make staging := (((project / ".hyter") / "staging") / digest)
+    make _ := staging["mkdir"](true, true)
+    make _ := _atomic_write((staging / "wfplan.bin"), binary)
+    make _ := _atomic_write((staging / "report.json"), (_canonical_json(report) + "b'\\n'"))
+    make _ := _atomic_write((staging / "state.json"), (_canonical_json(state) + "b'\\n'"))
+    make target := (project / ".hyter")
+    make _ := target["mkdir"](true, true)
+    make _ := _atomic_write((target / "wfplan.bin"), binary)
+    make _ := _atomic_write((target / "report.json"), (_canonical_json(report) + "b'\\n'"))
+    make _ := _atomic_write((target / "state.json"), (_canonical_json(state) + "b'\\n'"))
+    make _ := _atomic_write((project / "workframe.lock"), lock_text["encode"]("utf-8"))
+    yield state
+}
+
+craft solve_project(manifest_path) {
+    change manifest_path := manifest_path["resolve"]()
+    if manifest_path["is_dir"]() {
+        change manifest_path := (manifest_path / "hyter.json")
+    }
+    make project := manifest_path["parent"]
+    # py-assign: normalized, fingerprint = _normalize_manifest(manifest_path)
+    vary _tmp_assign := _normalize_manifest(manifest_path)
+    make normalized := _tmp_assign[0]
+    make fingerprint := _tmp_assign[1]
+    # py-assign: plan, binary, digest = _build_plan(normalized, fingerprint)
+    change _tmp_assign := _build_plan(normalized, fingerprint)
+    make plan := _tmp_assign[0]
+    make binary := _tmp_assign[1]
+    make digest := _tmp_assign[2]
+    make state_path := ((project / ".hyter") / "state.json")
+    make lock_path := (project / "workframe.lock")
+    vary epoch := 0
+    vary last_good := ""
+    if (state_path["exists"]() or lock_path["exists"]()) {
+        if ((not state_path["is_file"]()) or (not lock_path["is_file"]())) {
+            # py-stmt: raise HyterError('existing publication is incomplete; inspect or restore it before solving')
+        }
+        make previous := _read_json(state_path, 1000000)
+        if ((previous["get"]("schema") != STATE_SCHEMA) or (previous["get"]("schema_major") != LOCK_VERSION)) {
+            # py-stmt: raise HyterError('existing Hyter state uses an incompatible schema')
+        }
+        if ((previous["get"]("manifest_sha256") != fingerprint) and (not update)) {
+            # py-stmt: raise HyterError('framework inputs changed; rerun hyter solve with --update to accept them')
+        }
+        change epoch := _require_int(previous["get"]("epoch"), "state.epoch", 0, ((2 ** 63) - 1))
+        change last_good := previous["get"]("last_known_good_plan", "")
+        if (not isinstance(last_good, str)) {
+            # py-stmt: raise HyterError('state.last_known_good_plan must be text')
+        }
+    }
+    make state := _write_publication(project, plan, binary, digest, fingerprint, epoch, last_good)
+    yield {"project": str(project), "tensor_digest": "sha256:" ++ text(digest), "retained_steps": plan["summary"]["retained_steps"], "pruned_steps": plan["summary"]["pruned_steps"], "folded_steps": plan["summary"]["folded_steps"], "linear_leaf_steps": plan["summary"]["linear_leaf_steps"], "epoch": state["epoch"], "lock": str((project / "workframe.lock")), "plan": str(((project / ".hyter") / "wfplan.bin"))}
+}
+
+craft _decode_plan(binary) {
+    make minimum := ((len(PLAN_MAGIC) + PLAN_HEADER["size"]) + 32)
+    if ((len(binary) < minimum) or (binary[slice_range(0, len(PLAN_MAGIC))] != PLAN_MAGIC)) {
+        # py-stmt: raise HyterError('wfplan.bin has an invalid Hyter header')
+    }
+    if (len(binary) > (MAX_PLAN_BYTES + minimum)) {
+        # py-stmt: raise HyterError(f'wfplan.bin exceeds the {MAX_PLAN_BYTES}-byte artifact limit')
+    }
+    make header_start := len(PLAN_MAGIC)
+    # py-assign: version, payload_length = PLAN_HEADER.unpack(binary[header_start:header_start + PLAN_HEADER.size])
+    vary _tmp_assign := PLAN_HEADER["unpack"](binary[slice_range(header_start, (header_start + PLAN_HEADER["size"]))])
+    make version := _tmp_assign[0]
+    make payload_length := _tmp_assign[1]
+    make digest_start := (header_start + PLAN_HEADER["size"])
+    make expected_digest := binary[slice_range(digest_start, (digest_start + 32))]["hex"]()
+    make payload := binary[slice_range((digest_start + 32), nothing)]
+    if ((version != LOCK_VERSION) or (len(payload) != payload_length)) {
+        # py-stmt: raise HyterError('wfplan.bin has an unsupported version or invalid payload length')
+    }
+    make actual_digest := hashlib["sha256"](payload)["hexdigest"]()
+    if (actual_digest != expected_digest) {
+        # py-stmt: raise HyterError('wfplan.bin digest verification failed')
+    }
+    # py-try
+    make document := json["loads"](payload["decode"]("utf-8"), _unique_object)
+    # py-except (UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise HyterError(f'wfplan.bin payload is not valid JSON: {error}') from error
+    if ((not isinstance(document, dict)) or (document["get"]("schema") != "reaper.hyter.plan.v1")) {
+        # py-stmt: raise HyterError('wfplan.bin payload has an invalid plan schema')
+    }
+    yield [document, actual_digest]
+}
+
+craft verify_project(manifest_path) {
+    change manifest_path := manifest_path["resolve"]()
+    if manifest_path["is_dir"]() {
+        change manifest_path := (manifest_path / "hyter.json")
+    }
+    make project := manifest_path["parent"]
+    # py-assign: normalized, fingerprint = _normalize_manifest(manifest_path)
+    vary _tmp_assign := _normalize_manifest(manifest_path)
+    make normalized := _tmp_assign[0]
+    make fingerprint := _tmp_assign[1]
+    # py-assign: expected_plan, expected_binary, expected_digest = _build_plan(normalized, fingerprint)
+    change _tmp_assign := _build_plan(normalized, fingerprint)
+    make expected_plan := _tmp_assign[0]
+    make expected_binary := _tmp_assign[1]
+    make expected_digest := _tmp_assign[2]
+    make state := _read_json(((project / ".hyter") / "state.json"), 1000000)
+    if (state["get"]("schema") != STATE_SCHEMA) {
+        # py-stmt: raise HyterError('missing or incompatible Hyter state')
+    }
+    if (state["get"]("manifest_sha256") != fingerprint) {
+        # py-stmt: raise HyterError('workframe.lock is stale: project manifests have changed')
+    }
+    make plan_path := ((project / ".hyter") / "wfplan.bin")
+    if (plan_path["stat"]()["st_size"] > (((MAX_PLAN_BYTES + len(PLAN_MAGIC)) + PLAN_HEADER["size"]) + 32)) {
+        # py-stmt: raise HyterError('wfplan.bin exceeds the configured artifact limit')
+    }
+    make binary := plan_path["read_bytes"]()
+    # py-assign: actual_plan, actual_digest = _decode_plan(binary)
+    change _tmp_assign := _decode_plan(binary)
+    make actual_plan := _tmp_assign[0]
+    make actual_digest := _tmp_assign[1]
+    if ((actual_digest != expected_digest) or (binary != expected_binary)) {
+        # py-stmt: raise HyterError('wfplan.bin is not the deterministic output of the current manifests')
+    }
+    if (state["get"]("tensor_digest") != expected_digest) {
+        # py-stmt: raise HyterError('Hyter state digest does not match wfplan.bin')
+    }
+    make epoch := _require_int(state["get"]("epoch"), "state.epoch", 0, ((2 ** 63) - 1))
+    make last_good := state["get"]("last_known_good_plan", "")
+    if (not isinstance(last_good, str)) {
+        # py-stmt: raise HyterError('state.last_known_good_plan must be text')
+    }
+    make expected_lock := _render_lock(expected_plan, expected_digest, epoch, last_good)
+    make actual_lock := (project / "workframe.lock")["read_text"]("utf-8")
+    if (actual_lock != expected_lock) {
+        # py-stmt: raise HyterError('workframe.lock does not match the canonical plan and state')
+    }
+    yield {"ok": true, "tensor_digest": "sha256:" ++ text(actual_digest), "epoch": epoch, "retained_steps": actual_plan["summary"]["retained_steps"], "pruned_steps": actual_plan["summary"]["pruned_steps"]}
+}
+
+craft _read_current_state(project) {
+    make state := _read_json(((project / ".hyter") / "state.json"), 1000000)
+    make plan_path := ((project / ".hyter") / "wfplan.bin")
+    if (plan_path["stat"]()["st_size"] > (((MAX_PLAN_BYTES + len(PLAN_MAGIC)) + PLAN_HEADER["size"]) + 32)) {
+        # py-stmt: raise HyterError('wfplan.bin exceeds the configured artifact limit')
+    }
+    make binary := plan_path["read_bytes"]()
+    # py-assign: _plan, digest = _decode_plan(binary)
+    vary _tmp_assign := _decode_plan(binary)
+    make _plan := _tmp_assign[0]
+    make digest := _tmp_assign[1]
+    if ((state["get"]("schema") != STATE_SCHEMA) or (state["get"]("schema_major") != LOCK_VERSION) or (state["get"]("tensor_digest") != digest)) {
+        # py-stmt: raise HyterError('current plan/state integrity check failed')
+    }
+    yield [state, binary]
+}
+
+craft promote_project(manifest_path) {
+    change manifest_path := manifest_path["resolve"]()
+    if manifest_path["is_dir"]() {
+        change manifest_path := (manifest_path / "hyter.json")
+    }
+    make project := manifest_path["parent"]
+    make _ := verify_project(manifest_path)
+    # py-assign: state, binary = _read_current_state(project)
+    vary _tmp_assign := _read_current_state(project)
+    make state := _tmp_assign[0]
+    make binary := _tmp_assign[1]
+    # py-assign: plan, digest = _decode_plan(binary)
+    change _tmp_assign := _decode_plan(binary)
+    make plan := _tmp_assign[0]
+    make digest := _tmp_assign[1]
+    make reason := _require_text(reason, "promotion reason")
+    make new_epoch := (_require_int(state["get"]("epoch"), "state.epoch", 0, ((2 ** 63) - 2)) + 1)
+    make snapshot_state := dict(state)
+    # py-assign: snapshot_state['epoch'] = new_epoch
+    change _tmp_assign := new_epoch
+    # py-assign: snapshot_state['last_known_good_plan'] = digest
+    change _tmp_assign := digest
+    make snapshot := (((project / ".hyter") / "epochs") / text(new_epoch))
+    if snapshot["exists"]() {
+        # py-stmt: raise HyterError(f'epoch snapshot already exists: {new_epoch}')
+    }
+    make staging := snapshot["with_name"]((snapshot["name"] + ".staging"))
+    if staging["exists"]() {
+        # py-stmt: raise HyterError(f'snapshot staging directory already exists: {staging}')
+    }
+    make _ := staging["mkdir"](true, false)
+    make lock_text := _render_lock(plan, digest, new_epoch, digest)
+    make lock_bytes := lock_text["encode"]("utf-8")
+    make _ := _atomic_write((staging / "workframe.lock"), lock_bytes)
+    make _ := _atomic_write((staging / "wfplan.bin"), binary)
+    make _ := _atomic_write((staging / "state.json"), (_canonical_json(snapshot_state) + "b'\\n'"))
+    make report_path := ((project / ".hyter") / "report.json")
+    if report_path["is_file"]() {
+        make _ := _atomic_write((staging / "report.json"), report_path["read_bytes"]())
+    }
+    make _ := _atomic_write((staging / "metadata.json"), (_canonical_json({"schema": "reaper.hyter.snapshot.v1", "epoch": new_epoch, "reason": reason, "tensor_digest": digest, "schema_major": LOCK_VERSION, "lock_sha256": hashlib["sha256"](lock_bytes)["hexdigest"](), "framework_versions": state["get"]("framework_versions", {})}) + "b'\\n'"))
+    make _ := snapshot["parent"]["mkdir"](true, true)
+    make _ := os["replace"](staging, snapshot)
+    make _ := _atomic_write(((project / ".hyter") / "state.json"), (_canonical_json(snapshot_state) + "b'\\n'"))
+    make _ := _atomic_write((project / "workframe.lock"), lock_text["encode"]("utf-8"))
+    yield {"ok": true, "epoch": new_epoch, "tensor_digest": "sha256:" ++ text(digest), "snapshot": str(snapshot)}
+}
+
+craft _rewrite_snapshot_epoch(lock_text) {
+    make marker := "[rollback]\n"
+    if (not (marker in lock_text)) {
+        # py-stmt: raise HyterError('snapshot lock is missing its rollback section')
+    }
+    # py-assign: prefix, _old = lock_text.split(marker, 1)
+    vary _tmp_assign := lock_text["split"](marker, 1)
+    make prefix := _tmp_assign[0]
+    make _old := _tmp_assign[1]
+    yield (((prefix + marker) + "last_known_good_plan = " ++ text(_toml_string(("sha256:" + digest))) ++ "\n") + "epoch = " ++ text(epoch) ++ "\n")
+}
+
+craft rollback_project(manifest_path) {
+    change manifest_path := manifest_path["resolve"]()
+    if manifest_path["is_dir"]() {
+        change manifest_path := (manifest_path / "hyter.json")
+    }
+    make project := manifest_path["parent"]
+    if (not verify_digest) {
+        # py-stmt: raise HyterError('rollback requires --verify-digest')
+    }
+    # py-assign: current_state, _current_binary = _read_current_state(project)
+    vary _tmp_assign := _read_current_state(project)
+    make current_state := _tmp_assign[0]
+    make _current_binary := _tmp_assign[1]
+    make current_epoch := _require_int(current_state["get"]("epoch"), "state.epoch", 0, ((2 ** 63) - 2))
+    make to_epoch := _require_int(to_epoch, "to_epoch", 1, ((2 ** 63) - 1))
+    make snapshot := (((project / ".hyter") / "epochs") / text(to_epoch))
+    make metadata := _read_json((snapshot / "metadata.json"), 1000000)
+    make snapshot_state := _read_json((snapshot / "state.json"), 1000000)
+    # py-assign: _current_manifest, current_fingerprint = _normalize_manifest(manifest_path)
+    change _tmp_assign := _normalize_manifest(manifest_path)
+    make _current_manifest := _tmp_assign[0]
+    make current_fingerprint := _tmp_assign[1]
+    if (snapshot_state["get"]("manifest_sha256") != current_fingerprint) {
+        # py-stmt: raise HyterError('restore the exact snapshot framework manifests before rolling back; a plan cannot be applied to different inputs')
+    }
+    make lock_bytes := (snapshot / "workframe.lock")["read_bytes"]()
+    make lock_text := lock_bytes["decode"]("utf-8")
+    make snapshot_plan_path := (snapshot / "wfplan.bin")
+    if (snapshot_plan_path["stat"]()["st_size"] > (((MAX_PLAN_BYTES + len(PLAN_MAGIC)) + PLAN_HEADER["size"]) + 32)) {
+        # py-stmt: raise HyterError('snapshot wfplan.bin exceeds the configured artifact limit')
+    }
+    make binary := snapshot_plan_path["read_bytes"]()
+    # py-assign: _plan, digest = _decode_plan(binary)
+    change _tmp_assign := _decode_plan(binary)
+    make _plan := _tmp_assign[0]
+    make digest := _tmp_assign[1]
+    if ((metadata["get"]("schema") != "reaper.hyter.snapshot.v1") or (metadata["get"]("epoch") != to_epoch)) {
+        # py-stmt: raise HyterError('snapshot metadata is invalid')
+    }
+    if ((metadata["get"]("tensor_digest") != digest) or (snapshot_state["get"]("tensor_digest") != digest)) {
+        # py-stmt: raise HyterError('snapshot digest verification failed')
+    }
+    if (metadata["get"]("lock_sha256") != hashlib["sha256"](lock_bytes)["hexdigest"]()) {
+        # py-stmt: raise HyterError('snapshot workframe.lock integrity verification failed')
+    }
+    if ((not ("tensor_digest = \"sha256:" ++ text(digest) ++ "\"" in lock_text)) or (not ("plan_digest = \"sha256:" ++ text(digest) ++ "\"" in lock_text))) {
+        # py-stmt: raise HyterError('snapshot workframe.lock does not identify the stored plan')
+    }
+    make incompatible := []
+    if (metadata["get"]("schema_major") != LOCK_VERSION) {
+        make _ := incompatible["append"]("WFRM schema")
+    }
+    make current_versions := current_state["get"]("framework_versions", {})
+    make snapshot_versions := metadata["get"]("framework_versions", {})
+    each framework_id in sorted(bin_op("BitAnd", set(current_versions), set(snapshot_versions))) {
+        if (_version_major(current_versions[framework_id]) != _version_major(snapshot_versions[framework_id])) {
+            make _ := incompatible["append"](framework_id)
+        }
+    }
+    if (incompatible and (not confirm_major_downgrade)) {
+        # py-stmt: raise HyterError('rollback crosses incompatible major versions: ' + ', '.join(incompatible) + '; explicit operator confirmation is required')
+    }
+    make new_epoch := (current_epoch + 1)
+    make restored_lock := _rewrite_snapshot_epoch(lock_text, new_epoch, digest)
+    make restored_state := dict(snapshot_state)
+    # py-assign: restored_state['epoch'] = new_epoch
+    change _tmp_assign := new_epoch
+    # py-assign: restored_state['last_known_good_plan'] = digest
+    change _tmp_assign := digest
+    # py-assign: restored_state['framework_versions'] = snapshot_versions
+    change _tmp_assign := snapshot_versions
+    make _ := _atomic_write(((project / ".hyter") / "wfplan.bin"), binary)
+    make report_path := (snapshot / "report.json")
+    if report_path["is_file"]() {
+        make _ := _atomic_write(((project / ".hyter") / "report.json"), report_path["read_bytes"]())
+    }
+    make _ := _atomic_write(((project / ".hyter") / "state.json"), (_canonical_json(restored_state) + "b'\\n'"))
+    make _ := _atomic_write((project / "workframe.lock"), restored_lock["encode"]("utf-8"))
+    yield {"ok": true, "restored_epoch": to_epoch, "current_epoch": new_epoch, "tensor_digest": "sha256:" ++ text(digest), "major_downgrade_confirmed": bool(incompatible)}
+}
+
+craft _project_argument(value) {
+    make path := Path(value)["expanduser"]()
+    yield pick(path["is_dir"](), (path / "hyter.json"), path)
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("hyter", "Deterministic Reaper framework unifier and bounded tensor-plan compiler.")
+    make commands := parser["add_subparsers"]("command", true)
+    make solve := commands["add_parser"]("solve", "validate, prune and publish a reproducible framework plan")
+    make _ := solve["add_argument"]("project", "project directory or path to hyter.json")
+    make _ := solve["add_argument"]("--update", "store_true", "explicitly accept changed framework manifests")
+    make verify := commands["add_parser"]("verify", "recompute and verify workframe.lock and wfplan.bin")
+    make _ := verify["add_argument"]("project", "project directory or path to hyter.json")
+    make promote := commands["add_parser"]("promote", "snapshot the verified current plan as last-known-good")
+    make _ := promote["add_argument"]("project", "project directory or path to hyter.json")
+    make _ := promote["add_argument"]("--reason", true, "operator reason for promoting this plan")
+    make rollback := commands["add_parser"]("rollback", "restore a verified epoch without a silent major downgrade")
+    make _ := rollback["add_argument"]("project", "project directory or path to hyter.json")
+    make _ := rollback["add_argument"]("--to-epoch", int, true)
+    make _ := rollback["add_argument"]("--verify-digest", "store_true", "verify snapshot and binary digests before restore")
+    make _ := rollback["add_argument"]("--confirm-major-downgrade", "store_true", "explicit operator confirmation for incompatible framework/WFRM major versions")
+    yield parser
+}
+
+craft main(argv) {
+    make parser := build_parser()
+    make args := parser["parse_args"](argv)
+    # py-try
+    make manifest := _project_argument(args["project"])
+    if (args["command"] == "solve") {
+        vary result := solve_project(manifest, args["update"])
+    } else {
+        if (args["command"] == "verify") {
+            vary result := verify_project(manifest)
+        } else {
+            if (args["command"] == "promote") {
+                vary result := promote_project(manifest, args["reason"])
+            } else {
+                if (args["command"] == "rollback") {
+                    vary result := rollback_project(manifest, args["to_epoch"], args["verify_digest"], args["confirm_major_downgrade"])
+                } else {
+                    make _ := parser["error"]("unknown command: " ++ text(args["command"]))
+                    yield 2
+                }
+            }
+        }
+    }
+    # py-except (HyterError, OSError)
+    emit "hyter: " ++ text(error)
+    yield 2
+    emit json["dumps"](result, false, true, 2)
+    yield 0
+}
+
+craft wf_solve_main(argv) {
+    # Compatibility entry point for the original wf-solve command name.
+    make arguments := pick((argv == nothing), sys["argv"][slice_range(1, nothing)], argv)
+    yield main(["solve", arguments])
+}
+
+craft wf_cli_main(argv) {
+    # Compatibility entry point for the original wf-cli command name.
+    yield main(argv)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

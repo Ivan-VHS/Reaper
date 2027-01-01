@@ -1,0 +1,144 @@
+# Converted from Python: tests/test_project_atlas.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.project_atlas import PROJECT_ATLAS_SCHEMA, ProjectAtlasError, inspect_project, write_project_atlas
+# class ReaperProjectAtlasTests(unittest.TestCase)
+craft ReaperProjectAtlasTests___project(self, root) {
+    make _ := root["mkdir"](true, true)
+    make _ := (root / "policy.rpr")["write_text"]("export craft policy_ready() { yield true }\n", "utf-8")
+    make _ := (root / "main.rpr")["write_text"]("import \"policy.rpr\" as policy\nmake ready := policy[\"policy_ready\"]()\n", "utf-8")
+    make manifest := {"schema": "reaper.project/v1", "name": name, "entrypoints": ["main.rpr"], "policy": {"deny_effects": []}, "limits": {}}
+    make path := (root / "reaper.project.json")
+    make _ := path["write_text"](json["dumps"](manifest), "utf-8")
+    yield path
+}
+
+craft ReaperProjectAtlasTests__test_project_manifest_produces_module_inventory_and_edges(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make manifest := self["_project"]((Path(temp) / "project"))
+    # py-assign: root, report = inspect_project(manifest)
+    vary _tmp_assign := inspect_project(manifest)
+    make root := _tmp_assign[0]
+    make report := _tmp_assign[1]
+    make _ := self["assertEqual"](root, manifest["parent"]["resolve"]())
+    make _ := self["assertTrue"](report["ok"])
+    make _ := self["assertEqual"](report["module_count"], 2)
+    make _ := self["assertEqual"](report["project_module_count"], 2)
+    make _ := self["assertEqual"]("{item['path'] for item in report['modules']}", ["main.rpr", "policy.rpr"])
+    make _ := self["assertEqual"](report["edges"], [{"from": "main.rpr", "to": "policy.rpr"}])
+}
+
+craft ReaperProjectAtlasTests__test_studio_project_manifest_is_adapted_without_rewriting_it(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temp) / "studio-project")
+    make _ := root["mkdir"]()
+    make _ := (root / "src")["mkdir"]()
+    make _ := ((root / "src") / "main.rpr")["write_text"]("make answer := 42\n", "utf-8")
+    make manifest := (root / "reaper.project.json")
+    make original := {"schema": "reaper.studio-project.v1", "project_id": "studio-demo", "name": "Studio Demo", "revision": 7, "entrypoint": "src/main.rpr"}
+    make _ := manifest["write_text"](json["dumps"](original), "utf-8")
+    # py-assign: _, report = inspect_project(manifest)
+    vary _tmp_assign := inspect_project(manifest)
+    make _ := _tmp_assign[0]
+    make report := _tmp_assign[1]
+    make _ := self["assertTrue"](report["ok"])
+    make _ := self["assertEqual"](report["manifest_schema"], "reaper.studio-project.v1")
+    make _ := self["assertEqual"](report["project_id"], "studio-demo")
+    make _ := self["assertEqual"](report["revision"], 7)
+    make _ := self["assertEqual"](report["entrypoints"][0]["entrypoint"], "src/main.rpr")
+    make _ := self["assertEqual"](json["loads"](manifest["read_text"]("utf-8")), original)
+}
+
+craft ReaperProjectAtlasTests__test_single_rpr_file_is_a_valid_atlas_input(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make source := (Path(temp) / "main.rpr")
+    make _ := source["write_text"]("make answer := 42\n", "utf-8")
+    # py-assign: root, report = inspect_project(source)
+    vary _tmp_assign := inspect_project(source)
+    make root := _tmp_assign[0]
+    make report := _tmp_assign[1]
+    make _ := self["assertEqual"](root, source["parent"]["resolve"]())
+    make _ := self["assertTrue"](report["ok"])
+    make _ := self["assertEqual"](report["manifest_schema"], "single-source")
+    make _ := self["assertEqual"](report["entrypoints"][0]["entrypoint"], "main.rpr")
+}
+
+craft ReaperProjectAtlasTests__test_directory_input_finds_project_manifest(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make manifest := self["_project"]((Path(temp) / "project"))
+    # py-assign: _, report = inspect_project(manifest.parent)
+    vary _tmp_assign := inspect_project(manifest["parent"])
+    make _ := _tmp_assign[0]
+    make report := _tmp_assign[1]
+    make _ := self["assertTrue"](report["ok"])
+    make _ := self["assertEqual"](Path(report["manifest"]), manifest["resolve"]())
+}
+
+craft ReaperProjectAtlasTests__test_html_is_self_contained_and_contains_static_evidence(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make manifest := self["_project"]((Path(temp) / "project"))
+    # py-assign: output, report = write_project_atlas(manifest)
+    vary _tmp_assign := write_project_atlas(manifest)
+    make output := _tmp_assign[0]
+    make report := _tmp_assign[1]
+    make html := output["read_text"]("utf-8")
+    make _ := self["assertTrue"](output["is_file"]())
+    make _ := self["assertTrue"](report["ok"])
+    make _ := self["assertIn"]("REAPER PROJECT ATLAS", html)
+    make _ := self["assertIn"]("Dependency constellation", html)
+    make _ := self["assertIn"]("main.rpr", html)
+    make _ := self["assertIn"]("policy.rpr", html)
+    make _ := self["assertIn"]("Not assessed by Project Atlas", html)
+    make _ := self["assertIn"](PROJECT_ATLAS_SCHEMA, html)
+    make _ := self["assertNotIn"]("https://", html)
+    make _ := self["assertEqual"](output["parent"], ((manifest["parent"] / ".reaper") / "reports"))
+}
+
+craft ReaperProjectAtlasTests__test_hostile_project_name_is_escaped_in_html_and_json_payload(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make manifest := self["_project"]((Path(temp) / "project"), "<img src=x onerror=\"alert(1)\">")
+    # py-assign: output, _ = write_project_atlas(manifest)
+    vary _tmp_assign := write_project_atlas(manifest)
+    make output := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    make html := output["read_text"]("utf-8")
+    make _ := self["assertNotIn"]("<img src=x onerror=\"alert(1)\">", html)
+    make _ := self["assertIn"]("&lt;img", html)
+    make _ := self["assertIn"]("\\u003cimg", html)
+}
+
+craft ReaperProjectAtlasTests__test_atlas_cannot_overwrite_source_or_manifest(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make manifest := self["_project"]((Path(temp) / "project"))
+    # py-with: self.assertRaises(ProjectAtlasError)
+    make _ := write_project_atlas(manifest, (manifest["parent"] / "main.rpr"))
+    # py-with: self.assertRaises(ProjectAtlasError)
+    make _ := write_project_atlas(manifest, manifest)
+}
+
+craft ReaperProjectAtlasTests__test_duplicate_manifest_keys_are_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make manifest := self["_project"]((Path(temp) / "project"))
+    make _ := manifest["write_text"]("{\"schema\":\"reaper.project/v1\",\"schema\":\"reaper.project/v1\"}", "utf-8")
+    # py-with: self.assertRaises(ProjectAtlasError)
+    make _ := inspect_project(manifest)
+}
+
+craft ReaperProjectAtlasTests__test_studio_manifest_rejects_unsafe_entrypoint(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temp) / "project")
+    make _ := root["mkdir"]()
+    make manifest := (root / "reaper.project.json")
+    make _ := manifest["write_text"](json["dumps"]({"schema": "reaper.studio-project.v1", "project_id": "demo", "name": "Demo", "revision": 1, "entrypoint": "../outside.rpr"}), "utf-8")
+    # py-with: self.assertRaises(ProjectAtlasError)
+    make _ := inspect_project(manifest)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

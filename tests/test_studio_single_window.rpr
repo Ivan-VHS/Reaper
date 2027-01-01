@@ -1,0 +1,65 @@
+# Converted from Python: tests/test_studio_single_window.py
+# Target language: Reaper (.rpr)
+
+# Regression contract: every Reaper IDE/Studio GUI surface shares one Tk root.
+# py-import: from __future__ import annotations
+# py-import: from pathlib import Path
+# py-import: import re
+# py-import: import unittest
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make EMBEDDED_GUI_MODULES := ["reaper/desktop.py", "reaper/studio_native.py", "reaper/rpr_editor.py", "reaper/ui_ux_builder.py", "reaper/gui_builder_studio.py", "reaper/studio_ui_builder.py", "reaper/codex66_ui.py", "reaper/ui_builder.py", "reaper/uiux_cli.py", "reaper/studio_portfolio.py", "reaper/input_modes_ui.py", "reaper/retro_studio.py", "reaper/ui_motion.py", "reaper/polyglot_studio.py", "reaper/imageforge/studio.py"]
+make TOPLEVEL_CONSTRUCTOR := re["compile"]("\\b(?:tk\\.)?Toplevel\\s*\\(")
+make SECOND_ROOT_CONSTRUCTOR := re["compile"]("\\b(?:tk\\.)?Tk\\s*\\(")
+# class ReaperSingleWindowContractTests(unittest.TestCase)
+craft ReaperSingleWindowContractTests___source(self, relative_path) {
+    make path := (ROOT / relative_path)
+    make _ := self["assertTrue"](path["is_file"](), "missing integrated GUI module: " ++ text(relative_path))
+    yield path["read_text"]("utf-8")
+}
+
+craft ReaperSingleWindowContractTests__test_integrated_tools_do_not_create_secondary_windows(self) {
+    make violations := []
+    each relative_path in EMBEDDED_GUI_MODULES {
+        make source := self["_source"](relative_path)
+        if TOPLEVEL_CONSTRUCTOR["search"](source) {
+            make _ := violations["append"](text(relative_path) ++ ": tk.Toplevel")
+        }
+        if SECOND_ROOT_CONSTRUCTOR["search"](source) {
+            make _ := violations["append"](text(relative_path) ++ ": tk.Tk()")
+        }
+    }
+    make _ := self["assertEqual"](violations, [], "Integrated tools must be frames/pages under ReaperStudio.")
+}
+
+craft ReaperSingleWindowContractTests__test_reaper_studio_is_the_only_root_owner(self) {
+    make root_owner := re["compile"]("^class ([A-Za-z_]\\w*)\\((?:tk\\.)?Tk\\):", re["MULTILINE"])
+    make owners := []
+    each relative_path in EMBEDDED_GUI_MODULES {
+        make _ := owners["extend"]("((relative_path, name) for name in root_owner.findall(self._source(relative_path)))")
+    }
+    make _ := self["assertEqual"](owners, [["reaper/desktop.py", "ReaperStudio"]])
+    make desktop := self["_source"]("reaper/desktop.py")
+    make _ := self["assertIn"]("self.main_views = ttk.Notebook(self)", desktop)
+    make _ := self["assertIn"]("(\"workspace\", \"Workspace\")", desktop)
+    make _ := self["assertIn"]("(\"design\", \"Design\")", desktop)
+    make _ := self["assertIn"]("(\"tools\", \"Tools\")", desktop)
+}
+
+craft ReaperSingleWindowContractTests__test_native_workbench_requires_an_embedded_parent(self) {
+    make native := self["_source"]("reaper/studio_native.py")
+    make _ := self["assertIn"]("def __init__(self, app: Any, parent: Any) -> None:", native)
+    make _ := self["assertNotIn"]("tk.Toplevel(app)", native)
+}
+
+craft ReaperSingleWindowContractTests__test_repository_and_generation_studios_delegate_to_reaper_host(self) {
+    make polyglot := self["_source"]("reaper/polyglot_studio.py")
+    make imageforge := self["_source"]("reaper/imageforge/studio.py")
+    make _ := self["assertIn"]("parent=parent, host=host", polyglot)
+    make _ := self["assertIn"]("root.show_polyglot_studio(workspace)", polyglot)
+    make _ := self["assertIn"]("class ImageForgeStudio(ttk.Frame):", imageforge)
+    make _ := self["assertIn"]("root.show_imageforge_studio(", imageforge)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

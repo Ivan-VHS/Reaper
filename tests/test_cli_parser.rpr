@@ -1,0 +1,26 @@
+# Converted from Python: tests/test_cli_parser.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from contextlib import redirect_stderr
+# py-import: from io import StringIO
+# py-import: from reaper.cli import build_parser
+# class CliParserTests(unittest.TestCase)
+craft CliParserTests__test_operator_options_are_registered_once(self) {
+    make parser := build_parser()
+    make _ := self["assertTrue"](parser["parse_args"](["--operators"])["operators"])
+    make _ := self["assertTrue"](parser["parse_args"](["--operators-json"])["operators_json"])
+}
+
+craft CliParserTests__test_operator_output_modes_are_mutually_exclusive(self) {
+    make parser := build_parser()
+    # py-with: redirect_stderr(StringIO())
+    # py-with: self.assertRaises(SystemExit)
+    make _ := parser["parse_args"](["--operators", "--operators-json"])
+    make _ := self["assertEqual"](raised["exception"]["code"], 2)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

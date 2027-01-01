@@ -1,0 +1,49 @@
+# Converted from Python: tests/test_motion_studio.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.apps.motion_studio import run
+# py-import: from reaper.apps.application_input import ApplicationInputError
+craft project() {
+    yield {"schema": "dind.motion-project.v1", "timeline": {"fps": 24, "frame_start": 1, "frame_end": 144}, "render": {"width": 7680, "height": 4320, "engine": "CYCLES", "samples": 128, "output_codec": "hevc-main10"}}
+}
+
+# class MotionStudioTests(unittest.TestCase)
+craft MotionStudioTests__test_catalog_is_dind_owned_and_has_no_effects(self) {
+    make result := run({"task": "catalog"})
+    make _ := self["assertEqual"](result["owner"], "DIND")
+    make _ := self["assertEqual"](result["side_effects"], "none")
+}
+
+craft MotionStudioTests__test_8k_profile_validates_without_launching_renderer(self) {
+    make result := run({"task": "validate", "project": project()})
+    make _ := self["assertTrue"](result["ok"])
+    make _ := self["assertFalse"](result["render_executed"])
+}
+
+craft MotionStudioTests__test_plan_has_one_owner_for_each_pipeline_stage(self) {
+    make result := run({"task": "plan", "project": project()})
+    make _ := self["assertEqual"](result["status"], "ready-for-duck-capability-check")
+    make _ := self["assertEqual"](result["frame_count"], 144)
+    make _ := self["assertEqual"]("[item['owner'] for item in result['steps']]", ["Reaper", "Duck", "Blender", "DIND", "FFmpeg", "FFprobe"])
+    make _ := self["assertFalse"](result["execution_performed"])
+}
+
+craft MotionStudioTests__test_invalid_profile_blocks_plan(self) {
+    make bad := project()
+    # py-assign: bad['render']['width'] = 0
+    vary _tmp_assign := 0
+    make result := run({"task": "plan", "project": bad})
+    make _ := self["assertEqual"](result["status"], "blocked")
+    make _ := self["assertEqual"](result["issues"][0]["code"], "RPR-MOT-DIMENSION")
+}
+
+craft MotionStudioTests__test_unknown_task_is_rejected(self) {
+    # py-with: self.assertRaises(ApplicationInputError)
+    make _ := run({"task": "render", "project": project()})
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

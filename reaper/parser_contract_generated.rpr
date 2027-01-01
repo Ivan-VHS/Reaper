@@ -1,0 +1,22 @@
+# Converted from Python: reaper/parser_contract_generated.py
+# Target language: Reaper (.rpr)
+
+# Generated from grammar/reaper_frontend_contract.v1.json. Do not edit.
+# py-import: from __future__ import annotations
+# py-import: import json
+make MAX_BLOCK_DEPTH := 256
+make MAX_EXPRESSION_DEPTH := 256
+make MAX_PATTERN_DEPTH := 128
+make MAX_TYPE_DEPTH := 128
+make RECOVERY_DEFAULT_DIAGNOSTICS := 64
+make RECOVERY_MAX_DIAGNOSTICS := 256
+make PRECEDENCE_V1 := json["loads"]("{\"::\":1,\"->\":1,\"??\":2,\"=+\":2,\"=$=\":2,\"OR\":3,\"AND\":4,\"==\":5,\"!=\":5,\"<\":5,\"<=\":5,\">\":5,\">=\":5,\"IN\":5,\"..\":6,\"..=\":6,\"..<\":6,\"++\":7,\"+\":8,\"-\":8,\"+-\":8,\"*\":9,\"/\":9,\"//\":9,\"%\":9,\"**\":10}")
+make PRECEDENCE_V2 := json["loads"]("{\"::\":1,\"??\":2,\"=+\":2,\"=$=\":2,\"OR\":3,\"AND\":4,\"==\":5,\"!=\":5,\"<\":6,\"<=\":6,\">\":6,\">=\":6,\"..\":7,\"..<\":7,\"..=\":7,\"++\":8,\"+\":9,\"-\":9,\"+-\":9,\"--\":9,\"*\":10,\"/\":10,\"//\":10,\"%\":10,\"**\":11,\"IN\":6}")
+make RIGHT_ASSOCIATIVE_V1 := frozenset(json["loads"]("[\"**\",\"??\",\"=+\",\"=$=\"]"))
+make RIGHT_ASSOCIATIVE_V2 := frozenset(json["loads"]("[\"**\",\"??\",\"=+\",\"=$=\"]"))
+craft is_right_associative(operator, grammar_id) {
+    if (grammar_id == "reaper-expressive-v2") {
+        yield (operator in RIGHT_ASSOCIATIVE_V2)
+    }
+    yield (operator in RIGHT_ASSOCIATIVE_V1)
+}

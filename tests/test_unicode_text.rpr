@@ -1,0 +1,65 @@
+# Converted from Python: tests/test_unicode_text.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unicodedata
+# py-import: import unittest
+# py-import: from reaper import Interpreter
+# class UnicodeTextTests(unittest.TestCase)
+craft UnicodeTextTests__capture(self, source) {
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source)
+    yield output
+}
+
+craft UnicodeTextTests__test_scalar_iteration_codepoints_and_round_trip(self) {
+    make source := "Aя漢🙂"
+    make _ := self["assertEqual"](self["capture"]("make value := \"Aя漢🙂\"\nemit len(unicode_chars(value))\nemit unicode_chars(value)[0]\nemit unicode_chars(value)[1]\nemit unicode_chars(value)[2]\nemit unicode_chars(value)[3]\nemit unicode_codepoints(value)\nemit unicode_from_codepoints(unicode_codepoints(value))\nemit utf8_text(utf8_bytes(value))\n"), ["4", "A", "я", "漢", "🙂", "[65, 1103, 28450, 128578]", source, source])
+}
+
+craft UnicodeTextTests__test_profile_reports_scalar_and_utf8_byte_offsets(self) {
+    make _ := self["assertEqual"](self["capture"]("make profile := unicode_profile(\"Aя漢\")\nemit profile[0][\"utf8_start\"]\nemit profile[0][\"utf8_end\"]\nemit profile[1][\"utf8_start\"]\nemit profile[1][\"utf8_end\"]\nemit profile[2][\"utf8_start\"]\nemit profile[2][\"utf8_end\"]\nemit profile[1][\"hex\"]\nemit profile[1][\"category\"]\n"), ["0", "1", "1", "3", "3", "6", "U+044F", "Ll"])
+}
+
+craft UnicodeTextTests__test_explicit_unicode_normalization_and_casefold(self) {
+    make decomposed := "é"
+    make _ := self["assertEqual"](self["capture"]("make value := \"é\"\nemit unicode_normalize(value)\nemit unicode_normalize(\"é\", \"NFD\")\nemit unicode_is_normalized(\"é\", \"NFC\")\nemit unicode_is_normalized(value, \"NFC\")\nemit unicode_casefold(\"Straße\")\n"), ["é", decomposed, "true", "false", "strasse"])
+}
+
+craft UnicodeTextTests__test_unicode_database_version_is_reported(self) {
+    make _ := self["assertEqual"](self["capture"]("emit unicode_data_version()"), [unicodedata["unidata_version"]])
+}
+
+craft UnicodeTextTests__test_invalid_scalar_values_are_rejected(self) {
+    each _item in [["emit unicode_from_codepoints([55296])", "surrogate"], ["emit unicode_from_codepoints([1114112])", "outside Unicode range"], ["emit unicode_from_codepoints([true])", "must be an integer"]] {
+        # py-with: self.subTest(source=source)
+        # py-with: self.assertRaisesRegex(Exception, message)
+        make _ := self["capture"](source)
+    }
+}
+
+craft UnicodeTextTests__test_malformed_utf8_and_invalid_byte_values_are_rejected(self) {
+    each _item in [["emit utf8_text([255])", "invalid UTF-8 sequence"], ["emit utf8_text([65, true])", "must be an integer"], ["emit utf8_text([256])", "range 0..255"]] {
+        # py-with: self.subTest(source=source)
+        # py-with: self.assertRaisesRegex(Exception, message)
+        make _ := self["capture"](source)
+    }
+}
+
+craft UnicodeTextTests__test_unsupported_normalization_form_is_rejected(self) {
+    # py-with: self.assertRaisesRegex(Exception, 'must be NFC, NFD, NFKC or NFKD')
+    make _ := self["capture"]("emit unicode_normalize(\"x\", \"NONE\")")
+}
+
+craft UnicodeTextTests__test_collection_and_text_limits_apply(self) {
+    # py-with: self.assertRaisesRegex(Exception, 'collection item limit')
+    make _ := Interpreter("lambda _line: None", 2)["run"]("emit unicode_chars(\"abc\")")
+    # py-with: self.assertRaisesRegex(Exception, 'collection item limit')
+    make _ := Interpreter("lambda _line: None", 2)["run"]("emit utf8_bytes(\"Aя\")")
+    # py-with: self.assertRaisesRegex(Exception, 'text length limit')
+    make _ := Interpreter("lambda _line: None", 2)["run"]("emit unicode_casefold(\"ABC\")")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

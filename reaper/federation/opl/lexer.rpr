@@ -1,0 +1,192 @@
+# Converted from Python: reaper/federation/opl/lexer.py
+# Target language: Reaper (.rpr)
+
+# Bounded tokenizer for OPL v1.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from dataclasses import dataclass
+# py-import: from .diagnostics import OplDiagnostic, SourceSpan
+make MAX_SOURCE_CHARS := (1024 * 1024)
+make MAX_TOKENS := 100000
+make MAX_TOKEN_CHARS := 65536
+make MAX_INTEGER_MAGNITUDE := bin_op("LShift", 1, 63)
+make _KEYWORDS := {"oplague": "OPLAGUE", "workspace": "WORKSPACE", "root": "ROOT", "max_files": "MAX_FILES", "max_file_bytes": "MAX_FILE_BYTES", "policy": "POLICY", "mode": "MODE", "read_only": "READ_ONLY", "allowed_architectures": "ALLOWED_ARCHITECTURES", "require_signature": "REQUIRE_SIGNATURE", "inspect": "INSPECT", "inf": "INF", "udrv": "UDRV", "pe": "PE", "driver": "DRIVER", "dll": "DLL", "config": "CONFIG", "as": "AS", "require": "REQUIRE", "report": "REPORT", "json": "JSON", "and": "AND", "or": "OR", "not": "NOT", "in": "IN", "true": "TRUE", "false": "FALSE"}
+make _SINGLE := {"{": "LBRACE", "}": "RBRACE", "(": "LPAREN", ")": "RPAREN", "[": "LBRACKET", "]": "RBRACKET", ";": "SEMICOLON", ",": "COMMA", ".": "DOT", "-": "MINUS"}
+make _DOUBLE := {"==": "EQ", "!=": "NE", "<=": "LE", ">=": "GE"}
+make _COMPARE := {"<": "LT", ">": "GT"}
+# class Token
+# py-ann: kind: str
+# py-ann: value: object
+# py-ann: lexeme: str
+# py-ann: span: SourceSpan
+# class Lexer
+craft Lexer____init__(self, source) {
+    if (not isinstance(source, str)) {
+        # py-stmt: raise TypeError('OPL source must be text')
+    }
+    if (len(source) > MAX_SOURCE_CHARS) {
+        # py-stmt: raise OplDiagnostic('OPL-E001', f'source exceeds {MAX_SOURCE_CHARS} characters')
+    }
+    # py-assign: self.source = source
+    vary _tmp_assign := source
+    # py-assign: self.length = len(source)
+    change _tmp_assign := len(source)
+    # py-assign: self.offset = 0
+    change _tmp_assign := 0
+    # py-assign: self.line = 1
+    change _tmp_assign := 1
+    # py-assign: self.column = 1
+    change _tmp_assign := 1
+    # py-ann: self.tokens: list[Token] = []
+}
+
+craft Lexer___peek(self, distance) {
+    make position := (self["offset"] + distance)
+    yield pick((position < self["length"]), self["source"][position], "")
+}
+
+craft Lexer___advance(self) {
+    make char := self["_peek"]()
+    if char {
+        # py-aug: self.offset += 1
+        if (char == "\n") {
+            # py-aug: self.line += 1
+            # py-assign: self.column = 1
+            vary _tmp_assign := 1
+        } else {
+            # py-aug: self.column += 1
+        }
+    }
+    yield char
+}
+
+craft Lexer___span(self, start, line, column) {
+    yield SourceSpan(start, (self["offset"] - start), line, column)
+}
+
+craft Lexer___emit(self, kind, value, start, line, column) {
+    if (len(self["tokens"]) >= MAX_TOKENS) {
+        # py-stmt: raise OplDiagnostic('OPL-E002', f'token count exceeds {MAX_TOKENS}', self._span(start, line, column))
+    }
+    make lexeme := self["source"][slice_range(start, self["offset"])]
+    if (len(lexeme) > MAX_TOKEN_CHARS) {
+        # py-stmt: raise OplDiagnostic('OPL-E003', f'token exceeds {MAX_TOKEN_CHARS} characters', self._span(start, line, column))
+    }
+    make _ := self["tokens"]["append"](Token(kind, value, lexeme, self["_span"](start, line, column)))
+}
+
+craft Lexer___string(self) {
+    # py-assign: start, line, column = (self.offset, self.line, self.column)
+    vary _tmp_assign := [self["offset"], self["line"], self["column"]]
+    make start := _tmp_assign[0]
+    make line := _tmp_assign[1]
+    make column := _tmp_assign[2]
+    make _ := self["_advance"]()
+    while (self["_peek"]() and (self["_peek"]() != "\"")) {
+        make char := self["_peek"]()
+        if (char in "\r\n") {
+            # py-stmt: raise OplDiagnostic('OPL-E004', 'newline inside string literal', SourceSpan(start, self.offset - start, line, column))
+        }
+        if (char == "\\") {
+            make _ := self["_advance"]()
+            if (not self["_peek"]()) {
+                # py-stmt: raise OplDiagnostic('OPL-E004', 'unterminated string literal', SourceSpan(start, self.offset - start, line, column))
+            }
+            make _ := self["_advance"]()
+        } else {
+            make _ := self["_advance"]()
+        }
+        if ((self["offset"] - start) > MAX_TOKEN_CHARS) {
+            # py-stmt: raise OplDiagnostic('OPL-E003', f'string exceeds {MAX_TOKEN_CHARS} characters', SourceSpan(start, self.offset - start, line, column))
+        }
+    }
+    if (self["_peek"]() != "\"") {
+        # py-stmt: raise OplDiagnostic('OPL-E004', 'unterminated string literal', SourceSpan(start, self.offset - start, line, column))
+    }
+    make _ := self["_advance"]()
+    make raw := self["source"][slice_range(start, self["offset"])]
+    # py-try
+    make value := json["loads"](raw)
+    # py-except json.JSONDecodeError
+    # py-stmt: raise OplDiagnostic('OPL-E005', f'invalid string escape: {error.msg}', SourceSpan(start, self.offset - start, line, column)) from error
+    make _ := self["_emit"]("STRING", value, start, line, column)
+}
+
+craft Lexer__tokenize(self) {
+    while (self["offset"] < self["length"]) {
+        make char := self["_peek"]()
+        if char["isspace"]() {
+            make _ := self["_advance"]()
+            continue
+        }
+        if (char == "#") {
+            while (self["_peek"]() and (self["_peek"]() != "\n")) {
+                make _ := self["_advance"]()
+            }
+            continue
+        }
+        # py-assign: start, line, column = (self.offset, self.line, self.column)
+        vary _tmp_assign := [self["offset"], self["line"], self["column"]]
+        make start := _tmp_assign[0]
+        make line := _tmp_assign[1]
+        make column := _tmp_assign[2]
+        if (char == "\"") {
+            make _ := self["_string"]()
+            continue
+        }
+        if (char["isascii"]() and (char["isalpha"]() or (char == "_"))) {
+            make _ := self["_advance"]()
+            while (self["_peek"]()["isascii"]() and (self["_peek"]()["isalnum"]() or (self["_peek"]() == "_"))) {
+                make _ := self["_advance"]()
+            }
+            make word := self["source"][slice_range(start, self["offset"])]
+            make _ := self["_emit"](_KEYWORDS["get"](word, "IDENT"), word, start, line, column)
+            continue
+        }
+        if (char["isascii"]() and char["isdigit"]()) {
+            make _ := self["_advance"]()
+            while (self["_peek"]()["isascii"]() and self["_peek"]()["isdigit"]()) {
+                make _ := self["_advance"]()
+            }
+            make raw := self["source"][slice_range(start, self["offset"])]
+            # py-try
+            make value := int(raw)
+            # py-except ValueError
+            # py-stmt: raise OplDiagnostic('OPL-E007', 'integer literal exceeds the supported range', self._span(start, line, column)) from error
+            if (value > MAX_INTEGER_MAGNITUDE) {
+                # py-stmt: raise OplDiagnostic('OPL-E007', 'integer literal exceeds signed 64-bit range', self._span(start, line, column))
+            }
+            make _ := self["_emit"]("INTEGER", value, start, line, column)
+            continue
+        }
+        make pair := (char + self["_peek"](1))
+        if (pair in _DOUBLE) {
+            make _ := self["_advance"]()
+            make _ := self["_advance"]()
+            make _ := self["_emit"](_DOUBLE[pair], pair, start, line, column)
+            continue
+        }
+        if (char in _COMPARE) {
+            make _ := self["_advance"]()
+            make _ := self["_emit"](_COMPARE[char], char, start, line, column)
+            continue
+        }
+        if (char in _SINGLE) {
+            make _ := self["_advance"]()
+            make _ := self["_emit"](_SINGLE[char], char, start, line, column)
+            continue
+        }
+        # py-stmt: raise OplDiagnostic('OPL-E006', f'unexpected character {char!r}', SourceSpan(start, 1, line, column))
+    }
+    make eof_span := SourceSpan(self["offset"], 0, self["line"], self["column"])
+    if (len(self["tokens"]) >= MAX_TOKENS) {
+        # py-stmt: raise OplDiagnostic('OPL-E002', f'token count exceeds {MAX_TOKENS}', eof_span)
+    }
+    make _ := self["tokens"]["append"](Token("EOF", nothing, "", eof_span))
+    yield self["tokens"]
+}
+
+craft tokenize(source) {
+    # Tokenize source after enforcing the language source/token bounds.
+    yield Lexer(source)["tokenize"]()
+}

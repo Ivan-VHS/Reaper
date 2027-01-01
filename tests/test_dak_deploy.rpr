@@ -1,0 +1,143 @@
+# Converted from Python: tests/test_dak_deploy.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: from reaper.dak_deploy import DeployError, _validate_download_url, download_artifact, load_targets, resolve_target
+craft _release(artifact_name, payload) {
+    make digest := (digest or hashlib["sha256"](payload)["hexdigest"]())
+    yield {"id": release_id, "tag_name": tag, "draft": false, "prerelease": prerelease, "published_at": published_at, "assets": [{"name": artifact_name, "size": len(payload), "digest": ("sha256:" + digest), "browser_download_url": ((("https://github.com/Ivan-VHS/DAK/releases/download/" + tag) + "/") + artifact_name)}]}
+}
+
+# class CatalogTests(unittest.TestCase)
+craft CatalogTests__test_catalog_has_explicit_pc_pwa_and_android_targets(self) {
+    make targets := load_targets()
+    make _ := self["assertEqual"]("{row['id'] for row in targets}", ["dak-stage1-iso", "dak-anthem-pwa", "dak-anthem-android"])
+    make android := next("(row for row in targets if row['id'] == 'dak-anthem-android')")
+    make _ := self["assertEqual"](android["platforms"], ["android-arm64-v8a", "android-x86_64"])
+    make _ := self["assertEqual"](android["maturity"], "debug-preview")
+}
+
+craft CatalogTests__test_catalog_rejects_repository_or_endpoint_drift(self) {
+    make targets := load_targets()
+    # py-assign: targets[0]['repository'] = 'other/DAK'
+    vary _tmp_assign := "other/DAK"
+    # py-with: self.assertRaises(DeployError)
+    make _ := resolve_target("dak-stage1-iso", targets, [])
+}
+
+craft CatalogTests__test_download_url_must_be_https_and_from_exact_repository(self) {
+    # py-with: self.assertRaises(DeployError)
+    make _ := _validate_download_url("http://github.com/Ivan-VHS/DAK/releases/download/v1/a.iso", "Ivan-VHS/DAK")
+    # py-with: self.assertRaises(DeployError)
+    make _ := _validate_download_url("https://github.com/someone/DAK/releases/download/v1/a.iso", "Ivan-VHS/DAK")
+}
+
+# class ReleaseSelectionTests(unittest.TestCase)
+craft ReleaseSelectionTests__test_latest_matching_prerelease_is_selected_only_when_requested(self) {
+    make payload := "b'iso-bytes'"
+    make release := _release("DAK-Stage1-x86_64.iso", payload)
+    make stable := _release("DAK-Stage1-x86_64.iso", payload, "dak-v0.9", 99, "2026-12-20T10:00:00Z", false)
+    make no_preview := resolve_target("dak-stage1-iso", [release])
+    make _ := self["assertEqual"](no_preview["status"], "unavailable")
+    make preview := resolve_target("dak-stage1-iso", [release], true)
+    make _ := self["assertTrue"](preview["available"])
+    make _ := self["assertEqual"](preview["version"], "dak-v1-preview")
+    make _ := self["assertTrue"](preview["prerelease"])
+    make selected_stable := resolve_target("dak-stage1-iso", [release, stable])
+    make _ := self["assertTrue"](selected_stable["available"])
+    make _ := self["assertEqual"](selected_stable["version"], "dak-v0.9")
+}
+
+craft ReleaseSelectionTests__test_newer_release_without_target_asset_falls_back_to_older_matching_release(self) {
+    make old := _release("DAK-Stage1-x86_64.iso", "dak-v0.9", 90, "2026-12-10T00:00:00Z", false)
+    make newer_without_asset := {"id": 100, "tag_name": "dak-v1", "draft": false, "prerelease": false, "published_at": "2026-12-23T00:00:00Z", "assets": []}
+    make plan := resolve_target("dak-stage1-iso", [old, newer_without_asset])
+    make _ := self["assertTrue"](plan["available"])
+    make _ := self["assertEqual"](plan["version"], "dak-v0.9")
+    make _ := self["assertTrue"](plan["used_older_release"])
+}
+
+craft ReleaseSelectionTests__test_missing_publisher_digest_fails_closed(self) {
+    make release := _release("DAK-Stage1-x86_64.iso")
+    # py-assign: release['assets'][0]['digest'] = None
+    vary _tmp_assign := nothing
+    make plan := resolve_target("dak-stage1-iso", [release], true)
+    make _ := self["assertEqual"](plan["status"], "unavailable")
+    make _ := self["assertEqual"](plan["reason"], "publisher-sha256-unavailable")
+}
+
+# class DownloadTests(unittest.TestCase)
+# class FakeResponse
+craft FakeResponse____init__(self, payload) {
+    # py-assign: self.payload = payload
+    vary _tmp_assign := payload
+    # py-assign: self.offset = 0
+    change _tmp_assign := 0
+}
+
+craft FakeResponse____enter__(self) {
+    yield self
+}
+
+craft FakeResponse____exit__(self) {
+    yield false
+}
+
+craft FakeResponse__geturl(self) {
+    yield "https://release-assets.githubusercontent.com/asset"
+}
+
+craft FakeResponse__read(self, size) {
+    if (self["offset"] >= len(self["payload"])) {
+        yield "b''"
+    }
+    make count := pick((size < 0), (len(self["payload"]) - self["offset"]), size)
+    make block := self["payload"][slice_range(self["offset"], (self["offset"] + count))]
+    # py-aug: self.offset += len(block)
+    yield block
+}
+
+craft DownloadTests__test_download_verifies_hash_and_writes_metadata_sidecar(self) {
+    make payload := "b'verified-iso-bytes'"
+    make plan := resolve_target("dak-stage1-iso", [_release("DAK-Stage1-x86_64.iso", payload)], true)
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: patch('reaper.dak_deploy.urllib.request.urlopen', return_value=self.FakeResponse(payload))
+    make result := download_artifact(plan, tmp)
+    make path := Path(result["path"])
+    make _ := self["assertEqual"](path["read_bytes"](), payload)
+    make _ := self["assertEqual"](result["sha256"], hashlib["sha256"](payload)["hexdigest"]())
+    make _ := self["assertTrue"](result["publisher_digest_verified"])
+    make sidecar := json["loads"](Path(result["metadata_path"])["read_text"]("utf-8"))
+    make _ := self["assertEqual"](sidecar["target_id"], "dak-stage1-iso")
+}
+
+craft DownloadTests__test_download_refuses_existing_file(self) {
+    make payload := "b'verified'"
+    make plan := resolve_target("dak-stage1-iso", [_release("DAK-Stage1-x86_64.iso", payload)], true)
+    # py-with: tempfile.TemporaryDirectory()
+    make _ := (Path(tmp) / "DAK-Stage1-x86_64.iso")["write_bytes"]("b'keep'")
+    # py-with: self.assertRaises(DeployError)
+    make _ := download_artifact(plan, tmp)
+    make _ := self["assertEqual"]((Path(tmp) / "DAK-Stage1-x86_64.iso")["read_bytes"](), "b'keep'")
+}
+
+craft DownloadTests__test_download_deletes_partial_file_on_digest_mismatch(self) {
+    make payload := "b'bad-payload'"
+    make plan := resolve_target("dak-stage1-iso", [_release("DAK-Stage1-x86_64.iso", payload, ("0" * 64))], true)
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: patch('reaper.dak_deploy.urllib.request.urlopen', return_value=self.FakeResponse(payload))
+    # py-with: self.assertRaises(DeployError)
+    make _ := download_artifact(plan, tmp)
+    make _ := self["assertFalse"]((Path(tmp) / "DAK-Stage1-x86_64.iso.part")["exists"]())
+    make _ := self["assertFalse"]((Path(tmp) / "DAK-Stage1-x86_64.iso")["exists"]())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

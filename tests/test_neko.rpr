@@ -1,0 +1,113 @@
+# Converted from Python: tests/test_neko.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.neko import NekoError, compose_file_extension, compose_files, compose_extension_codes, extension_pair, extract_rpr_code, normalize_pair
+# class NekoTests(unittest.TestCase)
+craft NekoTests__test_pair_extraction_for_ordinary_and_multi_dot_extensions(self) {
+    make _ := self["assertEqual"](extension_pair("image.PNG"), "pn")
+    make _ := self["assertEqual"](extension_pair("archive.tar.GZ"), "gz")
+    make _ := self["assertEqual"](extension_pair("C:\\media\\cover.JPEG"), "jp")
+    make _ := self["assertEqual"](compose_file_extension("cover.jpeg", "archive.tar.gz"), "jpgz")
+    make _ := self["assertEqual"](compose_file_extension("image.png", "notes.txt"), "pntx")
+    make _ := self["assertEqual"](compose_file_extension("same.bin", "other.bin"), "bibi")
+}
+
+craft NekoTests__test_short_empty_numeric_and_unicode_extensions_are_supported(self) {
+    make short := extension_pair("notes.x")
+    make no_extension := extension_pair(".gitignore")
+    make numeric := extension_pair("archive.123")
+    make unicode := extension_pair("archive.абв")
+    each code in [short, no_extension, numeric, unicode] {
+        make _ := self["assertRegex"](code, "^[a-z]{2}$")
+    }
+    make _ := self["assertEqual"](short[0], "x")
+    make _ := self["assertEqual"](extension_pair("notes.X"), short)
+    make _ := self["assertNotEqual"](no_extension, extension_pair("archive.123"))
+}
+
+craft NekoTests__test_role_code_compatibility_is_open_and_ordered(self) {
+    make _ := self["assertEqual"](normalize_pair("QZ"), "qz")
+    make _ := self["assertEqual"](compose_extension_codes("NE", "qz", "tx"), "neqztx")
+    make _ := self["assertEqual"](compose_extension_codes("qz", "qz"), "qzqz")
+    # py-with: self.assertRaisesRegex(NekoError, 'exactly two')
+    make _ := normalize_pair("a3")
+    # py-with: self.assertRaisesRegex(NekoError, 'invalid role-code chain')
+    make _ := compose_extension_codes("abc", "ne")
+    # py-with: self.assertRaisesRegex(NekoError, 'exceeds 64')
+    make _ := compose_extension_codes(("ne" * 32), "ka")
+}
+
+craft NekoTests__test_rpr_role_extraction_remains_compatible(self) {
+    make _ := self["assertEqual"](extract_rpr_code("module.NEKA.RPR"), "neka")
+    make _ := self["assertIsNone"](extract_rpr_code("module.rpr"))
+    make _ := self["assertIsNone"](extract_rpr_code("module.abc.rpr"))
+    make _ := self["assertIsNone"](extract_rpr_code("module.ne.txt"))
+}
+
+craft NekoTests__test_binary_files_are_joined_in_order_without_modification(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    # py-assign: first, second = (root / 'first.bin', root / 'second.txt')
+    vary _tmp_assign := [(root / "first.bin"), (root / "second.txt")]
+    make first := _tmp_assign[0]
+    make second := _tmp_assign[1]
+    # py-assign: first_bytes, second_bytes = (b'\x00\xffFIRST\r\n', b'\x80SECOND\x00')
+    change _tmp_assign := ["b'\\x00\\xffFIRST\\r\\n'", "b'\\x80SECOND\\x00'"]
+    make first_bytes := _tmp_assign[0]
+    make second_bytes := _tmp_assign[1]
+    make _ := first["write_bytes"](first_bytes)
+    make _ := second["write_bytes"](second_bytes)
+    make artifact := compose_files(first, second, "merged")
+    make _ := self["assertEqual"](artifact["output_path"]["name"], "merged.bitx")
+    make _ := self["assertEqual"](artifact["extension_code"], "bitx")
+    make _ := self["assertEqual"](artifact["output_path"]["read_bytes"](), (first_bytes + second_bytes))
+    make _ := self["assertEqual"](artifact["source_bytes"], (len(first_bytes) + len(second_bytes)))
+    make _ := self["assertEqual"](first["read_bytes"](), first_bytes)
+    make _ := self["assertEqual"](second["read_bytes"](), second_bytes)
+    make _ := self["assertTrue"](all("(len(value) == 64 for value in artifact.source_hashes)"))
+}
+
+craft NekoTests__test_composition_rejects_collisions_same_input_and_invalid_limits(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    # py-assign: first, second = (root / 'a.ne', root / 'b.ka')
+    vary _tmp_assign := [(root / "a.ne"), (root / "b.ka")]
+    make first := _tmp_assign[0]
+    make second := _tmp_assign[1]
+    make _ := first["write_bytes"]("b'one'")
+    make _ := second["write_bytes"]("b'two'")
+    make artifact := compose_files(first, second, "result")
+    # py-with: self.assertRaisesRegex(NekoError, 'already exists')
+    make _ := compose_files(first, second, "result")
+    # py-with: self.assertRaisesRegex(NekoError, 'different files')
+    make _ := compose_files(first, first)
+    # py-with: self.assertRaisesRegex(NekoError, 'positive integer')
+    make _ := compose_files(first, second, 0)
+    # py-with: self.assertRaisesRegex(NekoError, 'byte limit')
+    make _ := compose_files(first, second, "limited", 2)
+    make _ := self["assertEqual"](artifact["output_path"]["read_bytes"](), "b'onetwo'")
+}
+
+craft NekoTests__test_overwrite_is_explicit_and_does_not_target_inputs(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    # py-assign: first, second = (root / 'left.png', root / 'right.txt')
+    vary _tmp_assign := [(root / "left.png"), (root / "right.txt")]
+    make first := _tmp_assign[0]
+    make second := _tmp_assign[1]
+    make _ := first["write_bytes"]("b'left'")
+    make _ := second["write_bytes"]("b'right'")
+    make destination := compose_files(first, second, "result")["output_path"]
+    make _ := first["write_bytes"]("b'new-left'")
+    make updated := compose_files(first, second, "result", true)
+    make _ := self["assertEqual"](updated["output_path"], destination)
+    make _ := self["assertEqual"](destination["read_bytes"](), "b'new-leftright'")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

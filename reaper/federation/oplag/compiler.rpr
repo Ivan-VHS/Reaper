@@ -1,0 +1,664 @@
+# Converted from Python: reaper/federation/oplag/compiler.py
+# Target language: Reaper (.rpr)
+
+# OPLAG bootstrap compiler: parse, validate and emit static platform manifests.
+#
+# This module never loads native libraries, installs drivers, extracts package files,
+# executes payloads or contacts external services.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import sys
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make LANGUAGE_VERSION := "1.0.0"
+make MAX_SOURCE_BYTES := (1024 * 1024)
+make MAX_PATH_LENGTH := 1024
+make MAX_FILE_BYTES := ((512 * 1024) * 1024)
+make _ALLOWED_ARCHITECTURES := ["x86", "x64", "arm64", "any"]
+make _ALLOWED_CONFIG_FORMATS := ["json", "toml", "yaml", "ini"]
+make _ALLOWED_LIBRARY_ABIS := ["cdecl", "stdcall", "win64", "system"]
+make _ALLOWED_SURFACE_LANGUAGES := ["html", "javascript", "css", "slint", "rust", "python", "reaper", "pytyliki", "toml"]
+make _ALLOWED_SURFACE_RENDERERS := ["browser_dom", "slint_native", "tk_native", "native_host", "reaper_ui_ir", "pytyliki_native"]
+make _ALLOWED_SURFACE_OWNERS := ["reaper", "pytyliki"]
+make _ALLOWED_SURFACE_STATUSES := ["legacy", "internal", "generated"]
+make _ID_RE := re["compile"]("^[A-Za-z_][A-Za-z0-9_.-]{0,127}$")
+make _TARGET_RE := re["compile"]("^[A-Za-z0-9][A-Za-z0-9_.+-]{0,127}$")
+make _PATH_COMPONENT_RE := re["compile"]("^[A-Za-z0-9_.@+-]+$")
+make _WINDOWS_RESERVED_COMPONENT_RE := re["compile"]("^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\\..*)?$", re["IGNORECASE"])
+make _POLICY_DEFAULTS := {"allow_driver_install": false, "allow_dll_load": false, "allow_network": false, "static_inspection_only": true, "max_file_bytes": MAX_FILE_BYTES}
+make _CLOUD_POLICY_DEFAULTS := {"allow_cloud_provisioning": false, "allow_remote_execution": false, "allow_public_network": false, "allow_secret_export": false}
+make _CLOUD_DECLARATIONS := ["cloud", "compute", "storage", "queue", "network", "identity", "service", "autoscale", "replica", "slo", "depends"]
+# class Diagnostic
+# py-ann: code: str
+# py-ann: message: str
+# py-ann: line: int
+# py-ann: column: int
+# py-ann: byte_offset: int
+craft Diagnostic____str__(self) {
+    yield text(self["code"]) ++ " at " ++ text(self["line"]) ++ ":" ++ text(self["column"]) ++ " (byte " ++ text(self["byte_offset"]) ++ "): " ++ text(self["message"])
+}
+
+# class OplagError(ValueError)
+# An OPLAG source or manifest validation error.
+craft OplagError____init__(self, diagnostic) {
+    # py-assign: self.diagnostic = diagnostic
+    vary _tmp_assign := diagnostic
+    make _ := super()["__init__"](str(diagnostic))
+}
+
+# class Token
+# py-ann: kind: str
+# py-ann: value: str | int | bool
+# py-ann: line: int
+# py-ann: column: int
+# py-ann: start: int
+# py-ann: end: int
+craft _fail(code, message, line, column, byte_offset) {
+    # py-stmt: raise OplagError(Diagnostic(code, message, line, column, byte_offset))
+}
+
+craft _tokenize_line(line, line_number, base_offset) {
+    make tokens := []
+    vary index := 0
+    while (index < len(line)) {
+        make char := line[index]
+        if (char in " \t") {
+            change index := (index + 1)
+            continue
+        }
+        if (char == "#") {
+            break
+        }
+        make start := index
+        if (char == "\"") {
+            change index := (index + 1)
+            vary escaped := false
+            while (index < len(line)) {
+                make current := line[index]
+                if escaped {
+                    vary escaped := false
+                } else {
+                    if (current == "\\") {
+                        vary escaped := true
+                    } else {
+                        if (current == "\"") {
+                            break
+                        }
+                    }
+                }
+                change index := (index + 1)
+            }
+            if ((index >= len(line)) or (line[index] != "\"")) {
+                make _ := _fail("OPLAG-E0002", "unterminated string literal", line_number, (len(line[slice_range(0, start)]["encode"]("utf-8")) + 1), (base_offset + len(line[slice_range(0, start)]["encode"]("utf-8"))))
+            }
+            change index := (index + 1)
+            vary raw := line[slice_range(start, index)]
+            # py-try
+            make value := json["loads"](raw)
+            # py-except json.JSONDecodeError
+            make _ := _fail("OPLAG-E0002", "invalid string escape: " ++ text(error["msg"]), line_number, (len(line[slice_range(0, start)]["encode"]("utf-8")) + 1), (base_offset + len(line[slice_range(0, start)]["encode"]("utf-8"))))
+            if ((not isinstance(value, str)) or (len(value["encode"]("utf-8")) > 4096)) {
+                make _ := _fail("OPLAG-E0003", "string literal exceeds the 4096-byte limit", line_number, (len(line[slice_range(0, start)]["encode"]("utf-8")) + 1), (base_offset + len(line[slice_range(0, start)]["encode"]("utf-8"))))
+            }
+            make kind := "string"
+        } else {
+            while ((index < len(line)) and (not (line[index] in " \t#"))) {
+                change index := (index + 1)
+            }
+            vary raw := line[slice_range(start, index)]
+            if (raw == "true") {
+                # py-assign: value, kind = (True, 'boolean')
+                vary _tmp_assign := [true, "boolean"]
+                make value := _tmp_assign[0]
+                make kind := _tmp_assign[1]
+            } else {
+                if (raw == "false") {
+                    # py-assign: value, kind = (False, 'boolean')
+                    vary _tmp_assign := [false, "boolean"]
+                    make value := _tmp_assign[0]
+                    make kind := _tmp_assign[1]
+                } else {
+                    if (raw["isascii"]() and raw["isdecimal"]()) {
+                        # py-assign: value, kind = (int(raw), 'integer')
+                        vary _tmp_assign := [int(raw), "integer"]
+                        make value := _tmp_assign[0]
+                        make kind := _tmp_assign[1]
+                    } else {
+                        if _ID_RE["fullmatch"](raw) {
+                            # py-assign: value, kind = (raw, 'identifier')
+                            vary _tmp_assign := [raw, "identifier"]
+                            make value := _tmp_assign[0]
+                            make kind := _tmp_assign[1]
+                        } else {
+                            make _ := _fail("OPLAG-E0004", "unsupported token " ++ text(raw) ++ "; use ASCII identifiers and quoted strings", line_number, (len(line[slice_range(0, start)]["encode"]("utf-8")) + 1), (base_offset + len(line[slice_range(0, start)]["encode"]("utf-8"))))
+                        }
+                    }
+                }
+            }
+        }
+        make start_byte := (base_offset + len(line[slice_range(0, start)]["encode"]("utf-8")))
+        make end_byte := (base_offset + len(line[slice_range(0, index)]["encode"]("utf-8")))
+        make _ := tokens["append"](Token(kind, value, line_number, (len(line[slice_range(0, start)]["encode"]("utf-8")) + 1), start_byte, end_byte))
+    }
+    yield tokens
+}
+
+craft _expect_count(tokens, accepted, statement) {
+    if (len(tokens) in accepted) {
+        yield nothing
+    }
+    make token := pick(tokens, tokens[(-1)], Token("identifier", statement, 1, 1, 0, 0))
+    make expected := " or "["join"]("(str(value) for value in sorted(accepted))")
+    make _ := _fail("OPLAG-E0005", text(statement) ++ " expects " ++ text(expected) ++ " tokens, got " ++ text(len(tokens)), token["line"], token["column"], token["start"])
+}
+
+craft _keyword(tokens, index, expected) {
+    if ((index >= len(tokens)) or (tokens[index]["kind"] != "identifier") or (tokens[index]["value"] != expected)) {
+        make token := tokens[min(index, (len(tokens) - 1))]
+        make _ := _fail("OPLAG-E0006", "expected keyword " ++ text(expected), token["line"], token["column"], token["start"])
+    }
+}
+
+craft _value(tokens, index, kind, description) {
+    if ((index >= len(tokens)) or (tokens[index]["kind"] != kind)) {
+        make token := tokens[min(index, (len(tokens) - 1))]
+        make _ := _fail("OPLAG-E0007", "expected " ++ text(description), token["line"], token["column"], token["start"])
+    }
+    yield tokens[index]["value"]
+}
+
+craft _validate_id(value, token) {
+    if (not _ID_RE["fullmatch"](value)) {
+        make _ := _fail("OPLAG-E0010", "invalid identifier " ++ text(value), token["line"], token["column"], token["start"])
+    }
+    yield value
+}
+
+craft _safe_relative_path(value, token, label) {
+    make parts := value["split"]("/")
+    if ((not value) or (len(value) > MAX_PATH_LENGTH) or value["startswith"]("/") or ("\\" in value) or (":" in value) or any("(part in {'', '.', '..'} for part in parts)") or any("(not _PATH_COMPONENT_RE.fullmatch(part) or part.endswith('.') or _WINDOWS_RESERVED_COMPONENT_RE.fullmatch(part) for part in parts)")) {
+        make _ := _fail("OPLAG-E0011", text(label) ++ " must be a canonical, relative, slash-separated path without traversal", token["line"], token["column"], token["start"])
+    }
+    yield value
+}
+
+craft _resolve_dependencies(resources, declarations) {
+    # Resolve a deterministic prerequisite-first order without executing resources.
+    make by_id := "{resource['id']: resource for resource in resources}"
+    make dependents := "{resource_id: [] for resource_id in by_id}"
+    make pending := "{resource_id: 0 for resource_id in by_id}"
+    make seen := set()
+    each _item in declarations {
+        if (not (resource_id in by_id)) {
+            make _ := _fail("OPLAG-E0035", "dependency source " ++ text(resource_id) ++ " is not declared", token["line"], token["column"], token["start"])
+        }
+        if (not (dependency_id in by_id)) {
+            make _ := _fail("OPLAG-E0036", "dependency target " ++ text(dependency_id) ++ " is not declared", token["line"], token["column"], token["start"])
+        }
+        if (resource_id == dependency_id) {
+            make _ := _fail("OPLAG-E0037", "a resource cannot depend on itself", token["line"], token["column"], token["start"])
+        }
+        make edge := [resource_id, dependency_id]
+        if (edge in seen) {
+            make _ := _fail("OPLAG-E0038", "duplicate dependency " ++ text(resource_id) ++ " -> " ++ text(dependency_id), token["line"], token["column"], token["start"])
+        }
+        make _ := seen["add"](edge)
+        make _ := by_id[resource_id]["setdefault"]("dependencies", [])["append"](dependency_id)
+        make _ := dependents[dependency_id]["append"](resource_id)
+        # py-aug: pending[resource_id] += 1
+    }
+    each resource in resources {
+        if ("dependencies" in resource) {
+            make _ := resource["dependencies"]["sort"]()
+        }
+    }
+    make ready := sorted("(resource_id for resource_id, count in pending.items() if count == 0)")
+    make order := []
+    while ready {
+        make current := ready["pop"](0)
+        make _ := order["append"](current)
+        each dependent in sorted(dependents[current]) {
+            # py-aug: pending[dependent] -= 1
+            if (pending[dependent] == 0) {
+                make _ := ready["append"](dependent)
+                make _ := ready["sort"]()
+            }
+        }
+    }
+    if (len(order) != len(resources)) {
+        make cycle_nodes := sorted("(resource_id for resource_id, count in pending.items() if count > 0)")
+        make token := next("(item[2] for item in declarations if item[0] in cycle_nodes and item[1] in cycle_nodes)", Token("identifier", "depends", 1, 1, 0, 0))
+        make _ := _fail("OPLAG-E0039", "resource dependency cycle: " ++ text(", "["join"](cycle_nodes)), token["line"], token["column"], token["start"])
+    }
+    yield order
+}
+
+craft parse_source(source) {
+    # Parse the supported line-oriented OPLAG v1 declaration subset.
+    if (not isinstance(source, str)) {
+        # py-stmt: raise TypeError('source must be text')
+    }
+    make encoded := source["encode"]("utf-8")
+    if (len(encoded) > MAX_SOURCE_BYTES) {
+        make _ := _fail("OPLAG-E0001", "source exceeds the 1 MiB limit", 1, 1, 0)
+    }
+    if source["startswith"]("﻿") {
+        make _ := _fail("OPLAG-E0001", "UTF-8 BOM is not part of the canonical source format", 1, 1, 0)
+    }
+    vary header_seen := false
+    vary language_version := 0
+    vary project := nothing
+    make resources := []
+    make surfaces := []
+    make surface_ids := set()
+    make surface_paths := set()
+    make requirements := []
+    make policies := {}
+    make resource_ids := set()
+    make resource_paths := set()
+    make dependency_declarations := []
+    vary first_statement_seen := false
+    vary byte_offset := 0
+    each _item in enumerate(source["splitlines"](true), 1) {
+        make line := raw_line["rstrip"]("\r\n")
+        make tokens := _tokenize_line(line, line_number, byte_offset)
+        change byte_offset := (byte_offset + len(raw_line["encode"]("utf-8")))
+        if (not tokens) {
+            continue
+        }
+        make command_token := tokens[0]
+        if (command_token["kind"] != "identifier") {
+            make _ := _fail("OPLAG-E0004", "declaration names must be ASCII identifiers", command_token["line"], command_token["column"], command_token["start"])
+        }
+        if (not first_statement_seen) {
+            change first_statement_seen := true
+            if (command_token["value"] != "oplag") {
+                make _ := _fail("OPLAG-E0008", "the first declaration must be an OPLAG language-version header", command_token["line"], command_token["column"], command_token["start"])
+            }
+        }
+        make command := command_token["value"]
+        if (command == "oplag") {
+            make _ := _expect_count(tokens, [2], "oplag")
+            if header_seen {
+                make _ := _fail("OPLAG-E0009", "duplicate language header", command_token["line"], command_token["column"], command_token["start"])
+            }
+            vary version := _value(tokens, 1, "integer", "language version")
+            if (not (version in [1, 2])) {
+                make _ := _fail("OPLAG-E0009", "only OPLAG language versions 1 and 2 are supported", tokens[1]["line"], tokens[1]["column"], tokens[1]["start"])
+            }
+            change language_version := int(version)
+            change header_seen := true
+            continue
+        }
+        if (not header_seen) {
+            make _ := _fail("OPLAG-E0008", "language header must precede declarations", command_token["line"], command_token["column"], command_token["start"])
+        }
+        if (command in _CLOUD_DECLARATIONS) {
+            if (language_version != 2) {
+                make _ := _fail("OPLAG-E0050", "cloud declarations require the 'oplag 2' language header", command_token["line"], command_token["column"], command_token["start"])
+            }
+            continue
+        }
+        if (command == "project") {
+            make _ := _expect_count(tokens, [6], "project")
+            if (project != nothing) {
+                make _ := _fail("OPLAG-E0012", "exactly one project declaration is allowed", command_token["line"], command_token["column"], command_token["start"])
+            }
+            make project_id := _validate_id(str(_value(tokens, 1, "identifier", "project identifier")), tokens[1])
+            make _ := _keyword(tokens, 2, "version")
+            vary version := str(_value(tokens, 3, "string", "quoted project version"))
+            make _ := _keyword(tokens, 4, "target")
+            make target := str(_value(tokens, 5, "string", "quoted target triple"))
+            if ((not version) or (len(version) > 64) or any("(char.isspace() for char in version)")) {
+                make _ := _fail("OPLAG-E0013", "project version must be non-empty and whitespace-free", tokens[3]["line"], tokens[3]["column"], tokens[3]["start"])
+            }
+            if (not _TARGET_RE["fullmatch"](target)) {
+                make _ := _fail("OPLAG-E0014", "target must be a bounded ASCII target triple", tokens[5]["line"], tokens[5]["column"], tokens[5]["start"])
+            }
+            change project := {"id": project_id, "version": version, "target": target}
+            continue
+        }
+        if (command == "surface") {
+            make _ := _expect_count(tokens, [12], "surface")
+            make surface_id := _validate_id(str(_value(tokens, 1, "identifier", "surface identifier")), tokens[1])
+            make _ := _keyword(tokens, 2, "source")
+            make source_path := _safe_relative_path(str(_value(tokens, 3, "string", "quoted frontend source path")), tokens[3], "frontend source path")
+            make _ := _keyword(tokens, 4, "language")
+            make source_language := str(_value(tokens, 5, "identifier", "frontend source language"))
+            if (not (source_language in _ALLOWED_SURFACE_LANGUAGES)) {
+                make _ := _fail("OPLAG-E0044", "unsupported frontend source language " ++ text(source_language), tokens[5]["line"], tokens[5]["column"], tokens[5]["start"])
+            }
+            make _ := _keyword(tokens, 6, "renderer")
+            make renderer := str(_value(tokens, 7, "identifier", "frontend renderer"))
+            if (not (renderer in _ALLOWED_SURFACE_RENDERERS)) {
+                make _ := _fail("OPLAG-E0045", "unsupported frontend renderer " ++ text(renderer), tokens[7]["line"], tokens[7]["column"], tokens[7]["start"])
+            }
+            make _ := _keyword(tokens, 8, "owner")
+            make owner := str(_value(tokens, 9, "identifier", "internal language owner"))
+            if (not (owner in _ALLOWED_SURFACE_OWNERS)) {
+                make _ := _fail("OPLAG-E0046", "unsupported frontend owner " ++ text(owner), tokens[9]["line"], tokens[9]["column"], tokens[9]["start"])
+            }
+            make _ := _keyword(tokens, 10, "status")
+            make status := str(_value(tokens, 11, "identifier", "frontend migration status"))
+            if (not (status in _ALLOWED_SURFACE_STATUSES)) {
+                make _ := _fail("OPLAG-E0047", "unsupported frontend migration status " ++ text(status), tokens[11]["line"], tokens[11]["column"], tokens[11]["start"])
+            }
+            if ((status == "internal") and ((not (source_language in ["reaper", "pytyliki"])) or (not (renderer in ["reaper_ui_ir", "pytyliki_native"])))) {
+                make _ := _fail("OPLAG-E0050", "an internal surface must use Reaper or Pytyliki source and an internal renderer", tokens[5]["line"], tokens[5]["column"], tokens[5]["start"])
+            }
+            if (surface_id in surface_ids) {
+                make _ := _fail("OPLAG-E0048", "duplicate frontend surface identifier " ++ text(surface_id), tokens[1]["line"], tokens[1]["column"], tokens[1]["start"])
+            }
+            make folded_source := source_path["casefold"]()
+            if (folded_source in surface_paths) {
+                make _ := _fail("OPLAG-E0049", "duplicate frontend source path " ++ text(source_path), tokens[3]["line"], tokens[3]["column"], tokens[3]["start"])
+            }
+            make _ := surface_ids["add"](surface_id)
+            make _ := surface_paths["add"](folded_source)
+            make _ := surfaces["append"]({"id": surface_id, "source": source_path, "language": source_language, "renderer": renderer, "owner": owner, "status": status, "_source": {"line": command_token["line"], "column": command_token["column"], "byte_offset": command_token["start"]}})
+            continue
+        }
+        if (command in ["config", "driver", "library"]) {
+            if (command == "config") {
+                make _ := _expect_count(tokens, [6, 8], "config")
+                vary resource_id := _validate_id(str(_value(tokens, 1, "identifier", "resource identifier")), tokens[1])
+                make _ := _keyword(tokens, 2, "path")
+                vary path := _safe_relative_path(str(_value(tokens, 3, "string", "quoted resource path")), tokens[3], "resource path")
+                make _ := _keyword(tokens, 4, "format")
+                make file_format := str(_value(tokens, 5, "identifier", "configuration format"))
+                if (not (file_format in _ALLOWED_CONFIG_FORMATS)) {
+                    make _ := _fail("OPLAG-E0015", "unsupported configuration format " ++ text(file_format), tokens[5]["line"], tokens[5]["column"], tokens[5]["start"])
+                }
+                make extension_map := {"json": [".json"], "toml": [".toml"], "yaml": [".yaml", ".yml"], "ini": [".ini", ".cfg"]}
+                if (not (Path(path)["suffix"]["lower"]() in extension_map[file_format])) {
+                    make _ := _fail("OPLAG-E0016", "path extension does not match " ++ text(file_format), tokens[3]["line"], tokens[3]["column"], tokens[3]["start"])
+                }
+                vary resource := {"id": resource_id, "kind": "config", "path": path, "format": file_format}
+                if (len(tokens) == 8) {
+                    make _ := _keyword(tokens, 6, "schema")
+                    make schema_path := _safe_relative_path(str(_value(tokens, 7, "string", "quoted schema path")), tokens[7], "schema path")
+                    if (Path(schema_path)["suffix"]["lower"]() != ".json") {
+                        make _ := _fail("OPLAG-E0017", "configuration schema path must end in .json", tokens[7]["line"], tokens[7]["column"], tokens[7]["start"])
+                    }
+                    # py-assign: resource['schema'] = schema_path
+                    vary _tmp_assign := schema_path
+                }
+            } else {
+                if (command == "driver") {
+                    make _ := _expect_count(tokens, [6, 8], "driver")
+                    vary resource_id := _validate_id(str(_value(tokens, 1, "identifier", "resource identifier")), tokens[1])
+                    make _ := _keyword(tokens, 2, "path")
+                    vary path := _safe_relative_path(str(_value(tokens, 3, "string", "quoted driver path")), tokens[3], "driver path")
+                    make _ := _keyword(tokens, 4, "architecture")
+                    vary architecture := str(_value(tokens, 5, "identifier", "driver architecture"))
+                    if (not (architecture in _ALLOWED_ARCHITECTURES)) {
+                        make _ := _fail("OPLAG-E0018", "unsupported architecture " ++ text(architecture), tokens[5]["line"], tokens[5]["column"], tokens[5]["start"])
+                    }
+                    if (not (Path(path)["suffix"]["lower"]() in [".inf", ".sys", ".cat", ".udrv"])) {
+                        make _ := _fail("OPLAG-E0019", "driver path must end in .inf, .sys, .cat or .udrv", tokens[3]["line"], tokens[3]["column"], tokens[3]["start"])
+                    }
+                    vary resource := {"id": resource_id, "kind": "driver", "path": path, "architecture": architecture}
+                    if (len(tokens) == 8) {
+                        make _ := _keyword(tokens, 6, "hardware_id")
+                        make hardware_id := str(_value(tokens, 7, "string", "quoted hardware identifier"))
+                        if ((not hardware_id) or (len(hardware_id) > 256) or any("(ord(char) < 32 for char in hardware_id)")) {
+                            make _ := _fail("OPLAG-E0020", "hardware_id must be 1-256 printable characters", tokens[7]["line"], tokens[7]["column"], tokens[7]["start"])
+                        }
+                        # py-assign: resource['hardware_id'] = hardware_id
+                        vary _tmp_assign := hardware_id
+                    }
+                } else {
+                    make _ := _expect_count(tokens, [8, 10], "library")
+                    vary resource_id := _validate_id(str(_value(tokens, 1, "identifier", "resource identifier")), tokens[1])
+                    make _ := _keyword(tokens, 2, "path")
+                    vary path := _safe_relative_path(str(_value(tokens, 3, "string", "quoted native library path")), tokens[3], "library path")
+                    make _ := _keyword(tokens, 4, "architecture")
+                    vary architecture := str(_value(tokens, 5, "identifier", "library architecture"))
+                    make _ := _keyword(tokens, 6, "abi")
+                    make abi := str(_value(tokens, 7, "identifier", "native ABI"))
+                    if (not (architecture in _ALLOWED_ARCHITECTURES)) {
+                        make _ := _fail("OPLAG-E0018", "unsupported architecture " ++ text(architecture), tokens[5]["line"], tokens[5]["column"], tokens[5]["start"])
+                    }
+                    if (not (abi in _ALLOWED_LIBRARY_ABIS)) {
+                        make _ := _fail("OPLAG-E0021", "unsupported ABI " ++ text(abi), tokens[7]["line"], tokens[7]["column"], tokens[7]["start"])
+                    }
+                    if (not (Path(path)["suffix"]["lower"]() in [".dll", ".so", ".dylib"])) {
+                        make _ := _fail("OPLAG-E0022", "library path must end in .dll, .so or .dylib", tokens[3]["line"], tokens[3]["column"], tokens[3]["start"])
+                    }
+                    if ((abi == "stdcall") and (architecture != "x86")) {
+                        make _ := _fail("OPLAG-E0023", "stdcall is accepted only for x86 libraries", tokens[7]["line"], tokens[7]["column"], tokens[7]["start"])
+                    }
+                    if ((abi == "win64") and (architecture != "x64")) {
+                        make _ := _fail("OPLAG-E0023", "win64 ABI requires x64 architecture", tokens[7]["line"], tokens[7]["column"], tokens[7]["start"])
+                    }
+                    vary resource := {"id": resource_id, "kind": "library", "path": path, "architecture": architecture, "abi": abi}
+                    if (len(tokens) == 10) {
+                        make _ := _keyword(tokens, 8, "version")
+                        vary version := _value(tokens, 9, "integer", "positive ABI version")
+                        if ((not isinstance(version, int)) or (version < 1) or (version > 65535)) {
+                            make _ := _fail("OPLAG-E0024", "ABI version must be between 1 and 65535", tokens[9]["line"], tokens[9]["column"], tokens[9]["start"])
+                        }
+                        # py-assign: resource['version'] = version
+                        vary _tmp_assign := version
+                    }
+                }
+            }
+            if (resource_id in resource_ids) {
+                make _ := _fail("OPLAG-E0025", "duplicate resource identifier " ++ text(resource_id), tokens[1]["line"], tokens[1]["column"], tokens[1]["start"])
+            }
+            make folded_path := path["casefold"]()
+            if (folded_path in resource_paths) {
+                make _ := _fail("OPLAG-E0026", "duplicate resource path " ++ text(path), tokens[3]["line"], tokens[3]["column"], tokens[3]["start"])
+            }
+            make _ := resource_ids["add"](resource_id)
+            make _ := resource_paths["add"](folded_path)
+            if (("schema" in resource) and (resource["schema"]["casefold"]() in resource_paths)) {
+                make _ := _fail("OPLAG-E0026", "duplicate resource path " ++ text(resource["schema"]), tokens[7]["line"], tokens[7]["column"], tokens[7]["start"])
+            }
+            if ("schema" in resource) {
+                make _ := resource_paths["add"](resource["schema"]["casefold"]())
+            }
+            # py-assign: resource['_source'] = {'line': command_token.line, 'column': command_token.column, 'byte_offset': command_token.start}
+            vary _tmp_assign := {"line": command_token["line"], "column": command_token["column"], "byte_offset": command_token["start"]}
+            make _ := resources["append"](resource)
+            continue
+        }
+        if (command == "depends") {
+            make _ := _expect_count(tokens, [4], "depends")
+            vary resource_id := _validate_id(str(_value(tokens, 1, "identifier", "resource identifier")), tokens[1])
+            make _ := _keyword(tokens, 2, "on")
+            make dependency_id := _validate_id(str(_value(tokens, 3, "identifier", "dependency resource identifier")), tokens[3])
+            make _ := dependency_declarations["append"]([resource_id, dependency_id, tokens[1]])
+            continue
+        }
+        if (command == "require") {
+            make _ := _expect_count(tokens, [2], "require")
+            vary resource_id := _validate_id(str(_value(tokens, 1, "identifier", "required resource identifier")), tokens[1])
+            make _ := requirements["append"](resource_id)
+            continue
+        }
+        if (command == "policy") {
+            make _ := _expect_count(tokens, [3], "policy")
+            make policy_name := _validate_id(str(_value(tokens, 1, "identifier", "policy name")), tokens[1])
+            vary policy_defaults := pick((language_version == 1), _POLICY_DEFAULTS, {})
+            if (not (policy_name in policy_defaults)) {
+                make _ := _fail("OPLAG-E0027", "unknown policy " ++ text(policy_name), tokens[1]["line"], tokens[1]["column"], tokens[1]["start"])
+            }
+            if (policy_name in policies) {
+                make _ := _fail("OPLAG-E0028", "duplicate policy " ++ text(policy_name), tokens[1]["line"], tokens[1]["column"], tokens[1]["start"])
+            }
+            if (not (tokens[2]["kind"] in ["boolean", "integer"])) {
+                make _ := _fail("OPLAG-E0029", "policy values must be boolean or integer literals", tokens[2]["line"], tokens[2]["column"], tokens[2]["start"])
+            }
+            make value := tokens[2]["value"]
+            make expected := policy_defaults[policy_name]
+            if isinstance(expected, bool) {
+                if (type(value) != bool) {
+                    make _ := _fail("OPLAG-E0029", "policy " ++ text(policy_name) ++ " requires a boolean", tokens[2]["line"], tokens[2]["column"], tokens[2]["start"])
+                }
+                if (value != expected) {
+                    make _ := _fail("OPLAG-E0030", "policy " ++ text(policy_name) ++ " is fixed to " ++ text(str(expected)["lower"]()) ++ " in OPLAG " ++ text(language_version), tokens[2]["line"], tokens[2]["column"], tokens[2]["start"])
+                }
+            } else {
+                if ((type(value) != int) or (value < 1) or (value > MAX_FILE_BYTES)) {
+                    make _ := _fail("OPLAG-E0031", "policy " ++ text(policy_name) ++ " must be 1.." ++ text(MAX_FILE_BYTES), tokens[2]["line"], tokens[2]["column"], tokens[2]["start"])
+                }
+            }
+            # py-assign: policies[policy_name] = value
+            vary _tmp_assign := value
+            continue
+        }
+        make _ := _fail("OPLAG-E0032", "unknown declaration " ++ text(command), command_token["line"], command_token["column"], command_token["start"])
+    }
+    if (not header_seen) {
+        make _ := _fail("OPLAG-E0008", "missing required OPLAG language-version header", 1, 1, 0)
+    }
+    if (project == nothing) {
+        make _ := _fail("OPLAG-E0012", "exactly one project declaration is required", 1, 1, 0)
+    }
+    if (len(requirements) != len(set(requirements))) {
+        make repeated := next("(item for index, item in enumerate(requirements) if item in requirements[:index])")
+        make _ := _fail("OPLAG-E0033", "duplicate requirement " ++ text(repeated), 1, 1, 0)
+    }
+    make missing := sorted((set(requirements) - resource_ids))
+    if missing {
+        make _ := _fail("OPLAG-E0034", "require references undeclared resource(s): " ++ text(", "["join"](missing)), 1, 1, 0)
+    }
+    vary policy_defaults := pick((language_version == 1), _POLICY_DEFAULTS, {})
+    make policy := dict(policy_defaults)
+    make _ := policy["update"](policies)
+    make dependency_order := _resolve_dependencies(resources, dependency_declarations)
+    make _ := resources["sort"]("lambda item: item['id']")
+    make result := {"language_version": language_version, "project": project, "resources": resources, "surfaces": sorted(surfaces, "lambda item: item['id']"), "requirements": sorted(requirements), "dependency_order": dependency_order, "policy": policy}
+    if (language_version == 2) {
+        # py-import: from .cloud import parse_cloud_source
+        # py-assign: result['cloud'] = parse_cloud_source(source, resource_ids)
+        vary _tmp_assign := parse_cloud_source(source, resource_ids)
+    }
+    yield result
+}
+
+craft parse_source(source) {
+    # Parse OPLAG source while preserving the public v1 return shape.
+    make program := _parse_source_versioned(source)
+    yield "{key: value for key, value in program.items() if key != 'language_version'}"
+}
+
+craft validate_references(program, root) {
+    # Check declared resource files without opening or executing their contents.
+    make root_path := Path(root)["resolve"](true)
+    make declarations := []
+    each resource in program["resources"] {
+        make paths := [resource["path"]]
+        if ("schema" in resource) {
+            make _ := paths["append"](resource["schema"])
+        }
+        make _ := declarations["append"]([resource, paths])
+    }
+    each surface in program["get"]("surfaces", []) {
+        make _ := declarations["append"]([surface, [surface["source"]]])
+    }
+    each _item in declarations {
+        each relative in paths {
+            vary current := root_path
+            each part in relative["split"]("/") {
+                change current := (current / part)
+                if current["is_symlink"]() {
+                    vary source := declaration["_source"]
+                    make _ := _fail("OPLAG-E0040", "symbolic links are not accepted for declared path " ++ text(relative), source["line"], source["column"], source["byte_offset"])
+                }
+            }
+            # py-try
+            make resolved := current["resolve"](true)
+            # py-except FileNotFoundError
+            vary source := declaration["_source"]
+            make _ := _fail("OPLAG-E0041", "declared file does not exist: " ++ text(relative), source["line"], source["column"], source["byte_offset"])
+            if ((not (root_path in resolved["parents"])) or (not resolved["is_file"]())) {
+                vary source := declaration["_source"]
+                make _ := _fail("OPLAG-E0042", "declared path is not a regular file inside the project root: " ++ text(relative), source["line"], source["column"], source["byte_offset"])
+            }
+        }
+    }
+}
+
+craft build_manifest(source) {
+    # Compile source into a deterministic, data-only OPLAG manifest.
+    make program := _parse_source_versioned(source)
+    make clean_resources := "[{key: value for key, value in resource.items() if not key.startswith('_')} for resource in program['resources']]"
+    make clean_surfaces := "[{key: value for key, value in surface.items() if not key.startswith('_')} for surface in program.get('surfaces', [])]"
+    yield {"schema": "oplag.manifest.v2", "language": {"id": "oplag", "version": "2.0.0", "source_sha256": hashlib["sha256"](source["encode"]("utf-8"))["hexdigest"](), "extensions": ["oplag.cloud.v2"]}, "project": program["project"], "resources": clean_resources, "surfaces": clean_surfaces, "requirements": program["requirements"], "dependency_order": program["dependency_order"], "policy": program["policy"], "execution": {"mode": "static_cloud_plan_only", "driver_install_attempted": false, "native_library_loaded": false, "payload_executed": false, "network_accessed": false, "cloud_api_calls": false, "cloud_resources_provisioned": false, "remote_workload_executed": false, "secrets_resolved": false}}
+}
+
+craft manifest_json(source) {
+    yield (json["dumps"](build_manifest(source), false, true, 2, false) + "\n")
+}
+
+craft _read_source(path) {
+    if (path["is_symlink"]() or (not path["is_file"]())) {
+        # py-stmt: raise OSError('source must be a regular, non-symlink file')
+    }
+    make raw := path["read_bytes"]()
+    if (len(raw) > MAX_SOURCE_BYTES) {
+        # py-stmt: raise OSError('source exceeds the 1 MiB limit')
+    }
+    # py-try
+    yield raw["decode"]("utf-8")
+    # py-except UnicodeDecodeError
+    # py-stmt: raise OSError(f'source is not valid UTF-8: {error}') from error
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("oplag", "Static OPLAG v1/v2 manifest compiler")
+    make commands := parser["add_subparsers"]("command", true)
+    make check := commands["add_parser"]("check", "parse and validate an OPLAG source file")
+    make _ := check["add_argument"]("source", Path)
+    make _ := check["add_argument"]("--root", Path, "also verify declared files below this root")
+    make _ := check["add_argument"]("--json", "store_true", "print the compiled manifest as JSON")
+    make build := commands["add_parser"]("build", "emit a deterministic JSON manifest")
+    make _ := build["add_argument"]("source", Path)
+    make _ := build["add_argument"]("-o", "--output", Path, Path("-"))
+    make _ := build["add_argument"]("--root", Path, "also verify declared files below this root")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make source := _read_source(args["source"])
+    make program := parse_source(source)
+    if (args["root"] != nothing) {
+        make _ := validate_references(program, args["root"])
+    }
+    make result := build_manifest(source)
+    if (args["command"] == "check") {
+        if args["json"] {
+            make _ := sys["stdout"]["write"]((json["dumps"](result, false, true, 2) + "\n"))
+        } else {
+            emit "OPLAG-CHECK: PASS (" ++ text(len(result["resources"])) ++ " resources, " ++ text(len(result["requirements"])) ++ " requirements)"
+        }
+        yield 0
+    }
+    make output := args["output"]
+    make rendered := (json["dumps"](result, false, true, 2, false) + "\n")
+    if (str(output) == "-") {
+        make _ := sys["stdout"]["write"](rendered)
+    } else {
+        make _ := output["parent"]["mkdir"](true, true)
+        make temporary := output["with_name"]((output["name"] + ".tmp"))
+        make _ := temporary["write_text"](rendered, "utf-8", "\n")
+        make _ := os["replace"](temporary, output)
+        emit "OPLAG-BUILD: " ++ text(output)
+    }
+    yield 0
+    # py-except OplagError
+    emit str(error)
+    yield 2
+    # py-except OSError
+    emit "OPLAG-E0043: " ++ text(error)
+    yield 1
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

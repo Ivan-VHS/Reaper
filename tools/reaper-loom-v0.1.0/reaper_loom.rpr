@@ -1,0 +1,456 @@
+# Converted from Python: tools/reaper-loom-v0.1.0/reaper_loom.py
+# Target language: Reaper (.rpr)
+
+# Reaper Loom: a dependency atlas and workspace integrity tool for Reaper projects.
+#
+# The tool is intentionally read-only with respect to source and .rpr files. It writes
+# only its own index and generated dashboard files.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import fnmatch
+# py-import: import hashlib
+# py-import: import html
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import sys
+# py-import: import time
+# py-import: from collections import defaultdict
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Iterable
+make VERSION := "0.1.0"
+make CONFIG_NAME := "reaper-loom.json"
+make DEFAULT_CONFIG := {"schema_version": 1, "workspace_name": "Reaper Workspace", "roots": ["src", "modules", "projects", "assets"], "source_globs": ["**/*.reaper", "**/*.rpl", "**/*.rp"], "project_globs": ["**/*.rpr"], "asset_globs": ["**/*.wav", "**/*.flac", "**/*.ogg", "**/*.mp3", "**/*.aif", "**/*.aiff", "**/*.dll", "**/*.so", "**/*.dylib", "**/*.a", "**/*.lib", "**/*.json", "**/*.toml", "**/*.yaml", "**/*.yml", "**/*.bin", "**/*.dat"], "exclude_dirs": [".git", ".loom", "build", "dist", "node_modules", "__pycache__"], "max_file_bytes": 2000000}
+make IMPORT_PATTERNS := [re["compile"]("^\\s*(?:import|use|include|require)\\s+(?:[\\\"']([^\\\"']+)[\\\"']|([A-Za-z_][\\w.:/\\\\-]*))", re["M"]), re["compile"]("^\\s*from\\s+[\\\"']?([A-Za-z_][\\w.:/\\\\-]*)[\\\"']?\\s+import\\b", re["M"]), re["compile"]("^\\s*#\\s*include\\s+[\\\"']([^\\\"']+)[\\\"']", re["M"])]
+make PROJECT_REF_RE := re["compile"]("^\\s*(?:FILE|SOURCE|IMPORT|INCLUDE|MODULE|RESOURCE|ASSET)\\s+(?:\\\"([^\\\"]+)\\\"|'([^']+)'|([^\\s#]+))", bin_op("BitOr", re["I"], re["M"]))
+craft rel_posix(path, root) {
+    yield path["relative_to"](root)["as_posix"]()
+}
+
+craft read_text_safely(path, max_bytes) {
+    # py-try
+    make size := path["stat"]()["st_size"]
+    if (size > max_bytes) {
+        yield [nothing, "File exceeds scan limit (" ++ text(size) ++ " bytes > " ++ text(max_bytes) ++ ")"]
+    }
+    make raw := path["read_bytes"]()
+    if ("b'\\x00'" in raw[slice_range(0, 8192)]) {
+        yield [nothing, "Binary file; text parsing skipped"]
+    }
+    # py-try
+    yield [raw["decode"]("utf-8-sig"), nothing]
+    # py-except UnicodeDecodeError
+    yield [raw["decode"]("utf-8", "replace"), "Invalid UTF-8; replacement characters used"]
+    # py-except OSError
+    yield [nothing, "Cannot read file: " ++ text(exc)]
+}
+
+craft load_config(root) {
+    make config_path := (root / CONFIG_NAME)
+    if (not config_path["exists"]()) {
+        yield dict(DEFAULT_CONFIG)
+    }
+    # py-try
+    make loaded := json["loads"](config_path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'Invalid {CONFIG_NAME}: {exc}') from exc
+    if (not isinstance(loaded, dict)) {
+        # py-stmt: raise ValueError(f'{CONFIG_NAME} must contain a JSON object')
+    }
+    make config := dict(DEFAULT_CONFIG)
+    make _ := config["update"](loaded)
+    each key in ["roots", "source_globs", "project_globs", "asset_globs", "exclude_dirs"] {
+        if ((not isinstance(config["get"](key), list)) or (not all("(isinstance(x, str) for x in config[key])"))) {
+            # py-stmt: raise ValueError(f"{CONFIG_NAME}: '{key}' must be an array of strings")
+        }
+    }
+    if ((not isinstance(config["get"]("max_file_bytes"), int)) or (config["max_file_bytes"] < 1)) {
+        # py-stmt: raise ValueError(f"{CONFIG_NAME}: 'max_file_bytes' must be a positive integer")
+    }
+    yield config
+}
+
+craft matches_any(rel, patterns) {
+    yield any("(fnmatch.fnmatch(rel, pattern) or fnmatch.fnmatch(Path(rel).name, pattern) for pattern in patterns)")
+}
+
+craft classify(rel, config) {
+    if matches_any(rel, config["project_globs"]) {
+        yield "project"
+    }
+    if matches_any(rel, config["source_globs"]) {
+        yield "source"
+    }
+    if matches_any(rel, config["asset_globs"]) {
+        yield "asset"
+    }
+    yield nothing
+}
+
+craft strip_comments(text) {
+    # Mask common comments while preserving offsets and line breaks.
+    make out := list(text)
+    vary i := 0
+    vary quote := nothing
+    vary escaped := false
+    while (i < len(text)) {
+        make ch := text[i]
+        make nxt := pick(((i + 1) < len(text)), text[(i + 1)], "")
+        if quote {
+            if escaped {
+                change escaped := false
+            } else {
+                if (ch == "\\") {
+                    change escaped := true
+                } else {
+                    if (ch == quote) {
+                        change quote := nothing
+                    }
+                }
+            }
+            change i := (i + 1)
+            continue
+        }
+        if (ch in ["'", "\""]) {
+            change quote := ch
+            change i := (i + 1)
+            continue
+        }
+        if ((ch == "/") and (nxt == "/")) {
+            vary j := i
+            while ((j < len(text)) and (text[j] != "\n")) {
+                # py-assign: out[j] = ' '
+                vary _tmp_assign := " "
+                change j := (j + 1)
+            }
+            change i := j
+            continue
+        }
+        if ((ch == "/") and (nxt == "*")) {
+            vary j := i
+            while (j < len(text)) {
+                if (text[j] == "\n") {
+                    change j := (j + 1)
+                    continue
+                }
+                # py-assign: out[j] = ' '
+                vary _tmp_assign := " "
+                if (text[slice_range(j, (j + 2))] == "*/") {
+                    # py-assign: out[j + 1] = ' '
+                    vary _tmp_assign := " "
+                    change j := (j + 2)
+                    break
+                }
+                change j := (j + 1)
+            }
+            change i := j
+            continue
+        }
+        if ((ch == "#") and ((i == 0) or (text[slice_range((text["rfind"]("\n", 0, i) + 1), i)]["strip"]() == ""))) {
+            vary line_end := text["find"]("\n", i)
+            if (line_end < 0) {
+                vary line_end := len(text)
+            }
+            make directive := text[slice_range(i, line_end)]
+            if (not re["match"]("#\\s*include\\b", directive)) {
+                each j in range(i, line_end) {
+                    # py-assign: out[j] = ' '
+                    vary _tmp_assign := " "
+                }
+                change i := line_end
+                continue
+            }
+        }
+        change i := (i + 1)
+    }
+    yield ""["join"](out)
+}
+
+craft normalize_module_name(name) {
+    make cleaned := name["strip"]()["replace"]("\\", "/")
+    if cleaned["endswith"]([".reaper", ".rpl", ".rp"]) {
+        yield cleaned
+    }
+    yield cleaned["replace"](".", "/")
+}
+
+craft resolve_reference(source_rel, raw_ref, root, source_files) {
+    make ref := raw_ref["strip"]()["replace"]("\\", "/")
+    if ((not ref) or ref["startswith"](["http://", "https://", "$", "${"])) {
+        yield nothing
+    }
+    make candidates := []
+    make ref_path := Path(ref)
+    make source_parent := Path(source_rel)["parent"]
+    make _ := candidates["append"]((source_parent / ref_path))
+    make _ := candidates["append"](ref_path)
+    make module_path := normalize_module_name(ref)
+    make _ := candidates["append"](Path(module_path))
+    each base in list(candidates) {
+        if (not base["suffix"]) {
+            make _ := candidates["extend"]("(base.with_suffix(ext) for ext in ('.reaper', '.rpl', '.rp'))")
+        }
+    }
+    each candidate in candidates {
+        make normalized := candidate["as_posix"]()["lstrip"]("./")
+        if (normalized in source_files) {
+            yield normalized
+        }
+    }
+    make wanted := Path(module_path)["name"]
+    make matches := sorted("(p for p in source_files if Path(p).stem == wanted or Path(p).name == wanted)")
+    yield pick((len(matches) == 1), matches[0], nothing)
+}
+
+craft resolve_project_reference(project_rel, raw_ref, root, known_files) {
+    make ref := raw_ref["strip"]()["replace"]("\\", "/")
+    if ((not ref) or ref["startswith"](["http://", "https://"])) {
+        yield nothing
+    }
+    vary candidate := (Path(project_rel)["parent"] / ref)["as_posix"]()
+    change candidate := os["path"]["normpath"](candidate)["replace"]("\\", "/")
+    if (candidate in known_files) {
+        yield candidate
+    }
+    change candidate := os["path"]["normpath"](ref)["replace"]("\\", "/")
+    if (candidate in known_files) {
+        yield candidate
+    }
+    make suffix_matches := sorted("(p for p in known_files if Path(p).name == Path(ref).name)")
+    yield pick((len(suffix_matches) == 1), suffix_matches[0], nothing)
+}
+
+craft scan_workspace(root) {
+    change root := root["resolve"]()
+    if (not root["is_dir"]()) {
+        # py-stmt: raise ValueError(f'Workspace directory does not exist: {root}')
+    }
+    make config := load_config(root)
+    make excluded := set(config["exclude_dirs"])
+    make all_files := []
+    each _item in os["walk"](root) {
+        # py-assign: dirs[:] = sorted((d for d in dirs if d not in excluded and (not d.startswith('.'))))
+        vary _tmp_assign := sorted("(d for d in dirs if d not in excluded and (not d.startswith('.')))")
+        each filename in sorted(files) {
+            vary path := (Path(base) / filename)
+            # py-try
+            if (path["is_symlink"]() or (not path["is_file"]())) {
+                continue
+            }
+            make _ := all_files["append"](path)
+            # py-except OSError
+            continue
+        }
+    }
+    make classified := {}
+    vary ignored_count := 0
+    each path in all_files {
+        make rel := rel_posix(path, root)
+        make kind := classify(rel, config)
+        if kind {
+            # py-assign: classified[rel] = kind
+            vary _tmp_assign := kind
+        } else {
+            change ignored_count := (ignored_count + 1)
+        }
+    }
+    make source_files := "{p for p, kind in classified.items() if kind == 'source'}"
+    make known_files := set(classified)
+    make nodes := []
+    make edges := []
+    make diagnostics := []
+    make ext_counts := defaultdict(int)
+    vary total_bytes := 0
+    each _item in sorted(classified["items"]()) {
+        vary path := (root / rel)
+        # py-try
+        make stat := path["stat"]()
+        make size := stat["st_size"]
+        make mtime := int(stat["st_mtime"])
+        make digest := pick((size <= config["max_file_bytes"]), hashlib["sha256"](path["read_bytes"]())["hexdigest"]()[slice_range(0, 16)], nothing)
+        # py-except OSError
+        # py-assign: size, mtime, digest = (0, 0, None)
+        vary _tmp_assign := [0, 0, nothing]
+        change size := _tmp_assign[0]
+        change mtime := _tmp_assign[1]
+        change digest := _tmp_assign[2]
+        make _ := diagnostics["append"]({"code": "LOOM-E002", "severity": "error", "file": rel, "message": "Cannot stat/read file: " ++ text(exc)})
+        change total_bytes := (total_bytes + size)
+        # py-aug: ext_counts[path.suffix.lower() or '(no extension)'] += 1
+        make _ := nodes["append"]({"id": rel, "name": path["name"], "path": rel, "kind": kind, "size": size, "mtime": mtime, "hash": digest})
+    }
+    each _item in sorted(classified["items"]()) {
+        if (not (kind in ["source", "project"])) {
+            continue
+        }
+        # py-assign: text, warning = read_text_safely(root / rel, config['max_file_bytes'])
+        vary _tmp_assign := read_text_safely((root / rel), config["max_file_bytes"])
+        make text := _tmp_assign[0]
+        make warning := _tmp_assign[1]
+        if warning {
+            make _ := diagnostics["append"]({"code": pick((text != nothing), "LOOM-W003", "LOOM-I001"), "severity": pick((text != nothing), "warning", "info"), "file": rel, "message": warning})
+        }
+        if (text == nothing) {
+            continue
+        }
+        if (kind == "source") {
+            make masked := strip_comments(text)
+            make refs := []
+            each pattern in IMPORT_PATTERNS {
+                each match_py in pattern["finditer"](masked) {
+                    make _ := refs["append"](next("(group for group in match.groups() if group)", ""))
+                }
+            }
+            make seen := set()
+            each raw_ref in refs {
+                if ((not raw_ref) or (raw_ref in seen)) {
+                    continue
+                }
+                make _ := seen["add"](raw_ref)
+                vary target := resolve_reference(rel, raw_ref, root, source_files)
+                if target {
+                    make _ := edges["append"]({"from": rel, "to": target, "kind": "imports", "label": raw_ref})
+                } else {
+                    make _ := diagnostics["append"]({"code": "LOOM-W001", "severity": "warning", "file": rel, "message": "Unresolved import: " ++ text(raw_ref)})
+                }
+            }
+        } else {
+            each match_py in PROJECT_REF_RE["finditer"](text) {
+                make raw_ref := next("(group for group in match.groups() if group)", "")
+                if (not raw_ref) {
+                    continue
+                }
+                if (raw_ref["upper"]() in ["WAVE", "MIDI", "VIDEO", "VST", "AU", "JS"]) {
+                    continue
+                }
+                vary target := resolve_project_reference(rel, raw_ref, root, known_files)
+                if target {
+                    make _ := edges["append"]({"from": rel, "to": target, "kind": "references", "label": raw_ref})
+                } else {
+                    if Path(raw_ref)["suffix"] {
+                        make _ := diagnostics["append"]({"code": "LOOM-W002", "severity": "warning", "file": rel, "message": "Project reference not found: " ++ text(raw_ref)})
+                    }
+                }
+            }
+        }
+    }
+    make incoming := defaultdict(int)
+    make outgoing := defaultdict(int)
+    each edge in edges {
+        # py-aug: outgoing[edge['from']] += 1
+        # py-aug: incoming[edge['to']] += 1
+    }
+    each node in nodes {
+        # py-assign: node['incoming'] = incoming[node['id']]
+        vary _tmp_assign := incoming[node["id"]]
+        # py-assign: node['outgoing'] = outgoing[node['id']]
+        change _tmp_assign := outgoing[node["id"]]
+    }
+    make counts := "{kind: sum((1 for node in nodes if node['kind'] == kind)) for kind in ('source', 'project', 'asset')}"
+    make severity_counts := "{sev: sum((1 for d in diagnostics if d['severity'] == sev)) for sev in ('error', 'warning', 'info')}"
+    make now := int(time["time"]())
+    yield {"schema_version": 1, "loom_version": VERSION, "workspace": {"name": config["get"]("workspace_name", root["name"]), "root": str(root), "scanned_at": now}, "summary": {"files": len(nodes), "sources": counts["source"], "projects": counts["project"], "assets": counts["asset"], "edges": len(edges), "bytes": total_bytes, "ignored_files": ignored_count, "diagnostics": severity_counts}, "extensions": dict(sorted(ext_counts["items"]())), "nodes": nodes, "edges": edges, "diagnostics": diagnostics}
+}
+
+craft write_index(root, data) {
+    make out_dir := (root / ".loom")
+    make _ := out_dir["mkdir"](true, true)
+    make target := (out_dir / "index.json")
+    make _ := target["write_text"]((json["dumps"](data, false, 2) + "\n"), "utf-8")
+    yield target
+}
+
+craft dashboard_html(data) {
+    make payload := json["dumps"](data, false)["replace"]("</", "<\\/")
+    yield (((("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Reaper Loom · Workspace Atlas</title>\n<style>\n:root{color-scheme:dark;--bg:#090a0b;--panel:#111315;--panel2:#171a1d;--line:#292d30;--text:#f2f3f1;--muted:#92999c;--yellow:#f3d21b;--green:#8bd6a4;--red:#ff7777;--blue:#91b8ee}\n*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% -20%,#252719 0,transparent 35%),var(--bg);color:var(--text);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}\nheader{height:72px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 30px;position:sticky;top:0;background:#0a0c0def;backdrop-filter:blur(16px);z-index:5}\n.brand{display:flex;align-items:center;gap:13px;font-weight:800;letter-spacing:.14em}.mark{width:34px;height:34px;border:1px solid var(--yellow);border-radius:10px;display:grid;place-items:center;color:var(--yellow);font-weight:900;font-size:19px}.brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:.22em;font-weight:600;margin-top:-2px}.meta{color:var(--muted);font-size:12px}\nmain{max-width:1440px;margin:0 auto;padding:30px}.hero{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin:10px 0 24px}.eyebrow{color:var(--yellow);letter-spacing:.2em;text-transform:uppercase;font-size:10px}.hero h1{font-size:clamp(30px,4vw,48px);line-height:1.05;letter-spacing:-.05em;margin:8px 0}.hero p{color:var(--muted);margin:0;max-width:650px}.status{border:1px solid var(--line);border-radius:999px;padding:8px 13px;font-size:11px;color:var(--green);white-space:nowrap}.status.warn{color:var(--yellow)}\n.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:16px}.stat,.panel{background:linear-gradient(145deg,#15181a,#101214);border:1px solid var(--line);border-radius:15px}.stat{padding:17px 18px}.stat label{color:var(--muted);font-size:11px;letter-spacing:.1em;text-transform:uppercase}.stat strong{display:block;font-size:30px;letter-spacing:-.05em;margin-top:5px}.stat span{font-size:11px;color:var(--muted)}\n.layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(330px,.8fr);gap:15px}.panel{padding:19px;min-width:0}.panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px}.panel h2{font-size:13px;letter-spacing:.13em;text-transform:uppercase;margin:0}.panel-head small{color:var(--muted);font-size:11px}.graph{min-height:330px;position:relative;overflow:hidden;background-image:radial-gradient(#292e30 1px,transparent 1px);background-size:22px 22px;border:1px solid #24292b;border-radius:11px;padding:15px}.graph-inner{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:start}.node{border:1px solid #343a3d;background:#111517;border-radius:10px;padding:11px 12px;min-width:0;cursor:pointer;transition:.15s}.node:hover,.node.active{border-color:var(--yellow);background:#1b1b13}.node .kind{font-size:9px;color:var(--yellow);letter-spacing:.16em;text-transform:uppercase}.node b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:4px 0;font-size:12px}.node small{color:var(--muted);font-size:10px}.node .counts{float:right;color:#c8c9c1;font-size:10px}.legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;color:var(--muted);font-size:10px}.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--yellow);margin-right:6px}.dot.project{background:var(--blue)}.dot.asset{background:var(--green)}\n.search{width:100%;border:1px solid var(--line);background:#0b0d0e;color:var(--text);border-radius:9px;padding:10px 12px;outline:none;margin-bottom:10px}.search:focus{border-color:var(--yellow)}.filters{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}.filter{border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--muted);padding:5px 10px;font-size:10px;cursor:pointer}.filter.active{border-color:var(--yellow);color:var(--yellow);background:#28240a}.file-list{max-height:390px;overflow:auto}.file{padding:10px 8px;border-bottom:1px solid #24282a;display:flex;justify-content:space-between;gap:12px;cursor:pointer}.file:hover{background:#1b1e1f}.file b{display:block;font-size:11px;overflow-wrap:anywhere}.file small{color:var(--muted);font-size:10px}.tag{font-size:9px;padding:3px 7px;border:1px solid var(--line);border-radius:99px;height:max-content;color:var(--muted)}\n.diag{padding:10px 0;border-bottom:1px solid #24282a}.diag b{font-size:11px}.diag small{display:block;color:var(--muted);font-size:10px;margin-top:3px}.code{font-size:9px;color:var(--yellow);letter-spacing:.1em}.empty{padding:20px;color:var(--green);font-size:12px}.detail{margin-top:14px;border:1px solid var(--line);background:#0b0d0e;border-radius:10px;padding:12px;min-height:80px}.detail h3{margin:0 0 6px;font-size:12px}.detail p{margin:3px 0;color:var(--muted);font-size:11px;overflow-wrap:anywhere}.footer{color:#666f72;text-align:center;font-size:10px;padding:25px 0 10px}\n@media(max-width:900px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(3,1fr)}}@media(max-width:560px){header{padding:0 16px}main{padding:20px 14px}.hero{display:block}.status{display:inline-block;margin-top:15px}.stats{grid-template-columns:repeat(2,1fr)}.graph-inner{grid-template-columns:1fr}}\n</style></head><body>\n<header><div class=\"brand\"><div class=\"mark\">R</div><div>REAPER LOOM<small>WORKSPACE ATLAS / " + VERSION) + "</small></div></div><div class=\"meta\" id=\"scanTime\"></div></header>\n<main><section class=\"hero\"><div><div class=\"eyebrow\">Connected development environment</div><h1 id=\"workspaceName\">Workspace Atlas</h1><p>A living index of Reaper source modules, RPR projects, assets and their relationships. Original files remain untouched.</p></div><div class=\"status\" id=\"health\">● SYSTEM INDEXED</div></section>\n<section class=\"stats\" id=\"stats\"></section>\n<div class=\"layout\"><div class=\"panel\"><div class=\"panel-head\"><h2>Dependency atlas</h2><small id=\"edgeCount\"></small></div><div class=\"graph\"><div class=\"graph-inner\" id=\"graph\"></div></div><div class=\"legend\"><span><i class=\"dot\"></i>Source module</span><span><i class=\"dot project\"></i>RPR project</span><span><i class=\"dot asset\"></i>Asset / resource</span></div><div class=\"detail\" id=\"detail\"><h3>Selection inspector</h3><p>Select a node to inspect its incoming and outgoing links.</p></div></div>\n<div style=\"display:grid;gap:15px;align-content:start\"><div class=\"panel\"><div class=\"panel-head\"><h2>Workspace files</h2><small id=\"fileCount\"></small></div><input class=\"search\" id=\"search\" placeholder=\"Search modules, projects, assets…\"><div class=\"filters\" id=\"filters\"><button class=\"filter active\" data-kind=\"all\">All</button><button class=\"filter\" data-kind=\"source\">Sources</button><button class=\"filter\" data-kind=\"project\">Projects</button><button class=\"filter\" data-kind=\"asset\">Assets</button></div><div class=\"file-list\" id=\"files\"></div></div>\n<div class=\"panel\"><div class=\"panel-head\"><h2>Integrity checks</h2><small id=\"diagCount\"></small></div><div id=\"diagnostics\"></div></div></div></div><div class=\"footer\">REAPER LOOM · READ-ONLY INDEXING · GENERATED LOCALLY</div></main>\n<script>\nconst DATA = ") + payload) + ";\nconst $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\nconst fmt=n=>{if(n<1024)return n+' B';if(n<1048576)return (n/1024).toFixed(1)+' KB';return (n/1048576).toFixed(1)+' MB'};\n$('workspaceName').textContent=DATA.workspace.name;$('scanTime').textContent='SCANNED '+new Date(DATA.workspace.scanned_at*1000).toLocaleString();\nconst s=DATA.summary;const cards=[['Indexed files',s.files,'files tracked'],['Source modules',s.sources,'language units'],['RPR projects',s.projects,'project documents'],['Assets',s.assets,'linked resources'],['Relationships',s.edges,'resolved links']];\n$('stats').innerHTML=cards.map(c=>`<div class=\"stat\"><label>${c[0]}</label><strong>${c[1]}</strong><span>${c[2]}</span></div>`).join('');\n$('edgeCount').textContent=DATA.edges.length+' resolved links';$('fileCount').textContent=DATA.nodes.length+' indexed';\nconst warn=DATA.diagnostics.filter(d=>d.severity!=='info').length;$('health').textContent=warn?`● ${warn} ITEMS NEED REVIEW`:'● SYSTEM INDEXED';if(warn)$('health').classList.add('warn');\nconst byId=new Map(DATA.nodes.map(n=>[n.id,n]));let selected=null,kind='all';\nfunction select(id){selected=id;document.querySelectorAll('.node').forEach(el=>el.classList.toggle('active',el.dataset.id===id));const n=byId.get(id);if(!n)return;const ins=DATA.edges.filter(e=>e.to===id),outs=DATA.edges.filter(e=>e.from===id);const links=[...ins.map(e=>`← ${e.kind}: ${e.from}`),...outs.map(e=>`→ ${e.kind}: ${e.to}`)];$('detail').innerHTML=`<h3>${esc(n.name)}</h3><p>${esc(n.path)}</p><p>TYPE ${esc(n.kind.toUpperCase())} · SIZE ${fmt(n.size)} · IN ${ins.length} · OUT ${outs.length}</p><p>${n.hash?'SHA-256 '+esc(n.hash):'Fingerprint unavailable'}</p>${links.length?`<p>${links.map(esc).join('<br>')}</p>`:'<p>No linked files detected.</p>'}`}\nconst important=DATA.nodes.slice().sort((a,b)=>(b.incoming+b.outgoing)-(a.incoming+a.outgoing)).slice(0,12);\n$('graph').innerHTML=important.length?important.map(n=>`<div class=\"node\" data-id=\"${esc(n.id)}\"><span class=\"counts\">↙ ${n.incoming} · ↗ ${n.outgoing}</span><div class=\"kind\">${esc(n.kind)}</div><b>${esc(n.name)}</b><small>${esc(n.path)}</small></div>`).join(''):'<div class=\"empty\">No indexed files. Add source or project files, then run loom scan.</div>';\ndocument.querySelectorAll('.node').forEach(el=>el.addEventListener('click',()=>select(el.dataset.id)));\nfunction renderFiles(){const q=$('search').value.toLowerCase();const rows=DATA.nodes.filter(n=>(kind==='all'||n.kind===kind)&&(`${n.path} ${n.name}`.toLowerCase().includes(q))).sort((a,b)=>a.path.localeCompare(b.path));$('files').innerHTML=rows.length?rows.map(n=>`<div class=\"file\" data-id=\"${esc(n.id)}\"><div><b>${esc(n.name)}</b><small>${esc(n.path)} · ${fmt(n.size)}</small></div><span class=\"tag\">${esc(n.kind)}</span></div>`).join(''):'<div class=\"empty\">No matching files.</div>';document.querySelectorAll('.file').forEach(el=>el.addEventListener('click',()=>select(el.dataset.id)));}\n$('search').addEventListener('input',renderFiles);document.querySelectorAll('.filter').forEach(b=>b.addEventListener('click',()=>{kind=b.dataset.kind;document.querySelectorAll('.filter').forEach(x=>x.classList.toggle('active',x===b));renderFiles()}));renderFiles();\n$('diagCount').textContent=DATA.diagnostics.length+' findings';$('diagnostics').innerHTML=DATA.diagnostics.length?DATA.diagnostics.slice(0,30).map(d=>`<div class=\"diag\"><span class=\"code\">${esc(d.code)} · ${esc(d.severity.toUpperCase())}</span><b>${esc(d.message)}</b><small>${esc(d.file||'workspace')}</small></div>`).join(''):'<div class=\"empty\">✓ No unresolved references found in the configured scan scope.</div>';\n</script></body></html>")
+}
+
+craft write_dashboard(root, data, output) {
+    make target := (output or (root / "loom-dashboard.html"))
+    make _ := target["parent"]["mkdir"](true, true)
+    make _ := target["write_text"](dashboard_html(data), "utf-8")
+    yield target
+}
+
+craft command_init(path) {
+    change path := path["resolve"]()
+    make _ := path["mkdir"](true, true)
+    make config_path := (path / CONFIG_NAME)
+    if config_path["exists"]() {
+        emit "Config already exists: " ++ text(config_path)
+    } else {
+        make _ := config_path["write_text"]((json["dumps"](DEFAULT_CONFIG, false, 2) + "\n"), "utf-8")
+        emit "Created: " ++ text(config_path)
+    }
+    each folder in DEFAULT_CONFIG["roots"] {
+        make _ := (path / folder)["mkdir"](true, true)
+    }
+    emit "\nReaper Loom workspace initialized at " ++ text(path)
+    emit "Next: python reaper_loom.py scan ."
+    yield 0
+}
+
+craft command_scan(root, output) {
+    make data := scan_workspace(root)
+    make index_path := write_index(root["resolve"](), data)
+    make dashboard_path := write_dashboard(root["resolve"](), data, output)
+    make s := data["summary"]
+    emit "Reaper Loom · " ++ text(data["workspace"]["name"])
+    emit "Indexed " ++ text(s["files"]) ++ " files · " ++ text(s["sources"]) ++ " sources · " ++ text(s["projects"]) ++ " projects · " ++ text(s["assets"]) ++ " assets"
+    emit "Resolved relationships: " ++ text(s["edges"])
+    emit "Diagnostics: " ++ text(s["diagnostics"]["error"]) ++ " errors / " ++ text(s["diagnostics"]["warning"]) ++ " warnings"
+    emit "Index: " ++ text(index_path)
+    emit "Dashboard: " ++ text(dashboard_path)
+    yield 0
+}
+
+craft command_check(root) {
+    make data := scan_workspace(root)
+    make diagnostics := data["diagnostics"]
+    each item in diagnostics {
+        emit text(item["severity"]["upper"]()) ++ " " ++ text(item["code"]) ++ " " ++ text(item["get"]("file", "")) ++ ": " ++ text(item["message"])
+    }
+    if (not diagnostics) {
+        emit "LOOM OK · no integrity findings in configured scan scope"
+    } else {
+        emit "\n" ++ text(len(diagnostics)) ++ " finding(s): " ++ text(data["summary"]["diagnostics"]["error"]) ++ " error(s), " ++ text(data["summary"]["diagnostics"]["warning"]) ++ " warning(s)"
+    }
+    make _ := write_index(root["resolve"](), data)
+    yield pick(data["summary"]["diagnostics"]["error"], 1, pick(data["summary"]["diagnostics"]["warning"], 2, 0))
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("reaper-loom", "Workspace dependency atlas for the Reaper language and RPR projects")
+    make _ := parser["add_argument"]("--version", "version", "Reaper Loom " ++ text(VERSION))
+    make sub := parser["add_subparsers"]("command", true)
+    make init := sub["add_parser"]("init", "Initialize a workspace and default configuration")
+    make _ := init["add_argument"]("path", "?", Path, Path["cwd"]())
+    make scan := sub["add_parser"]("scan", "Index sources, RPR projects and configured assets")
+    make _ := scan["add_argument"]("path", "?", Path, Path["cwd"]())
+    make _ := scan["add_argument"]("--output", Path, "Dashboard output path")
+    make check := sub["add_parser"]("check", "Report unresolved and unsafe references")
+    make _ := check["add_argument"]("path", "?", Path, Path["cwd"]())
+    yield parser
+}
+
+craft main(argv) {
+    make args := build_parser()["parse_args"](argv)
+    # py-try
+    if (args["command"] == "init") {
+        yield command_init(args["path"])
+    }
+    if (args["command"] == "scan") {
+        yield command_scan(args["path"], args["output"])
+    }
+    if (args["command"] == "check") {
+        yield command_check(args["path"])
+    }
+    # py-except (OSError, ValueError)
+    emit "reaper-loom: error: " ++ text(exc)
+    yield 1
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

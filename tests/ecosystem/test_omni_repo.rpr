@@ -1,0 +1,62 @@
+# Converted from Python: tests/ecosystem/test_omni_repo.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][2]
+make _ := sys["path"]["insert"](0, str(ROOT))
+# py-import: from tools.omni_repo import build_plan, load_json, validate_portfolio
+make MANIFEST_PATH := ((ROOT / "ecosystem") / "github_fleet.v1.json")
+# class OmniRepoPortfolioTests(unittest.TestCase)
+craft OmniRepoPortfolioTests__setUp(self) {
+    # py-assign: self.manifest = load_json(MANIFEST_PATH)
+    vary _tmp_assign := load_json(MANIFEST_PATH)
+}
+
+craft OmniRepoPortfolioTests__test_complete_portfolio_passes(self) {
+    make _ := self["assertEqual"](validate_portfolio(self["manifest"]), [])
+    make _ := self["assertEqual"](len(self["manifest"]["repositories"]), 13)
+}
+
+craft OmniRepoPortfolioTests__test_plan_generates_one_distinct_package_for_every_repository(self) {
+    make plan := build_plan(self["manifest"], "omni-test-001", "Example engineering task", "A task used to verify full-portfolio fan-out.", ["Each repository produces its own tested contribution."])
+    make names := "[item['repository'] for item in plan['work_packages']]"
+    make _ := self["assertEqual"](len(names), 13)
+    make _ := self["assertEqual"](len(names), len(set(names)))
+    make _ := self["assertTrue"](plan["participation_required"])
+    each package in plan["work_packages"] {
+        make _ := self["assertEqual"](package["portfolio_count"], 13)
+        make _ := self["assertTrue"](package["task_translation"])
+        make _ := self["assertGreaterEqual"](len(package["deliverables"]), 5)
+    }
+}
+
+craft OmniRepoPortfolioTests__test_missing_repository_fails_closed(self) {
+    make mutated := copy["deepcopy"](self["manifest"])
+    make _ := mutated["repositories"]["pop"]()
+    make _ := self["assertTrue"](any("('roster mismatch' in error for error in validate_portfolio(mutated))"))
+}
+
+craft OmniRepoPortfolioTests__test_missing_adapter_fails_closed(self) {
+    make mutated := copy["deepcopy"](self["manifest"])
+    # py-stmt: del mutated['repositories'][0]['task_adapter']
+    make _ := self["assertTrue"](any("('task_adapter is required' in error for error in validate_portfolio(mutated))"))
+}
+
+craft OmniRepoPortfolioTests__test_duplicate_repository_fails_closed(self) {
+    make mutated := copy["deepcopy"](self["manifest"])
+    make _ := mutated["repositories"]["append"](copy["deepcopy"](mutated["repositories"][0]))
+    make _ := self["assertTrue"](any("('duplicate repository' in error for error in validate_portfolio(mutated))"))
+}
+
+craft OmniRepoPortfolioTests__test_invalid_task_id_is_rejected(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := build_plan(self["manifest"], "INVALID TASK", "Task", "Summary", [])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

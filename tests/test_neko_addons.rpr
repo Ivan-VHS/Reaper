@@ -1,0 +1,146 @@
+# Converted from Python: tests/test_neko_addons.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import gc
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: import weakref
+# py-import: from pathlib import Path
+# py-import: from reaper.epoch import EpochCapacityError
+# py-import: from reaper.neko_addons import NekoAddonError, NekoAddonExecution, NekoAddonRegistry
+# class NekoAddonRegistryTests(unittest.TestCase)
+# @classmethod
+craft NekoAddonRegistryTests__setUpClass(cls) {
+    # py-assign: cls.registry = NekoAddonRegistry.load()
+    vary _tmp_assign := NekoAddonRegistry["load"]()
+}
+
+craft NekoAddonRegistryTests__test_registry_normalizes_all_module_sheets(self) {
+    make _ := self["assertEqual"](len(self["registry"]["modules"]), 63)
+    make _ := self["assertEqual"](self["registry"]["get"]("neko")["id"], "neko")
+    make _ := self["assertEqual"](len(self["registry"]["list_modules"]("core-runtime")), 10)
+    make _ := self["assertEqual"](len(self["registry"]["adapter_modules"]()), 14)
+    make _ := self["assertEqual"](len(self["registry"]["list_modules"]("runtime-domain")), 39)
+    make _ := self["assertEqual"](self["registry"]["source"]["normalized_record_count"], 7938)
+}
+
+craft NekoAddonRegistryTests__test_registry_is_owned_by_neko_catalog(self) {
+    make _ := self["assertEqual"](self["registry"]["source"]["catalog_identity"], "NEKO profile catalog")
+}
+
+craft NekoAddonRegistryTests__test_canonical_reaper_flow_contract_is_preserved(self) {
+    make _ := self["assertEqual"](self["registry"]["language"]["canonical_flow_operator"], "::")
+    make _ := self["assertEqual"](self["registry"]["language"]["spreadsheet_flow_marker"], "~>")
+    make _ := self["assertEqual"](self["registry"]["language"]["spreadsheet_flow_marker_status"], "documentation-only; not a Reaper operator")
+    make _ := self["assertEqual"](self["registry"]["language"]["bind_marker_status"], "catalog metadata; not a Reaper keyword or executable statement")
+    make _ := self["assertEqual"](len(self["registry"]["find_token"]("~>")), 1)
+    make _ := self["assertEqual"](self["registry"]["find_token"]("~>")[0]["id"], "flow")
+}
+
+craft NekoAddonRegistryTests__test_foreign_adapters_are_catalog_only(self) {
+    make adapters := self["registry"]["adapter_modules"]()
+    make _ := self["assertEqual"](len(adapters), 14)
+    make _ := self["assertTrue"](all("(item.adapter_readiness == 'catalog-only' for item in adapters)"))
+}
+
+craft NekoAddonRegistryTests__test_exact_token_search_does_not_guess(self) {
+    make _ := self["assertEqual"](self["registry"]["find_token"]("МОСТ")[0]["id"], "most")
+    make _ := self["assertEqual"](self["registry"]["find_token"]("MOST"), [])
+    make _ := self["assertEqual"](self["registry"]["get"]("epoch")["id"], "epoch")
+}
+
+craft NekoAddonRegistryTests__test_registry_rejects_wrong_addon_host_contract(self) {
+    make source_path := ((Path(__file__)["resolve"]()["parents"][1] / "reaper") / "neko_addon_registry.v1.json")
+    make data := json["loads"](source_path["read_text"]("utf-8"))
+    # py-assign: data['addon']['host'] = 'NEKA'
+    vary _tmp_assign := "NEKA"
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "registry.json")
+    make _ := path["write_text"](json["dumps"](data), "utf-8")
+    # py-with: self.assertRaisesRegex(NekoAddonError, 'NEKO host contract')
+    make _ := NekoAddonRegistry["load"](path)
+}
+
+craft NekoAddonRegistryTests__test_invalid_operator_contract_is_rejected(self) {
+    make source_path := ((Path(__file__)["resolve"]()["parents"][1] / "reaper") / "neko_addon_registry.v1.json")
+    make data := json["loads"](source_path["read_text"]("utf-8"))
+    # py-assign: data['language']['canonical_flow_operator'] = '~>'
+    vary _tmp_assign := "~>"
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "registry.json")
+    make _ := path["write_text"](json["dumps"](data), "utf-8")
+    # py-with: self.assertRaisesRegex(NekoAddonError, 'canonical ::')
+    make _ := NekoAddonRegistry["load"](path)
+}
+
+# class NekoAddonCliTests(unittest.TestCase)
+craft NekoAddonCliTests__test_addon_cli_is_hosted_by_neko(self) {
+    # py-import: from contextlib import redirect_stdout
+    # py-import: from io import StringIO
+    # py-import: from reaper.neko import main as neko_main
+    make output := StringIO()
+    # py-with: redirect_stdout(output)
+    make result := neko_main(["addon", "validate"])
+    make _ := self["assertEqual"](result, 0)
+    make _ := self["assertIn"]("NEKO", output["getvalue"]())
+    make _ := self["assertIn"]("63 modules", output["getvalue"]())
+}
+
+# class NekoAddonEpochTests(unittest.TestCase)
+craft NekoAddonEpochTests__test_success_commits_state_and_releases_epoch_objects(self) {
+    # class Retained
+    # pass
+    craft operation(epoch) {
+        make _ := epoch["retain"](Retained())
+        make _ := epoch["patch"](["count"], 2)
+        make _ := epoch["bind"]("ready", true)
+        yield "committed"
+    }
+
+    make receipt := NekoAddonExecution["run_epoch"]({"count": 1}, operation)
+    make _ := self["assertEqual"](receipt["value"], "committed")
+    make _ := self["assertEqual"](receipt["snapshot"]["payload"], {"count": 2, "ready": true})
+    make _ := self["assertEqual"](receipt["snapshot"]["generation"], 1)
+    make _ := self["assertEqual"](receipt["retained_objects"], 1)
+    make _ := self["assertEqual"](receipt["released_objects"], 1)
+    make _ := self["assertEqual"](receipt["epoch_generation"], 1)
+}
+
+craft NekoAddonEpochTests__test_failed_operation_rolls_back_and_releases_retained_reference(self) {
+    # class Retained
+    # pass
+    make references := []
+    craft operation(epoch) {
+        make item := Retained()
+        make _ := references["append"](weakref["ref"](item))
+        make _ := epoch["retain"](item)
+        make _ := epoch["patch"](["count"], 99)
+        # py-stmt: raise RuntimeError('abort epoch')
+    }
+
+    # py-with: self.assertRaisesRegex(RuntimeError, 'abort epoch')
+    make _ := NekoAddonExecution["run_epoch"]({"count": 1}, operation)
+    make _ := gc["collect"]()
+    make _ := self["assertIsNone"](references[0]())
+}
+
+craft NekoAddonEpochTests__test_epoch_capacity_is_enforced_and_failure_does_not_commit(self) {
+    craft operation(epoch) {
+        make _ := epoch["retain"](object())
+        make _ := epoch["retain"](object())
+    }
+
+    # py-with: self.assertRaises(EpochCapacityError)
+    make _ := NekoAddonExecution["run_epoch"]({}, operation, 1)
+}
+
+craft NekoAddonEpochTests__test_non_callable_operation_is_rejected(self) {
+    # py-with: self.assertRaisesRegex(NekoAddonError, 'must be callable')
+    make _ := NekoAddonExecution["run_epoch"]({}, nothing)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

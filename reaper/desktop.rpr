@@ -1,0 +1,2524 @@
+# Converted from Python: reaper/desktop.py
+# Target language: Reaper (.rpr)
+
+# Reaper Studio desktop IDE.
+#
+# Tk widgets stay on the UI thread. Normal program execution and embedded builds
+# run in workers and report through a queue/after bridge. Debug pauses use the
+# existing runtime debugger's cooperative hook.
+# py-import: from __future__ import annotations
+# py-import: import pprint
+# py-import: import queue
+# py-import: import re
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import threading
+# py-import: import webbrowser
+# py-import: from pathlib import Path
+# py-import: import tkinter as tk
+# py-import: from tkinter import filedialog, font as tkfont, messagebox, simpledialog, ttk
+# py-import: from tkinter.scrolledtext import ScrolledText
+# py-import: from reaper.noo_tah import Runtime as NooTahRuntime
+# py-import: from reaper.embedded import embedded_build_plan, embedded_inspect, embedded_targets, embedded_toolchain
+# py-import: from reaper.errors import ReaperError
+# py-import: from reaper.parser import parse
+# py-import: from reaper.runtime import Interpreter
+# py-import: from reaper.debugger import DebuggerStopped, RuntimeDebugger
+# py-import: from reaper.plugins import PluginError, PluginManager
+# py-import: from reaper.products import list_products
+# py-import: from reaper.ide_support import SOURCE_EXTENSIONS, highlight_spans, iter_project_entries, normalize_diagnostics
+# py-import: from reaper.language_service import LanguageService
+# py-import: from reaper.codex66 import export_json as export_codex66_json
+# py-import: from reaper.ui_motion import MotionController, MotionPreferences
+# py-import: from reaper.ui_ux_builder import UIUXBuilderWindow
+# py-import: from reaper.ui_theme import apply_theme, apply_ui_theme, set_dpi_awareness, syntax_palette_for, toggle_theme
+# py-import: from reaper.ui_materials import HardwareButton
+# py-import: from reaper.studio_visual import studio_palette_for
+# py-import: from reaper.studio_native import NativeStudioWorkbench
+# py-import: from reaper.studio_adapters import StudioAdapter, StudioAdapterRegistry
+make APP_TITLE := "Clo Reaper Studio 2027 · Ivan-VHS"
+make EDITOR_FONT_MIN := 10
+make EDITOR_FONT_MAX := 22
+craft bounded_editor_font_size(current, delta) {
+    # Keep editor zoom predictable across high-DPI displays.
+    yield max(EDITOR_FONT_MIN, min(EDITOR_FONT_MAX, (int(current) + int(delta))))
+}
+
+make STARTER := "craft double(value) {\n    yield value * 2\n}\n\nmake values := [1, 2, 3, 4]\nemit values :: map(double)\n"
+# class ReaperStudio(tk.Tk)
+craft ReaperStudio____init__(self) {
+    make _ := set_dpi_awareness()
+    make _ := super()["__init__"]()
+    if (apply_sovereign_theme != nothing) {
+        make _ := apply_sovereign_theme(self)
+    }
+    make _ := self["title"](APP_TITLE)
+    make screen_width := self["winfo_screenwidth"]()
+    make preferred_width := pick((screen_width >= 2560), 2560, pick((screen_width >= 1920), 1920, 1600))
+    make preferred_height := round(((preferred_width * 9) / 16))
+    # py-assign: self._theme_name = apply_theme(self, 'reaper-studio')
+    vary _tmp_assign := apply_theme(self, "reaper-studio")
+    # py-assign: self._studio_palette = apply_studio_surface(self, self._theme_name)
+    change _tmp_assign := apply_studio_surface(self, self["_theme_name"])
+    make _ := fit_studio_window(self, preferred_width, preferred_height, 800, 450, (16 / 9))
+    # py-assign: self.language_service = LanguageService(workers=1)
+    change _tmp_assign := LanguageService(1)
+    # py-assign: self._language_uri = 'reaper-studio://active-buffer.rpr'
+    change _tmp_assign := "reaper-studio://active-buffer.rpr"
+    # py-assign: self._language_version = 0
+    change _tmp_assign := 0
+    # py-ann: self._completion_window: ttk.Frame | None = None
+    # py-ann: self._completion_items: list[dict[str, str]] = []
+    # py-ann: self._completion_job: str | None = None
+    # py-ann: self._debug_line: int | None = None
+    # py-assign: self._editor_font_size = 14
+    change _tmp_assign := 14
+    make mono_family := getattr(self, "_studio_fonts", {})["get"]("mono", "TkFixedFont")
+    # py-assign: self._editor_font = tkfont.Font(self, family=mono_family, size=self._editor_font_size)
+    change _tmp_assign := tkfont["Font"](self, mono_family, self["_editor_font_size"])
+    # py-assign: self.plugin_manager = PluginManager()
+    change _tmp_assign := PluginManager()
+    # py-assign: self._theme_mode = tk.StringVar(value=self._theme_name)
+    change _tmp_assign := tk["StringVar"](self["_theme_name"])
+    # py-ann: self.current_file: Path | None = None
+    # py-ann: self.project_root: Path | None = None
+    # py-ann: self.breakpoints: set[int] = set()
+    # py-ann: self.debugger: RuntimeDebugger | None = None
+    # py-assign: self._debug_wait = False
+    change _tmp_assign := false
+    # py-assign: self._debug_signal = tk.BooleanVar(value=False)
+    change _tmp_assign := tk["BooleanVar"](false)
+    # py-ann: self._run_queue: queue.Queue[tuple[str, object]] = queue.Queue()
+    # py-assign: self._running = False
+    change _tmp_assign := false
+    # py-ann: self._node_process: subprocess.Popen[str] | None = None
+    # py-assign: self._closing = False
+    change _tmp_assign := false
+    # py-assign: self._dirty = False
+    change _tmp_assign := false
+    # py-ann: self._highlight_job: str | None = None
+    # py-ann: self._workspace_layout_mode: str | None = None
+    # py-ann: self._workspace_layout_job: str | None = None
+    # py-ann: self._compact_toolbar_controls: list[ttk.Widget] = []
+    make _ := self["_configure_styles"]()
+    # py-assign: self.adapter_registry = StudioAdapterRegistry()
+    change _tmp_assign := StudioAdapterRegistry()
+    make _ := self["_register_studio_adapters"]()
+    make _ := self["_build_brand_strip"]()
+    # py-assign: self._motion = MotionController(self, app_key='reaper-studio')
+    change _tmp_assign := MotionController(self, "reaper-studio")
+    make _ := self["_build_menu"]()
+    make _ := self["_build_toolbar"]()
+    make _ := self["_build_main_views"]()
+    make _ := self["_apply_editor_visuals"]()
+    make _ := self["_build_statusbar"]()
+    make _ := self["_motion"]["fade_in"]()
+    make _ := self["_bind_shortcuts"]()
+    make _ := self["bind_all"]("<Control-k>", self["_command_palette_shortcut"], "+")
+    make _ := self["bind_all"]("<Control-Shift-R>", "lambda _event: self.open_rpr_editor()", "+")
+    make _ := self["bind_all"]("<Control-Shift-G>", "lambda _event: self.open_gui_builder()", "+")
+    make _ := self["bind_all"]("<Control-Alt-w>", "lambda _event: (self.show_native_workbench(), 'break')[1]", "+")
+    make _ := self["editor"]["bind"]("<Control-k>", self["_command_palette_shortcut"], "+")
+    make _ := self["_insert_starter"]()
+    make _ := self["_native_workbench"]["refresh"](false)
+    make _ := self["after"](50, self["_drain_run_queue"])
+    make _ := self["after"](900, self["_refresh_runtime_badges"])
+    make _ := self["protocol"]("WM_DELETE_WINDOW", self["_on_close"])
+}
+
+craft ReaperStudio___register_studio_adapters(self) {
+    # Register every Reaper IDE/Studio surface against the single-window host.
+    make register := self["adapter_registry"]["register"]
+    make entries := [[StudioAdapter("reaper.ide", "Reaper IDE", "Workspace", "Main .rpr editor, project tree, diagnostics, runtime and debugger."), self["show_ide"]], [StudioAdapter("reaper.rpr-file-editor", "RPR File Editor", "Workspace", "Multi-document .rpr editing with canonical diagnostics and atomic saves."), self["open_rpr_editor"]], [StudioAdapter("reaper.native-workbench", "Native Studio Workbench", "Analysis", "AST, Program Flow, Quality Forge, theme inspection and source export."), self["show_native_workbench"]], [StudioAdapter("reaper.polyglot-studio", "Polyglot Studio", "Workspace", "Repository fleet IDE, Git, language toolchains and LSP/DAP sessions."), self["show_polyglot_studio"]], [StudioAdapter("reaper.imageforge", "ImageForge Studio", "Generative", "Local image generation, model catalogue and inference controls."), self["show_imageforge_studio"]], [StudioAdapter("reaper.portfolio", "Portfolio Workspace", "Workspace", "Local project portfolio and repository workbench hosted inside Reaper Studio."), self["show_portfolio_workspace"]], [StudioAdapter("reaper.uiux-builder", "UI/UX Builder", "Design", "Component tree, canvas, inspector and Reaper UI source workflow."), self["show_uiux_builder"]], [StudioAdapter("reaper.gui-builder", "RGUI Designer", "Design", "Native visual GUI designer for Reaper GUI declarations."), self["open_gui_builder"]], [StudioAdapter("reaper.native-ui-builder", "Native UI Builder", "Design", "Schema-backed native UI document editor and preview."), self["show_native_ui_builder"]], [StudioAdapter("reaper.ast-ui-builder", "AST UI Builder", "Design", "Edits the canonical make ui declaration through the Reaper parser."), self["show_reaper_ui_builder"]], [StudioAdapter("reaper.uiux-manifest", "UI/UX Manifest Preview", "Design", "Mounts validated Reaper UI/UX manifests in the shared design workspace."), self["show_uiux_manifest_picker"]], [StudioAdapter("reaper.plugins", "Plugin Catalog", "Tools", "Inspect the Reaper host's registered internal products and service ownership."), self["show_plugins"]], [StudioAdapter("reaper.vhs66", "VHS-66 Capability Browser", "Tools", "Search implementation maturity, constraints and linked IDE actions."), self["show_vhs66"]], [StudioAdapter("reaper.motion", "Motion Settings", "Tools", "Configure reduced motion, eco visuals and bounded spring response."), self["show_motion_settings"]], [StudioAdapter("reaper.joystick", "Joystick Authoring Mode", "Input", "Large-control block authoring mode using the canonical Reaper parser."), self["show_joystick_studio"]], [StudioAdapter("reaper.retro", "Reaper Retro Workbench", "Runtime", "Native retro runtime and game workbench inside the same host window."), self["show_retro_studio"]], [StudioAdapter("reaper.language-service", "Language Service / LSP", "Language", "Shared completion and current-document navigation/diagnostics service."), self["show_ide"]], [StudioAdapter("reaper.runtime-debugger", "Runtime Debugger", "Execution", "Breakpoints, stepping, variables and call stack on the existing debugger."), self["show_ide"]], [StudioAdapter("reaper.embedded-c", "Embedded C Workbench", "Targets", "MCU profiles, source inspection and explicit embedded build planning."), self["embedded_show_targets"]], [StudioAdapter("reaper.noo-tah", "NOO TAH / Node.js", "Runtime", "Node runtime diagnostics and explicit JavaScript check/run/debug actions."), self["noo_tah_doctor"]]]
+    each _item in entries {
+        make _ := register(adapter, handler)
+    }
+    make _ := register(StudioAdapter("reaper.lsp-stdio", "LSP stdio server", "Protocol", "Separate reaper-lsp transport for external clients; the embedded IDE uses LanguageService.", "protocol"))
+    make _ := register(StudioAdapter("reaper.dap-stdio", "DAP stdio server", "Protocol", "Separate reaper-dap transport; the embedded debugger uses RuntimeDebugger directly.", "protocol"))
+    make _ := register(StudioAdapter("reaper.native-c17-shell", "Native C17 Shell", "Platform", "Partial alternative host. It does not replace the qualified desktop shell.", "partial"))
+}
+
+craft ReaperStudio___add_tool_page(self, notebook, group, key, label) {
+    make page := ttk["Frame"](notebook, "Studio.Pane.TFrame")
+    make _ := notebook["add"](page, label)
+    # py-assign: self._tool_views[key] = (group, notebook, page)
+    vary _tmp_assign := [group, notebook, page]
+    yield page
+}
+
+craft ReaperStudio___select_tool(self, key) {
+    # py-assign: group, notebook, page = self._tool_views[key]
+    vary _tmp_assign := self["_tool_views"][key]
+    make group := _tmp_assign[0]
+    make notebook := _tmp_assign[1]
+    make page := _tmp_assign[2]
+    make group_page := self["_tool_groups"][group]
+    make _ := self["main_views"]["select"](group_page)
+    make _ := notebook["select"](page)
+}
+
+craft ReaperStudio___build_main_views(self) {
+    # Mount Workspace, Design and Tools as nested pages in the only application window.
+    # py-assign: self.main_views = ttk.Notebook(self)
+    vary _tmp_assign := ttk["Notebook"](self)
+    make _ := self["main_views"]["pack"]("both", true, 10, [8, 7])
+    # py-ann: self._tool_views: dict[str, tuple[str, ttk.Notebook, tk.Misc]] = {}
+    # py-ann: self._tool_groups: dict[str, tk.Misc] = {}
+    each _item in [["workspace", "Workspace"], ["design", "Design"], ["tools", "Tools"]] {
+        make group_page := ttk["Frame"](self["main_views"], "Studio.Pane.TFrame")
+        make notebook := ttk["Notebook"](group_page)
+        make _ := notebook["pack"]("both", true, 5, 5)
+        make _ := self["main_views"]["add"](group_page, title)
+        # py-assign: self._tool_groups[key] = group_page
+        change _tmp_assign := group_page
+        make _ := setattr(self, "_" ++ text(key) ++ "_views", notebook)
+    }
+    make workspace_views := self["_workspace_views"]
+    make design_views := self["_design_views"]
+    make tools_views := self["_tools_views"]
+    # py-assign: self.ide_page = self._add_tool_page(workspace_views, 'workspace', 'ide', 'IDE')
+    change _tmp_assign := self["_add_tool_page"](workspace_views, "workspace", "ide", "IDE")
+    # py-assign: self.rpr_page = self._add_tool_page(workspace_views, 'workspace', 'rpr', 'RPR Files')
+    change _tmp_assign := self["_add_tool_page"](workspace_views, "workspace", "rpr", "RPR Files")
+    # py-assign: self.studio_page = self._add_tool_page(workspace_views, 'workspace', 'studio', 'Studio Workbench')
+    change _tmp_assign := self["_add_tool_page"](workspace_views, "workspace", "studio", "Studio Workbench")
+    # py-assign: self.portfolio_page = self._add_tool_page(workspace_views, 'workspace', 'portfolio', 'Portfolio')
+    change _tmp_assign := self["_add_tool_page"](workspace_views, "workspace", "portfolio", "Portfolio")
+    # py-assign: self.polyglot_page = self._add_tool_page(workspace_views, 'workspace', 'polyglot', 'Polyglot')
+    change _tmp_assign := self["_add_tool_page"](workspace_views, "workspace", "polyglot", "Polyglot")
+    # py-assign: self.uiux_page = self._add_tool_page(design_views, 'design', 'uiux', 'UI/UX')
+    change _tmp_assign := self["_add_tool_page"](design_views, "design", "uiux", "UI/UX")
+    # py-assign: self.rgui_page = self._add_tool_page(design_views, 'design', 'rgui', 'RGUI')
+    change _tmp_assign := self["_add_tool_page"](design_views, "design", "rgui", "RGUI")
+    # py-assign: self.native_ui_page = self._add_tool_page(design_views, 'design', 'native_ui', 'Native UI')
+    change _tmp_assign := self["_add_tool_page"](design_views, "design", "native_ui", "Native UI")
+    # py-assign: self.ast_ui_page = self._add_tool_page(design_views, 'design', 'ast_ui', 'AST UI')
+    change _tmp_assign := self["_add_tool_page"](design_views, "design", "ast_ui", "AST UI")
+    # py-assign: self.uiux_manifest_page = self._add_tool_page(design_views, 'design', 'uiux_manifest', 'UI/UX Manifest')
+    change _tmp_assign := self["_add_tool_page"](design_views, "design", "uiux_manifest", "UI/UX Manifest")
+    # py-assign: self.adapters_page = self._add_tool_page(tools_views, 'tools', 'adapters', 'Adapters')
+    change _tmp_assign := self["_add_tool_page"](tools_views, "tools", "adapters", "Adapters")
+    # py-assign: self.plugins_page = self._add_tool_page(tools_views, 'tools', 'plugins', 'Plugins')
+    change _tmp_assign := self["_add_tool_page"](tools_views, "tools", "plugins", "Plugins")
+    # py-assign: self.motion_page = self._add_tool_page(tools_views, 'tools', 'motion', 'Motion')
+    change _tmp_assign := self["_add_tool_page"](tools_views, "tools", "motion", "Motion")
+    # py-assign: self.commands_page = self._add_tool_page(tools_views, 'tools', 'commands', 'Commands')
+    change _tmp_assign := self["_add_tool_page"](tools_views, "tools", "commands", "Commands")
+    # py-assign: self.codex_page = self._add_tool_page(tools_views, 'tools', 'codex', 'VHS-66')
+    change _tmp_assign := self["_add_tool_page"](tools_views, "tools", "codex", "VHS-66")
+    # py-assign: self.joystick_page = self._add_tool_page(tools_views, 'tools', 'joystick', 'Joystick')
+    change _tmp_assign := self["_add_tool_page"](tools_views, "tools", "joystick", "Joystick")
+    # py-assign: self.retro_page = self._add_tool_page(tools_views, 'tools', 'retro', 'Retro')
+    change _tmp_assign := self["_add_tool_page"](tools_views, "tools", "retro", "Retro")
+    # py-assign: self.imageforge_page = self._add_tool_page(tools_views, 'tools', 'imageforge', 'ImageForge')
+    change _tmp_assign := self["_add_tool_page"](tools_views, "tools", "imageforge", "ImageForge")
+    make _ := self["_build_workspace"](self["ide_page"])
+    # py-import: from reaper.rpr_editor import RprFileEditorWindow
+    # py-assign: self._rpr_file_editor_window = RprFileEditorWindow(self.rpr_page, host=self)
+    change _tmp_assign := RprFileEditorWindow(self["rpr_page"], self)
+    make _ := self["_rpr_file_editor_window"]["pack"]("both", true)
+    # py-assign: self._native_workbench = NativeStudioWorkbench(self, parent=self.studio_page)
+    change _tmp_assign := NativeStudioWorkbench(self, self["studio_page"])
+    make _ := self["_build_adapter_page"]()
+    make _ := self["_build_plugins_page"]()
+    make _ := self["_build_motion_page"]()
+    make _ := self["_build_command_palette_page"]()
+}
+
+craft ReaperStudio__show_ide(self) {
+    make _ := self["_select_tool"]("ide")
+    make _ := self["editor"]["focus_set"]()
+}
+
+craft ReaperStudio__show_native_workbench(self) {
+    make _ := self["_select_tool"]("studio")
+    make _ := self["_native_workbench"]["refresh"](false)
+}
+
+craft ReaperStudio__show_studio_adapters(self) {
+    make _ := self["_select_tool"]("adapters")
+    make _ := self["_refresh_adapter_list"]()
+    make _ := self["_adapter_search"]["focus_set"]()
+}
+
+craft ReaperStudio__open_rpr_editor(self) {
+    # Select the embedded multi-document RPR editor page.
+    make path := self["current_file"]
+    if ((path != nothing) and (path["suffix"]["lower"]() == ".rpr") and self["_dirty"]) {
+        if (not self["save_file"]()) {
+            yield nothing
+        }
+    }
+    if ((path != nothing) and (path["suffix"]["lower"]() == ".rpr")) {
+        # py-try
+        make _ := self["_rpr_file_editor_window"]["open_path"](path)
+        # py-except (OSError, ValueError, tk.TclError)
+        make _ := messagebox["showerror"]("RPR File Editor", str(error), self)
+        yield nothing
+    }
+    make _ := self["_select_tool"]("rpr")
+}
+
+craft ReaperStudio__show_uiux_builder(self) {
+    # Select the embedded Reaper UI/UX Builder page.
+    if ((not hasattr(self, "_uiux_builder_window")) or (not self["_uiux_builder_window"]["winfo_exists"]())) {
+        # py-assign: self._uiux_builder_window = UIUXBuilderWindow(self.uiux_page, host=self)
+        vary _tmp_assign := UIUXBuilderWindow(self["uiux_page"], self)
+        make _ := self["_uiux_builder_window"]["pack"]("both", true)
+    }
+    make _ := self["_select_tool"]("uiux")
+}
+
+craft ReaperStudio__open_gui_builder(self, project_path) {
+    # Select the embedded RGUI Designer page.
+    # py-try
+    vary current := getattr(self, "_gui_builder_window", nothing)
+    if ((current == nothing) or (not current["winfo_exists"]())) {
+        # py-import: from reaper.gui_builder_studio import RguiDesignerWindow
+        change current := RguiDesignerWindow(self["rgui_page"], project_path, self)
+        make _ := current["pack"]("both", true)
+        # py-assign: self._gui_builder_window = current
+        vary _tmp_assign := current
+    } else {
+        if (project_path != nothing) {
+            make _ := current["open_project"](project_path)
+        }
+    }
+    make _ := self["_select_tool"]("rgui")
+    # py-except (ImportError, tk.TclError, OSError, ValueError)
+    make _ := messagebox["showerror"]("RGUI Studio", str(error), self)
+}
+
+craft ReaperStudio__show_native_ui_builder(self) {
+    # Select the schema-backed Native UI Builder.
+    # py-try
+    vary builder := getattr(self, "_native_ui_builder", nothing)
+    if ((builder == nothing) or (not builder["window"]["winfo_exists"]())) {
+        # py-import: from reaper.studio_ui_builder import NativeUIBuilder
+        change builder := NativeUIBuilder(self["native_ui_page"], self)
+        # py-assign: self._native_ui_builder = builder
+        vary _tmp_assign := builder
+    }
+    make _ := self["_select_tool"]("native_ui")
+    # py-except (ImportError, tk.TclError, OSError, ValueError)
+    make _ := messagebox["showerror"]("Native UI Builder", str(error), self)
+}
+
+craft ReaperStudio__show_reaper_ui_builder(self) {
+    # Select the AST-backed make ui builder, sharing the canonical editor buffer.
+    # py-try
+    vary builder := getattr(self, "_reaper_ui_builder", nothing)
+    if ((builder == nothing) or (not builder["winfo_exists"]())) {
+        # py-import: from reaper.ui_builder import ReaperUIBuilder
+        change builder := ReaperUIBuilder(self["ast_ui_page"], self["_source"], self["_replace_source_from_builder"], self["_source_name"], self)
+        make _ := builder["pack"]("both", true)
+        # py-assign: self._reaper_ui_builder = builder
+        vary _tmp_assign := builder
+    }
+    make _ := self["_select_tool"]("ast_ui")
+    # py-except (ImportError, tk.TclError, OSError, ValueError)
+    make _ := messagebox["showerror"]("AST UI Builder", str(error), self)
+}
+
+craft ReaperStudio__show_uiux_manifest_picker(self) {
+    # Choose and mount a validated manifest in the embedded Design workspace.
+    make filename := filedialog["askopenfilename"](self, "Open Reaper UI/UX manifest", [["UI/UX manifest", "*.json"], ["All files", "*.*"]])
+    if (not filename) {
+        yield nothing
+    }
+    # py-try
+    # py-import: from reaper.uiux import load_manifest
+    make manifest := load_manifest(filename)
+    # py-except (ImportError, OSError, ValueError, RuntimeError)
+    make _ := messagebox["showerror"]("UI/UX Manifest", str(error), self)
+    yield nothing
+    make _ := self["show_uiux_manifest"](manifest)
+}
+
+craft ReaperStudio__show_uiux_manifest(self, manifest) {
+    # Mount a validated manifest preview as a Design page in the single host.
+    # py-try
+    # py-import: from reaper.uiux import mount_tk
+    make mounted := getattr(self, "_uiux_manifest_app", nothing)
+    if (mounted != nothing) {
+        make _ := mounted["frame"]["destroy"]()
+    }
+    # py-assign: self._uiux_manifest_app = mount_tk(self.uiux_manifest_page, manifest, theme=theme, action_handler=self._dispatch_uiux_manifest_action)
+    vary _tmp_assign := mount_tk(self["uiux_manifest_page"], manifest, theme, self["_dispatch_uiux_manifest_action"])
+    make _ := self["_select_tool"]("uiux_manifest")
+    # py-except (ImportError, tk.TclError, OSError, ValueError, RuntimeError)
+    make _ := messagebox["showerror"]("UI/UX Manifest", str(error), self)
+}
+
+craft ReaperStudio___dispatch_uiux_manifest_action(self, action) {
+    # Map manifest actions only to explicit Reaper Studio capabilities.
+    make actions := {"open_ide": self["show_ide"], "open_rpr_editor": self["open_rpr_editor"], "open_uiux_builder": self["show_uiux_builder"], "open_gui_builder": self["open_gui_builder"], "open_workbench": self["show_native_workbench"], "open_adapters": self["show_studio_adapters"], "open_plugins": self["show_plugins"], "run_source": self["run_source"], "check_source": self["check_source"], "debug_source": self["debug_source"]}
+    make callback := actions["get"](action)
+    if (callback == nothing) {
+        make _ := self["status"]["set"]("UI/UX action is not registered: " ++ text(action))
+        yield nothing
+    }
+    make _ := callback()
+}
+
+craft ReaperStudio___replace_source_from_builder(self, source) {
+    if (not self["_confirm_discard"]()) {
+        yield nothing
+    }
+    make _ := self["editor"]["delete"]("1.0", "end")
+    make _ := self["editor"]["insert"]("1.0", source)
+    make _ := self["editor"]["edit_modified"](true)
+    make _ := self["_on_modified"]()
+    make _ := self["_sync_language_document"]()
+    make _ := self["_schedule_highlight"]()
+    make _ := self["show_ide"]()
+}
+
+craft ReaperStudio__show_plugins(self) {
+    make _ := self["_select_tool"]("plugins")
+}
+
+craft ReaperStudio__show_motion_settings(self) {
+    make _ := self["_select_tool"]("motion")
+}
+
+craft ReaperStudio__show_command_palette(self) {
+    make _ := self["_select_tool"]("commands")
+    make _ := self["_command_search"]["focus_set"]()
+    make _ := self["_command_search"]["selection_range"](0, "end")
+}
+
+craft ReaperStudio__show_vhs66(self) {
+    # py-try
+    vary page := getattr(self, "_vhs66_page", nothing)
+    if ((page == nothing) or (not page["winfo_exists"]())) {
+        # py-import: from reaper.codex66_ui import VHS66Window
+        make commands := {"open_ide": self["show_ide"], "open_rpr_editor": self["open_rpr_editor"], "open_uiux_builder": self["show_uiux_builder"], "open_gui_builder": self["open_gui_builder"], "open_workbench": self["show_native_workbench"], "open_adapters": self["show_studio_adapters"], "open_plugins": self["show_plugins"], "open_kaskad": self["open_kaskad_workspace"], "run_source": self["run_source"], "check_source": self["check_source"], "debug_source": self["debug_source"]}
+        change page := VHS66Window(self["codex_page"], commands, self)
+        make _ := page["pack"]("both", true)
+        # py-assign: self._vhs66_page = page
+        vary _tmp_assign := page
+    }
+    make _ := self["_select_tool"]("codex")
+    # py-except (ImportError, tk.TclError, OSError, ValueError)
+    make _ := messagebox["showerror"]("VHS-66", str(error), self)
+}
+
+craft ReaperStudio__show_portfolio_workspace(self) {
+    # py-try
+    vary page := getattr(self, "_portfolio_workspace", nothing)
+    if (page == nothing) {
+        # py-import: from reaper.studio_portfolio import PortfolioWorkspaceWindow
+        change page := PortfolioWorkspaceWindow(self["portfolio_page"], self)
+        # py-assign: self._portfolio_workspace = page
+        vary _tmp_assign := page
+    }
+    make _ := self["_select_tool"]("portfolio")
+    # py-except (ImportError, tk.TclError, OSError, ValueError)
+    make _ := messagebox["showerror"]("Portfolio Workspace", str(error), self)
+}
+
+craft ReaperStudio__show_polyglot_studio(self, workspace) {
+    # Mount the repository-fleet IDE inside the same Reaper Studio window.
+    # py-try
+    vary page := getattr(self, "_polyglot_page", nothing)
+    if ((page == nothing) or (not self["_widget_exists"](page["container"]))) {
+        # py-import: from reaper.polyglot_studio import launch_gui
+        change page := launch_gui(pick((workspace != nothing), Path(workspace), nothing), self["polyglot_page"], self)
+        # py-assign: self._polyglot_page = page
+        vary _tmp_assign := page
+    } else {
+        if (workspace != nothing) {
+            make _ := page["_set_workspace"](Path(workspace))
+        }
+    }
+    make _ := self["_select_tool"]("polyglot")
+    # py-except (ImportError, tk.TclError, OSError, ValueError)
+    make _ := messagebox["showerror"]("Polyglot Studio", str(error), self)
+}
+
+craft ReaperStudio__show_imageforge_studio(self, models_dir, output_dir, device, low_vram) {
+    # Mount local ImageForge generation controls inside Reaper Studio.
+    # py-try
+    vary page := getattr(self, "_imageforge_studio", nothing)
+    if ((page == nothing) or (not self["_widget_exists"](page))) {
+        # py-import: from reaper.imageforge.engine import ImageForge
+        # py-import: from reaper.imageforge.studio import ImageForgeStudio
+        make engine := ImageForge(models_dir, output_dir, device, low_vram)
+        change page := ImageForgeStudio(self["imageforge_page"], engine, self)
+        make _ := page["pack"]("both", true)
+        # py-assign: self._imageforge_studio = page
+        vary _tmp_assign := page
+    }
+    make _ := self["_select_tool"]("imageforge")
+    # py-except (ImportError, tk.TclError, OSError, ValueError, RuntimeError)
+    make _ := messagebox["showerror"]("ImageForge Studio", str(error), self)
+}
+
+craft ReaperStudio___insert_tool_source(self, source) {
+    make _ := self["show_ide"]()
+    make _ := self["editor"]["insert"]("insert", source)
+    make _ := self["editor"]["edit_modified"](true)
+    make _ := self["_on_modified"]()
+    make _ := self["_sync_language_document"]()
+    make _ := self["_schedule_highlight"]()
+}
+
+craft ReaperStudio__show_joystick_studio(self) {
+    # py-try
+    vary page := getattr(self, "_joystick_studio", nothing)
+    if ((page == nothing) or (not self["_widget_exists"](page))) {
+        # py-import: from reaper.input_modes_ui import JoystickStudio
+        change page := JoystickStudio(self["joystick_page"], self["_insert_tool_source"], self["show_ide"])
+        make _ := page["pack"]("both", true)
+        # py-assign: self._joystick_studio = page
+        vary _tmp_assign := page
+    }
+    make _ := self["_select_tool"]("joystick")
+    # py-except (ImportError, tk.TclError, OSError, ValueError)
+    make _ := messagebox["showerror"]("Joystick authoring mode", str(error), self)
+}
+
+craft ReaperStudio__show_retro_studio(self) {
+    # py-try
+    vary page := getattr(self, "_retro_studio", nothing)
+    if ((page == nothing) or (not self["_widget_exists"](page))) {
+        # py-import: from reaper.retro_studio import RetroStudioWindow
+        change page := RetroStudioWindow(self["retro_page"], self["show_ide"])
+        make _ := page["pack"]("both", true)
+        # py-assign: self._retro_studio = page
+        vary _tmp_assign := page
+    }
+    make _ := self["_select_tool"]("retro")
+    # py-except (ImportError, tk.TclError, OSError, ValueError)
+    make _ := messagebox["showerror"]("Reaper Retro", str(error), self)
+}
+
+# @staticmethod
+craft ReaperStudio___widget_exists(widget) {
+    # py-try
+    yield bool(widget["winfo_exists"]())
+    # py-except (AttributeError, tk.TclError)
+    yield false
+}
+
+craft ReaperStudio___build_brand_strip(self) {
+    # Build the persistent Reaper Studio identity and global actions.
+    make palette := self["_studio_palette"]
+    make bar := ttk["Frame"](self, "Studio.Header.TFrame", [16, 8])
+    make _ := bar["pack"]("x")
+    make mark := tk["Canvas"](bar, 40, 40, palette["surface"], 0, 0)
+    make _ := mark["pack"]("left", [0, 11])
+    make _ := mark["create_oval"](5, 16, 30, 32, palette["brand"], palette["brand"])
+    make _ := mark["create_oval"](21, 7, 34, 23, palette["brand"], palette["brand"])
+    make _ := mark["create_polygon"](31, 13, 39, 15, 32, 19, "#E9AC32", "#E9AC32")
+    make _ := mark["create_oval"](28, 10, 30, 12, palette["on_brand"], palette["on_brand"])
+    make identity := ttk["Frame"](bar, "Studio.Header.TFrame")
+    make _ := identity["pack"]("left", "center")
+    make _ := ttk["Label"](identity, "Reaper Studio", "Studio.Brand.TLabel")["pack"]("w")
+    make _ := ttk["Label"](identity, "ONE APPLICATION · ONE LANGUAGE · ONE WORKSPACE", "Studio.Subtitle.TLabel")["pack"]("w")
+    make nav := ttk["Frame"](bar, "Studio.Header.TFrame")
+    make _ := nav["pack"]("left", [32, 0], "y")
+    each _item in [["CODE", self["show_ide"]], ["STUDIO", self["show_native_workbench"]], ["DESIGN", self["show_uiux_builder"]], ["TOOLS", self["show_studio_adapters"]]] {
+        make _ := ttk["Button"](nav, label, command, "Studio.Nav.TButton")["pack"]("left", 2)
+    }
+    make _ := ttk["Button"](bar, "⌕  Commands", self["show_command_palette"], "Studio.Toolbar.TButton")["pack"]("right", [8, 0])
+    make _ := ttk["Label"](bar, "RPR", "Studio.Badge.TLabel")["pack"]("right", 8)
+}
+
+craft ReaperStudio___build_menu(self) {
+    make menu := tk["Menu"](self)
+    make file_menu := tk["Menu"](menu, false)
+    make _ := file_menu["add_command"]("Новый файл", self["new_file"], "Ctrl+N")
+    make _ := file_menu["add_command"]("Открыть файл…", self["open_file"], "Ctrl+O")
+    make _ := file_menu["add_command"]("Открыть папку проекта…", self["open_folder"])
+    make _ := file_menu["add_command"]("Project Atlas…", self["open_project_atlas"])
+    make _ := file_menu["add_command"]("Сохранить", self["save_file"], "Ctrl+S")
+    make _ := file_menu["add_command"]("Сохранить как…", self["save_as"], "Ctrl+Shift+S")
+    make _ := file_menu["add_separator"]()
+    make _ := file_menu["add_command"]("Закрыть Reaper Studio", self["_on_close"])
+    make _ := menu["add_cascade"]("Файл", file_menu)
+    make edit_menu := tk["Menu"](menu, false)
+    make _ := edit_menu["add_command"]("Найти…", self["find_text"], "Ctrl+F")
+    make _ := edit_menu["add_command"]("Перейти к строке…", self["goto_line"], "Ctrl+G")
+    make _ := edit_menu["add_command"]("Палитра команд…", self["show_command_palette"], "Ctrl+K")
+    make _ := edit_menu["add_separator"]()
+    make _ := edit_menu["add_command"]("Выделить всё", "lambda: self.editor.tag_add('sel', '1.0', 'end-1c')")
+    make _ := edit_menu["add_command"]("Отменить", "lambda: self.editor.edit_undo()", "Ctrl+Z")
+    make _ := edit_menu["add_command"]("Повторить", "lambda: self.editor.edit_redo()", "Ctrl+Y")
+    make _ := menu["add_cascade"]("Правка", edit_menu)
+    make run_menu := tk["Menu"](menu, false)
+    make _ := run_menu["add_command"]("Проверить синтаксис и типы", self["check_source"], "Shift+F5")
+    make _ := run_menu["add_command"]("Инспекция AST", self["inspect_ast"], "Ctrl+Shift+A")
+    make _ := run_menu["add_command"]("Запустить", self["run_source"], "F5")
+    make _ := run_menu["add_command"]("Отладка с первого шага", self["debug_source"])
+    make _ := run_menu["add_command"]("Точка останова", self["toggle_breakpoint"], "F9")
+    make _ := run_menu["add_command"]("Продолжить", self["continue_debug"])
+    make _ := run_menu["add_command"]("Шаг", self["step_debug"])
+    make _ := run_menu["add_command"]("Остановить", self["stop_debug"])
+    make _ := run_menu["add_separator"]()
+    make _ := run_menu["add_command"]("Запустить JavaScript", self["run_node_source"])
+    make _ := run_menu["add_command"]("Проверить JavaScript", self["check_node_source"])
+    make _ := run_menu["add_command"]("Node.js diagnostics", self["noo_tah_doctor"])
+    make _ := menu["add_cascade"]("Выполнение", run_menu)
+    make design_menu := tk["Menu"](menu, false)
+    make _ := design_menu["add_command"]("UI/UX Builder", self["show_uiux_builder"])
+    make _ := design_menu["add_command"]("RGUI Designer", self["open_gui_builder"])
+    make _ := design_menu["add_command"]("Native UI Builder", self["show_native_ui_builder"])
+    make _ := design_menu["add_command"]("AST UI Builder", self["show_reaper_ui_builder"])
+    make _ := design_menu["add_command"]("UI/UX Manifest Preview", self["show_uiux_manifest_picker"])
+    make _ := menu["add_cascade"]("Дизайн", design_menu)
+    make workspace_menu := tk["Menu"](menu, false)
+    make _ := workspace_menu["add_command"]("IDE · Editor", self["show_ide"])
+    make _ := workspace_menu["add_command"]("RPR File Editor", self["open_rpr_editor"])
+    make _ := workspace_menu["add_command"]("Native Workbench", self["show_native_workbench"])
+    make _ := workspace_menu["add_command"]("Portfolio Workspace", self["show_portfolio_workspace"])
+    make _ := workspace_menu["add_command"]("Polyglot Studio", self["show_polyglot_studio"])
+    make _ := workspace_menu["add_command"]("Joystick Authoring", self["show_joystick_studio"])
+    make _ := workspace_menu["add_command"]("Reaper Retro", self["show_retro_studio"])
+    make _ := menu["add_cascade"]("Рабочая область", workspace_menu)
+    make tools_menu := tk["Menu"](menu, false)
+    make _ := tools_menu["add_command"]("Адаптеры", self["show_studio_adapters"])
+    make _ := tools_menu["add_command"]("ImageForge Studio", self["show_imageforge_studio"])
+    make _ := tools_menu["add_command"]("Внутренние продукты", self["show_plugins"])
+    make _ := tools_menu["add_command"]("VHS-66", self["show_vhs66"])
+    make _ := tools_menu["add_command"]("Настройки движения", self["show_motion_settings"])
+    make _ := tools_menu["add_command"]("Профили встроенной C", self["embedded_show_targets"])
+    make _ := tools_menu["add_command"]("Инспекция C", self["embedded_inspect_project"])
+    make _ := tools_menu["add_command"]("План сборки C", self["embedded_build"])
+    make _ := tools_menu["add_command"]("Kaskad Workbench", self["open_kaskad_workspace"])
+    make _ := menu["add_cascade"]("Инструменты", tools_menu)
+    make view_menu := tk["Menu"](menu, false)
+    each _item in [["system", "Системная"], ["light", "Светлая"], ["dark", "Тёмная"], ["dawn", "Рассвет"], ["sunset", "Закат"], ["night", "Ночь"]] {
+        make _ := view_menu["add_radiobutton"](label, self["_theme_mode"], mode, self["apply_visual_theme"])
+    }
+    make _ := view_menu["add_separator"]()
+    make _ := view_menu["add_command"]("Увеличить текст", "lambda: self.adjust_editor_font(1)", "Ctrl++")
+    make _ := view_menu["add_command"]("Уменьшить текст", "lambda: self.adjust_editor_font(-1)", "Ctrl+-")
+    make _ := view_menu["add_command"]("Сбросить текст", self["reset_editor_font"], "Ctrl+0")
+    make _ := view_menu["add_command"]("Motion settings", self["show_motion_settings"])
+    make _ := menu["add_cascade"]("Вид", view_menu)
+    make _ := self["configure"](menu)
+}
+
+craft ReaperStudio___build_adapter_page(self) {
+    make root := ttk["Frame"](self["adapters_page"], 14, "Studio.Pane.TFrame")
+    make _ := root["pack"]("both", true)
+    make _ := ttk["Label"](root, "REAPER ADAPTER REGISTRY", "Studio.PaneTitle.TLabel")["pack"]("w")
+    make _ := ttk["Label"](root, "Все внутренние инструменты. Каждый переход остаётся внутри этого окна.", "Studio.Meta.TLabel")["pack"]("w", [3, 10])
+    make filter_row := ttk["Frame"](root, "Studio.Pane.TFrame")
+    make _ := filter_row["pack"]("x", [0, 8])
+    make _ := ttk["Label"](filter_row, "Поиск")["pack"]("left", [0, 8])
+    # py-assign: self._adapter_filter = tk.StringVar()
+    vary _tmp_assign := tk["StringVar"]()
+    # py-assign: self._adapter_search = ttk.Entry(filter_row, textvariable=self._adapter_filter)
+    change _tmp_assign := ttk["Entry"](filter_row, self["_adapter_filter"])
+    make _ := self["_adapter_search"]["pack"]("left", "x", true)
+    make _ := self["_adapter_filter"]["trace_add"]("write", self["_refresh_adapter_list"])
+    make split := ttk["Panedwindow"](root, "horizontal")
+    make _ := split["pack"]("both", true)
+    make left := ttk["Frame"](split, "Studio.Pane.TFrame")
+    make right := ttk["Frame"](split, 12, "Studio.Pane.TFrame")
+    make _ := split["add"](left, 3)
+    make _ := split["add"](right, 2)
+    # py-assign: self._adapter_tree = ttk.Treeview(left, columns=('category', 'maturity'), show='tree headings', selectmode='browse')
+    change _tmp_assign := ttk["Treeview"](left, ["category", "maturity"], "tree headings", "browse")
+    make _ := self["_adapter_tree"]["heading"]("#0", "Адаптер")
+    make _ := self["_adapter_tree"]["heading"]("category", "Раздел")
+    make _ := self["_adapter_tree"]["heading"]("maturity", "Статус")
+    make _ := self["_adapter_tree"]["column"]("#0", 270, true)
+    make _ := self["_adapter_tree"]["column"]("category", 120, false)
+    make _ := self["_adapter_tree"]["column"]("maturity", 160, false)
+    make _ := self["_adapter_tree"]["pack"]("both", true)
+    make _ := self["_adapter_tree"]["bind"]("<<TreeviewSelect>>", self["_on_adapter_selected"])
+    make _ := self["_adapter_tree"]["bind"]("<Double-1>", "lambda _event: self._dispatch_selected_adapter()")
+    # py-assign: self._adapter_title = tk.StringVar(value='Выберите адаптер')
+    change _tmp_assign := tk["StringVar"]("Выберите адаптер")
+    # py-assign: self._adapter_status = tk.StringVar(value='')
+    change _tmp_assign := tk["StringVar"]("")
+    # py-assign: self._adapter_description = tk.StringVar(value='')
+    change _tmp_assign := tk["StringVar"]("")
+    make _ := ttk["Label"](right, self["_adapter_title"], "Studio.Brand.TLabel")["pack"]("w")
+    make _ := ttk["Label"](right, self["_adapter_status"], "Studio.Badge.TLabel")["pack"]("w", 8)
+    make _ := ttk["Label"](right, self["_adapter_description"], "Studio.Meta.TLabel", 440, "left")["pack"]("w", "x", true)
+    # py-assign: self._adapter_open = ttk.Button(right, text='Открыть здесь', command=self._dispatch_selected_adapter, style='Studio.Primary.TButton', state='disabled')
+    change _tmp_assign := ttk["Button"](right, "Открыть здесь", self["_dispatch_selected_adapter"], "Studio.Primary.TButton", "disabled")
+    make _ := self["_adapter_open"]["pack"]("e", [12, 0])
+    make _ := self["_refresh_adapter_list"]()
+}
+
+craft ReaperStudio___refresh_adapter_list(self) {
+    make tree := getattr(self, "_adapter_tree", nothing)
+    if (tree == nothing) {
+        yield nothing
+    }
+    make selected := tree["selection"]()
+    make selected_id := pick(selected, selected[0], nothing)
+    make children := tree["get_children"]()
+    if children {
+        make _ := tree["delete"]()
+    }
+    make query := self["_adapter_filter"]["get"]()["strip"]()
+    make entries := self["adapter_registry"]["search"](query)
+    each entry in entries {
+        make state := {"integrated": "Встроен", "protocol": "Protocol", "partial": "Частичный"}["get"](entry["maturity"], entry["maturity"])
+        make _ := tree["insert"]("", "end", entry["adapter_id"], entry["title"], [entry["category"], state])
+    }
+    if (selected_id and tree["exists"](selected_id)) {
+        make _ := tree["selection_set"](selected_id)
+    } else {
+        if entries {
+            make _ := tree["selection_set"](entries[0]["adapter_id"])
+        }
+    }
+    make _ := self["_on_adapter_selected"]()
+}
+
+craft ReaperStudio___on_adapter_selected(self, _event) {
+    make selection := self["_adapter_tree"]["selection"]()
+    if (not selection) {
+        make _ := self["_adapter_title"]["set"]("Выберите адаптер")
+        make _ := self["_adapter_status"]["set"]("")
+        make _ := self["_adapter_description"]["set"]("")
+        make _ := self["_adapter_open"]["configure"]("disabled")
+        yield nothing
+    }
+    make entry := self["adapter_registry"]["get"](selection[0])
+    make launchable := self["adapter_registry"]["can_launch"](entry["adapter_id"])
+    make status := {"integrated": "Встроен в единый Reaper Studio", "protocol": "Отдельный протокол · запускается клиентами", "partial": "Частичная реализация · не замещает основной host"}["get"](entry["maturity"], entry["maturity"])
+    make _ := self["_adapter_title"]["set"](entry["title"])
+    make _ := self["_adapter_status"]["set"](status)
+    make _ := self["_adapter_description"]["set"](entry["description"])
+    make _ := self["_adapter_open"]["configure"](pick(launchable, "normal", "disabled"), pick(launchable, "Открыть здесь", "Информация"))
+}
+
+craft ReaperStudio___dispatch_selected_adapter(self) {
+    make selection := self["_adapter_tree"]["selection"]()
+    if (not selection) {
+        yield nothing
+    }
+    # py-try
+    make _ := self["adapter_registry"]["dispatch"](selection[0])
+    # py-except Exception
+    make _ := messagebox["showerror"]("Reaper Studio", str(error), self)
+}
+
+craft ReaperStudio___build_plugins_page(self) {
+    make frame := ttk["Frame"](self["plugins_page"], 12, "Studio.Pane.TFrame")
+    make _ := frame["pack"]("both", true)
+    make _ := ttk["Label"](frame, "INTERNAL PRODUCTS", "Studio.PaneTitle.TLabel")["pack"]("w")
+    make _ := ttk["Label"](frame, "Реестр внутренних продуктов и точек владения сервисами.", "Studio.Meta.TLabel")["pack"]("w", [3, 10])
+    make table := ttk["Treeview"](frame, ["domain", "purpose", "service"], "tree headings")
+    each _item in [["#0", "Продукт", 145, false], ["domain", "Раздел", 145, false], ["purpose", "Назначение", 360, true], ["service", "Основной сервис", 190, false]] {
+        make _ := table["heading"](column, heading)
+        make _ := table["column"](column, width, stretch)
+    }
+    each item in list_products() {
+        make _ := table["insert"]("", "end", item["name"], [item["domain"], item["purpose"], item["primary_service"]])
+    }
+    make _ := table["pack"]("both", true)
+    make _ := ttk["Label"](frame, "Сервисы работают через существующий Reaper reference runtime; нативная C17-паритетность не заявляется.", "Studio.Meta.TLabel")["pack"]("w", [8, 0])
+}
+
+craft ReaperStudio___build_motion_page(self) {
+    make root := ttk["Frame"](self["motion_page"], 14, "Studio.Pane.TFrame")
+    make _ := root["pack"]("both", true)
+    make _ := ttk["Label"](root, "MOTION / ACCESSIBILITY", "Studio.PaneTitle.TLabel")["pack"]("w")
+    make _ := ttk["Label"](root, "Настройки применяются к одному окну приложения.", "Studio.Meta.TLabel")["pack"]("w", [3, 12])
+    make preferences := self["_motion"]["preferences"]
+    # py-assign: self._motion_values = {'reduce': tk.BooleanVar(value=preferences.reduce_motion), 'eco': tk.BooleanVar(value=preferences.eco_visuals), 'mode': tk.StringVar(value=preferences.motion_mode), 'stiffness': tk.IntVar(value=preferences.stiffness), 'damping': tk.IntVar(value=preferences.damping), 'stagger': tk.IntVar(value=preferences.stagger_ms)}
+    vary _tmp_assign := {"reduce": tk["BooleanVar"](preferences["reduce_motion"]), "eco": tk["BooleanVar"](preferences["eco_visuals"]), "mode": tk["StringVar"](preferences["motion_mode"]), "stiffness": tk["IntVar"](preferences["stiffness"]), "damping": tk["IntVar"](preferences["damping"]), "stagger": tk["IntVar"](preferences["stagger_ms"])}
+    make mode := ttk["Combobox"](root, self["_motion_values"]["mode"], ["normal", "expressive", "reduced"], "readonly", 18)
+    make _ := mode["pack"]("w")
+    craft preset(_event) {
+        make values := {"normal": [240, 22, 55, false], "expressive": [340, 14, 75, false], "reduced": [460, 42, 0, true]}[self["_motion_values"]["mode"]["get"]()]
+        each _item in zip(["stiffness", "damping", "stagger", "reduce"], values) {
+            make _ := self["_motion_values"][key]["set"](value)
+        }
+    }
+
+    make _ := mode["bind"]("<<ComboboxSelected>>", preset)
+    each _item in [["stiffness", "Stiffness", 80, 520], ["damping", "Damping", 6, 50], ["stagger", "Stagger (ms)", 0, 180]] {
+        make row := ttk["Frame"](root, "Studio.Pane.TFrame")
+        make _ := row["pack"]("x", 4)
+        make _ := ttk["Label"](row, label, 22)["pack"]("left")
+        make _ := ttk["Scale"](row, low, high, self["_motion_values"][key])["pack"]("left", "x", true, 8)
+        make _ := ttk["Label"](row, self["_motion_values"][key], 5)["pack"]("right")
+    }
+    make _ := ttk["Checkbutton"](root, "Reduce Motion", self["_motion_values"]["reduce"])["pack"]("w", [8, 2])
+    make _ := ttk["Checkbutton"](root, "Eco / Low-CPU visuals", self["_motion_values"]["eco"])["pack"]("w", 2)
+    make _ := ttk["Label"](root, "Transport/BPM sync is unavailable without a real Reaper transport API.", "Studio.Meta.TLabel")["pack"]("w", [8, 12])
+    make buttons := ttk["Frame"](root, "Studio.Pane.TFrame")
+    make _ := buttons["pack"]("x")
+    craft save() {
+        make value := self["_motion_values"]
+        make _ := self["_motion"]["update_preferences"](MotionPreferences(value["reduce"]["get"](), value["eco"]["get"](), false, value["mode"]["get"](), value["stiffness"]["get"](), value["damping"]["get"](), value["stagger"]["get"]()))
+        make _ := self["show_ide"]()
+    }
+
+    craft reset() {
+        make value := self["_motion"]["preferences"]
+        make _ := self["_motion_values"]["reduce"]["set"](value["reduce_motion"])
+        make _ := self["_motion_values"]["eco"]["set"](value["eco_visuals"])
+        make _ := self["_motion_values"]["mode"]["set"](value["motion_mode"])
+        make _ := self["_motion_values"]["stiffness"]["set"](value["stiffness"])
+        make _ := self["_motion_values"]["damping"]["set"](value["damping"])
+        make _ := self["_motion_values"]["stagger"]["set"](value["stagger_ms"])
+    }
+
+    make _ := ttk["Button"](buttons, "Сохранить", save, "Studio.Primary.TButton")["pack"]("right")
+    make _ := ttk["Button"](buttons, "Сбросить", reset)["pack"]("right", 6)
+}
+
+craft ReaperStudio___build_command_palette_page(self) {
+    make root := ttk["Frame"](self["commands_page"], 14, "Studio.Pane.TFrame")
+    make _ := root["pack"]("both", true)
+    make _ := ttk["Label"](root, "COMMAND PALETTE", "Studio.PaneTitle.TLabel")["pack"]("w")
+    make _ := ttk["Label"](root, "Ctrl+K · поиск по встроенным действиям Reaper Studio", "Studio.Meta.TLabel")["pack"]("w", [3, 9])
+    # py-assign: self._command_query = tk.StringVar()
+    vary _tmp_assign := tk["StringVar"]()
+    # py-assign: self._command_search = ttk.Entry(root, textvariable=self._command_query)
+    change _tmp_assign := ttk["Entry"](root, self["_command_query"])
+    make _ := self["_command_search"]["pack"]("x", [0, 8])
+    # py-assign: self._command_results = tk.Listbox(root, height=18, activestyle='none', exportselection=False)
+    change _tmp_assign := tk["Listbox"](root, 18, "none", false)
+    make _ := self["_command_results"]["pack"]("both", true)
+    # py-assign: self._command_empty = ttk.Label(root, text='Команды не найдены.', style='Studio.Meta.TLabel')
+    change _tmp_assign := ttk["Label"](root, "Команды не найдены.", "Studio.Meta.TLabel")
+    make _ := self["_command_empty"]["pack"]("w", [6, 0])
+    # py-assign: self._command_entries = [('Создать файл', self.new_file), ('Открыть файл', self.open_file), ('Открыть папку проекта', self.open_folder), ('Сохранить файл', self.save_file), ('Проверить исходный код', self.check_source), ('Инспекция AST', self.inspect_ast), ('Запустить программу', self.run_source), ('Запустить отладку', self.debug_source), ('IDE', self.show_ide), ('RPR File Editor', self.open_rpr_editor), ('Native Workbench', self.show_native_workbench), ('UI/UX Builder', self.show_uiux_builder), ('RGUI Designer', self.open_gui_builder), ('Native UI Builder', self.show_native_ui_builder), ('AST UI Builder', self.show_reaper_ui_builder), ('UI/UX Manifest Preview', self.show_uiux_manifest_picker), ('Portfolio Workspace', self.show_portfolio_workspace), ('Plugins', self.show_plugins), ('VHS-66', self.show_vhs66), ('Adapters', self.show_studio_adapters), ('Motion', self.show_motion_settings), ('Joystick', self.show_joystick_studio), ('Reaper Retro', self.show_retro_studio), ('Polyglot Studio', self.show_polyglot_studio), ('ImageForge Studio', self.show_imageforge_studio), ('Embedded C profiles', self.embedded_show_targets), ('Kaskad Research Workbench', self.open_kaskad_workspace), ('Node.js diagnostics', self.noo_tah_doctor), ('Toggle theme', self.toggle_ui_theme)]
+    change _tmp_assign := [["Создать файл", self["new_file"]], ["Открыть файл", self["open_file"]], ["Открыть папку проекта", self["open_folder"]], ["Сохранить файл", self["save_file"]], ["Проверить исходный код", self["check_source"]], ["Инспекция AST", self["inspect_ast"]], ["Запустить программу", self["run_source"]], ["Запустить отладку", self["debug_source"]], ["IDE", self["show_ide"]], ["RPR File Editor", self["open_rpr_editor"]], ["Native Workbench", self["show_native_workbench"]], ["UI/UX Builder", self["show_uiux_builder"]], ["RGUI Designer", self["open_gui_builder"]], ["Native UI Builder", self["show_native_ui_builder"]], ["AST UI Builder", self["show_reaper_ui_builder"]], ["UI/UX Manifest Preview", self["show_uiux_manifest_picker"]], ["Portfolio Workspace", self["show_portfolio_workspace"]], ["Plugins", self["show_plugins"]], ["VHS-66", self["show_vhs66"]], ["Adapters", self["show_studio_adapters"]], ["Motion", self["show_motion_settings"]], ["Joystick", self["show_joystick_studio"]], ["Reaper Retro", self["show_retro_studio"]], ["Polyglot Studio", self["show_polyglot_studio"]], ["ImageForge Studio", self["show_imageforge_studio"]], ["Embedded C profiles", self["embedded_show_targets"]], ["Kaskad Research Workbench", self["open_kaskad_workspace"]], ["Node.js diagnostics", self["noo_tah_doctor"]], ["Toggle theme", self["toggle_ui_theme"]]]
+    # py-ann: self._command_visible: list[tuple[str, Any]] = []
+    craft refresh() {
+        make query := self["_command_query"]["get"]()["strip"]()["casefold"]()
+        # py-assign: self._command_visible[:] = [entry for entry in self._command_entries if not query or query in entry[0].casefold()]
+        vary _tmp_assign := "[entry for entry in self._command_entries if not query or query in entry[0].casefold()]"
+        make _ := self["_command_results"]["delete"](0, "end")
+        each _item in self["_command_visible"] {
+            make _ := self["_command_results"]["insert"]("end", label)
+        }
+        if self["_command_visible"] {
+            make _ := self["_command_results"]["selection_set"](0)
+            make _ := self["_command_results"]["activate"](0)
+        }
+        make _ := self["_command_empty"]["configure"](pick(self["_command_visible"], "", "Команды не найдены."))
+    }
+
+    # py-assign: self._refresh_commands = refresh
+    change _tmp_assign := refresh
+    make _ := self["_command_query"]["trace_add"]("write", refresh)
+    make _ := self["_command_search"]["bind"]("<Return>", self["_execute_command_selection"])
+    make _ := self["_command_search"]["bind"]("<Down>", "lambda _event: self._move_command_selection(1)")
+    make _ := self["_command_search"]["bind"]("<Up>", "lambda _event: self._move_command_selection(-1)")
+    make _ := self["_command_results"]["bind"]("<Return>", self["_execute_command_selection"])
+    make _ := self["_command_results"]["bind"]("<Double-Button-1>", self["_execute_command_selection"])
+    make _ := self["_command_results"]["bind"]("<Up>", "lambda _event: self._move_command_selection(-1)")
+    make _ := self["_command_results"]["bind"]("<Down>", "lambda _event: self._move_command_selection(1)")
+    make _ := self["_command_search"]["bind"]("<Escape>", "lambda _event: (self.show_ide(), 'break')[1]")
+    make _ := refresh()
+}
+
+craft ReaperStudio___move_command_selection(self, delta) {
+    if (not self["_command_visible"]) {
+        yield "break"
+    }
+    make selected := self["_command_results"]["curselection"]()
+    vary index := pick(selected, selected[0], 0)
+    change index := max(0, min((len(self["_command_visible"]) - 1), (index + delta)))
+    make _ := self["_command_results"]["selection_clear"](0, "end")
+    make _ := self["_command_results"]["selection_set"](index)
+    make _ := self["_command_results"]["activate"](index)
+    make _ := self["_command_results"]["see"](index)
+    yield "break"
+}
+
+craft ReaperStudio___execute_command_selection(self, _event) {
+    make selected := self["_command_results"]["curselection"]()
+    if ((not selected) or (selected[0] >= len(self["_command_visible"]))) {
+        yield "break"
+    }
+    make action := self["_command_visible"][selected[0]][1]
+    make _ := self["after_idle"](action)
+    yield "break"
+}
+
+craft ReaperStudio___command_palette_shortcut(self, _event) {
+    make _ := self["show_command_palette"]()
+    yield "break"
+}
+
+craft ReaperStudio___build_toolbar(self) {
+    # Create a quiet command deck with one tactile primary action.
+    make bar := ttk["Frame"](self, "Studio.Command.TFrame", [12, 7])
+    make _ := bar["pack"]("x")
+    each _item in [["New", self["new_file"]], ["Open", self["open_file"]], ["Folder", self["open_folder"]], ["Atlas", self["open_project_atlas"]], ["Save", self["save_file"]]] {
+        make _ := ttk["Button"](bar, label, command, "Studio.Toolbar.TButton")["pack"]("left", [0, 5])
+    }
+    make _ := ttk["Separator"](bar, "vertical")["pack"]("left", "y", 8, 4)
+    make _ := ttk["Button"](bar, "UI Builder", self["open_gui_builder"], "Studio.Toolbar.TButton")["pack"]("left", 4)
+    make _ := ttk["Button"](bar, "RPR Editor", self["open_rpr_editor"], "Studio.Toolbar.TButton")["pack"]("left", 4)
+    make _ := ttk["Button"](bar, "Workbench", self["show_native_workbench"], "Studio.Toolbar.TButton")["pack"]("left", 4)
+    make _ := ttk["Button"](bar, "Adapters", self["show_studio_adapters"], "Studio.Toolbar.TButton")["pack"]("left", 4)
+    make _ := ttk["Button"](bar, "Plugins", self["show_plugins"], "Studio.Toolbar.TButton")["pack"]("left", 4)
+    make _ := ttk["Button"](bar, "Embedded build", self["embedded_build"], "Studio.Toolbar.TButton")["pack"]("left", 4)
+    # py-assign: self.run_button = HardwareButton(bar, text='Run  F5', command=self.run_source, palette=self._studio_palette, width=100, height=46, variant='primary')
+    vary _tmp_assign := HardwareButton(bar, "Run  F5", self["run_source"], self["_studio_palette"], 100, 46, "primary")
+    make _ := self["run_button"]["pack"]("left", [12, 5])
+    make _ := ttk["Button"](bar, "Check", self["check_source"], "Studio.Toolbar.TButton")["pack"]("left", 4)
+    make _ := ttk["Button"](bar, "Debug", self["debug_source"], "Studio.Toolbar.TButton")["pack"]("left", 4)
+    make _ := ttk["Button"](bar, "Break", self["toggle_breakpoint"], "Studio.Toolbar.TButton")["pack"]("left", 4)
+    # py-assign: self.file_label = tk.StringVar(value='Untitled.rpr')
+    change _tmp_assign := tk["StringVar"]("Untitled.rpr")
+    make _ := ttk["Label"](bar, self["file_label"], "Studio.Meta.TLabel")["pack"]("right", [10, 7])
+    make _ := ttk["Button"](bar, "⌕", self["show_command_palette"], "Studio.Toolbar.TButton", 3)["pack"]("right", 3)
+    make _ := ttk["Button"](bar, "Theme", self["toggle_ui_theme"], "Studio.Toolbar.TButton")["pack"]("right", 3)
+}
+
+craft ReaperStudio___build_workspace(self, parent) {
+    # Compose explorer, editor, debugger and terminal inside the IDE page.
+    make p := self["_studio_palette"]
+    make host := pick((parent != nothing), parent, self)
+    # py-assign: self.workspace_layout = ttk.Panedwindow(host, orient='horizontal')
+    vary _tmp_assign := ttk["Panedwindow"](host, "horizontal")
+    make _ := self["workspace_layout"]["pack"]("both", true, 10, [8, 7])
+    make project_shell := ttk["Frame"](self["workspace_layout"], "Studio.Pane.TFrame", 260)
+    make center_shell := ttk["Frame"](self["workspace_layout"], "Studio.Pane.TFrame")
+    make inspector_shell := ttk["Frame"](self["workspace_layout"], "Studio.Pane.TFrame", 286)
+    # py-assign: self.project_shell = project_shell
+    change _tmp_assign := project_shell
+    # py-assign: self.center_shell = center_shell
+    change _tmp_assign := center_shell
+    # py-assign: self.inspector_shell = inspector_shell
+    change _tmp_assign := inspector_shell
+    make _ := self["workspace_layout"]["add"](project_shell, 1)
+    make _ := self["workspace_layout"]["add"](center_shell, 5)
+    make _ := self["workspace_layout"]["add"](inspector_shell, 2)
+    make activity := ttk["Frame"](project_shell, "Studio.Pane.TFrame", 62)
+    make _ := activity["pack"]("left", "y")
+    make _ := activity["pack_propagate"](false)
+    each _item in [["Files", self["_focus_project_tree"]], ["Search", self["find_text"]], ["Plugins", self["show_plugins"]], ["Build", self["embedded_build"]], ["Settings", self["show_motion_settings"]]] {
+        make _ := ttk["Button"](activity, label, command, "Studio.Rail.TButton")["pack"]("x", 3, 3)
+    }
+    make explorer := ttk["Frame"](project_shell, "Studio.Pane.TFrame")
+    make _ := explorer["pack"]("left", "both", true)
+    make project_heading := ttk["Frame"](explorer, "Studio.PaneHeader.TFrame", [10, 11])
+    make _ := project_heading["pack"]("x")
+    make _ := ttk["Label"](project_heading, "PROJECT EXPLORER", "Studio.PaneTitle.TLabel")["pack"]("left")
+    make _ := ttk["Button"](project_heading, "＋", self["open_folder"], "Studio.Toolbar.TButton", 3)["pack"]("right")
+    # py-assign: self.project_tree = ttk.Treeview(explorer, show='tree', selectmode='browse')
+    change _tmp_assign := ttk["Treeview"](explorer, "tree", "browse")
+    make _ := self["project_tree"]["pack"]("both", true, [6, 4], [3, 8])
+    make _ := self["project_tree"]["bind"]("<Double-1>", self["_open_tree_selection"])
+    make _ := self["project_tree"]["bind"]("<Return>", self["_open_tree_selection"])
+    # py-assign: self.project_hint = ttk.Label(explorer, text='Open a folder to browse project files.', style='Studio.Meta.TLabel', wraplength=170, justify='left')
+    change _tmp_assign := ttk["Label"](explorer, "Open a folder to browse project files.", "Studio.Meta.TLabel", 170, "left")
+    make _ := self["project_hint"]["pack"]("w", 12, [0, 12])
+    make center_panes := ttk["Panedwindow"](center_shell, "vertical")
+    # py-assign: self.center_panes = center_panes
+    change _tmp_assign := center_panes
+    make _ := center_panes["pack"]("both", true)
+    make editor_frame := ttk["Frame"](center_panes, "Studio.Pane.TFrame")
+    # py-assign: self._editor_frame = editor_frame
+    change _tmp_assign := editor_frame
+    make output_frame := ttk["Frame"](center_panes, "Studio.Pane.TFrame")
+    make _ := center_panes["add"](editor_frame, 5)
+    make _ := center_panes["add"](output_frame, 2)
+    make editor_heading := ttk["Frame"](editor_frame, "Studio.EditorHeader.TFrame", [8, 5])
+    make _ := editor_heading["pack"]("x")
+    make _ := ttk["Label"](editor_heading, "R", "Studio.Badge.TLabel")["pack"]("left", [2, 8])
+    make _ := ttk["Label"](editor_heading, self["file_label"], "Studio.FileTab.TLabel")["pack"]("left")
+    make _ := ttk["Label"](editor_heading, "RPR", "Studio.Meta.TLabel")["pack"]("left", 8)
+    make _ := ttk["Button"](editor_heading, "+", self["new_file"], "Studio.Toolbar.TButton", 3)["pack"]("left", 4)
+    make _ := ttk["Label"](editor_heading, "UTF-8  ·  LF", "Studio.Meta.TLabel")["pack"]("right", 8)
+    make editor_shell := tk["Frame"](editor_frame, p["editor_bg"], 1, p["border"])
+    make _ := editor_shell["pack"]("both", true, 5, [0, 5])
+    # py-assign: self.line_numbers = tk.Canvas(editor_shell, width=54, highlightthickness=0, background=p['editor_gutter'], borderwidth=0)
+    change _tmp_assign := tk["Canvas"](editor_shell, 54, 0, p["editor_gutter"], 0)
+    make _ := self["line_numbers"]["pack"]("left", "y")
+    # py-assign: self.editor = ScrolledText(editor_shell, wrap='none', undo=True, maxundo=-1, font=self._editor_font, tabs=('4c',), padx=15, pady=12, relief='flat', borderwidth=0)
+    change _tmp_assign := ScrolledText(editor_shell, "none", true, (-1), self["_editor_font"], ["4c"], 15, 12, "flat", 0)
+    make _ := self["editor"]["pack"]("left", "both", true)
+    make _ := self["editor"]["configure"](true, 0, 2)
+    each _item in [["keyword", p["syntax_keyword"]], ["string", p["syntax_string"]], ["number", p["syntax_number"]], ["comment", p["syntax_comment"]]] {
+        make _ := self["editor"]["tag_configure"](tag, color)
+    }
+    make _ := self["editor"]["tag_configure"]("debug-line", p["selection"])
+    make _ := self["editor"]["tag_configure"]("reference", p["selection"], p["selection_fg"])
+    make _ := self["editor"]["bind"]("<<Modified>>", self["_on_modified"])
+    make _ := self["editor"]["bind"]("<KeyRelease>", self["_on_editor_key"])
+    make _ := self["editor"]["bind"]("<MouseWheel>", self["_redraw_line_numbers"])
+    make _ := self["editor"]["bind"]("<ButtonRelease-1>", self["_update_cursor_status"])
+    make _ := self["editor"]["bind"]("<Configure>", self["_redraw_line_numbers"])
+    make _ := self["editor"]["bind"]("<Control-plus>", "lambda _event: (self.adjust_editor_font(1), 'break')[1]")
+    make _ := self["editor"]["bind"]("<Control-equal>", "lambda _event: (self.adjust_editor_font(1), 'break')[1]")
+    make _ := self["editor"]["bind"]("<Control-minus>", "lambda _event: (self.adjust_editor_font(-1), 'break')[1]")
+    make _ := self["editor"]["bind"]("<Control-0>", "lambda _event: (self.reset_editor_font(), 'break')[1]")
+    make _ := self["editor"]["bind"]("<Control-MouseWheel>", self["_editor_zoom_wheel"])
+    make _ := self["editor"]["bind"]("<Control-Button-4>", "lambda _event: (self.adjust_editor_font(1), 'break')[1]")
+    make _ := self["editor"]["bind"]("<Control-Button-5>", "lambda _event: (self.adjust_editor_font(-1), 'break')[1]")
+    make _ := self["editor"]["bind"]("<Down>", self["_completion_key"])
+    make _ := self["editor"]["bind"]("<Up>", self["_completion_key"])
+    make _ := self["editor"]["bind"]("<Return>", self["_completion_key"], "+")
+    make _ := self["editor"]["bind"]("<Escape>", self["_completion_key"], "+")
+    make output_heading := ttk["Frame"](output_frame, "Studio.PaneHeader.TFrame", [9, 7])
+    make _ := output_heading["pack"]("x")
+    make _ := ttk["Label"](output_heading, "OUTPUT", "Studio.PaneTitle.TLabel")["pack"]("left")
+    make _ := ttk["Button"](output_heading, "Clear", self["clear_output"], "Studio.Toolbar.TButton")["pack"]("right")
+    # py-assign: self.output_tabs = ttk.Notebook(output_frame)
+    change _tmp_assign := ttk["Notebook"](output_frame)
+    make _ := self["output_tabs"]["pack"]("both", true, 5, [0, 5])
+    make terminal_page := ttk["Frame"](self["output_tabs"], "Studio.Pane.TFrame")
+    make problems_page := ttk["Frame"](self["output_tabs"], "Studio.Pane.TFrame")
+    make _ := self["output_tabs"]["add"](terminal_page, "Terminal")
+    make _ := self["output_tabs"]["add"](problems_page, "Problems")
+    make mono_family := getattr(self, "_studio_fonts", {})["get"]("mono", "TkFixedFont")
+    # py-assign: self.output = ScrolledText(terminal_page, height=7, wrap='word', font=(mono_family, 10), state='disabled', relief='flat', borderwidth=0)
+    change _tmp_assign := ScrolledText(terminal_page, 7, "word", [mono_family, 10], "disabled", "flat", 0)
+    make _ := self["output"]["pack"]("both", true, 7, 6)
+    # py-assign: self.type_view = ttk.Treeview(problems_page, columns=('file', 'line', 'column', 'severity', 'code', 'message'), show='headings', selectmode='browse')
+    change _tmp_assign := ttk["Treeview"](problems_page, ["file", "line", "column", "severity", "code", "message"], "headings", "browse")
+    each _item in [["file", "File", 160, false], ["line", "Line", 55, false], ["column", "Column", 65, false], ["severity", "Severity", 82, false], ["code", "Code", 96, false], ["message", "Diagnostic", 420, true]] {
+        make _ := self["type_view"]["heading"](column, heading)
+        make _ := self["type_view"]["column"](column, width, pick((column in ["file", "code", "message"]), "w", "center"), stretch)
+    }
+    make _ := self["type_view"]["pack"]("both", true, 5, 5)
+    make _ := self["type_view"]["bind"]("<Double-1>", self["_open_type_diagnostic"])
+    make debugger_heading := ttk["Frame"](inspector_shell, "Studio.PaneHeader.TFrame", [11, 11])
+    make _ := debugger_heading["pack"]("x")
+    make _ := ttk["Label"](debugger_heading, "DEBUGGER", "Studio.PaneTitle.TLabel")["pack"]("left")
+    # py-assign: self.debug_state_var = tk.StringVar(value='Ready')
+    change _tmp_assign := tk["StringVar"]("Ready")
+    make _ := ttk["Label"](debugger_heading, self["debug_state_var"], "Studio.Meta.TLabel")["pack"]("right")
+    make debug_controls := ttk["Frame"](inspector_shell, "Studio.Pane.TFrame", [8, 6])
+    make _ := debug_controls["pack"]("x")
+    make _ := ttk["Button"](debug_controls, "Continue", self["continue_debug"], "Studio.Primary.TButton")["pack"]("left", 2)
+    make _ := ttk["Button"](debug_controls, "Step", self["step_debug"], "Studio.Toolbar.TButton")["pack"]("left", 2)
+    make _ := ttk["Button"](debug_controls, "Stop", self["stop_debug"], "Studio.Toolbar.TButton")["pack"]("left", 2)
+    # py-assign: self.inspector_tabs = ttk.Notebook(inspector_shell)
+    change _tmp_assign := ttk["Notebook"](inspector_shell)
+    make _ := self["inspector_tabs"]["pack"]("both", true, 5, [2, 5])
+    # py-assign: self.variables_page = ttk.Frame(self.inspector_tabs, style='Studio.Pane.TFrame')
+    change _tmp_assign := ttk["Frame"](self["inspector_tabs"], "Studio.Pane.TFrame")
+    make stack_page := ttk["Frame"](self["inspector_tabs"], "Studio.Pane.TFrame")
+    make breakpoints_page := ttk["Frame"](self["inspector_tabs"], "Studio.Pane.TFrame")
+    make _ := self["inspector_tabs"]["add"](self["variables_page"], "Variables")
+    make _ := self["inspector_tabs"]["add"](stack_page, "Call stack")
+    make _ := self["inspector_tabs"]["add"](breakpoints_page, "Breakpoints")
+    # py-assign: self.variables_view = ttk.Treeview(self.variables_page, columns=('value',), show='tree headings', selectmode='browse')
+    change _tmp_assign := ttk["Treeview"](self["variables_page"], ["value"], "tree headings", "browse")
+    make _ := self["variables_view"]["heading"]("#0", "Name")
+    make _ := self["variables_view"]["heading"]("value", "Value")
+    make _ := self["variables_view"]["column"]("#0", 105, false)
+    make _ := self["variables_view"]["column"]("value", 150, true)
+    make _ := self["variables_view"]["pack"]("both", true, 5, 5)
+    # py-assign: self.stack_view = tk.Listbox(stack_page, font=(mono_family, 9), relief='flat', borderwidth=0, activestyle='none', highlightthickness=0)
+    change _tmp_assign := tk["Listbox"](stack_page, [mono_family, 9], "flat", 0, "none", 0)
+    make _ := self["stack_view"]["pack"]("both", true, 5, 5)
+    # py-assign: self.breakpoints_view = ttk.Treeview(breakpoints_page, columns=('line', 'file'), show='headings', selectmode='browse')
+    change _tmp_assign := ttk["Treeview"](breakpoints_page, ["line", "file"], "headings", "browse")
+    make _ := self["breakpoints_view"]["heading"]("line", "Line")
+    make _ := self["breakpoints_view"]["heading"]("file", "Source")
+    make _ := self["breakpoints_view"]["column"]("line", 50, false, "center")
+    make _ := self["breakpoints_view"]["column"]("file", 160, true)
+    make _ := self["breakpoints_view"]["pack"]("both", true, 5, 5)
+    make _ := self["breakpoints_view"]["bind"]("<Double-1>", self["_open_breakpoint_selection"])
+    make _ := self["_update_breakpoints_view"]()
+}
+
+craft ReaperStudio___queue_workspace_layout(self, event) {
+    # Debounce responsive pane sizing while a window is being resized.
+    if ((event != nothing) and (getattr(event, "widget", nothing) != self)) {
+        yield nothing
+    }
+    if (self["_workspace_layout_job"] != nothing) {
+        # py-try
+        make _ := self["after_cancel"](self["_workspace_layout_job"])
+        # py-except tk.TclError
+        # pass
+    }
+    # py-assign: self._workspace_layout_job = self.after(90, self._apply_workspace_layout)
+    vary _tmp_assign := self["after"](90, self["_apply_workspace_layout"])
+}
+
+craft ReaperStudio___apply_workspace_layout(self) {
+    # Rebalance side panes before the editor becomes cramped.
+    # py-assign: self._workspace_layout_job = None
+    vary _tmp_assign := nothing
+    if (not hasattr(self, "workspace_layout")) {
+        yield nothing
+    }
+    make width := self["workspace_layout"]["winfo_width"]()
+    make height := self["workspace_layout"]["winfo_height"]()
+    if ((width < 240) or (height < 200)) {
+        yield nothing
+    }
+    make mode := studio_layout_for_viewport(width, height)
+    make compact := (mode == "compact")
+    if (mode == self["_workspace_layout_mode"]) {
+        yield nothing
+    }
+    # py-assign: self._workspace_layout_mode = mode
+    change _tmp_assign := mode
+    if (mode == "compact") {
+        # py-assign: project_width, inspector_width = (190, 190)
+        change _tmp_assign := [190, 190]
+        make project_width := _tmp_assign[0]
+        make inspector_width := _tmp_assign[1]
+    } else {
+        if (mode == "balanced") {
+            # py-assign: project_width, inspector_width = (238, 240)
+            change _tmp_assign := [238, 240]
+            make project_width := _tmp_assign[0]
+            make inspector_width := _tmp_assign[1]
+        } else {
+            if (mode == "ultra") {
+                # py-assign: project_width, inspector_width = (340, 360)
+                change _tmp_assign := [340, 360]
+                make project_width := _tmp_assign[0]
+                make inspector_width := _tmp_assign[1]
+            } else {
+                # py-assign: project_width, inspector_width = (276, 300)
+                change _tmp_assign := [276, 300]
+                make project_width := _tmp_assign[0]
+                make inspector_width := _tmp_assign[1]
+            }
+        }
+    }
+    make project_width := min(project_width, max(150, int((width * 0.28))))
+    make inspector_width := min(inspector_width, max(160, int((width * 0.3))))
+    # py-try
+    make _ := self["workspace_layout"]["sashpos"](0, project_width)
+    make _ := self["workspace_layout"]["sashpos"](1, max((project_width + 360), (width - inspector_width)))
+    if hasattr(self, "center_panes") {
+        make output_height := pick(compact, 118, pick((mode == "balanced"), 160, pick((mode == "wide"), 190, 230)))
+        make _ := self["center_panes"]["sashpos"](0, max(220, (height - output_height)))
+    }
+    # py-except tk.TclError
+    # pass
+    each button in getattr(self, "_compact_toolbar_controls", []) {
+        # py-try
+        if (compact and button["winfo_manager"]()) {
+            make _ := button["pack_forget"]()
+        } else {
+            if ((not compact) and (not button["winfo_manager"]())) {
+                make _ := button["pack"]("left", 4, self["run_button"])
+            }
+        }
+        # py-except tk.TclError
+        continue
+    }
+}
+
+craft ReaperStudio___focus_project_tree(self) {
+    make _ := self["project_tree"]["focus_set"]()
+}
+
+craft ReaperStudio___build_statusbar(self) {
+    # Expose editor and language status in a quiet bottom strip.
+    # py-assign: self.status = tk.StringVar(value='Ready  ·  Reaper Studio')
+    vary _tmp_assign := tk["StringVar"]("Ready  ·  Reaper Studio")
+    # py-assign: self.cursor_status = tk.StringVar(value='Ln 1, Col 1')
+    change _tmp_assign := tk["StringVar"]("Ln 1, Col 1")
+    make bar := ttk["Frame"](self, "Studio.Status.TFrame", [11, 5])
+    make _ := bar["pack"]("x")
+    make _ := ttk["Label"](bar, self["status"], "Studio.Status.TLabel", "w")["pack"]("left", "x", true)
+    make _ := ttk["Label"](bar, "RPR  ·  UTF-8  ·  LF", "Studio.Status.TLabel")["pack"]("left", 12)
+    make _ := ttk["Label"](bar, self["cursor_status"], "Studio.Status.TLabel", "e")["pack"]("right")
+}
+
+craft ReaperStudio___insert_starter(self) {
+    # Populate the editor with the checked-in starter sample.
+    make _ := self["editor"]["delete"]("1.0", "end")
+    make _ := self["editor"]["insert"]("1.0", STARTER)
+    make _ := self["editor"]["edit_modified"](false)
+    make _ := self["_sync_language_document"]()
+    # py-assign: self._dirty = False
+    vary _tmp_assign := false
+    make _ := self["_refresh_title"]()
+    make _ := self["_schedule_highlight"]()
+    make _ := self["_update_cursor_status"]()
+    make _ := self["refresh_architecture_inspector"]()
+}
+
+craft ReaperStudio___editor_zoom_wheel(self, event) {
+    if (getattr(event, "delta", 0) == 0) {
+        yield "break"
+    }
+    make _ := self["adjust_editor_font"](pick((event["delta"] > 0), 1, (-1)))
+    yield "break"
+}
+
+craft ReaperStudio__adjust_editor_font(self, delta) {
+    # Adjust code readability without changing source or panel geometry.
+    # py-assign: self._editor_font_size = bounded_editor_font_size(self._editor_font_size, delta)
+    vary _tmp_assign := bounded_editor_font_size(self["_editor_font_size"], delta)
+    make _ := self["_editor_font"]["configure"](self["_editor_font_size"])
+    make _ := self["status"]["set"]("Размер текста редактора: " ++ text(self["_editor_font_size"]) ++ " pt")
+    make _ := self["_redraw_line_numbers"]()
+}
+
+craft ReaperStudio__reset_editor_font(self) {
+    # py-assign: self._editor_font_size = 14
+    vary _tmp_assign := 14
+    make _ := self["_editor_font"]["configure"](self["_editor_font_size"])
+    make _ := self["status"]["set"]("Размер текста редактора сброшен: 14 pt")
+    make _ := self["_redraw_line_numbers"]()
+}
+
+craft ReaperStudio___bind_shortcuts(self) {
+    make bindings := {"<Control-n>": self["new_file"], "<Control-o>": self["open_file"], "<Control-s>": self["save_file"], "<Control-Shift-S>": self["save_as"], "<Control-f>": self["find_text"], "<Control-g>": self["goto_line"], "<F5>": self["run_source"], "<Shift-F5>": self["check_source"], "<Control-Shift-a>": self["inspect_ast"], "<F9>": self["toggle_breakpoint"], "<Control-plus>": "lambda: self.adjust_editor_font(1)", "<Control-equal>": "lambda: self.adjust_editor_font(1)", "<Control-minus>": "lambda: self.adjust_editor_font(-1)", "<Control-0>": self["reset_editor_font"], "<Control-comma>": self["show_motion_settings"]}
+    each _item in bindings["items"]() {
+        make _ := self["bind_all"](sequence, "lambda _event, fn=callback: (fn(), 'break')[1]")
+    }
+}
+
+craft ReaperStudio__apply_visual_theme(self) {
+    make mode := self["_theme_mode"]["get"]()
+    if (mode == "system") {
+        make colors := apply_ui_theme(self, "system")
+        # py-assign: self._theme_name = colors['mode']
+        vary _tmp_assign := colors["mode"]
+    } else {
+        # py-assign: self._theme_name = apply_theme(self, 'reaper-studio', mode)
+        vary _tmp_assign := apply_theme(self, "reaper-studio", mode)
+    }
+    # py-assign: self._studio_palette = apply_studio_surface(self, self._theme_name)
+    vary _tmp_assign := apply_studio_surface(self, self["_theme_name"])
+    make _ := self["_configure_styles"]()
+    make _ := self["_apply_editor_visuals"]()
+    make rpr_editor := getattr(self, "_rpr_file_editor_window", nothing)
+    if self["_widget_exists"](rpr_editor) {
+        make _ := rpr_editor["apply_host_theme"]()
+    }
+    if hasattr(self, "run_button") {
+        make _ := self["run_button"]["set_palette"](self["_studio_palette"])
+    }
+}
+
+craft ReaperStudio___apply_editor_visuals(self) {
+    # Apply crisp opaque editor surfaces and syntax roles for the active skin.
+    make p := self["_studio_palette"]
+    # py-assign: editor_bg, editor_fg = (p.get('editor_bg', p['surface']), p.get('editor_fg', p['fg']))
+    vary _tmp_assign := [p["get"]("editor_bg", p["surface"]), p["get"]("editor_fg", p["fg"])]
+    make editor_bg := _tmp_assign[0]
+    make editor_fg := _tmp_assign[1]
+    # py-assign: gutter_bg, border, focus = (p.get('editor_gutter', p['elevated']), p['border'], p.get('focus', p['brand']))
+    change _tmp_assign := [p["get"]("editor_gutter", p["elevated"]), p["border"], p["get"]("focus", p["brand"])]
+    make gutter_bg := _tmp_assign[0]
+    make border := _tmp_assign[1]
+    make focus := _tmp_assign[2]
+    # py-assign: selection, selection_fg = (p['selection'], p['selection_fg'])
+    change _tmp_assign := [p["selection"], p["selection_fg"]]
+    make selection := _tmp_assign[0]
+    make selection_fg := _tmp_assign[1]
+    make _ := self["editor"]["configure"](editor_bg, editor_fg, focus, selection, selection_fg, border, focus, 1, 0)
+    make _ := self["line_numbers"]["configure"](gutter_bg, border, focus, 0)
+    make _ := self["editor"]["tag_configure"]("debug-line", selection)
+    make syntax := syntax_palette_for(getattr(self, "_theme_name", "dark"))
+    each _item in syntax["items"]() {
+        make _ := self["editor"]["tag_configure"](token, color)
+    }
+    make _ := self["editor"]["tag_configure"]("keyword", syntax["declaration"], ["Cascadia Code", 10, "bold"])
+    make _ := self["editor"]["tag_configure"]("comment", syntax["comment"], ["Cascadia Code", 10, "italic"])
+    make _ := self["editor"]["tag_configure"]("reserved", syntax["reserved"], ["Cascadia Code", 10, "italic"])
+    make _ := self["editor"]["tag_configure"]("declaration", syntax["declaration"], ["Cascadia Code", 10, "bold"])
+    make _ := self["editor"]["tag_configure"]("control", syntax["control"], ["Cascadia Code", 10, "bold"])
+    make _ := self["editor"]["tag_configure"]("pipeline", syntax["pipeline"], ["Cascadia Code", 10, "bold"])
+    make _ := self["editor"]["tag_configure"]("invalid", syntax["invalid"], true)
+    make _ := self["editor"]["tag_configure"]("reference", selection, selection_fg)
+    if hasattr(self, "output") {
+        make _ := self["output"]["configure"](editor_bg, editor_fg, focus)
+    }
+    make _ := self["_redraw_line_numbers"]()
+}
+
+craft ReaperStudio__toggle_ui_theme(self) {
+    make _ := self["_hide_completion_popup"]()
+    # py-assign: self._theme_name = toggle_theme(self, 'reaper-studio')
+    vary _tmp_assign := toggle_theme(self, "reaper-studio")
+    make _ := self["_theme_mode"]["set"](self["_theme_name"])
+    # py-assign: self._studio_palette = studio_palette_for(self._theme_name, self._dak_palette)
+    change _tmp_assign := studio_palette_for(self["_theme_name"], self["_dak_palette"])
+    make _ := self["_configure_styles"]()
+    make _ := self["_apply_editor_visuals"]()
+    make rpr_editor := getattr(self, "_rpr_file_editor_window", nothing)
+    if self["_widget_exists"](rpr_editor) {
+        make _ := rpr_editor["apply_host_theme"]()
+    }
+    if hasattr(self, "run_button") {
+        make _ := self["run_button"]["set_palette"](self["_studio_palette"])
+    }
+}
+
+craft ReaperStudio___source_name(self) {
+    yield pick(self["current_file"], str(self["current_file"]), "<editor>")
+}
+
+craft ReaperStudio___source(self) {
+    yield self["editor"]["get"]("1.0", "end-1c")
+}
+
+craft ReaperStudio___refresh_title(self) {
+    make name := pick(self["current_file"], self["current_file"]["name"], "Untitled.rpr")
+    make marker := pick(self["_dirty"], " •", "")
+    make _ := self["file_label"]["set"]((name + marker))
+    make _ := self["title"](text(APP_TITLE) ++ " — " ++ text(name) ++ text(marker))
+}
+
+craft ReaperStudio___on_modified(self, _event) {
+    if self["editor"]["edit_modified"]() {
+        # py-assign: self._dirty = True
+        vary _tmp_assign := true
+        make _ := self["editor"]["edit_modified"](false)
+        make _ := self["_refresh_title"]()
+        make _ := self["_redraw_line_numbers"]()
+        if hasattr(self, "editor_document_state") {
+            make _ := self["editor_document_state"]["set"]("REAPER  /  .rpr  /  UNSAVED")
+        }
+        if hasattr(self, "architecture_status") {
+            make _ := self["architecture_status"]["set"]("SOURCE CHANGED  /  REFRESHING")
+            make _ := self["_schedule_architecture_refresh"]()
+        }
+    }
+}
+
+craft ReaperStudio___on_editor_key(self, event) {
+    make _ := self["_schedule_highlight"]()
+    make _ := self["_update_cursor_status"]()
+    make _ := self["_sync_language_document"]()
+    make character := pick((event != nothing), getattr(event, "char", ""), "")
+    if (character and (character["isalnum"]() or (character == "_"))) {
+        if (self["_completion_job"] != nothing) {
+            make _ := self["after_cancel"](self["_completion_job"])
+        }
+        # py-assign: self._completion_job = self.after(180, self._show_completion_popup)
+        vary _tmp_assign := self["after"](180, self["_show_completion_popup"])
+    } else {
+        make _ := self["_hide_completion_popup"]()
+    }
+}
+
+craft ReaperStudio___sync_language_document(self) {
+    # Keep the active editor buffer indexed by the existing language service.
+    make text := self["_source"]()
+    # py-aug: self._language_version += 1
+    if (self["_language_version"] == 1) {
+        make _ := self["language_service"]["open"](self["_language_uri"], text, self["_language_version"])
+    } else {
+        make _ := self["language_service"]["change"](self["_language_uri"], self["_language_version"], [{"text": text}])
+    }
+}
+
+craft ReaperStudio___show_completion_popup(self) {
+    # py-assign: self._completion_job = None
+    vary _tmp_assign := nothing
+    # py-try
+    make word_start := self["editor"]["index"]("insert wordstart")
+    make prefix := self["editor"]["get"](word_start, "insert")
+    if (len(prefix) < 2) {
+        make _ := self["_hide_completion_popup"]()
+        yield nothing
+    }
+    make candidates := self["language_service"]["completion"](self["_language_uri"], prefix)
+    # py-assign: self._completion_items = [item for item in candidates if item['label'].casefold().startswith(prefix.casefold())][:8]
+    change _tmp_assign := "[item for item in candidates if item['label'].casefold().startswith(prefix.casefold())]"[slice_range(0, 8)]
+    if (not self["_completion_items"]) {
+        make _ := self["_hide_completion_popup"]()
+        yield nothing
+    }
+    if ((self["_completion_window"] == nothing) or (not self["_completion_window"]["winfo_exists"]())) {
+        # py-assign: self._completion_window = ttk.Frame(self._editor_frame, style='Studio.Pane.TFrame', padding=4)
+        change _tmp_assign := ttk["Frame"](self["_editor_frame"], "Studio.Pane.TFrame", 4)
+        # py-assign: self._completion_frame = tk.Frame(self._completion_window, background=self._studio_palette['surface'], highlightthickness=1, highlightbackground=self._studio_palette['border'])
+        change _tmp_assign := tk["Frame"](self["_completion_window"], self["_studio_palette"]["surface"], 1, self["_studio_palette"]["border"])
+        make _ := self["_completion_frame"]["pack"]("x", true)
+        # py-assign: self._completion_list = tk.Listbox(self._completion_frame, height=5, width=31, activestyle='none', exportselection=False, relief='flat', borderwidth=0, font=('Cascadia Code', 9), highlightthickness=0)
+        change _tmp_assign := tk["Listbox"](self["_completion_frame"], 5, 31, "none", false, "flat", 0, ["Cascadia Code", 9], 0)
+        make _ := self["_completion_list"]["pack"]("left", "both", true, 4, 4)
+        make detail := tk["Frame"](self["_completion_frame"], self["_studio_palette"]["elevated"], 175)
+        make _ := detail["pack"]("left", "y", [0, 4], 4)
+        make _ := detail["pack_propagate"](false)
+        make _ := tk["Label"](detail, "RPR COMPLETION", "w", self["_studio_palette"]["elevated"], self["_studio_palette"]["muted"], ["Segoe UI", 8, "bold"])["pack"]("x", 9, [9, 5])
+        # py-assign: self._completion_name = tk.StringVar(value='Select a symbol')
+        change _tmp_assign := tk["StringVar"]("Select a symbol")
+        make _ := tk["Label"](detail, self["_completion_name"], "w", self["_studio_palette"]["elevated"], self["_studio_palette"]["fg"], ["Cascadia Code", 10, "bold"], 150, "left")["pack"]("x", 9, 4)
+        # py-assign: self._completion_kind = tk.StringVar(value='Language vocabulary')
+        change _tmp_assign := tk["StringVar"]("Language vocabulary")
+        make _ := tk["Label"](detail, self["_completion_kind"], "w", self["_studio_palette"]["elevated"], self["_studio_palette"]["muted"], ["Segoe UI", 8])["pack"]("x", 9, [2, 9])
+        make _ := self["_completion_list"]["bind"]("<<ListboxSelect>>", self["_completion_selection_changed"])
+        make _ := self["_completion_list"]["bind"]("<Double-Button-1>", "lambda _event: self._accept_completion()")
+        make _ := self["_completion_list"]["bind"]("<Return>", "lambda _event: self._accept_completion()")
+    }
+    make palette := self["_studio_palette"]
+    make _ := self["_completion_frame"]["configure"](palette["surface"], palette["border"])
+    make _ := self["_completion_list"]["configure"](palette["surface"], palette["fg"], palette["selection"], palette["selection_fg"])
+    make _ := self["_completion_list"]["delete"](0, "end")
+    each item in self["_completion_items"] {
+        make _ := self["_completion_list"]["insert"]("end", text(item["label"]) ++ " " ++ text(item["kind"]))
+    }
+    make _ := self["_completion_list"]["selection_clear"](0, "end")
+    make _ := self["_completion_list"]["selection_set"](0)
+    make _ := self["_completion_list"]["activate"](0)
+    make _ := self["_completion_selection_changed"]()
+    if (not self["_completion_window"]["winfo_ismapped"]()) {
+        make _ := self["_completion_window"]["pack"]("x", "bottom", 5, [0, 5])
+    }
+    # py-except (KeyError, tk.TclError, ValueError)
+    make _ := self["_hide_completion_popup"]()
+}
+
+craft ReaperStudio___completion_selection_changed(self, _event) {
+    if (not self["_completion_items"]) {
+        yield nothing
+    }
+    make selection := self["_completion_list"]["curselection"]()
+    make item := self["_completion_items"][pick(selection, selection[0], 0)]
+    make _ := self["_completion_name"]["set"](item["label"])
+    make _ := self["_completion_kind"]["set"](text(item["kind"]["title"]()) ++ " · Reaper language service")
+}
+
+craft ReaperStudio___completion_key(self, event) {
+    if ((not self["_completion_items"]) or (self["_completion_window"] == nothing) or (not self["_completion_window"]["winfo_exists"]()) or (not self["_completion_window"]["winfo_ismapped"]())) {
+        yield nothing
+    }
+    if (event["keysym"] == "Escape") {
+        make _ := self["_hide_completion_popup"]()
+        yield "break"
+    }
+    if (event["keysym"] == "Return") {
+        make _ := self["_accept_completion"]()
+        yield "break"
+    }
+    if (event["keysym"] in ["Up", "Down"]) {
+        make count := self["_completion_list"]["size"]()
+        if (not count) {
+            yield "break"
+        }
+        make selected := self["_completion_list"]["curselection"]()
+        make current := pick(selected, selected[0], 0)
+        make index := (pick((event["keysym"] == "Up"), (current - 1), (current + 1)) % count)
+        make _ := self["_completion_list"]["selection_clear"](0, "end")
+        make _ := self["_completion_list"]["selection_set"](index)
+        make _ := self["_completion_list"]["activate"](index)
+        make _ := self["_completion_selection_changed"]()
+        yield "break"
+    }
+    yield nothing
+}
+
+craft ReaperStudio___accept_completion(self) {
+    if (not self["_completion_items"]) {
+        yield "break"
+    }
+    make selection := self["_completion_list"]["curselection"]()
+    make label := self["_completion_items"][pick(selection, selection[0], 0)]["label"]
+    make start := self["editor"]["index"]("insert wordstart")
+    make _ := self["editor"]["delete"](start, "insert")
+    make _ := self["editor"]["insert"](start, label)
+    make _ := self["editor"]["mark_set"]("insert", text(start) ++ "+" ++ text(len(label)) ++ "c")
+    make _ := self["_hide_completion_popup"]()
+    make _ := self["editor"]["focus_set"]()
+    make _ := self["_schedule_highlight"]()
+    make _ := self["_update_cursor_status"]()
+    yield "break"
+}
+
+craft ReaperStudio___hide_completion_popup(self) {
+    if (self["_completion_job"] != nothing) {
+        # py-try
+        make _ := self["after_cancel"](self["_completion_job"])
+        # py-except tk.TclError
+        # pass
+        # py-assign: self._completion_job = None
+        vary _tmp_assign := nothing
+    }
+    # py-assign: self._completion_items = []
+    vary _tmp_assign := []
+    if (self["_completion_window"] != nothing) {
+        # py-try
+        if self["_completion_window"]["winfo_exists"]() {
+            make _ := self["_completion_window"]["pack_forget"]()
+        }
+        # py-except tk.TclError
+        # pass
+    }
+}
+
+craft ReaperStudio___confirm_discard(self) {
+    if (not self["_dirty"]) {
+        yield true
+    }
+    make answer := messagebox["askyesnocancel"]("Несохранённые изменения", "Сохранить изменения перед продолжением?", self)
+    if (answer == nothing) {
+        yield false
+    }
+    yield pick(answer, self["save_file"](), true)
+}
+
+craft ReaperStudio__new_file(self) {
+    if (not self["_confirm_discard"]()) {
+        yield nothing
+    }
+    # py-assign: self.current_file = None
+    vary _tmp_assign := nothing
+    make _ := self["editor"]["delete"]("1.0", "end")
+    make _ := self["_sync_language_document"]()
+    # py-assign: self._dirty = False
+    change _tmp_assign := false
+    make _ := self["_refresh_title"]()
+    make _ := self["clear_output"]()
+    make _ := self["status"]["set"]("Создан новый файл")
+    if hasattr(self, "editor_document_state") {
+        make _ := self["editor_document_state"]["set"]("REAPER  /  .rpr  /  UNSAVED")
+    }
+    make _ := self["_schedule_highlight"]()
+    make _ := self["refresh_architecture_inspector"]()
+}
+
+craft ReaperStudio__open_file(self) {
+    if (not self["_confirm_discard"]()) {
+        yield nothing
+    }
+    make filename := filedialog["askopenfilename"](self, [["Reaper / JavaScript", "*.rpr *.most *.js *.mjs *.cjs"], ["Reaper / MOST", "*.rpr *.most"], ["JavaScript", "*.js *.mjs *.cjs"], ["Все файлы", "*.*"]])
+    if filename {
+        make _ := self["_load_file"](Path(filename))
+    }
+}
+
+craft ReaperStudio___load_file(self, path) {
+    # py-try
+    make content := path["read_text"]("utf-8")
+    # py-except (OSError, UnicodeError)
+    make _ := messagebox["showerror"]("Не удалось открыть файл", str(error), self)
+    yield nothing
+    # py-assign: self.current_file = path
+    vary _tmp_assign := path
+    make _ := self["editor"]["delete"]("1.0", "end")
+    make _ := self["editor"]["insert"]("1.0", content)
+    make _ := self["editor"]["edit_modified"](false)
+    make _ := self["_sync_language_document"]()
+    # py-assign: self._dirty = False
+    change _tmp_assign := false
+    make _ := self["_refresh_title"]()
+    make _ := self["status"]["set"]("Открыт: " ++ text(path))
+    make _ := self["_schedule_highlight"]()
+    make _ := self["refresh_architecture_inspector"]()
+}
+
+craft ReaperStudio__save_file(self) {
+    yield pick((self["current_file"] == nothing), self["save_as"](), self["_write_file"](self["current_file"]))
+}
+
+craft ReaperStudio__save_as(self) {
+    make filename := filedialog["asksaveasfilename"](self, ".rpr", [["Reaper source", "*.rpr"], ["MOST source", "*.most"], ["Все файлы", "*.*"]])
+    if (not filename) {
+        yield false
+    }
+    vary path := Path(filename)
+    if ((not (path["suffix"]["lower"]() in SOURCE_EXTENSIONS)) and (not (path["suffix"]["lower"]() in [".js", ".mjs", ".cjs"]))) {
+        change path := path["with_suffix"](".rpr")
+    }
+    if (not self["_write_file"](path)) {
+        yield false
+    }
+    # py-assign: self.current_file = path
+    vary _tmp_assign := path
+    make _ := self["_refresh_title"]()
+    if hasattr(self, "architecture_tree") {
+        make _ := self["refresh_architecture_inspector"]()
+    }
+    yield true
+}
+
+craft ReaperStudio___write_file(self, path) {
+    # py-try
+    make _ := path["parent"]["mkdir"](true, true)
+    make _ := path["write_text"](self["_source"](), "utf-8", "\n")
+    # py-except OSError
+    make _ := messagebox["showerror"]("Не удалось сохранить файл", str(error), self)
+    yield false
+    # py-assign: self._dirty = False
+    vary _tmp_assign := false
+    make _ := self["editor"]["edit_modified"](false)
+    make _ := self["_refresh_title"]()
+    make _ := self["status"]["set"]("Сохранено: " ++ text(path))
+    if hasattr(self, "editor_document_state") {
+        make _ := self["editor_document_state"]["set"]("REAPER  /  .rpr  /  SAVED")
+    }
+    if hasattr(self, "architecture_tree") {
+        make _ := self["refresh_architecture_inspector"]()
+    }
+    yield true
+}
+
+craft ReaperStudio__open_kaskad_workspace(self) {
+    # Open a Kaskad research repository through Reaper's canonical .rpr frontend.
+    if (not self["_confirm_discard"]()) {
+        yield nothing
+    }
+    make folder := filedialog["askdirectory"](self, "Выбрать корень репозитория Kaskad")
+    if (not folder) {
+        yield nothing
+    }
+    make root := Path(folder)["expanduser"]()["resolve"]()
+    make contract := ((root / "research") / "experience_shell.rpr")
+    make required := [contract, ((root / "tests") / "research_experience_shell.rpr"), ((root / "docs") / "NATIVE_LANGUAGE_POLICY.md"), ((root / "docs") / "KASKAD_MATHEMATICAL_LANGUAGE_AND_WORKBENCH.md")]
+    make missing := "[str(path.relative_to(root)) for path in required if not path.is_file()]"
+    if missing {
+        make _ := messagebox["showerror"]("Kaskad Research Workbench", ("Выбранная папка не соответствует структуре Kaskad.\n\n" + "\n"["join"](missing)), self)
+        yield nothing
+    }
+    # py-assign: self.project_root = root
+    vary _tmp_assign := root
+    if hasattr(self, "project_context") {
+        make _ := self["project_context"]["set"](self["project_root"]["name"]["upper"]())
+    }
+    make _ := self["_populate_project_tree"]()
+    make _ := self["_load_file"](contract)
+    make _ := self["show_ide"]()
+    make _ := self["status"]["set"]("Kaskad Workbench · Reaper canonical frontend · research scope")
+    make _ := self["_append_output"]("KASKAD WORKSPACE OPENED\nRoot: " ++ text(root) ++ "\nResearch policy: " ++ text(contract) ++ "\nFormal proof, computational evidence and counterexamples remain separate. Reaper owns the executable mathematical semantics; Pytyliki supplies independent native checks.")
+}
+
+craft ReaperStudio__open_project_atlas(self) {
+    # Generate and open a source-backed map for the active Reaper project.
+    if (self["_dirty"] and (not self["save_file"]())) {
+        yield nothing
+    }
+    vary target := nothing
+    if (self["project_root"] != nothing) {
+        make project_manifest := (self["project_root"] / "reaper.project.json")
+        if project_manifest["is_file"]() {
+            change target := self["project_root"]
+        }
+    }
+    if ((target == nothing) and (self["current_file"] != nothing)) {
+        change target := self["current_file"]
+    }
+    if (target == nothing) {
+        make selected := filedialog["askopenfilename"](self, "Выберите Reaper project manifest или .rpr source", [["Reaper project/source", "reaper.project.json *.rpr"], ["Project manifest", "reaper.project.json"], ["Reaper source", "*.rpr"], ["All files", "*.*"]])
+        if (not selected) {
+            yield nothing
+        }
+        change target := Path(selected)
+    }
+    # py-try
+    # py-import: from reaper.project_atlas import write_project_atlas
+    # py-assign: atlas_path, report = write_project_atlas(target)
+    vary _tmp_assign := write_project_atlas(target)
+    make atlas_path := _tmp_assign[0]
+    make report := _tmp_assign[1]
+    # py-except (ImportError, OSError, UnicodeError, ValueError, RuntimeError)
+    make _ := messagebox["showerror"]("Project Atlas", "Не удалось построить карту проекта:\n" ++ text(error), self)
+    make _ := self["status"]["set"]("Project Atlas: generation failed")
+    yield nothing
+    # py-try
+    vary opened := webbrowser["open"](atlas_path["as_uri"](), 2)
+    # py-except Exception
+    change opened := false
+    if (not opened) {
+        make _ := messagebox["showinfo"]("Project Atlas", "HTML-отчёт сохранён локально:\n" ++ text(atlas_path), self)
+    }
+    if report["get"]("ok") {
+        make _ := self["status"]["set"]("Project Atlas готов · " ++ text(report["get"]("module_count", 0)) ++ " модулей · " ++ text(atlas_path["name"]))
+    } else {
+        make _ := self["status"]["set"]("Project Atlas построен · обнаружены проблемы статической проверки · " ++ text(atlas_path["name"]))
+    }
+}
+
+craft ReaperStudio__open_folder(self) {
+    make folder := filedialog["askdirectory"](self, "Открыть папку проекта")
+    if (not folder) {
+        yield nothing
+    }
+    # py-assign: self.project_root = Path(folder)
+    vary _tmp_assign := Path(folder)
+    make _ := self["_populate_project_tree"]()
+    make _ := self["status"]["set"]("Проект: " ++ text(self["project_root"]))
+}
+
+craft ReaperStudio__open_nexus_workbench(self) {
+    # Build and open the unified, non-executing project snapshot.
+    if (not self["_confirm_discard"]()) {
+        yield nothing
+    }
+    vary target := self["project_root"]
+    if ((target == nothing) and (self["current_file"] != nothing)) {
+        change target := pick((self["current_file"]["suffix"]["casefold"]() == ".rpr"), self["current_file"], self["current_file"]["parent"])
+    }
+    if (target == nothing) {
+        make folder := filedialog["askdirectory"](self, "Выбрать корень проекта для Reaper Nexus")
+        if (not folder) {
+            yield nothing
+        }
+        change target := Path(folder)["expanduser"]()["resolve"]()
+        # py-assign: self.project_root = target
+        vary _tmp_assign := target
+        make _ := self["_populate_project_tree"]()
+    }
+    # py-try
+    # py-import: from reaper.nexus import build_nexus_report, write_artifacts
+    change target := target["expanduser"]()["resolve"](true)
+    make artifact_root := pick(target["is_file"](), target["parent"], target)
+    if (not artifact_root["is_dir"]()) {
+        # py-stmt: raise ValueError(f'Project root is not a directory: {artifact_root}')
+    }
+    make report := build_nexus_report(target)
+    make artifacts := write_artifacts(report, ((artifact_root / "build") / "reaper-nexus"))
+    make dashboard := Path(artifacts["dashboard"])
+    make opened := webbrowser["open_new_tab"](dashboard["as_uri"]())
+    # py-except (OSError, RuntimeError, ValueError, webbrowser.Error)
+    make _ := messagebox["showerror"]("Reaper Nexus", "Не удалось собрать рабочую панель проекта:\n" ++ text(error), self)
+    yield nothing
+    make summary := report["summary"]
+    make _ := self["status"]["set"]("Nexus · " ++ text(report["status"]) ++ " · " ++ text(summary["modules"]) ++ " modules · " ++ text(summary["edges"]) ++ " connections")
+    make _ := self["_append_output"]("REAPER NEXUS SNAPSHOT READY\nProject: " ++ text(report["project"]["name"]) ++ "\nStatus: " ++ text(report["status"]) ++ "\nSources: " ++ text(summary["sources"]) ++ " · Modules: " ++ text(summary["modules"]) ++ " · Connections: " ++ text(summary["edges"]) ++ "\nDashboard: " ++ text(dashboard) ++ "\nExecution: not performed")
+    if (not opened) {
+        make _ := messagebox["showinfo"]("Reaper Nexus", "Панель собрана, но браузер не открылся автоматически.\n\n" ++ text(dashboard), self)
+    }
+}
+
+craft ReaperStudio___populate_project_tree(self) {
+    make _ := self["project_tree"]["delete"]()
+    if (self["project_root"] == nothing) {
+        make _ := self["project_hint"]["pack"]("w", 12, [0, 12])
+        yield nothing
+    }
+    make _ := self["project_hint"]["pack_forget"]()
+    make root_id := self["project_tree"]["insert"]("", "end", self["project_root"]["name"], [str(self["project_root"])], true)
+    # py-assign: self._project_entries_remaining = 2000
+    vary _tmp_assign := 2000
+    make _ := self["_add_project_children"](root_id, self["project_root"], 0)
+}
+
+craft ReaperStudio___update_breakpoints_view(self) {
+    if (not hasattr(self, "breakpoints_view")) {
+        yield nothing
+    }
+    make _ := self["breakpoints_view"]["delete"]()
+    make source_name := pick(self["current_file"], self["current_file"]["name"], "active buffer")
+    each line in sorted(self["breakpoints"]) {
+        make _ := self["breakpoints_view"]["insert"]("", "end", [line, source_name])
+    }
+}
+
+craft ReaperStudio___open_breakpoint_selection(self, _event) {
+    make selected := self["breakpoints_view"]["selection"]()
+    if (not selected) {
+        yield nothing
+    }
+    make values := self["breakpoints_view"]["item"](selected[0], "values")
+    if (not values) {
+        yield nothing
+    }
+    # py-try
+    make line := int(values[0])
+    # py-except (TypeError, ValueError)
+    yield nothing
+    make _ := self["editor"]["mark_set"]("insert", text(line) ++ ".0")
+    make _ := self["editor"]["see"](text(line) ++ ".0")
+    make _ := self["editor"]["focus_set"]()
+    make _ := self["_update_cursor_status"]()
+}
+
+craft ReaperStudio___add_project_children(self, parent, folder, depth) {
+    if ((depth >= 4) or (self["_project_entries_remaining"] <= 0)) {
+        yield nothing
+    }
+    each entry in iter_project_entries(folder, 1, self["_project_entries_remaining"]) {
+        # py-aug: self._project_entries_remaining -= 1
+        make item := self["project_tree"]["insert"](parent, "end", (pick(entry["is_directory"], "▸ ", "  ") + entry["path"]["name"]), [str(entry["path"])])
+        if entry["is_directory"] {
+            make _ := self["_add_project_children"](item, entry["path"], (depth + 1))
+        }
+    }
+}
+
+craft ReaperStudio___open_tree_selection(self, _event) {
+    make selected := self["project_tree"]["selection"]()
+    if (not selected) {
+        yield nothing
+    }
+    make values := self["project_tree"]["item"](selected[0], "values")
+    if values {
+        make path := Path(values[0])
+        if (path["is_file"]() and self["_confirm_discard"]()) {
+            make _ := self["_load_file"](path)
+        }
+    }
+}
+
+craft ReaperStudio___append_output(self, line) {
+    make _ := self["output"]["configure"]("normal")
+    make _ := self["output"]["insert"]("end", (str(line) + "\n"))
+    make _ := self["output"]["see"]("end")
+    make _ := self["output"]["configure"]("disabled")
+}
+
+craft ReaperStudio__clear_output(self) {
+    make _ := self["output"]["configure"]("normal")
+    make _ := self["output"]["delete"]("1.0", "end")
+    make _ := self["output"]["configure"]("disabled")
+}
+
+craft ReaperStudio___open_type_diagnostic(self, _event) {
+    make selected := self["type_view"]["selection"]()
+    if (not selected) {
+        yield nothing
+    }
+    make values := self["type_view"]["item"](selected[0], "values")
+    if (not values) {
+        yield nothing
+    }
+    # py-try
+    make line := max(1, int(values[1]))
+    make column := max(1, int(values[2]))
+    make location := text(line) ++ "." ++ text((column - 1))
+    make _ := self["editor"]["mark_set"]("insert", location)
+    make _ := self["editor"]["see"](location)
+    make _ := self["editor"]["focus_set"]()
+    make _ := self["_update_cursor_status"]()
+    # py-except (tk.TclError, ValueError, IndexError)
+    yield nothing
+}
+
+craft ReaperStudio___show_type_diagnostics(self, diagnostics) {
+    make _ := self["type_view"]["delete"]()
+    vary errors := 0
+    make records := normalize_diagnostics(pick((source_file != nothing), source_file, self["_source_name"]()), diagnostics)
+    each _item in enumerate(records) {
+        if (item["severity"] == "error") {
+            change errors := (errors + 1)
+        }
+        make _ := self["type_view"]["insert"]("", "end", "type-" ++ text(index), [item["file"], item["start_line"], item["start_column"], item["severity"]["upper"](), item["code"], item["message"]])
+    }
+    yield errors
+}
+
+craft ReaperStudio__inspect_ast(self) {
+    # Render a bounded, read-only snapshot of the current Reaper syntax tree.
+    make source := self["_source"]()
+    make source_size := len(source["encode"]("utf-8"))
+    if (source_size > 262144) {
+        make _ := messagebox["showwarning"]("AST Inspector", "Инспекция ограничена 256 KiB UTF-8 исходника. Сначала сузьте документ.", self)
+        yield nothing
+    }
+    # py-try
+    make tree := parse(source, self["_source_name"]())
+    vary rendered := pprint["pformat"](tree, 100, 10, false, false)
+    # py-except ReaperError
+    make _ := self["_append_output"]("AST INSPECTION FAILED: " ++ text(error))
+    make _ := self["output_tabs"]["select"](0)
+    make _ := self["status"]["set"]("AST не построено: ошибка синтаксиса")
+    yield nothing
+    # py-except Exception
+    make _ := self["_append_output"]("AST INSPECTION FAILED: " ++ text(type(error)["__name__"]) ++ ": " ++ text(error))
+    make _ := self["output_tabs"]["select"](0)
+    make _ := self["status"]["set"]("AST не построено: внутренняя ошибка frontend")
+    yield nothing
+    make limit := 120000
+    make truncated := (len(rendered) > limit)
+    if truncated {
+        change rendered := (rendered[slice_range(0, limit)] + "\n... AST output truncated at 120000 characters ...")
+    }
+    make _ := self["_append_output"]("REAPER AST · " ++ text(self["_source_name"]()) ++ " · " ++ text(source_size) ++ " UTF-8 bytes")
+    make _ := self["_append_output"](rendered)
+    if truncated {
+        make _ := self["_append_output"]("Инспекция ограничена по размеру вывода; исходный AST не изменён.")
+    }
+    make _ := self["output_tabs"]["select"](0)
+    make _ := self["status"]["set"]("AST построено · read-only inspection")
+}
+
+craft ReaperStudio__check_source(self) {
+    make _ := self["show_ide"]()
+    if (self["current_file"] and (self["current_file"]["suffix"]["lower"]() in [".js", ".mjs", ".cjs"])) {
+        make _ := self["check_node_source"]()
+        yield nothing
+    }
+    # py-try
+    make tree := parse(self["_source"](), self["_source_name"]())
+    # py-import: from reaper.typecheck import TypeChecker
+    make checked := TypeChecker(self["_source_name"]())["check"](tree)
+    # py-except ReaperError
+    make _ := self["type_view"]["delete"]()
+    make _ := self["_append_output"]("CHECK FAILED: " ++ text(error))
+    make _ := self["status"]["set"]("Проверка исходного кода не пройдена")
+    make _ := self["output_tabs"]["select"](0)
+    yield nothing
+    make error_count := self["_show_type_diagnostics"](list(checked["diagnostics"]), self["_source_name"]())
+    make _ := self["_append_output"]("CHECK: " ++ text(self["_source_name"]()) ++ " — синтаксис корректен; типовых ошибок: " ++ text(error_count) ++ "; диагностик: " ++ text(len(checked["diagnostics"])))
+    if error_count {
+        each item in checked["diagnostics"] {
+            if (item["severity"] == "error") {
+                make _ := self["_append_output"](text(item["code"]) ++ " (" ++ text(item["line"]) ++ ":" ++ text(item["column"]) ++ "): " ++ text(item["message"]))
+            }
+        }
+        make _ := self["output_tabs"]["select"](3)
+        make _ := self["status"]["set"]("Проверка типов не пройдена · " ++ text(error_count) ++ " ошибок")
+        yield nothing
+    }
+    make _ := self["output_tabs"]["select"](0)
+    make _ := self["status"]["set"]("Синтаксис и поддерживаемые типы проверены")
+}
+
+craft ReaperStudio__run_source(self) {
+    make _ := self["show_ide"]()
+    if (self["current_file"] and (self["current_file"]["suffix"]["lower"]() in [".js", ".mjs", ".cjs"])) {
+        make _ := self["run_node_source"]()
+        yield nothing
+    }
+    if self["_running"] {
+        make _ := self["status"]["set"]("Программа уже выполняется")
+        yield nothing
+    }
+    # py-assign: source, filename = (self._source(), self._source_name())
+    vary _tmp_assign := [self["_source"](), self["_source_name"]()]
+    make source := _tmp_assign[0]
+    make filename := _tmp_assign[1]
+    make _ := self["clear_output"]()
+    # py-assign: self._running = True
+    change _tmp_assign := true
+    make _ := self["status"]["set"]("Выполнение в фоновом потоке…")
+    craft worker() {
+        # py-try
+        make _ := Interpreter("lambda line: self._run_queue.put(('line', str(line)))")["run"](source, filename)
+        # py-except ReaperError
+        # py-try
+        # py-import: from reaper.runtime_repair import repair_runtime_source
+        make repair := repair_runtime_source(source, filename, error)
+        # py-except Exception
+        make _ := self["_run_queue"]["put"](["error", text(error) ++ "\nАвтоисправление остановлено: " ++ text(type(repair_error)["__name__"]) ++ ": " ++ text(repair_error)])
+        yield nothing
+        if (repair["verified"] and (repair["repaired_source"] != nothing)) {
+            make _ := self["_run_queue"]["put"](["runtime-repair", {"original_source": source, "repaired_source": repair["repaired_source"], "steps": repair["steps"], "output": repair["output"], "reason": repair["reason"]}])
+        } else {
+            if (repair["suggested_source"] != nothing) {
+                make _ := self["_run_queue"]["put"](["runtime-repair-suggestion", {"suggested_source": repair["suggested_source"], "steps": repair["steps"], "reason": repair["reason"], "error": str(error)}])
+            } else {
+                make _ := self["_run_queue"]["put"](["error", str(error)])
+            }
+        }
+        # py-except Exception
+        make _ := self["_run_queue"]["put"](["error", text(type(error)["__name__"]) ++ ": " ++ text(error)])
+    }
+
+    make _ := threading["Thread"](worker, "reaper-studio-runner", true)["start"]()
+}
+
+craft ReaperStudio___drain_run_queue(self) {
+    # py-try
+    while true {
+        # py-assign: kind, payload = self._run_queue.get_nowait()
+        vary _tmp_assign := self["_run_queue"]["get_nowait"]()
+        make kind := _tmp_assign[0]
+        make payload := _tmp_assign[1]
+        if (kind == "line") {
+            make _ := self["_append_output"](str(payload))
+        } else {
+            if (kind == "runtime-repair") {
+                vary details := pick(isinstance(payload, dict), payload, {})
+                make original_source := details["get"]("original_source", "")
+                make repaired_source := details["get"]("repaired_source", "")
+                make steps := details["get"]("steps", [])
+                # py-assign: self._running = False
+                vary _tmp_assign := false
+                make _ := self["clear_output"]()
+                if ((self["_source"]() == original_source) and isinstance(repaired_source, str)) {
+                    make _ := self["editor"]["delete"]("1.0", "end")
+                    make _ := self["editor"]["insert"]("1.0", repaired_source)
+                    make _ := self["editor"]["edit_modified"](false)
+                    # py-assign: self._dirty = True
+                    vary _tmp_assign := true
+                    make _ := self["_refresh_title"]()
+                    make _ := self["_schedule_highlight"]()
+                    make _ := self["_sync_language_document"]()
+                    make _ := self["_append_output"]("RUNTIME-TO-CODE: исправление применено.")
+                    make _ := self["_append_output"]("Проверка: полный кандидат успешно выполнен в изолированном runtime.")
+                    each step in steps {
+                        make _ := self["_append_output"]("  " ++ text(getattr(step, "title", "Исправление")))
+                    }
+                    each line in details["get"]("output", []) {
+                        make _ := self["_append_output"](str(line))
+                    }
+                    make _ := self["status"]["set"]("Ошибка исправлена · код проверен")
+                } else {
+                    make _ := self["_append_output"]("RUNTIME-TO-CODE: исходник изменился во время проверки; кандидат не применён.")
+                    make _ := self["_append_output"](str(repaired_source))
+                    each line in details["get"]("output", []) {
+                        make _ := self["_append_output"](str(line))
+                    }
+                    make _ := self["status"]["set"]("Исправление проверено, но не применено: исходник изменён")
+                }
+            } else {
+                if (kind == "runtime-repair-suggestion") {
+                    vary details := pick(isinstance(payload, dict), payload, {})
+                    # py-assign: self._running = False
+                    vary _tmp_assign := false
+                    make _ := self["_append_output"]("RUNTIME-TO-CODE: найден кандидат, но автоматическая проверка не завершена.")
+                    make _ := self["_append_output"]("Причина: " ++ text(details["get"]("reason", "нет данных")))
+                    make _ := self["_append_output"]("Исходная ошибка: " ++ text(details["get"]("error", "")))
+                    each step in details["get"]("steps", []) {
+                        make _ := self["_append_output"]("  " ++ text(getattr(step, "title", "Предлагаемое исправление")))
+                    }
+                    make suggested := details["get"]("suggested_source")
+                    if isinstance(suggested, str) {
+                        make _ := self["_append_output"]("--- Кандидат (не применён) ---")
+                        each line in suggested["splitlines"]() {
+                            make _ := self["_append_output"](line)
+                        }
+                    }
+                    make _ := self["status"]["set"]("Есть предложение исправления · требуется проверка")
+                } else {
+                    if (kind == "error") {
+                        make _ := self["_append_output"]("RUNTIME ERROR: " ++ text(payload))
+                        # py-assign: self._running = False
+                        vary _tmp_assign := false
+                        make _ := self["status"]["set"]("Ошибка выполнения")
+                    } else {
+                        if (kind == "done") {
+                            # py-assign: self._running = False
+                            vary _tmp_assign := false
+                            make _ := self["status"]["set"](str(payload))
+                        } else {
+                            if (kind == "node-error") {
+                                # py-assign: self._running = False
+                                vary _tmp_assign := false
+                                # py-assign: self._node_process = None
+                                vary _tmp_assign := nothing
+                                make _ := self["_append_output"]("NOO TAH ERROR: " ++ text(payload))
+                                make _ := self["status"]["set"]("Node.js process failed")
+                            } else {
+                                if (kind == "embedded") {
+                                    make _ := self["_finish_embedded_build"](pick(isinstance(payload, dict), payload, nothing), nothing)
+                                } else {
+                                    if (kind == "embedded-error") {
+                                        make _ := self["_finish_embedded_build"](nothing, str(payload))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    # py-except queue.Empty
+    # pass
+    if (not self["_closing"]) {
+        make _ := self["after"](50, self["_drain_run_queue"])
+    }
+}
+
+craft ReaperStudio__toggle_breakpoint(self) {
+    make line := int(self["editor"]["index"]("insert")["split"](".")[0])
+    if (line in self["breakpoints"]) {
+        make _ := self["breakpoints"]["remove"](line)
+        make _ := self["status"]["set"]("Breakpoint removed: " ++ text(line))
+    } else {
+        make _ := self["breakpoints"]["add"](line)
+        make _ := self["status"]["set"]("Breakpoint added: " ++ text(line))
+    }
+    make _ := self["_update_breakpoints_view"]()
+    make _ := self["_redraw_line_numbers"]()
+    make _ := self["_append_output"](("Breakpoints: " + (", "["join"](map(str, sorted(self["breakpoints"]))) or "none")))
+}
+
+craft ReaperStudio___pause_for_debug(self, snapshot) {
+    make _ := self["variables_view"]["delete"]()
+    each _item in snapshot["variables"]["items"]() {
+        make rendered := repr(value)
+        make _ := self["variables_view"]["insert"]("", "end", name, [pick((len(rendered) > 240), (rendered[slice_range(0, 237)] + "..."), rendered)])
+    }
+    make _ := self["stack_view"]["delete"](0, "end")
+    each _item in enumerate(snapshot["call_stack"]) {
+        make _ := self["stack_view"]["insert"]("end", text(index) ++ ": " ++ text(name))
+    }
+    if (not snapshot["call_stack"]) {
+        make _ := self["stack_view"]["insert"]("end", "<module>")
+    }
+    make _ := self["inspector_tabs"]["select"](self["variables_page"])
+    make _ := self["debug_state_var"]["set"]("Paused · " ++ text(Path(snapshot["filename"])["name"]) ++ ":" ++ text(snapshot["line"]))
+    # py-assign: self._debug_line = int(snapshot.line)
+    vary _tmp_assign := int(snapshot["line"])
+    make _ := self["editor"]["tag_remove"]("debug-line", "1.0", "end")
+    make _ := self["editor"]["tag_add"]("debug-line", text(self["_debug_line"]) ++ ".0", text(self["_debug_line"]) ++ ".end")
+    make _ := self["editor"]["see"](text(self["_debug_line"]) ++ ".0")
+    make _ := self["_redraw_line_numbers"]()
+    make _ := self["status"]["set"]("Paused: " ++ text(snapshot["filename"]) ++ ":" ++ text(snapshot["line"]) ++ ":" ++ text(snapshot["column"]))
+    # py-assign: self._debug_wait = True
+    change _tmp_assign := true
+    make _ := self["_debug_signal"]["set"](false)
+    while self["_debug_wait"] {
+        make _ := self["wait_variable"](self["_debug_signal"])
+    }
+}
+
+craft ReaperStudio___release_debugger(self, step, stop) {
+    if ((self["debugger"] == nothing) or (not self["_debug_wait"])) {
+        yield nothing
+    }
+    if stop {
+        make _ := self["debugger"]["stop"]()
+        make _ := self["debug_state_var"]["set"]("Stopping")
+    } else {
+        if step {
+            make _ := self["debugger"]["step"]()
+            make _ := self["debug_state_var"]["set"]("Stepping")
+        } else {
+            make _ := self["debugger"]["continue_execution"]()
+            make _ := self["debug_state_var"]["set"]("Running")
+        }
+    }
+    # py-assign: self._debug_wait = False
+    vary _tmp_assign := false
+    make _ := self["_debug_signal"]["set"](true)
+}
+
+craft ReaperStudio__continue_debug(self) {
+    make _ := self["_release_debugger"]()
+}
+
+craft ReaperStudio__step_debug(self) {
+    make _ := self["_release_debugger"](true)
+}
+
+craft ReaperStudio__stop_debug(self) {
+    make _ := self["_release_debugger"](true)
+}
+
+craft ReaperStudio___run_with_debugger(self, first_step) {
+    if self["_running"] {
+        make _ := self["status"]["set"]("Другая программа уже выполняется")
+        yield nothing
+    }
+    make _ := self["clear_output"]()
+    make debugger := RuntimeDebugger(self["breakpoints"], self["_pause_for_debug"])
+    if first_step {
+        make _ := debugger["step"]()
+    }
+    # py-assign: self.debugger = debugger
+    vary _tmp_assign := debugger
+    # py-try
+    make _ := Interpreter(self["_append_output"], debugger)["run"](self["_source"](), self["_source_name"]())
+    # py-except DebuggerStopped
+    make _ := self["status"]["set"]("Отладка остановлена")
+    # py-except ReaperError
+    make _ := self["_append_output"]("RUNTIME ERROR: " ++ text(error))
+    make _ := self["status"]["set"]("Ошибка выполнения")
+    yield nothing
+    # py-finally
+    # py-assign: self.debugger = None
+    change _tmp_assign := nothing
+    # py-assign: self._debug_wait = False
+    change _tmp_assign := false
+    # py-assign: self._debug_line = None
+    change _tmp_assign := nothing
+    make _ := self["editor"]["tag_remove"]("debug-line", "1.0", "end")
+    make _ := self["debug_state_var"]["set"]("Ready")
+    make _ := self["_redraw_line_numbers"]()
+    if (not debugger["stop_requested"]) {
+        make _ := self["status"]["set"]("Выполнение завершено")
+    }
+}
+
+craft ReaperStudio__debug_source(self) {
+    make _ := self["show_ide"]()
+    if (self["current_file"] and (self["current_file"]["suffix"]["lower"]() in [".js", ".mjs", ".cjs"])) {
+        make _ := self["run_node_source"](true)
+        yield nothing
+    }
+    make _ := self["_run_with_debugger"](true)
+}
+
+craft ReaperStudio___node_file(self) {
+    if (self["current_file"] and (self["current_file"]["suffix"]["lower"]() in [".js", ".mjs", ".cjs"])) {
+        yield self["current_file"]
+    }
+    make filename := filedialog["askopenfilename"](self, [["JavaScript", "*.js *.mjs *.cjs"], ["All files", "*.*"]])
+    yield pick(filename, Path(filename), nothing)
+}
+
+craft ReaperStudio__check_node_source(self) {
+    make file := self["_node_file"]()
+    if (file == nothing) {
+        yield nothing
+    }
+    if (self["_dirty"] and (self["current_file"] == file) and (not self["save_file"]())) {
+        yield nothing
+    }
+    # py-try
+    make runtime := NooTahRuntime["discover"]()
+    make result := runtime["command"](["--check", str(file)], file["parent"])
+    # py-except (RuntimeError, OSError)
+    make _ := self["_append_output"]("NOO TAH: " ++ text(error))
+    make _ := self["status"]["set"]("Node.js runtime unavailable")
+    yield nothing
+    if result["stdout"] {
+        make _ := self["_append_output"](result["stdout"]["rstrip"]())
+    }
+    if result["stderr"] {
+        make _ := self["_append_output"](result["stderr"]["rstrip"]())
+    }
+    make _ := self["_append_output"](pick((result["returncode"] == 0), "NOO TAH CHECK: passed", "NOO TAH CHECK: failed (" ++ text(result["returncode"]) ++ ")"))
+    make _ := self["status"]["set"](pick((result["returncode"] == 0), "JavaScript syntax check passed", "JavaScript syntax check failed"))
+}
+
+craft ReaperStudio__run_node_source(self, inspect) {
+    make file := self["_node_file"]()
+    if (file == nothing) {
+        yield nothing
+    }
+    if self["_running"] {
+        make _ := self["status"]["set"]("Другая программа уже выполняется")
+        yield nothing
+    }
+    if (self["_dirty"] and (self["current_file"] == file) and (not self["save_file"]())) {
+        yield nothing
+    }
+    # py-try
+    make runtime := NooTahRuntime["discover"]()
+    make command := [runtime["node"]]
+    if inspect {
+        make _ := command["append"]("--inspect-brk=127.0.0.1:9229")
+    }
+    make _ := command["append"](str(file))
+    make process := subprocess["Popen"](command, str(file["parent"]), subprocess["PIPE"], subprocess["STDOUT"], true, "utf-8", "replace", 1)
+    # py-except (RuntimeError, OSError)
+    make _ := self["_append_output"]("NOO TAH: " ++ text(error))
+    make _ := self["status"]["set"]("Node.js process could not start")
+    yield nothing
+    # py-assign: self._node_process = process
+    vary _tmp_assign := process
+    # py-assign: self._running = True
+    change _tmp_assign := true
+    make _ := self["clear_output"]()
+    make _ := self["status"]["set"]("NOO TAH running: " ++ text(file["name"]))
+    make _ := self["_append_output"]("NOO TAH START: " ++ text(file))
+    if inspect {
+        make _ := self["_append_output"]("Node Inspector: open chrome://inspect and attach to 127.0.0.1:9229")
+    }
+    craft pump() {
+        # py-try
+        # py-stmt: assert process.stdout is not None
+        each line in process["stdout"] {
+            make _ := self["_run_queue"]["put"](["line", line["rstrip"]("\r\n")])
+        }
+        make code := process["wait"]()
+        make _ := self["_run_queue"]["put"](["done", "Node.js process exited (" ++ text(code) ++ ")"])
+        # py-except Exception
+        make _ := self["_run_queue"]["put"](["node-error", text(type(error)["__name__"]) ++ ": " ++ text(error)])
+    }
+
+    make _ := threading["Thread"](pump, "noo-tah-process", true)["start"]()
+}
+
+craft ReaperStudio__run_noo_tah_npm(self) {
+    make command_text := simpledialog["askstring"]("NOO TAH / npm", "npm arguments (example: run build):", "run build", self)
+    if (not command_text) {
+        yield nothing
+    }
+    if self["_running"] {
+        make _ := self["status"]["set"]("Другая программа уже выполняется")
+        yield nothing
+    }
+    # py-import: import shlex
+    # py-try
+    make runtime := NooTahRuntime["discover"]()
+    if (not runtime["npm_cli"]) {
+        # py-stmt: raise RuntimeError('npm CLI was not found in this Node.js installation')
+    }
+    make cwd := (self["project_root"] or pick(self["current_file"], self["current_file"]["parent"], Path["cwd"]()))
+    make process := subprocess["Popen"]([runtime["node"], runtime["npm_cli"], shlex["split"](command_text)], str(cwd), subprocess["PIPE"], subprocess["STDOUT"], true, "utf-8", "replace", 1)
+    # py-except (RuntimeError, OSError, ValueError)
+    make _ := self["_append_output"]("NOO TAH npm: " ++ text(error))
+    make _ := self["status"]["set"]("npm command could not start")
+    yield nothing
+    # py-assign: self._node_process = process
+    vary _tmp_assign := process
+    # py-assign: self._running = True
+    change _tmp_assign := true
+    make _ := self["status"]["set"]("npm: " ++ text(command_text))
+    make _ := self["_append_output"]("NOO TAH npm START: " ++ text(command_text) ++ " (" ++ text(cwd) ++ ")")
+    craft pump() {
+        # py-try
+        # py-stmt: assert process.stdout is not None
+        each line in process["stdout"] {
+            make _ := self["_run_queue"]["put"](["line", line["rstrip"]()])
+        }
+        make code := process["wait"]()
+        make _ := self["_run_queue"]["put"](["done", "npm exited (" ++ text(code) ++ ")"])
+        # py-except Exception
+        make _ := self["_run_queue"]["put"](["node-error", text(type(error)["__name__"]) ++ ": " ++ text(error)])
+    }
+
+    make _ := threading["Thread"](pump, "noo-tah-npm", true)["start"]()
+}
+
+craft ReaperStudio__stop_node_source(self) {
+    make process := self["_node_process"]
+    if ((process == nothing) or (process["poll"]() != nothing)) {
+        make _ := self["status"]["set"]("No active NOO TAH process")
+        yield nothing
+    }
+    make _ := process["terminate"]()
+    make _ := self["_append_output"]("NOO TAH: termination requested")
+    make _ := self["status"]["set"]("Stopping Node.js process")
+}
+
+craft ReaperStudio__noo_tah_doctor(self) {
+    make _ := self["show_ide"]()
+    craft worker() {
+        # py-try
+        make report := NooTahRuntime["discover"]()["doctor"]()
+        # py-import: import json
+        make _ := self["_run_queue"]["put"](["line", json["dumps"](report, 2)])
+        make _ := self["_run_queue"]["put"](["done", "NOO TAH runtime diagnostics completed"])
+        # py-except Exception
+        make _ := self["_run_queue"]["put"](["node-error", str(error)])
+    }
+
+    if self["_running"] {
+        make _ := self["status"]["set"]("Другая программа уже выполняется")
+        yield nothing
+    }
+    # py-assign: self._running = True
+    vary _tmp_assign := true
+    make _ := threading["Thread"](worker, "noo-tah-doctor", true)["start"]()
+}
+
+craft ReaperStudio__find_text(self) {
+    make needle := simpledialog["askstring"]("Найти", "Текст для поиска:", self)
+    if (not needle) {
+        yield nothing
+    }
+    make _ := self["editor"]["tag_remove"]("sel", "1.0", "end")
+    make start := self["editor"]["index"]("insert")
+    vary found := self["editor"]["search"](needle, start, "end", true)
+    if (not found) {
+        change found := self["editor"]["search"](needle, "1.0", start, true)
+    }
+    if found {
+        make end := text(found) ++ "+" ++ text(len(needle)) ++ "c"
+        make _ := self["editor"]["tag_add"]("sel", found, end)
+        make _ := self["editor"]["mark_set"]("insert", end)
+        make _ := self["editor"]["see"](found)
+        make _ := self["editor"]["focus_set"]()
+    } else {
+        make _ := self["status"]["set"]("Не найдено: " ++ text(needle))
+    }
+}
+
+craft ReaperStudio__goto_line(self) {
+    make line := simpledialog["askinteger"]("Перейти к строке", "Номер строки:", self, 1)
+    if (line == nothing) {
+        yield nothing
+    }
+    make _ := self["editor"]["mark_set"]("insert", text(line) ++ ".0")
+    make _ := self["editor"]["see"]("insert")
+    make _ := self["editor"]["focus_set"]()
+    make _ := self["_update_cursor_status"]()
+}
+
+craft ReaperStudio___schedule_highlight(self, _event) {
+    if (self["_highlight_job"] != nothing) {
+        # py-try
+        make _ := self["after_cancel"](self["_highlight_job"])
+        # py-except tk.TclError
+        # pass
+    }
+    # py-assign: self._highlight_job = self.after(120, self._highlight_source)
+    vary _tmp_assign := self["after"](120, self["_highlight_source"])
+}
+
+craft ReaperStudio___highlight_source(self) {
+    # py-assign: self._highlight_job = None
+    vary _tmp_assign := nothing
+    make syntax := syntax_palette_for(getattr(self, "_theme_name", "dark"))
+    each tag in [syntax["keys"](), "keyword"] {
+        make _ := self["editor"]["tag_remove"](tag, "1.0", "end")
+    }
+    make source := self["_source"]()
+    make filename := pick(self["current_file"], str(self["current_file"]), "untitled.rpr")
+    each span in highlight_spans(source, filename) {
+        vary role := (span["role"] or span["kind"])
+        if ((not (role in syntax)) and (role != "keyword")) {
+            change role := "identifier"
+        }
+        make _ := self["editor"]["tag_add"](role, "1.0+" ++ text(span["start"]) ++ "c", "1.0+" ++ text(span["end"]) ++ "c")
+    }
+    make _ := self["_redraw_line_numbers"]()
+}
+
+craft ReaperStudio___redraw_line_numbers(self, _event) {
+    if (not hasattr(self, "line_numbers")) {
+        yield nothing
+    }
+    make p := getattr(self, "_studio_palette", self["_dak_palette"])
+    # py-assign: line_number_color, active_color = (p.get('muted', '#64748B'), p.get('brand', '#175FE8'))
+    vary _tmp_assign := [p["get"]("muted", "#64748B"), p["get"]("brand", "#175FE8")]
+    make line_number_color := _tmp_assign[0]
+    make active_color := _tmp_assign[1]
+    make _ := self["line_numbers"]["delete"]("all")
+    # py-try
+    vary index := self["editor"]["index"]("@0,0")
+    while true {
+        make info := self["editor"]["dlineinfo"](index)
+        if (info == nothing) {
+            break
+        }
+        make line := int(index["split"](".")[0])
+        make fill := pick((line in self["breakpoints"]), active_color, line_number_color)
+        make _ := self["line_numbers"]["create_text"](43, info[1], "ne", str(line), fill, ["Cascadia Code", 9])
+        change index := self["editor"]["index"](text(index) ++ "+1line")
+        if self["editor"]["compare"](index, ">", "end-1c") {
+            break
+        }
+    }
+    # py-except tk.TclError
+    yield nothing
+}
+
+craft ReaperStudio___update_cursor_status(self, _event) {
+    # py-try
+    # py-assign: line, column = self.editor.index('insert').split('.')
+    vary _tmp_assign := self["editor"]["index"]("insert")["split"](".")
+    make line := _tmp_assign[0]
+    make column := _tmp_assign[1]
+    make _ := self["cursor_status"]["set"]("Стр. " ++ text(line) ++ ", Столб. " ++ text((int(column) + 1)))
+    # py-except (tk.TclError, ValueError)
+    # pass
+    make _ := self["_redraw_line_numbers"]()
+}
+
+craft ReaperStudio__embedded_show_targets(self) {
+    # List the bounded C profiles implemented by the embedded reference module.
+    make _ := self["show_ide"]()
+    each profile in embedded_targets() {
+        make toolchain := embedded_toolchain(profile["id"])
+        make availability := (toolchain["executable"] or "not found on PATH")
+        make _ := self["_append_output"](text(profile["id"]) ++ " | " ++ text(profile["architecture"]) ++ " | " ++ text(profile["abi"]) ++ " | " ++ text(profile["word_bits"]) ++ " bit | compiler: " ++ text(availability))
+    }
+}
+
+craft ReaperStudio__embedded_inspect_project(self) {
+    # Inspect one C source file with bounded lexical heuristics; never compile it.
+    make _ := self["show_ide"]()
+    make filename := filedialog["askopenfilename"](self, "Инспекция исходника C", [["C source", "*.c *.h"], ["All files", "*.*"]])
+    if (not filename) {
+        yield nothing
+    }
+    # py-try
+    make source := Path(filename)["read_text"]("utf-8")
+    make report := embedded_inspect(source)
+    # py-except (OSError, UnicodeError, ValueError, TypeError)
+    make _ := messagebox["showerror"]("Инспекция исходника C", str(error), self)
+    yield nothing
+    make _ := self["_append_output"]("EMBEDDED SOURCE: " ++ text(filename) ++ "\nbytes=" ++ text(report["source_bytes"]) ++ " lines=" ++ text(report["line_count"]) ++ " includes=" ++ text(report["include_count"]) ++ "\nheap_calls=" ++ text(report["heap_calls"]) ++ " blocking_calls=" ++ text(report["blocking_calls"]) ++ " register_markers=" ++ text(report["register_markers"]) ++ " host_io_calls=" ++ text(report["host_io_calls"]) ++ "\nwarnings=" ++ text((", "["join"](report["warnings"]) or "none")) ++ "\nLEXICAL ADVISORY ONLY — source was not compiled or executed.")
+}
+
+craft ReaperStudio__embedded_build(self) {
+    # Create an argv-style build plan without starting a compiler process.
+    make _ := self["show_ide"]()
+    make target := simpledialog["askstring"]("Профиль встроенной C", "Идентификатор target (например, native-c11):", "native-c11", self)
+    if (not target) {
+        yield nothing
+    }
+    make source := filedialog["askopenfilename"](self, "Исходный файл C", [["C source", "*.c"], ["All files", "*.*"]])
+    if (not source) {
+        yield nothing
+    }
+    make output := filedialog["asksaveasfilename"](self, "Путь выходного файла (план)", "firmware.elf", ".elf")
+    if (not output) {
+        yield nothing
+    }
+    # py-try
+    make plan := embedded_build_plan(target, source, output)
+    # py-except (OSError, ValueError, TypeError)
+    make _ := messagebox["showerror"]("План компиляции C", str(error), self)
+    yield nothing
+    make command := subprocess["list2cmdline"](plan["command"])
+    make _ := self["_append_output"]("EMBEDDED BUILD PLAN: " ++ text(plan["target"]) ++ "\ncompiler=" ++ text(plan["compiler"]) ++ " available=" ++ text(plan["compiler_available"]) ++ "\ncommand=" ++ text(command) ++ "\nshell=" ++ text(plan["shell"]) ++ " executed=" ++ text(plan["executed"]) ++ " deployment=" ++ text(plan["deployment"]) ++ "\n" ++ text(plan["note"]))
+    make _ := self["status"]["set"]("План компиляции сформирован; компилятор не запускался")
+}
+
+craft ReaperStudio___on_close(self) {
+    # Two-phase shutdown: confirm every document first, then release services.
+    if (not self["_confirm_discard"]()) {
+        yield nothing
+    }
+    if (self["_running"] and (not messagebox["askyesno"]("Программа выполняется", "Закрыть IDE во время выполнения?", self))) {
+        yield nothing
+    }
+    make rpr_editor := getattr(self, "_rpr_file_editor_window", nothing)
+    if (self["_widget_exists"](rpr_editor) and (not rpr_editor["confirm_close"]())) {
+        yield nothing
+    }
+    make gui_builder := getattr(self, "_gui_builder_window", nothing)
+    if (self["_widget_exists"](gui_builder) and (not gui_builder["confirm_close"]())) {
+        yield nothing
+    }
+    make native_builder := getattr(self, "_native_ui_builder", nothing)
+    if ((native_builder != nothing) and self["_widget_exists"](getattr(native_builder, "window", nothing))) {
+        if (not native_builder["_confirm_discard"]()) {
+            yield nothing
+        }
+    }
+    make uiux_builder := getattr(self, "_uiux_builder_window", nothing)
+    if (self["_widget_exists"](uiux_builder) and (not uiux_builder["confirm_close"]())) {
+        yield nothing
+    }
+    make polyglot := getattr(self, "_polyglot_page", nothing)
+    if ((polyglot != nothing) and self["_widget_exists"](getattr(polyglot, "container", nothing))) {
+        if (not polyglot["confirm_close"]()) {
+            yield nothing
+        }
+    }
+    # py-assign: self._closing = True
+    vary _tmp_assign := true
+    if self["_debug_wait"] {
+        make _ := self["stop_debug"]()
+    }
+    if (self["_node_process"] and (self["_node_process"]["poll"]() == nothing)) {
+        make _ := self["_node_process"]["terminate"]()
+    }
+    make _ := self["_hide_completion_popup"]()
+    make _ := self["_motion"]["cancel"]()
+    if self["_widget_exists"](rpr_editor) {
+        make _ := rpr_editor["close_window"](true)
+    }
+    make joystick := getattr(self, "_joystick_studio", nothing)
+    if self["_widget_exists"](joystick) {
+        make _ := joystick["close"]()
+    }
+    make retro := getattr(self, "_retro_studio", nothing)
+    if self["_widget_exists"](retro) {
+        make _ := retro["_close"]()
+    }
+    if ((polyglot != nothing) and self["_widget_exists"](getattr(polyglot, "container", nothing))) {
+        make _ := polyglot["close_for_host_shutdown"](true)
+    }
+    make portfolio := getattr(self, "_portfolio_workspace", nothing)
+    if (portfolio != nothing) {
+        make _ := portfolio["close"]()
+    }
+    make imageforge := getattr(self, "_imageforge_studio", nothing)
+    if (imageforge != nothing) {
+        make _ := imageforge["close_for_host_shutdown"]()
+    }
+    make workbench := getattr(self, "_native_workbench", nothing)
+    if (workbench != nothing) {
+        make _ := workbench["close"]()
+    }
+    make _ := self["language_service"]["shutdown"]()
+    make _ := self["destroy"]()
+}
+
+craft main() {
+    make _ := ReaperStudio()["mainloop"]()
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,186 @@
+# Converted from Python: native/embedded/ril/rilc/codegen.py
+# Target language: Reaper (.rpr)
+
+# LLVM IR backend. RIL owns the source semantics; LLVM handles target codegen and ABI.
+# py-import: from __future__ import annotations
+# py-import: import platform
+# py-import: from .model import Function, Module
+craft default_triple() {
+    make machine := platform["machine"]()["lower"]()
+    make system := platform["system"]()["lower"]()
+    make arch := {"x86_64": "x86_64", "amd64": "x86_64", "aarch64": "aarch64", "arm64": "aarch64", "i386": "i386", "i686": "i686"}["get"](machine, machine)
+    if (system == "linux") {
+        yield text(arch) ++ "-unknown-linux-gnu"
+    }
+    if (system == "darwin") {
+        yield text(arch) ++ "-apple-darwin"
+    }
+    if (system == "windows") {
+        yield text(arch) ++ "-pc-windows-msvc"
+    }
+    yield text(arch) ++ "-unknown-unknown"
+}
+
+craft emit_llvm(module, target_triple) {
+    make triple := (target_triple or default_triple())
+    make out := ["; Reaper Instruction Language module: " ++ text(module["name"]), "target triple = \"" ++ text(triple) ++ "\"", ""]
+    make signatures := "{fn.name: fn for fn in module.functions}"
+    each fn in module["functions"] {
+        make params := ", "["join"]("(f'{p.type_name} %{p.name}' for p in fn.parameters)")
+        if fn["external"] {
+            make _ := out["append"]("declare " ++ text(fn["return_type"]) ++ " @" ++ text(fn["name"]) ++ "(" ++ text(", "["join"]("(p.type_name for p in fn.parameters)")) ++ ")")
+            continue
+        }
+        make _ := out["append"]("define " ++ text(fn["return_type"]) ++ " @" ++ text(fn["name"]) ++ "(" ++ text(params) ++ ") {")
+        make types := "{f'%{p.name}': p.type_name for p in fn.parameters}"
+        make constants := {}
+        each block in fn["blocks"] {
+            make _ := out["append"](text(block["name"]) ++ ":")
+            each ins in block["instructions"] {
+                make rendered := _emit_instruction(ins, types, constants, signatures, fn)
+                if rendered {
+                    make _ := out["append"]("  " ++ text(rendered))
+                }
+                if (ins["result"] != nothing) {
+                    # py-assign: types[ins.result] = _result_type(ins, types, signatures)
+                    vary _tmp_assign := _result_type(ins, types, signatures)
+                }
+            }
+        }
+        make _ := out["append"]("}")
+        make _ := out["append"]("")
+    }
+    yield ("\n"["join"](out)["rstrip"]() + "\n")
+}
+
+craft _operand(value, constants) {
+    yield constants["get"](value, value)
+}
+
+craft _result_type(ins, types, signatures) {
+    # py-assign: op, args = (ins.opcode, ins.args)
+    vary _tmp_assign := [ins["opcode"], ins["args"]]
+    make op := _tmp_assign[0]
+    make args := _tmp_assign[1]
+    if (op == "const") {
+        yield args[0]
+    }
+    if ((op == "alloca") or (op == "gep")) {
+        yield "ptr"
+    }
+    if (op == "load") {
+        yield args[0]
+    }
+    if (op == "icmp") {
+        yield "i1"
+    }
+    if (op in ["zext", "sext", "trunc"]) {
+        yield args[0]
+    }
+    if (op == "call") {
+        yield args[0]
+    }
+    if (op in ["add", "sub", "mul", "udiv", "sdiv", "urem", "srem", "and", "or", "xor", "shl", "lshr", "ashr"]) {
+        yield types[args[0]]
+    }
+    # py-stmt: raise RuntimeError(f'instruction {op} has no result type')
+}
+
+craft _emit_instruction(ins, types, constants, signatures, fn) {
+    # py-assign: op, a, result = (ins.opcode, ins.args, ins.result)
+    vary _tmp_assign := [ins["opcode"], ins["args"], ins["result"]]
+    make op := _tmp_assign[0]
+    make a := _tmp_assign[1]
+    make result := _tmp_assign[2]
+    if (op == "const") {
+        # py-assign: ty, raw = a
+        change _tmp_assign := a
+        make ty := _tmp_assign[0]
+        make raw := _tmp_assign[1]
+        # py-assign: constants[result] = ('1' if raw == 'true' else '0') if ty == 'i1' and raw in {'true', 'false'} else raw
+        change _tmp_assign := pick(((ty == "i1") and (raw in ["true", "false"])), pick((raw == "true"), "1", "0"), raw)
+        yield ""
+    }
+    if (op == "alloca") {
+        make bits := int(a[0][slice_range(1, nothing)])
+        vary align := max(1, (bits // 8))
+        yield text(result) ++ " = alloca " ++ text(a[0]) ++ ", align " ++ text(align)
+    }
+    if (op == "load") {
+        # py-assign: ty, ptr = a
+        change _tmp_assign := a
+        make ty := _tmp_assign[0]
+        make ptr := _tmp_assign[1]
+        vary align := max(1, (int(ty[slice_range(1, nothing)]) // 8))
+        yield text(result) ++ " = load " ++ text(ty) ++ ", ptr " ++ text(_operand(ptr, constants)) ++ ", align " ++ text(align)
+    }
+    if (op == "store") {
+        # py-assign: ty, value, ptr = a
+        change _tmp_assign := a
+        make ty := _tmp_assign[0]
+        make value := _tmp_assign[1]
+        make ptr := _tmp_assign[2]
+        vary align := max(1, (int(ty[slice_range(1, nothing)]) // 8))
+        yield "store " ++ text(ty) ++ " " ++ text(_operand(value, constants)) ++ ", ptr " ++ text(_operand(ptr, constants)) ++ ", align " ++ text(align)
+    }
+    if (op == "gep") {
+        # py-assign: ty, base, offset = a
+        change _tmp_assign := a
+        make ty := _tmp_assign[0]
+        make base := _tmp_assign[1]
+        make offset := _tmp_assign[2]
+        yield text(result) ++ " = getelementptr " ++ text(ty) ++ ", ptr " ++ text(_operand(base, constants)) ++ ", " ++ text(types[offset]) ++ " " ++ text(_operand(offset, constants))
+    }
+    if (op == "icmp") {
+        # py-assign: pred, left, right = a
+        change _tmp_assign := a
+        make pred := _tmp_assign[0]
+        make left := _tmp_assign[1]
+        make right := _tmp_assign[2]
+        yield text(result) ++ " = icmp " ++ text(pred) ++ " " ++ text(types[left]) ++ " " ++ text(_operand(left, constants)) ++ ", " ++ text(_operand(right, constants))
+    }
+    if (op in ["zext", "sext", "trunc"]) {
+        # py-assign: target_ty, value = a
+        change _tmp_assign := a
+        make target_ty := _tmp_assign[0]
+        make value := _tmp_assign[1]
+        yield text(result) ++ " = " ++ text(op) ++ " " ++ text(types[value]) ++ " " ++ text(_operand(value, constants)) ++ " to " ++ text(target_ty)
+    }
+    if (op == "call") {
+        # py-assign: return_ty, name, *operands = a
+        change _tmp_assign := a
+        make return_ty := _tmp_assign[0]
+        make name := _tmp_assign[1]
+        make args_text := ", "["join"]("(f'{types[value]} {_operand(value, constants)}' for value in operands)")
+        make call := "call " ++ text(return_ty) ++ " @" ++ text(name) ++ "(" ++ text(args_text) ++ ")"
+        yield pick(result, text(result) ++ " = " ++ text(call), call)
+    }
+    if (op in ["add", "sub", "mul", "udiv", "sdiv", "urem", "srem", "and", "or", "xor", "shl", "lshr", "ashr"]) {
+        # py-assign: left, right = a
+        change _tmp_assign := a
+        make left := _tmp_assign[0]
+        make right := _tmp_assign[1]
+        yield text(result) ++ " = " ++ text(op) ++ " " ++ text(types[left]) ++ " " ++ text(_operand(left, constants)) ++ ", " ++ text(_operand(right, constants))
+    }
+    if (op == "br") {
+        yield "br label %" ++ text(a[0])
+    }
+    if (op == "cbr") {
+        # py-assign: cond, yes, no = a
+        change _tmp_assign := a
+        make cond := _tmp_assign[0]
+        make yes := _tmp_assign[1]
+        make no := _tmp_assign[2]
+        yield "br i1 " ++ text(_operand(cond, constants)) ++ ", label %" ++ text(yes) ++ ", label %" ++ text(no)
+    }
+    if (op == "ret") {
+        if (a[0] == "void") {
+            yield "ret void"
+        }
+        yield "ret " ++ text(fn["return_type"]) ++ " " ++ text(_operand(a[0], constants))
+    }
+    if (op == "unreachable") {
+        yield "unreachable"
+    }
+    # py-stmt: raise RuntimeError(f'unhandled instruction: {op}')
+}

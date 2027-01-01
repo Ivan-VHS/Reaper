@@ -1,0 +1,36 @@
+# Converted from Python: tests/test_repository_fabric.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make FIXTURE := ((ROOT / "tests") / "repository_fabric_v1.rpr")
+make MARKER := "REAPER_REPOSITORY_FABRIC_V1:PASS"
+# class RepositoryFabricTests(unittest.TestCase)
+craft RepositoryFabricTests___run(self) {
+    yield subprocess["run"]([sys["executable"], "-m", "reaper", arguments, str(FIXTURE)], ROOT, true, true, false, 60)
+}
+
+craft RepositoryFabricTests__test_static_check_passes(self) {
+    make result := self["_run"]("--check")
+    make _ := self["assertEqual"](result["returncode"], 0, (result["stdout"] + result["stderr"]))
+}
+
+craft RepositoryFabricTests__test_reference_runtime_passes(self) {
+    make result := self["_run"]()
+    make _ := self["assertEqual"](result["returncode"], 0, (result["stdout"] + result["stderr"]))
+    make _ := self["assertIn"](MARKER, result["stdout"])
+}
+
+craft RepositoryFabricTests__test_bytecode_vm_passes(self) {
+    make result := self["_run"]("--engine", "vm")
+    make _ := self["assertEqual"](result["returncode"], 0, (result["stdout"] + result["stderr"]))
+    make _ := self["assertIn"](MARKER, result["stdout"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

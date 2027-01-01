@@ -1,0 +1,55 @@
+# Converted from Python: tests/test_native_systems_memory_core.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import platform
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.native_systems import NativeSystemsError, build_native_executable, emit_native_assembly
+make EXPECTED_OUTPUT := "1\n0\n0\n8192\n4096\n-1\n1\n0\n1\n0\n0\n1\n0\n32\n-1\n-1\n18\n837\n2\n2\n-1\n4096\n-1\n"
+# class NativeSystemsMemoryCoreTests(unittest.TestCase)
+craft NativeSystemsMemoryCoreTests__setUp(self) {
+    # py-assign: self.root = Path(__file__).resolve().parents[1]
+    vary _tmp_assign := Path(__file__)["resolve"]()["parents"][1]
+    # py-assign: self.example = self.root / 'examples' / 'native_systems' / 'memory_core.rpr'
+    change _tmp_assign := (((self["root"] / "examples") / "native_systems") / "memory_core.rpr")
+    # py-assign: self.sources = self.root / 'selfhost'
+    change _tmp_assign := (self["root"] / "selfhost")
+}
+
+craft NativeSystemsMemoryCoreTests__test_reaper_compiles_memory_primitives_to_native_assembly(self) {
+    make source := self["example"]["read_text"]("utf-8")
+    make artifact := emit_native_assembly(source, "test:systems-memory-core", self["sources"])
+    make _ := self["assertEqual"](artifact["target"], "x86_64-sysv-elf")
+    make _ := self["assertIn"](".globl main", artifact["assembly"])
+    make _ := self["assertIn"]("idivq", artifact["assembly"])
+    make _ := self["assertNotIn"]("#include", artifact["assembly"])
+    make _ := self["assertGreater"](artifact["frame_size"], 0)
+}
+
+# @unittest.skipUnless(platform.system() == 'Linux' and platform.machine().lower() in {'x86_64', 'amd64'}, 'native executable backend is qualified for Linux x86-64 System V ELF')
+craft NativeSystemsMemoryCoreTests__test_compiled_memory_primitives_execute_with_boundary_results(self) {
+    make assembler := (shutil["which"]("cc") or shutil["which"]("clang") or shutil["which"]("gcc"))
+    if (assembler == nothing) {
+        make _ := self["skipTest"]("no host assembler/linker driver is installed")
+    }
+    make source := self["example"]["read_text"]("utf-8")
+    make artifact := emit_native_assembly(source, "test:systems-memory-core", self["sources"])
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-systems-memory-')
+    make executable := build_native_executable(artifact, (Path(folder) / "memory_core"), assembler)
+    make result := subprocess["run"]([str(executable)], true, true, false, 10)
+    make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+    make _ := self["assertEqual"](result["stdout"], EXPECTED_OUTPUT)
+}
+
+craft NativeSystemsMemoryCoreTests__test_invalid_native_source_fails_closed(self) {
+    # py-with: self.assertRaises(NativeSystemsError)
+    make _ := emit_native_assembly("emit missing_system_symbol\n", "test:systems-memory-invalid", self["sources"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

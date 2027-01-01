@@ -1,0 +1,361 @@
+# Converted from Python: reaper/chat_assistant_ui.py
+# Target language: Reaper (.rpr)
+
+# Local-only Tk chat workspace for Reaper Studio.
+#
+# The assistant calls Reaper's own parser, type checker, language index and
+# formatter. No network transport, provider, model endpoint or API secret exists.
+# Generated code is previewed and reaches the editor or filesystem only on request.
+# py-import: from __future__ import annotations
+# py-import: import queue
+# py-import: import threading
+# py-import: from pathlib import Path
+# py-import: import tkinter as tk
+# py-import: from tkinter import filedialog, messagebox, ttk
+# py-import: from tkinter.scrolledtext import ScrolledText
+# py-import: from .chat_assistant import AssistantReply, ReaperChatAssistant
+# class ReaperChatWindow
+# A local programming workbench attached to the live Reaper Studio editor.
+craft ReaperChatWindow____init__(self, app) {
+    # py-assign: self.app = app
+    vary _tmp_assign := app
+    # py-assign: self.window = tk.Toplevel(app)
+    change _tmp_assign := tk["Toplevel"](app)
+    make _ := self["window"]["title"]("Reaper Chat · Local Code Brain")
+    make _ := self["window"]["geometry"]("1080x820")
+    make _ := self["window"]["minsize"](820, 620)
+    make _ := self["window"]["transient"](app)
+    # py-ann: self.history: list[dict[str, str]] = []
+    # py-ann: self.results: queue.Queue[tuple[str, object]] = queue.Queue()
+    # py-assign: self.current_code = ''
+    change _tmp_assign := ""
+    # py-assign: self.current_filename = ''
+    change _tmp_assign := ""
+    # py-assign: self.current_language = 'reaper'
+    change _tmp_assign := "reaper"
+    # py-assign: self.busy = False
+    change _tmp_assign := false
+    # py-assign: self.status_var = tk.StringVar(value='Локальное ядро готово · сеть не используется')
+    change _tmp_assign := tk["StringVar"]("Локальное ядро готово · сеть не используется")
+    # py-assign: self.assistant = ReaperChatAssistant()
+    change _tmp_assign := ReaperChatAssistant()
+    make _ := self["_build"]()
+    make _ := self["window"]["protocol"]("WM_DELETE_WINDOW", self["close"])
+    make _ := self["window"]["bind"]("<Control-Return>", self["_send_shortcut"])
+    make _ := self["window"]["bind"]("<Escape>", "lambda _event: self.close()")
+    make _ := self["window"]["after"](100, self["_drain_results"])
+    make _ := self["prompt"]["focus_set"]()
+}
+
+craft ReaperChatWindow___build(self) {
+    make root := ttk["Frame"](self["window"], 12)
+    make _ := root["pack"]("both", true)
+    make header := ttk["Frame"](root)
+    make _ := header["pack"]("x")
+    make _ := ttk["Label"](header, "Reaper Chat", "PaneTitle.TLabel")["pack"]("left")
+    # py-assign: self.train_button = ttk.Button(header, text='Обучить RVoid Transformer…', command=self.train_on_project)
+    vary _tmp_assign := ttk["Button"](header, "Обучить RVoid Transformer…", self["train_on_project"])
+    make _ := self["train_button"]["pack"]("right", [0, 8])
+    make _ := ttk["Button"](header, "Возможности ядра", self["show_capabilities"])["pack"]("right")
+    make _ := ttk["Label"](root, "Полностью локальный режим. Запросы обрабатываются внутренними анализаторами Reaper; исходник не покидает компьютер.", 1000)["pack"]("w", [3, 8])
+    make panes := ttk["Panedwindow"](root, "vertical")
+    make _ := panes["pack"]("both", true)
+    make conversation_frame := ttk["Frame"](panes)
+    make code_frame := ttk["Frame"](panes)
+    make _ := panes["add"](conversation_frame, 3)
+    make _ := panes["add"](code_frame, 2)
+    make _ := ttk["Label"](conversation_frame, "ДИАЛОГ")["pack"]("w", [0, 4])
+    # py-assign: self.conversation = ScrolledText(conversation_frame, wrap='word', height=14, state='disabled', font=('Segoe UI', 10), padx=10, pady=8)
+    change _tmp_assign := ScrolledText(conversation_frame, "word", 14, "disabled", ["Segoe UI", 10], 10, 8)
+    make _ := self["conversation"]["pack"]("both", true)
+    make code_header := ttk["Frame"](code_frame)
+    make _ := code_header["pack"]("x", [8, 4])
+    make _ := ttk["Label"](code_header, "ПРЕДПРОСМОТР КОДА")["pack"]("left")
+    # py-assign: self.code_name_var = tk.StringVar(value='Код пока не сгенерирован')
+    change _tmp_assign := tk["StringVar"]("Код пока не сгенерирован")
+    make _ := ttk["Label"](code_header, self["code_name_var"])["pack"]("right")
+    # py-assign: self.code_preview = ScrolledText(code_frame, wrap='none', height=9, state='disabled', font=('Cascadia Code', 10), padx=8, pady=6)
+    change _tmp_assign := ScrolledText(code_frame, "none", 9, "disabled", ["Cascadia Code", 10], 8, 6)
+    make _ := self["code_preview"]["pack"]("both", true)
+    make prompt_frame := ttk["LabelFrame"](root, "Ваш запрос", 8)
+    make _ := prompt_frame["pack"]("x", [10, 0])
+    # py-assign: self.prompt = ScrolledText(prompt_frame, wrap='word', height=4, font=('Segoe UI', 10))
+    change _tmp_assign := ScrolledText(prompt_frame, "word", 4, ["Segoe UI", 10])
+    make _ := self["prompt"]["pack"]("x", false)
+    make _ := ttk["Label"](prompt_frame, "Ctrl+Enter — отправить · Контекст редактора анализируется только локально")["pack"]("w", [6, 0])
+    make footer := ttk["Frame"](root)
+    make _ := footer["pack"]("x", [8, 0])
+    make _ := ttk["Label"](footer, self["status_var"])["pack"]("left", "x", true)
+    # py-assign: self.save_button = ttk.Button(footer, text='Сохранить как файл…', command=self.save_code, state='disabled')
+    change _tmp_assign := ttk["Button"](footer, "Сохранить как файл…", self["save_code"], "disabled")
+    make _ := self["save_button"]["pack"]("right", [6, 0])
+    # py-assign: self.apply_button = ttk.Button(footer, text='Вставить в редактор', command=self.apply_code, state='disabled')
+    change _tmp_assign := ttk["Button"](footer, "Вставить в редактор", self["apply_code"], "disabled")
+    make _ := self["apply_button"]["pack"]("right", [6, 0])
+    # py-assign: self.send_button = ttk.Button(footer, text='Обработать запрос', command=self.send, style='Primary.TButton')
+    change _tmp_assign := ttk["Button"](footer, "Обработать запрос", self["send"], "Primary.TButton")
+    make _ := self["send_button"]["pack"]("right")
+}
+
+craft ReaperChatWindow___append_message(self, speaker, message) {
+    make _ := self["conversation"]["configure"]("normal")
+    if self["conversation"]["get"]("1.0", "end-1c")["strip"]() {
+        make _ := self["conversation"]["insert"]("end", "\n\n")
+    }
+    make _ := self["conversation"]["insert"]("end", text(speaker) ++ "\n", ["speaker"])
+    make _ := self["conversation"]["insert"]("end", message["strip"]())
+    make _ := self["conversation"]["see"]("end")
+    make _ := self["conversation"]["configure"]("disabled")
+}
+
+craft ReaperChatWindow___send_shortcut(self, _event) {
+    make _ := self["send"]()
+    yield "break"
+}
+
+craft ReaperChatWindow___local_source_context(self) {
+    make editor := self["app"]["editor"]
+    # py-try
+    make selection := editor["tag_ranges"]("sel")
+    if (len(selection) >= 2) {
+        yield [editor["get"](selection[0], selection[1]), "выделенный фрагмент"]
+    }
+    # py-except tk.TclError
+    # pass
+    yield [self["app"]["_source"](), self["app"]["_source_name"]()]
+}
+
+craft ReaperChatWindow__send(self) {
+    if self["busy"] {
+        yield nothing
+    }
+    make prompt := self["prompt"]["get"]("1.0", "end-1c")["strip"]()
+    if (not prompt) {
+        make _ := self["status_var"]["set"]("Введите запрос.")
+        make _ := self["prompt"]["focus_set"]()
+        yield nothing
+    }
+    # py-assign: source_context, source_name = self._local_source_context()
+    vary _tmp_assign := self["_local_source_context"]()
+    make source_context := _tmp_assign[0]
+    make source_name := _tmp_assign[1]
+    make previous_history := list(self["history"])
+    make _ := self["prompt"]["delete"]("1.0", "end")
+    make _ := self["_append_message"]("ВЫ", prompt)
+    # py-assign: self.busy = True
+    change _tmp_assign := true
+    make _ := self["send_button"]["configure"]("disabled")
+    make _ := self["status_var"]["set"]("Выполняется локальный анализ Reaper…")
+    craft worker() {
+        # py-try
+        make reply := self["assistant"]["ask"](prompt, previous_history, source_context, source_name)
+        # py-except Exception
+        make _ := self["results"]["put"](["error", text(type(error)["__name__"]) ++ ": " ++ text(error)])
+    }
+
+    make _ := threading["Thread"](worker, "reaper-local-chat", true)["start"]()
+}
+
+craft ReaperChatWindow__train_on_project(self) {
+    # Train RVoid from a user-selected local workspace; never uploads source.
+    if self["busy"] {
+        yield nothing
+    }
+    vary root := getattr(self["app"], "project_root", nothing)
+    if (root == nothing) {
+        make current_file := getattr(self["app"], "current_file", nothing)
+        change root := pick((current_file != nothing), current_file["parent"], nothing)
+    }
+    if ((root == nothing) or (not Path(root)["is_dir"]())) {
+        make selected := filedialog["askdirectory"](self["window"], "Выбрать локальный проект для обучения RVoid Transformer")
+        if (not selected) {
+            yield nothing
+        }
+        change root := Path(selected)
+    } else {
+        change root := Path(root)
+    }
+    if (not messagebox["askyesno"]("Обучение RVoid Transformer", ("RVoid локально проиндексирует исходники выбранной папки и сохранит веса в пользовательскую папку Reaper. Данные не отправляются по сети. Продолжить?\n\n" + str(root)), self["window"])) {
+        yield nothing
+    }
+    # py-assign: self.busy = True
+    vary _tmp_assign := true
+    make _ := self["send_button"]["configure"]("disabled")
+    make _ := self["train_button"]["configure"]("disabled")
+    make _ := self["status_var"]["set"]("RVoid Transformer обучается на локальных исходниках…")
+    craft worker() {
+        # py-try
+        # py-assign: report, artifact, info = self.assistant.train_transformer_project(str(root), steps=100)
+        vary _tmp_assign := self["assistant"]["train_transformer_project"](str(root), 100)
+        make report := _tmp_assign[0]
+        make artifact := _tmp_assign[1]
+        make info := _tmp_assign[2]
+        # py-except Exception
+        make _ := self["results"]["put"](["error", "RVoid training: " ++ text(type(error)["__name__"]) ++ ": " ++ text(error)])
+    }
+
+    make _ := threading["Thread"](worker, "rvoid-local-training", true)["start"]()
+}
+
+craft ReaperChatWindow___drain_results(self) {
+    # py-try
+    while true {
+        # py-assign: kind, payload = self.results.get_nowait()
+        vary _tmp_assign := self["results"]["get_nowait"]()
+        make kind := _tmp_assign[0]
+        make payload := _tmp_assign[1]
+        # py-assign: self.busy = False
+        vary _tmp_assign := false
+        make _ := self["send_button"]["configure"]("normal")
+        make _ := self["train_button"]["configure"]("normal")
+        if (kind == "trained") {
+            # py-assign: report, artifact, info, root = payload
+            vary _tmp_assign := payload
+            make report := _tmp_assign[0]
+            make artifact := _tmp_assign[1]
+            make info := _tmp_assign[2]
+            make root := _tmp_assign[3]
+            make message := "RVoid Transformer обучен на локальном корпусе проекта.\nПроект: " ++ text(root) ++ "\nДокументов: " ++ text(report["documents"]) ++ "; байт-токенов: " ++ text(report["training_tokens"]) ++ "; шагов AdamW: " ++ text(report["steps"]) ++ "; начальный loss: " ++ text(report["initial_loss"]) ++ "; итоговый loss: " ++ text(report["final_loss"]) ++ "; validation loss: " ++ text(report["validation_loss"]) ++ "\nBackend: " ++ text(info["get"]("tensor_backend")) ++ "; параметры: " ++ text(info["get"]("parameters")) ++ "\nSHA-256: " ++ text(report["checkpoint_sha256"]) ++ "\nCheckpoint: " ++ text(artifact)
+            make _ := self["_append_message"]("RVOID · ОБУЧЕНИЕ ЗАВЕРШЕНО", message)
+            make _ := self["status_var"]["set"]("Локальный RVoid Transformer обучен и сохранён.")
+            continue
+        }
+        if (kind == "error") {
+            make _ := self["status_var"]["set"]("Локальная операция остановлена")
+            make _ := self["_append_message"]("REAPER CHAT · ОШИБКА", str(payload))
+            continue
+        }
+        # py-assign: prompt, reply = payload
+        vary _tmp_assign := payload
+        make prompt := _tmp_assign[0]
+        make reply := _tmp_assign[1]
+        if (not isinstance(reply, AssistantReply)) {
+            make _ := self["_append_message"]("REAPER CHAT · ОШИБКА", "Получен неизвестный локальный результат.")
+            continue
+        }
+        make _ := self["history"]["append"]({"role": "user", "content": prompt})
+        vary assistant_history := reply["reply"]
+        if reply["code"] {
+            change assistant_history := (assistant_history + ("\n\nСгенерированный код:\n" + reply["code"]))
+        }
+        make _ := self["history"]["append"]({"role": "assistant", "content": assistant_history})
+        # py-assign: self.history = self.history[-12:]
+        vary _tmp_assign := self["history"][slice_range((-12), nothing)]
+        make _ := self["_append_message"]("REAPER CHAT · ЛОКАЛЬНО", (reply["reply"] or "Обработка завершена."))
+        # py-assign: self.current_code = reply.code
+        vary _tmp_assign := reply["code"]
+        # py-assign: self.current_filename = reply.filename
+        vary _tmp_assign := reply["filename"]
+        # py-assign: self.current_language = reply.language
+        vary _tmp_assign := reply["language"]
+        make _ := self["_show_code"](reply)
+        make _ := self["status_var"]["set"](pick(reply["code"], "Локальный код проверен и готов к применению.", "Локальный анализ завершён."))
+    }
+    # py-except queue.Empty
+    # pass
+    # py-try
+    if self["window"]["winfo_exists"]() {
+        make _ := self["window"]["after"](100, self["_drain_results"])
+    }
+    # py-except tk.TclError
+    yield nothing
+}
+
+craft ReaperChatWindow___show_code(self, reply) {
+    make _ := self["code_preview"]["configure"]("normal")
+    make _ := self["code_preview"]["delete"]("1.0", "end")
+    if reply["code"] {
+        make _ := self["code_preview"]["insert"]("1.0", reply["code"])
+        make _ := self["code_name_var"]["set"](text((reply["filename"] or "без имени")) ++ " · " ++ text(reply["language"]))
+        make _ := self["apply_button"]["configure"]("normal")
+        make _ := self["save_button"]["configure"]("normal")
+    } else {
+        make _ := self["code_preview"]["insert"]("1.0", "Локальное ядро не создало исходник для этого запроса. См. ответ: неизвестные возможности не имитируются.")
+        make _ := self["code_name_var"]["set"]("Нет исходного кода")
+        make _ := self["apply_button"]["configure"]("disabled")
+        make _ := self["save_button"]["configure"]("disabled")
+    }
+    make _ := self["code_preview"]["configure"]("disabled")
+}
+
+craft ReaperChatWindow__apply_code(self) {
+    make code := self["current_code"]
+    if (not code) {
+        yield nothing
+    }
+    make editor := self["app"]["editor"]
+    # py-try
+    vary selection := editor["tag_ranges"]("sel")
+    # py-except tk.TclError
+    change selection := []
+    if (len(selection) >= 2) {
+        make _ := editor["delete"](selection[0], selection[1])
+        make _ := editor["insert"](selection[0], code)
+        vary target := "выделенный фрагмент"
+    } else {
+        make approved := messagebox["askyesno"]("Заменить содержимое редактора?", "Выделение не выбрано. Заменить весь текущий текст редактора сгенерированным кодом?", self["window"])
+        if (not approved) {
+            yield nothing
+        }
+        make _ := editor["delete"]("1.0", "end")
+        make _ := editor["insert"]("1.0", code)
+        vary target := "текущий документ"
+    }
+    # py-try
+    make _ := editor["edit_modified"](true)
+    make _ := self["app"]["_on_modified"]()
+    make _ := self["app"]["_schedule_highlight"]()
+    make _ := self["app"]["status"]["set"](("Reaper Chat · код вставлен в " + target))
+    # py-except (AttributeError, tk.TclError)
+    make _ := self["status_var"]["set"]("Код вставлен в редактор.")
+    make _ := self["status_var"]["set"]("Код вставлен. Сохраните и проверьте его перед запуском.")
+}
+
+craft ReaperChatWindow__save_code(self) {
+    if (not self["current_code"]) {
+        yield nothing
+    }
+    if (not self["app"]["_confirm_discard"]()) {
+        yield nothing
+    }
+    vary default_name := (self["current_filename"] or "generated.rpr")
+    if (not Path(default_name)["suffix"]) {
+        change default_name := (default_name + ".rpr")
+    }
+    make filename := filedialog["asksaveasfilename"](self["window"], "Сохранить сгенерированный код", default_name, ".rpr", [["Reaper source", "*.rpr"], ["All files", "*.*"]])
+    if (not filename) {
+        yield nothing
+    }
+    make path := Path(filename)
+    # py-try
+    make _ := path["write_text"](self["current_code"], "utf-8", "\n")
+    # py-except OSError
+    make _ := messagebox["showerror"]("Не удалось сохранить код", str(error), self["window"])
+    yield nothing
+    make _ := self["app"]["_load_file"](path)
+    make _ := self["status_var"]["set"]("Локальный файл создан и открыт в Studio: " ++ text(path["name"]))
+}
+
+craft ReaperChatWindow__show_capabilities(self) {
+    make window := tk["Toplevel"](self["window"])
+    make _ := window["title"]("Внутренние возможности Reaper Chat")
+    make _ := window["geometry"]("640x420")
+    make _ := window["transient"](self["window"])
+    make frame := ttk["Frame"](window, 14)
+    make _ := frame["pack"]("both", true)
+    make _ := ttk["Label"](frame, "REAPER LOCAL CODE BRAIN", "PaneTitle.TLabel")["pack"]("w", [0, 8])
+    make _ := ttk["Label"](frame, "Все действия выполняются внутри процесса Reaper. Интернет и внешние AI-сервисы не используются.", 580)["pack"]("w", [0, 10])
+    make listing := ScrolledText(frame, "word", 12)
+    make _ := listing["pack"]("both", true)
+    make _ := listing["insert"]("1.0", "\n"["join"]("('• ' + item for item in self.assistant.capabilities())"))
+    make _ := listing["configure"]("disabled")
+    make _ := ttk["Button"](frame, "Закрыть", window["destroy"])["pack"]("e", [10, 0])
+    make _ := window["grab_set"]()
+}
+
+craft ReaperChatWindow__close(self) {
+    # py-try
+    make _ := self["window"]["destroy"]()
+    # py-except tk.TclError
+    # pass
+}

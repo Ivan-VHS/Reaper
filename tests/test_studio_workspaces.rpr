@@ -1,0 +1,47 @@
+# Converted from Python: tests/test_studio_workspaces.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from reaper.studio_workspaces import STUDIO_WORKSPACES, WORKSPACE_BY_ID, get_workspace
+# class StudioWorkspacesTests(unittest.TestCase)
+craft StudioWorkspacesTests__test_workspace_ids_are_unique_and_non_empty(self) {
+    make ids := "[workspace.id for workspace in STUDIO_WORKSPACES]"
+    make _ := self["assertEqual"](len(ids), len(set(ids)))
+    make _ := self["assertTrue"](all(ids))
+}
+
+craft StudioWorkspacesTests__test_core_workspace_modules_are_registered(self) {
+    make _ := self["assertEqual"](set(WORKSPACE_BY_ID), ["ide", "engine", "visual", "runtime", "embedded", "products", "research"])
+}
+
+craft StudioWorkspacesTests__test_lookup_returns_the_canonical_workspace(self) {
+    make _ := self["assertIs"](get_workspace("engine"), WORKSPACE_BY_ID["engine"])
+}
+
+craft StudioWorkspacesTests__test_unknown_workspace_is_rejected(self) {
+    # py-with: self.assertRaises(KeyError)
+    make _ := get_workspace("not-a-real-workspace")
+}
+
+craft StudioWorkspacesTests__test_registered_source_paths_exist_in_repository(self) {
+    make repository_root := Path(__file__)["resolve"]()["parents"][1]
+    make missing := "[source_path for workspace in STUDIO_WORKSPACES for source_path in workspace.source_paths if not (repository_root / source_path).is_file()]"
+    make _ := self["assertEqual"](missing, [])
+}
+
+craft StudioWorkspacesTests__test_source_paths_are_repository_relative_and_normalized(self) {
+    each workspace in STUDIO_WORKSPACES {
+        each source_path in workspace["source_paths"] {
+            make path := PurePosixPath(source_path)
+            make _ := self["assertFalse"](path["is_absolute"](), source_path)
+            make _ := self["assertNotIn"]("..", path["parts"], source_path)
+            make _ := self["assertTrue"](source_path, "empty source path")
+        }
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

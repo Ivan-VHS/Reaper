@@ -1,0 +1,527 @@
+# Converted from Python: reaper/semantic_security.py
+# Target language: Reaper (.rpr)
+
+# Unified type, effect, proof and affine-capability analysis for Reaper.
+#
+# This module composes the existing source checker and capability authority. It
+# does not add syntax, issue host grants, or turn proof records into executable
+# authority. Native hosts may mirror the verified result through semantic_gate.h.
+# py-import: from __future__ import annotations
+# py-import: from collections import defaultdict
+# py-import: from collections.abc import Iterable, Iterator, Mapping
+# py-import: from contextlib import contextmanager
+# py-import: from dataclasses import dataclass
+# py-import: import hashlib
+# py-import: import json
+# py-import: import re
+# py-import: import threading
+# py-import: from types import MappingProxyType
+# py-import: from typing import Any
+# py-import: from .capabilities import CapabilityAuthority, CapabilityDenied, CapabilityToken
+# py-import: from .platform_v2.types import TypeRef, TypeSystem, parse_type
+# class SemanticSecurityError(ValueError)
+# Base error with a stable Reaper diagnostic code.
+craft SemanticSecurityError____init__(self, code, message) {
+    make _ := super()["__init__"](message)
+    # py-assign: self.code = code
+    vary _tmp_assign := code
+}
+
+# class TypeConstraintError(SemanticSecurityError)
+# A type equation could not be unified safely.
+# class EffectRowError(SemanticSecurityError)
+# An effect row is malformed or cannot satisfy an inclusion constraint.
+# class AffineCapabilityError(CapabilityDenied)
+# An affine capability token has already been consumed.
+# class TypeEquation
+# py-ann: left: str | TypeRef
+# py-ann: right: str | TypeRef
+make subject := "type constraint"
+craft TypeEquation____post_init__(self) {
+    if ((not isinstance(self["subject"], str)) or (not self["subject"]["strip"]()) or (len(self["subject"]) > 160)) {
+        # py-stmt: raise TypeConstraintError('RPR-TS0003', 'type constraint subject must be bounded non-empty text')
+    }
+    each expression in [self["left"], self["right"]] {
+        if (isinstance(expression, str) and (len(expression) > 1024)) {
+            # py-stmt: raise TypeConstraintError('RPR-TS0003', 'type expression exceeds 1024 characters')
+        }
+        # py-try
+        make _ := parse_type(expression)
+        # py-except (TypeError, ValueError)
+        # py-stmt: raise TypeConstraintError('RPR-TS0003', f'invalid type expression: {error}') from error
+    }
+}
+
+# class TypeSolution
+# py-ann: substitutions: tuple[tuple[str, str], ...]
+craft TypeSolution__as_dict(self) {
+    yield dict(self["substitutions"])
+}
+
+# class TypeConstraintSolver
+# First-order unifier over Reaper TypeRef values with a strict occurs check.
+#
+#     Variables are explicit. Constructor and reference types are invariant in
+#     this v1 solver; source-level numeric widening remains owned by TypeChecker.
+#
+make MAX_VARIABLES := 128
+make MAX_EQUATIONS := 256
+craft TypeConstraintSolver____init__(self, type_variables) {
+    make values := tuple(type_variables)
+    if (len(values) > self["MAX_VARIABLES"]) {
+        # py-stmt: raise TypeConstraintError('RPR-TS0003', 'type-variable limit exceeded')
+    }
+    if any("(not isinstance(item, str) or not re.fullmatch('[A-Z][A-Za-z0-9_]{0,63}', item) for item in values)") {
+        # py-stmt: raise TypeConstraintError('RPR-TS0003', 'type variables must use bounded UpperCamel identifiers')
+    }
+    if (len(set(values)) != len(values)) {
+        # py-stmt: raise TypeConstraintError('RPR-TS0003', 'type variable list contains duplicates')
+    }
+    # py-assign: self.variables = frozenset(values)
+    vary _tmp_assign := frozenset(values)
+    # py-assign: self.type_system = type_system or TypeSystem()
+    change _tmp_assign := (type_system or TypeSystem())
+    # py-ann: self._substitutions: dict[str, TypeRef] = {}
+}
+
+craft TypeConstraintSolver___is_variable(self, value) {
+    yield ((not value["reference"]) and (not value["arguments"]) and (value["name"] in self["variables"]))
+}
+
+craft TypeConstraintSolver___apply(self, value) {
+    if (self["_is_variable"](value) and (value["name"] in self["_substitutions"])) {
+        yield self["_apply"](self["_substitutions"][value["name"]])
+    }
+    make arguments := tuple("(self._apply(item) for item in value.arguments)")
+    yield TypeRef(value["name"], arguments, value["reference"], value["mutable"])
+}
+
+craft TypeConstraintSolver___occurs(self, variable, value) {
+    change value := self["_apply"](value)
+    if ((value["name"] == variable) and (not value["arguments"])) {
+        yield true
+    }
+    yield any("(self._occurs(variable, child) for child in value.arguments)")
+}
+
+craft TypeConstraintSolver___bind(self, variable, value) {
+    change value := self["_apply"](value)
+    if (self["_is_variable"](value) and (value["name"] == variable)) {
+        yield nothing
+    }
+    if self["_occurs"](variable, value) {
+        # py-stmt: raise TypeConstraintError('RPR-TS0002', f'occurs check rejected recursive type {variable} = {value}')
+    }
+    make errors := self["type_system"]["validate"](value, self["variables"])
+    if errors {
+        # py-stmt: raise TypeConstraintError('RPR-TS0003', '; '.join(errors))
+    }
+    # py-assign: self._substitutions[variable] = value
+    vary _tmp_assign := value
+}
+
+craft TypeConstraintSolver___unify(self, left, right, subject) {
+    change left := self["_apply"](left)
+    change right := self["_apply"](right)
+    if (left == right) {
+        yield nothing
+    }
+    if self["_is_variable"](left) {
+        make _ := self["_bind"](left["name"], right)
+        yield nothing
+    }
+    if self["_is_variable"](right) {
+        make _ := self["_bind"](right["name"], left)
+        yield nothing
+    }
+    if ((left["reference"] != right["reference"]) or (left["mutable"] != right["mutable"])) {
+        # py-stmt: raise TypeConstraintError('RPR-TS0001', f'{subject}: incompatible reference qualifiers {left} and {right}')
+    }
+    if left["reference"] {
+        make _ := self["_unify"](TypeRef(left["name"], left["arguments"]), TypeRef(right["name"], right["arguments"]), subject)
+        yield nothing
+    }
+    if ((left["name"] != right["name"]) or (len(left["arguments"]) != len(right["arguments"]))) {
+        # py-stmt: raise TypeConstraintError('RPR-TS0001', f'{subject}: cannot unify {left} with {right}')
+    }
+    each _item in zip(left["arguments"], right["arguments"]) {
+        make _ := self["_unify"](first, second, subject)
+    }
+}
+
+craft TypeConstraintSolver__solve(self, equations) {
+    make rows := tuple(equations)
+    if (len(rows) > self["MAX_EQUATIONS"]) {
+        # py-stmt: raise TypeConstraintError('RPR-TS0003', 'type-equation limit exceeded')
+    }
+    make _ := self["_substitutions"]["clear"]()
+    each equation in rows {
+        if (not isinstance(equation, TypeEquation)) {
+            # py-stmt: raise TypeConstraintError('RPR-TS0003', 'solver input must contain TypeEquation values')
+        }
+        make _ := self["_unify"](parse_type(equation["left"]), parse_type(equation["right"]), equation["subject"])
+    }
+    make resolved := "{name: str(self._apply(value)) for name, value in sorted(self._substitutions.items())}"
+    yield TypeSolution(tuple(resolved["items"]()))
+}
+
+craft _source_effects() {
+    # py-import: from .typecheck import SUPPORTED_EFFECTS
+    yield SUPPORTED_EFFECTS
+}
+
+# class EffectRow
+make labels := []
+make tail := nothing
+craft EffectRow____post_init__(self) {
+    if isinstance(self["labels"], [str, bytes]) {
+        # py-stmt: raise EffectRowError('RPR-ER0001', 'effect labels must be a sequence, not text')
+    }
+    # py-try
+    make values := tuple(self["labels"])
+    # py-except TypeError
+    # py-stmt: raise EffectRowError('RPR-ER0001', 'effect labels must be iterable') from error
+    if any("(not isinstance(item, str) for item in values)") {
+        # py-stmt: raise EffectRowError('RPR-ER0001', 'effect labels must be text')
+    }
+    make supported := _source_effects()
+    if ((len(values) > 32) or (len(set(values)) != len(values))) {
+        # py-stmt: raise EffectRowError('RPR-ER0001', 'effect row must contain at most 32 unique labels')
+    }
+    make unknown := sorted("(item for item in values if item not in supported)")
+    if unknown {
+        # py-stmt: raise EffectRowError('RPR-ER0001', 'unknown source effect(s): ' + ', '.join(unknown))
+    }
+    if ((self["tail"] != nothing) and ((not isinstance(self["tail"], str)) or (not re["fullmatch"]("[A-Z][A-Za-z0-9_]{0,63}", self["tail"])))) {
+        # py-stmt: raise EffectRowError('RPR-ER0002', 'effect-row tail must be a bounded UpperCamel identifier')
+    }
+    make _ := object["__setattr__"](self, "labels", tuple(sorted(values)))
+}
+
+# class EffectRowSolver
+# Checks effect inclusion and accumulates labels into an open declared tail.
+craft EffectRowSolver____init__(self) {
+    # py-ann: self._bindings: dict[str, set[str]] = defaultdict(set)
+}
+
+craft EffectRowSolver__require_subset(self, required, declared) {
+    if ((not isinstance(required, EffectRow)) or (not isinstance(declared, EffectRow))) {
+        # py-stmt: raise EffectRowError('RPR-ER0001', 'effect constraints must use EffectRow values')
+    }
+    if ((required["tail"] != nothing) and (required["tail"] != declared["tail"])) {
+        # py-stmt: raise EffectRowError('RPR-ER0002', f'{subject}: unresolved required row tail {required.tail}')
+    }
+    make missing := (set(required["labels"]) - set(declared["labels"]))
+    if (not missing) {
+        yield nothing
+    }
+    if (declared["tail"] == nothing) {
+        # py-stmt: raise EffectRowError('RPR-ER0001', f'{subject}: declared row omits ' + ', '.join(sorted(missing)))
+    }
+    make _ := self["_bindings"][declared["tail"]]["update"](missing)
+}
+
+# @property
+craft EffectRowSolver__bindings(self) {
+    yield tuple("((name, tuple(sorted(labels))) for name, labels in sorted(self._bindings.items()))")
+}
+
+# class CapabilityUse
+# py-ann: token: CapabilityToken
+# py-ann: principal: str
+# py-ann: resource: str
+# py-ann: action: str
+make affine := true
+# class AffineCapabilityLedger
+# One-shot use ledger layered over the existing HMAC authority.
+#
+#     The authority lock remains held for the protected operation. An affine
+#     token is consumed after authorization succeeds, even if the operation body
+#     subsequently raises. This is a process-local linear-use guard, not an OS
+#     sandbox or a replacement for host isolation.
+#
+craft AffineCapabilityLedger____init__(self, authority) {
+    if (not isinstance(authority, CapabilityAuthority)) {
+        # py-stmt: raise TypeError('ledger requires a CapabilityAuthority')
+    }
+    if (isinstance(max_consumed, bool) or (not isinstance(max_consumed, int)) or (not ((1 <= max_consumed) and (max_consumed <= 1000000)))) {
+        # py-stmt: raise ValueError('max_consumed must be within 1..1000000')
+    }
+    # py-assign: self.authority = authority
+    vary _tmp_assign := authority
+    # py-assign: self.max_consumed = max_consumed
+    change _tmp_assign := max_consumed
+    # py-ann: self._consumed: set[str] = set()
+    # py-assign: self._lock = threading.RLock()
+    change _tmp_assign := threading["RLock"]()
+}
+
+# @contextmanager
+craft AffineCapabilityLedger__authorized(self, use) {
+    if (not isinstance(use, CapabilityUse)) {
+        # py-stmt: raise TypeError('authorized() requires a CapabilityUse')
+    }
+    if (not isinstance(use["affine"], bool)) {
+        # py-stmt: raise TypeError('affine must be boolean')
+    }
+    make token_id := getattr(use["token"], "token_id", nothing)
+    if ((not isinstance(token_id, str)) or (not token_id)) {
+        # py-stmt: raise CapabilityDenied('capability token has no valid identity')
+    }
+    # py-with: self._lock
+    if (use["affine"] and (token_id in self["_consumed"])) {
+        # py-stmt: raise AffineCapabilityError('RPR-CAP0002: affine capability was already consumed')
+    }
+    # py-with: self.authority.authorized(use.token, principal=use.principal, resource=use.resource, action=use.action)
+    if use["affine"] {
+        if (len(self["_consumed"]) >= self["max_consumed"]) {
+            # py-stmt: raise CapabilityDenied('affine capability ledger limit reached')
+        }
+        make _ := self["_consumed"]["add"](token_id)
+    }
+    make _ := "(yield decision)"
+}
+
+craft AffineCapabilityLedger__consume(self, use) {
+    # py-with: self.authorized(use)
+    yield decision
+}
+
+# @property
+craft AffineCapabilityLedger__consumed_count(self) {
+    # py-with: self._lock
+    yield len(self["_consumed"])
+}
+
+# class ProofNode
+# py-ann: proof_id: str
+# py-ann: kind: str
+# py-ann: subject: str
+# py-ann: outcome: str
+make evidence := []
+craft ProofNode__as_dict(self) {
+    yield {"id": self["proof_id"], "kind": self["kind"], "subject": self["subject"], "outcome": self["outcome"], "evidence": dict(self["evidence"])}
+}
+
+make _PROOF_BITS := MappingProxyType({"type": bin_op("LShift", 1, 0), "effect-row": bin_op("LShift", 1, 1), "ownership": bin_op("LShift", 1, 2), "capability": bin_op("LShift", 1, 3)})
+craft _proof_node(kind, subject, outcome, evidence) {
+    make encoded := tuple(sorted("((str(key), str(value)) for key, value in (evidence or {}).items())"))
+    make stable_payload := json["dumps"]([kind, subject, outcome, encoded], false, [",", ":"])
+    make stable := hashlib["sha256"](stable_payload["encode"]("utf-8"))["hexdigest"]()[slice_range(0, 16)]
+    yield ProofNode(text(kind) ++ "/" ++ text(stable), kind, subject, outcome, encoded)
+}
+
+craft _proof_payload(source_sha256, nodes) {
+    yield {"schema": "reaper.semantic-proof-ir.v1", "version": 1, "source_sha256": source_sha256, "nodes": "[item.as_dict() for item in nodes]"}
+}
+
+# class ProofIR
+# py-ann: source_sha256: str
+# py-ann: nodes: tuple[ProofNode, ...]
+# py-ann: digest: str
+# @classmethod
+craft ProofIR__create(cls, source_sha256, nodes) {
+    make source_nodes := tuple(sorted(nodes, "lambda item: (item.proof_id, item.subject, item.outcome, item.evidence)"))
+    make counts := {}
+    make normalized := []
+    each item in source_nodes {
+        make occurrence := (counts["get"](item["proof_id"], 0) + 1)
+        # py-assign: counts[item.proof_id] = occurrence
+        vary _tmp_assign := occurrence
+        make proof_id := pick((occurrence == 1), item["proof_id"], text(item["proof_id"]) ++ "-" ++ text(occurrence))
+        make _ := normalized["append"](ProofNode(proof_id, item["kind"], item["subject"], item["outcome"], item["evidence"]))
+    }
+    make ordered := tuple(normalized)
+    make payload := _proof_payload(source_sha256, ordered)
+    make digest := hashlib["sha256"](json["dumps"](payload, false, true, [",", ":"])["encode"]("utf-8"))["hexdigest"]()
+    yield cls(source_sha256, ordered, digest)
+}
+
+craft ProofIR__verify_integrity(self) {
+    if ((not re["fullmatch"]("[0-9a-f]{64}", self["source_sha256"])) or (not re["fullmatch"]("[0-9a-f]{64}", self["digest"]))) {
+        yield false
+    }
+    if (len("{item.proof_id for item in self.nodes}") != len(self["nodes"])) {
+        yield false
+    }
+    make payload := _proof_payload(self["source_sha256"], self["nodes"])
+    make expected := hashlib["sha256"](json["dumps"](payload, false, true, [",", ":"])["encode"]("utf-8"))["hexdigest"]()
+    yield (expected == self["digest"])
+}
+
+# @property
+craft ProofIR__verified_mask(self) {
+    vary mask := 0
+    each _item in _PROOF_BITS["items"]() {
+        make matching := "[item for item in self.nodes if item.kind == kind]"
+        if (matching and all("(item.outcome == 'verified' for item in matching)")) {
+            # py-aug: mask |= bit
+        }
+    }
+    yield mask
+}
+
+# @property
+craft ProofIR__accepted(self) {
+    yield (self["verify_integrity"]() and bool(self["nodes"]) and all("(item.outcome == 'verified' for item in self.nodes)"))
+}
+
+craft ProofIR__as_dict(self) {
+    yield {"digest": self["digest"], "integrity_valid": self["verify_integrity"](), "accepted": self["accepted"], "verified_mask": self["verified_mask"]}
+}
+
+# class SemanticSecurityDiagnostic
+# py-ann: code: str
+# py-ann: message: str
+# py-ann: subject: str
+make severity := "error"
+craft SemanticSecurityDiagnostic__as_dict(self) {
+    yield {"code": self["code"], "message": self["message"], "subject": self["subject"], "severity": self["severity"]}
+}
+
+# class EffectRowConstraint
+# py-ann: subject: str
+# py-ann: required: EffectRow
+# py-ann: declared: EffectRow
+# class SemanticSecurityReport
+# py-ann: filename: str
+# py-ann: static_result: Any
+# py-ann: type_solution: TypeSolution | None
+# py-ann: effect_bindings: tuple[tuple[str, tuple[str, ...]], ...]
+# py-ann: proof_ir: ProofIR
+# py-ann: diagnostics: tuple[SemanticSecurityDiagnostic, ...]
+# py-ann: authorized_actions: tuple[str, ...]
+# @property
+craft SemanticSecurityReport__ok(self) {
+    yield (bool(self["static_result"]["ok"]) and self["proof_ir"]["verify_integrity"]() and (not any("(item.outcome == 'rejected' for item in self.proof_ir.nodes)")) and (not any("(item.severity == 'error' for item in self.diagnostics)")))
+}
+
+craft SemanticSecurityReport__as_dict(self) {
+    yield {"schema": "reaper.semantic-security-report.v1", "ok": self["ok"], "file": self["filename"], "typecheck": self["static_result"]["as_dict"](), "type_solution": pick(self["type_solution"], self["type_solution"]["as_dict"](), {}), "effect_bindings": "{name: list(labels) for name, labels in self.effect_bindings}", "authorized_actions": list(self["authorized_actions"]), "proof_ir": self["proof_ir"]["as_dict"](), "diagnostics": "[item.as_dict() for item in self.diagnostics]"}
+}
+
+craft analyze_source(source, filename) {
+    # Run Reaper's source checker and produce one integrated proof report.
+    if (not isinstance(source, str)) {
+        # py-stmt: raise TypeError('source must be text')
+    }
+    # py-import: from .typecheck import check_source
+    make checked := check_source(source, filename)
+    make source_digest := hashlib["sha256"](source["encode"]("utf-8"))["hexdigest"]()
+    make diagnostics := []
+    make nodes := []
+    make type_errors := "[item for item in checked.diagnostics if item.code.startswith('RPR-T') and item.severity == 'error']"
+    make _ := nodes["append"](_proof_node("type", "source-typecheck", pick(type_errors, "rejected", "verified"), {"diagnostic_count": len(type_errors), "engine": "Reaper TypeChecker"}))
+    make ownership_issues := "[item for item in checked.diagnostics if item.code.startswith('RPR-O') and item.severity in {'error', 'warning'}]"
+    make _ := nodes["append"](_proof_node("ownership", "source-resource-ownership", pick(ownership_issues, "rejected", "verified"), {"diagnostic_count": len(ownership_issues), "engine": "Reaper ownership checker"}))
+    vary solution := nothing
+    make equations := tuple(type_equations)
+    if equations {
+        # py-try
+        change solution := TypeConstraintSolver(type_variables)["solve"](equations)
+        make _ := nodes["append"](_proof_node("type", "explicit-type-constraints", "verified", {"equation_count": len(equations), "substitutions": json["dumps"](solution["as_dict"](), true)}))
+        # py-except (TypeConstraintError, TypeError, ValueError)
+        make code := pick(isinstance(error, SemanticSecurityError), error["code"], "RPR-TS0003")
+        make _ := diagnostics["append"](SemanticSecurityDiagnostic(code, str(error), "explicit-type-constraints"))
+        make _ := nodes["append"](_proof_node("type", "explicit-type-constraints", "rejected", {"error": str(error)}))
+    }
+    make effect_solver := EffectRowSolver()
+    make effect_constraints_to_check := list(effect_constraints)
+    each summary in checked["function_effects"] {
+        if (summary["declared_effects"] == nothing) {
+            if summary["inferred_effects"] {
+                make _ := nodes["append"](_proof_node("effect-row", "function:" ++ text(summary["name"]), "unverified", {"inferred": ","["join"](summary["inferred_effects"]), "declared": "none"}))
+            }
+            continue
+        }
+        make _ := effect_constraints_to_check["append"](EffectRowConstraint("function:" ++ text(summary["name"]), EffectRow(tuple(summary["inferred_effects"])), EffectRow(tuple(summary["declared_effects"]))))
+    }
+    each constraint in effect_constraints_to_check {
+        # py-try
+        make _ := effect_solver["require_subset"](constraint["required"], constraint["declared"], constraint["subject"])
+        make _ := nodes["append"](_proof_node("effect-row", constraint["subject"], "verified", {"required": ","["join"](constraint["required"]["labels"]), "declared": ","["join"](constraint["declared"]["labels"]), "tail": (constraint["declared"]["tail"] or "")}))
+        # py-except EffectRowError
+        make _ := diagnostics["append"](SemanticSecurityDiagnostic(error["code"], str(error), constraint["subject"]))
+        make _ := nodes["append"](_proof_node("effect-row", constraint["subject"], "rejected", {"required": ","["join"](constraint["required"]["labels"]), "declared": ","["join"](constraint["declared"]["labels"])}))
+    }
+    make uses := tuple(capability_uses)
+    if (uses and (capability_ledger == nothing)) {
+        make _ := diagnostics["append"](SemanticSecurityDiagnostic("RPR-CAP0001", "capability uses require an AffineCapabilityLedger", "capability-uses"))
+        each _item in enumerate(uses) {
+            make _ := nodes["append"](_proof_node("capability", "use:" ++ text(index), "rejected", {"reason": "missing ledger"}))
+        }
+    } else {
+        if (capability_ledger != nothing) {
+            each _item in enumerate(uses) {
+                make subject := text(use["principal"]) ++ ":" ++ text(use["resource"]) ++ ":" ++ text(use["action"])
+                # py-try
+                make decision := capability_ledger["consume"](use)
+                make _ := nodes["append"](_proof_node("capability", subject, "verified", {"principal": decision["principal"], "resource": decision["resource"], "action": decision["action"], "mode": pick(use["affine"], "affine", "reusable")}))
+                # py-except CapabilityDenied
+                make _ := diagnostics["append"](SemanticSecurityDiagnostic("RPR-CAP0002", str(error), subject))
+                make _ := nodes["append"](_proof_node("capability", (subject + ":" ++ text(index)), "rejected", {"reason": str(error)}))
+            }
+        }
+    }
+    make proof_ir := ProofIR["create"](source_digest, nodes)
+    yield SemanticSecurityReport(filename, checked, solution, effect_solver["bindings"], proof_ir, tuple(diagnostics), tuple("(item.subject for item in nodes if item.kind == 'capability' and item.outcome == 'verified')"))
+}
+
+make _EFFECT_BITS := MappingProxyType({"bridge": bin_op("LShift", 1, 0), "clock": bin_op("LShift", 1, 1), "console": bin_op("LShift", 1, 2), "ffi": bin_op("LShift", 1, 3), "filesystem": bin_op("LShift", 1, 4), "hardware": bin_op("LShift", 1, 5), "memory": bin_op("LShift", 1, 6), "network": bin_op("LShift", 1, 7), "process": bin_op("LShift", 1, 8), "random": bin_op("LShift", 1, 9), "security": bin_op("LShift", 1, 10), "ui": bin_op("LShift", 1, 11)})
+make _CAPABILITY_ACTION_BITS := MappingProxyType({"bridge-invoke": bin_op("LShift", 1, 0), "clock-read": bin_op("LShift", 1, 1), "console-input": bin_op("LShift", 1, 2), "console-output": bin_op("LShift", 1, 3), "ffi-invoke": bin_op("LShift", 1, 4), "filesystem-read": bin_op("LShift", 1, 5), "filesystem-write": bin_op("LShift", 1, 6), "hardware-access": bin_op("LShift", 1, 7), "memory-allocate": bin_op("LShift", 1, 8), "memory-unsafe": bin_op("LShift", 1, 9), "network-connect": bin_op("LShift", 1, 10), "process-spawn": bin_op("LShift", 1, 11), "random-read": bin_op("LShift", 1, 12), "security-authorize": bin_op("LShift", 1, 13), "ui-update": bin_op("LShift", 1, 14)})
+craft _mask(values, mapping, label) {
+    if isinstance(values, [str, bytes]) {
+        # py-stmt: raise TypeError(f'{label} must be a sequence of names, not text')
+    }
+    # py-try
+    make items := tuple(values)
+    # py-except TypeError
+    # py-stmt: raise TypeError(f'{label} must be iterable') from error
+    if any("(not isinstance(item, str) for item in items)") {
+        # py-stmt: raise ValueError(f'{label} names must be text')
+    }
+    if ((len(items) > len(mapping)) or (len(set(items)) != len(items))) {
+        # py-stmt: raise ValueError(f'{label} contains duplicates or exceeds its finite vocabulary')
+    }
+    make unknown := sorted("(item for item in items if item not in mapping)")
+    if unknown {
+        # py-stmt: raise ValueError(f'unknown {label}: ' + ', '.join(unknown))
+    }
+    yield sum("(mapping[item] for item in items)")
+}
+
+craft effect_mask(effects) {
+    yield _mask(effects, _EFFECT_BITS, "source effect")
+}
+
+craft capability_mask(actions) {
+    yield _mask(actions, _CAPABILITY_ACTION_BITS, "native capability action")
+}
+
+# class NativeGateConfig
+# py-ann: declared_effects: int
+# py-ann: granted_effects: int
+# py-ann: granted_capabilities: int
+# py-ann: affine_capabilities: int
+# py-ann: verified_proofs: int
+craft NativeGateConfig__as_dict(self) {
+    yield {"declared_effects": self["declared_effects"], "granted_effects": self["granted_effects"], "granted_capabilities": self["granted_capabilities"], "affine_capabilities": self["affine_capabilities"], "verified_proofs": self["verified_proofs"]}
+}
+
+craft build_native_gate_config(report) {
+    # Encode a verified semantic report for the C17 host-side admission gate.
+    if ((not isinstance(report, SemanticSecurityReport)) or (not report["ok"])) {
+        # py-stmt: raise ValueError('native gate configuration requires a successful semantic report')
+    }
+    if (not report["proof_ir"]["verify_integrity"]()) {
+        # py-stmt: raise ValueError('proof IR integrity check failed')
+    }
+    make granted_caps := capability_mask(granted_capability_actions)
+    make affine_caps := capability_mask(affine_capability_actions)
+    if bin_op("BitAnd", affine_caps, bit_not(granted_caps)) {
+        # py-stmt: raise ValueError('affine capabilities must be a subset of granted capabilities')
+    }
+    yield NativeGateConfig(effect_mask(declared_effects), effect_mask(granted_effects), granted_caps, affine_caps, report["proof_ir"]["verified_mask"])
+}
+
+make __all__ := ["AffineCapabilityError", "AffineCapabilityLedger", "CapabilityUse", "EffectRow", "EffectRowConstraint", "EffectRowError", "EffectRowSolver", "NativeGateConfig", "ProofIR", "ProofNode", "SemanticSecurityDiagnostic", "SemanticSecurityError", "SemanticSecurityReport", "TypeConstraintError", "TypeConstraintSolver", "TypeEquation", "TypeSolution", "analyze_source", "build_native_gate_config", "capability_mask", "effect_mask"]

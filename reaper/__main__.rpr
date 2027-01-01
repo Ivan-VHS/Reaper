@@ -1,0 +1,11 @@
+# Converted from Python: reaper/__main__.py
+# Target language: Reaper (.rpr)
+
+# Reaper package entry point.
+# py-import: import sys
+if ((len(sys["argv"]) > 1) and (sys["argv"][1] == "ui-import-flow")) {
+    # py-import: from .gui_builder_flow_import import main as flow_import_main
+    # py-stmt: raise SystemExit(flow_import_main(sys.argv[2:]))
+}
+# py-import: from .cli import main
+# py-stmt: raise SystemExit(main())

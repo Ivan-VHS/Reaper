@@ -1,0 +1,308 @@
+# Converted from Python: reaper/loom.py
+# Target language: Reaper (.rpr)
+
+# Read-only Reaper Loom workspace fabric.
+#
+# Loom composes existing Reaper authorities; it does not create a second parser,
+# runtime, module loader, file registry, or project checker.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import sys
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SCHEMA := "reaper.loom.workspace.v1"
+make VERSION := "0.1.0"
+make IGNORED := [".git", ".hg", ".svn", ".venv", "venv", "node_modules", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".tox", "build", "dist", "coverage", "htmlcov", ".cache", "site-packages"]
+make LAYERS := [{"id": "frontend", "title": "Language front-end", "tier": "language", "anchors": ["reaper/lexer.py", "reaper/parser.py", "reaper/syntax_profiles.py", "language"], "description": "Canonical lexing, parsing, source spans and syntax profiles.", "contracts": ["UTF-8 source", "tokens and spans", "syntax profiles"]}, {"id": "semantic", "title": "Semantic core", "tier": "language", "anchors": ["reaper/typecheck.py", "reaper/semantic_ir.py", "reaper/ir.py", "schemas"], "description": "Type checking, semantic IR, structural verification and schemas.", "contracts": ["static analysis", "semantic IR", "versioned schemas"]}, {"id": "compiler", "title": "Compiler and backends", "tier": "toolchain", "anchors": ["reaper/compiler.py", "reaper/native_compiler.py", "src/compiler_frontend.c", "src/compiler_ir.c", "src/codegen_x86_64.c", "src/codegen_dak_dabi64.c"], "description": "Reference compiler and separately qualified native backend paths.", "contracts": ["typed lowering", "backend capability gates", "native artifacts"]}, {"id": "runtime", "title": "Runtime and VM", "tier": "execution", "anchors": ["reaper/runtime.py", "reaper/vm.py", "runtime", "stdlib"], "description": "Reference runtime, bytecode VM and shared runtime libraries.", "contracts": ["reference semantics", "bytecode execution", "resource limits"]}, {"id": "selfhost", "title": "Self-hosting", "tier": "toolchain", "anchors": ["selfhost/compiler.rpr", "selfhost/lexer.rpr", "selfhost/program_parser.rpr", "selfhost/ir_core.rpr"], "description": "Reaper-authored compiler and frontend stages with bootstrap boundaries.", "contracts": ["compiler stages", "bootstrap profile", "conformance"]}, {"id": "native", "title": "Native C17 core", "tier": "execution", "anchors": ["CMakeLists.txt", "include/reaper", "src", "modules"], "description": "Native implementation, public headers and CMake ownership graph.", "contracts": ["native module ownership", "public ABI headers", "CMake targets"]}, {"id": "studio", "title": "Studio and language services", "tier": "experience", "anchors": ["reaper/desktop.py", "reaper/lsp.py", "reaper/dap.py", "studio", "reaper/cli.py"], "description": "CLI, editor, language server, debugger and developer workflows.", "contracts": ["CLI", "LSP", "DAP", "desktop Studio"]}, {"id": "verification", "title": "Tests and conformance", "tier": "assurance", "anchors": ["tests", "conformance", ".github/workflows/ci.yml"], "description": "Evidence across language, runtime, compiler and native boundaries.", "contracts": ["unit tests", "conformance corpus", "CI workflows"]}, {"id": "knowledge", "title": "Docs, schemas and knowledge", "tier": "governance", "anchors": ["docs", ".knowledge", "schemas", "ecosystem"], "description": "Architecture ownership, schemas, repository knowledge and federation.", "contracts": ["architecture authority", "machine-readable schemas", "knowledge graph"]}]
+make EDGES := [{"from": "frontend", "to": "semantic", "label": "source to semantic model", "kind": "language-contract"}, {"from": "semantic", "to": "compiler", "label": "typed semantics to IR", "kind": "compiler-contract"}, {"from": "compiler", "to": "runtime", "label": "bytecode and executable targets", "kind": "execution-contract"}, {"from": "compiler", "to": "native", "label": "bounded native backend boundary", "kind": "backend-boundary"}, {"from": "selfhost", "to": "frontend", "label": "bootstrap frontend stages", "kind": "bootstrap-contract"}, {"from": "selfhost", "to": "compiler", "label": "Reaper-authored compiler stages", "kind": "bootstrap-contract"}, {"from": "runtime", "to": "studio", "label": "execution and diagnostics surfaces", "kind": "developer-surface"}, {"from": "frontend", "to": "studio", "label": "source intelligence and language services", "kind": "developer-surface"}, {"from": "verification", "to": "frontend", "label": "syntax and source-span evidence", "kind": "verification"}, {"from": "verification", "to": "compiler", "label": "IR and backend evidence", "kind": "verification"}, {"from": "verification", "to": "runtime", "label": "runtime and VM evidence", "kind": "verification"}, {"from": "knowledge", "to": "frontend", "label": "grammar and source contracts", "kind": "governance"}, {"from": "knowledge", "to": "compiler", "label": "architecture and backend contracts", "kind": "governance"}, {"from": "knowledge", "to": "studio", "label": "workspace and product contracts", "kind": "governance"}]
+craft _sha256_json(value) {
+    make raw := json["dumps"](value, false, true, [",", ":"])["encode"]("utf-8")
+    yield hashlib["sha256"](raw)["hexdigest"]()
+}
+
+craft _root(value) {
+    make path := Path(value)["expanduser"]()
+    if path["is_symlink"]() {
+        # py-stmt: raise ValueError('workspace root must not be a symbolic link')
+    }
+    # py-try
+    make resolved := path["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise ValueError(f'cannot resolve workspace root: {error}') from error
+    if (not resolved["is_dir"]()) {
+        # py-stmt: raise ValueError(f'workspace root is not a directory: {resolved}')
+    }
+    yield resolved
+}
+
+craft _walk(root, limit) {
+    if ((type(limit) != int) or (not ((1 <= limit) and (limit <= 1000000)))) {
+        # py-stmt: raise ValueError('max_files must be between 1 and 1000000')
+    }
+    make found := []
+    each _item in os["walk"](root, false) {
+        make parent := Path(current)
+        # py-assign: directories[:] = sorted((name for name in directories if name not in IGNORED and (not name.startswith('.cache')) and (not (parent / name).is_symlink())))
+        vary _tmp_assign := sorted("(name for name in directories if name not in IGNORED and (not name.startswith('.cache')) and (not (parent / name).is_symlink()))")
+        each filename in sorted(filenames) {
+            make path := (parent / filename)
+            if (path["is_symlink"]() or (not path["is_file"]())) {
+                continue
+            }
+            make _ := found["append"](path)
+            if (len(found) > limit) {
+                # py-stmt: raise ValueError(f'workspace exceeds the {limit}-file scan limit')
+            }
+        }
+    }
+    yield sorted(found, "lambda item: item.relative_to(root).as_posix().casefold()")
+}
+
+craft _exists(root, relative) {
+    make path := (root / relative)
+    yield ((not path["is_symlink"]()) and (path["is_file"]() or path["is_dir"]()))
+}
+
+craft _under(path, root) {
+    # py-try
+    make _ := path["relative_to"](root)
+    yield true
+    # py-except ValueError
+    yield false
+}
+
+craft scan_workspace(root) {
+    # Inventory source/artifact metadata and project documented system layers.
+    make workspace := _root(root)
+    # py-import: from .file_formats import file_format
+    make files := _walk(workspace, max_files)
+    make inventory := []
+    make suffixes := {}
+    make families := {}
+    make kinds := {}
+    make source_count := {".rpr": 0, ".ka": 0}
+    vary total_bytes := 0
+    each path in files {
+        make relative := path["relative_to"](workspace)["as_posix"]()
+        # py-try
+        make size := path["stat"]()["st_size"]
+        # py-except OSError
+        continue
+        make info := file_format(relative)
+        make suffix := path["suffix"]["casefold"]()
+        if (suffix in source_count) {
+            # py-aug: source_count[suffix] += 1
+        }
+        make suffix_key := (suffix or "[no extension]")
+        make family := str(info["get"]("family", "unknown"))
+        make kind := str(info["get"]("kind", "unknown"))
+        # py-assign: suffixes[suffix_key] = suffixes.get(suffix_key, 0) + 1
+        vary _tmp_assign := (suffixes["get"](suffix_key, 0) + 1)
+        # py-assign: families[family] = families.get(family, 0) + 1
+        change _tmp_assign := (families["get"](family, 0) + 1)
+        # py-assign: kinds[kind] = kinds.get(kind, 0) + 1
+        change _tmp_assign := (kinds["get"](kind, 0) + 1)
+        change total_bytes := (total_bytes + size)
+        make _ := inventory["append"]({"path": relative, "name": path["name"], "extension": suffix, "format_id": str(info["get"]("format_id", "unknown")), "family": family, "kind": kind, "backend": str(info["get"]("backend", "none")), "generated": bool(info["get"]("generated", false)), "secret": bool(info["get"]("secret", false)), "size_bytes": size})
+    }
+    make layers := []
+    each layer in LAYERS {
+        make present := "[anchor for anchor in layer['anchors'] if _exists(workspace, anchor)]"
+        make owned := "[item for item in inventory if any((item['path'] == anchor or item['path'].startswith(anchor.rstrip('/') + '/') for anchor in layer['anchors']))]"
+        make _ := layers["append"]({"status": pick((len(present) == len(layer["anchors"])), "ready", pick(present, "partial", "missing")), "present_anchors": present, "missing_anchors": "[anchor for anchor in layer['anchors'] if anchor not in present]", "file_count": len(owned), "source_count": sum("(item['extension'] in {'.rpr', '.ka'} for item in owned)"), "size_bytes": sum("(item['size_bytes'] for item in owned)")})
+    }
+    vary project := nothing
+    make manifest := (workspace / "reaper.project.json")
+    if (manifest["is_file"]() and (not manifest["is_symlink"]())) {
+        # py-try
+        make value := json["loads"](manifest["read_text"]("utf-8"))
+        if (isinstance(value, dict) and (value["get"]("schema") == "reaper.project/v1")) {
+            # py-import: from .project_cli import check_project
+            make checked := check_project(manifest)
+            change project := {"schema": checked["schema"], "name": checked["project"], "ok": checked["ok"], "module_count": checked["module_count"], "effect_closure": checked["effect_closure"], "errors": checked["errors"], "graph_sha256": checked["graph_sha256"]}
+        } else {
+            change project := {"ok": nothing, "note": "Manifest present; schema is not reaper.project/v1."}
+        }
+        # py-except Exception
+        change project := {"ok": false, "error": text(type(error)["__name__"]) ++ ": " ++ text(error)}
+    }
+    vary toolchain := nothing
+    if include_toolchain {
+        # py-try
+        # py-import: from .toolchain_inventory import discover_toolchain
+        change toolchain := discover_toolchain()
+        # py-except Exception
+        change toolchain := {"error": text(type(error)["__name__"]) ++ ": " ++ text(error)}
+    }
+    make summary := {"file_count": len(inventory), "total_bytes": total_bytes, "reaper_source_count": source_count[".rpr"], "ukrainian_source_count": source_count[".ka"], "layer_count": len(layers), "ready_layers": sum("(layer['status'] == 'ready' for layer in layers)"), "partial_layers": sum("(layer['status'] == 'partial' for layer in layers)"), "missing_layers": sum("(layer['status'] == 'missing' for layer in layers)")}
+    make architecture := {"layers": "[{key: layer[key] for key in ('id', 'status', 'present_anchors', 'missing_anchors', 'file_count', 'source_count')} for layer in layers]", "edges": list(EDGES)}
+    make report := {"schema": SCHEMA, "version": VERSION, "generated_at": datetime["now"](timezone["utc"])["isoformat"]("seconds")["replace"]("+00:00", "Z"), "workspace": {"name": workspace["name"], "root": str(workspace)}, "summary": summary, "counts": {"suffixes": dict(sorted(suffixes["items"]())), "families": dict(sorted(families["items"]())), "kinds": dict(sorted(kinds["items"]()))}, "layers": layers, "edges": list(EDGES), "project": project, "toolchain": toolchain, "inventory": inventory, "architecture_sha256": _sha256_json(architecture)}
+    # py-assign: report['workspace_sha256'] = _sha256_json({'schema': report['schema'], 'workspace': report['workspace'], 'summary': summary, 'architecture_sha256': report['architecture_sha256'], 'files': [(item['path'], item['size_bytes'], item['format_id']) for item in inventory]})
+    vary _tmp_assign := _sha256_json({"schema": report["schema"], "workspace": report["workspace"], "summary": summary, "architecture_sha256": report["architecture_sha256"], "files": "[(item['path'], item['size_bytes'], item['format_id']) for item in inventory]"})
+    yield report
+}
+
+# class _WorkspaceLoader
+# Apply a workspace root boundary around the canonical ModuleLoader.
+craft _WorkspaceLoader____init__(self, root) {
+    # py-import: from .modules import ModuleLoader
+    # py-assign: self.root = root.resolve()
+    vary _tmp_assign := root["resolve"]()
+    # py-assign: self.stdlib = (Path(__file__).resolve().parent / 'stdlib').resolve()
+    change _tmp_assign := (Path(__file__)["resolve"]()["parent"] / "stdlib")["resolve"]()
+    # py-assign: self.loader = ModuleLoader(None)
+    change _tmp_assign := ModuleLoader(nothing)
+    # py-assign: self.loader.resolve = self.resolve
+    change _tmp_assign := self["resolve"]
+}
+
+craft _WorkspaceLoader__resolve(self, specifier, importer) {
+    make target := self["loader"]["__class__"]["resolve"](self["loader"], specifier, importer)["resolve"]()
+    if (not (_under(target, self["root"]) or _under(target, self["stdlib"]))) {
+        # py-stmt: raise ValueError(f'import escapes workspace and packaged Reaper standard library: {specifier!r}')
+    }
+    yield target
+}
+
+craft analyze_module_graph(entry) {
+    # Parse and statically analyse a Reaper module closure; never execute it.
+    make entry_path := Path(entry)["expanduser"]()["resolve"](true)
+    if ((not entry_path["is_file"]()) or (not (entry_path["suffix"]["casefold"]() in [".rpr", ".ka"]))) {
+        # py-stmt: raise ValueError('entry must be an existing Reaper source file (.rpr or .ka)')
+    }
+    make workspace := pick((root != nothing), _root(root), entry_path["parent"]["resolve"]())
+    if (not _under(entry_path, workspace)) {
+        # py-stmt: raise ValueError('entry source must be inside the selected workspace root')
+    }
+    make loader := _WorkspaceLoader(workspace)
+    make contract := loader["loader"]["scan_contracts"](str(entry_path), syntax)
+    make modules := []
+    make edges := []
+    make names := {}
+    each _item in sorted(contract["modules"]["items"]()) {
+        make path := Path(filename)["resolve"]()
+        if _under(path, workspace) {
+            vary relative := path["relative_to"](workspace)["as_posix"]()
+        } else {
+            if _under(path, loader["stdlib"]) {
+                vary relative := ("reaper-stdlib/" + path["relative_to"](loader["stdlib"])["as_posix"]())
+            } else {
+                # py-stmt: raise ValueError(f'module path is outside the allowed roots: {path}')
+            }
+        }
+        # py-assign: names[filename] = relative
+        vary _tmp_assign := relative
+        make _ := modules["append"]({"path": relative, "sha256": item["source_sha256"], "imports": [], "exports": item["exports"], "effects": item["local_effects"], "ok": item["ok"], "diagnostics": item["diagnostics"]})
+    }
+    each _item in sorted(contract["modules"]["items"]()) {
+        make source := names[filename]
+        each imported in item["imports"] {
+            vary target := names["get"](imported)
+            if (target == nothing) {
+                make target_path := Path(imported)["resolve"]()
+                if _under(target_path, loader["stdlib"]) {
+                    change target := ("reaper-stdlib/" + target_path["relative_to"](loader["stdlib"])["as_posix"]())
+                } else {
+                    # py-stmt: raise ValueError(f'unresolved module identity: {imported}')
+                }
+            }
+            make _ := edges["append"]({"from": source, "to": target, "label": "imports"})
+        }
+    }
+    each module in modules {
+        # py-assign: module['imports'] = sorted((edge['to'] for edge in edges if edge['from'] == module['path']))
+        vary _tmp_assign := sorted("(edge['to'] for edge in edges if edge['from'] == module['path'])")
+    }
+    yield {"schema": "reaper.loom.module-graph.v1", "entry": entry_path["relative_to"](workspace)["as_posix"](), "module_count": len(modules), "effect_closure": contract["effect_closure"], "graph_sha256": contract["graph_sha256"], "ok": all("(module['ok'] and (not any((item.get('severity') == 'error' for item in module['diagnostics']))) for module in modules)"), "modules": modules, "edges": edges}
+}
+
+craft doctor_workspace(root) {
+    # Check documented integration anchors and parse canonical examples.
+    make workspace := _root(root)
+    make inventory := scan_workspace(workspace, max_files, true)
+    make required := {"package metadata": "pyproject.toml", "CLI": "reaper/cli.py", "lexer": "reaper/lexer.py", "parser": "reaper/parser.py", "reference runtime": "reaper/runtime.py", "module loader": "reaper/modules.py", "compiler": "reaper/compiler.py", "native sources": "src", "public ABI": "include/reaper", "self-host source": "selfhost", "standard library": "stdlib", "Studio": "reaper/desktop.py", "tests": "tests", "examples": "examples", "architecture": "docs/ARCHITECTURE.md", "CI workflow": ".github/workflows/ci.yml"}
+    make checks := []
+    each _item in required["items"]() {
+        make present := _exists(workspace, relative)
+        make _ := checks["append"]({"id": ("anchor:" + relative), "title": label, "status": pick(present, "pass", "missing"), "detail": pick(present, relative, "Missing integration anchor: " ++ text(relative))})
+    }
+    each relative in ["examples/hello.rpr", "examples/flow.rpr"] {
+        make sample := (workspace / relative)
+        if ((not sample["is_file"]()) or sample["is_symlink"]()) {
+            make _ := checks["append"]({"id": ("source:" + relative), "title": relative, "status": "missing", "detail": "Canonical example is absent."})
+            continue
+        }
+        # py-try
+        make graph := analyze_module_graph(sample, workspace)
+        make _ := checks["append"]({"id": ("source:" + relative), "title": relative, "status": pick(graph["ok"], "pass", "failed"), "detail": "Parsed and statically analysed " ++ text(graph["module_count"]) ++ " module(s)."})
+        # py-except Exception
+        make _ := checks["append"]({"id": ("source:" + relative), "title": relative, "status": "failed", "detail": text(type(error)["__name__"]) ++ ": " ++ text(error)})
+    }
+    # py-try
+    # py-import: from .file_formats import file_format
+    make rpr := file_format("example.rpr")["get"]("format_id")
+    make ka := file_format("example.ka")["get"]("format_id")
+    make ok := ((rpr == "reaper.source") and (ka == "reaper.source-ukrainian"))
+    make _ := checks["append"]({"id": "formats:source-suffixes", "title": "Canonical .rpr and .ka registry", "status": pick(ok, "pass", "failed"), "detail": ".rpr → " ++ text(rpr) ++ "; .ka → " ++ text(ka)})
+    # py-except Exception
+    make _ := checks["append"]({"id": "formats:source-suffixes", "title": "Canonical source registry", "status": "failed", "detail": text(type(error)["__name__"]) ++ ": " ++ text(error)})
+    make project := inventory["get"]("project")
+    make _ := checks["append"]({"id": "project:manifest", "title": "Multi-file project contract", "status": pick(((project == nothing) or (project["get"]("ok") == nothing)), "info", pick(project["get"]("ok"), "pass", "failed")), "detail": pick((project == nothing), "No root project manifest.", pick((project["get"]("ok") != nothing), "Checked through reaper.project_cli.", project["get"]("note", "Manifest schema is not recognised.")))})
+    make counts := "{state: sum((item['status'] == state for item in checks)) for state in ('pass', 'failed', 'missing', 'info')}"
+    yield {"schema": "reaper.loom.doctor.v1", "workspace": inventory["workspace"], "ok": ((counts["failed"] == 0) and (counts["missing"] == 0)), "summary": {"check_count": len(checks)}, "checks": checks, "workspace_sha256": inventory["workspace_sha256"]}
+}
+
+craft _write(value, destination) {
+    make raw := (json["dumps"](value, false, true, 2, false) + "\n")
+    if (destination == nothing) {
+        make _ := sys["stdout"]["write"](raw)
+    } else {
+        make _ := destination["parent"]["mkdir"](true, true)
+        make _ := destination["write_text"](raw, "utf-8", "\n")
+    }
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("reaper loom", "Read-only architecture, source and evidence view for a Reaper workspace.")
+    make commands := parser["add_subparsers"]("action", true)
+    make scan := commands["add_parser"]("scan", "inventory the workspace and document its system fabric")
+    make _ := scan["add_argument"]("root", "?", ".")
+    make _ := scan["add_argument"]("--max-files", int, 100000)
+    make _ := scan["add_argument"]("--no-toolchain", "store_true")
+    make _ := scan["add_argument"]("--output", "-o", Path)
+    make doctor := commands["add_parser"]("doctor", "check integration anchors and canonical examples")
+    make _ := doctor["add_argument"]("root", "?", ".")
+    make _ := doctor["add_argument"]("--max-files", int, 100000)
+    make _ := doctor["add_argument"]("--output", "-o", Path)
+    make graph := commands["add_parser"]("graph", "analyse a .rpr/.ka import graph without execution")
+    make _ := graph["add_argument"]("entry")
+    make _ := graph["add_argument"]("--root", Path)
+    make _ := graph["add_argument"]("--syntax")
+    make _ := graph["add_argument"]("--output", "-o", Path)
+    make args := parser["parse_args"](argv)
+    # py-try
+    if (args["action"] == "scan") {
+        vary result := scan_workspace(args["root"], args["max_files"], (not args["no_toolchain"]))
+        make _ := _write(result, args["output"])
+        yield 0
+    }
+    if (args["action"] == "doctor") {
+        vary result := doctor_workspace(args["root"], args["max_files"])
+        make _ := _write(result, args["output"])
+        yield pick(result["ok"], 0, 1)
+    }
+    vary result := analyze_module_graph(args["entry"], args["root"], args["syntax"])
+    make _ := _write(result, args["output"])
+    yield pick(result["ok"], 0, 1)
+    # py-except (OSError, UnicodeError, ValueError, RuntimeError)
+    emit "reaper loom: " ++ text(type(error)["__name__"]) ++ ": " ++ text(error)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

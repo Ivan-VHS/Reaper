@@ -1,0 +1,385 @@
+# Converted from Python: reaper/project_loom.py
+# Target language: Reaper (.rpr)
+
+# Evidence-backed project assembly for multi-file Reaper workspaces.
+#
+# Project Loom composes the existing language project checker and package lock
+# verifier into one bounded, read-only project map. It never executes project
+# source or launches a native compiler backend/build, and never guesses that
+# missing evidence is successful.
+# py-import: from __future__ import annotations
+# py-import: import html
+# py-import: import json
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: from typing import Any
+# py-import: from .package_manager import PackageError, verify_project
+# py-import: from .project_cli import ProjectCheckError, check_project
+make LOOM_SCHEMA := "reaper.project-loom/v1"
+make LANGUAGE_MANIFEST := "reaper.project.json"
+make PACKAGE_MANIFEST := "reaper.package.json"
+make PACKAGE_LOCK := "reaper.lock.json"
+make SOURCE_EXTENSIONS := [".rpr", ".rflow", ".most", ".most-uk", ".rclass", ".ka"]
+make IGNORED_DIRECTORIES := [".git", ".hg", ".svn", ".venv", "venv", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "node_modules", "build", "dist", ".tox", ".reaper"]
+make MAX_INVENTORY_FILES := 50000
+make MAX_SOURCE_FILES := 20000
+# class ProjectLoomError(ValueError)
+# A project root or bounded inventory is invalid.
+craft _project_root(value) {
+    make supplied := Path(value)["expanduser"]()
+    # py-try
+    if supplied["is_symlink"]() {
+        # py-stmt: raise ProjectLoomError('project root may not be a symbolic link')
+    }
+    make root := supplied["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise ProjectLoomError(f'cannot resolve project root: {error}') from error
+    if (not root["is_dir"]()) {
+        # py-stmt: raise ProjectLoomError(f'project root is not a directory: {root}')
+    }
+    yield root
+}
+
+craft _inventory(root) {
+    make files := []
+    make source_files := []
+    make documentation := []
+    make tests := []
+    make workflows := []
+    make build_files := []
+    each _item in os["walk"](root, true, false) {
+        make current_path := Path(current)
+        # py-assign: directories[:] = sorted((name for name in directories if name not in IGNORED_DIRECTORIES and (not (current_path / name).is_symlink())))
+        vary _tmp_assign := sorted("(name for name in directories if name not in IGNORED_DIRECTORIES and (not (current_path / name).is_symlink()))")
+        each name in sorted(filenames) {
+            make path := (current_path / name)
+            if (path["is_symlink"]() or (not path["is_file"]())) {
+                continue
+            }
+            make relative := path["relative_to"](root)["as_posix"]()
+            make _ := files["append"](relative)
+            if (len(files) > MAX_INVENTORY_FILES) {
+                # py-stmt: raise ProjectLoomError(f'project inventory exceeds the {MAX_INVENTORY_FILES}-file limit')
+            }
+            make suffix := path["suffix"]["casefold"]()
+            if (suffix in SOURCE_EXTENSIONS) {
+                make _ := source_files["append"]({"path": relative, "bytes": path["stat"]()["st_size"]})
+                if (len(source_files) > MAX_SOURCE_FILES) {
+                    # py-stmt: raise ProjectLoomError(f'project contains more than {MAX_SOURCE_FILES} Reaper source files')
+                }
+            }
+            make first := relative["split"]("/", 1)[0]
+            if (name["casefold"]()["startswith"]("readme") or ((first == "docs") and (suffix in [".md", ".rst", ".txt"]))) {
+                make _ := documentation["append"](relative)
+            }
+            if ((first in ["tests", "test"]) or name["startswith"]("test_") or name["endswith"]("_test.rpr")) {
+                make _ := tests["append"](relative)
+            }
+            if (relative["startswith"](".github/workflows/") and (suffix in [".yml", ".yaml"])) {
+                make _ := workflows["append"](relative)
+            }
+            if (relative in ["pyproject.toml", "CMakeLists.txt", "Makefile", "makefile", "build.ninja", "meson.build", "Cargo.toml"]) {
+                make _ := build_files["append"](relative)
+            }
+        }
+    }
+    make _ := files["sort"]()
+    make _ := source_files["sort"]("lambda item: item['path']")
+    make _ := documentation["sort"]()
+    make _ := tests["sort"]()
+    make _ := workflows["sort"]()
+    make _ := build_files["sort"]()
+    make by_extension := {}
+    each relative in files {
+        make extension := (Path(relative)["suffix"]["casefold"]() or "[no extension]")
+        # py-assign: by_extension[extension] = by_extension.get(extension, 0) + 1
+        vary _tmp_assign := (by_extension["get"](extension, 0) + 1)
+    }
+    yield {"file_count": len(files), "by_extension": dict(sorted(by_extension["items"]())), "source_files": source_files, "documentation_files": documentation, "test_files": tests, "workflow_files": workflows, "build_files": build_files}
+}
+
+craft _language_project(root) {
+    make manifest := (root / LANGUAGE_MANIFEST)
+    if ((not manifest["exists"]()) and (not manifest["is_symlink"]())) {
+        yield {"status": "not_configured", "manifest": LANGUAGE_MANIFEST, "entrypoints": [], "module_count": 0, "total_source_bytes": 0, "effect_closure": [], "graph_sha256": nothing, "module_graph": {"schema": "reaper.project-module-graph/v1", "nodes": [], "edges": []}, "errors": []}
+    }
+    if (manifest["is_symlink"]() or (not manifest["is_file"]())) {
+        yield {"status": "invalid", "manifest": LANGUAGE_MANIFEST, "entrypoints": [], "module_count": 0, "total_source_bytes": 0, "effect_closure": [], "graph_sha256": nothing, "module_graph": {"schema": "reaper.project-module-graph/v1", "nodes": [], "edges": []}, "errors": ["language project manifest must be a regular file"]}
+    }
+    # py-try
+    make result := check_project(manifest)
+    # py-except (ProjectCheckError, OSError, UnicodeError, ValueError)
+    yield {"status": "invalid", "manifest": LANGUAGE_MANIFEST, "entrypoints": [], "module_count": 0, "total_source_bytes": 0, "effect_closure": [], "graph_sha256": nothing, "module_graph": {"schema": "reaper.project-module-graph/v1", "nodes": [], "edges": []}, "errors": [str(error)]}
+    make status := pick((result["get"]("ok") == true), "verified", "failed")
+    yield {"status": status, "manifest": LANGUAGE_MANIFEST, "entrypoints": result["get"]("entrypoints", []), "module_count": result["get"]("module_count", 0), "total_source_bytes": result["get"]("total_source_bytes", 0), "effect_closure": result["get"]("effect_closure", []), "graph_sha256": result["get"]("graph_sha256"), "module_graph": result["get"]("module_graph", {"schema": "reaper.project-module-graph/v1", "nodes": [], "edges": []}), "errors": result["get"]("errors", [])}
+}
+
+craft _package_project(root) {
+    make manifest := (root / PACKAGE_MANIFEST)
+    make lockfile := (root / PACKAGE_LOCK)
+    if ((not manifest["exists"]()) and (not manifest["is_symlink"]())) {
+        yield {"status": pick(lockfile["exists"](), "orphaned_lockfile", "not_configured"), "manifest": PACKAGE_MANIFEST, "lockfile": pick(lockfile["exists"](), PACKAGE_LOCK, nothing), "name": nothing, "version": nothing, "tree_sha256": nothing, "dependency_count": 0, "error": pick(lockfile["exists"](), "lockfile exists without a package manifest", nothing)}
+    }
+    if (manifest["is_symlink"]() or (not manifest["is_file"]())) {
+        yield {"status": "invalid", "manifest": PACKAGE_MANIFEST, "lockfile": pick(lockfile["exists"](), PACKAGE_LOCK, nothing), "name": nothing, "version": nothing, "tree_sha256": nothing, "dependency_count": 0, "error": "package manifest must be a regular file"}
+    }
+    if lockfile["is_symlink"]() {
+        yield {"status": "invalid", "manifest": PACKAGE_MANIFEST, "lockfile": PACKAGE_LOCK, "name": nothing, "version": nothing, "tree_sha256": nothing, "dependency_count": 0, "error": "package lockfile must not be a symbolic link"}
+    }
+    if (not lockfile["is_file"]()) {
+        yield {"status": "unlocked", "manifest": PACKAGE_MANIFEST, "lockfile": nothing, "name": nothing, "version": nothing, "tree_sha256": nothing, "dependency_count": 0, "error": "package manifest exists but reaper.lock.json is missing"}
+    }
+    # py-try
+    # py-assign: project, lock, packages = verify_project(root)
+    vary _tmp_assign := verify_project(root)
+    make project := _tmp_assign[0]
+    make lock := _tmp_assign[1]
+    make packages := _tmp_assign[2]
+    # py-except (PackageError, OSError, UnicodeError, ValueError)
+    yield {"status": "invalid", "manifest": PACKAGE_MANIFEST, "lockfile": PACKAGE_LOCK, "name": nothing, "version": nothing, "tree_sha256": nothing, "dependency_count": 0, "error": str(error)}
+    yield {"status": "verified", "manifest": PACKAGE_MANIFEST, "lockfile": PACKAGE_LOCK, "name": project["manifest"]["name"], "version": project["manifest"]["version"], "tree_sha256": project["tree_sha256"], "lock_sha256": lock["get"]("lock_sha256"), "dependency_count": len(packages), "error": nothing}
+}
+
+craft build_project_loom(path) {
+    # Build a deterministic, read-only assembly map for one project folder.
+    make root := _project_root(path)
+    make inventory := _inventory(root)
+    make language := _language_project(root)
+    make package := _package_project(root)
+    make graph := language["module_graph"]
+    make graph_nodes := pick(isinstance(graph, dict), graph["get"]("nodes", []), [])
+    make graph_edges := pick(isinstance(graph, dict), graph["get"]("edges", []), [])
+    make reachable := "{node.get('id') for node in graph_nodes if isinstance(node, dict) and isinstance(node.get('id'), str)}"
+    make unreferenced := "[item['path'] for item in inventory['source_files'] if item['path'] not in reachable]"
+    make documentation_count := len(inventory["documentation_files"])
+    make test_count := len(inventory["test_files"])
+    make workflow_count := len(inventory["workflow_files"])
+    make build_count := len(inventory["build_files"])
+    make evidence := {"documentation": {"status": pick(documentation_count, "present", "missing"), "count": documentation_count, "files": inventory["documentation_files"][slice_range(0, 100)]}, "tests": {"status": pick(test_count, "present", "missing"), "count": test_count, "files": inventory["test_files"][slice_range(0, 100)]}, "ci": {"status": pick(workflow_count, "present", "missing"), "count": workflow_count, "files": inventory["workflow_files"][slice_range(0, 100)]}, "build_configuration": {"status": pick(build_count, "present", "missing"), "count": build_count, "files": inventory["build_files"]}}
+    make blockers := []
+    if (language["status"] in ["failed", "invalid"]) {
+        make _ := blockers["extend"]((language["errors"] or ["language project check did not pass"]))
+    }
+    if (package["status"] in ["invalid", "orphaned_lockfile"]) {
+        make _ := blockers["append"]((package["error"] or "package integrity check failed"))
+    }
+    make attention := []
+    if (package["status"] == "unlocked") {
+        make _ := attention["append"]((package["error"] or "package lockfile is missing"))
+    }
+    if blockers {
+        vary state := "blocked"
+    } else {
+        if attention {
+            vary state := "needs_attention"
+        } else {
+            if (language["status"] == "verified") {
+                vary state := "verified"
+            } else {
+                vary state := "inventory_only"
+            }
+        }
+    }
+    vary name := (language["entrypoints"] and root["name"])
+    if (language["status"] == "verified") {
+        # py-try
+        make manifest_data := json["loads"]((root / LANGUAGE_MANIFEST)["read_text"]("utf-8"))
+        change name := (manifest_data["get"]("name") or root["name"])
+        # py-except (OSError, UnicodeError, ValueError, AttributeError)
+        change name := root["name"]
+    }
+    if ((not name) and (package["status"] == "verified")) {
+        change name := package["name"]
+    }
+    if (not name) {
+        change name := root["name"]
+    }
+    make report := {"schema": LOOM_SCHEMA, "project": {"name": name, "root_name": root["name"]}, "state": state, "ok": (state in ["verified", "inventory_only"]), "language": language, "package": package, "inventory": inventory, "graph": {"schema": pick(isinstance(graph, dict), graph["get"]("schema", "reaper.project-module-graph/v1"), "reaper.project-module-graph/v1"), "nodes": graph_nodes, "edges": graph_edges, "node_count": len(graph_nodes), "edge_count": len(graph_edges), "unreferenced_source_files": unreferenced}, "evidence": evidence, "blockers": blockers, "attention": attention, "principles": {"source_executed": false, "static_checker_invoked": (language["status"] in ["verified", "failed"]), "native_backend_invoked": false, "host_commands_invoked": false, "claims_require_evidence": true}}
+    yield report
+}
+
+craft _status_label(value) {
+    make labels := {"verified": "Verified", "failed": "Failed", "invalid": "Invalid", "blocked": "Blocked", "needs_attention": "Needs attention", "inventory_only": "Inventory only", "not_configured": "Not configured", "orphaned_lockfile": "Orphaned lockfile", "unlocked": "Unlocked", "present": "Present", "missing": "Missing"}
+    yield labels["get"](value, value["replace"]("_", " ")["title"]())
+}
+
+craft _graph_svg(graph) {
+    make nodes := "[item for item in graph.get('nodes', []) if isinstance(item, dict) and isinstance(item.get('id'), str)]"
+    make edges := "[item for item in graph.get('edges', []) if isinstance(item, dict)]"
+    if (not nodes) {
+        yield "<p class=\"empty\">No declared Reaper import graph. Source files remain inventoried below.</p>"
+    }
+    if (len(nodes) > 60) {
+        yield "<p class=\"empty\">Graph contains more than 60 modules. Use the module and import tables for the complete map.</p>"
+    }
+    make node_ids := "{item['id'] for item in nodes}"
+    make outgoing := "{key: [] for key in node_ids}"
+    each edge in edges {
+        # py-assign: source, target = (edge.get('source'), edge.get('target'))
+        vary _tmp_assign := [edge["get"]("source"), edge["get"]("target")]
+        make source := _tmp_assign[0]
+        make target := _tmp_assign[1]
+        if ((source in node_ids) and (target in node_ids)) {
+            make _ := outgoing[source]["append"](target)
+        }
+    }
+    make roots := sorted("(item['id'] for item in nodes if item.get('kind') == 'entrypoint')")
+    make levels := "{key: 0 for key in roots}"
+    make queue := list(roots)
+    while queue {
+        make current := queue["pop"](0)
+        each target in sorted(outgoing["get"](current, [])) {
+            make next_level := (levels[current] + 1)
+            if ((not (target in levels)) or (next_level < levels[target])) {
+                # py-assign: levels[target] = next_level
+                vary _tmp_assign := next_level
+                make _ := queue["append"](target)
+            }
+        }
+    }
+    each key in sorted(node_ids) {
+        make _ := levels["setdefault"](key, (max(levels["values"](), 0) + 1))
+    }
+    make columns := {}
+    each _item in levels["items"]() {
+        make _ := columns["setdefault"](level, [])["append"](key)
+    }
+    each values in columns["values"]() {
+        make _ := values["sort"]()
+    }
+    make width := ((max(columns, 0) * 270) + 260)
+    make height := ((max("(len(values) for values in columns.values())", 1) * 92) + 44)
+    make positions := {}
+    each _item in columns["items"]() {
+        each _item in enumerate(values) {
+            # py-assign: positions[key] = (20 + level * 270, 20 + index * 92)
+            vary _tmp_assign := [(20 + (level * 270)), (20 + (index * 92))]
+        }
+    }
+    make parts := ["<svg class=\"module-graph\" viewBox=\"0 0 " ++ text(width) ++ " " ++ text(height) ++ "\" role=\"img\" aria-label=\"Reaper module dependency graph\">", "<defs><marker id=\"loom-arrow\" markerWidth=\"8\" markerHeight=\"8\" refX=\"7\" refY=\"3\" orient=\"auto\"><path d=\"M0,0 L0,6 L8,3 z\" fill=\"#d4d4d4\"/></marker></defs>"]
+    each edge in edges {
+        # py-assign: source, target = (edge.get('source'), edge.get('target'))
+        vary _tmp_assign := [edge["get"]("source"), edge["get"]("target")]
+        make source := _tmp_assign[0]
+        make target := _tmp_assign[1]
+        if ((not (source in positions)) or (not (target in positions))) {
+            continue
+        }
+        # py-assign: sx, sy = positions[source]
+        change _tmp_assign := positions[source]
+        make sx := _tmp_assign[0]
+        make sy := _tmp_assign[1]
+        # py-assign: tx, ty = positions[target]
+        change _tmp_assign := positions[target]
+        make tx := _tmp_assign[0]
+        make ty := _tmp_assign[1]
+        make _ := parts["append"]("<path class=\"edge\" d=\"M " ++ text((sx + 214)) ++ " " ++ text((sy + 29)) ++ " C " ++ text((sx + 246)) ++ " " ++ text((sy + 29)) ++ ", " ++ text((tx - 32)) ++ " " ++ text((ty + 29)) ++ ", " ++ text((tx - 8)) ++ " " ++ text((ty + 29)) ++ "\" marker-end=\"url(#loom-arrow)\"/>")
+    }
+    each node in sorted(nodes, "lambda item: (levels[item['id']], item['id'])") {
+        # py-assign: x, y = positions[node['id']]
+        vary _tmp_assign := positions[node["id"]]
+        make x := _tmp_assign[0]
+        make y := _tmp_assign[1]
+        make role := pick((node["get"]("kind") == "entrypoint"), "entry", "module")
+        make status := pick((node["get"]("ok") == true), "good", "bad")
+        make label := html["escape"](node["id"])
+        make detail := text(node["get"]("size_bytes", 0)) ++ " bytes · " ++ text(len(node["get"]("local_effects", []))) ++ " local effect(s)"
+        make _ := parts["append"]("<g class=\"node " ++ text(role) ++ " " ++ text(status) ++ "\"><title>" ++ text(label) ++ "</title><rect x=\"" ++ text(x) ++ "\" y=\"" ++ text(y) ++ "\" width=\"214\" height=\"58\" rx=\"8\"/><text x=\"" ++ text((x + 12)) ++ "\" y=\"" ++ text((y + 23)) ++ "\" class=\"node-title\">" ++ text(label[slice_range(0, 34)]) ++ "</text><text x=\"" ++ text((x + 12)) ++ "\" y=\"" ++ text((y + 43)) ++ "\" class=\"node-detail\">" ++ text(html["escape"](detail)) ++ "</text></g>")
+    }
+    make _ := parts["append"]("</svg>")
+    yield ""["join"](parts)
+}
+
+craft render_project_loom_html(report) {
+    # Render a self-contained, escaped HTML project map.
+    make project := report["get"]("project", {})
+    make language := report["get"]("language", {})
+    make package := report["get"]("package", {})
+    make inventory := report["get"]("inventory", {})
+    make evidence := report["get"]("evidence", {})
+    make graph := report["get"]("graph", {})
+    make state := str(report["get"]("state", "unknown"))
+    make title := html["escape"](str(project["get"]("name", "Reaper Project")))
+    make summary_items := [["Source files", inventory["get"]("by_extension", {})["get"](".rpr", 0)], ["Import nodes", graph["get"]("node_count", 0)], ["Import edges", graph["get"]("edge_count", 0)], ["Tests", evidence["get"]("tests", {})["get"]("count", 0)], ["Documents", evidence["get"]("documentation", {})["get"]("count", 0)]]
+    make cards := ""["join"]("(f'<article class=\"metric\"><span>{html.escape(label)}</span><strong>{html.escape(str(value))}</strong></article>' for label, value in summary_items)")
+    make checks := []
+    each _item in [["Language import graph", language], ["Package lock integrity", package], ["Documentation", evidence["get"]("documentation", {})], ["Tests", evidence["get"]("tests", {})], ["CI workflows", evidence["get"]("ci", {})], ["Build configuration", evidence["get"]("build_configuration", {})]] {
+        make status := str(item["get"]("status", "unknown"))
+        vary detail := (item["get"]("error") or item["get"]("errors") or item["get"]("module_count"))
+        if isinstance(detail, list) {
+            change detail := "; "["join"]("(str(part) for part in detail)")
+        }
+        if (detail == nothing) {
+            change detail := item["get"]("count", "")
+        }
+        make _ := checks["append"]((((((((("<tr><th>" + html["escape"](label)) + "</th><td><span class=\"tag ") + html["escape"](status)) + "\">") + html["escape"](_status_label(status))) + "</span></td><td>") + html["escape"](str(detail))) + "</td></tr>"))
+    }
+    make module_rows := []
+    each node in graph["get"]("nodes", []) {
+        if (not isinstance(node, dict)) {
+            continue
+        }
+        make _ := module_rows["append"]((((((((("<tr><td><code>" + html["escape"](str(node["get"]("id", "")))) + "</code></td><td>") + html["escape"](_status_label(pick(node["get"]("ok"), "verified", "failed")))) + "</td><td>") + html["escape"](", "["join"](node["get"]("local_effects", [])))) + "</td><td>") + html["escape"](str(node["get"]("size_bytes", 0)))) + "</td></tr>"))
+    }
+    make edge_rows := []
+    each edge in graph["get"]("edges", []) {
+        if isinstance(edge, dict) {
+            make _ := edge_rows["append"]((((("<tr><td><code>" + html["escape"](str(edge["get"]("source", "")))) + "</code></td><td>imports</td><td><code>") + html["escape"](str(edge["get"]("target", "")))) + "</code></td></tr>"))
+        }
+    }
+    make unreferenced := graph["get"]("unreferenced_source_files", [])
+    make unreferenced_html := pick(unreferenced, (("<ul>" + ""["join"]("(f'<li><code>{html.escape(str(path))}</code></li>' for path in unreferenced[:200])")) + "</ul>"), "<p class=\"empty\">Every inventoried Reaper source is part of the declared import closure, or no unreferenced source was found.</p>")
+    make blocker_text := (report["get"]("blockers", []) + report["get"]("attention", []))
+    make blocker_html := pick(blocker_text, (("<section class=\"notice\"><h2>Items requiring attention</h2><ul>" + ""["join"]("(f'<li>{html.escape(str(item))}</li>' for item in blocker_text)")) + "</ul></section>"), "<p class=\"quiet\">No blocking issue was reported by the configured project checks.</p>")
+    make graph_html := _graph_svg(graph)
+    make source_count := inventory["get"]("by_extension", {})["get"](".rpr", 0)
+    make package_name := (package["get"]("name") or "No package manifest")
+    make package_version := (package["get"]("version") or "—")
+    yield "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>" ++ text(title) ++ " · Reaper Project Loom</title>\n<style>\n:root{--bg:#08090a;--panel:#111315;--panel2:#171a1d;--line:#2b3034;--text:#f4f5f2;--muted:#9da4a8;--yellow:#ffe600;--green:#a5d6a7;--amber:#f2c66d;--red:#ff8d83}\n*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 Segoe UI,Inter,Arial,sans-serif}\nmain{max-width:1440px;margin:0 auto;padding:36px 32px 72px}\nheader{display:flex;justify-content:space-between;gap:24px;align-items:flex-start;border-bottom:1px solid var(--line);padding-bottom:26px}\n.brand{color:var(--yellow);font-size:11px;font-weight:800;letter-spacing:.18em;text-transform:uppercase}\nh1{font-size:clamp(30px,4vw,52px);line-height:1.05;margin:12px 0 10px;letter-spacing:-.04em}\n.subtitle,.quiet,.empty{color:var(--muted)}.state{border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:12px;font-weight:800;white-space:nowrap}\n.state.verified{color:var(--green);border-color:#45654a}.state.blocked,.state.needs_attention{color:var(--red);border-color:#70413c}.state.inventory_only{color:var(--amber);border-color:#66552f}\n.metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:22px 0 34px}\n.metric{background:var(--panel);border:1px solid var(--line);padding:18px;border-radius:10px;min-width:0}\n.metric span{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.1em}\n.metric strong{display:block;font-size:29px;letter-spacing:-.04em;margin-top:8px;font-variant-numeric:tabular-nums}\nsection{margin:30px 0}h2{font-size:17px;margin:0 0 13px;letter-spacing:-.02em}\n.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;overflow:auto}\n.module-graph{display:block;width:100%;height:auto;min-height:120px;max-height:900px}\n.edge{fill:none;stroke:#737b80;stroke-width:1.5;opacity:.8}\n.node rect{fill:#191d20;stroke:#4a5157;stroke-width:1.2}.node.entry rect{stroke:var(--yellow);stroke-width:1.8}\n.node.bad rect{stroke:var(--red)}.node-title{font:600 12px ui-monospace,Consolas,monospace;fill:var(--text)}\n.node-detail{font:10px ui-monospace,Consolas,monospace;fill:var(--muted)}\ntable{border-collapse:collapse;width:100%;text-align:left}th,td{padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}\nth{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em;font-weight:700}\ncode{color:#f2e9a0;font:12px ui-monospace,Consolas,monospace;overflow-wrap:anywhere}\n.tag{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:3px 8px;font-size:11px;white-space:nowrap}\n.tag.verified,.tag.present{color:var(--green)}.tag.failed,.tag.invalid,.tag.blocked,.tag.orphaned_lockfile{color:var(--red)}\n.tag.unlocked,.tag.missing,.tag.needs_attention{color:var(--amber)}.tag.not_configured,.tag.inventory_only{color:var(--muted)}\n.notice{border-left:3px solid var(--red);background:#1b1212;padding:15px 18px;border-radius:4px}\n.notice li{margin:5px 0}.quiet{margin:18px 0}.empty{padding:16px;border:1px dashed var(--line);border-radius:8px}\n.footer{border-top:1px solid var(--line);padding-top:18px;color:var(--muted);font-size:11px}\n@media(max-width:800px){main{padding:22px 16px}header{display:block}.state{display:inline-block;margin-top:16px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}\n@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}\n</style>\n</head>\n<body><main>\n<header><div><div class=\"brand\">Reaper · Project Loom / v1</div><h1>" ++ text(title) ++ "</h1>\n<p class=\"subtitle\">One evidence-backed view of source modules, imports, package integrity and delivery evidence.</p></div>\n<span class=\"state " ++ text(html["escape"](state)) ++ "\">" ++ text(html["escape"](_status_label(state))) ++ "</span></header>\n<div class=\"metrics\">" ++ text(cards) ++ "</div>\n" ++ text(blocker_html) ++ "\n<section><h2>Module constellation</h2><div class=\"panel\">" ++ text(graph_html) ++ "</div></section>\n<section><h2>Project integrity</h2><div class=\"panel\"><table><thead><tr><th>System</th><th>State</th><th>Evidence / detail</th></tr></thead>\n<tbody>" ++ text(""["join"](checks)) ++ "</tbody></table></div></section>\n<section><h2>Module inventory</h2><div class=\"panel\"><table><thead><tr><th>Module</th><th>Analysis</th><th>Local effects</th><th>Bytes</th></tr></thead>\n<tbody>" ++ text((""["join"](module_rows) or "<tr><td colspan=\"4\" class=\"quiet\">No checked modules.</td></tr>")) ++ "</tbody></table></div></section>\n<section><h2>Import edges</h2><div class=\"panel\"><table><thead><tr><th>Source</th><th>Relation</th><th>Target</th></tr></thead>\n<tbody>" ++ text((""["join"](edge_rows) or "<tr><td colspan=\"3\" class=\"quiet\">No declared import edges.</td></tr>")) ++ "</tbody></table></div></section>\n<section><h2>Sources outside the declared import closure</h2><div class=\"panel\">" ++ text(unreferenced_html) ++ "</div></section>\n<section><h2>Package identity</h2><div class=\"panel\"><p><strong>" ++ text(html["escape"](str(package_name))) ++ "</strong> <code>" ++ text(html["escape"](str(package_version))) ++ "</code></p>\n<p class=\"quiet\">Package lock: " ++ text(html["escape"](_status_label(str(package["get"]("status", "unknown"))))) ++ ". Tree digest: <code>" ++ text(html["escape"](str((package["get"]("tree_sha256") or "not available")))) ++ "</code></p></div></section>\n<footer class=\"footer\">Read-only inspection · " ++ text(html["escape"](str(inventory["get"]("file_count", 0)))) ++ " inventoried files · " ++ text(source_count) ++ " .rpr source files · No source execution or host command was performed.</footer>\n</main></body></html>"
+}
+
+craft write_project_loom(content, output) {
+    # Atomically write a generated Loom artifact to an explicit destination.
+    make target := Path(output)["expanduser"]()
+    if target["is_symlink"]() {
+        # py-stmt: raise ProjectLoomError('output path may not be a symbolic link')
+    }
+    # py-try
+    make _ := target["parent"]["mkdir"](true, true)
+    make parent := target["parent"]["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise ProjectLoomError(f'cannot prepare output directory: {error}') from error
+    if (not parent["is_dir"]()) {
+        # py-stmt: raise ProjectLoomError('output parent must be a directory')
+    }
+    make destination := (parent / target["name"])
+    if (destination["exists"]() and destination["is_dir"]()) {
+        # py-stmt: raise ProjectLoomError('output path names a directory')
+    }
+    vary temporary_name := nothing
+    # py-try
+    # py-assign: descriptor, temporary_name = tempfile.mkstemp(prefix=f'.{destination.name}.', suffix='.tmp', dir=parent)
+    vary _tmp_assign := tempfile["mkstemp"]("." ++ text(destination["name"]) ++ ".", ".tmp", parent)
+    make descriptor := _tmp_assign[0]
+    change temporary_name := _tmp_assign[1]
+    # py-with: os.fdopen(descriptor, 'w', encoding='utf-8', newline='\n')
+    make _ := stream["write"](content)
+    if (not content["endswith"]("\n")) {
+        make _ := stream["write"]("\n")
+    }
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary_name, destination)
+    change temporary_name := nothing
+    # py-except OSError
+    # py-stmt: raise ProjectLoomError(f'cannot write Loom artifact: {error}') from error
+    # py-finally
+    if (temporary_name != nothing) {
+        # py-try
+        make _ := os["unlink"](temporary_name)
+        # py-except OSError
+        # pass
+    }
+    yield destination
+}

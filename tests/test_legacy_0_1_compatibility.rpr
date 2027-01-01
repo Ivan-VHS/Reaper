@@ -1,0 +1,22 @@
+# Converted from Python: tests/test_legacy_0_1_compatibility.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+# class Legacy01CompatibilityTests(unittest.TestCase)
+craft Legacy01CompatibilityTests__test_migrated_source_fixture_runs_in_both_engines(self) {
+    make path := Path(__file__)["with_name"]("legacy_0_1_compatibility.rpr")
+    make source := path["read_text"]("utf-8")
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        make output := []
+        make _ := Interpreter(output["append"])["run"](source, str(path), engine)
+        make _ := self["assertEqual"](output, ["REAPER_0_1_COMPATIBILITY:PASS"])
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

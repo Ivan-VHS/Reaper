@@ -1,0 +1,15 @@
+# Converted from Python: integrations/ril/rilc/errors.py
+# Target language: Reaper (.rpr)
+
+# class RILError(Exception)
+# A user-facing RIL diagnostic.
+craft RILError____init__(self, message) {
+    # py-assign: self.message = message
+    vary _tmp_assign := message
+    # py-assign: self.path = path
+    change _tmp_assign := path
+    # py-assign: self.line = line
+    change _tmp_assign := line
+    make where := pick((line == nothing), path, text(path) ++ ":" ++ text(line))
+    make _ := super()["__init__"](text(where) ++ ": error: " ++ text(message))
+}

@@ -1,0 +1,1232 @@
+# Converted from Python: reaper/database.py
+# Target language: Reaper (.rpr)
+
+# Typed, resource-safe SQLite C ABI adapter for Reaper.
+#
+# The adapter uses an explicit libsqlite3 ABI binding. It intentionally keeps
+# sqlite3 pointers private and exposes opaque Connection/Statement objects.
+# All public database operations return Reaper ResultValue instances.
+# py-import: from __future__ import annotations
+# py-import: import ctypes
+# py-import: import ctypes.util
+# py-import: import math
+# py-import: import os
+# py-import: import sys
+# py-import: import threading
+# py-import: import weakref
+# py-import: from dataclasses import dataclass
+# py-import: from enum import Enum
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Callable, Iterable
+# py-import: from .result import ResultValue, err, ok
+make SQLITE_OK := 0
+make SQLITE_ERROR := 1
+make SQLITE_BUSY := 5
+make SQLITE_LOCKED := 6
+make SQLITE_ROW := 100
+make SQLITE_DONE := 101
+make SQLITE_INTEGER := 1
+make SQLITE_FLOAT := 2
+make SQLITE_TEXT := 3
+make SQLITE_BLOB := 4
+make SQLITE_NULL := 5
+make SQLITE_OPEN_READONLY := 1
+make SQLITE_OPEN_READWRITE := 2
+make SQLITE_OPEN_CREATE := 4
+make SQLITE_OPEN_URI := 64
+make SQLITE_OPEN_FULLMUTEX := 65536
+make SQLITE_TRANSIENT_PTR := ctypes["c_void_p"]((-1))
+make MAX_SQL_BYTES := (1024 * 1024)
+make MAX_BIND_VALUE_BYTES := ((16 * 1024) * 1024)
+make MAX_COLUMN_BYTES := ((16 * 1024) * 1024)
+make MAX_RESULT_ROWS := 100000
+make MAX_RESULT_BYTES := ((64 * 1024) * 1024)
+make MAX_COLUMNS := 4096
+make DEFAULT_BUSY_TIMEOUT_MS := 5000
+# class DbErrorKind(str, Enum)
+make CONNECTION := "Connection"
+make QUERY := "Query"
+make BIND := "Bind"
+make TRANSACTION := "Transaction"
+make DECODE := "Decode"
+make CLOSED := "Closed"
+# class DbError
+# py-ann: kind: DbErrorKind
+# py-ann: code: int
+# py-ann: message: str
+make sql := nothing
+craft DbError__as_dict(self) {
+    yield {"kind": self["kind"]["value"], "code": int(self["code"]), "message": self["message"], "sql": self["sql"]}
+}
+
+# class SqlValueKind(str, Enum)
+make NULL := "Null"
+make INT := "Int"
+make FLOAT := "Float"
+make TEXT := "Text"
+make BLOB := "Blob"
+# class SqlValue
+# py-ann: kind: SqlValueKind
+make value := nothing
+# @classmethod
+craft SqlValue__null(cls) {
+    yield cls(SqlValueKind["NULL"], nothing)
+}
+
+# @classmethod
+craft SqlValue__int(cls, value) {
+    if (isinstance(value, bool) or (not isinstance(value, int))) {
+        # py-stmt: raise TypeError('SqlValue.Int requires an integer (not bool)')
+    }
+    if (not (((-bin_op("LShift", 1, 63)) <= value) and (value <= (bin_op("LShift", 1, 63) - 1)))) {
+        # py-stmt: raise ValueError('SqlValue.Int must fit signed Int64')
+    }
+    yield cls(SqlValueKind["INT"], value)
+}
+
+# @classmethod
+craft SqlValue__float(cls, value) {
+    if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+        # py-stmt: raise TypeError('SqlValue.Float requires a real number')
+    }
+    make number := float(value)
+    if (not math["isfinite"](number)) {
+        # py-stmt: raise ValueError('SqlValue.Float must be finite')
+    }
+    yield cls(SqlValueKind["FLOAT"], number)
+}
+
+# @classmethod
+craft SqlValue__text(cls, value) {
+    if (not isinstance(value, str)) {
+        # py-stmt: raise TypeError('SqlValue.Text requires text')
+    }
+    make encoded := value["encode"]("utf-8")
+    if (len(encoded) > MAX_BIND_VALUE_BYTES) {
+        # py-stmt: raise ValueError(f'SQL text value exceeds {MAX_BIND_VALUE_BYTES} bytes')
+    }
+    yield cls(SqlValueKind["TEXT"], value)
+}
+
+# @classmethod
+craft SqlValue__blob(cls, value) {
+    if isinstance(value, [list, tuple]) {
+        if (len(value) > MAX_BIND_VALUE_BYTES) {
+            # py-stmt: raise ValueError(f'SQL blob value exceeds {MAX_BIND_VALUE_BYTES} bytes')
+        }
+        if any("(isinstance(item, bool) or not isinstance(item, int) or item < 0 or (item > 255) for item in value)") {
+            # py-stmt: raise TypeError('SqlValue.Blob byte arrays must contain only UInt8 integers')
+        }
+        vary payload := bytes(value)
+    } else {
+        if isinstance(value, [bytes, bytearray, memoryview]) {
+            vary payload := bytes(value)
+        } else {
+            # py-stmt: raise TypeError('SqlValue.Blob requires bytes-like data or an Array<UInt8>')
+        }
+    }
+    if (len(payload) > MAX_BIND_VALUE_BYTES) {
+        # py-stmt: raise ValueError(f'SQL blob value exceeds {MAX_BIND_VALUE_BYTES} bytes')
+    }
+    yield cls(SqlValueKind["BLOB"], payload)
+}
+
+craft SqlValue__type_name(self) {
+    yield self["kind"]["value"]
+}
+
+# @classmethod
+craft SqlValue__coerce(cls, value) {
+    if isinstance(value, cls) {
+        yield value
+    }
+    if (value == nothing) {
+        yield cls["null"]()
+    }
+    if isinstance(value, bool) {
+        # py-stmt: raise TypeError('SQL parameters do not implicitly convert bool; use SqlValue.Int(0 or 1)')
+    }
+    if isinstance(value, int) {
+        yield cls["int"](value)
+    }
+    if isinstance(value, float) {
+        yield cls["float"](value)
+    }
+    if isinstance(value, str) {
+        yield cls["text"](value)
+    }
+    if isinstance(value, [bytes, bytearray, memoryview]) {
+        yield cls["blob"](value)
+    }
+    # py-stmt: raise TypeError(f'unsupported SQL parameter type: {type(value).__name__}')
+}
+
+craft SqlValue__as_int(self) {
+    if (self["kind"] == SqlValueKind["INT"]) {
+        yield ok(self["value"])
+    }
+    yield _decode_error("SQL value is not an integer")
+}
+
+craft SqlValue__as_float(self) {
+    if (self["kind"] == SqlValueKind["FLOAT"]) {
+        yield ok(self["value"])
+    }
+    yield _decode_error("SQL value is not a floating-point number")
+}
+
+craft SqlValue__as_text(self) {
+    if (self["kind"] == SqlValueKind["TEXT"]) {
+        yield ok(self["value"])
+    }
+    yield _decode_error("SQL value is not text")
+}
+
+craft SqlValue__as_blob(self) {
+    if (self["kind"] == SqlValueKind["BLOB"]) {
+        yield ok(self["value"])
+    }
+    yield _decode_error("SQL value is not a blob")
+}
+
+craft SqlValue__is_null(self) {
+    yield (self["kind"] == SqlValueKind["NULL"])
+}
+
+# class Row
+# py-ann: columns: tuple[str, ...]
+# py-ann: values: tuple[SqlValue, ...]
+craft Row__get(self, index) {
+    if (isinstance(index, bool) or (not isinstance(index, int))) {
+        yield _decode_error("column index must be an integer")
+    }
+    if ((index < 0) or (index >= len(self["values"]))) {
+        yield _decode_error("column index " ++ text(index) ++ " is outside 0.." ++ text((len(self["values"]) - 1)))
+    }
+    yield ok(self["values"][index])
+}
+
+craft Row__get_by_name(self, name) {
+    if (not isinstance(name, str)) {
+        yield _decode_error("column name must be text")
+    }
+    # py-try
+    yield ok(self["values"][self["columns"]["index"](name)])
+    # py-except ValueError
+    yield _decode_error("column not found: " ++ text(name))
+}
+
+craft Row__get_text(self, name) {
+    make value := self["get_by_name"](name)
+    if (not value["succeeded"]) {
+        yield value
+    }
+    yield value["value"]["as_text"]()
+}
+
+craft Row__get_int64(self, name) {
+    make value := self["get_by_name"](name)
+    if (not value["succeeded"]) {
+        yield value
+    }
+    yield value["value"]["as_int"]()
+}
+
+craft Row__get_opt_text(self, name) {
+    make value := self["get_by_name"](name)
+    if (not value["succeeded"]) {
+        yield value
+    }
+    make sql_value := value["value"]
+    if sql_value["is_null"]() {
+        yield ok(nothing)
+    }
+    yield sql_value["as_text"]()
+}
+
+craft Row__as_dict(self) {
+    make result := {}
+    each _item in zip(self["columns"], self["values"]) {
+        if (not (name in result)) {
+            # py-assign: result[name] = value
+            vary _tmp_assign := value
+        }
+    }
+    yield result
+}
+
+craft _decode_error(message) {
+    yield err("DB-DECODE", message, {"kind": DbErrorKind["DECODE"]["value"]})
+}
+
+craft _failure(error) {
+    make code := ("DB-" + error["kind"]["value"]["upper"]())
+    yield err(code, error["message"], error["as_dict"]())
+}
+
+# class _DbFailure(Exception)
+craft _DbFailure____init__(self, error) {
+    make _ := super()["__init__"](error["message"])
+    # py-assign: self.error = error
+    vary _tmp_assign := error
+}
+
+craft _integer(value, label, minimum, maximum) {
+    if (isinstance(value, bool) or (not isinstance(value, int))) {
+        # py-stmt: raise _DbFailure(DbError(DbErrorKind.BIND, 0, f'{label} must be an integer'))
+    }
+    if ((value < minimum) or (value > maximum)) {
+        # py-stmt: raise _DbFailure(DbError(DbErrorKind.BIND, 0, f'{label} is outside [{minimum}, {maximum}]'))
+    }
+    yield value
+}
+
+# class _SQLiteApi
+# One loaded libsqlite3 handle with fixed, checked C prototypes.
+craft _SQLiteApi____init__(self, library_path) {
+    make candidates := []
+    if (library_path != nothing) {
+        if (not isinstance(library_path, [str, os["PathLike"]])) {
+            # py-stmt: raise TypeError('SQLite library path must be text or path-like')
+        }
+        make _ := candidates["append"](os["fspath"](library_path))
+    } else {
+        make located := ctypes["util"]["find_library"]("sqlite3")
+        if located {
+            make _ := candidates["append"](located)
+        }
+        make _ := candidates["extend"](pick((os["name"] == "nt"), ["sqlite3.dll", "winsqlite3.dll"], ["libsqlite3.so.0", "libsqlite3.so", "libsqlite3.dylib", "sqlite3"]))
+    }
+    vary last_error := nothing
+    # py-assign: self.handle = None
+    vary _tmp_assign := nothing
+    # py-assign: self.path = ''
+    change _tmp_assign := ""
+    make attempted := set()
+    each candidate in candidates {
+        if (candidate in attempted) {
+            continue
+        }
+        make _ := attempted["add"](candidate)
+        # py-try
+        # py-assign: self.handle = ctypes.CDLL(candidate)
+        change _tmp_assign := ctypes["CDLL"](candidate)
+        # py-assign: self.path = candidate
+        change _tmp_assign := candidate
+        break
+        # py-except OSError
+        change last_error := error
+    }
+    if (self["handle"] == nothing) {
+        vary message := "libsqlite3 could not be loaded"
+        if (last_error != nothing) {
+            change message := (message + ": " ++ text(last_error))
+        }
+        # py-stmt: raise OSError(message)
+    }
+    make void_p := ctypes["c_void_p"]
+    make int32 := ctypes["c_int"]
+    make int64 := ctypes["c_int64"]
+    make double := ctypes["c_double"]
+    make cchar_p := ctypes["c_char_p"]
+    # py-assign: self.open_v2 = self._bind('sqlite3_open_v2', int32, [cchar_p, ctypes.POINTER(void_p), int32, cchar_p])
+    change _tmp_assign := self["_bind"]("sqlite3_open_v2", int32, [cchar_p, ctypes["POINTER"](void_p), int32, cchar_p])
+    # py-assign: self.close_v2 = self._bind('sqlite3_close_v2', int32, [void_p])
+    change _tmp_assign := self["_bind"]("sqlite3_close_v2", int32, [void_p])
+    # py-assign: self.prepare_v2 = self._bind('sqlite3_prepare_v2', int32, [void_p, cchar_p, int32, ctypes.POINTER(void_p), ctypes.POINTER(void_p)])
+    change _tmp_assign := self["_bind"]("sqlite3_prepare_v2", int32, [void_p, cchar_p, int32, ctypes["POINTER"](void_p), ctypes["POINTER"](void_p)])
+    # py-assign: self.finalize = self._bind('sqlite3_finalize', int32, [void_p])
+    change _tmp_assign := self["_bind"]("sqlite3_finalize", int32, [void_p])
+    # py-assign: self.reset = self._bind('sqlite3_reset', int32, [void_p])
+    change _tmp_assign := self["_bind"]("sqlite3_reset", int32, [void_p])
+    # py-assign: self.clear_bindings = self._bind('sqlite3_clear_bindings', int32, [void_p])
+    change _tmp_assign := self["_bind"]("sqlite3_clear_bindings", int32, [void_p])
+    # py-assign: self.step = self._bind('sqlite3_step', int32, [void_p])
+    change _tmp_assign := self["_bind"]("sqlite3_step", int32, [void_p])
+    # py-assign: self.changes = self._bind('sqlite3_changes', int32, [void_p])
+    change _tmp_assign := self["_bind"]("sqlite3_changes", int32, [void_p])
+    # py-assign: self.errmsg = self._bind('sqlite3_errmsg', cchar_p, [void_p])
+    change _tmp_assign := self["_bind"]("sqlite3_errmsg", cchar_p, [void_p])
+    # py-assign: self.errstr = self._bind('sqlite3_errstr', cchar_p, [int32])
+    change _tmp_assign := self["_bind"]("sqlite3_errstr", cchar_p, [int32])
+    # py-assign: self.extended_result_codes = self._bind('sqlite3_extended_result_codes', int32, [void_p, int32])
+    change _tmp_assign := self["_bind"]("sqlite3_extended_result_codes", int32, [void_p, int32])
+    # py-assign: self.busy_timeout = self._bind('sqlite3_busy_timeout', int32, [void_p, int32])
+    change _tmp_assign := self["_bind"]("sqlite3_busy_timeout", int32, [void_p, int32])
+    # py-assign: self.bind_parameter_count = self._bind('sqlite3_bind_parameter_count', int32, [void_p])
+    change _tmp_assign := self["_bind"]("sqlite3_bind_parameter_count", int32, [void_p])
+    # py-assign: self.bind_int64 = self._bind('sqlite3_bind_int64', int32, [void_p, int32, int64])
+    change _tmp_assign := self["_bind"]("sqlite3_bind_int64", int32, [void_p, int32, int64])
+    # py-assign: self.bind_double = self._bind('sqlite3_bind_double', int32, [void_p, int32, double])
+    change _tmp_assign := self["_bind"]("sqlite3_bind_double", int32, [void_p, int32, double])
+    # py-assign: self.bind_null = self._bind('sqlite3_bind_null', int32, [void_p, int32])
+    change _tmp_assign := self["_bind"]("sqlite3_bind_null", int32, [void_p, int32])
+    # py-assign: self.bind_text = self._bind('sqlite3_bind_text', int32, [void_p, int32, void_p, int32, void_p])
+    change _tmp_assign := self["_bind"]("sqlite3_bind_text", int32, [void_p, int32, void_p, int32, void_p])
+    # py-assign: self.bind_blob = self._bind('sqlite3_bind_blob', int32, [void_p, int32, void_p, int32, void_p])
+    change _tmp_assign := self["_bind"]("sqlite3_bind_blob", int32, [void_p, int32, void_p, int32, void_p])
+    # py-assign: self.column_count = self._bind('sqlite3_column_count', int32, [void_p])
+    change _tmp_assign := self["_bind"]("sqlite3_column_count", int32, [void_p])
+    # py-assign: self.column_name = self._bind('sqlite3_column_name', cchar_p, [void_p, int32])
+    change _tmp_assign := self["_bind"]("sqlite3_column_name", cchar_p, [void_p, int32])
+    # py-assign: self.column_type = self._bind('sqlite3_column_type', int32, [void_p, int32])
+    change _tmp_assign := self["_bind"]("sqlite3_column_type", int32, [void_p, int32])
+    # py-assign: self.column_int64 = self._bind('sqlite3_column_int64', int64, [void_p, int32])
+    change _tmp_assign := self["_bind"]("sqlite3_column_int64", int64, [void_p, int32])
+    # py-assign: self.column_double = self._bind('sqlite3_column_double', double, [void_p, int32])
+    change _tmp_assign := self["_bind"]("sqlite3_column_double", double, [void_p, int32])
+    # py-assign: self.column_text = self._bind('sqlite3_column_text', void_p, [void_p, int32])
+    change _tmp_assign := self["_bind"]("sqlite3_column_text", void_p, [void_p, int32])
+    # py-assign: self.column_bytes = self._bind('sqlite3_column_bytes', int32, [void_p, int32])
+    change _tmp_assign := self["_bind"]("sqlite3_column_bytes", int32, [void_p, int32])
+    # py-assign: self.column_blob = self._bind('sqlite3_column_blob', void_p, [void_p, int32])
+    change _tmp_assign := self["_bind"]("sqlite3_column_blob", void_p, [void_p, int32])
+}
+
+craft _SQLiteApi___bind(self, name, result_type, argument_types) {
+    # py-try
+    make function := getattr(self["handle"], name)
+    # py-except AttributeError
+    # py-stmt: raise OSError(f'SQLite library is missing required symbol {name}') from error
+    # py-assign: function.restype = result_type
+    vary _tmp_assign := result_type
+    # py-assign: function.argtypes = argument_types
+    change _tmp_assign := argument_types
+    yield function
+}
+
+make _DEFAULT_API := nothing
+make _DEFAULT_API_LOCK := threading["Lock"]()
+craft _load_api(library_path) {
+    # py-stmt: global _DEFAULT_API
+    if (library_path != nothing) {
+        yield _SQLiteApi(library_path)
+    }
+    # py-with: _DEFAULT_API_LOCK
+    if (_DEFAULT_API == nothing) {
+        make _DEFAULT_API := _SQLiteApi()
+    }
+    yield _DEFAULT_API
+}
+
+# class Connection
+# Opaque SQLite connection; every operation checks lifetime and owns statements.
+craft Connection____init__(self, api, raw, path) {
+    # py-assign: self._api = api
+    vary _tmp_assign := api
+    # py-assign: self._raw = raw
+    change _tmp_assign := raw
+    # py-assign: self.path = path
+    change _tmp_assign := path
+    # py-assign: self.closed = False
+    change _tmp_assign := false
+    # py-assign: self._lock = threading.RLock()
+    change _tmp_assign := threading["RLock"]()
+    # py-ann: self._statements: weakref.WeakSet[Statement] = weakref.WeakSet()
+    # py-ann: self._active_transaction: Transaction | None = None
+}
+
+craft Connection___error(self, kind, code, sql, message) {
+    if (message == nothing) {
+        make raw_message := pick(self["_raw"], self["_api"]["errmsg"](self["_raw"]), self["_api"]["errstr"](code))
+        change message := pick(raw_message, raw_message["decode"]("utf-8", "replace"), "SQLite error " ++ text(code))
+    }
+    yield DbError(kind, int(code), message, sql)
+}
+
+craft Connection___ensure_open(self) {
+    if (self["closed"] or (not self["_raw"])) {
+        # py-stmt: raise _DbFailure(DbError(DbErrorKind.CLOSED, 0, 'database connection is closed'))
+    }
+}
+
+craft Connection___check_transaction(self, transaction) {
+    if (self["_active_transaction"] != nothing) {
+        if ((transaction != self["_active_transaction"]) or transaction["finished"]) {
+            # py-stmt: raise _DbFailure(DbError(DbErrorKind.TRANSACTION, 0, 'an explicit transaction is active; use its Transaction handle'))
+        }
+    } else {
+        if (transaction != nothing) {
+            # py-stmt: raise _DbFailure(DbError(DbErrorKind.TRANSACTION, 0, 'transaction is no longer active'))
+        }
+    }
+}
+
+craft Connection___prepare_raw(self, sql) {
+    make _ := self["_ensure_open"]()
+    if ((not isinstance(sql, str)) or (not sql["strip"]())) {
+        # py-stmt: raise _DbFailure(DbError(DbErrorKind.QUERY, 0, 'SQL must be non-empty text', sql if isinstance(sql, str) else None))
+    }
+    # py-try
+    make encoded := sql["encode"]("utf-8")
+    # py-except UnicodeEncodeError
+    # py-stmt: raise _DbFailure(DbError(DbErrorKind.QUERY, 0, f'SQL is not valid UTF-8: {error}', sql)) from error
+    if ("b'\\x00'" in encoded) {
+        # py-stmt: raise _DbFailure(DbError(DbErrorKind.QUERY, 0, 'SQL must not contain NUL bytes', sql))
+    }
+    if (len(encoded) > MAX_SQL_BYTES) {
+        # py-stmt: raise _DbFailure(DbError(DbErrorKind.QUERY, 0, f'SQL exceeds {MAX_SQL_BYTES} bytes', sql))
+    }
+    make sql_buffer := ctypes["create_string_buffer"]((encoded + "b'\\x00'"))
+    make raw_stmt := ctypes["c_void_p"]()
+    make tail := ctypes["c_void_p"]()
+    make code := self["_api"]["prepare_v2"](self["_raw"], ctypes["cast"](sql_buffer, ctypes["c_char_p"]), len(encoded), ctypes["byref"](raw_stmt), ctypes["byref"](tail))
+    if (code != SQLITE_OK) {
+        if raw_stmt {
+            make _ := self["_api"]["finalize"](raw_stmt)
+        }
+        # py-stmt: raise _DbFailure(self._error(DbErrorKind.QUERY, code, sql))
+    }
+    if (not raw_stmt) {
+        # py-stmt: raise _DbFailure(DbError(DbErrorKind.QUERY, SQLITE_ERROR, 'SQL contains no executable statement', sql))
+    }
+    if tail["value"] {
+        make consumed := (tail["value"] - ctypes["addressof"](sql_buffer))
+        make remainder := encoded[slice_range(max(0, consumed), nothing)]
+        if remainder["strip"]() {
+            make _ := self["_api"]["finalize"](raw_stmt)
+            # py-stmt: raise _DbFailure(DbError(DbErrorKind.QUERY, SQLITE_ERROR, 'multiple SQL statements are not accepted by prepare(); execute them separately', sql))
+        }
+    }
+    yield raw_stmt
+}
+
+craft Connection___prepare(self, sql, transaction) {
+    # py-try
+    # py-with: self._lock
+    make _ := self["_ensure_open"]()
+    make _ := self["_check_transaction"](transaction)
+    make raw_stmt := self["_prepare_raw"](sql)
+    yield ok(Statement(self, raw_stmt, sql, transaction))
+    # py-except _DbFailure
+    yield _failure(failure["error"])
+}
+
+craft Connection__prepare(self, sql) {
+    yield self["_prepare"](sql)
+}
+
+craft Connection___execute(self, sql, parameters, transaction) {
+    make statement_result := self["_prepare"](sql, transaction)
+    if (not statement_result["succeeded"]) {
+        yield statement_result
+    }
+    make statement := statement_result["value"]
+    # py-try
+    make bound := statement["bind_all"](parameters)
+    if (not bound["succeeded"]) {
+        yield bound
+    }
+    yield statement["exec"]()
+    # py-finally
+    make _ := statement["close"]()
+}
+
+craft Connection__exec(self, sql, parameters) {
+    # py-with: self._lock
+    # py-try
+    make _ := self["_check_transaction"](nothing)
+    # py-except _DbFailure
+    yield _failure(failure["error"])
+    yield self["_execute"](sql, parameters)
+}
+
+craft Connection__query(self, sql, parameters) {
+    make statement_result := self["_prepare"](sql)
+    if (not statement_result["succeeded"]) {
+        yield statement_result
+    }
+    make statement := statement_result["value"]
+    # py-try
+    make bound := statement["bind_all"](parameters)
+    if (not bound["succeeded"]) {
+        yield bound
+    }
+    yield statement["query"]()
+    # py-finally
+    make _ := statement["close"]()
+}
+
+craft Connection___execute_control(self, sql, kind) {
+    make raw_stmt := self["_prepare_raw"](sql)
+    # py-try
+    make code := self["_api"]["step"](raw_stmt)
+    if (code != SQLITE_DONE) {
+        # py-stmt: raise _DbFailure(self._error(kind, code, sql))
+    }
+    # py-finally
+    make _ := self["_api"]["finalize"](raw_stmt)
+}
+
+craft Connection__changes(self) {
+    # py-try
+    # py-with: self._lock
+    make _ := self["_ensure_open"]()
+    yield ok(int(self["_api"]["changes"](self["_raw"])))
+    # py-except _DbFailure
+    yield _failure(failure["error"])
+}
+
+craft Connection__errmsg(self) {
+    # py-try
+    # py-with: self._lock
+    make _ := self["_ensure_open"]()
+    make message := (self["_api"]["errmsg"](self["_raw"]) or "b''")
+    yield ok(message["decode"]("utf-8", "replace"))
+    # py-except _DbFailure
+    yield _failure(failure["error"])
+}
+
+craft Connection__begin_transaction(self, immediate) {
+    if (not isinstance(immediate, bool)) {
+        yield _failure(DbError(DbErrorKind["TRANSACTION"], 0, "immediate must be boolean"))
+    }
+    # py-try
+    # py-with: self._lock
+    make _ := self["_ensure_open"]()
+    if (self["_active_transaction"] != nothing) {
+        # py-stmt: raise _DbFailure(DbError(DbErrorKind.TRANSACTION, 0, 'nested transactions are not supported'))
+    }
+    make sql := pick(immediate, "BEGIN IMMEDIATE", "BEGIN DEFERRED")
+    make _ := self["_execute_control"](sql)
+    make transaction := Transaction(self, managed)
+    # py-assign: self._active_transaction = transaction
+    vary _tmp_assign := transaction
+    yield ok(transaction)
+    # py-except _DbFailure
+    yield _failure(failure["error"])
+}
+
+craft Connection__transaction(self, body, immediate) {
+    if (not callable(body)) {
+        yield _failure(DbError(DbErrorKind["TRANSACTION"], 0, "transaction body must be callable"))
+    }
+    make opened := self["begin_transaction"](immediate, true)
+    if (not opened["succeeded"]) {
+        yield opened
+    }
+    make transaction := opened["value"]
+    # py-try
+    make value := body(transaction)
+    # py-except Exception
+    vary rollback := transaction["_rollback"](true)
+    vary message := "transaction callback failed (" ++ text(type(error)["__name__"]) ++ ": " ++ text(error) ++ "); changes were rolled back"
+    if (not rollback["succeeded"]) {
+        change message := (message + "; ROLLBACK also failed")
+    }
+    yield _failure(DbError(DbErrorKind["TRANSACTION"], 0, message))
+    if (isinstance(value, ResultValue) and (not value["succeeded"])) {
+        vary rollback := transaction["_rollback"](true)
+        if rollback["succeeded"] {
+            yield value
+        }
+        yield _failure(DbError(DbErrorKind["TRANSACTION"], 0, "transaction callback returned Err and ROLLBACK also failed"))
+    }
+    make committed := transaction["_commit"](true)
+    if (not committed["succeeded"]) {
+        vary rollback := transaction["_rollback"](true)
+        if (not rollback["succeeded"]) {
+            yield _failure(DbError(DbErrorKind["TRANSACTION"], pick(committed["error"], committed["error"]["details"]["get"]("code", 0), 0), "COMMIT failed and ROLLBACK also failed", nothing))
+        }
+        yield committed
+    }
+    yield pick(isinstance(value, ResultValue), value, ok(value))
+}
+
+craft Connection__close(self) {
+    # py-with: self._lock
+    if self["closed"] {
+        yield ok(nothing)
+    }
+    vary first_error := nothing
+    make active := self["_active_transaction"]
+    if ((active != nothing) and (not active["finished"])) {
+        make rolled_back := active["_rollback"](true)
+        if ((not rolled_back["succeeded"]) and (rolled_back["error"] != nothing)) {
+            change first_error := DbError(DbErrorKind["TRANSACTION"], 0, "failed to roll back active transaction during connection close")
+        }
+    }
+    each statement in list(self["_statements"]) {
+        make closed := statement["close"]()
+        if ((not closed["succeeded"]) and (first_error == nothing) and (closed["error"] != nothing)) {
+            make details := closed["error"]["details"]
+            change first_error := DbError(DbErrorKind["QUERY"], int(details["get"]("code", 0)), "failed to finalize a statement during connection close")
+        }
+    }
+    make code := self["_api"]["close_v2"](self["_raw"])
+    # py-assign: self.closed = True
+    vary _tmp_assign := true
+    # py-assign: self._raw = ctypes.c_void_p()
+    change _tmp_assign := ctypes["c_void_p"]()
+    # py-assign: self._active_transaction = None
+    change _tmp_assign := nothing
+    if ((code != SQLITE_OK) and (first_error == nothing)) {
+        change first_error := DbError(DbErrorKind["CONNECTION"], code, "sqlite3_close_v2 failed with code " ++ text(code))
+    }
+    yield pick(first_error, _failure(first_error), ok(nothing))
+}
+
+craft Connection____enter__(self) {
+    make _ := self["_ensure_open"]()
+    yield self
+}
+
+craft Connection____exit__(self, exc_type, exc, traceback) {
+    make _ := self["close"]()
+    yield false
+}
+
+craft Connection____del__(self) {
+    # py-try
+    make _ := self["close"]()
+    # py-except Exception
+    # pass
+}
+
+# class Statement
+# Opaque prepared statement. Public bind indexes are zero-based.
+craft Statement____init__(self, connection, raw, sql, transaction) {
+    # py-assign: self.connection = connection
+    vary _tmp_assign := connection
+    # py-assign: self._raw = raw
+    change _tmp_assign := raw
+    # py-assign: self.sql = sql
+    change _tmp_assign := sql
+    # py-assign: self.closed = False
+    change _tmp_assign := false
+    # py-assign: self._transaction = transaction
+    change _tmp_assign := transaction
+    make _ := self["connection"]["_statements"]["add"](self)
+}
+
+craft Statement___ensure_open(self) {
+    make _ := self["connection"]["_ensure_open"]()
+    if (self["closed"] or (not self["_raw"])) {
+        # py-stmt: raise _DbFailure(DbError(DbErrorKind.CLOSED, 0, 'prepared statement is closed', self.sql))
+    }
+    make _ := self["connection"]["_check_transaction"](self["_transaction"])
+}
+
+craft Statement___bind(self, sqlite_index, value) {
+    make api := self["connection"]["_api"]
+    make _ := self["_ensure_open"]()
+    make count := api["bind_parameter_count"](self["_raw"])
+    if ((sqlite_index < 1) or (sqlite_index > count)) {
+        # py-stmt: raise _DbFailure(DbError(DbErrorKind.BIND, 0, f'SQLite bind index {sqlite_index} is outside 1..{count}', self.sql))
+    }
+    # py-try
+    make parameter := SqlValue["coerce"](value)
+    # py-except (TypeError, ValueError, UnicodeError)
+    # py-stmt: raise _DbFailure(DbError(DbErrorKind.BIND, 0, str(error), self.sql)) from error
+    if (parameter["kind"] == SqlValueKind["NULL"]) {
+        vary code := api["bind_null"](self["_raw"], sqlite_index)
+    } else {
+        if (parameter["kind"] == SqlValueKind["INT"]) {
+            vary code := api["bind_int64"](self["_raw"], sqlite_index, int(parameter["value"]))
+        } else {
+            if (parameter["kind"] == SqlValueKind["FLOAT"]) {
+                vary code := api["bind_double"](self["_raw"], sqlite_index, float(parameter["value"]))
+            } else {
+                if (parameter["kind"] == SqlValueKind["TEXT"]) {
+                    vary payload := str(parameter["value"])["encode"]("utf-8")
+                    if (len(payload) > MAX_BIND_VALUE_BYTES) {
+                        # py-stmt: raise _DbFailure(DbError(DbErrorKind.BIND, 0, 'text parameter exceeds the configured byte limit', self.sql))
+                    }
+                    vary buffer := ctypes["create_string_buffer"](payload, (len(payload) + 1))
+                    vary code := api["bind_text"](self["_raw"], sqlite_index, ctypes["cast"](buffer, ctypes["c_void_p"]), len(payload), SQLITE_TRANSIENT_PTR)
+                } else {
+                    if (parameter["kind"] == SqlValueKind["BLOB"]) {
+                        vary payload := bytes(parameter["value"])
+                        if (len(payload) > MAX_BIND_VALUE_BYTES) {
+                            # py-stmt: raise _DbFailure(DbError(DbErrorKind.BIND, 0, 'blob parameter exceeds the configured byte limit', self.sql))
+                        }
+                        vary buffer := ctypes["create_string_buffer"](payload, max(1, len(payload)))
+                        vary code := api["bind_blob"](self["_raw"], sqlite_index, ctypes["cast"](buffer, ctypes["c_void_p"]), len(payload), SQLITE_TRANSIENT_PTR)
+                    } else {
+                        # py-stmt: raise _DbFailure(DbError(DbErrorKind.BIND, 0, 'unsupported SqlValue variant', self.sql))
+                    }
+                }
+            }
+        }
+    }
+    if (code != SQLITE_OK) {
+        # py-stmt: raise _DbFailure(self.connection._error(DbErrorKind.BIND, code, self.sql))
+    }
+}
+
+craft Statement__bind(self, index, value) {
+    # py-try
+    make public_index := _integer(index, "parameter index", 0, 2147483646)
+    # py-with: self.connection._lock
+    make _ := self["_bind"]((public_index + 1), value)
+    yield ok(nothing)
+    # py-except _DbFailure
+    yield _failure(failure["error"])
+}
+
+craft Statement__bind_sqlite(self, index, value) {
+    # Low-level FFI form: sqlite3_bind_* indexes are one-based.
+    # py-try
+    make sqlite_index := _integer(index, "SQLite parameter index", 1, 2147483647)
+    # py-with: self.connection._lock
+    make _ := self["_bind"](sqlite_index, value)
+    yield ok(nothing)
+    # py-except _DbFailure
+    yield _failure(failure["error"])
+}
+
+craft Statement__bind_all(self, parameters) {
+    if (isinstance(parameters, [str, bytes, bytearray]) or (not isinstance(parameters, [list, tuple]))) {
+        yield _failure(DbError(DbErrorKind["BIND"], 0, "bind_all expects a list or tuple", self["sql"]))
+    }
+    # py-try
+    # py-with: self.connection._lock
+    make _ := self["_ensure_open"]()
+    make count := int(self["connection"]["_api"]["bind_parameter_count"](self["_raw"]))
+    if (len(parameters) != count) {
+        # py-stmt: raise _DbFailure(DbError(DbErrorKind.BIND, 0, f'expected {count} parameter(s), received {len(parameters)}', self.sql))
+    }
+    make clear_code := self["connection"]["_api"]["clear_bindings"](self["_raw"])
+    if (clear_code != SQLITE_OK) {
+        # py-stmt: raise _DbFailure(self.connection._error(DbErrorKind.BIND, clear_code, self.sql))
+    }
+    # py-try
+    each _item in enumerate(parameters, 1) {
+        make _ := self["_bind"](index, value)
+    }
+    # py-except _DbFailure
+    make _ := self["connection"]["_api"]["clear_bindings"](self["_raw"])
+    # py-stmt: raise
+    yield ok(nothing)
+    # py-except _DbFailure
+    yield _failure(failure["error"])
+}
+
+craft Statement___row(self) {
+    make api := self["connection"]["_api"]
+    make count := int(api["column_count"](self["_raw"]))
+    if ((count < 0) or (count > MAX_COLUMNS)) {
+        # py-stmt: raise _DbFailure(DbError(DbErrorKind.DECODE, 0, f'result column count exceeds {MAX_COLUMNS}', self.sql))
+    }
+    make names := []
+    make values := []
+    vary total_bytes := 0
+    each index in range(count) {
+        make name_bytes := (api["column_name"](self["_raw"], index) or "b''")
+        # py-try
+        make _ := names["append"](name_bytes["decode"]("utf-8"))
+        # py-except UnicodeDecodeError
+        # py-stmt: raise _DbFailure(DbError(DbErrorKind.DECODE, 0, 'column name is not valid UTF-8', self.sql)) from error
+        make column_type := int(api["column_type"](self["_raw"], index))
+        if (column_type == SQLITE_INTEGER) {
+            vary value := SqlValue["int"](int(api["column_int64"](self["_raw"], index)))
+        } else {
+            if (column_type == SQLITE_FLOAT) {
+                make number := float(api["column_double"](self["_raw"], index))
+                if (not math["isfinite"](number)) {
+                    # py-stmt: raise _DbFailure(DbError(DbErrorKind.DECODE, 0, f'column {index} contains a non-finite number', self.sql))
+                }
+                vary value := SqlValue["float"](number)
+            } else {
+                if (column_type in [SQLITE_TEXT, SQLITE_BLOB]) {
+                    make size := int(api["column_bytes"](self["_raw"], index))
+                    if ((size < 0) or (size > MAX_COLUMN_BYTES)) {
+                        # py-stmt: raise _DbFailure(DbError(DbErrorKind.DECODE, 0, f'column {index} exceeds {MAX_COLUMN_BYTES} bytes', self.sql))
+                    }
+                    change total_bytes := (total_bytes + size)
+                    if (total_bytes > MAX_RESULT_BYTES) {
+                        # py-stmt: raise _DbFailure(DbError(DbErrorKind.DECODE, 0, 'row exceeds the configured decoded byte limit', self.sql))
+                    }
+                    make pointer := pick((column_type == SQLITE_TEXT), api["column_text"](self["_raw"], index), api["column_blob"](self["_raw"], index))
+                    make payload := pick((size and pointer), ctypes["string_at"](pointer, size), "b''")
+                    if (column_type == SQLITE_TEXT) {
+                        # py-try
+                        vary value := SqlValue["text"](payload["decode"]("utf-8"))
+                        # py-except UnicodeDecodeError
+                        # py-stmt: raise _DbFailure(DbError(DbErrorKind.DECODE, 0, f'column {index} is not valid UTF-8', self.sql)) from error
+                    } else {
+                        vary value := SqlValue["blob"](payload)
+                    }
+                } else {
+                    if (column_type == SQLITE_NULL) {
+                        vary value := SqlValue["null"]()
+                    } else {
+                        # py-stmt: raise _DbFailure(DbError(DbErrorKind.DECODE, 0, f'column {index} has unknown SQLite type {column_type}', self.sql))
+                    }
+                }
+            }
+        }
+        make _ := values["append"](value)
+    }
+    yield Row(tuple(names), tuple(values))
+}
+
+craft Statement__step(self) {
+    # py-try
+    # py-with: self.connection._lock
+    make _ := self["_ensure_open"]()
+    make code := int(self["connection"]["_api"]["step"](self["_raw"]))
+    if (code == SQLITE_ROW) {
+        yield ok(self["_row"]())
+    }
+    if (code == SQLITE_DONE) {
+        yield ok(nothing)
+    }
+    # py-stmt: raise _DbFailure(self.connection._error(DbErrorKind.QUERY, code, self.sql))
+    # py-except _DbFailure
+    yield _failure(failure["error"])
+}
+
+craft Statement__column_count(self) {
+    # py-try
+    # py-with: self.connection._lock
+    make _ := self["_ensure_open"]()
+    make count := int(self["connection"]["_api"]["column_count"](self["_raw"]))
+    if ((count < 0) or (count > MAX_COLUMNS)) {
+        # py-stmt: raise _DbFailure(DbError(DbErrorKind.DECODE, 0, 'column count exceeds configured limit', self.sql))
+    }
+    yield ok(count)
+    # py-except _DbFailure
+    yield _failure(failure["error"])
+}
+
+craft Statement__column_name(self, index) {
+    # py-try
+    # py-with: self.connection._lock
+    make _ := self["_ensure_open"]()
+    change index := _integer(index, "column index", 0, (MAX_COLUMNS - 1))
+    make count := int(self["connection"]["_api"]["column_count"](self["_raw"]))
+    if (index >= count) {
+        # py-stmt: raise _DbFailure(DbError(DbErrorKind.DECODE, 0, f'column index {index} is out of range', self.sql))
+    }
+    make raw_name := (self["connection"]["_api"]["column_name"](self["_raw"], index) or "b''")
+    # py-try
+    yield ok(raw_name["decode"]("utf-8"))
+    # py-except UnicodeDecodeError
+    # py-stmt: raise _DbFailure(DbError(DbErrorKind.DECODE, 0, 'column name is not valid UTF-8', self.sql)) from error
+    # py-except _DbFailure
+    yield _failure(failure["error"])
+}
+
+craft Statement__column_type(self, index) {
+    # py-try
+    # py-with: self.connection._lock
+    make _ := self["_ensure_open"]()
+    change index := _integer(index, "column index", 0, (MAX_COLUMNS - 1))
+    make count := int(self["connection"]["_api"]["column_count"](self["_raw"]))
+    if (index >= count) {
+        # py-stmt: raise _DbFailure(DbError(DbErrorKind.DECODE, 0, f'column index {index} is out of range', self.sql))
+    }
+    yield ok(int(self["connection"]["_api"]["column_type"](self["_raw"], index)))
+    # py-except _DbFailure
+    yield _failure(failure["error"])
+}
+
+craft Statement__column_bytes(self, index) {
+    # py-try
+    # py-with: self.connection._lock
+    make _ := self["_ensure_open"]()
+    change index := _integer(index, "column index", 0, (MAX_COLUMNS - 1))
+    make count := int(self["connection"]["_api"]["column_count"](self["_raw"]))
+    if (index >= count) {
+        # py-stmt: raise _DbFailure(DbError(DbErrorKind.DECODE, 0, f'column index {index} is out of range', self.sql))
+    }
+    make size := int(self["connection"]["_api"]["column_bytes"](self["_raw"], index))
+    if ((size < 0) or (size > MAX_COLUMN_BYTES)) {
+        # py-stmt: raise _DbFailure(DbError(DbErrorKind.DECODE, 0, 'column byte count exceeds configured limit', self.sql))
+    }
+    yield ok(size)
+    # py-except _DbFailure
+    yield _failure(failure["error"])
+}
+
+craft Statement__column_value(self, index) {
+    # py-try
+    # py-with: self.connection._lock
+    make _ := self["_ensure_open"]()
+    make row := self["_row"]()
+    yield row["get"](index)
+    # py-except _DbFailure
+    yield _failure(failure["error"])
+}
+
+craft Statement__exec(self) {
+    make stepped := self["step"]()
+    if (not stepped["succeeded"]) {
+        yield stepped
+    }
+    if (stepped["value"] != nothing) {
+        yield _failure(DbError(DbErrorKind["QUERY"], SQLITE_ERROR, "statement returned rows; use query() or step()", self["sql"]))
+    }
+    yield self["connection"]["changes"]()
+}
+
+craft Statement__query(self) {
+    make rows := []
+    vary total_bytes := 0
+    while true {
+        make stepped := self["step"]()
+        if (not stepped["succeeded"]) {
+            yield stepped
+        }
+        make row := stepped["value"]
+        if (row == nothing) {
+            yield ok(rows)
+        }
+        if (len(rows) >= MAX_RESULT_ROWS) {
+            yield _failure(DbError(DbErrorKind["DECODE"], 0, "query exceeds " ++ text(MAX_RESULT_ROWS) ++ " rows", self["sql"]))
+        }
+        change total_bytes := (total_bytes + sum("(len(value.value.encode('utf-8')) if value.kind is SqlValueKind.TEXT else len(value.value) if value.kind is SqlValueKind.BLOB else 8 for value in row.values)"))
+        if (total_bytes > MAX_RESULT_BYTES) {
+            yield _failure(DbError(DbErrorKind["DECODE"], 0, "query exceeds " ++ text(MAX_RESULT_BYTES) ++ " decoded bytes", self["sql"]))
+        }
+        make _ := rows["append"](row)
+    }
+}
+
+craft Statement__reset(self) {
+    # py-try
+    # py-with: self.connection._lock
+    make _ := self["_ensure_open"]()
+    make reset_code := int(self["connection"]["_api"]["reset"](self["_raw"]))
+    if (reset_code != SQLITE_OK) {
+        # py-stmt: raise _DbFailure(self.connection._error(DbErrorKind.QUERY, reset_code, self.sql))
+    }
+    yield ok(nothing)
+    # py-except _DbFailure
+    yield _failure(failure["error"])
+}
+
+craft Statement__clear_bindings(self) {
+    # py-try
+    # py-with: self.connection._lock
+    make _ := self["_ensure_open"]()
+    make code := int(self["connection"]["_api"]["clear_bindings"](self["_raw"]))
+    if (code != SQLITE_OK) {
+        # py-stmt: raise _DbFailure(self.connection._error(DbErrorKind.BIND, code, self.sql))
+    }
+    yield ok(nothing)
+    # py-except _DbFailure
+    yield _failure(failure["error"])
+}
+
+craft Statement__close(self) {
+    # py-with: self.connection._lock
+    if self["closed"] {
+        yield ok(nothing)
+    }
+    make code := int(self["connection"]["_api"]["finalize"](self["_raw"]))
+    # py-assign: self.closed = True
+    vary _tmp_assign := true
+    # py-assign: self._raw = ctypes.c_void_p()
+    change _tmp_assign := ctypes["c_void_p"]()
+    if (code != SQLITE_OK) {
+        yield _failure(self["connection"]["_error"](DbErrorKind["QUERY"], code, self["sql"]))
+    }
+    yield ok(nothing)
+}
+
+craft Statement____enter__(self) {
+    make _ := self["_ensure_open"]()
+    yield self
+}
+
+craft Statement____exit__(self, exc_type, exc, traceback) {
+    make _ := self["close"]()
+    yield false
+}
+
+craft Statement____del__(self) {
+    # py-try
+    if ((not self["closed"]) and self["_raw"]) {
+        make _ := self["connection"]["_api"]["finalize"](self["_raw"])
+        # py-assign: self.closed = True
+        vary _tmp_assign := true
+        # py-assign: self._raw = ctypes.c_void_p()
+        vary _tmp_assign := ctypes["c_void_p"]()
+    }
+    # py-except Exception
+    # pass
+}
+
+# class Transaction
+# Explicit SQLite transaction handle; unmanaged handles support commit/rollback.
+craft Transaction____init__(self, connection) {
+    # py-assign: self.connection = connection
+    vary _tmp_assign := connection
+    # py-assign: self.managed = managed
+    change _tmp_assign := managed
+    # py-assign: self.finished = False
+    change _tmp_assign := false
+    # py-assign: self.committed = False
+    change _tmp_assign := false
+}
+
+craft Transaction___ensure_active(self) {
+    make _ := self["connection"]["_ensure_open"]()
+    if (self["finished"] or (self["connection"]["_active_transaction"] != self)) {
+        # py-stmt: raise _DbFailure(DbError(DbErrorKind.TRANSACTION, 0, 'transaction is no longer active'))
+    }
+}
+
+craft Transaction__prepare(self, sql) {
+    # py-try
+    make _ := self["_ensure_active"]()
+    yield self["connection"]["_prepare"](sql, self)
+    # py-except _DbFailure
+    yield _failure(failure["error"])
+}
+
+craft Transaction__exec(self, sql, parameters) {
+    # py-try
+    make _ := self["_ensure_active"]()
+    yield self["connection"]["_execute"](sql, parameters, self)
+    # py-except _DbFailure
+    yield _failure(failure["error"])
+}
+
+craft Transaction__query(self, sql, parameters) {
+    make prepared := self["prepare"](sql)
+    if (not prepared["succeeded"]) {
+        yield prepared
+    }
+    make statement := prepared["value"]
+    # py-try
+    make bound := statement["bind_all"](parameters)
+    if (not bound["succeeded"]) {
+        yield bound
+    }
+    yield statement["query"]()
+    # py-finally
+    make _ := statement["close"]()
+}
+
+craft Transaction___commit(self) {
+    # py-try
+    # py-with: self.connection._lock
+    make _ := self["_ensure_active"]()
+    if (self["managed"] and (not allow_managed)) {
+        # py-stmt: raise _DbFailure(DbError(DbErrorKind.TRANSACTION, 0, 'callback-managed transactions commit automatically'))
+    }
+    make _ := self["connection"]["_execute_control"]("COMMIT")
+    # py-assign: self.finished = True
+    vary _tmp_assign := true
+    # py-assign: self.committed = True
+    change _tmp_assign := true
+    # py-assign: self.connection._active_transaction = None
+    change _tmp_assign := nothing
+    yield ok(nothing)
+    # py-except _DbFailure
+    yield _failure(failure["error"])
+}
+
+craft Transaction___rollback(self) {
+    # py-try
+    # py-with: self.connection._lock
+    make _ := self["_ensure_active"]()
+    if (self["managed"] and (not allow_managed)) {
+        # py-stmt: raise _DbFailure(DbError(DbErrorKind.TRANSACTION, 0, 'callback-managed transactions roll back automatically'))
+    }
+    make _ := self["connection"]["_execute_control"]("ROLLBACK")
+    # py-assign: self.finished = True
+    vary _tmp_assign := true
+    # py-assign: self.connection._active_transaction = None
+    change _tmp_assign := nothing
+    yield ok(nothing)
+    # py-except _DbFailure
+    yield _failure(failure["error"])
+}
+
+craft Transaction__commit(self) {
+    yield self["_commit"]()
+}
+
+craft Transaction__rollback(self) {
+    yield self["_rollback"]()
+}
+
+craft Transaction____enter__(self) {
+    make _ := self["_ensure_active"]()
+    yield self
+}
+
+craft Transaction____exit__(self, exc_type, exc, traceback) {
+    if (not self["finished"]) {
+        make _ := self["_rollback"]()
+    }
+    yield false
+}
+
+craft open_database(path) {
+    if ((not isinstance(path, str)) or (not path) or (" " in path)) {
+        yield _failure(DbError(DbErrorKind["CONNECTION"], 0, "database path must be non-empty text without NUL"))
+    }
+    if ((not isinstance(read_only, bool)) or (not isinstance(create, bool))) {
+        yield _failure(DbError(DbErrorKind["CONNECTION"], 0, "read_only and create flags must be boolean"))
+    }
+    if (read_only and create and (flags == nothing)) {
+        yield _failure(DbError(DbErrorKind["CONNECTION"], 0, "a read-only connection cannot use CREATE"))
+    }
+    # py-try
+    make timeout := _integer(busy_timeout_ms, "busy_timeout_ms", 0, 2147483647)
+    make api := _load_api(library_path)
+    make filename := path["encode"]("utf-8")
+    if (len(filename) > 4096) {
+        # py-stmt: raise _DbFailure(DbError(DbErrorKind.CONNECTION, 0, 'database path exceeds 4096 UTF-8 bytes'))
+    }
+    if (flags == nothing) {
+        vary open_flags := bin_op("BitOr", SQLITE_OPEN_FULLMUTEX, pick(read_only, SQLITE_OPEN_READONLY, SQLITE_OPEN_READWRITE))
+        if create {
+            # py-aug: open_flags |= SQLITE_OPEN_CREATE
+        }
+    } else {
+        vary open_flags := _integer(flags, "open flags", 0, 2147483647)
+        make allowed := bin_op("BitOr", bin_op("BitOr", bin_op("BitOr", bin_op("BitOr", SQLITE_OPEN_READONLY, SQLITE_OPEN_READWRITE), SQLITE_OPEN_CREATE), SQLITE_OPEN_URI), SQLITE_OPEN_FULLMUTEX)
+        make access := bin_op("BitAnd", open_flags, bin_op("BitOr", SQLITE_OPEN_READONLY, SQLITE_OPEN_READWRITE))
+        if (bin_op("BitAnd", open_flags, bit_not(allowed)) or (not (access in [SQLITE_OPEN_READONLY, SQLITE_OPEN_READWRITE]))) {
+            # py-stmt: raise _DbFailure(DbError(DbErrorKind.CONNECTION, 0, 'unsupported or contradictory SQLite open flags'))
+        }
+        if ((access == SQLITE_OPEN_READONLY) and bin_op("BitAnd", open_flags, SQLITE_OPEN_CREATE)) {
+            # py-stmt: raise _DbFailure(DbError(DbErrorKind.CONNECTION, 0, 'SQLITE_OPEN_CREATE cannot be combined with READONLY'))
+        }
+        # py-aug: open_flags |= SQLITE_OPEN_FULLMUTEX
+    }
+    make filename_buffer := ctypes["create_string_buffer"]((filename + "b'\\x00'"))
+    make raw := ctypes["c_void_p"]()
+    make code := int(api["open_v2"](ctypes["cast"](filename_buffer, ctypes["c_char_p"]), ctypes["byref"](raw), open_flags, nothing))
+    if (code != SQLITE_OK) {
+        make message_bytes := pick(raw, api["errmsg"](raw), api["errstr"](code))
+        make message := pick(message_bytes, message_bytes["decode"]("utf-8", "replace"), "SQLite error " ++ text(code))
+        if raw {
+            make _ := api["close_v2"](raw)
+        }
+        # py-stmt: raise _DbFailure(DbError(DbErrorKind.CONNECTION, code, message))
+    }
+    make connection := Connection(api, raw, path)
+    make extended_code := int(api["extended_result_codes"](raw, 1))
+    make timeout_code := int(api["busy_timeout"](raw, timeout))
+    if ((extended_code != SQLITE_OK) or (timeout_code != SQLITE_OK)) {
+        make failed_code := pick((extended_code != SQLITE_OK), extended_code, timeout_code)
+        make failed_error := connection["_error"](DbErrorKind["CONNECTION"], failed_code)
+        make _ := connection["close"]()
+        # py-stmt: raise _DbFailure(failed_error)
+    }
+    yield ok(connection)
+    # py-except _DbFailure
+    yield _failure(failure["error"])
+    # py-except (OSError, TypeError, ValueError)
+    yield _failure(DbError(DbErrorKind["CONNECTION"], 0, "cannot open libsqlite3/database: " ++ text(error)))
+}
+
+craft database_info() {
+    # Return adapter identity and ABI constants without opening a database.
+    yield {"abi": "libsqlite3", "transient_pointer": ctypes["c_void_p"]((-1))["value"], "public_parameter_index_base": 0, "sqlite_parameter_index_base": 1, "public_column_index_base": 0, "sqlite_column_index_base": 0, "max_sql_bytes": MAX_SQL_BYTES, "max_bind_value_bytes": MAX_BIND_VALUE_BYTES, "max_result_rows": MAX_RESULT_ROWS, "max_result_bytes": MAX_RESULT_BYTES}
+}
+
+craft database_symbols() {
+    yield ["sqlite3_open_v2", "sqlite3_close_v2", "sqlite3_prepare_v2", "sqlite3_bind_int64", "sqlite3_bind_double", "sqlite3_bind_null", "sqlite3_bind_text", "sqlite3_bind_blob", "sqlite3_step", "sqlite3_column_count", "sqlite3_column_name", "sqlite3_column_type", "sqlite3_column_int64", "sqlite3_column_double", "sqlite3_column_text", "sqlite3_column_bytes", "sqlite3_column_blob", "sqlite3_finalize", "sqlite3_reset", "sqlite3_clear_bindings", "sqlite3_errmsg", "sqlite3_changes"]
+}
+
+craft is_database_value(value) {
+    yield isinstance(value, [Connection, Statement, Transaction, Row, SqlValue])
+}

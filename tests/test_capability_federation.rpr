@@ -1,0 +1,34 @@
+# Converted from Python: tests/test_capability_federation.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SMOKE_PATH := ((ROOT / "examples") / "capability_federation_smoke.rpr")
+# class CapabilityFederationTests(unittest.TestCase)
+craft CapabilityFederationTests__test_catalog_and_provider_receipts_match_on_both_reference_engines(self) {
+    make source := SMOKE_PATH["read_text"]("utf-8")
+    make observed := {}
+    each engine in ["treewalk", "vm"] {
+        make output := []
+        make _ := Interpreter(output["append"], 200000)["run"](source, str(SMOKE_PATH), engine)
+        # py-assign: observed[engine] = output
+        vary _tmp_assign := output
+    }
+    make _ := self["assertEqual"](observed["treewalk"], ["REAPER_CAPABILITY_FEDERATION_V1_OK"])
+    make _ := self["assertEqual"](observed["vm"], observed["treewalk"])
+}
+
+craft CapabilityFederationTests__test_every_catalog_evidence_path_exists(self) {
+    make probe := "import \"../backend/capability_federation.rpr\" as federation\nmake catalog := federation[\"capability_catalog\"]()\neach row in catalog {\n    each evidence_path in row[9] {\n        emit evidence_path\n    }\n}\n"
+    make output := []
+    make _ := Interpreter(output["append"], 200000)["run"](probe, str(((ROOT / "tests") / "capability_federation_paths.rpr")), "treewalk")
+    make missing := "[path for path in output if not (ROOT / path).is_file()]"
+    make _ := self["assertEqual"](missing, [], "catalog evidence paths do not exist: " ++ text(missing))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

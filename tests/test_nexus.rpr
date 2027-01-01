@@ -1,0 +1,124 @@
+# Converted from Python: tests/test_nexus.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.nexus import GRAPH_SCHEMA, REPORT_SCHEMA, build_nexus_report, write_artifacts
+# class ReaperNexusTests(unittest.TestCase)
+craft ReaperNexusTests__setUp(self) {
+    # py-assign: self.temporary = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    make _ := self["addCleanup"](self["temporary"]["cleanup"])
+    # py-assign: self.root = Path(self.temporary.name) / 'project'
+    change _tmp_assign := (Path(self["temporary"]["name"]) / "project")
+    make _ := self["root"]["mkdir"]()
+}
+
+craft ReaperNexusTests__test_single_rpr_source_builds_offline_artifacts_without_execution(self) {
+    make source := (self["root"] / "main.rpr")
+    make _ := source["write_text"]("make answer := 42\n", "utf-8")
+    make report := build_nexus_report(source)
+    make _ := self["assertEqual"](report["schema"], REPORT_SCHEMA)
+    make _ := self["assertTrue"](report["ok"])
+    make _ := self["assertFalse"](report["execution_performed"])
+    make _ := self["assertEqual"](report["project"]["entrypoints"], ["main.rpr"])
+    make _ := self["assertEqual"](report["summary"]["rpr_sources"], 1)
+    make _ := self["assertEqual"](report["checks"]["compiler"], "passed")
+    make artifacts := write_artifacts(report, ((self["root"] / "build") / "nexus"))
+    make _ := self["assertTrue"](Path(artifacts["dashboard"])["is_file"]())
+    make _ := self["assertTrue"](Path(artifacts["report"])["is_file"]())
+    make _ := self["assertTrue"](Path(artifacts["graph"])["is_file"]())
+    make _ := self["assertIn"]("REAPER NEXUS", Path(artifacts["dashboard"])["read_text"]("utf-8"))
+    make _ := self["assertEqual"](json["loads"](Path(artifacts["report"])["read_text"]("utf-8"))["schema"], REPORT_SCHEMA)
+    make _ := self["assertEqual"](json["loads"](Path(artifacts["graph"])["read_text"]("utf-8"))["schema"], GRAPH_SCHEMA)
+}
+
+craft ReaperNexusTests__test_v1_project_manifest_resolves_imports_into_one_graph(self) {
+    make _ := (self["root"] / "policy.rpr")["write_text"]("export craft policy_ready() { yield true }\n", "utf-8")
+    make _ := (self["root"] / "main.rpr")["write_text"]("import \"policy.rpr\" as policy\nmake ready := policy[\"policy_ready\"]()\n", "utf-8")
+    make manifest := {"schema": "reaper.project/v1", "name": "Nexus Fixture", "entrypoints": ["main.rpr"], "policy": {"deny_effects": []}, "limits": {}}
+    make _ := (self["root"] / "reaper.project.json")["write_text"](json["dumps"](manifest), "utf-8")
+    make report := build_nexus_report(self["root"])
+    make _ := self["assertEqual"](report["status"], "ready")
+    make _ := self["assertEqual"](report["project"]["name"], "Nexus Fixture")
+    make _ := self["assertEqual"](report["summary"]["modules"], 2)
+    make _ := self["assertEqual"](report["summary"]["edges"], 1)
+    make _ := self["assertIn"]("main.rpr", "[item['path'] for item in report['modules']]")
+}
+
+craft ReaperNexusTests__test_v2_workspace_manifest_uses_existing_platform_compiler(self) {
+    make _ := (self["root"] / "main.rpr")["write_text"]("make answer := 42\n", "utf-8")
+    make manifest := {"schema": "reaper.project.v2", "name": "Nexus V2", "entry": "main.rpr", "engine": "treewalk", "allowed_effects": ["io", "alloc", "panic"], "limits": {"max_steps": 10000}}
+    make _ := (self["root"] / "reaper.project.json")["write_text"](json["dumps"](manifest), "utf-8")
+    make report := build_nexus_report(self["root"])
+    make _ := self["assertEqual"](report["status"], "ready")
+    make _ := self["assertEqual"](report["project"]["name"], "Nexus V2")
+    make _ := self["assertEqual"](report["checks"]["compiler"], "passed")
+}
+
+craft ReaperNexusTests__test_source_inventory_does_not_follow_symlinks(self) {
+    make source := (self["root"] / "main.rpr")
+    make _ := source["write_text"]("make answer := 42\n", "utf-8")
+    make outside := (Path(self["temporary"]["name"]) / "outside.rpr")
+    make _ := outside["write_text"]("make secret := true\n", "utf-8")
+    make link := (self["root"] / "linked.rpr")
+    # py-try
+    make _ := link["symlink_to"](outside)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symbolic links are unavailable on this host")
+    make report := build_nexus_report(source)
+    make paths := "[item['path'] for item in report['sources']]"
+    make _ := self["assertIn"]("main.rpr", paths)
+    make _ := self["assertNotIn"]("linked.rpr", paths)
+    make _ := self["assertFalse"](report["execution_performed"])
+}
+
+craft ReaperNexusTests__test_unconfigured_directory_is_indexed_without_guessing_an_entrypoint(self) {
+    make _ := (self["root"] / "library.rpr")["write_text"]("make answer := 42\n", "utf-8")
+    make report := build_nexus_report(self["root"])
+    make _ := self["assertEqual"](report["status"], "indexed")
+    make _ := self["assertEqual"](report["project"]["entrypoints"], [])
+    make _ := self["assertEqual"](report["summary"]["rpr_sources"], 1)
+    make _ := self["assertEqual"](report["checks"]["compiler"], "not-configured")
+}
+
+craft ReaperNexusTests__test_symlinked_project_manifest_is_rejected(self) {
+    make _ := (self["root"] / "main.rpr")["write_text"]("make answer := 42\n", "utf-8")
+    make outside := (Path(self["temporary"]["name"]) / "outside-project.json")
+    make _ := outside["write_text"](json["dumps"]({"schema": "reaper.project/v1", "name": "Outside", "entrypoints": ["../project/main.rpr"], "policy": {"deny_effects": []}, "limits": {}}), "utf-8")
+    make manifest_link := (self["root"] / "reaper.project.json")
+    # py-try
+    make _ := manifest_link["symlink_to"](outside)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symbolic links are unavailable on this host")
+    make report := build_nexus_report(self["root"])
+    make _ := self["assertEqual"](report["status"], "issues")
+    make _ := self["assertEqual"](report["checks"]["manifest"], "invalid")
+    make _ := self["assertTrue"](report["diagnostics"])
+}
+
+craft ReaperNexusTests__test_snapshot_is_deterministic_and_workspace_portable(self) {
+    make _ := (self["root"] / "main.rpr")["write_text"]("make answer := 42\n", "utf-8")
+    make first := build_nexus_report(self["root"])
+    make relocated := ((Path(self["temporary"]["name"]) / "relocated") / self["root"]["name"])
+    make _ := relocated["mkdir"](true)
+    make _ := (relocated / "main.rpr")["write_text"]("make answer := 42\n", "utf-8")
+    make second := build_nexus_report(relocated)
+    make _ := self["assertEqual"](first["provenance"]["snapshot_sha256"], second["provenance"]["snapshot_sha256"])
+}
+
+craft ReaperNexusTests__test_unsupported_manifest_fails_closed_and_is_reported(self) {
+    make _ := (self["root"] / "main.rpr")["write_text"]("make answer := 42\n", "utf-8")
+    make _ := (self["root"] / "reaper.project.json")["write_text"]("{\"schema\":\"reaper.project.v99\",\"name\":\"Unsupported\"}", "utf-8")
+    make report := build_nexus_report(self["root"])
+    make _ := self["assertEqual"](report["status"], "issues")
+    make _ := self["assertFalse"](report["ok"])
+    make _ := self["assertTrue"](report["diagnostics"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,118 @@
+# Converted from Python: tests/test_universum_ir_v1.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.universum_ir_v1 import UniversumIRDiagnostic, UniversumIRExecutionError, execute_module, verify_module
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class UniversumIRV1Tests(unittest.TestCase)
+# @classmethod
+craft UniversumIRV1Tests__setUpClass(cls) {
+    # py-assign: cls.sample = json.loads((ROOT / 'language-fabric/universum/v1/examples/add_i64.universum.json').read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"]((ROOT / "language-fabric/universum/v1/examples/add_i64.universum.json")["read_text"]("utf-8"))
+}
+
+craft UniversumIRV1Tests__test_verify_scalar_profile_fixture(self) {
+    make report := verify_module(self["sample"])
+    make _ := self["assertEqual"](report["module_id"], "example.checked-add")
+    make _ := self["assertEqual"](report["instruction_count"], 3)
+    make _ := self["assertEqual"](report["supported_opcodes"], ["arith.add.checked", "const.bool", "const.int", "value.copy"])
+}
+
+craft UniversumIRV1Tests__test_execute_checked_add(self) {
+    make _ := self["assertEqual"](execute_module(self["sample"])["value"], 42)
+}
+
+craft UniversumIRV1Tests__test_reject_unknown_opcode(self) {
+    make module := copy["deepcopy"](self["sample"])
+    # py-assign: module['functions'][0]['blocks'][0]['instructions'][0]['opcode'] = 'unknown.execute'
+    vary _tmp_assign := "unknown.execute"
+    # py-with: self.assertRaises(UniversumIRDiagnostic)
+    make _ := verify_module(module)
+}
+
+craft UniversumIRV1Tests__test_reject_non_scalar_type(self) {
+    make module := copy["deepcopy"](self["sample"])
+    # py-assign: module['types'][0]['kind'] = 'tensor'
+    vary _tmp_assign := "tensor"
+    # py-with: self.assertRaises(UniversumIRDiagnostic)
+    make _ := verify_module(module)
+}
+
+craft UniversumIRV1Tests__test_reject_effect_token_until_profile_is_qualified(self) {
+    make module := copy["deepcopy"](self["sample"])
+    # py-assign: module['functions'][0]['blocks'][0]['instructions'][0]['effect_token_out'] = 'effect.1'
+    vary _tmp_assign := "effect.1"
+    # py-with: self.assertRaises(UniversumIRDiagnostic)
+    make _ := verify_module(module)
+}
+
+craft UniversumIRV1Tests__test_reject_non_portable_target_policy(self) {
+    make module := copy["deepcopy"](self["sample"])
+    # py-assign: module['target_policy']['mode'] = 'pinned'
+    vary _tmp_assign := "pinned"
+    # py-with: self.assertRaises(UniversumIRDiagnostic)
+    make _ := verify_module(module)
+}
+
+craft UniversumIRV1Tests__test_reject_incomplete_semantic_profile(self) {
+    make module := copy["deepcopy"](self["sample"])
+    make _ := module["semantic_profile"]["pop"]("string_model")
+    # py-with: self.assertRaises(UniversumIRDiagnostic)
+    make _ := verify_module(module)
+}
+
+craft UniversumIRV1Tests__test_reject_target_feature_constraint(self) {
+    make module := copy["deepcopy"](self["sample"])
+    # py-assign: module['target_policy']['required_features'] = ['avx2']
+    vary _tmp_assign := ["avx2"]
+    # py-with: self.assertRaises(UniversumIRDiagnostic)
+    make _ := verify_module(module)
+}
+
+craft UniversumIRV1Tests__test_reject_embedded_target_layout(self) {
+    make module := copy["deepcopy"](self["sample"])
+    # py-assign: module['target_profile'] = {'triple': 'x86_64-unknown-linux-gnu', 'abi': 'sysv', 'calling_convention': 'c', 'pointer_width': 64, 'endianness': 'little', 'features': []}
+    vary _tmp_assign := {"triple": "x86_64-unknown-linux-gnu", "abi": "sysv", "calling_convention": "c", "pointer_width": 64, "endianness": "little", "features": []}
+    # py-with: self.assertRaises(UniversumIRDiagnostic)
+    make _ := verify_module(module)
+}
+
+craft UniversumIRV1Tests__test_checked_overflow(self) {
+    make module := copy["deepcopy"](self["sample"])
+    make instructions := module["functions"][0]["blocks"][0]["instructions"]
+    # py-assign: instructions[0]['attrs']['value'] = 2 ** 63 - 1
+    vary _tmp_assign := ((2 ** 63) - 1)
+    # py-assign: instructions[1]['attrs']['value'] = 1
+    change _tmp_assign := 1
+    # py-with: self.assertRaises(UniversumIRExecutionError)
+    make _ := execute_module(module)
+}
+
+craft UniversumIRV1Tests__test_step_budget(self) {
+    # py-with: self.assertRaises(UniversumIRExecutionError)
+    make _ := execute_module(self["sample"], 1)
+}
+
+craft UniversumIRV1Tests__test_capabilities_are_not_implicitly_granted(self) {
+    make module := copy["deepcopy"](self["sample"])
+    # py-assign: module['requested_capabilities'] = ['filesystem.read']
+    vary _tmp_assign := ["filesystem.read"]
+    # py-with: self.assertRaises(UniversumIRDiagnostic)
+    make _ := verify_module(module)
+}
+
+craft UniversumIRV1Tests__test_reject_wrong_schema(self) {
+    make module := copy["deepcopy"](self["sample"])
+    # py-assign: module['schema'] = 'vhs.ir.v2'
+    vary _tmp_assign := "vhs.ir.v2"
+    # py-with: self.assertRaises(UniversumIRDiagnostic)
+    make _ := verify_module(module)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

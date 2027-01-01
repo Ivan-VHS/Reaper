@@ -1,0 +1,456 @@
+# Converted from Python: reaper/nexus.py
+# Target language: Reaper (.rpr)
+
+# Reaper Nexus: deterministic, non-executing project inventory and graph artifact.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: import sys
+# py-import: import tempfile
+# py-import: from typing import Any, Iterable
+# py-import: from .platform_v2.environment import Workspace
+# py-import: from .project_cli import _DEFAULT_LIMITS, _ProjectModuleLoader, _read_manifest, check_project
+# py-import: from .syntax_profiles import supported_source_extensions
+make REPORT_SCHEMA := "reaper.nexus-report.v1"
+make GRAPH_SCHEMA := "reaper.nexus-module-graph.v1"
+make MANIFEST_NAME := "reaper.project.json"
+make MAX_MANIFEST_BYTES := (256 * 1024)
+make MAX_SOURCE_FILES := 5000
+make MAX_INVENTORY_FILE_BYTES := 2000000
+make MAX_INVENTORY_TOTAL_BYTES := 64000000
+make IGNORED_DIRS := frozenset([".git", ".hg", ".svn", ".venv", "venv", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".tox", "node_modules", "build", "dist", "target", ".reaper", ".idea", ".vscode"])
+# class NexusError(RuntimeError)
+# A Reaper Nexus workspace or artifact error.
+craft _inside(path, root) {
+    # py-try
+    make _ := path["relative_to"](root)
+    # py-except ValueError
+    yield false
+    yield true
+}
+
+craft _sha256_bytes(value) {
+    yield hashlib["sha256"](value)["hexdigest"]()
+}
+
+craft _canonical_json(value) {
+    yield json["dumps"](value, false, true, [",", ":"])["encode"]("utf-8")
+}
+
+craft _strict_json(raw, label) {
+    if (len(raw) > MAX_MANIFEST_BYTES) {
+        # py-stmt: raise NexusError(f'{label} exceeds the {MAX_MANIFEST_BYTES}-byte limit')
+    }
+    # py-try
+    make text := raw["decode"]("utf-8")
+    # py-except UnicodeError
+    # py-stmt: raise NexusError(f'{label} is not valid UTF-8: {error}') from error
+    craft unique_pairs(pairs) {
+        make result := {}
+        each _item in pairs {
+            if (key in result) {
+                # py-stmt: raise ValueError(f'duplicate JSON key: {key}')
+            }
+            # py-assign: result[key] = value
+            vary _tmp_assign := value
+        }
+        yield result
+    }
+
+    # py-try
+    make value := json["loads"](text, unique_pairs)
+    # py-except (json.JSONDecodeError, ValueError)
+    # py-stmt: raise NexusError(f'{label} is not valid JSON: {error}') from error
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise NexusError(f'{label} root must be a JSON object')
+    }
+    yield value
+}
+
+craft _relative_module_path(filename, root, stdlib) {
+    make path := Path(filename)["resolve"]()
+    if _inside(path, root) {
+        yield path["relative_to"](root)["as_posix"]()
+    }
+    if _inside(path, stdlib) {
+        yield ("reaper-stdlib/" + path["relative_to"](stdlib)["as_posix"]())
+    }
+    # py-stmt: raise NexusError(f'module escapes the project and packaged standard library: {path}')
+}
+
+craft _inventory_sources(root) {
+    make extensions := "{item.casefold() for item in supported_source_extensions()}"
+    make records := []
+    make warnings := []
+    vary truncated := false
+    vary total_bytes := 0
+    each _item in os["walk"](root, true, false) {
+        make current_path := Path(current)
+        # py-assign: directories[:] = sorted((name for name in directories if name not in IGNORED_DIRS and (not (current_path / name).is_symlink())))
+        vary _tmp_assign := sorted("(name for name in directories if name not in IGNORED_DIRS and (not (current_path / name).is_symlink()))")
+        each name in sorted(filenames) {
+            make candidate := (current_path / name)
+            if (not (candidate["suffix"]["casefold"]() in extensions)) {
+                continue
+            }
+            # py-try
+            make metadata := candidate["lstat"]()
+            if (candidate["is_symlink"]() or (not candidate["is_file"]())) {
+                make _ := warnings["append"]("Skipped non-regular source path: " ++ text(candidate["relative_to"](root)["as_posix"]()))
+                continue
+            }
+            make resolved := candidate["resolve"](true)
+            if ((not _inside(resolved, root)) or (metadata["st_size"] > MAX_INVENTORY_FILE_BYTES)) {
+                make _ := warnings["append"]("Skipped source outside inventory limits: " ++ text(candidate["relative_to"](root)["as_posix"]()))
+                continue
+            }
+            if ((total_bytes + metadata["st_size"]) > MAX_INVENTORY_TOTAL_BYTES) {
+                change truncated := true
+                make _ := warnings["append"]("Source inventory capped at " ++ text(MAX_INVENTORY_TOTAL_BYTES) ++ " total bytes")
+                yield [records, warnings, truncated]
+            }
+            if (len(records) >= MAX_SOURCE_FILES) {
+                change truncated := true
+                make _ := warnings["append"]("Source inventory capped at " ++ text(MAX_SOURCE_FILES) ++ " files")
+                yield [records, warnings, truncated]
+            }
+            make digest := hashlib["sha256"]()
+            # py-with: resolved.open('rb')
+            each chunk in iter("lambda: stream.read(64 * 1024)", "b''") {
+                make _ := digest["update"](chunk)
+            }
+            make _ := records["append"]({"path": resolved["relative_to"](root)["as_posix"](), "extension": resolved["suffix"]["casefold"](), "size_bytes": metadata["st_size"], "sha256": digest["hexdigest"]()})
+            change total_bytes := (total_bytes + metadata["st_size"])
+            # py-except OSError
+            make _ := warnings["append"]("Could not inventory " ++ text(candidate["relative_to"](root)["as_posix"]()) ++ ": " ++ text(error))
+        }
+    }
+    make _ := records["sort"]("lambda item: item['path']")
+    yield [records, warnings, truncated]
+}
+
+craft _scan_import_graph(root, entrypoints) {
+    make selected_limits := dict(_DEFAULT_LIMITS)
+    if limits {
+        make _ := selected_limits["update"](limits)
+    }
+    make stdlib := (Path(__file__)["resolve"]()["parent"] / "stdlib")["resolve"]()
+    make allowed_roots := [root, stdlib]
+    make budget_state := {"paths": set(), "total_source_bytes": 0}
+    make modules := {}
+    make errors := []
+    each entrypoint in entrypoints {
+        make loader := _ProjectModuleLoader(allowed_roots, selected_limits["max_import_depth"], selected_limits["max_source_bytes"], selected_limits["max_modules"], selected_limits["max_total_source_bytes"], budget_state)
+        # py-try
+        make contract := loader["scan_contracts"](str(entrypoint))
+        # py-except Exception
+        # py-try
+        vary label := entrypoint["relative_to"](root)["as_posix"]()
+        # py-except ValueError
+        change label := entrypoint["name"]
+        make _ := errors["append"](text(label) ++ ": " ++ text(type(error)["__name__"]) ++ ": " ++ text(error))
+        continue
+        each _item in contract["modules"]["items"]() {
+            make relative := _relative_module_path(filename, root, stdlib)
+            make imports := sorted("{_relative_module_path(item, root, stdlib) for item in record.get('imports', [])}")
+            # py-assign: modules[relative] = {'path': relative, 'source_sha256': record.get('source_sha256'), 'size_bytes': Path(filename).stat().st_size, 'imports': imports, 'exports': record.get('exports', []), 'local_effects': record.get('local_effects', []), 'diagnostics': record.get('diagnostics', []), 'ok': bool(record.get('ok', False))}
+            vary _tmp_assign := {"path": relative, "source_sha256": record["get"]("source_sha256"), "size_bytes": Path(filename)["stat"]()["st_size"], "imports": imports, "exports": record["get"]("exports", []), "local_effects": record["get"]("local_effects", []), "diagnostics": record["get"]("diagnostics", []), "ok": bool(record["get"]("ok", false))}
+            each diagnostic in record["get"]("diagnostics", []) {
+                if (diagnostic["get"]("severity") == "error") {
+                    make _ := errors["append"](text(relative) ++ ":" ++ text(diagnostic["get"]("line", 1)) ++ ":" ++ text(diagnostic["get"]("column", 1)) ++ ": " ++ text(diagnostic["get"]("message", "static analysis failed")))
+                }
+            }
+        }
+    }
+    make ordered_modules := "[modules[key] for key in sorted(modules)]"
+    make edges := "[{'from': item['path'], 'to': imported} for item in ordered_modules for imported in item['imports']]"
+    make _ := edges["sort"]("lambda item: (item['from'], item['to'])")
+    if (budget_state["total_source_bytes"] > selected_limits["max_total_source_bytes"]) {
+        make _ := errors["append"]("project source closure exceeds the configured byte limit")
+    }
+    yield [ordered_modules, edges, errors]
+}
+
+craft _portable_value(value, root) {
+    # Replace workspace-specific absolute paths so snapshots can move intact.
+    make roots := [str(root), root["as_posix"]()]
+    craft clean_text(text) {
+        each prefix in sorted(roots, len, true) {
+            change text := text["replace"](prefix, "<workspace>")
+        }
+        yield text
+    }
+
+    if isinstance(value, str) {
+        yield clean_text(value)
+    }
+    if isinstance(value, list) {
+        yield "[_portable_value(item, root) for item in value]"
+    }
+    if isinstance(value, tuple) {
+        yield "[_portable_value(item, root) for item in value]"
+    }
+    if isinstance(value, dict) {
+        yield "{clean_text(key) if isinstance(key, str) else key: _portable_value(item, root) for key, item in value.items()}"
+    }
+    yield value
+}
+
+craft _diagnostic(message) {
+    yield {"code": code, "severity": severity, "message": message}
+}
+
+craft build_nexus_report(target) {
+    # Create a deterministic metadata snapshot. No Reaper program is executed.
+    vary requested := Path(target)["expanduser"]()
+    # py-try
+    if requested["is_symlink"]() {
+        # py-stmt: raise NexusError('workspace or source path must not be a symbolic link')
+    }
+    change requested := requested["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise NexusError(f'cannot resolve workspace: {error}') from error
+    make explicit_source := (requested["is_file"]() and (requested["suffix"]["casefold"]() in supported_source_extensions()))
+    make explicit_manifest := (requested["is_file"]() and (requested["suffix"]["casefold"]() == ".json"))
+    vary selected_limits := dict(_DEFAULT_LIMITS)
+    if explicit_source {
+        vary root := requested["parent"]["resolve"](true)
+        vary selected_manifest := nothing
+        vary selected_entries := [requested]
+        vary project_name := requested["stem"]
+        vary manifest_schema := "single-source"
+        vary manifest_valid := true
+        vary analysis := {"mode": "existing-module-analyzer"}
+        vary entry_status := "not-run"
+        vary entry_errors := []
+    } else {
+        if ((not requested["is_dir"]()) and (not explicit_manifest)) {
+            # py-stmt: raise NexusError('input must be a workspace directory, a supported source file, or a project manifest')
+        }
+        vary selected_manifest := pick(explicit_manifest, requested, (requested / MANIFEST_NAME))
+        vary root := pick(explicit_manifest, selected_manifest["parent"]["resolve"](true), requested["resolve"](true))
+        if (not root["is_dir"]()) {
+            # py-stmt: raise NexusError('workspace root must be a directory')
+        }
+        vary selected_entries := []
+        vary project_name := root["name"]
+        vary manifest_schema := "not-configured"
+        vary manifest_valid := false
+        vary analysis := {}
+        vary entry_status := "not-configured"
+        vary entry_errors := []
+        if selected_manifest["is_symlink"]() {
+            vary manifest_schema := "invalid"
+            vary entry_status := "failed"
+            make _ := entry_errors["append"]("project manifest must not be a symbolic link")
+        } else {
+            if selected_manifest["is_file"]() {
+                # py-try
+                vary manifest_size := selected_manifest["stat"]()["st_size"]
+                if (manifest_size > MAX_MANIFEST_BYTES) {
+                    # py-stmt: raise NexusError(f'{selected_manifest.name} exceeds the {MAX_MANIFEST_BYTES}-byte limit')
+                }
+                make raw_manifest := selected_manifest["read_bytes"]()
+                make manifest_document := _strict_json(raw_manifest, selected_manifest["name"])
+                vary manifest_schema := str(manifest_document["get"]("schema", ""))
+                vary project_name := str((manifest_document["get"]("name") or root["name"]))
+                if (manifest_schema == "reaper.project/v1") {
+                    make checked := check_project(selected_manifest)
+                    # py-assign: _, normalized = _read_manifest(selected_manifest)
+                    vary _tmp_assign := _read_manifest(selected_manifest)
+                    make _ := _tmp_assign[0]
+                    make normalized := _tmp_assign[1]
+                    vary manifest_valid := true
+                    vary selected_entries := "[Path(item).resolve() for item in normalized['_resolved_entrypoints']]"
+                    vary analysis := checked
+                    vary entry_status := pick(checked["get"]("ok"), "passed", "failed")
+                    make _ := entry_errors["extend"](checked["get"]("errors", []))
+                    change selected_limits := normalized["_resolved_limits"]
+                } else {
+                    if (manifest_schema == "reaper.project.v2") {
+                        if (len(raw_manifest) > (64 * 1024)) {
+                            # py-stmt: raise NexusError('reaper.project.json exceeds the 65536-byte platform limit')
+                        }
+                        vary workspace := Workspace["open"](root)
+                        vary manifest_valid := true
+                        change project_name := workspace["config"]["name"]
+                        vary selected_entries := [workspace["entry_path"]]
+                        # py-try
+                        vary compilation := workspace["check"]()
+                        vary analysis := compilation["as_dict"](false)
+                        vary entry_status := pick(compilation["ok"], "passed", "failed")
+                        make _ := entry_errors["extend"]("(item.get('message', 'compiler diagnostic') for item in compilation.diagnostics if item.get('severity') == 'error')")
+                        # py-except (OSError, UnicodeError, ValueError, RuntimeError)
+                        change entry_status := "failed"
+                        make _ := entry_errors["append"](text(type(error)["__name__"]) ++ ": " ++ text(error))
+                    } else {
+                        # py-stmt: raise NexusError('unsupported project manifest schema: ' + (manifest_schema or '<missing>'))
+                    }
+                }
+                # py-except (OSError, UnicodeError, ValueError, RuntimeError)
+                vary entry_status := "failed"
+                make _ := entry_errors["append"](text(type(error)["__name__"]) ++ ": " ++ text(error))
+            } else {
+                make main_source := (root / "main.rpr")
+                if (main_source["is_file"]() and (not main_source["is_symlink"]())) {
+                    # py-try
+                    vary workspace := Workspace["open"](root)
+                    vary selected_entries := [workspace["entry_path"]]
+                    vary project_name := workspace["config"]["name"]
+                    vary compilation := workspace["check"]()
+                    vary analysis := compilation["as_dict"](false)
+                    vary entry_status := pick(compilation["ok"], "passed", "failed")
+                    make _ := entry_errors["extend"]("(item.get('message', 'compiler diagnostic') for item in compilation.diagnostics if item.get('severity') == 'error')")
+                    vary manifest_schema := "implicit-main-entry"
+                    # py-except (OSError, UnicodeError, ValueError, RuntimeError)
+                    change entry_status := "failed"
+                    make _ := entry_errors["append"](text(type(error)["__name__"]) ++ ": " ++ text(error))
+                }
+            }
+        }
+    }
+    # py-assign: sources, inventory_warnings, inventory_truncated = _inventory_sources(root)
+    vary _tmp_assign := _inventory_sources(root)
+    make sources := _tmp_assign[0]
+    make inventory_warnings := _tmp_assign[1]
+    make inventory_truncated := _tmp_assign[2]
+    # py-assign: modules, edges, graph_errors = _scan_import_graph(root, selected_entries, limits=selected_limits) if selected_entries else ([], [], [])
+    change _tmp_assign := pick(selected_entries, _scan_import_graph(root, selected_entries, selected_limits), [[], [], []])
+    make modules := _tmp_assign[0]
+    make edges := _tmp_assign[1]
+    make graph_errors := _tmp_assign[2]
+    if (manifest_schema == "single-source") {
+        vary entry_status := pick(graph_errors, "failed", "passed")
+    }
+    vary analysis := _portable_value(analysis, root)
+    vary entry_errors := "[_portable_value(item, root) for item in entry_errors]"
+    change graph_errors := "[_portable_value(item, root) for item in graph_errors]"
+    change modules := _portable_value(modules, root)
+    make diagnostics := "[_diagnostic(message, code='RPR-NEXUS-1001') for message in entry_errors]"
+    make _ := diagnostics["extend"]("(_diagnostic(message, code='RPR-NEXUS-1002') for message in graph_errors)")
+    make warnings := "[_diagnostic(message, code='RPR-NEXUS-2001', severity='warning') for message in inventory_warnings]"
+    if ((entry_status == "failed") or graph_errors) {
+        vary status := "issues"
+    } else {
+        if (not selected_entries) {
+            vary status := "indexed"
+        } else {
+            vary status := "ready"
+        }
+    }
+    vary manifest_info := nothing
+    if ((selected_manifest != nothing) and selected_manifest["is_file"]() and (not selected_manifest["is_symlink"]())) {
+        # py-try
+        vary manifest_size := selected_manifest["stat"]()["st_size"]
+        change manifest_info := {"path": selected_manifest["resolve"]()["relative_to"](root)["as_posix"](), "schema": manifest_schema, "size_bytes": manifest_size}
+        if (manifest_size <= MAX_MANIFEST_BYTES) {
+            # py-assign: manifest_info['sha256'] = _sha256_bytes(selected_manifest.read_bytes())
+            change _tmp_assign := _sha256_bytes(selected_manifest["read_bytes"]())
+        }
+        # py-except (OSError, ValueError)
+        change manifest_info := {"path": selected_manifest["name"], "schema": manifest_schema}
+    }
+    make graph_document := {"schema": GRAPH_SCHEMA, "entrypoints": "[path.relative_to(root).as_posix() for path in selected_entries]", "modules": modules, "edges": edges}
+    make graph_sha256 := _sha256_bytes(_canonical_json(graph_document))
+    make summary := {"sources": len(sources), "rpr_sources": sum("(1 for item in sources if item['extension'] == '.rpr')"), "entrypoints": len(selected_entries), "modules": len(modules), "edges": len(edges), "diagnostics": len(diagnostics), "warnings": len(warnings), "source_bytes": sum("(item['size_bytes'] for item in sources)")}
+    make report := {"schema": REPORT_SCHEMA, "status": status, "ok": (status in ["ready", "indexed"]), "execution_performed": false, "project": {"name": project_name, "root_name": root["name"], "manifest": manifest_info, "entrypoints": graph_document["entrypoints"]}, "summary": summary, "checks": {"manifest": pick(manifest_valid, "valid", pick(((selected_manifest != nothing) and (not selected_manifest["exists"]())), "not-configured", "invalid")), "compiler": entry_status, "module_graph": pick((selected_entries and (not graph_errors)), "passed", pick(graph_errors, "failed", "not-run")), "inventory": pick(inventory_truncated, "truncated", "complete")}, "analysis": analysis, "modules": modules, "edges": edges, "sources": sources, "diagnostics": diagnostics, "warnings": warnings, "provenance": {"graph_sha256": graph_sha256, "snapshot_sha256": "", "source_hash_algorithm": "SHA-256"}}
+    make digest_input := dict(report)
+    # py-assign: digest_input['provenance'] = dict(report['provenance'])
+    change _tmp_assign := dict(report["provenance"])
+    # py-assign: digest_input['provenance']['snapshot_sha256'] = ''
+    change _tmp_assign := ""
+    # py-assign: report['provenance']['snapshot_sha256'] = _sha256_bytes(_canonical_json(digest_input))
+    change _tmp_assign := _sha256_bytes(_canonical_json(digest_input))
+    yield report
+}
+
+craft _safe_embedded_json(value) {
+    yield json["dumps"](value, false, [",", ":"])["replace"]("&", "\\u0026")["replace"]("<", "\\u003c")["replace"](">", "\\u003e")["replace"](" ", "\\u2028")["replace"](" ", "\\u2029")
+}
+
+craft render_dashboard(report) {
+    make payload := _safe_embedded_json(report)
+    make template := "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"dark\">\n<title>Reaper Nexus — Project Workbench</title>\n<style>\n:root{color-scheme:dark;--bg:#090909;--panel:#141414;--line:#303030;--text:#f4f4f1;--muted:#999990;--yellow:#f4cb42;--green:#7bd7a1;--red:#ff817c;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}\n*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% -10%,#242016 0,transparent 34%),var(--bg);color:var(--text);font:14px/1.5 Inter,Segoe UI,Arial,sans-serif}\n.shell{max-width:1500px;margin:0 auto;padding:28px 30px 56px}.top{display:flex;align-items:center;justify-content:space-between;gap:20px;border-bottom:1px solid var(--line);padding-bottom:20px}.brand{display:flex;align-items:center;gap:12px}.mark{width:38px;height:38px;border-radius:11px;background:var(--yellow);color:#111;display:grid;place-items:center;font-weight:900;font-size:18px}.eyebrow{font:11px var(--mono);letter-spacing:.18em;color:var(--yellow);text-transform:uppercase}.brand h1{margin:2px 0 0;font-size:22px;letter-spacing:.02em}.status{border:1px solid var(--line);border-radius:999px;padding:7px 12px;font:11px var(--mono);text-transform:uppercase;letter-spacing:.08em}.status.ready{color:var(--green);border-color:#315d45}.status.issues{color:var(--red);border-color:#693d3b}.status.indexed{color:var(--yellow);border-color:#64521e}\n.hero{padding:28px 0 18px;display:flex;justify-content:space-between;align-items:flex-end;gap:20px}.hero h2{font-size:clamp(27px,4vw,46px);letter-spacing:-.04em;line-height:1.08;margin:4px 0 8px}.hero p{color:var(--muted);margin:0;max-width:720px}.hash{font:11px var(--mono);color:var(--muted);text-align:right;overflow-wrap:anywhere;max-width:310px}\n.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:12px 0 24px}.stat,.panel{background:linear-gradient(145deg,#181818,#111);border:1px solid var(--line);border-radius:15px}.stat{padding:15px 17px}.stat strong{font-size:29px;display:block;font-variant-numeric:tabular-nums}.stat span{color:var(--muted);font:10px var(--mono);letter-spacing:.09em;text-transform:uppercase}\n.grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(280px,.8fr);gap:14px}.panel{padding:18px;min-width:0}.panel h3{margin:0 0 14px;font-size:13px;letter-spacing:.12em;text-transform:uppercase}.panel h3:before{content:\"\";display:inline-block;width:6px;height:6px;background:var(--yellow);border-radius:50%;margin:0 9px 2px 0}\n.graph-wrap{overflow:auto;border:1px solid #292929;background:#0c0c0c;border-radius:10px;min-height:260px}.graph{display:block;min-width:100%;font-family:var(--mono)}.edge{fill:none;stroke:#68604a;stroke-width:1.5;opacity:.72}.node{cursor:pointer}.node rect{fill:#1b1b1b;stroke:#514a35;stroke-width:1.2;rx:9}.node.pass rect{stroke:#3b684d}.node.fail rect{stroke:#8a4542}.node text{fill:#f4f4f1;font-size:12px}.node .sub{fill:#a7a49a;font-size:10px}.node.selected rect{stroke:var(--yellow);stroke-width:2.5}.empty{padding:35px 12px;color:var(--muted);text-align:center}\n.pipeline{display:grid;gap:9px}.stage{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 11px;background:#101010;border:1px solid #292929;border-radius:9px}.stage .name{font-size:12px}.stage .state{font:10px var(--mono);color:var(--muted);text-transform:uppercase}.state.pass{color:var(--green)}.state.fail{color:var(--red)}.state.warn{color:var(--yellow)}\n.detail{margin-top:12px;padding:12px;border-radius:10px;background:#0d0d0d;border:1px solid #2b2b2b;min-height:110px}.detail h4{margin:0 0 6px;font:12px var(--mono);color:var(--yellow);overflow-wrap:anywhere}.detail p{margin:4px 0;color:#c1c1b9;font-size:12px;overflow-wrap:anywhere}\n.search{width:100%;background:#0d0d0d;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:10px 12px;font:12px var(--mono);outline:none;margin-bottom:10px}.search:focus{border-color:var(--yellow)}.list{display:grid;gap:7px;max-height:390px;overflow:auto}.item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;background:#101010;border:1px solid #282828;border-radius:8px;text-align:left;color:var(--text);cursor:pointer}.item:hover,.item:focus{border-color:var(--yellow);outline:none}.item code{font:11px var(--mono);overflow-wrap:anywhere}.item small{white-space:nowrap;color:var(--muted);font:10px var(--mono)}\n.wide{grid-column:1/-1}.diagnostic{padding:9px 11px;border-left:2px solid var(--red);background:#171010;border-radius:5px;margin:7px 0;font-size:12px}.diagnostic.warning{border-color:var(--yellow);background:#17150e}.diagnostic code{font:10px var(--mono);color:var(--yellow);margin-right:8px}.footer{margin-top:18px;padding-top:14px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;color:var(--muted);font:10px var(--mono);flex-wrap:wrap}\n@media(max-width:900px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(3,1fr)}.hero{display:block}.hash{text-align:left;max-width:none;margin-top:12px}.wide{grid-column:auto}}\n@media(max-width:560px){.shell{padding:18px 14px 38px}.top{align-items:flex-start}.status{font-size:9px}.stats{grid-template-columns:repeat(2,1fr)}.stat strong{font-size:24px}}\n</style>\n</head>\n<body>\n<div class=\"shell\">\n<header class=\"top\">\n <div class=\"brand\"><div class=\"mark\">R</div><div><div class=\"eyebrow\">REAPER DEVELOPER SYSTEM</div><h1>NEXUS / PROJECT WORKBENCH</h1></div></div>\n <div id=\"status\" class=\"status\">Loading</div>\n</header>\n<section class=\"hero\">\n <div><div class=\"eyebrow\">UNIFIED PROJECT SNAPSHOT</div><h2 id=\"project-name\">Reaper Project</h2><p>One connected view of source files, imports, static analysis and project integrity. Source programs are inspected, never executed.</p></div>\n <div class=\"hash\" id=\"snapshot-hash\"></div>\n</section>\n<section class=\"stats\" id=\"stats\"></section>\n<div class=\"grid\">\n <section class=\"panel\"><h3>Module topology</h3><div class=\"graph-wrap\"><svg id=\"graph\" class=\"graph\" role=\"img\" aria-label=\"Reaper module dependency graph\"></svg></div><div class=\"detail\" id=\"module-details\"><p>Select a module to inspect imports, exports and diagnostics.</p></div></section>\n <section class=\"panel\"><h3>Pipeline integrity</h3><div id=\"pipeline\" class=\"pipeline\"></div></section>\n <section class=\"panel\"><h3>Module registry</h3><input id=\"module-search\" class=\"search\" type=\"search\" placeholder=\"Filter modules…\"><div id=\"module-list\" class=\"list\"></div></section>\n <section class=\"panel\"><h3>Source inventory</h3><input id=\"source-search\" class=\"search\" type=\"search\" placeholder=\"Filter source files…\"><div id=\"source-list\" class=\"list\"></div></section>\n <section class=\"panel wide\"><h3>Diagnostics & warnings</h3><div id=\"diagnostics\"></div></section>\n</div>\n<footer class=\"footer\"><span>REAPER NEXUS · LOCAL OFFLINE ARTIFACT</span><span id=\"footer-meta\"></span></footer>\n</div>\n<script id=\"nexus-data\" type=\"application/json\">__NEXUS_DATA__</script>\n<script>\n(function(){\n\"use strict\";\nconst data=JSON.parse(document.getElementById(\"nexus-data\").textContent);\nconst $=id=>document.getElementById(id);\nconst status=$(\"status\");\nstatus.textContent=data.status;status.className=\"status \"+data.status;\n$(\"project-name\").textContent=(data.project&&data.project.name)||\"Reaper Project\";\n$(\"snapshot-hash\").textContent=\"SNAPSHOT SHA-256  \"+data.provenance.snapshot_sha256;\n$(\"footer-meta\").textContent=\"GRAPH \"+data.provenance.graph_sha256.slice(0,16)+\"…  /  \"+(data.execution_performed?\"EXECUTED\":\"NON-EXECUTING\");\nconst summary=data.summary||{};\n[[\"Sources\",summary.sources||0],[\".RPR files\",summary.rpr_sources||0],[\"Entry points\",summary.entrypoints||0],[\"Modules\",summary.modules||0],[\"Connections\",summary.edges||0]].forEach(pair=>{\n const card=document.createElement(\"div\");card.className=\"stat\";\n const number=document.createElement(\"strong\");number.textContent=String(pair[1]);\n const label=document.createElement(\"span\");label.textContent=pair[0];\n card.append(number,label);$(\"stats\").append(card);\n});\n[\n [\"Project manifest\",data.checks.manifest],\n [\"Compiler analysis\",data.checks.compiler],\n [\"Import graph\",data.checks.module_graph],\n [\"Source inventory\",data.checks.inventory],\n [\"Execution policy\",\"not-run\"]\n].forEach(pair=>{\n const row=document.createElement(\"div\");row.className=\"stage\";\n const name=document.createElement(\"span\");name.className=\"name\";name.textContent=pair[0];\n const state=document.createElement(\"span\");state.className=\"state \"+(pair[1]===\"passed\"||pair[1]===\"valid\"||pair[1]===\"complete\"?\"pass\":pair[1]===\"failed\"||pair[1]===\"invalid\"?\"fail\":\"warn\");\n state.textContent=String(pair[1]||\"unknown\").replaceAll(\"-\",\" \");\n row.append(name,state);$(\"pipeline\").append(row);\n});\nconst modules=data.modules||[],edges=data.edges||[];\nfunction renderDetail(item){\n const box=$(\"module-details\");box.replaceChildren();\n const title=document.createElement(\"h4\");title.textContent=item.path;box.append(title);\n const metadata=document.createElement(\"p\");metadata.textContent=\"SHA-256 \"+(item.source_sha256||\"unavailable\")+\" · \"+(item.size_bytes||0)+\" bytes\";box.append(metadata);\n const imports=document.createElement(\"p\");imports.textContent=\"Imports: \"+((item.imports||[]).join(\", \")||\"none\");box.append(imports);\n const exports=(item.exports||[]).map(x=>x.name+\" · \"+x.kind);\n const exp=document.createElement(\"p\");exp.textContent=\"Exports: \"+(exports.join(\", \")||\"none\");box.append(exp);\n (item.diagnostics||[]).forEach(d=>{const line=document.createElement(\"p\");line.textContent=(d.code||\"diagnostic\")+\" — \"+(d.message||\"\");box.append(line);});\n}\nfunction drawGraph(){\n const svg=$(\"graph\");svg.replaceChildren();\n if(!modules.length){const empty=document.createElement(\"div\");empty.className=\"empty\";empty.textContent=\"No module graph is configured yet. Add a project entry point to connect source modules.\";svg.parentElement.append(empty);return;}\n const columns=3,nodeW=260,nodeH=68,gapX=32,gapY=25,margin=22;\n const rowCount=Math.ceil(modules.length/columns);\n const width=margin*2+columns*nodeW+(columns-1)*gapX;\n const height=margin*2+rowCount*nodeH+(rowCount-1)*gapY;\n svg.setAttribute(\"viewBox\",\"0 0 \"+width+\" \"+height);svg.setAttribute(\"width\",String(width));svg.setAttribute(\"height\",String(height));\n const positions=new Map();\n modules.forEach((item,i)=>positions.set(item.path,{x:margin+(i%columns)*(nodeW+gapX),y:margin+Math.floor(i/columns)*(nodeH+gapY)}));\n edges.forEach(edge=>{\n  const a=positions.get(edge.from),b=positions.get(edge.to);if(!a||!b)return;\n  const path=document.createElementNS(\"http://www.w3.org/2000/svg\",\"path\");\n  const startX=a.x+nodeW,startY=a.y+nodeH/2,endX=b.x,endY=b.y+nodeH/2;\n  const bend=Math.max(25,Math.abs(endX-startX)/2);\n  path.setAttribute(\"d\",\"M \"+startX+\" \"+startY+\" C \"+(startX+bend)+\" \"+startY+\", \"+(endX-bend)+\" \"+endY+\", \"+endX+\" \"+endY);\n  path.setAttribute(\"class\",\"edge\");svg.append(path);\n });\n modules.forEach(item=>{\n  const pos=positions.get(item.path),group=document.createElementNS(\"http://www.w3.org/2000/svg\",\"g\");\n  group.setAttribute(\"class\",\"node \"+(item.ok?\"pass\":\"fail\"));group.setAttribute(\"tabindex\",\"0\");group.setAttribute(\"role\",\"button\");\n  const rect=document.createElementNS(\"http://www.w3.org/2000/svg\",\"rect\");\n  rect.setAttribute(\"x\",pos.x);rect.setAttribute(\"y\",pos.y);rect.setAttribute(\"width\",nodeW);rect.setAttribute(\"height\",nodeH);\n  const name=document.createElementNS(\"http://www.w3.org/2000/svg\",\"text\");\n  name.setAttribute(\"x\",pos.x+12);name.setAttribute(\"y\",pos.y+27);name.textContent=item.path.length>34?item.path.slice(0,31)+\"…\":item.path;\n  const meta=document.createElementNS(\"http://www.w3.org/2000/svg\",\"text\");\n  meta.setAttribute(\"class\",\"sub\");meta.setAttribute(\"x\",pos.x+12);meta.setAttribute(\"y\",pos.y+48);\n  meta.textContent=(item.ok?\"CHECKED\":\"ISSUES\")+\" · \"+(item.imports||[]).length+\" IMPORT(S)\";\n  group.append(rect,name,meta);\n  const choose=()=>{svg.querySelectorAll(\".node\").forEach(node=>node.classList.remove(\"selected\"));group.classList.add(\"selected\");renderDetail(item);};\n  group.addEventListener(\"click\",choose);group.addEventListener(\"keydown\",event=>{if(event.key===\"Enter\"||event.key===\" \"){event.preventDefault();choose();}});\n  svg.append(group);\n });\n}\nfunction renderList(containerId,items,searchId,labelField,detail){\n const container=$(containerId),input=$(searchId);\n function draw(){\n  container.replaceChildren();\n  const query=input.value.trim().toLowerCase();\n  const filtered=items.filter(item=>(item[labelField]||\"\").toLowerCase().includes(query));\n  if(!filtered.length){const empty=document.createElement(\"div\");empty.className=\"empty\";empty.textContent=\"No matching files\";container.append(empty);return;}\n  filtered.forEach(item=>{\n   const button=document.createElement(\"button\");button.className=\"item\";button.type=\"button\";\n   const code=document.createElement(\"code\");code.textContent=item[labelField];\n   const small=document.createElement(\"small\");small.textContent=item.size_bytes+\" B\";\n   button.append(code,small);button.addEventListener(\"click\",()=>detail(item));container.append(button);\n  });\n }\n input.addEventListener(\"input\",draw);draw();\n}\ndrawGraph();\nrenderList(\"module-list\",modules,\"module-search\",\"path\",renderDetail);\nrenderList(\"source-list\",data.sources||[],\"source-search\",\"path\",item=>{\n const box=$(\"module-details\");box.replaceChildren();\n const title=document.createElement(\"h4\");title.textContent=item.path;box.append(title);\n const p=document.createElement(\"p\");p.textContent=\"SHA-256 \"+item.sha256+\" · \"+item.size_bytes+\" bytes\";box.append(p);\n});\nconst diagnosticBox=$(\"diagnostics\");\nconst allDiagnostics=(data.diagnostics||[]).concat((data.warnings||[]).map(item=>Object.assign({warning:true},item)));\nif(!allDiagnostics.length){const p=document.createElement(\"p\");p.className=\"empty\";p.textContent=\"No diagnostics or inventory warnings.\";diagnosticBox.append(p);}\nallDiagnostics.forEach(item=>{\n const row=document.createElement(\"div\");row.className=\"diagnostic\"+(item.warning||item.severity===\"warning\"?\" warning\":\"\");\n const code=document.createElement(\"code\");code.textContent=item.code||\"NOTICE\";\n const message=document.createElement(\"span\");message.textContent=item.message||\"\";\n row.append(code,message);diagnosticBox.append(row);\n});\n})();\n</script>\n</body>\n</html>\n"
+    yield template["replace"]("__NEXUS_DATA__", payload)
+}
+
+craft _atomic_write(path, content) {
+    make _ := path["parent"]["mkdir"](true, true)
+    vary temporary_name := nothing
+    # py-try
+    # py-with: tempfile.NamedTemporaryFile(mode='wb', prefix='.' + path.name + '.', suffix='.tmp', dir=path.parent, delete=False)
+    change temporary_name := stream["name"]
+    make _ := stream["write"](content)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary_name, path)
+    # py-except OSError
+    if temporary_name {
+        # py-try
+        make _ := Path(temporary_name)["unlink"](true)
+        # py-except OSError
+        # pass
+    }
+    # py-stmt: raise
+}
+
+craft write_artifacts(report, output_dir) {
+    make output := Path(output_dir)["expanduser"]()
+    if (output["exists"]() and output["is_symlink"]()) {
+        # py-stmt: raise NexusError('artifact output directory must not be a symbolic link')
+    }
+    make _ := output["mkdir"](true, true)
+    make graph := {"schema": GRAPH_SCHEMA, "entrypoints": report["project"]["entrypoints"], "modules": report["modules"], "edges": report["edges"], "graph_sha256": report["provenance"]["graph_sha256"]}
+    make report_path := (output / "reaper-nexus.json")
+    make graph_path := (output / "module-graph.json")
+    make html_path := (output / "index.html")
+    make _ := _atomic_write(report_path, (json["dumps"](report, false, true, 2) + "\n")["encode"]("utf-8"))
+    make _ := _atomic_write(graph_path, (json["dumps"](graph, false, true, 2) + "\n")["encode"]("utf-8"))
+    make _ := _atomic_write(html_path, render_dashboard(report)["encode"]("utf-8"))
+    yield {"report": str(report_path["resolve"]()), "graph": str(graph_path["resolve"]()), "dashboard": str(html_path["resolve"]())}
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("reaper nexus", "Assemble a deterministic, non-executing Reaper project snapshot and offline dashboard.")
+    make _ := parser["add_argument"]("target", "?", Path, Path("."), "workspace directory, supported source file, or project manifest")
+    make _ := parser["add_argument"]("--out", Path, "artifact directory (default: <workspace>/build/reaper-nexus)")
+    make _ := parser["add_argument"]("--json", "store_true", "print the complete report as JSON")
+    yield parser
+}
+
+craft main(argv) {
+    make args := build_parser()["parse_args"](argv)
+    # py-try
+    make report := build_nexus_report(args["target"])
+    make root := pick(args["target"]["is_file"](), args["target"]["resolve"]()["parent"], args["target"]["resolve"]())
+    make output := (args["out"] or ((root / "build") / "reaper-nexus"))
+    make artifacts := write_artifacts(report, output)
+    # py-except (NexusError, OSError, UnicodeError, ValueError, RuntimeError)
+    emit "reaper nexus: " ++ text(error)
+    yield 2
+    if args["json"] {
+        emit json["dumps"]({"report": report, "artifacts": artifacts}, false, true, 2)
+    } else {
+        make summary := report["summary"]
+        emit ("Reaper Nexus — " + report["project"]["name"])
+        emit "Status: " ++ text(report["status"]) ++ " | " ++ text(summary["sources"]) ++ " source file(s) | " ++ text(summary["modules"]) ++ " module(s) | " ++ text(summary["edges"]) ++ " connection(s)"
+        emit "Execution: not performed"
+        emit ("Dashboard: " + artifacts["dashboard"])
+        emit ("Report:    " + artifacts["report"])
+        emit ("Graph:     " + artifacts["graph"])
+        each item in report["diagnostics"] {
+            emit ("ERROR: " + item["message"])
+        }
+        each item in report["warnings"] {
+            emit ("WARN: " + item["message"])
+        }
+    }
+    yield pick(report["ok"], 0, 1)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

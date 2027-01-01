@@ -1,0 +1,111 @@
+# Converted from Python: integrations/ril/rilc/cli.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from .codegen import emit_llvm
+# py-import: from .errors import RILError
+# py-import: from .parser import parse_file
+# py-import: from .validate import validate_module
+craft _load_and_check(source) {
+    make module := parse_file(source)
+    make _ := validate_module(module)
+    yield module
+}
+
+craft _clang_path(explicit) {
+    make candidate := (explicit or shutil["which"]("clang"))
+    if (not candidate) {
+        # py-stmt: raise RILError('Clang was not found. Install LLVM/Clang or pass --clang /path/to/clang.')
+    }
+    yield candidate
+}
+
+craft _run_clang(clang, llvm_file, output, emit_py, target, cpu) {
+    make command := [clang, "-Wno-override-module"]
+    if target {
+        make _ := command["extend"](["--target=" ++ text(target)])
+    }
+    if cpu {
+        make triple_hint := (target or "")
+        if (("x86" in triple_hint) or ("i386" in triple_hint) or ("amd64" in triple_hint) or ((not target) and (__import__("platform")["machine"]()["lower"]() in ["x86_64", "amd64", "i386", "i686"]))) {
+            make _ := command["extend"](["-march=" ++ text(cpu)])
+        } else {
+            make _ := command["extend"](["-mcpu=" ++ text(cpu)])
+        }
+    }
+    if (emit_py == "obj") {
+        make _ := command["extend"](["-c", str(llvm_file), "-o", str(output)])
+    } else {
+        if (emit_py == "exe") {
+            make _ := command["extend"]([str(llvm_file), "-o", str(output)])
+        } else {
+            # py-stmt: raise RILError(f"unsupported native output kind '{emit}'")
+        }
+    }
+    # py-try
+    make result := subprocess["run"](command, true, true, false)
+    # py-except OSError
+    # py-stmt: raise RILError(f'could not start Clang: {exc}') from exc
+    if (result["returncode"] != 0) {
+        make details := (result["stderr"] or result["stdout"])["strip"]()
+        # py-stmt: raise RILError(f'Clang failed (exit {result.returncode}):\n{details}')
+    }
+}
+
+craft build(args) {
+    make module := _load_and_check(args["source"])
+    make llvm := emit_llvm(module, args["target"])
+    make output := Path(args["output"])
+    make _ := output["parent"]["mkdir"](true, true)
+    if (args["emit"] == "llvm") {
+        make _ := output["write_text"](llvm, "utf-8")
+        emit "RIL: emitted LLVM IR -> " ++ text(output)
+        yield 0
+    }
+    make clang := _clang_path(args["clang"])
+    make temporary := output["with_name"]((output["name"] + ".tmp.ll"))
+    # py-try
+    make _ := temporary["write_text"](llvm, "utf-8")
+    make _ := _run_clang(clang, temporary, output, args["emit"], args["target"], args["cpu"])
+    # py-finally
+    make _ := temporary["unlink"](true)
+    emit "RIL: built " ++ text(args["emit"]) ++ " -> " ++ text(output)
+    yield 0
+}
+
+craft check(args) {
+    make module := _load_and_check(args["source"])
+    emit "RIL: OK — " ++ text(module["name"]) ++ " (" ++ text(len(module["functions"])) ++ " functions)"
+    yield 0
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("rilc", "Reaper Instruction Language compiler")
+    make sub := parser["add_subparsers"]("command", true)
+    make check_parser := sub["add_parser"]("check", "parse and type-check a .ril source file")
+    make _ := check_parser["add_argument"]("source")
+    make _ := check_parser["set_defaults"](check)
+    make build_parser := sub["add_parser"]("build", "compile a .ril source file")
+    make _ := build_parser["add_argument"]("source")
+    make _ := build_parser["add_argument"]("-o", "--output", true)
+    make _ := build_parser["add_argument"]("--emit", ["llvm", "obj", "exe"], "exe")
+    make _ := build_parser["add_argument"]("--target", "LLVM target triple; defaults to the host")
+    make _ := build_parser["add_argument"]("--cpu", "CPU tuning passed to Clang")
+    make _ := build_parser["add_argument"]("--clang", "explicit path to clang")
+    make _ := build_parser["set_defaults"](build)
+    make args := parser["parse_args"](argv)
+    # py-try
+    yield args["func"](args)
+    # py-except (RILError, OSError)
+    emit str(exc)
+    yield 1
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

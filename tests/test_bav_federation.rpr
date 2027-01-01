@@ -1,0 +1,128 @@
+# Converted from Python: tests/test_bav_federation.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.bav import BAVError, load_endpoint_report, merge_federated_report, merge_reports
+craft repository_report() {
+    make findings := []
+    if (verdict == "blocked") {
+        make _ := findings["append"]({"rule_id": "TEST-BLOCK", "severity": "critical", "enforcement": "block", "path": "src/blocked.py", "line": 1, "message": "blocked by test fixture"})
+    }
+    yield merge_reports({"verdict": verdict, "risk_score": risk, "findings": findings, "policy": {"rules_total": 66}, "scan": {}}, {"verdict": "clear", "risk_score": 0, "findings": [], "policy": {"rules_total": 8}, "scan": {}}, Path("/repo"))
+}
+
+craft endpoint_payload() {
+    make report := {"schema": "beelzebub.scan-report.v1", "target": "/mnt/host", "files_scanned": 42, "bytes_scanned": 65536, "skipped": 0, "failures": 0, "cancelled": false, "duration_ms": 123, "findings": []}
+    make _ := report["update"](changes)
+    yield report
+}
+
+# class BAVEndpointReportTests(unittest.TestCase)
+craft BAVEndpointReportTests__write_report(self, root, report) {
+    make destination := (root / "endpoint-report.json")
+    make _ := destination["write_text"](json["dumps"](report, false), "utf-8")
+    yield destination
+}
+
+craft BAVEndpointReportTests__test_valid_flat_dak_v1_report_is_loaded_and_hashed(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make raw := endpoint_payload()
+    make path := self["write_report"](root, raw)
+    make parsed := load_endpoint_report(path)
+    make _ := self["assertTrue"](parsed["complete"])
+    make _ := self["assertEqual"](parsed["files_scanned"], 42)
+    make expected := hashlib["sha256"](path["read_bytes"]())["hexdigest"]()
+    make _ := self["assertEqual"](parsed["report_sha256"], expected)
+}
+
+craft BAVEndpointReportTests__test_incomplete_scan_is_not_promoted_to_clear(self) {
+    each changes in [{"skipped": 1}, {"failures": 1}, {"cancelled": true}] {
+        # py-with: self.subTest(changes=changes), tempfile.TemporaryDirectory()
+        make path := self["write_report"](Path(temporary), endpoint_payload())
+        make parsed := load_endpoint_report(path)
+        make merged := merge_federated_report(repository_report(), parsed)
+        make _ := self["assertEqual"](merged["schema"], "bav.federated.security.report.v2")
+        make _ := self["assertEqual"](merged["components"]["dak_endpoint"]["verdict"], "unknown")
+        make _ := self["assertEqual"](merged["verdict"], "unknown")
+    }
+}
+
+craft BAVEndpointReportTests__test_clean_complete_endpoint_is_the_only_new_clear_path(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make parsed := load_endpoint_report(self["write_report"](Path(temporary), endpoint_payload()))
+    make merged := merge_federated_report(repository_report(), parsed)
+    make _ := self["assertEqual"](merged["verdict"], "clear")
+    make _ := self["assertEqual"](merged["components"]["dak_endpoint"]["verdict"], "clear")
+    make _ := self["assertFalse"](merged["components"]["dak_endpoint"]["kernel_enforcement"])
+    make _ := self["assertFalse"](merged["components"]["dak_endpoint"]["on_access_interception"])
+}
+
+craft BAVEndpointReportTests__test_endpoint_detection_remains_review_and_preserves_file_evidence(self) {
+    make finding := {"rule_id": "BAV-E-201", "path": "/mnt/host/sample.exe", "sha256": ("a" * 64), "name": "Writable executable PE section", "severity": "SUSPICIOUS", "reason": "section is writable and executable", "size": 2048}
+    # py-with: tempfile.TemporaryDirectory()
+    make report := endpoint_payload([finding])
+    make parsed := load_endpoint_report(self["write_report"](Path(temporary), report))
+    make merged := merge_federated_report(repository_report(), parsed)
+    make _ := self["assertEqual"](merged["verdict"], "review")
+    make endpoint_finding := next("(item for item in merged['findings'] if item['component'] == 'dak_endpoint')")
+    make _ := self["assertEqual"](endpoint_finding["rule_id"], "BAV-E-201")
+    make _ := self["assertEqual"](endpoint_finding["severity"], "medium")
+    make _ := self["assertEqual"](endpoint_finding["enforcement"], "review")
+    make _ := self["assertIsNone"](endpoint_finding["line"])
+    make _ := self["assertEqual"](endpoint_finding["sha256"], ("a" * 64))
+    make _ := self["assertNotIn"]("blocked", [merged["verdict"], endpoint_finding["enforcement"]])
+}
+
+craft BAVEndpointReportTests__test_blocked_repository_finding_keeps_precedence(self) {
+    make finding := {"rule_id": "BAV-E-001", "path": "/mnt/host/eicar.com", "sha256": ("b" * 64), "name": "EICAR test file", "severity": "HIGH", "reason": "EICAR marker", "size": 68}
+    make blocked := repository_report("blocked", 100)
+    # py-with: tempfile.TemporaryDirectory()
+    make parsed := load_endpoint_report(self["write_report"](Path(temporary), endpoint_payload([finding])))
+    make merged := merge_federated_report(blocked, parsed)
+    make _ := self["assertEqual"](merged["verdict"], "blocked")
+    make _ := self["assertEqual"](merged["findings_count"], 1)
+}
+
+craft BAVEndpointReportTests__test_legacy_report_remains_v1_without_endpoint_argument(self) {
+    make original := repository_report()
+    make merged := merge_federated_report(original, nothing)
+    make _ := self["assertEqual"](merged, original)
+    make _ := self["assertEqual"](merged["schema"], "bav.security.report.v1")
+}
+
+craft BAVEndpointReportTests__test_rejects_bad_schema_counters_and_finding_provenance(self) {
+    make cases := [{"schema": "beelzebub.scan-report.v2"}, {"files_scanned": true}, {"bytes_scanned": (-1)}, {"files_scanned": 100001}, {"cancelled": "false"}, {"findings": [{"rule_id": "bad"}]}, {"findings": [{"rule_id": "BAV-E-001", "path": "x", "sha256": ("A" * 64), "name": "sample", "severity": "HIGH", "reason": "reason", "size": 1}]}, {"findings": [{"rule_id": "BAV-E-001", "path": "x", "sha256": ("a" * 64), "name": "sample", "severity": "BLOCK", "reason": "reason", "size": 1}]}]
+    each changes in cases {
+        # py-with: self.subTest(changes=changes), tempfile.TemporaryDirectory()
+        make path := self["write_report"](Path(temporary), endpoint_payload())
+        # py-with: self.assertRaises(BAVError)
+        make _ := load_endpoint_report(path)
+    }
+}
+
+craft BAVEndpointReportTests__test_rejects_symlink_and_oversized_report(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make real := self["write_report"](root, endpoint_payload())
+    make link := (root / "symlink.json")
+    # py-try
+    make _ := link["symlink_to"](real)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("file symlinks are unavailable")
+    # py-with: self.assertRaises(BAVError)
+    make _ := load_endpoint_report(link)
+    make oversized := (root / "oversized.json")
+    make _ := oversized["write_bytes"](("b' '" * (((16 * 1024) * 1024) + 1)))
+    # py-with: self.assertRaises(BAVError)
+    make _ := load_endpoint_report(oversized)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

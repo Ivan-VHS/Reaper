@@ -1,0 +1,121 @@
+# Converted from Python: tests/test_project_loom.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import contextlib
+# py-import: import io
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.project_cli import main as project_main
+# py-import: from reaper.project_loom import build_project_loom, render_project_loom_html, write_project_loom
+# class ReaperProjectLoomTests(unittest.TestCase)
+craft ReaperProjectLoomTests__create_project(self, root) {
+    make _ := root["mkdir"](true, true)
+    make _ := (root / "README.md")["write_text"]("# Fixture\n", "utf-8")
+    make _ := (root / "docs")["mkdir"]()
+    make _ := ((root / "docs") / "overview.md")["write_text"]("# Overview\n", "utf-8")
+    make _ := (root / "tests")["mkdir"]()
+    make _ := ((root / "tests") / "test_smoke.py")["write_text"]("def test_smoke():\n    assert True\n", "utf-8")
+    make _ := ((root / ".github") / "workflows")["mkdir"](true)
+    make _ := (((root / ".github") / "workflows") / "ci.yml")["write_text"]("name: CI\n", "utf-8")
+    make _ := (root / "pyproject.toml")["write_text"]("[project]\nname = 'fixture'\n", "utf-8")
+    make _ := (root / "policy.rpr")["write_text"]("export craft policy_ready() { yield true }\n", "utf-8")
+    make _ := (root / "main.rpr")["write_text"]("import \"policy.rpr\" as policy\nmake ready := policy[\"policy_ready\"]()\n", "utf-8")
+    make manifest := {"schema": "reaper.project/v1", "name": name, "entrypoints": ["main.rpr"]}
+    make _ := (root / "reaper.project.json")["write_text"](json["dumps"](manifest), "utf-8")
+    yield root
+}
+
+craft ReaperProjectLoomTests__test_loom_composes_project_graph_and_delivery_evidence(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := self["create_project"]((Path(temporary) / "fixture"))
+    make report := build_project_loom(root)
+    make _ := self["assertEqual"](report["schema"], "reaper.project-loom/v1")
+    make _ := self["assertEqual"](report["state"], "verified")
+    make _ := self["assertTrue"](report["ok"])
+    make _ := self["assertEqual"](report["project"]["name"], "Loom Fixture")
+    make _ := self["assertEqual"](report["language"]["status"], "verified")
+    make _ := self["assertEqual"](report["graph"]["node_count"], 2)
+    make _ := self["assertEqual"](report["graph"]["edges"], [{"source": "main.rpr", "target": "policy.rpr"}])
+    make _ := self["assertEqual"](report["graph"]["unreferenced_source_files"], [])
+    make _ := self["assertEqual"](report["package"]["status"], "not_configured")
+    make _ := self["assertEqual"](report["evidence"]["tests"]["status"], "present")
+    make _ := self["assertEqual"](report["evidence"]["documentation"]["status"], "present")
+    make _ := self["assertEqual"](report["evidence"]["ci"]["status"], "present")
+    make _ := self["assertFalse"](report["principles"]["source_executed"])
+    make _ := self["assertFalse"](report["principles"]["host_commands_invoked"])
+}
+
+craft ReaperProjectLoomTests__test_package_manifest_without_lock_is_visible_as_attention(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := self["create_project"]((Path(temporary) / "fixture"))
+    make package_manifest := {"schema": "reaper.package.v1", "name": "loom-fixture", "version": "1.0.0", "edition": "1.0", "entry": "main.rpr", "files": ["main.rpr", "policy.rpr"], "dependencies": {}}
+    make _ := (root / "reaper.package.json")["write_text"](json["dumps"](package_manifest), "utf-8")
+    make report := build_project_loom(root)
+    make _ := self["assertEqual"](report["package"]["status"], "unlocked")
+    make _ := self["assertEqual"](report["state"], "needs_attention")
+    make _ := self["assertFalse"](report["ok"])
+}
+
+craft ReaperProjectLoomTests__test_invalid_language_manifest_is_a_blocker_not_a_green_state(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := self["create_project"]((Path(temporary) / "fixture"))
+    make _ := (root / "reaper.project.json")["write_text"]("{not json", "utf-8")
+    make report := build_project_loom(root)
+    make _ := self["assertEqual"](report["language"]["status"], "invalid")
+    make _ := self["assertEqual"](report["state"], "blocked")
+    make _ := self["assertFalse"](report["ok"])
+    make _ := self["assertTrue"](report["blockers"])
+}
+
+craft ReaperProjectLoomTests__test_inventory_only_workspace_is_not_claimed_as_verified(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temporary) / "bare")
+    make _ := root["mkdir"]()
+    make _ := (root / "main.rpr")["write_text"]("make value := 1\n", "utf-8")
+    make report := build_project_loom(root)
+    make _ := self["assertEqual"](report["state"], "inventory_only")
+    make _ := self["assertTrue"](report["ok"])
+    make _ := self["assertEqual"](report["inventory"]["source_files"][0]["path"], "main.rpr")
+    make _ := self["assertEqual"](report["language"]["status"], "not_configured")
+}
+
+craft ReaperProjectLoomTests__test_html_report_escapes_untrusted_project_text(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := self["create_project"]((Path(temporary) / "fixture"), "<script>alert('loom')</script> & project")
+    make report := build_project_loom(root)
+    make rendered := render_project_loom_html(report)
+    make _ := self["assertIn"]("&lt;script&gt;", rendered)
+    make _ := self["assertIn"]("&amp; project", rendered)
+    make _ := self["assertNotIn"]("<script>alert('loom')</script>", rendered)
+    make _ := self["assertIn"]("Module constellation", rendered)
+}
+
+craft ReaperProjectLoomTests__test_cli_writes_a_standalone_html_artifact(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := self["create_project"]((Path(temporary) / "fixture"))
+    make destination := ((root / "build") / "project-loom.html")
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make exit_code := project_main(["loom", str(root), "--format", "html", "--output", str(destination)])
+    make _ := self["assertEqual"](exit_code, 0)
+    make _ := self["assertTrue"](destination["is_file"]())
+    make _ := self["assertIn"]("REAPER_PROJECT_LOOM_V1:VERIFIED", output["getvalue"]())
+    make _ := self["assertIn"]("Module constellation", destination["read_text"]("utf-8"))
+}
+
+craft ReaperProjectLoomTests__test_artifact_writer_replaces_output_atomically(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make destination := (root / "project-loom.html")
+    make _ := destination["write_text"]("old", "utf-8")
+    make written := write_project_loom("<h1>Loom</h1>", destination)
+    make _ := self["assertEqual"](written, destination)
+    make _ := self["assertEqual"](destination["read_text"]("utf-8"), "<h1>Loom</h1>\n")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

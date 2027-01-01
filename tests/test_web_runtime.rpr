@@ -1,0 +1,157 @@
+# Converted from Python: tests/test_web_runtime.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import threading
+# py-import: import unittest
+# py-import: import urllib.request
+# py-import: from pathlib import Path
+# py-import: from reaper.web_runtime import ReaperWebApplication, WebRuntimeError, create_server
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make EXAMPLE := (((ROOT / "examples") / "reaper_web") / "app.rpr")
+# class ReaperWebRuntimeTests(unittest.TestCase)
+# @classmethod
+craft ReaperWebRuntimeTests__setUpClass(cls) {
+    # py-assign: cls.application = ReaperWebApplication(EXAMPLE)
+    vary _tmp_assign := ReaperWebApplication(EXAMPLE)
+}
+
+craft ReaperWebRuntimeTests__request(self, method, target) {
+    make request_headers := {"Host": "127.0.0.1"}
+    if headers {
+        make _ := request_headers["update"](headers)
+    }
+    yield self["application"]["dispatch"](method, target, request_headers, body)
+}
+
+craft ReaperWebRuntimeTests__test_home_route_renders_a_reaper_template(self) {
+    make response := self["request"]("GET", "/")
+    make _ := self["assertEqual"](response["status"], 200)
+    make _ := self["assertIn"]("b'Reaper Web Runtime'", response["body"])
+    make _ := self["assertIn"]("b'rendered by a Reaper handler'", response["body"])
+}
+
+craft ReaperWebRuntimeTests__test_parameterized_route_html_escapes_untrusted_values(self) {
+    make response := self["request"]("GET", "/hello/%3Cscript%3E")
+    make _ := self["assertEqual"](response["status"], 200)
+    make _ := self["assertIn"]("b'&lt;script&gt;'", response["body"])
+    make _ := self["assertNotIn"]("b'<script>'", response["body"])
+}
+
+craft ReaperWebRuntimeTests__test_json_request_and_query_are_available_to_reaper(self) {
+    make body := "b'{\"message\":\"hello\",\"count\":3}'"
+    make response := self["request"]("POST", "/echo?source=unit&source=second", body, {"Content-Type": "application/json", "Content-Length": str(len(body))})
+    make _ := self["assertEqual"](response["status"], 200)
+    make payload := json["loads"](response["body"])
+    make _ := self["assertEqual"](payload["echo"]["message"], "hello")
+    make _ := self["assertEqual"](payload["query"]["source"], ["unit", "second"])
+}
+
+craft ReaperWebRuntimeTests__test_bad_json_is_rejected_before_handler_dispatch(self) {
+    make body := "b'{\"broken\":'"
+    make response := self["request"]("POST", "/echo", body, {"Content-Type": "application/json", "Content-Length": str(len(body))})
+    make _ := self["assertEqual"](response["status"], 400)
+    make _ := self["assertEqual"](json["loads"](response["body"])["error"], "invalid_request")
+}
+
+craft ReaperWebRuntimeTests__test_wrong_method_returns_allow_header(self) {
+    make response := self["request"]("PUT", "/hello/Reaper")
+    make _ := self["assertEqual"](response["status"], 405)
+    make _ := self["assertIn"](["Allow", "GET, HEAD"], response["headers"])
+}
+
+craft ReaperWebRuntimeTests__test_static_assets_are_served_from_public_directory(self) {
+    make response := self["request"]("GET", "/static/site.css")
+    make _ := self["assertEqual"](response["status"], 200)
+    make _ := self["assertIn"]("b'color-scheme'", response["body"])
+    make _ := self["assertTrue"](any("(name.casefold() == 'content-type' for name, _ in response.headers)"))
+}
+
+craft ReaperWebRuntimeTests__test_encoded_path_traversal_is_rejected(self) {
+    make response := self["request"]("GET", "/static/%2e%2e/README.md")
+    make _ := self["assertEqual"](response["status"], 400)
+}
+
+craft ReaperWebRuntimeTests__test_template_path_traversal_is_rejected(self) {
+    # py-with: self.assertRaises(WebRuntimeError)
+    make _ := self["application"]["render_template"]("../README.md", [])
+}
+
+craft ReaperWebRuntimeTests__test_route_bearer_and_host_capability_are_both_required(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make entry := (root / "app.rpr")
+    make _ := entry["write_text"]("import \"stdlib/web.rpr\" as web\ncraft private(request) { yield web[\"text\"](\"private\", 200) }\ncraft web_routes() { yield [[\"GET\", \"/private\", \"private\", \"bearer\", \"backend.inspect\", 0]] }\n", "utf-8")
+    make no_capability := ReaperWebApplication(entry, "secret", [])
+    make denied := no_capability["dispatch"]("GET", "/private", {"Host": "127.0.0.1", "Authorization": "Bearer secret"})
+    make _ := self["assertEqual"](denied["status"], 403)
+    make permitted := ReaperWebApplication(entry, "secret", ["backend.inspect"])
+    make unauthenticated := permitted["dispatch"]("GET", "/private")
+    make _ := self["assertEqual"](unauthenticated["status"], 401)
+    make authenticated := permitted["dispatch"]("GET", "/private", {"Host": "127.0.0.1", "Authorization": "Bearer secret"})
+    make _ := self["assertEqual"](authenticated["status"], 200)
+    make _ := self["assertEqual"](authenticated["body"], "b'private'")
+}
+
+craft ReaperWebRuntimeTests__test_imports_cannot_escape_the_application_workspace(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make parent := Path(directory)
+    make app_root := (parent / "app")
+    make _ := app_root["mkdir"]()
+    make outside := (parent / "outside.rpr")
+    make _ := outside["write_text"]("make outside := true\n", "utf-8")
+    make entry := (app_root / "app.rpr")
+    make _ := entry["write_text"]("import \"../outside.rpr\" as outside\ncraft web_routes() { yield [] }\n", "utf-8")
+    # py-with: self.assertRaises(WebRuntimeError)
+    make _ := ReaperWebApplication(entry)
+}
+
+craft ReaperWebRuntimeTests__test_server_refuses_non_loopback_bind_addresses(self) {
+    # py-with: self.assertRaises(WebRuntimeError)
+    make _ := create_server(self["application"], "0.0.0.0", 0)
+}
+
+craft ReaperWebRuntimeTests__test_http_server_serves_a_real_loopback_request(self) {
+    make server := create_server(self["application"], "127.0.0.1", 0, 2)
+    make worker := threading["Thread"](server["serve_forever"], true)
+    make _ := worker["start"]()
+    # py-try
+    make url := "http://127.0.0.1:" ++ text(server["server_address"][1]) ++ "/hello/HTTP"
+    # py-with: urllib.request.urlopen(url, timeout=5)
+    make _ := self["assertEqual"](response["status"], 200)
+    make _ := self["assertIn"]("b'Hello, HTTP'", response["read"]())
+    # py-finally
+    make _ := server["shutdown"]()
+    make _ := server["server_close"]()
+    make _ := worker["join"](5)
+}
+
+craft ReaperWebRuntimeTests__test_url_encoded_form_data_is_available_to_reaper(self) {
+    make body := "b'name=Reaper&tag=web&tag=language'"
+    make response := self["request"]("POST", "/form", body, {"Content-Type": "application/x-www-form-urlencoded", "Content-Length": str(len(body))})
+    make _ := self["assertEqual"](response["status"], 200)
+    make _ := self["assertEqual"](json["loads"](response["body"]), {"form": {"name": "Reaper", "tag": ["web", "language"]}})
+}
+
+craft ReaperWebRuntimeTests__test_duplicate_json_object_keys_are_rejected(self) {
+    make body := "b'{\"role\":\"user\",\"role\":\"admin\"}'"
+    make response := self["request"]("POST", "/echo", body, {"Content-Type": "application/json", "Content-Length": str(len(body))})
+    make _ := self["assertEqual"](response["status"], 400)
+    make _ := self["assertEqual"](json["loads"](response["body"])["error"], "invalid_request")
+}
+
+craft ReaperWebRuntimeTests__test_compressed_request_body_is_rejected_explicitly(self) {
+    make response := self["request"]("POST", "/echo", "b'opaque'", {"Content-Type": "application/json", "Content-Encoding": "gzip"})
+    make _ := self["assertEqual"](response["status"], 400)
+}
+
+craft ReaperWebRuntimeTests__test_duplicate_content_length_is_rejected(self) {
+    make response := self["application"]["dispatch"]("POST", "/echo", [["Host", "127.0.0.1"], ["Content-Type", "application/json"], ["Content-Length", "2"], ["content-length", "2"]], "b'{}'")
+    make _ := self["assertEqual"](response["status"], 400)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

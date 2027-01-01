@@ -1,0 +1,150 @@
+# Converted from Python: tests/test_semantic_security.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import dataclasses
+# py-import: import unittest
+# py-import: from reaper.capabilities import CapabilityAuthority, CapabilityDenied, CapabilityRequest
+# py-import: from reaper.semantic_security import AffineCapabilityError, AffineCapabilityLedger, CapabilityUse, EffectRow, EffectRowError, EffectRowSolver, TypeConstraintError, TypeConstraintSolver, TypeEquation, analyze_source, build_native_gate_config, capability_mask, effect_mask
+# class TypeConstraintTests(unittest.TestCase)
+craft TypeConstraintTests__test_solves_nested_generic_constraints_deterministically(self) {
+    make solver := TypeConstraintSolver(["T", "U"])
+    make result := solver["solve"]([TypeEquation("List<T>", "List<Int>", "list element"), TypeEquation("Map<Text, U>", "Map<Text, Result<Int, Text>>", "map value")])
+    make _ := self["assertEqual"](result["as_dict"](), {"T": "Int", "U": "Result<Int, Text>"})
+}
+
+craft TypeConstraintTests__test_occurs_check_rejects_recursive_type(self) {
+    # py-with: self.assertRaises(TypeConstraintError)
+    make _ := TypeConstraintSolver(["T"])["solve"]([TypeEquation("T", "List<T>")])
+    make _ := self["assertEqual"](caught["exception"]["code"], "RPR-TS0002")
+}
+
+craft TypeConstraintTests__test_incompatible_constructors_and_reference_qualifiers_fail_closed(self) {
+    # py-with: self.assertRaises(TypeConstraintError)
+    make _ := TypeConstraintSolver(["T"])["solve"]([TypeEquation("List<T>", "Map<Text, Int>")])
+    # py-with: self.assertRaises(TypeConstraintError)
+    make _ := TypeConstraintSolver(["T"])["solve"]([TypeEquation("&T", "&mut Int")])
+    make borrowed := TypeConstraintSolver(["T"])["solve"]([TypeEquation("&T", "&Int")])
+    make _ := self["assertEqual"](borrowed["as_dict"](), {"T": "Int"})
+}
+
+craft TypeConstraintTests__test_unknown_type_does_not_become_an_inferred_variable(self) {
+    # py-with: self.assertRaises(TypeConstraintError)
+    make _ := TypeConstraintSolver(["T"])["solve"]([TypeEquation("T", "UnregisteredType")])
+}
+
+# class EffectRowTests(unittest.TestCase)
+craft EffectRowTests__test_open_declared_row_absorbs_required_effects(self) {
+    make solver := EffectRowSolver()
+    make _ := solver["require_subset"](EffectRow(["filesystem", "console"]), EffectRow(["console"], "E"), "load")
+    make _ := self["assertEqual"](solver["bindings"], [["E", ["filesystem"]]])
+}
+
+craft EffectRowTests__test_closed_row_rejects_missing_effect(self) {
+    # py-with: self.assertRaises(EffectRowError)
+    make _ := EffectRowSolver()["require_subset"](EffectRow(["filesystem"]), EffectRow(["console"]), "load")
+    make _ := self["assertEqual"](caught["exception"]["code"], "RPR-ER0001")
+}
+
+craft EffectRowTests__test_incompatible_open_tails_are_not_guessed(self) {
+    # py-with: self.assertRaises(EffectRowError)
+    make _ := EffectRowSolver()["require_subset"](EffectRow([], "A"), EffectRow([], "B"))
+    make _ := self["assertEqual"](caught["exception"]["code"], "RPR-ER0002")
+}
+
+craft EffectRowTests__test_unknown_or_duplicate_effect_names_are_rejected(self) {
+    # py-with: self.assertRaises(EffectRowError)
+    make _ := EffectRow(["telepathy"])
+    # py-with: self.assertRaises(EffectRowError)
+    make _ := EffectRow(["console", "console"])
+}
+
+# class AffineCapabilityTests(unittest.TestCase)
+# @staticmethod
+craft AffineCapabilityTests___issue(authority) {
+    make request := CapabilityRequest["parse"]({"principal": "reaper-plugin:semantic", "resource": "compiler/native", "actions": ["filesystem-read"], "ttl_seconds": 30})
+    yield authority["issue"](request)
+}
+
+craft AffineCapabilityTests__test_affine_token_authorizes_once(self) {
+    make authority := CapabilityAuthority(("b's'" * 32))
+    make ledger := AffineCapabilityLedger(authority)
+    make token := self["_issue"](authority)
+    make use := CapabilityUse(token, "reaper-plugin:semantic", "compiler/native", "filesystem-read")
+    make decision := ledger["consume"](use)
+    make _ := self["assertEqual"](decision["action"], "filesystem-read")
+    # py-with: self.assertRaises(AffineCapabilityError)
+    make _ := ledger["consume"](use)
+    make _ := self["assertEqual"](ledger["consumed_count"], 1)
+    make _ := authority["close"]()
+}
+
+craft AffineCapabilityTests__test_reusable_token_can_be_verified_more_than_once(self) {
+    make authority := CapabilityAuthority(("b'r'" * 32))
+    make ledger := AffineCapabilityLedger(authority)
+    make token := self["_issue"](authority)
+    make use := CapabilityUse(token, "reaper-plugin:semantic", "compiler/native", "filesystem-read", false)
+    make _ := ledger["consume"](use)
+    make _ := ledger["consume"](use)
+    make _ := self["assertEqual"](ledger["consumed_count"], 0)
+    make _ := authority["close"]()
+}
+
+craft AffineCapabilityTests__test_failed_authorization_does_not_consume_token(self) {
+    make authority := CapabilityAuthority(("b'f'" * 32))
+    make ledger := AffineCapabilityLedger(authority)
+    make token := self["_issue"](authority)
+    make bad := CapabilityUse(token, "reaper-plugin:other", "compiler/native", "filesystem-read")
+    # py-with: self.assertRaises(CapabilityDenied)
+    make _ := ledger["consume"](bad)
+    make good := CapabilityUse(token, "reaper-plugin:semantic", "compiler/native", "filesystem-read")
+    make _ := ledger["consume"](good)
+    make _ := self["assertEqual"](ledger["consumed_count"], 1)
+    make _ := authority["close"]()
+}
+
+# class UnifiedPipelineTests(unittest.TestCase)
+craft UnifiedPipelineTests__test_source_type_effect_ownership_proofs_share_one_report(self) {
+    make source := "craft announce() -> Nothing effects(console) { say(\"ready\") }\ncraft run() -> Nothing effects(console) { announce() }\n"
+    make report := analyze_source(source)
+    make _ := self["assertTrue"](report["ok"], report["as_dict"]())
+    make _ := self["assertTrue"](report["proof_ir"]["verify_integrity"]())
+    make _ := self["assertEqual"](bin_op("BitAnd", report["proof_ir"]["verified_mask"], 7), 7)
+}
+
+craft UnifiedPipelineTests__test_effect_row_and_type_solver_failures_are_proof_nodes_and_diagnostics(self) {
+    make report := analyze_source("craft quiet() -> Nothing effects() { say(\"no\") }", ["T"], [TypeEquation("T", "List<T>")])
+    make _ := self["assertFalse"](report["ok"])
+    make _ := self["assertIn"]("RPR-TS0002", "[item.code for item in report.diagnostics]")
+    make _ := self["assertTrue"](any("(node.outcome == 'rejected' for node in report.proof_ir.nodes)"))
+}
+
+craft UnifiedPipelineTests__test_runtime_capability_proof_and_native_mask_bridge(self) {
+    make authority := CapabilityAuthority(("b'n'" * 32))
+    make token := AffineCapabilityTests["_issue"](authority)
+    make ledger := AffineCapabilityLedger(authority)
+    make report := analyze_source("craft run() -> Nothing effects(filesystem) { yield nothing }", ledger, [CapabilityUse(token, "reaper-plugin:semantic", "compiler/native", "filesystem-read")])
+    make _ := self["assertTrue"](report["ok"], report["as_dict"]())
+    make _ := self["assertTrue"](bin_op("BitAnd", report["proof_ir"]["verified_mask"], bin_op("LShift", 1, 3)))
+    make native := build_native_gate_config(report, ["filesystem"], ["filesystem"], ["filesystem-read"], ["filesystem-read"])
+    make _ := self["assertEqual"](native["declared_effects"], bin_op("LShift", 1, 4))
+    make _ := self["assertEqual"](native["affine_capabilities"], bin_op("LShift", 1, 5))
+    make _ := authority["close"]()
+}
+
+craft UnifiedPipelineTests__test_proof_ir_digest_detects_tampering(self) {
+    make report := analyze_source("make answer := 42")
+    make tampered := dataclasses["replace"](report["proof_ir"], ("0" * 64))
+    make _ := self["assertFalse"](tampered["verify_integrity"]())
+}
+
+craft UnifiedPipelineTests__test_native_mask_vocabulary_rejects_unknown_values(self) {
+    make _ := self["assertEqual"](effect_mask(["console", "filesystem"]), bin_op("BitOr", bin_op("LShift", 1, 2), bin_op("LShift", 1, 4)))
+    make _ := self["assertEqual"](capability_mask(["filesystem-read"]), bin_op("LShift", 1, 5))
+    # py-with: self.assertRaises(ValueError)
+    make _ := capability_mask(["filesystem-wildcard"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

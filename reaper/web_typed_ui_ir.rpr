@@ -1,0 +1,352 @@
+# Converted from Python: reaper/web_typed_ui_ir.py
+# Target language: Reaper (.rpr)
+
+# Versioned immutable Typed UI IR for Reaper browser applications.
+#
+# The IR is a compiler-owned semantic representation. It is deliberately
+# independent of the JSON transport plan and of DOM/CSS host implementation.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import asdict, dataclass
+# py-import: import hashlib
+# py-import: import json
+# py-import: import math
+# py-import: from typing import Any
+make TYPED_UI_IR_SCHEMA := "reaper.web.typed-ui-ir.v1"
+make TYPED_UI_IR_VERSION := 1
+make SIGNAL_BINDING_PROPERTIES := frozenset(["text", "value", "checked", "disabled", "selected", "visible"])
+make PROPERTY_KEYS := frozenset(["text", "label", "value", "placeholder", "alt", "url", "name", "input_type", "disabled", "checked", "required", "multiple", "selected", "visible", "component", "accessible_name", "role", "min", "max", "step", "tab_index", "busy", "expanded", "pressed", "title", "read_only", "autofocus"])
+make STYLE_KEYS := frozenset(["layout", "direction", "align", "justify", "gap", "padding", "width", "height", "min_width", "max_width", "surface", "ink", "font_scale", "font_weight", "corner", "border", "overflow", "motion", "opacity", "display", "position", "grid_columns", "grid_rows", "z_index", "margin", "border_width", "line_height", "letter_spacing", "flex_grow", "flex_shrink", "grid_column_gap", "grid_row_gap", "aspect_ratio", "order", "outline_width", "overflow_x", "overflow_y", "text_align", "font_style", "text_decoration", "white_space", "flex_wrap", "object_fit", "border_style", "cursor", "visibility", "user_select", "pointer_events", "text_transform", "font_family"])
+make EVENT_KINDS := frozenset(["click", "input", "change", "submit", "focus", "blur", "key_down", "key_up", "pointer_down", "pointer_up"])
+make NODE_ROLES := frozenset(["screen", "stack", "row", "grid", "text", "heading", "button", "input", "form", "image", "link", "list", "list_item", "canvas", "component", "slot", "divider", "modal", "menu", "menu_item", "table", "table_row", "table_cell"])
+make BOOLEAN_PROPERTIES := frozenset(["disabled", "checked", "required", "multiple", "selected", "visible", "busy", "expanded", "pressed", "read_only", "autofocus"])
+make NUMERIC_PROPERTIES := frozenset(["min", "max", "step", "tab_index"])
+make TEXT_PROPERTIES := frozenset(["text", "label", "placeholder", "alt", "url", "name", "input_type", "component", "accessible_name", "role", "title"])
+make NUMERIC_STYLES := frozenset(["gap", "padding", "width", "height", "min_width", "max_width", "font_scale", "font_weight", "corner", "opacity", "grid_columns", "grid_rows", "z_index", "margin", "border_width", "line_height", "letter_spacing", "flex_grow", "flex_shrink", "grid_column_gap", "grid_row_gap", "aspect_ratio", "order", "outline_width"])
+make STYLE_TOKEN_VALUES := {"layout": frozenset(["flow", "block", "flex", "grid"]), "direction": frozenset(["row", "column"]), "align": frozenset(["start", "center", "end", "stretch", "baseline"]), "justify": frozenset(["start", "center", "end", "space_between", "space_around", "space_evenly"]), "surface": frozenset(["canvas", "panel", "raised", "inset", "action.primary", "action.secondary"]), "ink": frozenset(["text.primary", "text.secondary", "text.muted", "text.inverse", "text.on_action"]), "border": frozenset(["none", "subtle", "strong", "focus"]), "overflow": frozenset(["visible", "hidden", "clip", "auto", "scroll"]), "motion": frozenset(["none", "standard", "emphasized"]), "display": frozenset(["block", "inline", "flex", "grid", "none"]), "position": frozenset(["static", "relative", "absolute", "fixed", "sticky"]), "overflow_x": frozenset(["visible", "hidden", "clip", "auto", "scroll"]), "overflow_y": frozenset(["visible", "hidden", "clip", "auto", "scroll"]), "text_align": frozenset(["start", "center", "end", "justify"]), "font_style": frozenset(["normal", "italic"]), "text_decoration": frozenset(["none", "underline", "line_through", "overline"]), "white_space": frozenset(["normal", "nowrap", "pre", "pre_wrap", "pre_line"]), "flex_wrap": frozenset(["nowrap", "wrap", "wrap_reverse"]), "object_fit": frozenset(["contain", "cover", "fill", "none", "scale_down"]), "border_style": frozenset(["none", "solid", "dashed", "dotted", "double"]), "cursor": frozenset(["default", "pointer", "text", "grab", "not_allowed"]), "visibility": frozenset(["visible", "hidden"]), "user_select": frozenset(["auto", "none", "text"]), "pointer_events": frozenset(["auto", "none"]), "text_transform": frozenset(["none", "uppercase", "lowercase", "capitalize"]), "font_family": frozenset(["ui_sans", "ui_serif", "ui_mono"])}
+# class TypedUIIRVerificationError(ValueError)
+# Raised when a Typed UI IR module violates its versioned contract.
+# class TypedUIValue
+# py-ann: kind: str
+# py-ann: value: bool | int | float | str | tuple['TypedUIValue', ...]
+# class TypedUIProperty
+# py-ann: key: str
+# py-ann: value: TypedUIValue
+# class TypedUIStyle
+# py-ann: key: str
+# py-ann: kind: str
+# py-ann: value: int | float | str
+# class TypedUIEvent
+# py-ann: event_kind: str
+# py-ann: handler_name: str
+# py-ann: handler_id: int
+# class TypedUINode
+# py-ann: node_id: int
+# py-ann: source_name: str
+# py-ann: role: str
+# py-ann: parent_id: int
+# py-ann: depth: int
+# py-ann: text: str | None
+# py-ann: properties: tuple[TypedUIProperty, ...]
+# py-ann: styles: tuple[TypedUIStyle, ...]
+# py-ann: events: tuple[TypedUIEvent, ...]
+# class TypedUISignal
+# py-ann: signal_id: str
+# py-ann: version: int
+# py-ann: initial_value: TypedUIValue
+# py-ann: dependencies: tuple[str, ...]
+# py-ann: subscribers: tuple[str, ...]
+# class TypedUIBinding
+# py-ann: signal_id: str
+# py-ann: node_name: str
+# py-ann: property_name: str
+# class TypedUIRoute
+# py-ann: path: str
+# py-ann: node_name: str
+# class TypedUIApplication
+# py-ann: schema: str
+# py-ann: version: int
+# py-ann: application_id: str
+# py-ann: source_sha256: str
+# py-ann: nodes: tuple[TypedUINode, ...]
+# py-ann: signals: tuple[TypedUISignal, ...]
+# py-ann: bindings: tuple[TypedUIBinding, ...]
+# py-ann: routes: tuple[TypedUIRoute, ...]
+craft _stable_id(prefix, name) {
+    vary result := 2166136261
+    each byte in ((prefix + ":") + name)["encode"]("utf-8") {
+        # py-aug: result ^= byte
+        change result := bin_op("BitAnd", (result * 16777619), 4294967295)
+    }
+    # py-aug: result &= 2147483647
+    yield (result or 1)
+}
+
+craft _verify_typed_value(value) {
+    if (not isinstance(value, TypedUIValue)) {
+        # py-stmt: raise TypedUIIRVerificationError('expected a typed UI value')
+    }
+    if ((value["kind"] == "boolean") and (type(value["value"]) == bool)) {
+        yield nothing
+    }
+    if ((value["kind"] == "integer") and (type(value["value"]) == int)) {
+        yield nothing
+    }
+    if ((value["kind"] == "number") and (type(value["value"]) == float) and math["isfinite"](value["value"])) {
+        yield nothing
+    }
+    if ((value["kind"] == "text") and isinstance(value["value"], str)) {
+        yield nothing
+    }
+    if ((value["kind"] == "list") and isinstance(value["value"], tuple)) {
+        each item in value["value"] {
+            make _ := _verify_typed_value(item)
+        }
+        yield nothing
+    }
+    # py-stmt: raise TypedUIIRVerificationError('typed UI value kind/value mismatch')
+}
+
+craft _typed_value(value) {
+    if (type(value) == bool) {
+        yield TypedUIValue("boolean", value)
+    }
+    if (type(value) == int) {
+        yield TypedUIValue("integer", value)
+    }
+    if (type(value) == float) {
+        if (not math["isfinite"](value)) {
+            # py-stmt: raise TypedUIIRVerificationError('Typed UI IR does not permit non-finite numbers')
+        }
+        yield TypedUIValue("number", value)
+    }
+    if isinstance(value, str) {
+        yield TypedUIValue("text", value)
+    }
+    if isinstance(value, list) {
+        yield TypedUIValue("list", tuple("(_typed_value(item) for item in value)"))
+    }
+    # py-stmt: raise TypedUIIRVerificationError(f'unsupported Typed UI IR value type: {type(value).__name__}')
+}
+
+craft _node_property(name, value) {
+    yield TypedUIProperty(name, _typed_value(value))
+}
+
+craft _node_style(name, value) {
+    if (type(value) in [int, float]) {
+        if (not math["isfinite"](float(value))) {
+            # py-stmt: raise TypedUIIRVerificationError('style number must be finite')
+        }
+        yield TypedUIStyle(name, "number", value)
+    }
+    if isinstance(value, str) {
+        yield TypedUIStyle(name, "token", value)
+    }
+    # py-stmt: raise TypedUIIRVerificationError(f'unsupported typed style value for {name!r}')
+}
+
+craft create_typed_ui_ir(normalized_nodes, metadata, plan, source_sha256) {
+    # Build an immutable IR from the compiler-validated Reaper render plan.
+    if ((len(source_sha256) != 64) or any("(c not in '0123456789abcdef' for c in source_sha256)")) {
+        # py-stmt: raise TypedUIIRVerificationError('source SHA-256 must be 64 lowercase hex characters')
+    }
+    make typed_nodes := []
+    each node in normalized_nodes {
+        make events := tuple("(TypedUIEvent(kind, name, handler_id) for (kind, name), (_, handler_id) in zip(node['handlers'], node['compiled_handlers'], strict=True))")
+        make _ := typed_nodes["append"](TypedUINode(node["numeric_id"], node["id"], node["role"], node["parent_numeric_id"], node["depth"], pick(node["has_text"], node["text"], nothing), tuple("(_node_property(k, v) for k, v in node['properties'])"), tuple("(_node_style(k, v) for k, v in node['styles'])"), events))
+    }
+    make signals := []
+    each signal in plan[3] {
+        make _ := signals["append"](TypedUISignal(signal[0], signal[1], _typed_value(signal[2]), tuple(signal[3]), tuple(signal[4])))
+    }
+    make bindings := tuple("(TypedUIBinding(signal_id=descriptor[1], node_name=descriptor[2], property_name=descriptor[3]) for descriptor in plan[4])")
+    make routes := tuple("(TypedUIRoute(path=descriptor[1], node_name=descriptor[2]) for descriptor in plan[5])")
+    make application := TypedUIApplication(TYPED_UI_IR_SCHEMA, TYPED_UI_IR_VERSION, metadata["application_id"], source_sha256, tuple(typed_nodes), tuple(signals), bindings, routes)
+    make _ := verify_typed_ui_ir(application)
+    yield application
+}
+
+craft verify_typed_ui_ir(application) {
+    # Fail-closed verifier for identity, tree shape, types and references.
+    if (not isinstance(application, TypedUIApplication)) {
+        # py-stmt: raise TypedUIIRVerificationError('expected a TypedUIApplication')
+    }
+    if ((application["schema"] != TYPED_UI_IR_SCHEMA) or (application["version"] != TYPED_UI_IR_VERSION)) {
+        # py-stmt: raise TypedUIIRVerificationError('unsupported Typed UI IR schema/version')
+    }
+    if ((not isinstance(application["application_id"], str)) or (not application["application_id"])) {
+        # py-stmt: raise TypedUIIRVerificationError('application identity must not be empty')
+    }
+    if ((len(application["source_sha256"]) != 64) or any("(c not in '0123456789abcdef' for c in application.source_sha256)")) {
+        # py-stmt: raise TypedUIIRVerificationError('invalid source digest')
+    }
+    if (not application["nodes"]) {
+        # py-stmt: raise TypedUIIRVerificationError('Typed UI IR requires at least one node')
+    }
+    make node_ids := "[node.node_id for node in application.nodes]"
+    make node_names := "[node.source_name for node in application.nodes]"
+    if ((len(node_ids) != len(set(node_ids))) or (0 in node_ids)) {
+        # py-stmt: raise TypedUIIRVerificationError('node IDs must be unique non-zero integers')
+    }
+    if ((len(node_names) != len(set(node_names))) or any("(not name for name in node_names)")) {
+        # py-stmt: raise TypedUIIRVerificationError('source node names must be unique and non-empty')
+    }
+    each node in application["nodes"] {
+        if (node["node_id"] != _stable_id("node", node["source_name"])) {
+            # py-stmt: raise TypedUIIRVerificationError('node ID does not match its stable source symbol')
+        }
+        if (not (node["role"] in NODE_ROLES)) {
+            # py-stmt: raise TypedUIIRVerificationError(f'unknown Typed UI node role {node.role!r}')
+        }
+    }
+    make by_name := "{node.source_name: node for node in application.nodes}"
+    make by_id := "{node.node_id: node for node in application.nodes}"
+    make root := application["nodes"][0]
+    if ((root["role"] != "screen") or (root["depth"] != 0) or (root["parent_id"] != 0)) {
+        # py-stmt: raise TypedUIIRVerificationError('first node must be an unparented screen root')
+    }
+    vary ancestor_stack := [root["node_id"]]
+    each _item in enumerate(application["nodes"]) {
+        if ((node["depth"] < 0) or (node["depth"] >= 128)) {
+            # py-stmt: raise TypedUIIRVerificationError('node depth is outside the C17 renderer limit')
+        }
+        if (index == 0) {
+            continue
+        }
+        if (not (node["parent_id"] in by_id)) {
+            # py-stmt: raise TypedUIIRVerificationError(f'node {node.source_name!r} has no parent')
+        }
+        if ((node["depth"] == 0) or (node["depth"] > len(ancestor_stack))) {
+            # py-stmt: raise TypedUIIRVerificationError('node depth breaks preorder tree structure')
+        }
+        change ancestor_stack := ancestor_stack[slice_range(0, node["depth"])]
+        if (ancestor_stack[(-1)] != node["parent_id"]) {
+            # py-stmt: raise TypedUIIRVerificationError('node parent does not match preorder ancestry')
+        }
+        make _ := ancestor_stack["append"](node["node_id"])
+    }
+    make signal_ids := "[signal.signal_id for signal in application.signals]"
+    if ((len(signal_ids) != len(set(signal_ids))) or any("(not value for value in signal_ids)")) {
+        # py-stmt: raise TypedUIIRVerificationError('signal IDs must be unique and non-empty')
+    }
+    make signal_id_set := set(signal_ids)
+    each signal in application["signals"] {
+        if ((type(signal["version"]) != int) or (signal["version"] < 0)) {
+            # py-stmt: raise TypedUIIRVerificationError('signal versions must be non-negative integers')
+        }
+        if any("(not isinstance(item, str) or not item for item in signal.dependencies)") {
+            # py-stmt: raise TypedUIIRVerificationError('signal dependencies must be non-empty symbols')
+        }
+        if any("(not isinstance(item, str) or not item for item in signal.subscribers)") {
+            # py-stmt: raise TypedUIIRVerificationError('signal subscribers must be non-empty symbols')
+        }
+        if any("(dependency not in signal_id_set for dependency in signal.dependencies)") {
+            # py-stmt: raise TypedUIIRVerificationError('signal dependency references an unknown signal')
+        }
+        if (len(signal["dependencies"]) != len(set(signal["dependencies"]))) {
+            # py-stmt: raise TypedUIIRVerificationError('signal dependencies must be unique')
+        }
+        if (len(signal["subscribers"]) != len(set(signal["subscribers"]))) {
+            # py-stmt: raise TypedUIIRVerificationError('signal subscribers must be unique')
+        }
+    }
+    make binding_targets := set()
+    each binding in application["bindings"] {
+        if (not (binding["signal_id"] in signal_id_set)) {
+            # py-stmt: raise TypedUIIRVerificationError('binding references an unknown signal')
+        }
+        if (not (binding["node_name"] in by_name)) {
+            # py-stmt: raise TypedUIIRVerificationError('binding references an unknown node')
+        }
+        if (not (binding["property_name"] in SIGNAL_BINDING_PROPERTIES)) {
+            # py-stmt: raise TypedUIIRVerificationError('binding property is not supported')
+        }
+        make target := [binding["node_name"], binding["property_name"]]
+        if (target in binding_targets) {
+            # py-stmt: raise TypedUIIRVerificationError('duplicate signal binding target')
+        }
+        make _ := binding_targets["add"](target)
+    }
+    make route_paths := set()
+    each route in application["routes"] {
+        if ((not route["path"]["startswith"]("/")) or (route["path"] in route_paths)) {
+            # py-stmt: raise TypedUIIRVerificationError('routes require unique absolute paths')
+        }
+        if (not (route["node_name"] in by_name)) {
+            # py-stmt: raise TypedUIIRVerificationError('route references an unknown node')
+        }
+        make _ := route_paths["add"](route["path"])
+    }
+    each node in application["nodes"] {
+        make property_keys := "[prop.key for prop in node.properties]"
+        make style_keys := "[style.key for style in node.styles]"
+        make event_kinds := "[event.event_kind for event in node.events]"
+        if ((node["text"] != nothing) and (not isinstance(node["text"], str))) {
+            # py-stmt: raise TypedUIIRVerificationError('node text must be a string or null')
+        }
+        if (len(property_keys) != len(set(property_keys))) {
+            # py-stmt: raise TypedUIIRVerificationError('node properties must be unique')
+        }
+        if (len(style_keys) != len(set(style_keys))) {
+            # py-stmt: raise TypedUIIRVerificationError('node styles must be unique')
+        }
+        if (len(event_kinds) != len(set(event_kinds))) {
+            # py-stmt: raise TypedUIIRVerificationError('event kinds must be unique per node')
+        }
+        each prop in node["properties"] {
+            if (not (prop["key"] in PROPERTY_KEYS)) {
+                # py-stmt: raise TypedUIIRVerificationError(f'unknown typed UI property {prop.key!r}')
+            }
+            make _ := _verify_typed_value(prop["value"])
+            if ((prop["key"] in BOOLEAN_PROPERTIES) and (prop["value"]["kind"] != "boolean")) {
+                # py-stmt: raise TypedUIIRVerificationError(f'property {prop.key!r} must be boolean')
+            }
+            if ((prop["key"] in NUMERIC_PROPERTIES) and (not (prop["value"]["kind"] in ["integer", "number"]))) {
+                # py-stmt: raise TypedUIIRVerificationError(f'property {prop.key!r} must be numeric')
+            }
+            if ((prop["key"] in TEXT_PROPERTIES) and (prop["value"]["kind"] != "text")) {
+                # py-stmt: raise TypedUIIRVerificationError(f'property {prop.key!r} must be text')
+            }
+            if ((prop["key"] == "value") and (not (prop["value"]["kind"] in ["text", "integer", "number"]))) {
+                # py-stmt: raise TypedUIIRVerificationError('value property has an unsupported type')
+            }
+        }
+        each style in node["styles"] {
+            if (not (style["key"] in STYLE_KEYS)) {
+                # py-stmt: raise TypedUIIRVerificationError(f'unknown typed UI style {style.key!r}')
+            }
+            if (style["key"] in NUMERIC_STYLES) {
+                if ((style["kind"] != "number") or (not (type(style["value"]) in [int, float])) or (not math["isfinite"](float(style["value"])))) {
+                    # py-stmt: raise TypedUIIRVerificationError(f'style {style.key!r} must be a finite number')
+                }
+            } else {
+                if ((style["kind"] != "token") or (not isinstance(style["value"], str))) {
+                    # py-stmt: raise TypedUIIRVerificationError(f'style {style.key!r} must be a semantic token')
+                }
+                make allowed_tokens := STYLE_TOKEN_VALUES["get"](style["key"])
+                if ((allowed_tokens == nothing) or (not (style["value"] in allowed_tokens))) {
+                    # py-stmt: raise TypedUIIRVerificationError(f'style {style.key!r} has an unknown token')
+                }
+            }
+        }
+        each event in node["events"] {
+            if ((not (event["event_kind"] in EVENT_KINDS)) or (not event["handler_name"]) or (event["handler_id"] != _stable_id("handler", event["handler_name"]))) {
+                # py-stmt: raise TypedUIIRVerificationError('event handler identity is invalid')
+            }
+        }
+    }
+}
+
+craft typed_ui_ir_to_dict(application) {
+    make _ := verify_typed_ui_ir(application)
+    yield asdict(application)
+}
+
+craft typed_ui_ir_json(application) {
+    make value := typed_ui_ir_to_dict(application)
+    yield (json["dumps"](value, false, 2, false) + "\n")["encode"]("utf-8")
+}
+
+craft typed_ui_ir_digest(application) {
+    yield hashlib["sha256"](typed_ui_ir_json(application))["hexdigest"]()
+}

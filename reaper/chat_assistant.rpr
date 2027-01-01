@@ -1,0 +1,323 @@
+# Converted from Python: reaper/chat_assistant.py
+# Target language: Reaper (.rpr)
+
+# Local-only coding assistant built from Reaper's own language services.
+#
+# No model server, network transport, API key, external provider or downloaded
+# weights are used. The current implementation provides deterministic intent
+# routing, source analysis, formatting and a small set of validated code recipes.
+# It deliberately reports unsupported free-form generation instead of pretending
+# that the repository already ships a trained autoregressive model.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: import re
+# py-import: from typing import Any
+# py-import: from .formatter import format_document
+# py-import: from .language_service import LanguageService
+# py-import: from .parser import parse
+# py-import: from .errors import ReaperError
+# py-import: from .typecheck import TypeChecker
+# py-import: from .rvoid_runtime import RVoidCodeRuntime, RVoidError, default_model_path
+# py-import: from .rvoid_transformer import RVoidTransformer, RVoidTransformerError, default_transformer_path
+make MAX_PROMPT_CHARS := 16000
+make MAX_CONTEXT_CHARS := 48000
+make MAX_RESPONSE_CHARS := 120000
+# class AssistantReply
+# Local assistant result shown in the reviewable Studio preview.
+# py-ann: reply: str
+make code := ""
+make filename := ""
+make language := "reaper"
+craft _contains(text) {
+    yield any("(needle in text for needle in needles)")
+}
+
+craft _safe_identifier(value) {
+    vary candidate := re["sub"]("[^\\w]", "_", value["strip"](), re["UNICODE"])
+    change candidate := re["sub"]("_+", "_", candidate)["strip"]("_")
+    if (not candidate) {
+        yield "generated_function"
+    }
+    if candidate[0]["isdigit"]() {
+        change candidate := ("generated_" + candidate)
+    }
+    yield candidate[slice_range(0, 80)]
+}
+
+craft _function_name(prompt) {
+    make text := prompt["casefold"]()
+    make stop_words := ["которая", "который", "которое", "которые", "that", "which", "to", "для"]
+    make patterns := ["(?:функц\\w*|function|craft)\\s+([^\\W\\d]\\w*)", "(?:назв\\w*\\s+|name\\s+)([^\\W\\d]\\w*)"]
+    each pattern in patterns {
+        make match_py := re["search"](pattern, prompt, bin_op("BitOr", re["IGNORECASE"], re["UNICODE"]))
+        if (match_py and (not (match_py["group"](1)["casefold"]() in stop_words))) {
+            yield _safe_identifier(match_py["group"](1))
+        }
+    }
+    each _item in [[["factorial", "факториал"], "factorial"], [["fibonacci", "фибонач"], "fibonacci"], [["square", "квадрат"], "square"], [["double", "удво"], "double"], [["increment", "увелич", "прибав"], "increment"], [["sum", "сумм"], "sum_values"], [["greet", "привет"], "greet"]] {
+        if _contains(text) {
+            yield name
+        }
+    }
+    yield "generated_function"
+}
+
+craft _function_body(prompt) {
+    make text := prompt["casefold"]()
+    if _contains(text, "factorial", "факториал") {
+        yield ["    when value < 0 {\n        yield nothing\n    }\n    vary result := 1\n    vary index := 2\n    loop while index <= value {\n        change result := result * index\n        change index := index + 1\n    }\n    yield result", "Локальный рецепт: факториал с проверкой отрицательного входа и ограниченным циклом."]
+    }
+    if _contains(text, "fibonacci", "фибонач", "фибоначи") {
+        yield ["    when value <= 0 {\n        yield []\n    }\n    vary values := []\n    vary previous := 0\n    vary current := 1\n    vary index := 0\n    loop while index < value {\n        change values := push(values, previous)\n        make next_value := previous + current\n        change previous := current\n        change current := next_value\n        change index := index + 1\n    }\n    yield values", "Локальный рецепт: последовательность Фибоначчи без рекурсивного вызова."]
+    }
+    if _contains(text, "square", "квадрат") {
+        yield ["    yield value * value", "Локальный рецепт: квадрат аргумента."]
+    }
+    if _contains(text, "double", "удво", "удва") {
+        yield ["    yield value * 2", "Локальный рецепт: удвоение аргумента."]
+    }
+    if _contains(text, "increment", "увелич", "прибав") {
+        make match_py := re["search"]("(?:на|by)\\s+(-?\\d+)", text)
+        make amount := pick(match_py, match_py["group"](1), "1")
+        yield ["    yield value + " ++ text(amount), "Локальный рецепт: прибавление заданного числа."]
+    }
+    if _contains(text, "sum", "сумм") {
+        yield ["    yield sum(values)", "Локальный рецепт: сумма элементов списка."]
+    }
+    if _contains(text, "greet", "привет") {
+        yield ["    yield \"Привет, \" ++ name", "Локальный рецепт: приветствие по имени."]
+    }
+    yield ["    yield value", "Создана базовая функция-проходчик. Уточните алгоритм, чтобы выбрать специализированный локальный рецепт."]
+}
+
+# class ReaperChatAssistant
+# Offline assistant combining Reaper language services with RVoid Code.
+make VERSION := "reaper.local-code-assistant.v1"
+craft ReaperChatAssistant____init__(self) {
+    # py-try
+    # py-assign: self.rvoid = RVoidCodeRuntime.load(default_model_path())
+    vary _tmp_assign := RVoidCodeRuntime["load"](default_model_path())
+    # py-except (OSError, RVoidError)
+    # py-assign: self.rvoid = RVoidCodeRuntime.bootstrap()
+    change _tmp_assign := RVoidCodeRuntime["bootstrap"]()
+    # py-try
+    # py-ann: self.rvoid_transformer: RVoidTransformer | None = RVoidTransformer.load(default_transformer_path())
+    # py-except (OSError, RVoidTransformerError)
+    # py-assign: self.rvoid_transformer = None
+    change _tmp_assign := nothing
+}
+
+craft ReaperChatAssistant__train_project(self, root) {
+    # Keep the compact v1 continuation model available for older workflows.
+    make report := self["rvoid"]["train_directory"](root, true)
+    make path := self["rvoid"]["save"](output_path)
+    yield [report, path, self["rvoid"]["info"]()]
+}
+
+craft ReaperChatAssistant__train_transformer_project(self, root) {
+    # Fine-tune the local decoder-only Transformer on an explicitly selected project.
+    make model := (self["rvoid_transformer"] or RVoidTransformer())
+    make report := model["train_directory"](root, steps, progress)
+    make artifact := model["save"](output_path)
+    # py-assign: self.rvoid_transformer = model
+    vary _tmp_assign := model
+    yield [report, artifact, model["info"]()]
+}
+
+craft ReaperChatAssistant__capabilities(self) {
+    yield ["локальный разбор запросов и маршрутизация намерений", "анализ синтаксиса и типов через канонический Reaper frontend", "индексация символов и функций в открытом исходнике", "детерминированное форматирование Reaper-кода", "генерация проверяемых шаблонов: функция, факториал, Фибоначчи, квадрат, сумма, приветствие", "совместимая локальная RVoid Code v1 модель для короткого completion", "полноценный локальный decoder-only Transformer: causal GQA, RoPE, RMSNorm и SwiGLU", "обучение нейронных весов через backpropagation и AdamW на локальном корпусе", "byte-level UTF-8 токенизатор с представлением новых идентификаторов и конструкций", "поколенческая генерация целых Reaper source units из задачи, а не только n-граммное продолжение", "автоматическое сохранение и SHA-256 проверка локального Transformer checkpoint", "выборочное чтение исходников проекта без отправки данных наружу", "проверка сгенерированной программы каноническим Parser и TypeChecker до предпросмотра", "никаких сетевых запросов, внешних AI-провайдеров, скачиваемых весов или API-ключей"]
+}
+
+# @staticmethod
+craft ReaperChatAssistant___analyze(source, source_name) {
+    if (len(source) > MAX_CONTEXT_CHARS) {
+        # py-stmt: raise ValueError(f'Контекст превышает локальный лимит {MAX_CONTEXT_CHARS} символов.')
+    }
+    make uri := ("reaper-local://" + re["sub"]("[^A-Za-z0-9_.-]", "_", (source_name or "editor.rpr")))
+    make service := LanguageService(1)
+    # py-try
+    make _ := service["open"](uri, source, 1)
+    make analysis := service["analyze"](uri)
+    make tree := parse(source, (source_name or "<editor>"))
+    make checked := TypeChecker((source_name or "<editor>"))["check"](tree)
+    yield {"tree": tree, "symbols": tuple(analysis["symbols"]), "diagnostics": tuple(analysis["diagnostics"]), "type_diagnostics": tuple(checked["diagnostics"])}
+    # py-finally
+    make _ := service["close"](uri)
+    make _ := service["shutdown"]()
+}
+
+# @staticmethod
+craft ReaperChatAssistant___diagnostic_report(analysis) {
+    make diagnostics := analysis["diagnostics"]
+    if (not diagnostics) {
+        yield "Ошибок синтаксиса и типов не найдено."
+    }
+    make lines := []
+    each item in diagnostics[slice_range(0, 40)] {
+        make location := getattr(item, "span", nothing)
+        make row := (getattr(location, "line", 0) + 1)
+        make column := (getattr(location, "start", 0) + 1)
+        make _ := lines["append"](text(getattr(item, "severity", "info")["upper"]()) ++ " " ++ text(getattr(item, "code", "RPR-UNKNOWN")) ++ " (" ++ text(row) ++ ":" ++ text(column) ++ "): " ++ text(getattr(item, "message", str(item))))
+    }
+    if (len(diagnostics) > len(lines)) {
+        make _ := lines["append"]("…ещё диагностик: " ++ text((len(diagnostics) - len(lines))))
+    }
+    yield "\n"["join"](lines)
+}
+
+# @staticmethod
+craft ReaperChatAssistant___summary(analysis) {
+    make tree := analysis["tree"]
+    make statements := tuple((tree["children"] or []))
+    make symbols := analysis["symbols"]
+    make functions := "[item.name for item in symbols if item.kind == 'function']"
+    make variables := "[item.name for item in symbols if item.kind == 'variable']"
+    make rows := ["Верхнеуровневых конструкций: " ++ text(len(statements)), ("Функций: " ++ text(len(functions)) + pick(functions, " (" ++ text(", "["join"](functions[slice_range(0, 20)])) ++ ")", "")), ("Переменных: " ++ text(len(variables)) + pick(variables, " (" ++ text(", "["join"](variables[slice_range(0, 20)])) ++ ")", "")), "Диагностик: " ++ text(len(analysis["diagnostics"]))]
+    yield "\n"["join"](rows)
+}
+
+craft ReaperChatAssistant___validate_generated(self, code, filename) {
+    # py-try
+    make tree := parse(code, filename)
+    make checked := TypeChecker(filename)["check"](tree)
+    # py-except (ReaperError, ValueError, RecursionError)
+    yield str(error)
+    make errors := "[item for item in checked.diagnostics if item.severity == 'error']"
+    if errors {
+        yield "\n"["join"]("(f'{item.code} ({item.line}:{item.column}): {item.message}' for item in errors[:12])")
+    }
+    yield nothing
+}
+
+craft ReaperChatAssistant__ask(self, prompt) {
+    make request := str(prompt)["strip"]()
+    if (not request) {
+        # py-stmt: raise ValueError('Введите запрос для Reaper Chat.')
+    }
+    if (len(request) > MAX_PROMPT_CHARS) {
+        # py-stmt: raise ValueError(f'Запрос превышает лимит {MAX_PROMPT_CHARS} символов.')
+    }
+    make text := request["casefold"]()
+    make source := str((source_context or ""))
+    vary analysis := nothing
+    if source["strip"]() {
+        # py-try
+        change analysis := self["_analyze"](source, (source_name or "editor.rpr"))
+        # py-except (ReaperError, ValueError, RecursionError)
+        change analysis := {"analysis_error": str(error), "diagnostics": [], "symbols": []}
+    }
+    if _contains(text, "возможност", "capabilities", "что умеешь", "что можешь") {
+        yield AssistantReply(((((((((("Reaper Chat работает полностью локально. Доступные функции:\n- " + "\n- "["join"](self["capabilities"]())) + "\n\nRVoid Code v1: ") + str(self["rvoid"]["info"]())) + "\n") + "RVoid Transformer: ") + str(pick((self["rvoid_transformer"] != nothing), self["rvoid_transformer"]["info"](), {"trained": false, "architecture": "decoder_only_transformer", "network": false}))) + "\n") + "Transformer обучается на выбранном локальном корпусе; без обученного checkpoint генерация отключена. ") + "Встроенных или скачиваемых pretrained-весов нет."))
+    }
+    # py-assign: intent, confidence = self.rvoid.classify_intent(request)
+    vary _tmp_assign := self["rvoid"]["classify_intent"](request)
+    make intent := _tmp_assign[0]
+    make confidence := _tmp_assign[1]
+    if ((intent == "continue") or _contains(text, "продолжи код", "дополни код", "продолжение кода", "continue code", "complete source")) {
+        if (not source["strip"]()) {
+            yield AssistantReply("Для продолжения RVoid нужен исходный код в редакторе. Выделите незавершённый фрагмент или откройте файл.")
+        }
+        # py-try
+        if ((self["rvoid_transformer"] != nothing) and self["rvoid_transformer"]["trained"]) {
+            vary generated := self["rvoid_transformer"]["generate"](source, 512, 0.45, 24)
+            vary generated_token_count := generated["generated_tokens"]
+            vary model_label := "RVoid Transformer"
+        } else {
+            vary generated := self["rvoid"]["complete"](source, 96, 0.0, 16)
+            vary generated_token_count := generated["token_count"]
+            vary model_label := "RVoid Code v1"
+        }
+        # py-except (RVoidError, RVoidTransformerError)
+        yield AssistantReply(("RVoid не смог продолжить исходник: " + str(error)))
+        make candidate := (source + generated["text"])
+        if (not generated["text"]["strip"]()) {
+            yield AssistantReply("RVoid не нашёл подходящего продолжения в текущей локальной модели. Обучите модель на проекте с похожим кодом или добавьте больше контекста.")
+        }
+        vary validation_error := self["_validate_generated"](candidate, (source_name or "<rvoid-continuation>"))
+        if validation_error {
+            yield AssistantReply(("RVoid сгенерировал продолжение, но Parser/TypeChecker его отклонили. Ничего не применено. Диагностика:\n" + validation_error))
+        }
+        make filename := pick(source_name, source_name["replace"]("\\", "/")["rsplit"]("/", 1)[(-1)], "continued.rpr")
+        yield AssistantReply(text(model_label) ++ " локально продолжил исходник (" ++ text(generated_token_count) ++ " токенов; intent confidence " ++ text(confidence) ++ "). Полный текст прошёл Parser и TypeChecker. Проверьте результат в предпросмотре.", candidate, filename, "reaper")
+    }
+    if _contains(text, "формат", "format code", "форматируй") {
+        if (not source["strip"]()) {
+            yield AssistantReply("Откройте исходник в редакторе: локальному форматтеру нужен текст документа.")
+        }
+        # py-try
+        make formatted := format_document(source)
+        # py-except (ValueError, ReaperError)
+        yield AssistantReply(("Форматирование остановлено без изменения документа:\n" + str(error)))
+        yield AssistantReply("Исходник отформатирован внутренним форматтером Reaper. Ничего не изменено в файле; проверьте предпросмотр.", formatted, pick(source_name, source_name["rsplit"]("/", 1)[(-1)], "formatted.rpr"), "reaper")
+    }
+    if _contains(text, "проверь", "провер", "diagnos", "ошиб", "ошибк", "debug", "исправ") {
+        if (not source["strip"]()) {
+            yield AssistantReply("Для локальной диагностики откройте исходник в редакторе.")
+        }
+        if (analysis and analysis["get"]("analysis_error")) {
+            yield AssistantReply(("Не удалось построить анализ AST:\n" + analysis["analysis_error"]))
+        }
+        yield AssistantReply(self["_diagnostic_report"]((analysis or {})))
+    }
+    if _contains(text, "объясн", "explain", "что делает", "проанализ", "анализ") {
+        if (not source["strip"]()) {
+            yield AssistantReply("Откройте исходный файл в редакторе, чтобы я разобрал его локально.")
+        }
+        if (analysis and analysis["get"]("analysis_error")) {
+            yield AssistantReply(("Не удалось построить AST:\n" + analysis["analysis_error"]))
+        }
+        yield AssistantReply(("Структурный разбор исходника:\n" + self["_summary"]((analysis or {}))))
+    }
+    if _contains(text, "список функций", "functions", "символ", "symbols") {
+        if (not analysis) {
+            yield AssistantReply("Откройте исходник в редакторе, чтобы показать локальный индекс символов.")
+        }
+        make names := "[f'{item.kind}: {item.name}' for item in analysis['symbols']]"
+        yield AssistantReply(("Локальный индекс символов:\n" + pick(names, "\n"["join"](names[slice_range(0, 100)]), "Объявлений не найдено.")))
+    }
+    if _contains(text, "создай", "создать", "напиши", "сгенер", "добавь", "реализуй", "write", "create", "implement", "generate") {
+        if _contains(text, "функц", "function", "craft", "factorial", "факториал", "fibonacci", "фибонач", "square", "квадрат", "double", "удво", "sum", "сумм", "greet", "привет") {
+            vary name := _function_name(request)
+            make existing := "{item.name for item in (analysis or {}).get('symbols', ())}"
+            if (name in existing) {
+                vary name := (name + "_generated")
+            }
+            # py-assign: body, rationale = _function_body(request)
+            change _tmp_assign := _function_body(request)
+            make body := _tmp_assign[0]
+            make rationale := _tmp_assign[1]
+            make parameter := pick(_contains(text, "greet", "привет"), "name", pick(_contains(text, "sum", "сумм"), "values", "value"))
+            vary code := "craft " ++ text(name) ++ "(" ++ text(parameter) ++ ") {\n" ++ text(body) ++ "\n}\n"
+            vary validation_error := self["_validate_generated"](code, (source_name or "<reaper-chat>"))
+            if validation_error {
+                yield AssistantReply(("Встроенный валидатор отклонил сгенерированный фрагмент:\n" + validation_error))
+            }
+            yield AssistantReply((rationale + "\nФрагмент разобран каноническим парсером и проверен TypeChecker. Это локальный проверяемый рецепт, а не ответ облачной или внешней модели."), code, (name + ".rpr"), "reaper")
+        }
+    }
+    if _contains(text, "создай", "создать", "напиши", "сгенер", "добавь", "реализуй", "write", "create", "implement", "generate") {
+        if ((self["rvoid_transformer"] == nothing) or (not self["rvoid_transformer"]["trained"])) {
+            yield AssistantReply("Свободная генерация целых программ через RVoid Transformer ещё не реализована для этой установки: сначала обучите Transformer на локальном корпусе через кнопку «Обучить RVoid Transformer…». Облачные модели и скачиваемые веса не используются.")
+        }
+        # py-try
+        make generated_program := self["rvoid_transformer"]["generate_program"](request, 4096, 0.65, 32)
+        # py-except RVoidTransformerError
+        yield AssistantReply(("RVoid Transformer остановил генерацию: " + str(error)))
+        vary code := generated_program["text"]["strip"]()
+        if (not code) {
+            yield AssistantReply("RVoid Transformer не выдал программу. Увеличьте локальный корпус и повторите обучение.")
+        }
+        if (len(code) > MAX_CONTEXT_CHARS) {
+            yield AssistantReply("RVoid Transformer превысил лимит размера предпросмотра; результат не применён.")
+        }
+        vary validation_error := self["_validate_generated"](code, (source_name or "<rvoid-transformer>"))
+        if validation_error {
+            yield AssistantReply(("RVoid Transformer построил кандидата, но Reaper Parser/TypeChecker его отклонили. Ничего не вставлено и не сохранено. Диагностика:\n" + validation_error))
+        }
+        yield AssistantReply("RVoid Transformer сгенерировал целую программу локально (" ++ text(generated_program["generated_tokens"]) ++ " байт-токенов). Полный исходник принят Parser и TypeChecker. Это проверка структуры и типов, а не доказательство алгоритмической корректности; проверьте программу и тесты в предпросмотре.", (code + "\n"), "generated_program.rpr", "reaper")
+    }
+    if (source["strip"]() and analysis and (not analysis["get"]("analysis_error"))) {
+        yield AssistantReply(((("Я локально вижу текущий документ. " + self["_summary"](analysis)) + "\n\nДоступны анализ, проверка, форматирование и локальные рецепты. ") + "После обучения RVoid Transformer на корпусе проекта доступна генерация целых Reaper-программ с последующей проверкой Parser/TypeChecker."))
+    }
+    yield AssistantReply("Запрос обработан локальным маршрутизатором Reaper. Доступны анализ и проверяемые рецепты. Для свободной генерации целых программ сначала обучите RVoid Transformer на выбранном локальном корпусе; без обученного checkpoint модель честно не имитирует результат.")
+}

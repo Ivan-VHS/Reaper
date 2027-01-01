@@ -1,0 +1,31 @@
+# Converted from Python: reaper/apps/game_tuner.py
+# Target language: Reaper (.rpr)
+
+# Bounded input adapter for the Reaper-native game resource policy.
+# py-import: from __future__ import annotations
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from .application_input import optional_number, require_object
+craft run(payload) {
+    make hardware := require_object(payload["get"]("hardware"), "hardware")
+    make gpu_temp := optional_number(hardware, "gpu_temp_c", 0.0, (-20.0), 150.0)
+    make cpu_load := optional_number(hardware, "cpu_load_pct", 0.0, 0.0, 100.0)
+    make vram_free := optional_number(hardware, "vram_free_mb", 0.0, 0.0)
+    # py-try
+    make source := _SOURCE_PATH["read_text"]("utf-8")
+    # py-except (OSError, UnicodeError)
+    # py-stmt: raise ApplicationInputError(f'game_tuner_source_unavailable: {type(error).__name__}') from error
+    make interpreter := Interpreter("lambda _line: None")
+    make _ := interpreter["globals"]["define"]("gpu_temp_c", gpu_temp)
+    make _ := interpreter["globals"]["define"]("cpu_load_pct", cpu_load)
+    make _ := interpreter["globals"]["define"]("vram_free_mb", vram_free)
+    # py-try
+    make _ := interpreter["run"](source, str(_SOURCE_PATH), "treewalk")
+    make decision := interpreter["globals"]["get"]("profile")
+    # py-except ReaperError
+    # py-stmt: raise ApplicationInputError(f'game_tuner_reaper_execution_failed: {error}') from error
+    if ((not isinstance(decision, list)) or (len(decision) != 4) or (not isinstance(decision[0], str)) or (type(decision[1]) != int) or (not isinstance(decision[2], str)) or (not isinstance(decision[3], str))) {
+        # py-stmt: raise ApplicationInputError('game_tuner_invalid_reaper_result')
+    }
+    yield {"profile": {"preset": decision[0], "fps_cap": decision[1], "io_priority": decision[2], "reason": decision[3]}, "observed": {"gpu_temp_c": gpu_temp, "cpu_load_pct": cpu_load, "vram_free_mb": vram_free}, "applied": false, "scope": "recommendation_only"}
+}

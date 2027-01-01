@@ -1,0 +1,89 @@
+# Converted from Python: tests/test_release_bundle.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.release_bundle import BundleError, create_bundle, verify_bundle
+make COMMIT := ("a" * 40)
+# class ReleaseBundleTests(unittest.TestCase)
+craft ReleaseBundleTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+    make _ := (self["root"] / "app")["mkdir"]()
+    make _ := ((self["root"] / "app") / "tool.exe")["write_bytes"]("b'portable executable payload'")
+    make _ := (self["root"] / "README.txt")["write_text"]("Install instructions\n", "utf-8")
+}
+
+craft ReleaseBundleTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft ReleaseBundleTests__create(self) {
+    yield create_bundle(self["root"], "Ivan-VHS/Reaper", "v1.2.3", "refs/tags/v1.2.3", COMMIT, "windows-x64")
+}
+
+craft ReleaseBundleTests__test_creates_manifest_and_complete_checksums(self) {
+    make manifest := self["create"]()
+    make _ := self["assertEqual"](manifest["schema"], "ivhs.release-bundle.v1")
+    make _ := self["assertEqual"](len(manifest["artifacts"]), 2)
+    make verified := verify_bundle(self["root"])
+    make _ := self["assertEqual"](verified["source_commit"], COMMIT)
+    make checksums := (self["root"] / "SHA256SUMS.txt")["read_text"]()
+    make _ := self["assertIn"]("RELEASE-MANIFEST.json", checksums)
+    make _ := self["assertIn"]("app/tool.exe", checksums)
+}
+
+craft ReleaseBundleTests__test_detects_tampered_binary(self) {
+    make _ := self["create"]()
+    make _ := ((self["root"] / "app") / "tool.exe")["write_bytes"]("b'tampered'")
+    # py-with: self.assertRaisesRegex(BundleError, 'size mismatch|SHA-256 mismatch')
+    make _ := verify_bundle(self["root"])
+}
+
+craft ReleaseBundleTests__test_detects_unlisted_file(self) {
+    make _ := self["create"]()
+    make _ := (self["root"] / "extra.dll")["write_bytes"]("b'unlisted'")
+    # py-with: self.assertRaisesRegex(BundleError, 'inventory mismatch')
+    make _ := verify_bundle(self["root"])
+}
+
+craft ReleaseBundleTests__test_rejects_empty_package(self) {
+    make empty := (self["root"] / "empty")
+    make _ := empty["mkdir"]()
+    # py-with: self.assertRaisesRegex(BundleError, 'no non-empty payload')
+    make _ := create_bundle(empty, "Ivan-VHS/Reaper", "v1.2.3", "refs/heads/main", COMMIT, "linux-x86_64")
+}
+
+craft ReleaseBundleTests__test_rejects_bad_version(self) {
+    # py-with: self.assertRaisesRegex(BundleError, 'semantic version')
+    make _ := create_bundle(self["root"], "Ivan-VHS/Reaper", "latest", "refs/heads/main", COMMIT, "windows-x64")
+}
+
+craft ReleaseBundleTests__test_rejects_symlinks(self) {
+    make link := (self["root"] / "escape")
+    # py-try
+    make _ := link["symlink_to"]((self["root"] / "README.txt"))
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symlinks are unavailable on this runner")
+    # py-with: self.assertRaisesRegex(BundleError, 'symbolic links')
+    make _ := self["create"]()
+}
+
+craft ReleaseBundleTests__test_rejects_manifest_payload_drift(self) {
+    make _ := self["create"]()
+    make data := json["loads"]((self["root"] / "RELEASE-MANIFEST.json")["read_text"]())
+    # py-assign: data['artifacts'][0]['path'] = '../outside.exe'
+    vary _tmp_assign := "../outside.exe"
+    make _ := (self["root"] / "RELEASE-MANIFEST.json")["write_text"](json["dumps"](data), "utf-8")
+    # py-with: self.assertRaises(BundleError)
+    make _ := verify_bundle(self["root"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

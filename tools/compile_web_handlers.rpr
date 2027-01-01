@@ -1,0 +1,111 @@
+# Converted from Python: tools/compile_web_handlers.py
+# Target language: Reaper (.rpr)
+
+# Compile Reaper web event handlers into an app-specific WASM C17 module.
+#
+# The accepted handler ABI is deliberately scalar and bounded:
+#     craft handler(node_id, event_kind, payload_kind, payload_length, payload_value)
+#         { yield integer_expression }
+#
+# Handlers are compiled by Reaper's existing checked C17 AOT subset. Unsupported
+# effects, signatures, types and syntax fail the build; no JavaScript handler
+# source is generated or evaluated.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import re
+# py-import: from typing import Any
+# py-import: from reaper.native_compiler import NativeCompileError, NativeCompiler
+# py-import: from reaper.parser import Node, parse
+make HANDLER_ABI := "reaper.web.handler.scalar/1"
+make HANDLER_ABI_VERSION := 1
+make HANDLER_PARAMETER_COUNT := 5
+# class WebHandlerCompileError(ValueError)
+# Raised when a declared UI handler is not in the verified AOT subset.
+craft stable_handler_id(name) {
+    vary value := 2166136261
+    each byte in ("handler:" + name)["encode"]("utf-8") {
+        # py-aug: value ^= byte
+        change value := bin_op("BitAnd", (value * 16777619), 4294967295)
+    }
+    yield (bin_op("BitAnd", value, 2147483647) or 1)
+}
+
+craft compile_web_handlers(source, filename, handler_names) {
+    make names := sorted(set(handler_names))
+    if (len(names) != len(handler_names)) {
+        # py-stmt: raise WebHandlerCompileError('handler names must be unique')
+    }
+    if (not names) {
+        yield ["", {"abi": HANDLER_ABI, "abi_version": HANDLER_ABI_VERSION, "handler_count": 0, "handler_ids": {}, "native_aot": true}]
+    }
+    each name in names {
+        if ((not isinstance(name, str)) or (not re["fullmatch"]("[A-Za-z_][A-Za-z0-9_]*", name, re["ASCII"]))) {
+            # py-stmt: raise WebHandlerCompileError(f'invalid Reaper handler symbol {name!r}')
+        }
+    }
+    # py-try
+    make tree := parse(source, filename)
+    # py-except Exception
+    # py-stmt: raise WebHandlerCompileError(f'cannot parse Reaper handler source: {error}') from error
+    make declarations := {}
+    each node in (tree["children"] or []) {
+        if ((node["kind"] != "function") or (not isinstance(node["value"], tuple)) or (len(node["value"]) != 2)) {
+            continue
+        }
+        # py-assign: function_name, parameters = node.value
+        vary _tmp_assign := node["value"]
+        make function_name := _tmp_assign[0]
+        make parameters := _tmp_assign[1]
+        if ((not isinstance(function_name, str)) or (not isinstance(parameters, list))) {
+            continue
+        }
+        if (function_name in declarations) {
+            # py-stmt: raise WebHandlerCompileError(f'duplicate Reaper function {function_name!r}')
+        }
+        # py-assign: declarations[function_name] = node
+        change _tmp_assign := node
+    }
+    make missing := "[name for name in names if name not in declarations]"
+    if missing {
+        # py-stmt: raise WebHandlerCompileError('every bind_event symbol must resolve to a Reaper craft function; missing: ' + ', '.join(missing))
+    }
+    make selected := []
+    each name in names {
+        make declaration := declarations[name]
+        make parameters := declaration["value"][1]
+        make expected_parameters := ["node_id", "event_kind", "payload_kind", "payload_length", "payload_value"]
+        if (parameters != expected_parameters) {
+            # py-stmt: raise WebHandlerCompileError(f'handler {name!r} must use the exact scalar ABI parameters (node_id, event_kind, payload_kind, payload_length, payload_value)')
+        }
+        make _ := selected["append"](declaration)
+    }
+    make module := Node("program", tree["token"], selected, tree["source_buffer"])
+    make compiler := NativeCompiler(filename, true)
+    # py-try
+    make generated := compiler["compile"](module)
+    # py-except NativeCompileError
+    # py-stmt: raise WebHandlerCompileError(str(error)) from error
+    make ids := {}
+    make occupied := {}
+    make cases := []
+    each name in names {
+        make info := compiler["function_table"]["get"](name)
+        if ((info == nothing) or (len(info["parameters"]) != HANDLER_PARAMETER_COUNT)) {
+            # py-stmt: raise WebHandlerCompileError(f'native compiler did not emit handler {name!r}')
+        }
+        make handler_id := stable_handler_id(name)
+        make previous := occupied["get"](handler_id)
+        if ((previous != nothing) and (previous != name)) {
+            # py-stmt: raise WebHandlerCompileError(f'handler ID collision between {previous!r} and {name!r}')
+        }
+        # py-assign: occupied[handler_id] = name
+        vary _tmp_assign := name
+        # py-assign: ids[name] = handler_id
+        change _tmp_assign := handler_id
+        make _ := cases["append"]("        case " ++ text(handler_id) ++ "u: return " ++ text(info["c_name"]) ++ "(node_id, event_kind, payload_kind, payload_length, payload_value);")
+    }
+    make dispatch := "\n"["join"](["", "/* Reaper Web Handler ABI v1 — generated, scalar and bounded. */", "uint32_t reaper_web_handler_abi_version(void) { return 1u; }", "uint32_t reaper_web_handler_count(void) { return " ++ text(len(names)) ++ "u; }", "int64_t reaper_web_handler_dispatch(", "    uint32_t handler_id, int64_t node_id, int64_t event_kind,", "    int64_t payload_kind, int64_t payload_length, int64_t payload_value", ") {", "    int64_t result = 0;", "    rpr_failed = 0;", "    rpr_steps = 0u;", "    rpr_call_depth = 0u;", "    switch (handler_id) {", "[line.replace('return ', 'result = ').replace(');', '); break;') for line in cases]", "        default: return INT64_MIN;", "    }", "    return rpr_failed ? INT64_MIN + INT64_C(1) : result;", "}", ""])
+    make source_out := (generated + dispatch)
+    make metadata := {"abi": HANDLER_ABI, "abi_version": HANDLER_ABI_VERSION, "handler_count": len(names), "handler_ids": ids, "c_source_sha256": hashlib["sha256"](source_out["encode"]("utf-8"))["hexdigest"](), "native_aot": true, "producer": "Reaper parser + checked NativeCompiler scalar subset", "parameter_contract": ["node_id", "event_kind", "payload_kind", "payload_length", "payload_value"], "payload_text_policy": "payload_value is a deterministic 31-bit FNV-1a fingerprint of UTF-8 text; raw text is retained by the browser signal store"}
+    yield [source_out, metadata]
+}

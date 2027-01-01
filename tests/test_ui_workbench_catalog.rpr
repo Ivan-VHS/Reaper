@@ -1,0 +1,86 @@
+# Converted from Python: tests/test_ui_workbench_catalog.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import io
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: import tarfile
+# py-import: from reaper.ui_builder import load_design_from_source, serialize_ui_declaration
+# py-import: from reaper.ui_workbench_catalog import UIWorkbenchCatalogError, load_workbench_catalog, read_workbench_source
+make ARCHIVE := (((Path(__file__)["resolve"]()["parents"][1] / "examples") / "ui-workbenches") / "ui-workbenches-pack.tar.gz")
+# class UIWorkbenchCatalogTests(unittest.TestCase)
+craft UIWorkbenchCatalogTests__test_catalog_contains_all_fifteen_unique_workbenches(self) {
+    make templates := load_workbench_catalog(ARCHIVE)
+    make _ := self["assertEqual"](len(templates), 15)
+    make _ := self["assertEqual"](len("{item.id for item in templates}"), 15)
+    make _ := self["assertEqual"](len("{item.file for item in templates}"), 15)
+}
+
+craft UIWorkbenchCatalogTests__test_each_template_round_trips_through_the_canonical_ui_model(self) {
+    each template in load_workbench_catalog(ARCHIVE) {
+        # py-with: self.subTest(template=template.id)
+        make design := load_design_from_source(template["source"], template["file"])
+        make _ := self["assertEqual"](design["name"], template["name"])
+        make _ := self["assertEqual"](load_design_from_source(serialize_ui_declaration(design)), design)
+    }
+}
+
+craft UIWorkbenchCatalogTests__test_template_source_is_a_single_canonical_ui_declaration(self) {
+    each template in load_workbench_catalog(ARCHIVE) {
+        # py-with: self.subTest(template=template.id)
+        make _ := self["assertTrue"](template["source"]["startswith"]("make ui := "))
+        make _ := self["assertEqual"](template["source"]["count"]("make ui :="), 1)
+        make _ := self["assertNotIn"]("flow ", template["source"])
+        make _ := self["assertNotIn"]("import ", template["source"])
+    }
+}
+
+craft UIWorkbenchCatalogTests__test_unknown_template_is_rejected(self) {
+    # py-with: self.assertRaisesRegex(UIWorkbenchCatalogError, 'unknown workbench')
+    make _ := read_workbench_source("../../outside", ARCHIVE)
+}
+
+craft UIWorkbenchCatalogTests__test_archive_path_traversal_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "bad.tar.gz")
+    make manifest := {"schema": "reaper.ui-workbench-catalog.v1", "version": 1, "templates": [{"id": "escape", "name": "Escape", "category": "test", "description": "Invalid path", "file": "../outside.rpr", "source_archive": "outside.zip"}]}
+    # py-with: tarfile.open(path, 'w:gz')
+    make payloads := [["manifest.json", json["dumps"](manifest)["encode"]("utf-8")], ["../outside.rpr", "b'make ui := {}'"]]
+    each _item in payloads {
+        make member := tarfile["TarInfo"](name)
+        # py-assign: member.size = len(payload)
+        vary _tmp_assign := len(payload)
+        make _ := archive["addfile"](member, io["BytesIO"](payload))
+    }
+    # py-with: self.assertRaisesRegex(UIWorkbenchCatalogError, 'unsafe member')
+    make _ := load_workbench_catalog(path)
+}
+
+craft UIWorkbenchCatalogTests__test_unreferenced_archive_members_are_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "extra.tar.gz")
+    # py-with: tarfile.open(ARCHIVE, 'r:gz')
+    make members := original["getmembers"]()
+    # py-with: tarfile.open(path, 'w:gz')
+    each source in members {
+        make stream := original["extractfile"](source)
+        make payload := pick((stream != nothing), stream["read"](), "b''")
+        make copied := tarfile["TarInfo"](source["name"])
+        # py-assign: copied.size = len(payload)
+        vary _tmp_assign := len(payload)
+        make _ := target["addfile"](copied, io["BytesIO"](payload))
+    }
+    make extra := tarfile["TarInfo"]("unlisted.txt")
+    # py-assign: extra.size = 1
+    vary _tmp_assign := 1
+    make _ := target["addfile"](extra, io["BytesIO"]("b'x'"))
+    # py-with: self.assertRaisesRegex(UIWorkbenchCatalogError, 'unreferenced')
+    make _ := load_workbench_catalog(path)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

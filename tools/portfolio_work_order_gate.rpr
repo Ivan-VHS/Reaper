@@ -1,0 +1,259 @@
+# Converted from Python: tools/portfolio_work_order_gate.py
+# Target language: Reaper (.rpr)
+
+# Fail-closed gate for the 13-repository Ivan-VHS portfolio work order.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import os
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import urllib.error
+# py-import: import urllib.parse
+# py-import: import urllib.request
+# py-import: from concurrent.futures import ThreadPoolExecutor, as_completed
+# py-import: from pathlib import Path
+make EXPECTED := ["Ivan-VHS/Pytyliki", "Ivan-VHS/Reaper", "Ivan-VHS/OPlague", "Ivan-VHS/VentuSample", "Ivan-VHS/DAK", "Ivan-VHS/Kaskad", "Ivan-VHS/SAM", "Ivan-VHS/Kungen", "Ivan-VHS/Potreby", "Ivan-VHS/DIND", "Ivan-VHS/Noi", "Ivan-VHS/Builder-UPT", "Ivan-VHS/HopeYouRise"]
+make FORBIDDEN := ["n/a", "not applicable", "неприменимо", "не применимо", "skipped", "skip", "no change", "no changes", "reviewed only"]
+make RAW_ROOT := "https://raw.githubusercontent.com/"
+craft fail(message) {
+    emit "PORTFOLIO GATE FAILED: " ++ text(message)
+    # py-stmt: raise SystemExit(1)
+}
+
+craft contains_forbidden(value) {
+    make folded := value["casefold"]()
+    yield any("(token in folded for token in FORBIDDEN)")
+}
+
+craft read_json(path) {
+    # py-try
+    make result := json["loads"](path["read_text"]("utf-8"))
+    # py-except FileNotFoundError
+    make _ := fail("required file is missing: " ++ text(path["as_posix"]()))
+    # py-except (OSError, json.JSONDecodeError)
+    make _ := fail("cannot read " ++ text(path["as_posix"]()) ++ ": " ++ text(exc))
+    if (not isinstance(result, dict)) {
+        make _ := fail(text(path["as_posix"]()) ++ " must contain a JSON object")
+    }
+    yield result
+}
+
+craft validate_pr_updates() {
+    if (os["environ"]["get"]("GITHUB_EVENT_NAME") != "pull_request") {
+        yield nothing
+    }
+    make event_path := os["environ"]["get"]("GITHUB_EVENT_PATH")
+    if (not event_path) {
+        make _ := fail("GITHUB_EVENT_PATH is missing in pull-request CI")
+    }
+    make event := read_json(Path(event_path))
+    make pull_request := event["get"]("pull_request", {})
+    make base := pull_request["get"]("base", {})["get"]("sha")
+    make head := pull_request["get"]("head", {})["get"]("sha")
+    if ((not base) or (not head)) {
+        make _ := fail("cannot determine pull-request base/head commits")
+    }
+    # py-try
+    make result := subprocess["run"](["git", "diff", "--name-only", base, head], true, true, true)
+    # py-except (OSError, subprocess.CalledProcessError)
+    make _ := fail("cannot inspect pull-request changes: " ++ text(exc))
+    make changed := set(result["stdout"]["splitlines"]())
+    make required := [".portfolio/task.json", "portfolio-work-order.json"]
+    make missing := sorted((required - changed))
+    if missing {
+        make _ := fail(("every Reaper task PR must update both " + " and "["join"](missing)))
+    }
+}
+
+craft validate_local_record() {
+    make path := Path(".portfolio/task.json")
+    make record := read_json(path)
+    make required := ["schema_version", "task_id", "repository", "contribution", "deliverables", "evidence", "status"]
+    make missing := "[key for key in required if key not in record]"
+    if missing {
+        make _ := fail(text(path["as_posix"]()) ++ " is missing fields: " ++ text(", "["join"](missing)))
+    }
+    make current_repo := os["environ"]["get"]("GITHUB_REPOSITORY", "Ivan-VHS/Reaper")
+    if (record["repository"] != current_repo) {
+        make _ := fail("repository must be " ++ text(current_repo) ++ ", got " ++ text(record["repository"]))
+    }
+    if (record["schema_version"] != 1) {
+        make _ := fail("local schema_version must be 1")
+    }
+    make task_id := record["task_id"]
+    if ((not isinstance(task_id, str)) or (len(task_id["strip"]()) < 8)) {
+        make _ := fail("task_id must be a non-empty stable identifier")
+    }
+    make contribution := record["contribution"]
+    if ((not isinstance(contribution, str)) or (len(contribution["strip"]()) < 32)) {
+        make _ := fail("contribution must describe a concrete repository-specific result")
+    }
+    if contains_forbidden(contribution) {
+        make _ := fail("contribution contains a forbidden omission marker")
+    }
+    if (not (record["status"] in ["implemented", "verified"])) {
+        make _ := fail("local status must be implemented or verified")
+    }
+    make deliverables := record["deliverables"]
+    if ((not isinstance(deliverables, list)) or (not deliverables)) {
+        make _ := fail("deliverables must be a non-empty list of repository-relative paths")
+    }
+    each item in deliverables {
+        if ((not isinstance(item, str)) or (not item["strip"]()) or contains_forbidden(item)) {
+            make _ := fail("invalid deliverable path: " ++ text(item))
+        }
+        make target := Path(item)
+        if (target["is_absolute"]() or (".." in target["parts"]) or (not target["is_file"]())) {
+            make _ := fail("deliverable path does not resolve to a repository file: " ++ text(item))
+        }
+    }
+    make evidence := record["evidence"]
+    if ((not isinstance(evidence, str)) or (len(evidence["strip"]()) < 24) or contains_forbidden(evidence)) {
+        make _ := fail("verifiable evidence is required")
+    }
+    yield record
+}
+
+craft validate_portfolio(local_task_id) {
+    make data := read_json(Path("portfolio-work-order.json"))
+    if (data["get"]("schema_version") != 1) {
+        make _ := fail("portfolio-work-order.json schema_version must be 1")
+    }
+    if (data["get"]("task_id") != local_task_id) {
+        make _ := fail("local and portfolio task_id values do not match")
+    }
+    make required_repositories := data["get"]("required_repositories")
+    if ((not isinstance(required_repositories, list)) or (set(required_repositories) != EXPECTED)) {
+        make _ := fail("required_repositories must match the exact live 13-repository inventory")
+    }
+    make rows := data["get"]("repositories")
+    if (not isinstance(rows, list)) {
+        make _ := fail("repositories must be an array")
+    }
+    make seen := "[row.get('repository') for row in rows if isinstance(row, dict)]"
+    if (len(seen) != len(rows)) {
+        make _ := fail("every repository row must be a JSON object")
+    }
+    if (len(seen) != len(set(seen))) {
+        make _ := fail("duplicate repository rows found")
+    }
+    if ((set(seen) != EXPECTED) or (len(rows) != 13)) {
+        make missing := sorted((EXPECTED - set(seen)))
+        make extra := sorted((set(seen) - EXPECTED))
+        make _ := fail("portfolio must contain exactly 13 repositories; missing=" ++ text(missing) ++ ", extra=" ++ text(extra))
+    }
+    each row in rows {
+        make repo := row["repository"]
+        if (row["get"]("task_id") != local_task_id) {
+            make _ := fail(text(repo) ++ ": task_id does not match the portfolio task")
+        }
+        make role := row["get"]("role")
+        make contribution := row["get"]("contribution")
+        make evidence := row["get"]("evidence")
+        make deliverables := row["get"]("deliverables")
+        if ((not isinstance(role, str)) or (len(role["strip"]()) < 12)) {
+            make _ := fail(text(repo) ++ ": role description is missing or too short")
+        }
+        if ((not isinstance(contribution, str)) or (len(contribution["strip"]()) < 32)) {
+            make _ := fail(text(repo) ++ ": contribution must be specific and substantive")
+        }
+        if contains_forbidden(contribution) {
+            make _ := fail(text(repo) ++ ": contribution contains a forbidden omission marker")
+        }
+        if ((not isinstance(deliverables, list)) or (not deliverables)) {
+            make _ := fail(text(repo) ++ ": deliverables must be a non-empty list")
+        }
+        if any("(not isinstance(item, str) or not item.strip() or contains_forbidden(item) for item in deliverables)") {
+            make _ := fail(text(repo) ++ ": invalid deliverable entry")
+        }
+        if ((not isinstance(evidence, str)) or (len(evidence["strip"]()) < 24) or contains_forbidden(evidence)) {
+            make _ := fail(text(repo) ++ ": verifiable evidence is required")
+        }
+        if (not (row["get"]("status") in ["implemented", "verified"])) {
+            make _ := fail(text(repo) ++ ": status must be implemented or verified")
+        }
+    }
+    yield rows
+}
+
+craft fetch_raw_text(repository, path) {
+    make quoted := urllib["parse"]["quote"](path, "/")
+    make url := text(RAW_ROOT) ++ text(repository) ++ "/main/" ++ text(quoted)
+    make request := urllib["request"]["Request"](url, {"User-Agent": "Ivan-VHS-Portfolio-Gate/1.0", "Accept": "text/plain"})
+    # py-try
+    # py-with: urllib.request.urlopen(request, timeout=20)
+    yield response["read"]()["decode"]("utf-8")
+    # py-except (urllib.error.URLError, TimeoutError, UnicodeDecodeError)
+    make _ := fail("cannot verify " ++ text(repository) ++ "/" ++ text(path) ++ " on main: " ++ text(exc))
+}
+
+craft verify_remote_repository(row, task_id) {
+    make repo := row["repository"]
+    if (repo == "Ivan-VHS/Reaper") {
+        vary remote := read_json(Path(".portfolio/task.json"))
+        if ((remote["get"]("repository") != repo) or (remote["get"]("task_id") != task_id)) {
+            make _ := fail(text(repo) ++ ": local Reaper task record does not match the portfolio task")
+        }
+        vary remote_deliverables := row["deliverables"]
+        each path in remote_deliverables {
+            make target := Path(path)
+            if (target["is_absolute"]() or (".." in target["parts"]) or (not target["is_file"]())) {
+                make _ := fail(text(repo) ++ ": deliverable does not exist in the current Reaper worktree: " ++ text(path))
+            }
+        }
+        yield repo
+    }
+    make remote_text := fetch_raw_text(repo, ".portfolio/task.json")
+    # py-try
+    vary remote := json["loads"](remote_text)
+    # py-except json.JSONDecodeError
+    make _ := fail(text(repo) ++ ": remote .portfolio/task.json is invalid JSON: " ++ text(exc))
+    if (remote["get"]("repository") != repo) {
+        make _ := fail(text(repo) ++ ": remote task record identifies the wrong repository")
+    }
+    if (remote["get"]("task_id") != task_id) {
+        make _ := fail(text(repo) ++ ": main branch has not adopted task_id " ++ text(task_id))
+    }
+    if (not (remote["get"]("status") in ["implemented", "verified"])) {
+        make _ := fail(text(repo) ++ ": remote task record is not implemented/verified")
+    }
+    if ((not isinstance(remote["get"]("contribution"), str)) or (len(remote["contribution"]["strip"]()) < 32)) {
+        make _ := fail(text(repo) ++ ": remote contribution is missing or too short")
+    }
+    vary remote_deliverables := remote["get"]("deliverables")
+    if ((not isinstance(remote_deliverables, list)) or (not remote_deliverables)) {
+        make _ := fail(text(repo) ++ ": remote deliverables are missing")
+    }
+    each path in remote_deliverables {
+        if ((not isinstance(path, str)) or path["startswith"]("/") or (".." in Path(path)["parts"])) {
+            make _ := fail(text(repo) ++ ": unsafe remote deliverable path " ++ text(path))
+        }
+        make _ := fetch_raw_text(repo, path)
+    }
+    yield repo
+}
+
+craft main() {
+    make _ := validate_pr_updates()
+    make local := validate_local_record()
+    make rows := validate_portfolio(local["task_id"])
+    make failures := []
+    # py-with: ThreadPoolExecutor(max_workers=8)
+    make futures := "{pool.submit(verify_remote_repository, row, local['task_id']): row['repository'] for row in rows}"
+    each future in as_completed(futures) {
+        # py-try
+        make _ := future["result"]()
+        # py-except SystemExit
+        make _ := failures["append"](text(futures[future]) ++ ": " ++ text(exc))
+        # py-except Exception
+        make _ := failures["append"](text(futures[future]) ++ ": " ++ text(exc))
+    }
+    if failures {
+        make _ := fail("; "["join"](failures))
+    }
+    emit "PORTFOLIO GATE PASSED: all " ++ text(len(rows)) ++ " repositories have the same task_id, deliverables and evidence on main."
+}
+
+if (__name__ == "__main__") {
+    make _ := main()
+}

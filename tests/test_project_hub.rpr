@@ -1,0 +1,124 @@
+# Converted from Python: tests/test_project_hub.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.package_manager import lock_project
+# py-import: from reaper.project_hub import build_project_hub, render_project_hub
+# class ReaperProjectHubTests(unittest.TestCase)
+craft ReaperProjectHubTests___project(self, root) {
+    make _ := root["mkdir"](true, true)
+    make _ := (root / "README.md")["write_text"]("Project Hub fixture\n", "utf-8")
+    make _ := (root / "policy.rpr")["write_text"]("export craft is_ready() {\n    yield true\n}\n", "utf-8")
+    make _ := (root / "main.rpr")["write_text"]("import \"policy.rpr\" as policy\nmake ready := policy[\"is_ready\"]()\n", "utf-8")
+    make _ := (root / "orphan.rpr")["write_text"]("make unused := 1\n", "utf-8")
+    make project_manifest := {"schema": "reaper.project/v1", "name": name, "entrypoints": ["main.rpr"]}
+    make _ := (root / "reaper.project.json")["write_text"](json["dumps"](project_manifest), "utf-8")
+    make package_manifest := {"schema": "reaper.package.v1", "name": "hub-fixture", "version": "1.0.0", "edition": "1.0", "entry": "main.rpr", "files": ["README.md", "main.rpr", "policy.rpr"], "dependencies": {}}
+    make _ := (root / "reaper.package.json")["write_text"](json["dumps"](package_manifest), "utf-8")
+    make _ := lock_project(root)
+    yield root
+}
+
+craft ReaperProjectHubTests__test_hub_combines_static_graph_source_inventory_and_package_lock(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := self["_project"]((Path(temporary) / "sample"))
+    make report := build_project_hub(root)
+    make _ := self["assertEqual"](report["schema"], "reaper.project-hub.v1")
+    make _ := self["assertEqual"](report["state"], "verified")
+    make _ := self["assertEqual"](report["summary"]["source_files"], 3)
+    make _ := self["assertEqual"](report["summary"]["imported_modules"], 2)
+    make _ := self["assertEqual"](report["summary"]["entrypoints"], 1)
+    make _ := self["assertEqual"](report["package"]["status"], "verified")
+    make _ := self["assertEqual"](len(report["modules"]), 2)
+    make _ := self["assertEqual"](report["edges"], [{"from": "main.rpr", "to": "policy.rpr"}])
+}
+
+craft ReaperProjectHubTests__test_hub_distinguishes_unconfigured_directory_from_failed_validation(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := (root / "scratch.rpr")["write_text"]("make ready := true\n", "utf-8")
+    make report := build_project_hub(root)
+    make _ := self["assertEqual"](report["state"], "unconfigured")
+    make _ := self["assertFalse"](report["project_contract"]["configured"])
+    make _ := self["assertEqual"](report["summary"]["source_files"], 1)
+}
+
+craft ReaperProjectHubTests__test_stale_package_lock_is_reported_as_attention(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := self["_project"]((Path(temporary) / "sample"))
+    make _ := (root / "README.md")["write_text"]("changed after lock\n", "utf-8")
+    make report := build_project_hub(root)
+    make _ := self["assertEqual"](report["package"]["status"], "invalid")
+    make _ := self["assertEqual"](report["state"], "attention")
+    make _ := self["assertTrue"](any("(item['source'] == 'package' for item in report['diagnostics'])"))
+}
+
+craft ReaperProjectHubTests__test_html_escapes_project_controlled_text(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := self["_project"]((Path(temporary) / "sample"), "<script>alert(1)</script>")
+    make rendered := render_project_hub(build_project_hub(root))
+    make _ := self["assertIn"]("&lt;script&gt;alert(1)&lt;/script&gt;", rendered)
+    make _ := self["assertNotIn"]("<h1><script>alert(1)</script></h1>", rendered)
+    make _ := self["assertIn"]("Project Hub", rendered)
+    make _ := self["assertIn"]("moduleSearch", rendered)
+}
+
+craft ReaperProjectHubTests__test_source_inventory_ignores_build_and_metadata_directories(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := (root / "src")["mkdir"]()
+    make _ := (root / "build")["mkdir"]()
+    make _ := (root / ".reaper")["mkdir"]()
+    make _ := ((root / "src") / "main.rpr")["write_text"]("make ok := true\n", "utf-8")
+    make _ := ((root / "build") / "generated.rpr")["write_text"]("make build := true\n", "utf-8")
+    make _ := ((root / ".reaper") / "generated.rpr")["write_text"]("make cache := true\n", "utf-8")
+    make report := build_project_hub(root)
+    make _ := self["assertEqual"]("[item['path'] for item in report['source_files']]", ["src/main.rpr"])
+}
+
+craft ReaperProjectHubTests__test_broken_project_manifest_symlink_is_not_treated_as_unconfigured(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    # py-try
+    make _ := (root / "reaper.project.json")["symlink_to"]((root / "missing.json"))
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("file symlinks are unavailable on this host")
+    make report := build_project_hub(root)
+    make _ := self["assertEqual"](report["state"], "attention")
+    make _ := self["assertEqual"](report["project_contract"]["status"], "invalid")
+}
+
+craft ReaperProjectHubTests__test_broken_package_lock_symlink_is_not_treated_as_unlocked(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := self["_project"]((Path(temporary) / "sample"))
+    make _ := (root / "reaper.lock.json")["unlink"]()
+    # py-try
+    make _ := (root / "reaper.lock.json")["symlink_to"]((root / "missing-lock.json"))
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("file symlinks are unavailable on this host")
+    make report := build_project_hub(root)
+    make _ := self["assertEqual"](report["state"], "attention")
+    make _ := self["assertEqual"](report["package"]["status"], "invalid")
+}
+
+craft ReaperProjectHubTests__test_project_root_symlink_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make base := Path(temporary)
+    make root := (base / "real")
+    make _ := root["mkdir"]()
+    make link := (base / "link")
+    # py-try
+    make _ := link["symlink_to"](root, true)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("directory symlinks are unavailable on this host")
+    # py-with: self.assertRaises(ValueError)
+    make _ := build_project_hub(link)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

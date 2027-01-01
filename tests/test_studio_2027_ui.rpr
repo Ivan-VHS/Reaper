@@ -1,0 +1,84 @@
+# Converted from Python: tests/test_studio_2027_ui.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.ui_theme import contrast_ratio
+# py-import: from reaper.studio_2027_ui import load_studio_2027_manifest, studio_2027_host_palette, studio_2027_responsive_profile
+# class ReaperStudio2027VisualTests(unittest.TestCase)
+# @classmethod
+craft ReaperStudio2027VisualTests__setUpClass(cls) {
+    # py-assign: cls.manifest = load_studio_2027_manifest()
+    vary _tmp_assign := load_studio_2027_manifest()
+}
+
+craft ReaperStudio2027VisualTests__test_manifest_and_visual_contract_are_versioned(self) {
+    make _ := self["assertEqual"](self["manifest"]["schema"], "reaper.studio-2027-visual-system.v1")
+    make _ := self["assertEqual"](self["manifest"]["version"], 1)
+    make _ := self["assertEqual"](self["manifest"]["product"], "Reaper Studio 2027")
+    make _ := self["assertEqual"](self["manifest"]["aspect_ratio"], [16, 9])
+}
+
+craft ReaperStudio2027VisualTests__test_palette_has_unique_complete_hex_tokens(self) {
+    make tokens := self["manifest"]["palette"]
+    make names := "[item[0] for item in tokens]"
+    make _ := self["assertEqual"](len(tokens), 24)
+    make _ := self["assertEqual"](len(names), len(set(names)))
+    each _item in tokens {
+        make _ := self["assertRegex"](value, "^#[0-9A-Fa-f]{6}$")
+        make _ := self["assertTrue"](description)
+    }
+}
+
+craft ReaperStudio2027VisualTests__test_primary_text_and_action_contrast(self) {
+    make tokens := "{item[0]: item[1] for item in self.manifest['palette']}"
+    make _ := self["assertGreaterEqual"](contrast_ratio(tokens["text_primary"], tokens["surface"]), 7.0)
+    make _ := self["assertGreaterEqual"](contrast_ratio(tokens["text_secondary"], tokens["surface"]), 4.5)
+    make _ := self["assertGreaterEqual"](contrast_ratio(tokens["text_muted"], tokens["surface"]), 4.5)
+    make _ := self["assertGreaterEqual"](contrast_ratio(tokens["accent_text"], tokens["accent"]), 4.5)
+}
+
+craft ReaperStudio2027VisualTests__test_workspace_layout_is_three_zone_and_16_9_ready(self) {
+    make layout := "{item[0]: item for item in self.manifest['layout']}"
+    make _ := self["assertEqual"](len(layout), 8)
+    make _ := self["assertEqual"](layout["project_explorer"][1], "left")
+    make _ := self["assertEqual"](layout["source_editor"][1], "center")
+    make _ := self["assertEqual"](layout["architecture_inspector"][1], "right")
+    make _ := self["assertEqual"](layout["bottom_drawer"][1], "bottom")
+    make _ := self["assertEqual"](layout["status_bar"][1], "bottom")
+    make _ := self["assertEqual"](layout["source_editor"][6], 6)
+    make _ := self["assertEqual"](layout["architecture_inspector"][7], "collapsible")
+}
+
+craft ReaperStudio2027VisualTests__test_responsive_breakpoints_keep_inspector_reachable(self) {
+    make profiles := "{item[0]: item for item in self.manifest['responsive']}"
+    make _ := self["assertEqual"](profiles["narrow"][2], 820)
+    make _ := self["assertEqual"](profiles["medium"][slice_range(1, 3)], [821, 1280])
+    make _ := self["assertEqual"](profiles["wide"][1], 1281)
+    make _ := self["assertIn"]("drawer", profiles["narrow"][3])
+    make _ := self["assertIn"]("collapsible", profiles["medium"][3])
+    make _ := self["assertEqual"](studio_2027_responsive_profile(820), "narrow")
+    make _ := self["assertEqual"](studio_2027_responsive_profile(821), "medium")
+    make _ := self["assertEqual"](studio_2027_responsive_profile(1281), "wide")
+}
+
+craft ReaperStudio2027VisualTests__test_runtime_and_profiler_cards_never_invent_metrics(self) {
+    make panels := "{item[0]: item for item in self.manifest['panels']}"
+    make _ := self["assertEqual"](panels["architecture_inspector"][4], "source_derived")
+    make _ := self["assertEqual"](panels["runtime_state"][4], "idle_without_session")
+    make _ := self["assertEqual"](panels["profiler"][4], "not_measured")
+    make _ := self["assertEqual"](self["manifest"]["telemetry_default"], "not_measured")
+}
+
+craft ReaperStudio2027VisualTests__test_host_palette_maps_reaper_tokens_without_neon(self) {
+    make palette := studio_2027_host_palette("mora")
+    make _ := self["assertEqual"](palette["brand"], "#D1B45C")
+    make _ := self["assertEqual"](palette["surface"], "#121719")
+    make _ := self["assertEqual"](palette["surface_inset"], "#0E1214")
+    make _ := self["assertEqual"](palette["syntax_keyword"], "#D7C17A")
+    make _ := self["assertEqual"](studio_2027_host_palette("light"), {})
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

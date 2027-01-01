@@ -1,0 +1,264 @@
+# Converted from Python: reaper/native_systems.py
+# Target language: Reaper (.rpr)
+
+# Build Reaper programs through the Reaper-authored x86-64 native backend.
+#
+# The frontend, semantic checks, canonical IR and assembly emission live in
+# selfhost/*.rpr. This module is deliberately limited to bounded host-process
+# orchestration: locate the Reaper sources, invoke the Reaper runtime, and pass
+# verified GNU assembly to the system assembler/linker.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import os
+# py-import: import platform
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import sysconfig
+# py-import: import tempfile
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Sequence
+# py-import: from .runtime import Interpreter
+# class NativeSystemsError(RuntimeError)
+# A compiler, source, runtime, or native toolchain error.
+make _SOURCE_MODULES := ["native_systems_toolchain.rpr", "execution_kernel.rpr", "compiler.rpr", "lexer_core.rpr", "program_parser_core.rpr", "typed_ast_core.rpr", "ir_core.rpr", "optimizer_core.rpr", "vm_core.rpr", "runtime_core.rpr", "native_backend_core.rpr"]
+make _MAX_SOURCE_BYTES := ((8 * 1024) * 1024)
+make _MAX_ASSEMBLY_BYTES := ((4 * 1024) * 1024)
+# class NativeArtifact
+# py-ann: source_id: str
+# py-ann: target: str
+# py-ann: assembly: str
+# py-ann: frame_size: int
+# py-ann: value_slots: tuple[str, ...]
+craft _project_roots() {
+    yield [Path(__file__)["resolve"]()["parent"]["parent"], ((Path(sysconfig["get_path"]("data")) / "share") / "reaper")]
+}
+
+craft _find_sources(explicit) {
+    make candidates := pick((explicit != nothing), [explicit["expanduser"]()["resolve"]()], tuple("(root / 'selfhost' for root in _project_roots())"))
+    each directory in candidates {
+        if all("((directory / module).is_file() for module in _SOURCE_MODULES)") {
+            yield directory
+        }
+    }
+    make required := ", "["join"](_SOURCE_MODULES)
+    make searched := ", "["join"]("(str(path) for path in candidates)")
+    # py-stmt: raise NativeSystemsError(f'Reaper native compiler sources are incomplete. Install the Reaper source package or provide --compiler-sources. Required: {required}. Searched: {searched}')
+}
+
+craft _quote_reaper_string(value) {
+    make escapes := {"\\": "\\\\", "\"": "\\\"", "\n": "\\n", "\r": "\\r", "\t": "\\t"}
+    make result := ["\""]
+    each character in value {
+        if ((ord(character) < 32) and (not (character in ["\n", "\r", "\t"]))) {
+            # py-stmt: raise NativeSystemsError('source identity contains a control character unsupported by the bootstrap string grammar')
+        }
+        make _ := result["append"](escapes["get"](character, character))
+    }
+    make _ := result["append"]("\"")
+    yield ""["join"](result)
+}
+
+craft emit_native_assembly(source, source_id) {
+    # Compile source with the Reaper-authored pipeline and return verified GAS.
+    #
+    #     This deliberately does not translate source to C. The Reaper execution
+    #     kernel verifies canonical IR before its native backend emits assembly.
+    #
+    if (not isinstance(source, str)) {
+        # py-stmt: raise NativeSystemsError('source must be text')
+    }
+    if ((not isinstance(source_id, str)) or (not source_id["strip"]())) {
+        # py-stmt: raise NativeSystemsError('source identity must be non-empty text')
+    }
+    # py-try
+    make encoded := source["encode"]("utf-8", "strict")
+    make _ := source_id["encode"]("utf-8", "strict")
+    # py-except UnicodeEncodeError
+    # py-stmt: raise NativeSystemsError('source or source identity contains invalid Unicode') from error
+    if (len(encoded) > _MAX_SOURCE_BYTES) {
+        # py-stmt: raise NativeSystemsError(f'source exceeds the {_MAX_SOURCE_BYTES}-byte limit')
+    }
+    make source_dir := _find_sources(compiler_sources)
+    make driver_path := (source_dir / ".reaper_native_systems_driver.rpr")
+    make driver := (((("import \"native_systems_toolchain.rpr\" as system_compiler\nsystem_compiler[\"systems_native_compile\"](" + _quote_reaper_string(source)) + ", ") + _quote_reaper_string(source_id)) + ")\n")
+    # py-try
+    make interpreter := Interpreter("lambda _line: None", 20000000, 512, 500000, 8000000, ((256 * 1024) * 1024), 32)
+    make result := interpreter["run"](driver, str(driver_path))
+    # py-except Exception
+    # py-stmt: raise NativeSystemsError(f'{source_id}: Reaper-authored native compiler execution failed: {error}') from error
+    if ((not isinstance(result, list)) or (not result)) {
+        # py-stmt: raise NativeSystemsError(f'{source_id}: compiler returned an invalid result envelope')
+    }
+    if (result[0] != "OK") {
+        if (len(result) >= 3) {
+            make code := str(result[1])
+            make detail := str(result[2])
+            vary location := ""
+            if ((len(result) >= 5) and isinstance(result[3], int) and isinstance(result[4], int)) {
+                vary location := ":" ++ text(result[3]) ++ ":" ++ text(result[4])
+            }
+            # py-stmt: raise NativeSystemsError(f'{source_id}{location}: [{code}] {detail}')
+        }
+        # py-stmt: raise NativeSystemsError(f'{source_id}: compiler rejected source: {result!r}')
+    }
+    make artifact := pick((len(result) > 1), result[1], nothing)
+    if ((not isinstance(artifact, list)) or (len(artifact) < 4) or (artifact[0] != "reaper.native-artifact.v2") or (not isinstance(artifact[3], list))) {
+        # py-stmt: raise NativeSystemsError(f'{source_id}: invalid native artifact envelope')
+    }
+    make assembly_record := artifact[3]
+    if ((len(assembly_record) < 5) or (assembly_record[0] != "reaper.native-assembly.v2") or (assembly_record[1] != "x86_64-sysv-elf") or (not isinstance(assembly_record[2], str)) or (not isinstance(assembly_record[3], list)) or (type(assembly_record[4]) != int)) {
+        # py-stmt: raise NativeSystemsError(f'{source_id}: invalid x86-64 native assembly record')
+    }
+    make assembly := assembly_record[2]
+    if ((not assembly) or (len(assembly["encode"]("utf-8")) > _MAX_ASSEMBLY_BYTES)) {
+        # py-stmt: raise NativeSystemsError('native assembly is empty or exceeds the 4 MiB artifact limit')
+    }
+    if ((not (".globl main" in assembly)) or (not (".section .text" in assembly))) {
+        # py-stmt: raise NativeSystemsError('native backend did not produce a valid System V entry point')
+    }
+    yield NativeArtifact(source_id, assembly_record[1], assembly, tuple("(str(value) for value in assembly_record[3])"), assembly_record[4])
+}
+
+craft _write_text_atomically(destination, content) {
+    change destination := destination["expanduser"]()["resolve"]()
+    make _ := destination["parent"]["mkdir"](true, true)
+    # py-assign: fd, temporary_name = tempfile.mkstemp(prefix=f'.{destination.name}.', suffix='.tmp', dir=destination.parent)
+    vary _tmp_assign := tempfile["mkstemp"]("." ++ text(destination["name"]) ++ ".", ".tmp", destination["parent"])
+    make fd := _tmp_assign[0]
+    make temporary_name := _tmp_assign[1]
+    # py-try
+    # py-with: os.fdopen(fd, 'w', encoding='utf-8', newline='\n')
+    make _ := stream["write"](content)
+    make _ := os["replace"](temporary_name, destination)
+    # py-except Exception
+    # py-try
+    make _ := os["unlink"](temporary_name)
+    # py-except OSError
+    # pass
+    # py-stmt: raise
+}
+
+craft _find_assembler(explicit) {
+    if explicit {
+        yield explicit
+    }
+    each candidate in ["cc", "clang", "gcc"] {
+        make selected := shutil["which"](candidate)
+        if selected {
+            yield selected
+        }
+    }
+    # py-stmt: raise NativeSystemsError('no host assembler/linker driver found; install cc, clang or gcc, or pass --cc')
+}
+
+craft _require_host_target() {
+    if ((platform["system"]() != "Linux") or (not (platform["machine"]()["lower"]() in ["x86_64", "amd64"]))) {
+        # py-stmt: raise NativeSystemsError("executable linking is currently qualified only for Linux x86-64 System V ELF; use 'emit-asm' to inspect the target assembly on another host")
+    }
+}
+
+craft build_native_executable(artifact, destination) {
+    # Assemble and link Reaper-emitted GNU assembly into an ELF executable.
+    make _ := _require_host_target()
+    make selected := _find_assembler(assembler)
+    change destination := destination["expanduser"]()["resolve"]()
+    make _ := destination["parent"]["mkdir"](true, true)
+    # py-with: tempfile.TemporaryDirectory(prefix='.reaper-native-build-', dir=destination.parent)
+    make temporary := Path(folder)
+    make assembly_path := (temporary / "program.s")
+    make binary_path := (temporary / "program")
+    make _ := assembly_path["write_text"](artifact["assembly"], "utf-8", "\n")
+    make command := [selected, str(assembly_path), "-o", str(binary_path)]
+    # py-try
+    make completed := subprocess["run"](command, temporary, true, true, "utf-8", "replace", timeout_seconds, false)
+    # py-except subprocess.TimeoutExpired
+    # py-stmt: raise NativeSystemsError(f'native assembler/linker exceeded the {timeout_seconds}-second deadline') from error
+    # py-except OSError
+    # py-stmt: raise NativeSystemsError(f'could not start native toolchain {selected!r}: {error}') from error
+    if (completed["returncode"] != 0) {
+        make detail := (completed["stderr"] or completed["stdout"])["strip"]()
+        # py-stmt: raise NativeSystemsError(f'native assembler/linker exited with status {completed.returncode}: {detail}')
+    }
+    if (not binary_path["is_file"]()) {
+        # py-stmt: raise NativeSystemsError('assembler/linker reported success without producing an executable')
+    }
+    make _ := os["replace"](binary_path, destination)
+    yield destination
+}
+
+craft build_from_source(source_path, output_path) {
+    change source_path := source_path["expanduser"]()["resolve"]()
+    # py-try
+    make source := source_path["read_text"]("utf-8")
+    # py-except OSError
+    # py-stmt: raise NativeSystemsError(f'cannot read source file {source_path}: {error}') from error
+    # py-except UnicodeError
+    # py-stmt: raise NativeSystemsError(f'source file is not valid UTF-8: {source_path}') from error
+    make artifact := emit_native_assembly(source, str(source_path), compiler_sources)
+    make destination := (output_path or source_path["with_suffix"](""))
+    make built := build_native_executable(artifact, destination, assembler)
+    yield [artifact, built]
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("reaper-native", "Compile Reaper source directly to x86-64 System V GNU assembly and ELF executables.")
+    make subparsers := parser["add_subparsers"]("command", true)
+    make build := subparsers["add_parser"]("build", "build a native ELF executable from .rpr source")
+    make _ := build["add_argument"]("source", Path, "Reaper source file (.rpr)")
+    make _ := build["add_argument"]("-o", "--output", Path, "output executable path")
+    make _ := build["add_argument"]("--cc", "TOOLCHAIN", "GCC/Clang-compatible assembler/linker driver")
+    make _ := build["add_argument"]("--compiler-sources", Path, "DIR", "directory containing selfhost/*.rpr")
+    make _ := build["add_argument"]("--json", "store_true", "print a machine-readable build result")
+    make emit_py := subparsers["add_parser"]("emit-asm", "emit native GNU assembly without linking")
+    make _ := emit_py["add_argument"]("source", Path, "Reaper source file (.rpr)")
+    make _ := emit_py["add_argument"]("-o", "--output", str, nothing, "assembly path; use '-' for stdout")
+    make _ := emit_py["add_argument"]("--compiler-sources", Path, "DIR", "directory containing selfhost/*.rpr")
+    make _ := emit_py["add_argument"]("--json", "store_true", "print a machine-readable artifact summary")
+    yield parser
+}
+
+craft main(argv) {
+    make parser := build_parser()
+    make args := parser["parse_args"](pick((argv != nothing), list(argv), nothing))
+    # py-try
+    make source_path := args["source"]["expanduser"]()["resolve"]()
+    # py-try
+    make source := source_path["read_text"]("utf-8")
+    # py-except OSError
+    # py-stmt: raise NativeSystemsError(f'cannot read source file {source_path}: {error}') from error
+    # py-except UnicodeError
+    # py-stmt: raise NativeSystemsError(f'source file is not valid UTF-8: {source_path}') from error
+    make artifact := emit_native_assembly(source, str(source_path), args["compiler_sources"])
+    if (args["command"] == "emit-asm") {
+        if (args["output"] == "-") {
+            make _ := sys["stdout"]["write"](artifact["assembly"])
+        } else {
+            vary destination := pick(args["output"], Path(args["output"])["expanduser"](), source_path["with_suffix"](".s"))
+            make _ := _write_text_atomically(destination, artifact["assembly"])
+            if args["json"] {
+                emit json["dumps"]({"ok": true, "target": artifact["target"], "output": str(destination["resolve"]()), "assembly_bytes": len(artifact["assembly"]["encode"]("utf-8")), "frame_size": artifact["frame_size"]}, false, true)
+            } else {
+                emit "Reaper native assembly written: " ++ text(destination)
+            }
+        }
+        yield 0
+    }
+    vary destination := (args["output"] or source_path["with_suffix"](""))
+    make binary := build_native_executable(artifact, destination, args["cc"])
+    if args["json"] {
+        emit json["dumps"]({"ok": true, "target": artifact["target"], "output": str(binary), "assembly_bytes": len(artifact["assembly"]["encode"]("utf-8")), "frame_size": artifact["frame_size"]}, false, true)
+    } else {
+        emit "Reaper native executable built: " ++ text(binary)
+    }
+    yield 0
+    # py-except NativeSystemsError
+    emit "reaper native: " ++ text(error)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

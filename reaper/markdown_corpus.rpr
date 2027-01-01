@@ -1,0 +1,371 @@
+# Converted from Python: reaper/markdown_corpus.py
+# Target language: Reaper (.rpr)
+
+# Lossless Markdown corpus builder and Reaper-native Unicode index.
+# py-import: from __future__ import annotations
+# py-import: import argparse, hashlib, json, os, re, sys, tempfile, unicodedata, zipfile
+# py-import: from collections import Counter
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from typing import Any
+make SCHEMA := "reaper.markdown-corpus.v1"
+make DEFAULT_DOCUMENTS := 5088
+make SUFFIXES := [".md", ".markdown", ".mdown", ".mdx"]
+make VCS_DIRS := [".git", ".hg", ".svn"]
+# py-assign: ARCHIVE, MANIFEST, MODULE = ('markdown_documents.zip', 'manifest.json', 'markdown_corpus.rpr')
+vary _tmp_assign := ["markdown_documents.zip", "manifest.json", "markdown_corpus.rpr"]
+make ARCHIVE := _tmp_assign[0]
+make MANIFEST := _tmp_assign[1]
+make MODULE := _tmp_assign[2]
+make MAX_MODULE_BYTES := 1900000
+make LINE_BREAK := re["compile"]("\\r\\n|\\r|\\n")
+# class CorpusError(ValueError)
+# Invalid, incomplete, or unsafe Markdown corpus.
+# class CorpusIntegrityError(CorpusError)
+# An existing corpus bundle failed verification.
+craft _relative(root, path) {
+    make name := PurePosixPath()["as_posix"]()
+    if ((not name) or name["startswith"]("/") or (".." in PurePosixPath(name)["parts"]) or ("\\" in name)) {
+        # py-stmt: raise CorpusError(f'unsafe Markdown path: {path}')
+    }
+    yield name
+}
+
+craft _discover(root) {
+    if (root["is_symlink"]() or (not root["is_dir"]())) {
+        # py-stmt: raise CorpusError(f'input root must be a real directory: {root}')
+    }
+    make found := []
+    craft scan_error(error) {
+        # py-stmt: raise CorpusError(f'directory scan was incomplete: {error}') from error
+    }
+
+    each _item in os["walk"](root, true, false, scan_error) {
+        make current := Path(directory)
+        make kept := []
+        each name in sorted(names) {
+            make child := (current / name)
+            if (name in VCS_DIRS) {
+                continue
+            }
+            if child["is_symlink"]() {
+                # py-stmt: raise CorpusError(f'symbolic-link directory rejected: {child}')
+            }
+            make _ := kept["append"](name)
+        }
+        # py-assign: names[:] = kept
+        vary _tmp_assign := kept
+        each filename in sorted(filenames) {
+            make path := (current / filename)
+            if (not (path["suffix"]["casefold"]() in SUFFIXES)) {
+                continue
+            }
+            if (path["is_symlink"]() or (not path["is_file"]())) {
+                # py-stmt: raise CorpusError(f'Markdown input must be a regular file: {path}')
+            }
+            make _ := found["append"](path)
+        }
+    }
+    yield sorted(found, "lambda path: _relative(root, path)")
+}
+
+craft _letter(char) {
+    yield (unicodedata["category"](char)[0] in ["L", "M"])
+}
+
+craft _line_count(source) {
+    yield pick((not source), 0, (len(LINE_BREAK["findall"](source)) + 1))
+}
+
+craft _quote(value) {
+    make out := ["\""]
+    each char in value {
+        make category := unicodedata["category"](char)
+        if (char == "\\") {
+            make _ := out["append"]("\\\\")
+        } else {
+            if (char == "\"") {
+                make _ := out["append"]("\\\"")
+            } else {
+                if (char == "\n") {
+                    make _ := out["append"]("\\n")
+                } else {
+                    if (char == "\r") {
+                        make _ := out["append"]("\\r")
+                    } else {
+                        if (char == "\t") {
+                            make _ := out["append"]("\\t")
+                        } else {
+                            if (category == "Cc") {
+                                # py-stmt: raise CorpusError(f'Reaper string cannot encode U+{ord(char):04X}')
+                            } else {
+                                make _ := out["append"](char)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    yield (""["join"](out) + "\"")
+}
+
+craft _scan(root) {
+    make documents := []
+    make occurrences := Counter()
+    make document_frequency := Counter()
+    # py-assign: total_bytes = total_codepoints = 0
+    vary _tmp_assign := 0
+    vary total_bytes := _tmp_assign
+    vary total_codepoints := _tmp_assign
+    each path in _discover(root) {
+        make relative := _relative(root, path)
+        # py-try
+        make raw := path["read_bytes"]()
+        make source := raw["decode"]("utf-8", "strict")
+        # py-except UnicodeDecodeError
+        # py-stmt: raise CorpusError(f'invalid UTF-8 in {relative} at byte {error.start}') from error
+        # py-except OSError
+        # py-stmt: raise CorpusError(f'cannot read {relative}: {error}') from error
+        make counts := Counter("(char for char in source if _letter(char))")
+        make digest := hashlib["sha256"](raw)["hexdigest"]()
+        make identity := hashlib["sha256"](((relative["encode"]("utf-8") + "b'\\x00'") + raw))["hexdigest"]()
+        make _ := documents["append"]({"id": identity, "path": relative, "sha256": digest, "byte_count": len(raw), "codepoint_count": len(source), "line_count": _line_count(source), "letter_mark_count": sum(counts["values"]()), "unique_letters": len(counts)})
+        make _ := occurrences["update"](counts)
+        make _ := document_frequency["update"](counts["keys"]())
+        change total_bytes := (total_bytes + len(raw))
+        change total_codepoints := (total_codepoints + len(source))
+    }
+    make letters := "[{'character': char, 'codepoint': ord(char), 'unicode': f'U+{ord(char):04X}', 'category': unicodedata.category(char), 'name': unicodedata.name(char, 'UNNAMED'), 'occurrences': occurrences[char], 'documents': document_frequency[char]} for char in sorted(occurrences, key=ord)]"
+    yield [documents, letters, total_bytes, total_codepoints]
+}
+
+craft _render_module(documents, letters, total_bytes, total_codepoints) {
+    make total_letters := sum("(item['occurrences'] for item in letters)")
+    make lines := ["# Generated by reaper-markdown-corpus; do not edit.", "# Schema: " ++ text(SCHEMA) ++ "; Unicode database: " ++ text(unicodedata["unidata_version"]) ++ ".", "# Original Markdown bytes are preserved in markdown_documents.zip.", "make CORPUS_SCHEMA := \"reaper.markdown-corpus.v1\"", "make CORPUS_DOCUMENTS := ["]
+    each _item in enumerate(documents) {
+        vary row := [_quote(doc["path"]), _quote(doc["id"]), _quote(doc["sha256"]), str(doc["byte_count"]), str(doc["codepoint_count"]), str(doc["line_count"]), str(doc["letter_mark_count"])]
+        make _ := lines["append"](((("    [" + ", "["join"](row)) + "]") + pick(((index + 1) < len(documents)), ",", "")))
+    }
+    make _ := lines["extend"](["]", "make CORPUS_LETTERS := ["])
+    each _item in enumerate(letters) {
+        vary row := [_quote(item["character"]), str(item["codepoint"]), str(item["occurrences"]), str(item["documents"]), _quote(item["category"]), _quote(item["name"])]
+        make _ := lines["append"](((("    [" + ", "["join"](row)) + "]") + pick(((index + 1) < len(letters)), ",", "")))
+    }
+    make _ := lines["extend"](["]", "make CORPUS_TOTAL_BYTES := " ++ text(total_bytes), "make CORPUS_TOTAL_CODEPOINTS := " ++ text(total_codepoints), "make CORPUS_TOTAL_LETTERS := " ++ text(total_letters), "", "export craft document_count() { yield size(CORPUS_DOCUMENTS) }", "export craft total_codepoints() { yield CORPUS_TOTAL_CODEPOINTS }", "export craft total_letters() { yield CORPUS_TOTAL_LETTERS }", "export craft letters() { yield CORPUS_LETTERS }", "export craft documents() { yield CORPUS_DOCUMENTS }", "export craft letter_frequency(character) {", "    when size(character) != 1 { yield 0 }", "    each entry in CORPUS_LETTERS { when entry[0] == character { yield entry[2] } }", "    yield 0", "}", "export craft letter_document_frequency(character) {", "    when size(character) != 1 { yield 0 }", "    each entry in CORPUS_LETTERS { when entry[0] == character { yield entry[3] } }", "    yield 0", "}", "export craft letter_info(character) {", "    when size(character) != 1 { yield nothing }", "    each entry in CORPUS_LETTERS { when entry[0] == character { yield entry } }", "    yield nothing", "}", "export craft document_by_path(path) {", "    each entry in CORPUS_DOCUMENTS { when entry[0] == path { yield entry } }", "    yield nothing", "}", "export craft corpus_summary() {", "    yield {", "        \"schema\": CORPUS_SCHEMA,", "        \"document_count\": size(CORPUS_DOCUMENTS),", "        \"unique_letters\": size(CORPUS_LETTERS),", "        \"total_letters\": CORPUS_TOTAL_LETTERS,", "        \"total_bytes\": CORPUS_TOTAL_BYTES,", "        \"total_codepoints\": CORPUS_TOTAL_CODEPOINTS", "    }", "}", ""])
+    make result := "\n"["join"](lines)["encode"]("utf-8")
+    if (len(result) > MAX_MODULE_BYTES) {
+        # py-stmt: raise CorpusError(f'generated .rpr module exceeds {MAX_MODULE_BYTES:,} bytes')
+    }
+    yield result
+}
+
+craft _zip_info(name) {
+    make info := zipfile["ZipInfo"](name, [1980, 1, 1, 0, 0, 0])
+    # py-assign: info.compress_type = zipfile.ZIP_DEFLATED
+    vary _tmp_assign := zipfile["ZIP_DEFLATED"]
+    # py-assign: info.create_system = 3
+    change _tmp_assign := 3
+    # py-assign: info.external_attr = (33188 & 65535) << 16
+    change _tmp_assign := bin_op("LShift", bin_op("BitAnd", 33188, 65535), 16)
+    yield info
+}
+
+craft build_corpus_bundle(input_root, output_dir) {
+    make supplied := Path(input_root)
+    if supplied["is_symlink"]() {
+        # py-stmt: raise CorpusError('input root must not be a symbolic link')
+    }
+    make root := supplied["resolve"](true)
+    make destination := Path(output_dir)["resolve"]()
+    if ((expected_documents != nothing) and (isinstance(expected_documents, bool) or (not isinstance(expected_documents, int)) or (expected_documents < 1))) {
+        # py-stmt: raise CorpusError('expected_documents must be a positive integer')
+    }
+    if ((destination == root) or (root in destination["parents"])) {
+        # py-stmt: raise CorpusError('output directory must be outside the input tree')
+    }
+    # py-assign: documents, letters, total_bytes, total_codepoints = _scan(root)
+    vary _tmp_assign := _scan(root)
+    make documents := _tmp_assign[0]
+    make letters := _tmp_assign[1]
+    make total_bytes := _tmp_assign[2]
+    make total_codepoints := _tmp_assign[3]
+    if ((expected_documents != nothing) and (len(documents) != expected_documents)) {
+        # py-stmt: raise CorpusError(f'expected exactly {expected_documents:,} Markdown documents, found {len(documents):,}; nothing written')
+    }
+    if (not documents) {
+        # py-stmt: raise CorpusError('no Markdown documents found')
+    }
+    if ("[_relative(root, path) for path in _discover(root)]" != "[doc['path'] for doc in documents]") {
+        # py-stmt: raise CorpusError('Markdown file set changed during scan')
+    }
+    make manifest := {"schema": SCHEMA, "expected_document_count": expected_documents, "document_count": len(documents), "unicode_database_version": unicodedata["unidata_version"], "letter_definition": "Unicode General Category L* and M*; exact case-sensitive scalar values", "normalization": "none", "total_bytes": total_bytes, "total_codepoints": total_codepoints, "total_letter_marks": sum("(row['occurrences'] for row in letters)"), "unique_letter_marks": len(letters), "documents": documents, "letters": letters}
+    make manifest_bytes := (json["dumps"](manifest, false, true, 2) + "\n")["encode"]("utf-8")
+    make module_bytes := _render_module(documents, letters, total_bytes, total_codepoints)
+    make _ := destination["mkdir"](true, true)
+    make targets := "[destination / name for name in (ARCHIVE, MANIFEST, MODULE)]"
+    if ((not force) and any("(path.exists() for path in targets)")) {
+        # py-stmt: raise CorpusError('an output artifact already exists; pass --force to replace it')
+    }
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-corpus-', dir=destination)
+    make temp_root := Path(temp)
+    # py-assign: temp_archive, temp_manifest, temp_module = (temp_root / ARCHIVE, temp_root / MANIFEST, temp_root / MODULE)
+    change _tmp_assign := [(temp_root / ARCHIVE), (temp_root / MANIFEST), (temp_root / MODULE)]
+    make temp_archive := _tmp_assign[0]
+    make temp_manifest := _tmp_assign[1]
+    make temp_module := _tmp_assign[2]
+    # py-with: zipfile.ZipFile(temp_archive, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=9)
+    make _ := archive["writestr"](_zip_info(MANIFEST), manifest_bytes)
+    make _ := archive["writestr"](_zip_info(MODULE), module_bytes)
+    each doc in documents {
+        make raw := root["joinpath"]()["read_bytes"]()
+        if (hashlib["sha256"](raw)["hexdigest"]() != doc["sha256"]) {
+            # py-stmt: raise CorpusError(f"source changed during build: {doc['path']}")
+        }
+        make _ := archive["writestr"](_zip_info("documents/" ++ text(doc["path"])), raw)
+    }
+    make _ := temp_manifest["write_bytes"](manifest_bytes)
+    make _ := temp_module["write_bytes"](module_bytes)
+    each _item in zip([temp_archive, temp_manifest, temp_module], targets) {
+        make _ := os["replace"](temporary, target)
+    }
+    yield {"document_count": len(documents), "unique_letter_marks": len(letters), "total_letter_marks": manifest["total_letter_marks"], "total_bytes": total_bytes, "total_codepoints": total_codepoints, "archive": str(targets[0]), "manifest": str(targets[1]), "reaper_module": str(targets[2])}
+}
+
+craft verify_corpus_bundle(bundle_dir) {
+    make root := Path(bundle_dir)["resolve"](true)
+    # py-assign: archive_path, manifest_path, module_path = (root / ARCHIVE, root / MANIFEST, root / MODULE)
+    vary _tmp_assign := [(root / ARCHIVE), (root / MANIFEST), (root / MODULE)]
+    make archive_path := _tmp_assign[0]
+    make manifest_path := _tmp_assign[1]
+    make module_path := _tmp_assign[2]
+    # py-try
+    make manifest_bytes := manifest_path["read_bytes"]()
+    make manifest := json["loads"](manifest_bytes["decode"]("utf-8", "strict"))
+    make module_bytes := module_path["read_bytes"]()
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise CorpusIntegrityError(f'cannot read bundle metadata: {error}') from error
+    if ((not isinstance(manifest, dict)) or (manifest["get"]("schema") != SCHEMA)) {
+        # py-stmt: raise CorpusIntegrityError('unsupported or malformed manifest')
+    }
+    if (manifest["get"]("unicode_database_version") != unicodedata["unidata_version"]) {
+        # py-stmt: raise CorpusIntegrityError('Unicode database version differs from the build')
+    }
+    # py-assign: documents, letters = (manifest.get('documents'), manifest.get('letters'))
+    change _tmp_assign := [manifest["get"]("documents"), manifest["get"]("letters")]
+    make documents := _tmp_assign[0]
+    make letters := _tmp_assign[1]
+    if ((not isinstance(documents, list)) or (not isinstance(letters, list))) {
+        # py-stmt: raise CorpusIntegrityError('manifest document and letter tables must be arrays')
+    }
+    if (manifest["get"]("document_count") != len(documents)) {
+        # py-stmt: raise CorpusIntegrityError('manifest document count mismatch')
+    }
+    if ((expected_documents != nothing) and (len(documents) != expected_documents)) {
+        # py-stmt: raise CorpusIntegrityError(f'expected {expected_documents:,} documents, found {len(documents):,}')
+    }
+    make occurrences := Counter()
+    make document_frequency := Counter()
+    # py-assign: total_bytes = total_codepoints = 0
+    change _tmp_assign := 0
+    vary total_bytes := _tmp_assign
+    vary total_codepoints := _tmp_assign
+    # py-assign: expected_names, seen = ({MANIFEST, MODULE}, set())
+    change _tmp_assign := [[MANIFEST, MODULE], set()]
+    make expected_names := _tmp_assign[0]
+    make seen := _tmp_assign[1]
+    # py-try
+    # py-with: zipfile.ZipFile(archive_path)
+    make names := archive["namelist"]()
+    if (len(names) != len(set(names))) {
+        # py-stmt: raise CorpusIntegrityError('duplicate ZIP member names')
+    }
+    each doc in documents {
+        make path := doc["get"]("path")
+        if ((not isinstance(path, str)) or (path in seen)) {
+            # py-stmt: raise CorpusIntegrityError(f'invalid or duplicate document path: {path!r}')
+        }
+        make _ := seen["add"](path)
+        make posix := PurePosixPath(path)
+        if (posix["is_absolute"]() or (".." in posix["parts"]) or ("\\" in path) or (posix["as_posix"]() != path) or (not (posix["suffix"]["casefold"]() in SUFFIXES))) {
+            # py-stmt: raise CorpusIntegrityError(f'unsafe or unsupported document path: {path}')
+        }
+        make member := "documents/" ++ text(path)
+        make _ := expected_names["add"](member)
+        make raw := archive["read"](member)
+        if ((len(raw) != doc["get"]("byte_count")) or (hashlib["sha256"](raw)["hexdigest"]() != doc["get"]("sha256"))) {
+            # py-stmt: raise CorpusIntegrityError(f'size or SHA-256 mismatch: {path}')
+        }
+        if (hashlib["sha256"](((path["encode"]("utf-8") + "b'\\x00'") + raw))["hexdigest"]() != doc["get"]("id")) {
+            # py-stmt: raise CorpusIntegrityError(f'document identity mismatch: {path}')
+        }
+        # py-try
+        make source := raw["decode"]("utf-8", "strict")
+        # py-except UnicodeDecodeError
+        # py-stmt: raise CorpusIntegrityError(f'invalid UTF-8 in archived document: {path}') from error
+        make counts := Counter("(char for char in source if _letter(char))")
+        if ((len(source) != doc["get"]("codepoint_count")) or (_line_count(source) != doc["get"]("line_count")) or (sum(counts["values"]()) != doc["get"]("letter_mark_count")) or (len(counts) != doc["get"]("unique_letters"))) {
+            # py-stmt: raise CorpusIntegrityError(f'source statistics mismatch: {path}')
+        }
+        make _ := occurrences["update"](counts)
+        make _ := document_frequency["update"](counts["keys"]())
+        change total_bytes := (total_bytes + len(raw))
+        change total_codepoints := (total_codepoints + len(source))
+    }
+    if (set(names) != expected_names) {
+        # py-stmt: raise CorpusIntegrityError('ZIP member list differs from manifest')
+    }
+    if (archive["read"](MANIFEST) != manifest_bytes) {
+        # py-stmt: raise CorpusIntegrityError('archived and adjacent manifests differ')
+    }
+    make archived_module := archive["read"](MODULE)
+    # py-except (OSError, zipfile.BadZipFile, KeyError)
+    if isinstance(error, CorpusIntegrityError) {
+        # py-stmt: raise
+    }
+    # py-stmt: raise CorpusIntegrityError(f'cannot verify archive: {error}') from error
+    make rebuilt := "[{'character': char, 'codepoint': ord(char), 'unicode': f'U+{ord(char):04X}', 'category': unicodedata.category(char), 'name': unicodedata.name(char, 'UNNAMED'), 'occurrences': occurrences[char], 'documents': document_frequency[char]} for char in sorted(occurrences, key=ord)]"
+    if (rebuilt != letters) {
+        # py-stmt: raise CorpusIntegrityError('Unicode letter index differs from archived source')
+    }
+    if ((total_bytes != manifest["get"]("total_bytes")) or (total_codepoints != manifest["get"]("total_codepoints"))) {
+        # py-stmt: raise CorpusIntegrityError('corpus byte or codepoint totals mismatch')
+    }
+    if ((sum(occurrences["values"]()) != manifest["get"]("total_letter_marks")) or (len(rebuilt) != manifest["get"]("unique_letter_marks"))) {
+        # py-stmt: raise CorpusIntegrityError('corpus letter totals mismatch')
+    }
+    make expected_module := _render_module(documents, rebuilt, total_bytes, total_codepoints)
+    if ((module_bytes != expected_module) or (archived_module != expected_module)) {
+        # py-stmt: raise CorpusIntegrityError('generated Reaper module does not match source and manifest')
+    }
+    yield {"verified": true, "document_count": len(documents), "unique_letter_marks": len(rebuilt), "total_letter_marks": sum(occurrences["values"]()), "total_bytes": total_bytes, "total_codepoints": total_codepoints}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("reaper-markdown-corpus")
+    make commands := parser["add_subparsers"]("command", true)
+    make build := commands["add_parser"]("build")
+    make _ := build["add_argument"]("input_root", Path)
+    make _ := build["add_argument"]("output_dir", Path)
+    make _ := build["add_argument"]("--expected-documents", int, DEFAULT_DOCUMENTS)
+    make _ := build["add_argument"]("--force", "store_true")
+    make verify := commands["add_parser"]("verify")
+    make _ := verify["add_argument"]("bundle_dir", Path)
+    make _ := verify["add_argument"]("--any-count", "store_true")
+    make _ := verify["add_argument"]("--expected-documents", int, DEFAULT_DOCUMENTS)
+    make args := parser["parse_args"](argv)
+    # py-try
+    if (args["command"] == "build") {
+        vary result := build_corpus_bundle(args["input_root"], args["output_dir"], args["expected_documents"], args["force"])
+    } else {
+        vary result := verify_corpus_bundle(args["bundle_dir"], pick(args["any_count"], nothing, args["expected_documents"]))
+    }
+    # py-except CorpusError
+    emit "reaper-markdown-corpus: error: " ++ text(error)
+    yield 2
+    emit json["dumps"](result, false, true, 2)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,122 @@
+# Converted from Python: tools/generate_parser_contract.py
+# Target language: Reaper (.rpr)
+
+# Generate the shared Reaper parser contract adapters.
+#
+# The JSON contract is authoritative. Generated Python, C17 and Reaper modules
+# must be regenerated together; --check is used by the parser conformance tests.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: from pprint import pformat
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make CONTRACT_PATH := ((ROOT / "grammar") / "reaper_frontend_contract.v1.json")
+make OUTPUTS := {"python": ((ROOT / "reaper") / "parser_contract_generated.py"), "c17": (((ROOT / "include") / "reaper") / "parser_contract_generated.h"), "bootstrap": ((ROOT / "selfhost") / "parser_contract_generated.rpr")}
+craft _validate_common_order(data) {
+    make profiles := [["python", data["python_profiles"]["reaper.syntax/expressive-v2"], data["common_operator_order"]["python"]], ["c17", data["c17_profiles"]["reaper.native-expression-v2"], data["common_operator_order"]["c17"]], ["bootstrap", data["bootstrap_profiles"]["reaper.bootstrap-v1"], data["common_operator_order"]["bootstrap"]]]
+    each _item in profiles {
+        make values := "[table.get(operator) for operator in operators]"
+        if any("(value is None for value in values)") {
+            make missing := "[operator for operator, value in zip(operators, values) if value is None]"
+            # py-stmt: raise ValueError(f'{frontend}: common operator missing from profile: {missing}')
+        }
+        if any("(left > right for left, right in zip(values, values[1:]))") {
+            # py-stmt: raise ValueError(f'{frontend}: common operator precedence diverges: {list(zip(operators, values))}')
+        }
+    }
+}
+
+craft _python_source(data) {
+    make py := data["python_profiles"]
+    make right := data["right_associative"]["python"]
+    make limits := data["limits"]
+    make v1_json := json["dumps"](py["reaper.syntax/implemented-v1"], [",", ":"])
+    make v2_json := json["dumps"](py["reaper.syntax/expressive-v2"], [",", ":"])
+    make v1_right_json := json["dumps"](right["reaper.syntax/implemented-v1"], [",", ":"])
+    make v2_right_json := json["dumps"](right["reaper.syntax/expressive-v2"], [",", ":"])
+    make lines := ["\"\"\"Generated from grammar/reaper_frontend_contract.v1.json. Do not edit.\"\"\"", "from __future__ import annotations", "", "import json", "", "MAX_BLOCK_DEPTH = " ++ text(limits["max_block_depth"]), "MAX_EXPRESSION_DEPTH = " ++ text(limits["max_expression_depth"]), "MAX_PATTERN_DEPTH = " ++ text(limits["max_pattern_depth"]), "MAX_TYPE_DEPTH = " ++ text(limits["max_type_depth"]), "RECOVERY_DEFAULT_DIAGNOSTICS = " ++ text(limits["recovery_default_diagnostics"]), "RECOVERY_MAX_DIAGNOSTICS = " ++ text(limits["recovery_max_diagnostics"]), "", "PRECEDENCE_V1 = json.loads(" ++ text(v1_json) ++ ")", "PRECEDENCE_V2 = json.loads(" ++ text(v2_json) ++ ")", "RIGHT_ASSOCIATIVE_V1 = frozenset(json.loads(" ++ text(v1_right_json) ++ "))", "RIGHT_ASSOCIATIVE_V2 = frozenset(json.loads(" ++ text(v2_right_json) ++ "))", "", "def is_right_associative(operator: str, grammar_id: str) -> bool:", "    if grammar_id == \"reaper-expressive-v2\":", "        return operator in RIGHT_ASSOCIATIVE_V2", "    return operator in RIGHT_ASSOCIATIVE_V1", ""]
+    yield "\n"["join"](lines)
+}
+
+craft _c_branch(table, indent) {
+    make by_value := {}
+    each _item in table["items"]() {
+        make _ := by_value["setdefault"](precedence, [])["append"](spelling)
+    }
+    make lines := []
+    each precedence in sorted(by_value) {
+        make spellings := by_value[precedence]
+        make tests := " || "["join"]("(f'strcmp(text, \"{word}\") == 0' for word in spellings)")
+        make _ := lines["append"](text(indent) ++ "if (" ++ text(tests) ++ ") return " ++ text(precedence) ++ ";")
+    }
+    yield lines
+}
+
+craft _c_source(data) {
+    make limits := data["limits"]
+    make v1 := data["c17_profiles"]["reaper.native-expression-v1"]
+    make v2 := data["c17_profiles"]["reaper.native-expression-v2"]
+    make right := data["right_associative"]["c17"]
+    make v1_right := right["reaper.native-expression-v1"]
+    make v2_right := right["reaper.native-expression-v2"]
+    make lines := ["#ifndef REAPER_PARSER_CONTRACT_GENERATED_H", "#define REAPER_PARSER_CONTRACT_GENERATED_H", "", "/* Generated from grammar/reaper_frontend_contract.v1.json. Do not edit. */", "#include <string.h>", "", "#define REAPER_CONTRACT_MAX_PARSE_DEPTH " ++ text(limits["max_block_depth"]) ++ "u", "#define REAPER_CONTRACT_MAX_EXPRESSION_DEPTH " ++ text(limits["max_expression_depth"]) ++ "u", "#define REAPER_CONTRACT_RECOVERY_DEFAULT_DIAGNOSTICS " ++ text(limits["recovery_default_diagnostics"]) ++ "u", "#define REAPER_CONTRACT_RECOVERY_MAX_DIAGNOSTICS " ++ text(limits["recovery_max_diagnostics"]) ++ "u", "", "static inline int reaper_contract_precedence(const char *text, int expressive_v2)", "{", "    if (text == NULL) return 0;", "    if (expressive_v2) {", _c_branch(v2), "        return 0;", "    }", _c_branch(v1), "    return 0;", "}", "", "static inline int reaper_contract_right_associative(const char *text, int expressive_v2)", "{", "    if (text == NULL) return 0;", "    if (expressive_v2) {", (("        return " + " || "["join"]("(f'strcmp(text, \"{item}\") == 0' for item in v2_right)")) + ";"), "    }", (("    return " + " || "["join"]("(f'strcmp(text, \"{item}\") == 0' for item in v1_right)")) + ";"), "}", "", "#endif", ""]
+    yield "\n"["join"](lines)
+}
+
+craft _bootstrap_source(data) {
+    make table := data["bootstrap_profiles"]["reaper.bootstrap-v1"]
+    make right := data["right_associative"]["bootstrap"]["reaper.bootstrap-v1"]
+    make lines := ["# Reaper parser operator contract — generated; do not edit by hand.", "export craft operator_precedence(kind) {"]
+    each _item in table["items"]() {
+        make _ := lines["append"]("    when kind == \"" ++ text(token) ++ "\" { yield " ++ text(value) ++ " }")
+    }
+    make _ := lines["extend"](["    yield 0", "}", "", "export craft operator_right_associative(kind) {"])
+    if right {
+        make condition := " or "["join"]("(f'kind == \"{token}\"' for token in right)")
+        make _ := lines["append"]("    when " ++ text(condition) ++ " { yield true }")
+    }
+    make _ := lines["extend"](["    yield false", "}", ""])
+    yield "\n"["join"](lines)
+}
+
+craft render_outputs(data) {
+    make _ := _validate_common_order(data)
+    yield {"python": _python_source(data), "c17": _c_source(data), "bootstrap": _bootstrap_source(data)}
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--check", "store_true", "fail if generated files are stale")
+    make args := parser["parse_args"]()
+    make data := json["loads"](CONTRACT_PATH["read_text"]("utf-8"))
+    make rendered := render_outputs(data)
+    make stale := []
+    each _item in OUTPUTS["items"]() {
+        make expected := rendered[key]
+        if args["check"] {
+            if ((not path["exists"]()) or (path["read_text"]("utf-8") != expected)) {
+                make _ := stale["append"](path["relative_to"](ROOT)["as_posix"]())
+            }
+        } else {
+            make _ := path["parent"]["mkdir"](true, true)
+            make _ := path["write_text"](expected, "utf-8", "\n")
+        }
+    }
+    if stale {
+        emit ("stale parser contract outputs: " + ", "["join"](stale))
+        emit "run: python tools/generate_parser_contract.py"
+        yield 1
+    }
+    if args["check"] {
+        emit "parser contract generated outputs: clean"
+    } else {
+        emit "parser contract generated outputs: updated"
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

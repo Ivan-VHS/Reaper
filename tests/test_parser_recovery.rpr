@@ -1,0 +1,91 @@
+# Converted from Python: tests/test_parser_recovery.py
+# Target language: Reaper (.rpr)
+
+# Regression tests for Reaper's bounded parser recovery and list syntax.
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.errors import LexError, ParseError
+# py-import: from reaper.parser import Parser, parse, parse_recovering
+# py-import: from reaper.lexer import tokenize
+craft walk(node) {
+    make pending := [node]
+    while pending {
+        make current := pending["pop"]()
+        make _ := "(yield current)"
+        make _ := pending["extend"]("(child for child in current.children or [] if hasattr(child, 'kind'))")
+    }
+}
+
+# class ParserRecoveryTests(unittest.TestCase)
+craft ParserRecoveryTests__test_recovers_after_errors_at_top_level_and_inside_blocks(self) {
+    make source := "make before := 1\nmake broken :=\nmake after := 2\nwhen true {\n    make inner_broken :=\n    emit 7\n}\nmake final := 3\n"
+    make report := parse_recovering(source, "recovery.rpr")
+    make _ := self["assertFalse"](report["ok"])
+    make _ := self["assertEqual"](len(report["diagnostics"]), 2)
+    make _ := self["assertEqual"](report["diagnostics_dropped"], 0)
+    make _ := self["assertTrue"](all("(item.code == 'RPR-E0013' for item in report.diagnostics)"))
+    make _ := self["assertTrue"](all("(item.stage == 'parse' for item in report.diagnostics)"))
+    make declarations := "[node.value[0] for node in report.tree.children if node.kind == 'declare']"
+    make _ := self["assertEqual"](declarations, ["before", "after", "final"])
+    make when_node := next("(node for node in report.tree.children if node.kind == 'when')")
+    make then_block := when_node["children"][1]
+    make _ := self["assertEqual"]("[node.kind for node in then_block.children]", ["emit"])
+}
+
+craft ParserRecoveryTests__test_recovery_respects_open_delimiters(self) {
+    make source := "make broken := invoke(\n    make not_a_statement := 4\n)\nmake kept := 5\n"
+    make report := parse_recovering(source, "delimiter-recovery.rpr")
+    make _ := self["assertEqual"](len(report["diagnostics"]), 1)
+    make declarations := "[node.value[0] for node in report.tree.children if node.kind == 'declare']"
+    make _ := self["assertEqual"](declarations, ["kept"])
+}
+
+craft ParserRecoveryTests__test_diagnostic_limit_is_bounded_and_reports_dropped_errors(self) {
+    make source := "make first_bad :=\nmake second_bad :=\nmake third_bad :=\nemit 9\n"
+    make report := parse_recovering(source, "diagnostic-limit.rpr", 1)
+    make _ := self["assertEqual"](len(report["diagnostics"]), 1)
+    make _ := self["assertEqual"](report["diagnostics_dropped"], 2)
+    make _ := self["assertFalse"](report["ok"])
+    make _ := self["assertEqual"](report["tree"]["children"][(-1)]["kind"], "emit")
+}
+
+craft ParserRecoveryTests__test_strict_parse_still_raises_on_first_error(self) {
+    # py-with: self.assertRaises(ParseError)
+    make _ := parse("make broken :=\nmake later := 2\n", "strict.rpr")
+}
+
+craft ParserRecoveryTests__test_lexical_errors_are_not_hidden_by_parser_recovery(self) {
+    # py-with: self.assertRaises(LexError)
+    make _ := parse_recovering("make value := \"unterminated\n", "lexical.rpr")
+}
+
+craft ParserRecoveryTests__test_parser_rejects_incomplete_or_ambiguous_token_streams(self) {
+    # py-with: self.assertRaises(ParseError)
+    make _ := Parser([], "empty.rpr")
+    make tokens := tokenize("emit 1", "interior-eof.rpr")
+    make _ := tokens["insert"](0, tokens[(-1)])
+    # py-with: self.assertRaises(ParseError)
+    make _ := Parser(tokens, "interior-eof.rpr")
+}
+
+# class TrailingCommaTests(unittest.TestCase)
+craft TrailingCommaTests__test_trailing_commas_in_functions_calls_lists_maps_and_generics(self) {
+    make source := "craft identity<T,>(value: T,) -> T {\n    yield value\n}\nmake values := [1, 2, 3,]\nmake record := {\"left\": 1, \"right\": 2,}\nmake result := identity(values[0],)\n"
+    make tree := parse(source, "trailing-commas.rpr")
+    make kinds := "[node.kind for node in walk(tree)]"
+    make _ := self["assertIn"]("function", kinds)
+    make _ := self["assertIn"]("list", kinds)
+    make _ := self["assertIn"]("map", kinds)
+    make _ := self["assertIn"]("call", kinds)
+}
+
+craft TrailingCommaTests__test_trailing_commas_in_match_patterns(self) {
+    make tree := parse("match [1, 2] {\n    case [first, second,] { emit first }\n    case _ { emit 0 }\n}\n", "pattern-commas.rpr")
+    make match_node := tree["children"][0]
+    make _ := self["assertEqual"](match_node["kind"], "match")
+    make _ := self["assertEqual"](match_node["children"][1]["value"], ["list", [["bind", "first"], ["bind", "second"]]])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

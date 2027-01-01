@@ -1,0 +1,53 @@
+# Converted from Python: tests/test_studio_adapters.py
+# Target language: Reaper (.rpr)
+
+# Tests for Reaper Studio's shared adapter registry.
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.studio_adapters import StudioAdapter, StudioAdapterError, StudioAdapterRegistry
+# class StudioAdapterRegistryTests(unittest.TestCase)
+craft StudioAdapterRegistryTests__setUp(self) {
+    # py-assign: self.registry = StudioAdapterRegistry()
+    vary _tmp_assign := StudioAdapterRegistry()
+}
+
+craft StudioAdapterRegistryTests__test_register_dispatch_and_stable_order(self) {
+    make calls := []
+    make _ := self["registry"]["register"](StudioAdapter("reaper.editor", "Editor", "Workspace", "Main source editor."), "lambda: calls.append('opened')")
+    make _ := self["registry"]["register"](StudioAdapter("reaper.ast", "AST Inspector", "Analysis", "Read-only AST view."))
+    make _ := self["assertEqual"]("[item.adapter_id for item in self.registry.all()]", ["reaper.ast", "reaper.editor"])
+    make _ := self["assertTrue"](self["registry"]["can_launch"]("reaper.editor"))
+    make _ := self["assertFalse"](self["registry"]["can_launch"]("reaper.ast"))
+    make _ := self["registry"]["dispatch"]("reaper.editor")
+    make _ := self["assertEqual"](calls, ["opened"])
+}
+
+craft StudioAdapterRegistryTests__test_duplicate_ids_are_rejected(self) {
+    make item := StudioAdapter("reaper.editor", "Editor", "Workspace", "Main editor.")
+    make _ := self["registry"]["register"](item)
+    # py-with: self.assertRaises(StudioAdapterError)
+    make _ := self["registry"]["register"](item)
+}
+
+craft StudioAdapterRegistryTests__test_metadata_only_adapter_cannot_be_dispatched(self) {
+    make _ := self["registry"]["register"](StudioAdapter("reaper.lsp", "LSP endpoint", "Protocol", "Separate stdio server.", "protocol"))
+    # py-with: self.assertRaisesRegex(StudioAdapterError, 'informational')
+    make _ := self["registry"]["dispatch"]("reaper.lsp")
+}
+
+craft StudioAdapterRegistryTests__test_search_matches_title_category_and_description(self) {
+    make _ := self["registry"]["register"](StudioAdapter("reaper.workbench", "Native Workbench", "Analysis", "AST and program flow."))
+    make _ := self["assertEqual"]("[item.adapter_id for item in self.registry.search('program flow')]", ["reaper.workbench"])
+    make _ := self["assertEqual"]("[item.adapter_id for item in self.registry.search('analysis')]", ["reaper.workbench"])
+}
+
+craft StudioAdapterRegistryTests__test_invalid_maturity_and_identifier_are_rejected(self) {
+    # py-with: self.assertRaises(StudioAdapterError)
+    make _ := StudioAdapter("Reaper IDE", "Editor", "Workspace", "Description")
+    # py-with: self.assertRaises(StudioAdapterError)
+    make _ := StudioAdapter("reaper.bad", "Bad", "Workspace", "Description", "ready")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

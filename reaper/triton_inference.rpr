@@ -1,0 +1,303 @@
+# Converted from Python: reaper/triton_inference.py
+# Target language: Reaper (.rpr)
+
+# Optional, bounded Triton Generate API client for Reaper.
+#
+# This adapter is deliberately separate from Reaper's offline reference neural
+# engine. It performs no network activity until a caller explicitly invokes a
+# client method, downloads no model and never changes device or driver state.
+# py-import: from __future__ import annotations
+# py-import: import ipaddress
+# py-import: import json
+# py-import: import math
+# py-import: import re
+# py-import: import urllib.error
+# py-import: import urllib.parse
+# py-import: import urllib.request
+# py-import: import uuid
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any, Callable, Mapping
+# py-import: from urllib.parse import urlsplit
+make MODEL_NAME_PATTERN := re["compile"]("^[A-Za-z0-9_.-]{1,128}$")
+make MODEL_VERSION_PATTERN := re["compile"]("^[0-9]{1,12}$")
+make ALLOWED_PARAMETERS := frozenset(["temperature", "top_p", "top_k", "max_tokens", "seed"])
+make DEFAULT_TIMEOUT_SECONDS := 30.0
+make DEFAULT_MAX_PROMPT_CHARS := 32768
+make DEFAULT_MAX_RESPONSE_BYTES := 1048576
+# class _NoRedirectHandler(urllib.request.HTTPRedirectHandler)
+# Keep explicit bearer credentials and prompts on the configured origin.
+craft _NoRedirectHandler__redirect_request(self, req, fp, code, msg, headers, newurl) {
+    yield nothing
+}
+
+# class TritonInferenceError(RuntimeError)
+# A stable, sanitized failure from the optional Triton adapter.
+craft TritonInferenceError____init__(self, code, message) {
+    make _ := super()["__init__"](message)
+    # py-assign: self.code = code
+    vary _tmp_assign := code
+    # py-assign: self.message = message
+    change _tmp_assign := message
+}
+
+# class TritonConfig
+# Explicit connection settings; construction never opens a connection.
+# py-ann: server_url: str
+# py-ann: model_name: str
+make model_version := nothing
+make timeout_seconds := DEFAULT_TIMEOUT_SECONDS
+make max_prompt_chars := DEFAULT_MAX_PROMPT_CHARS
+make max_response_bytes := DEFAULT_MAX_RESPONSE_BYTES
+make bearer_token := nothing
+craft TritonConfig____post_init__(self) {
+    make _ := _validate_server_url(self["server_url"], self["bearer_token"])
+    if ((not isinstance(self["model_name"], str)) or (not MODEL_NAME_PATTERN["fullmatch"](self["model_name"]))) {
+        # py-stmt: raise ValueError('model_name must contain 1..128 safe model identifier characters')
+    }
+    if ((self["model_version"] != nothing) and ((not isinstance(self["model_version"], str)) or (not MODEL_VERSION_PATTERN["fullmatch"](self["model_version"])))) {
+        # py-stmt: raise ValueError('model_version must contain 1..12 decimal digits')
+    }
+    if (isinstance(self["timeout_seconds"], bool) or (not isinstance(self["timeout_seconds"], [int, float])) or (not math["isfinite"](float(self["timeout_seconds"]))) or (not ((0.1 <= float(self["timeout_seconds"])) and (float(self["timeout_seconds"]) <= 300.0)))) {
+        # py-stmt: raise ValueError('timeout_seconds must be finite and within [0.1, 300]')
+    }
+    if (isinstance(self["max_prompt_chars"], bool) or (not isinstance(self["max_prompt_chars"], int)) or (not ((1 <= self["max_prompt_chars"]) and (self["max_prompt_chars"] <= 1000000)))) {
+        # py-stmt: raise ValueError('max_prompt_chars must be within [1, 1000000]')
+    }
+    if (isinstance(self["max_response_bytes"], bool) or (not isinstance(self["max_response_bytes"], int)) or (not ((1 <= self["max_response_bytes"]) and (self["max_response_bytes"] <= 16777216)))) {
+        # py-stmt: raise ValueError('max_response_bytes must be within [1, 16777216]')
+    }
+    if ((self["bearer_token"] != nothing) and ((not isinstance(self["bearer_token"], str)) or (not self["bearer_token"]["strip"]()) or ("\r" in self["bearer_token"]) or ("\n" in self["bearer_token"]))) {
+        # py-stmt: raise ValueError('bearer_token must be a non-empty single-line string')
+    }
+}
+
+# class TritonGenerateResult
+# Validated text completion returned by a Triton Generate endpoint.
+# py-ann: request_id: str
+# py-ann: model_name: str
+# py-ann: model_version: str
+# py-ann: text: str
+make provider := "nvidia-triton"
+craft _validate_server_url(server_url, bearer_token) {
+    if ((not isinstance(server_url, str)) or (not server_url)) {
+        # py-stmt: raise ValueError('server_url must be a non-empty absolute URL')
+    }
+    make parsed := urlsplit(server_url)
+    if ((not (parsed["scheme"] in ["http", "https"])) or (not parsed["hostname"])) {
+        # py-stmt: raise ValueError('server_url must use http or https and include a host')
+    }
+    if ((parsed["username"] != nothing) or (parsed["password"] != nothing)) {
+        # py-stmt: raise ValueError('server_url must not contain embedded credentials')
+    }
+    if (parsed["query"] or parsed["fragment"]) {
+        # py-stmt: raise ValueError('server_url must not contain a query string or fragment')
+    }
+    # py-try
+    make _ := parsed["port"]
+    # py-except ValueError
+    # py-stmt: raise ValueError('server_url contains an invalid port') from error
+    if (parsed["scheme"] == "http") {
+        make host := parsed["hostname"]["lower"]()
+        # py-try
+        vary loopback := ipaddress["ip_address"](host)["is_loopback"]
+        # py-except ValueError
+        change loopback := (host == "localhost")
+        if (not loopback) {
+            # py-stmt: raise ValueError('non-loopback Triton endpoints require https')
+        }
+    }
+}
+
+craft _endpoint(config, suffix) {
+    yield ((config["server_url"]["rstrip"]("/") + "/") + suffix["lstrip"]("/"))
+}
+
+craft _json_object(data, label) {
+    # py-try
+    make decoded := json["loads"](data["decode"]("utf-8"))
+    # py-except (UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise TritonInferenceError('INVALID_JSON', f'Triton returned invalid {label} JSON') from error
+    if (not isinstance(decoded, dict)) {
+        # py-stmt: raise TritonInferenceError('INVALID_RESPONSE', f'Triton {label} response must be a JSON object')
+    }
+    yield decoded
+}
+
+craft _validate_parameters(parameters) {
+    if (parameters == nothing) {
+        yield {}
+    }
+    if (not isinstance(parameters, Mapping)) {
+        # py-stmt: raise TypeError('parameters must be a mapping of approved scalar values')
+    }
+    make unknown := (set(parameters) - ALLOWED_PARAMETERS)
+    if unknown {
+        # py-stmt: raise ValueError('unsupported Triton generation parameter: ' + ', '.join(sorted(unknown)))
+    }
+    make checked := {}
+    each _item in parameters["items"]() {
+        if (name in ["temperature", "top_p"]) {
+            if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+                # py-stmt: raise TypeError(f'{name} must be a finite number')
+            }
+            make number := float(value)
+            if (not math["isfinite"](number)) {
+                # py-stmt: raise ValueError(f'{name} must be finite')
+            }
+            make maximum := pick((name == "temperature"), 2.0, 1.0)
+            make minimum := pick((name == "temperature"), 0.0, 1e-06)
+            if (not ((minimum <= number) and (number <= maximum))) {
+                # py-stmt: raise ValueError(f'{name} must be within [{minimum}, {maximum}]')
+            }
+            # py-assign: checked[name] = number
+            vary _tmp_assign := number
+        } else {
+            if (name in ["top_k", "max_tokens", "seed"]) {
+                if (isinstance(value, bool) or (not isinstance(value, int))) {
+                    # py-stmt: raise TypeError(f'{name} must be an integer')
+                }
+                if ((name == "top_k") and (not ((0 <= value) and (value <= 1000)))) {
+                    # py-stmt: raise ValueError('top_k must be within [0, 1000]')
+                }
+                if ((name == "max_tokens") and (not ((1 <= value) and (value <= 8192)))) {
+                    # py-stmt: raise ValueError('max_tokens must be within [1, 8192]')
+                }
+                if ((name == "seed") and (not (((-(2 ** 31)) <= value) and (value < (2 ** 31))))) {
+                    # py-stmt: raise ValueError('seed must fit a signed 32-bit integer')
+                }
+                # py-assign: checked[name] = value
+                vary _tmp_assign := value
+            }
+        }
+    }
+    yield checked
+}
+
+# class TritonGenerateClient
+# Synchronous client for Triton's provisional HTTP Generate API.
+#
+#     The client accepts a callable opener for deterministic tests. Production
+#     callers may use the default urllib transport. Streaming is not implemented:
+#     SSE must be handled by a separately bounded reader that checks every event.
+#
+craft TritonGenerateClient____init__(self, config, opener) {
+    # py-assign: self.config = config
+    vary _tmp_assign := config
+    # py-assign: self._opener = opener or urllib.request.build_opener(_NoRedirectHandler()).open
+    change _tmp_assign := (opener or urllib["request"]["build_opener"](_NoRedirectHandler())["open"])
+}
+
+craft TritonGenerateClient___request(self, method, suffix, payload) {
+    make headers := {"Accept": "application/json"}
+    vary body := nothing
+    if (payload != nothing) {
+        # py-try
+        change body := json["dumps"](payload, false, [",", ":"], false)["encode"]("utf-8")
+        # py-except (TypeError, ValueError)
+        # py-stmt: raise TritonInferenceError('INVALID_REQUEST', 'request cannot be encoded as finite JSON') from error
+        # py-assign: headers['Content-Type'] = 'application/json'
+        vary _tmp_assign := "application/json"
+    }
+    if self["config"]["bearer_token"] {
+        # py-assign: headers['Authorization'] = 'Bearer ' + self.config.bearer_token
+        vary _tmp_assign := ("Bearer " + self["config"]["bearer_token"])
+    }
+    make request := urllib["request"]["Request"](_endpoint(self["config"], suffix), body, headers, method)
+    make maximum := (response_limit or self["config"]["max_response_bytes"])
+    # py-try
+    # py-with: self._opener(request, timeout=float(self.config.timeout_seconds))
+    make status := getattr(response, "status", 200)
+    if ((status < 200) or (status >= 300)) {
+        # py-stmt: raise TritonInferenceError('HTTP_ERROR', f'Triton returned HTTP status {status}')
+    }
+    make response_headers := getattr(response, "headers", nothing)
+    make content_type := pick(response_headers, response_headers["get"]("Content-Type", ""), "")
+    if (content_type and (not ("application/json" in content_type)) and (method == "POST")) {
+        # py-stmt: raise TritonInferenceError('INVALID_CONTENT_TYPE', 'Triton generate response is not JSON')
+    }
+    make content := response["read"]((maximum + 1))
+    # py-except urllib.error.HTTPError
+    # py-stmt: raise TritonInferenceError('HTTP_ERROR', f'Triton returned HTTP status {error.code}') from error
+    # py-except TritonInferenceError
+    # py-stmt: raise
+    # py-except (urllib.error.URLError, TimeoutError, OSError)
+    # py-stmt: raise TritonInferenceError('CONNECTION_FAILED', 'could not reach the configured Triton endpoint') from error
+    if (len(content) > maximum) {
+        # py-stmt: raise TritonInferenceError('RESPONSE_TOO_LARGE', 'Triton response exceeded the configured byte limit')
+    }
+    yield content
+}
+
+craft TritonGenerateClient__server_ready(self) {
+    # py-try
+    make _ := self["_request"]("GET", "v2/health/ready", 4096)
+    # py-except TritonInferenceError
+    if (error["code"] == "HTTP_ERROR") {
+        yield false
+    }
+    # py-stmt: raise
+    yield true
+}
+
+craft TritonGenerateClient__model_ready(self) {
+    make model := urllib["parse"]["quote"](self["config"]["model_name"], "")
+    vary suffix := "v2/models/" ++ text(model)
+    if (self["config"]["model_version"] != nothing) {
+        change suffix := (suffix + ("/versions/" + self["config"]["model_version"]))
+    }
+    # py-try
+    make _ := self["_request"]("GET", (suffix + "/ready"), 4096)
+    # py-except TritonInferenceError
+    if (error["code"] == "HTTP_ERROR") {
+        yield false
+    }
+    # py-stmt: raise
+    yield true
+}
+
+craft TritonGenerateClient__generate(self, text_input) {
+    if ((not isinstance(text_input, str)) or (not text_input["strip"]())) {
+        # py-stmt: raise ValueError('text_input must be non-empty text')
+    }
+    if (len(text_input) > self["config"]["max_prompt_chars"]) {
+        # py-stmt: raise ValueError('text_input exceeds the configured character limit')
+    }
+    if (" " in text_input) {
+        # py-stmt: raise ValueError('text_input must not contain NUL characters')
+    }
+    make identifier := pick((request_id == nothing), str(uuid["uuid4"]()), request_id)
+    if ((not isinstance(identifier, str)) or (not identifier) or (len(identifier) > 128)) {
+        # py-stmt: raise ValueError('request_id must contain 1..128 characters')
+    }
+    make request := {"id": identifier, "text_input": text_input, "parameters": _validate_parameters(parameters)}
+    make model := urllib["parse"]["quote"](self["config"]["model_name"], "")
+    vary suffix := "v2/models/" ++ text(model)
+    if (self["config"]["model_version"] != nothing) {
+        change suffix := (suffix + ("/versions/" + self["config"]["model_version"]))
+    }
+    make raw := self["_request"]("POST", (suffix + "/generate"), request)
+    make result := _json_object(raw, "generate")
+    make expected := ["id", "model_name", "model_version", "text_output"]
+    if (not expected["issubset"](result)) {
+        # py-stmt: raise TritonInferenceError('INVALID_RESPONSE', 'Triton generate response is missing required fields')
+    }
+    if (result["id"] != identifier) {
+        # py-stmt: raise TritonInferenceError('REQUEST_ID_MISMATCH', 'Triton response request id does not match')
+    }
+    if (result["model_name"] != self["config"]["model_name"]) {
+        # py-stmt: raise TritonInferenceError('MODEL_MISMATCH', 'Triton response names a different model')
+    }
+    if (not isinstance(result["model_version"], str)) {
+        # py-stmt: raise TritonInferenceError('INVALID_RESPONSE', 'Triton model_version must be text')
+    }
+    if (not isinstance(result["text_output"], str)) {
+        # py-stmt: raise TritonInferenceError('INVALID_RESPONSE', 'Triton text_output must be text')
+    }
+    if ((self["config"]["model_version"] != nothing) and (result["model_version"] != self["config"]["model_version"])) {
+        # py-stmt: raise TritonInferenceError('MODEL_VERSION_MISMATCH', 'Triton response returned a different model version')
+    }
+    if (len(result["text_output"]) > self["config"]["max_response_bytes"]) {
+        # py-stmt: raise TritonInferenceError('RESPONSE_TOO_LARGE', 'Triton text output exceeded the configured limit')
+    }
+    yield TritonGenerateResult(identifier, result["model_name"], result["model_version"], result["text_output"])
+}

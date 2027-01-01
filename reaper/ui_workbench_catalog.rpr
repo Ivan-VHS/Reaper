@@ -1,0 +1,190 @@
+# Converted from Python: reaper/ui_workbench_catalog.py
+# Target language: Reaper (.rpr)
+
+# Safe, in-memory access to Reaper Studio's packaged UI workbench templates.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: import json
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: import tarfile
+make CATALOG_SCHEMA := "reaper.ui-workbench-catalog.v1"
+make CATALOG_VERSION := 1
+make MAX_TEMPLATES := 32
+make MAX_ARCHIVE_BYTES := 2000000
+make MAX_ARCHIVE_MEMBERS := (MAX_TEMPLATES + 1)
+make MAX_TOTAL_UNCOMPRESSED_BYTES := 16000000
+make MAX_MANIFEST_BYTES := 64000
+make MAX_TEMPLATE_BYTES := 1000000
+# class UIWorkbenchCatalogError(ValueError)
+# The UI workbench archive or one of its Reaper designs is invalid.
+# class UIWorkbenchTemplate
+# py-ann: id: str
+# py-ann: name: str
+# py-ann: category: str
+# py-ann: description: str
+# py-ann: source_archive: str
+# py-ann: file: str
+# py-ann: source: str
+craft _default_archive_path() {
+    yield (((Path(__file__)["resolve"]()["parents"][1] / "examples") / "ui-workbenches") / "ui-workbenches-pack.tar.gz")
+}
+
+craft _read_member(archive, member, limit) {
+    if (member["size"] > limit) {
+        # py-stmt: raise UIWorkbenchCatalogError(f'archive member {member.name!r} exceeds its size limit')
+    }
+    make stream := archive["extractfile"](member)
+    if (stream == nothing) {
+        # py-stmt: raise UIWorkbenchCatalogError(f'cannot read archive member {member.name!r}')
+    }
+    make payload := stream["read"]((limit + 1))
+    if (len(payload) > limit) {
+        # py-stmt: raise UIWorkbenchCatalogError(f'archive member {member.name!r} exceeds its size limit')
+    }
+    yield payload
+}
+
+craft load_workbench_catalog(archive_path) {
+    # Read and validate all catalogued Reaper source templates without extraction.
+    make path := pick((archive_path != nothing), Path(archive_path), _default_archive_path())
+    # py-try
+    if (path["stat"]()["st_size"] > MAX_ARCHIVE_BYTES) {
+        # py-stmt: raise UIWorkbenchCatalogError('workbench archive exceeds the 2 MB limit')
+    }
+    # py-with: tarfile.open(path, mode='r:gz')
+    make members := archive["getmembers"]()
+    if ((not members) or (len(members) > MAX_ARCHIVE_MEMBERS)) {
+        # py-stmt: raise UIWorkbenchCatalogError(f'workbench archive must contain between 1 and {MAX_ARCHIVE_MEMBERS} files')
+    }
+    vary total_size := 0
+    make info_by_name := {}
+    each member in members {
+        make member_path := PurePosixPath(member["name"])
+        if ((not member["isfile"]()) or member_path["is_absolute"]() or (member_path["name"] != member["name"]) or (".." in member_path["parts"]) or ("\\" in member["name"])) {
+            # py-stmt: raise UIWorkbenchCatalogError('workbench archive contains an unsafe member path or type')
+        }
+        if (member["name"] in info_by_name) {
+            # py-stmt: raise UIWorkbenchCatalogError('workbench archive contains duplicate paths')
+        }
+        change total_size := (total_size + member["size"])
+        if (total_size > MAX_TOTAL_UNCOMPRESSED_BYTES) {
+            # py-stmt: raise UIWorkbenchCatalogError('workbench archive exceeds the uncompressed size limit')
+        }
+        # py-assign: info_by_name[member.name] = member
+        vary _tmp_assign := member
+    }
+    make manifest_info := info_by_name["get"]("manifest.json")
+    if (manifest_info == nothing) {
+        # py-stmt: raise UIWorkbenchCatalogError('workbench archive has no manifest.json')
+    }
+    make manifest_bytes := _read_member(archive, manifest_info, MAX_MANIFEST_BYTES)
+    make manifest := json["loads"](manifest_bytes["decode"]("utf-8"))
+    if (not isinstance(manifest, dict)) {
+        # py-stmt: raise UIWorkbenchCatalogError('workbench manifest must be a JSON object')
+    }
+    if (manifest["get"]("schema") != CATALOG_SCHEMA) {
+        # py-stmt: raise UIWorkbenchCatalogError('unsupported workbench catalog schema')
+    }
+    if ((type(manifest["get"]("version")) != int) or (manifest["version"] != CATALOG_VERSION)) {
+        # py-stmt: raise UIWorkbenchCatalogError('unsupported workbench catalog version')
+    }
+    make records := manifest["get"]("templates")
+    if ((not isinstance(records, list)) or (not ((1 <= len(records)) and (len(records) <= MAX_TEMPLATES)))) {
+        # py-stmt: raise UIWorkbenchCatalogError(f'catalog must contain between 1 and {MAX_TEMPLATES} templates')
+    }
+    make expected_members := ["manifest.json"]
+    each record in records {
+        if (isinstance(record, dict) and isinstance(record["get"]("file"), str)) {
+            make _ := expected_members["add"](record["file"])
+        }
+    }
+    if (set(info_by_name) != expected_members) {
+        # py-stmt: raise UIWorkbenchCatalogError('workbench archive contains missing or unreferenced files')
+    }
+    # py-import: from .ui_builder import load_design_from_source
+    make templates := []
+    make seen_ids := set()
+    make seen_files := set()
+    each _item in enumerate(records) {
+        if (not isinstance(record, dict)) {
+            # py-stmt: raise UIWorkbenchCatalogError(f'template {index} must be an object')
+        }
+        make required := ["id", "name", "category", "description", "file", "source_archive"]
+        if any("(not isinstance(record.get(field), str) or not record[field].strip() for field in required)") {
+            # py-stmt: raise UIWorkbenchCatalogError(f'template {index} has missing or invalid text fields')
+        }
+        make template_id := record["id"]
+        make filename := record["file"]
+        if ((len(template_id) > 48) or (not template_id["replace"]("-", "")["replace"]("_", "")["isalnum"]())) {
+            # py-stmt: raise UIWorkbenchCatalogError(f'invalid template id: {template_id!r}')
+        }
+        make folded_id := template_id["casefold"]()
+        if (folded_id in seen_ids) {
+            # py-stmt: raise UIWorkbenchCatalogError(f'duplicate template id: {template_id!r}')
+        }
+        if (filename in seen_files) {
+            # py-stmt: raise UIWorkbenchCatalogError(f'duplicate template file: {filename!r}')
+        }
+        if ((PurePosixPath(filename)["name"] != filename) or (not filename["endswith"](".rpr"))) {
+            # py-stmt: raise UIWorkbenchCatalogError(f'template file must be a local .rpr filename: {filename!r}')
+        }
+        make source_info := info_by_name["get"](filename)
+        if (source_info == nothing) {
+            # py-stmt: raise UIWorkbenchCatalogError(f'missing template source: {filename!r}')
+        }
+        # py-try
+        make source := _read_member(archive, source_info, MAX_TEMPLATE_BYTES)["decode"]("utf-8")
+        make design := load_design_from_source(source, filename)
+        # py-except (UnicodeError, ValueError, KeyError)
+        # py-stmt: raise UIWorkbenchCatalogError(f'{template_id}: cannot validate Reaper UI source: {exc}') from exc
+        if (design["name"] != record["name"]) {
+            # py-stmt: raise UIWorkbenchCatalogError(f'{template_id}: manifest name does not match source design name')
+        }
+        make _ := templates["append"](UIWorkbenchTemplate(template_id, record["name"], record["category"], record["description"], record["source_archive"], filename, source))
+        make _ := seen_ids["add"](folded_id)
+        make _ := seen_files["add"](filename)
+    }
+    yield tuple(templates)
+    # py-except UIWorkbenchCatalogError
+    # py-stmt: raise
+    # py-except (OSError, UnicodeError, tarfile.TarError, json.JSONDecodeError)
+    # py-stmt: raise UIWorkbenchCatalogError(f'cannot read UI workbench archive {path}: {exc}') from exc
+}
+
+craft read_workbench_source(template_id, archive_path) {
+    # Return one validated template as a normal, editor-ready .rpr program.
+    if ((not isinstance(template_id, str)) or (not template_id)) {
+        # py-stmt: raise UIWorkbenchCatalogError('template id must be non-empty text')
+    }
+    each template in load_workbench_catalog(archive_path) {
+        if (template["id"] == template_id) {
+            yield template["source"]
+        }
+    }
+    # py-stmt: raise UIWorkbenchCatalogError(f'unknown workbench: {template_id!r}')
+}
+
+craft main(argv) {
+    # List the packaged templates or validate each design through the UI model.
+    # py-import: import argparse
+    make parser := argparse["ArgumentParser"]("reaper-ui-workbenches")
+    make _ := parser["add_argument"]("--check", "store_true", "validate every .rpr template")
+    make _ := parser["add_argument"]("--archive", Path, "optional workbench pack path")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make templates := load_workbench_catalog(args["archive"])
+    # py-except UIWorkbenchCatalogError
+    make _ := parser["exit"](2, "reaper-ui-workbenches: " ++ text(exc) ++ "\n")
+    if args["check"] {
+        emit "PASS " ++ text(len(templates)) ++ " canonical Reaper UI workbench templates"
+    } else {
+        each template in templates {
+            emit text(template["id"]) ++ " " ++ text(template["category"]) ++ " " ++ text(template["name"])
+        }
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

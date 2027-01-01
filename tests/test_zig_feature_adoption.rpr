@@ -1,0 +1,70 @@
+# Converted from Python: tests/test_zig_feature_adoption.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make REGISTRY_PATH := ((ROOT / "language") / "zig-feature-adoption.v1.json")
+make ALLOWED_REAPER := ["partial", "planned", "delegated"]
+make ALLOWED_ADAPTER := ["tested-slice", "partial", "not-started"]
+# class ZigFeatureAdoptionTests(unittest.TestCase)
+# @classmethod
+craft ZigFeatureAdoptionTests__setUpClass(cls) {
+    # py-assign: cls.registry = json.loads(REGISTRY_PATH.read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](REGISTRY_PATH["read_text"]("utf-8"))
+    # py-assign: cls.features = cls.registry['features']
+    change _tmp_assign := cls["registry"]["features"]
+}
+
+craft ZigFeatureAdoptionTests__test_registry_has_exactly_47_unique_stable_ids(self) {
+    make ids := "[feature['id'] for feature in self.features]"
+    make _ := self["assertEqual"](len(ids), 47)
+    make _ := self["assertEqual"](len(set(ids)), 47)
+    make _ := self["assertEqual"](ids, "[f'ZIG-{index:03d}' for index in range(1, 48)]")
+}
+
+craft ZigFeatureAdoptionTests__test_registry_uses_explicit_maturity_states_and_single_owners(self) {
+    each feature in self["features"] {
+        # py-with: self.subTest(feature=feature['id'])
+        make _ := self["assertIn"](feature["reaper_status"], ALLOWED_REAPER)
+        make _ := self["assertIn"](feature["zig_adapter_status"], ALLOWED_ADAPTER)
+        make _ := self["assertIn"](feature["owner"], ["Reaper", "Pytyliki", "DAK"])
+        make _ := self["assertTrue"](feature["next_gate"]["strip"]())
+        make _ := self["assertIn"]("does not establish", feature["guardrail"])
+    }
+}
+
+craft ZigFeatureAdoptionTests__test_every_evidence_and_implementation_path_exists(self) {
+    each feature in self["features"] {
+        make paths := bin_op("BitOr", set(feature["evidence"]), set(feature["implementation_points"]))
+        # py-with: self.subTest(feature=feature['id'])
+        make _ := self["assertTrue"](paths)
+        each relative in paths {
+            make _ := self["assertTrue"]((ROOT / relative)["is_file"](), text(feature["id"]) ++ " references missing path: " ++ text(relative))
+        }
+    }
+}
+
+craft ZigFeatureAdoptionTests__test_tested_adapter_slices_have_real_zig_source_and_tests(self) {
+    each feature in self["features"] {
+        if (feature["zig_adapter_status"] != "tested-slice") {
+            continue
+        }
+        make paths := set(feature["evidence"])
+        # py-with: self.subTest(feature=feature['id'])
+        make _ := self["assertIn"]("zig/src/root.zig", paths)
+        make _ := self["assertIn"]("zig/src/root.zig", feature["implementation_points"])
+    }
+}
+
+craft ZigFeatureAdoptionTests__test_aggregate_counts_match_feature_states(self) {
+    make expected := "{state: sum((feature['reaper_status'] == state for feature in self.features)) for state in ALLOWED_REAPER}"
+    make _ := self["assertEqual"](self["registry"]["aggregate"], expected)
+    make _ := self["assertEqual"](sum(expected["values"]()), 47)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

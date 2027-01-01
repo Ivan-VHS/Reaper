@@ -1,0 +1,345 @@
+# Converted from Python: reaper/studio_accessibility.py
+# Target language: Reaper (.rpr)
+
+# Accessible input and visual source-building primitives for Reaper Studio.
+#
+# The visual builder emits ordinary Reaper source. It does not introduce a second
+# language or execute code while the user is composing a program.
+# py-import: from __future__ import annotations
+# py-import: import ctypes
+# py-import: import ctypes.util
+# py-import: import math
+# py-import: import os
+# py-import: import re
+# py-import: import sys
+# py-import: from dataclasses import dataclass
+# py-import: from enum import Enum
+# py-import: from pathlib import Path
+# py-import: from .parser import parse
+make _IDENTIFIER := re["compile"]("[A-Za-z_][A-Za-z0-9_]*\\Z")
+make _MAX_EXPRESSION_LENGTH := 512
+# class StudioBlockError(ValueError)
+# A visual block cannot be represented as valid, single-line Reaper source.
+# class InputDirection(str, Enum)
+make UP := "up"
+make DOWN := "down"
+make LEFT := "left"
+make RIGHT := "right"
+# class StudioCodeBlock
+# One beginner-friendly instruction backed by a normal Reaper statement.
+# py-ann: kind: str
+# py-ann: expression: str
+make name := ""
+make parameter := ""
+# @property
+craft StudioCodeBlock__summary(self) {
+    if (self["kind"] == "variable") {
+        yield "Переменная · " ++ text(self["name"]) ++ " = " ++ text(self["expression"])
+    }
+    if (self["kind"] == "output") {
+        yield "Показать · " ++ text(self["expression"])
+    }
+    if (self["kind"] == "function") {
+        yield "Функция · " ++ text(self["name"]) ++ "(" ++ text(self["parameter"]) ++ ")"
+    }
+    yield "Неизвестный блок"
+}
+
+craft StudioCodeBlock__render(self) {
+    make expression := _clean_expression(self["expression"])
+    if (self["kind"] == "variable") {
+        vary name := _clean_identifier(self["name"], "имя переменной")
+        yield "make " ++ text(name) ++ " := " ++ text(expression)
+    }
+    if (self["kind"] == "output") {
+        yield "emit " ++ text(expression)
+    }
+    if (self["kind"] == "function") {
+        vary name := _clean_identifier(self["name"], "имя функции")
+        make parameter := _clean_identifier(self["parameter"], "параметр функции")
+        if (name == parameter) {
+            # py-stmt: raise StudioBlockError('Имя функции и её параметр должны различаться.')
+        }
+        yield "craft " ++ text(name) ++ "(" ++ text(parameter) ++ ") {\n    yield " ++ text(expression) ++ "\n}"
+    }
+    # py-stmt: raise StudioBlockError(f'Неизвестный тип визуального блока: {self.kind!r}.')
+}
+
+craft _clean_identifier(value, field_name) {
+    make candidate := str(value)["strip"]()
+    if (not _IDENTIFIER["fullmatch"](candidate)) {
+        # py-stmt: raise StudioBlockError(f'{field_name.capitalize()} должно начинаться с латинской буквы или подчёркивания и содержать только буквы, цифры и подчёркивания.')
+    }
+    yield candidate
+}
+
+craft _clean_expression(value) {
+    make expression := str(value)["strip"]()
+    if (not expression) {
+        # py-stmt: raise StudioBlockError('Заполните выражение или значение.')
+    }
+    if (len(expression) > _MAX_EXPRESSION_LENGTH) {
+        # py-stmt: raise StudioBlockError(f'Выражение слишком длинное: максимум {_MAX_EXPRESSION_LENGTH} символов.')
+    }
+    if (("\n" in expression) or ("\r" in expression) or (";" in expression)) {
+        # py-stmt: raise StudioBlockError('Одно поле блока должно содержать одно выражение. Переводы строк и разделители команд здесь не допускаются.')
+    }
+    yield expression
+}
+
+# class StudioVisualProgram
+# An ordered visual program that serializes to canonical Reaper code.
+craft StudioVisualProgram____init__(self) {
+    # py-ann: self._blocks: list[StudioCodeBlock] = []
+}
+
+# @property
+craft StudioVisualProgram__blocks(self) {
+    yield tuple(self["_blocks"])
+}
+
+# @property
+craft StudioVisualProgram__source(self) {
+    yield self["_serialize"](self["_blocks"])
+}
+
+# @staticmethod
+craft StudioVisualProgram___serialize(blocks) {
+    make source := "\n\n"["join"]("(block.render() for block in blocks)")
+    if source {
+        make _ := parse(source, "<studio-joystick>")
+    }
+    yield source
+}
+
+craft StudioVisualProgram___append(self, block) {
+    make candidate := [self["_blocks"], block]
+    make _ := self["_serialize"](candidate)
+    # py-assign: self._blocks = candidate
+    vary _tmp_assign := candidate
+    yield block
+}
+
+craft StudioVisualProgram__add_variable(self, name, expression) {
+    yield self["_append"](StudioCodeBlock("variable", _clean_expression(expression), _clean_identifier(name, "имя переменной")))
+}
+
+craft StudioVisualProgram__add_output(self, expression) {
+    yield self["_append"](StudioCodeBlock("output", _clean_expression(expression)))
+}
+
+craft StudioVisualProgram__add_function(self, name, parameter, expression) {
+    yield self["_append"](StudioCodeBlock("function", _clean_expression(expression), _clean_identifier(name, "имя функции"), _clean_identifier(parameter, "параметр функции")))
+}
+
+craft StudioVisualProgram__remove(self, index) {
+    if ((index < 0) or (index >= len(self["_blocks"]))) {
+        # py-stmt: raise IndexError('Индекс визуального блока находится вне программы.')
+    }
+    make candidate := list(self["_blocks"])
+    make removed := candidate["pop"](index)
+    make _ := self["_serialize"](candidate)
+    # py-assign: self._blocks = candidate
+    vary _tmp_assign := candidate
+    yield removed
+}
+
+craft StudioVisualProgram__move(self, index, offset) {
+    if ((index < 0) or (index >= len(self["_blocks"]))) {
+        # py-stmt: raise IndexError('Индекс визуального блока находится вне программы.')
+    }
+    make target := (index + int(offset))
+    if ((target < 0) or (target >= len(self["_blocks"]))) {
+        yield index
+    }
+    make candidate := list(self["_blocks"])
+    # py-assign: candidate[index], candidate[target] = (candidate[target], candidate[index])
+    vary _tmp_assign := [candidate[target], candidate[index]]
+    make _ := self["_serialize"](candidate)
+    # py-assign: self._blocks = candidate
+    change _tmp_assign := candidate
+    yield target
+}
+
+craft StudioVisualProgram__clear(self) {
+    make _ := self["_blocks"]["clear"]()
+}
+
+# class _CStudioInputGate(ctypes.Structure)
+make _fields_ := [["direction", ctypes["c_int"]], ["last_emit_ms", ctypes["c_uint64"]], ["repeat_count", ctypes["c_uint32"]], ["has_emitted", ctypes["c_int"]]]
+make _C_DIRECTIONS := {text(1): InputDirection["UP"], text(2): InputDirection["DOWN"], text(3): InputDirection["LEFT"], text(4): InputDirection["RIGHT"]}
+craft _native_library_names() {
+    if (os["name"] == "nt") {
+        yield ["reaper_studio_input.dll"]
+    }
+    if (sys["platform"] == "darwin") {
+        yield ["libreaper_studio_input.dylib", "reaper_studio_input.dylib"]
+    }
+    yield ["libreaper_studio_input.so"]
+}
+
+craft _configure_native_library(library) {
+    # py-assign: library.reaper_studio_input_gate_reset.argtypes = [ctypes.POINTER(_CStudioInputGate)]
+    vary _tmp_assign := [ctypes["POINTER"](_CStudioInputGate)]
+    # py-assign: library.reaper_studio_input_gate_reset.restype = None
+    change _tmp_assign := nothing
+    # py-assign: library.reaper_studio_input_gate_update.argtypes = [ctypes.POINTER(_CStudioInputGate), ctypes.c_float, ctypes.c_float, ctypes.c_uint64, ctypes.c_float, ctypes.c_float, ctypes.c_uint32, ctypes.c_uint32]
+    change _tmp_assign := [ctypes["POINTER"](_CStudioInputGate), ctypes["c_float"], ctypes["c_float"], ctypes["c_uint64"], ctypes["c_float"], ctypes["c_float"], ctypes["c_uint32"], ctypes["c_uint32"]]
+    # py-assign: library.reaper_studio_input_gate_update.restype = ctypes.c_int
+    change _tmp_assign := ctypes["c_int"]
+}
+
+craft _load_native_input_library() {
+    make candidates := []
+    make configured := os["environ"]["get"]("REAPER_STUDIO_INPUT_LIBRARY")
+    if configured {
+        make _ := candidates["append"](Path(configured)["expanduser"]())
+    }
+    make root := Path(__file__)["resolve"]()["parent"]["parent"]
+    make build_directories := [(root / "build"), ((root / "build") / "Release"), (root / "cmake-build-debug"), (root / "cmake-build-release")]
+    each directory in build_directories {
+        make _ := candidates["extend"]("(directory / name for name in _native_library_names())")
+    }
+    make discovered := ctypes["util"]["find_library"]("reaper_studio_input")
+    if discovered {
+        # py-try
+        vary library := ctypes["CDLL"](discovered)
+        make _ := _configure_native_library(library)
+        yield library
+        # py-except (OSError, AttributeError)
+        # pass
+    }
+    each candidate in candidates {
+        if (not candidate["is_file"]()) {
+            continue
+        }
+        # py-try
+        vary library := ctypes["CDLL"](str(candidate))
+        make _ := _configure_native_library(library)
+        yield library
+        # py-except (OSError, AttributeError)
+        continue
+    }
+    yield nothing
+}
+
+# class JoystickAxisGate
+# Debounce, suppress jitter and repeat a held gamepad direction.
+craft JoystickAxisGate____init__(self) {
+    # py-assign: self.press_threshold = float(press_threshold)
+    vary _tmp_assign := float(press_threshold)
+    # py-assign: self.release_threshold = float(release_threshold)
+    change _tmp_assign := float(release_threshold)
+    # py-assign: self.repeat_delay_ms = int(repeat_delay_ms)
+    change _tmp_assign := int(repeat_delay_ms)
+    # py-assign: self.repeat_interval_ms = int(repeat_interval_ms)
+    change _tmp_assign := int(repeat_interval_ms)
+    make _ := self["_validate_settings"]()
+    # py-ann: self._direction: InputDirection | None = None
+    # py-assign: self._last_emit_ms = 0
+    change _tmp_assign := 0
+    # py-assign: self._repeat_count = 0
+    change _tmp_assign := 0
+    # py-assign: self._native_library = _load_native_input_library() if use_native else None
+    change _tmp_assign := pick(use_native, _load_native_input_library(), nothing)
+    # py-assign: self._native_state = _CStudioInputGate()
+    change _tmp_assign := _CStudioInputGate()
+}
+
+# @property
+craft JoystickAxisGate__native_available(self) {
+    yield (self["_native_library"] != nothing)
+}
+
+craft JoystickAxisGate___validate_settings(self) {
+    if ((not math["isfinite"](self["press_threshold"])) or (not math["isfinite"](self["release_threshold"])) or (not ((0.0 <= self["release_threshold"]) and (self["release_threshold"] < self["press_threshold"]) and (self["press_threshold"] <= 1.0)))) {
+        # py-stmt: raise ValueError('Порог отпускания должен быть ниже порога включения в диапазоне 0..1.')
+    }
+    if (not ((1 <= self["repeat_delay_ms"]) and (self["repeat_delay_ms"] <= 10000))) {
+        # py-stmt: raise ValueError('Задержка повтора должна находиться в диапазоне 1..10000 мс.')
+    }
+    if (not ((1 <= self["repeat_interval_ms"]) and (self["repeat_interval_ms"] <= 10000))) {
+        # py-stmt: raise ValueError('Интервал повтора должен находиться в диапазоне 1..10000 мс.')
+    }
+}
+
+craft JoystickAxisGate__reset(self) {
+    # py-assign: self._direction = None
+    vary _tmp_assign := nothing
+    # py-assign: self._last_emit_ms = 0
+    change _tmp_assign := 0
+    # py-assign: self._repeat_count = 0
+    change _tmp_assign := 0
+    if (self["_native_library"] != nothing) {
+        make _ := self["_native_library"]["reaper_studio_input_gate_reset"](ctypes["byref"](self["_native_state"]))
+    }
+}
+
+# @staticmethod
+craft JoystickAxisGate___direction_for(x, y) {
+    if (abs(x) > abs(y)) {
+        yield pick((x > 0.0), InputDirection["RIGHT"], InputDirection["LEFT"])
+    }
+    yield pick((y > 0.0), InputDirection["DOWN"], InputDirection["UP"])
+}
+
+craft JoystickAxisGate__update(self, axis_x, axis_y, now_ms) {
+    make x := float(axis_x)
+    make y := float(axis_y)
+    make now := int(now_ms)
+    if ((not math["isfinite"](x)) or (not math["isfinite"](y)) or (not (((-1.0) <= x) and (x <= 1.0))) or (not (((-1.0) <= y) and (y <= 1.0)))) {
+        # py-stmt: raise ValueError('Оси джойстика должны быть конечными числами в диапазоне -1..1.')
+    }
+    if (now < 0) {
+        # py-stmt: raise ValueError('Время монотонного таймера не может быть отрицательным.')
+    }
+    if (self["_native_library"] != nothing) {
+        make result := self["_native_library"]["reaper_studio_input_gate_update"](ctypes["byref"](self["_native_state"]), x, y, now, self["press_threshold"], self["release_threshold"], self["repeat_delay_ms"], self["repeat_interval_ms"])
+        if (result < 0) {
+            # py-stmt: raise ValueError('Нативный фильтр ввода отклонил некорректное состояние.')
+        }
+        yield _C_DIRECTIONS["get"](result)
+    }
+    make magnitude := max(abs(x), abs(y))
+    make threshold := pick((self["_direction"] != nothing), self["release_threshold"], self["press_threshold"])
+    if (magnitude < threshold) {
+        # py-assign: self._direction = None
+        vary _tmp_assign := nothing
+        # py-assign: self._repeat_count = 0
+        vary _tmp_assign := 0
+        # py-assign: self._last_emit_ms = now
+        vary _tmp_assign := now
+        yield nothing
+    }
+    make direction := self["_direction_for"](x, y)
+    if (direction != self["_direction"]) {
+        # py-assign: self._direction = direction
+        vary _tmp_assign := direction
+        # py-assign: self._last_emit_ms = now
+        vary _tmp_assign := now
+        # py-assign: self._repeat_count = 0
+        vary _tmp_assign := 0
+        yield direction
+    }
+    if (now < self["_last_emit_ms"]) {
+        # py-assign: self._last_emit_ms = now
+        vary _tmp_assign := now
+        yield nothing
+    }
+    make delay := pick((self["_repeat_count"] == 0), self["repeat_delay_ms"], self["repeat_interval_ms"])
+    if ((now - self["_last_emit_ms"]) < delay) {
+        yield nothing
+    }
+    # py-assign: self._last_emit_ms = now
+    vary _tmp_assign := now
+    # py-aug: self._repeat_count += 1
+    yield self["_direction"]
+}
+
+craft next_focus_index(current_index, item_count, step) {
+    # Return a wrapped focus index, or None when there is nothing to focus.
+    if (item_count <= 0) {
+        yield nothing
+    }
+    yield ((int(current_index) + int(step)) % int(item_count))
+}

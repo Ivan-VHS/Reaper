@@ -1,0 +1,976 @@
+# Converted from Python: reaper/web_runtime.py
+# Target language: Reaper (.rpr)
+
+# Loopback HTTP host for trusted Reaper web applications.
+#
+# Application behavior is authored in .rpr. This module is the bounded host
+# adapter for sockets, HTTP framing, request decoding and response delivery.
+# It is not a PHP interpreter and does not execute source supplied by clients.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hmac
+# py-import: import html
+# py-import: import ipaddress
+# py-import: import json
+# py-import: import mimetypes
+# py-import: import os
+# py-import: import re
+# py-import: import socket
+# py-import: import sys
+# py-import: import threading
+# py-import: from dataclasses import dataclass
+# py-import: from http.cookies import SimpleCookie
+# py-import: from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Iterable, Mapping
+# py-import: from urllib.parse import parse_qs, unquote_to_bytes, urlsplit
+make SCHEMA := "reaper.web.response/v1"
+make MAX_ROUTES := 256
+make MAX_HEADERS := 64
+make MAX_HEADER_BYTES := (32 * 1024)
+make MAX_HEADER_VALUE := (8 * 1024)
+make MAX_TEMPLATE_BYTES := (1024 * 1024)
+make MAX_STATIC_BYTES := ((8 * 1024) * 1024)
+make MAX_OUTPUT_BYTES := ((4 * 1024) * 1024)
+make MAX_PATH_BYTES := 4096
+make METHODS := frozenset(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
+make _IDENTIFIER := re["compile"]("^[A-Za-z_][A-Za-z0-9_]*$")
+make _HEADER_NAME := re["compile"]("^[!#$%&'*+.^_`|~0-9A-Za-z-]+$")
+make _TEMPLATE_SLOT := re["compile"]("{{\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*}}")
+make _BAD_PERCENT := re["compile"]("%(?![0-9A-Fa-f]{2})")
+make _HOP_BY_HOP := frozenset(["connection", "content-length", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade"])
+# class WebRuntimeError(ValueError)
+# Invalid Reaper web application or unsupported HTTP operation.
+# class Route
+# py-ann: method: str
+# py-ann: path: str
+# py-ann: segments: tuple[str, ...]
+# py-ann: handler: str
+# py-ann: authentication: str
+# py-ann: capability: str | None
+# py-ann: max_body_bytes: int
+# class WebResponse
+# py-ann: status: int
+# py-ann: headers: tuple[tuple[str, str], ...]
+# py-ann: body: bytes
+craft _inside(path, root) {
+    # py-try
+    make _ := path["relative_to"](root)
+    yield true
+    # py-except ValueError
+    yield false
+}
+
+craft _require_loopback(host) {
+    # py-try
+    make address := ipaddress["ip_address"](host)
+    # py-except ValueError
+    # py-stmt: raise WebRuntimeError('host must be a numeric IPv4 or IPv6 loopback address') from error
+    if (not address["is_loopback"]) {
+        # py-stmt: raise WebRuntimeError('Reaper Web Runtime listens on loopback addresses only')
+    }
+    yield address
+}
+
+craft _decode_path(raw_path) {
+    if ((not isinstance(raw_path, str)) or (not raw_path["startswith"]("/"))) {
+        # py-stmt: raise WebRuntimeError('request target must use origin-form path syntax')
+    }
+    if (len(raw_path["encode"]("utf-8")) > MAX_PATH_BYTES) {
+        # py-stmt: raise WebRuntimeError('request path exceeds the configured limit')
+    }
+    if (("?" in raw_path) or ("#" in raw_path) or ("\\" in raw_path)) {
+        # py-stmt: raise WebRuntimeError('path contains a forbidden delimiter')
+    }
+    if (raw_path == "/") {
+        yield []
+    }
+    make trimmed := pick(raw_path["endswith"]("/"), raw_path[slice_range(0, (-1))], raw_path)
+    make raw_segments := trimmed[slice_range(1, nothing)]["split"]("/")
+    if ((not raw_segments) or any("(not part for part in raw_segments)")) {
+        # py-stmt: raise WebRuntimeError('empty path segments are not accepted')
+    }
+    make decoded := []
+    each part in raw_segments {
+        if _BAD_PERCENT["search"](part) {
+            # py-stmt: raise WebRuntimeError('path contains an invalid percent escape')
+        }
+        # py-try
+        make value := unquote_to_bytes(part)["decode"]("utf-8", "strict")
+        # py-except UnicodeError
+        # py-stmt: raise WebRuntimeError('path is not valid UTF-8') from error
+        if ((value in [".", ".."]) or ("/" in value) or ("\\" in value)) {
+            # py-stmt: raise WebRuntimeError('path traversal and encoded separators are not accepted')
+        }
+        if any("(ord(character) < 32 or ord(character) == 127 for character in value)") {
+            # py-stmt: raise WebRuntimeError('path contains a control character')
+        }
+        make _ := decoded["append"](value)
+    }
+    yield tuple(decoded)
+}
+
+craft _route_segments(path) {
+    if ((not isinstance(path, str)) or (not path["startswith"]("/")) or (len(path) > 2048)) {
+        # py-stmt: raise WebRuntimeError('route path must be an absolute path of at most 2048 characters')
+    }
+    if (("?" in path) or ("#" in path) or ("\\" in path) or ("//" in path)) {
+        # py-stmt: raise WebRuntimeError('route path contains a forbidden delimiter')
+    }
+    if (path == "/") {
+        yield []
+    }
+    make normal := pick(path["endswith"]("/"), path[slice_range(0, (-1))], path)
+    make segments := tuple(normal[slice_range(1, nothing)]["split"]("/"))
+    make parameters := set()
+    each segment in segments {
+        make match_py := re["fullmatch"]("\\{([A-Za-z_][A-Za-z0-9_]*)\\}", segment)
+        if match_py {
+            make name := match_py["group"](1)
+            if (name in parameters) {
+                # py-stmt: raise WebRuntimeError('route parameter names must be unique')
+            }
+            make _ := parameters["add"](name)
+            continue
+        }
+        if ((segment in ["", ".", ".."]) or (not re["fullmatch"]("[A-Za-z0-9._~-]+", segment))) {
+            # py-stmt: raise WebRuntimeError('route path contains an invalid static segment')
+        }
+    }
+    yield segments
+}
+
+craft _json_encode(value) {
+    # py-try
+    make encoded := json["dumps"](value, false, false, [",", ":"], true)
+    # py-except (TypeError, ValueError, RecursionError)
+    # py-stmt: raise WebRuntimeError(f'value cannot be encoded as JSON: {error}') from error
+    if (len(encoded["encode"]("utf-8")) > MAX_OUTPUT_BYTES) {
+        # py-stmt: raise WebRuntimeError('JSON response exceeds the output budget')
+    }
+    yield encoded
+}
+
+craft _pairs_to_mapping(value) {
+    if isinstance(value, dict) {
+        vary pairs := value["items"]()
+    } else {
+        if isinstance(value, list) {
+            vary pairs := value
+        } else {
+            # py-stmt: raise WebRuntimeError('template values must be a map or a list of key/value pairs')
+        }
+    }
+    make result := {}
+    each pair in pairs {
+        if isinstance(value, dict) {
+            # py-assign: key, item = pair
+            vary _tmp_assign := pair
+            make key := _tmp_assign[0]
+            make item := _tmp_assign[1]
+        } else {
+            if ((not isinstance(pair, [list, tuple])) or (len(pair) != 2)) {
+                # py-stmt: raise WebRuntimeError('template values must contain two-item pairs')
+            }
+            # py-assign: key, item = pair
+            vary _tmp_assign := pair
+            make key := _tmp_assign[0]
+            make item := _tmp_assign[1]
+        }
+        if ((not isinstance(key, str)) or (not _IDENTIFIER["fullmatch"](key))) {
+            # py-stmt: raise WebRuntimeError('template keys must be Reaper identifiers')
+        }
+        if (key in result) {
+            # py-stmt: raise WebRuntimeError(f'duplicate template value: {key}')
+        }
+        # py-assign: result[key] = item
+        vary _tmp_assign := item
+    }
+    yield result
+}
+
+craft _normalise_headers(headers) {
+    if isinstance(headers, dict) {
+        vary source := headers["items"]()
+    } else {
+        if isinstance(headers, [list, tuple]) {
+            vary source := headers
+        } else {
+            # py-stmt: raise WebRuntimeError('response headers must be a map or a list of pairs')
+        }
+    }
+    make result := []
+    make seen := set()
+    each pair in source {
+        if ((not isinstance(pair, [list, tuple])) or (len(pair) != 2)) {
+            # py-stmt: raise WebRuntimeError('each response header must be a name/value pair')
+        }
+        # py-assign: name, value = pair
+        vary _tmp_assign := pair
+        make name := _tmp_assign[0]
+        make value := _tmp_assign[1]
+        if ((not isinstance(name, str)) or (not _HEADER_NAME["fullmatch"](name))) {
+            # py-stmt: raise WebRuntimeError('response header name is invalid')
+        }
+        if ((not isinstance(value, str)) or any("(ord(character) < 32 or ord(character) == 127 for character in value)")) {
+            # py-stmt: raise WebRuntimeError('response header value must not contain control characters')
+        }
+        make lower := name["casefold"]()
+        if (lower in _HOP_BY_HOP) {
+            # py-stmt: raise WebRuntimeError(f'response header is controlled by the HTTP host: {name}')
+        }
+        if ((lower in seen) and (lower != "set-cookie")) {
+            # py-stmt: raise WebRuntimeError(f'duplicate response header: {name}')
+        }
+        if (len(value["encode"]("utf-8")) > MAX_HEADER_VALUE) {
+            # py-stmt: raise WebRuntimeError(f'response header value exceeds its limit: {name}')
+        }
+        make _ := seen["add"](lower)
+        make _ := result["append"]([name, value])
+        if (len(result) > MAX_HEADERS) {
+            # py-stmt: raise WebRuntimeError('response contains too many headers')
+        }
+    }
+    yield tuple(result)
+}
+
+# class ReaperWebApplication
+# Load a trusted .rpr application and dispatch requests through Reaper.
+craft ReaperWebApplication____init__(self, entry) {
+    make original := Path(entry)["expanduser"]()
+    if original["is_symlink"]() {
+        # py-stmt: raise WebRuntimeError('application entry point must not be a symbolic link')
+    }
+    # py-try
+    # py-assign: self.entry = original.resolve(strict=True)
+    vary _tmp_assign := original["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise WebRuntimeError(f'application entry point is unavailable: {error}') from error
+    if ((not self["entry"]["is_file"]()) or (self["entry"]["suffix"]["casefold"]() != ".rpr")) {
+        # py-stmt: raise WebRuntimeError('web application entry point must be a .rpr file')
+    }
+    # py-assign: self.root = self.entry.parent
+    change _tmp_assign := self["entry"]["parent"]
+    each _item in [["max_steps", max_steps], ["max_call_depth", max_call_depth], ["max_collection_items", max_collection_items], ["max_text_length", max_text_length], ["max_body_bytes", max_body_bytes], ["max_output_bytes", max_output_bytes]] {
+        if (isinstance(value, bool) or (not isinstance(value, int)) or (value < 1)) {
+            # py-stmt: raise WebRuntimeError(f'{name} must be a positive integer')
+        }
+    }
+    if ((max_body_bytes > ((16 * 1024) * 1024)) or (max_output_bytes > MAX_OUTPUT_BYTES)) {
+        # py-stmt: raise WebRuntimeError('configured HTTP body/output budget exceeds the hard limit')
+    }
+    # py-assign: self.max_steps = max_steps
+    change _tmp_assign := max_steps
+    # py-assign: self.max_call_depth = max_call_depth
+    change _tmp_assign := max_call_depth
+    # py-assign: self.max_collection_items = max_collection_items
+    change _tmp_assign := max_collection_items
+    # py-assign: self.max_text_length = max_text_length
+    change _tmp_assign := max_text_length
+    # py-assign: self.max_body_bytes = max_body_bytes
+    change _tmp_assign := max_body_bytes
+    # py-assign: self.max_output_bytes = max_output_bytes
+    change _tmp_assign := max_output_bytes
+    # py-assign: self.bearer_token = bearer_token
+    change _tmp_assign := bearer_token
+    if isinstance(capabilities, [str, bytes]) {
+        # py-stmt: raise WebRuntimeError('capabilities must be an iterable of individual names')
+    }
+    # py-try
+    # py-assign: self.capabilities = frozenset(capabilities)
+    change _tmp_assign := frozenset(capabilities)
+    # py-except TypeError
+    # py-stmt: raise WebRuntimeError('capabilities must be an iterable of names') from error
+    if any("(not isinstance(item, str) or not item or len(item) > 128 for item in self.capabilities)") {
+        # py-stmt: raise WebRuntimeError('capability names must be non-empty text of at most 128 characters')
+    }
+    # py-try
+    # py-assign: self.source = self.entry.read_text(encoding='utf-8')
+    change _tmp_assign := self["entry"]["read_text"]("utf-8")
+    # py-except (OSError, UnicodeError)
+    # py-stmt: raise WebRuntimeError(f'cannot read application source: {error}') from error
+    if (len(self["source"]["encode"]("utf-8")) > 2000000) {
+        # py-stmt: raise WebRuntimeError('application source exceeds the two-megabyte limit')
+    }
+    make _ := self["_verify_import_graph"]()
+    # py-assign: self.routes = self._load_routes()
+    change _tmp_assign := self["_load_routes"]()
+    # py-assign: self._route_shapes = {(route.method, tuple(('{}' if segment.startswith('{') else segment for segment in route.segments))) for route in self.routes}
+    change _tmp_assign := "{(route.method, tuple(('{}' if segment.startswith('{') else segment for segment in route.segments))) for route in self.routes}"
+}
+
+# @property
+craft ReaperWebApplication___stdlib_root(self) {
+    yield (Path(__file__)["resolve"]()["parent"] / "stdlib")["resolve"]()
+}
+
+craft ReaperWebApplication___verify_import_graph(self) {
+    # py-import: from .runtime import Interpreter
+    make probe := Interpreter("lambda _line: None", min(self["max_steps"], 100000), self["max_call_depth"], self["max_collection_items"], self["max_text_length"], false, ((16 * 1024) * 1024), 4)
+    # py-try
+    make graph := probe["module_loader"]["scan"](str(self["entry"]))
+    # py-except Exception
+    # py-stmt: raise WebRuntimeError(f'cannot verify application import graph: {error}') from error
+    make allowed_roots := [self["root"]["resolve"](), self["_stdlib_root"]]
+    each filename in graph {
+        make dependency := Path(filename)["resolve"]()
+        if ((not dependency["is_file"]()) or (not any("(_inside(dependency, root) for root in allowed_roots)"))) {
+            # py-stmt: raise WebRuntimeError(f'application import escapes its workspace: {dependency}')
+        }
+    }
+}
+
+craft ReaperWebApplication___new_interpreter(self, request) {
+    # py-import: from .runtime import Interpreter
+    make interpreter := Interpreter("lambda _line: None", self["max_steps"], self["max_call_depth"], self["max_collection_items"], self["max_text_length"], false, ((16 * 1024) * 1024), 4)
+    make _ := interpreter["globals"]["define"]("__reaper_web_json_encode", _json_encode)
+    make _ := interpreter["globals"]["define"]("__reaper_web_escape_html", "lambda value: html.escape(str(value), quote=True)")
+    make _ := interpreter["globals"]["define"]("__reaper_web_render_template", "lambda name, values: self.render_template(name, values)")
+    if (request != nothing) {
+        make _ := interpreter["globals"]["define"]("web_request", request)
+    }
+    yield interpreter
+}
+
+craft ReaperWebApplication___evaluate(self, expression, request) {
+    if ((not re["fullmatch"]("[A-Za-z_][A-Za-z0-9_]*\\(\\)", expression)) and (not re["fullmatch"]("[A-Za-z_][A-Za-z0-9_]*\\(web_request\\)", expression))) {
+        # py-stmt: raise WebRuntimeError('internal handler expression is not a Reaper symbol call')
+    }
+    make interpreter := self["_new_interpreter"](request)
+    make source := (((self["source"]["rstrip"]() + "\n\nmake __reaper_web_result := ") + expression) + "\n")
+    # py-try
+    make _ := interpreter["run"](source, str(self["entry"]), "treewalk")
+    yield interpreter["globals"]["get"]("__reaper_web_result")
+    # py-except Exception
+    # py-stmt: raise WebRuntimeError(f'Reaper application execution failed: {error}') from error
+}
+
+craft ReaperWebApplication___load_routes(self) {
+    make raw_routes := self["_evaluate"]("web_routes()")
+    if ((not isinstance(raw_routes, list)) or (len(raw_routes) > MAX_ROUTES)) {
+        # py-stmt: raise WebRuntimeError('web_routes() must return a list of at most 256 route definitions')
+    }
+    make routes := []
+    make seen := set()
+    each _item in enumerate(raw_routes) {
+        if ((not isinstance(raw, [list, tuple])) or (not ((3 <= len(raw)) and (len(raw) <= 6)))) {
+            # py-stmt: raise WebRuntimeError(f'route {index} must contain 3 to 6 fields')
+        }
+        # py-assign: method, path, handler = raw[:3]
+        vary _tmp_assign := raw[slice_range(0, 3)]
+        make method := _tmp_assign[0]
+        make path := _tmp_assign[1]
+        make handler := _tmp_assign[2]
+        if ((not isinstance(method, str)) or (not (method["upper"]() in METHODS))) {
+            # py-stmt: raise WebRuntimeError(f'route {index} has an unsupported HTTP method')
+        }
+        change method := method["upper"]()
+        if ((not isinstance(handler, str)) or (not _IDENTIFIER["fullmatch"](handler))) {
+            # py-stmt: raise WebRuntimeError(f'route {index} handler must be a Reaper function name')
+        }
+        make segments := _route_segments(path)
+        make shape := [method, tuple("('{}' if re.fullmatch('\\\\{[A-Za-z_][A-Za-z0-9_]*\\\\}', item) else item for item in segments)")]
+        if (shape in seen) {
+            # py-stmt: raise WebRuntimeError(f'route {index} duplicates an earlier route pattern')
+        }
+        make _ := seen["add"](shape)
+        make authentication := pick((len(raw) >= 4), raw[3], "none")
+        make capability := pick((len(raw) >= 5), raw[4], nothing)
+        make body_limit := pick((len(raw) >= 6), raw[5], self["max_body_bytes"])
+        if ((not isinstance(authentication, str)) or (not (authentication in ["none", "bearer"]))) {
+            # py-stmt: raise WebRuntimeError(f"route {index} authentication must be 'none' or 'bearer'")
+        }
+        if ((capability != nothing) and ((not isinstance(capability, str)) or (not capability) or (len(capability) > 128))) {
+            # py-stmt: raise WebRuntimeError(f'route {index} capability must be non-empty text')
+        }
+        if (isinstance(body_limit, bool) or (not isinstance(body_limit, int)) or (not ((0 <= body_limit) and (body_limit <= self["max_body_bytes"])))) {
+            # py-stmt: raise WebRuntimeError(f'route {index} body limit is outside the application budget')
+        }
+        make _ := routes["append"](Route(method, path, segments, handler, authentication, capability, body_limit))
+    }
+    yield tuple(routes)
+}
+
+craft ReaperWebApplication__render_template(self, name, values) {
+    if ((not isinstance(name, str)) or (not name) or (len(name) > 128)) {
+        # py-stmt: raise WebRuntimeError('template name must be non-empty text')
+    }
+    make relative := Path(name)
+    if (("\\" in name) or relative["is_absolute"]() or (not (relative["suffix"]["casefold"]() in [".html", ".txt"]))) {
+        # py-stmt: raise WebRuntimeError('templates must be relative .html or .txt files')
+    }
+    if any("(part in {'', '.', '..'} for part in relative.parts)") {
+        # py-stmt: raise WebRuntimeError('template path traversal is not allowed')
+    }
+    make template_root := (self["root"] / "templates")
+    if template_root["is_symlink"]() {
+        # py-stmt: raise WebRuntimeError('template directory must not be a symbolic link')
+    }
+    make target := (template_root / relative)
+    vary current := template_root
+    each part in relative["parts"] {
+        change current := (current / part)
+        if current["is_symlink"]() {
+            # py-stmt: raise WebRuntimeError('template symlink traversal is not allowed')
+        }
+    }
+    # py-try
+    make resolved := target["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise WebRuntimeError(f'template not found: {name}') from error
+    if (target["is_symlink"]() or (not _inside(resolved, template_root["resolve"]())) or (not resolved["is_file"]())) {
+        # py-stmt: raise WebRuntimeError('template path escapes the application template directory')
+    }
+    if (resolved["stat"]()["st_size"] > MAX_TEMPLATE_BYTES) {
+        # py-stmt: raise WebRuntimeError('template exceeds the one-megabyte limit')
+    }
+    # py-try
+    make template := resolved["read_text"]("utf-8")
+    # py-except (OSError, UnicodeError)
+    # py-stmt: raise WebRuntimeError(f'cannot read template: {error}') from error
+    make replacements := _pairs_to_mapping(values)
+    craft substitute(match_py) {
+        make key := match_py["group"](1)
+        if (not (key in replacements)) {
+            # py-stmt: raise WebRuntimeError(f'template value is missing: {key}')
+        }
+        yield html["escape"](str(replacements[key]), true)
+    }
+
+    make rendered := _TEMPLATE_SLOT["sub"](substitute, template)
+    if (len(rendered["encode"]("utf-8")) > self["max_output_bytes"]) {
+        # py-stmt: raise WebRuntimeError('rendered template exceeds the output budget')
+    }
+    yield rendered
+}
+
+craft ReaperWebApplication___read_static(self, path) {
+    if (not path["startswith"]("/static/")) {
+        yield nothing
+    }
+    make relative := path[slice_range(len("/static/"), nothing)]
+    if (not relative) {
+        yield nothing
+    }
+    make parts := relative["split"]("/")
+    if any("(part in {'', '.', '..'} or '\\\\' in part for part in parts)") {
+        # py-stmt: raise WebRuntimeError('static asset path is invalid')
+    }
+    make root := (self["root"] / "public")
+    if (root["is_symlink"]() or (not root["is_dir"]())) {
+        yield nothing
+    }
+    make target := root["joinpath"]()
+    if any("(root.joinpath(*parts[:index]).is_symlink() for index in range(1, len(parts) + 1))") {
+        # py-stmt: raise WebRuntimeError('static asset symlink traversal is not allowed')
+    }
+    # py-try
+    make resolved := target["resolve"](true)
+    # py-except OSError
+    yield nothing
+    if ((not _inside(resolved, root["resolve"]())) or (not resolved["is_file"]())) {
+        # py-stmt: raise WebRuntimeError('static asset path escapes the public directory')
+    }
+    if (resolved["stat"]()["st_size"] > MAX_STATIC_BYTES) {
+        # py-stmt: raise WebRuntimeError('static asset exceeds the eight-megabyte limit')
+    }
+    make body := resolved["read_bytes"]()
+    make content_type := (mimetypes["guess_type"](resolved["name"])[0] or "application/octet-stream")
+    yield WebResponse(200, [["Content-Type", content_type], ["Cache-Control", "public, max-age=300"]], body)
+}
+
+# @staticmethod
+craft ReaperWebApplication___match_route(route, path_segments) {
+    if (len(route["segments"]) != len(path_segments)) {
+        yield nothing
+    }
+    make params := {}
+    each _item in zip(route["segments"], path_segments) {
+        make match_py := re["fullmatch"]("\\{([A-Za-z_][A-Za-z0-9_]*)\\}", pattern)
+        if match_py {
+            # py-assign: params[match.group(1)] = actual
+            vary _tmp_assign := actual
+        } else {
+            if (pattern != actual) {
+                yield nothing
+            }
+        }
+    }
+    yield params
+}
+
+# @staticmethod
+craft ReaperWebApplication___parse_body(body, headers) {
+    # py-try
+    make text := body["decode"]("utf-8", "strict")
+    # py-except UnicodeError
+    # py-stmt: raise WebRuntimeError('request body must be UTF-8 text') from error
+    make media_type := headers["get"]("content-type", "")["split"](";", 1)[0]["strip"]()["casefold"]()
+    make content_encoding := headers["get"]("content-encoding", "")["strip"]()["casefold"]()
+    if (not (content_encoding in ["", "identity"])) {
+        # py-stmt: raise WebRuntimeError('compressed request bodies are not supported')
+    }
+    if (not body) {
+        yield ["", nothing, nothing]
+    }
+    if (media_type == "application/json") {
+        craft reject_duplicate_keys(pairs) {
+            make result := {}
+            each _item in pairs {
+                if (key in result) {
+                    # py-stmt: raise ValueError(f'duplicate JSON object key: {key}')
+                }
+                # py-assign: result[key] = value
+                vary _tmp_assign := value
+            }
+            yield result
+        }
+
+        # py-try
+        make value := json["loads"](text, "lambda item: (_ for _ in ()).throw(ValueError(item))", reject_duplicate_keys)
+        # py-except (json.JSONDecodeError, ValueError, RecursionError)
+        # py-stmt: raise WebRuntimeError(f'request body contains invalid JSON: {error}') from error
+        yield [text, value, nothing]
+    }
+    if (media_type == "application/x-www-form-urlencoded") {
+        # py-try
+        make fields := parse_qs(text, true, 128, false)
+        # py-except ValueError
+        # py-stmt: raise WebRuntimeError(f'form body is invalid: {error}') from error
+        make form := "{key: values[0] if len(values) == 1 else values for key, values in fields.items()}"
+        yield [text, nothing, form]
+    }
+    if (media_type and (not (media_type in ["text/plain", "text/html"]))) {
+        # py-stmt: raise WebRuntimeError(f'unsupported request content type: {media_type}')
+    }
+    yield [text, nothing, nothing]
+}
+
+craft ReaperWebApplication___normalise_request_headers(self, headers) {
+    if (headers == nothing) {
+        yield {"host": "127.0.0.1"}
+    }
+    make entries := pick(isinstance(headers, Mapping), headers["items"](), headers)
+    make result := {}
+    vary total := 0
+    each _item in entries {
+        if ((not isinstance(name, str)) or (not _HEADER_NAME["fullmatch"](name))) {
+            # py-stmt: raise WebRuntimeError('request contains an invalid header name')
+        }
+        if ((not isinstance(value, str)) or any("(ord(character) < 32 and character != '\\\\t' or ord(character) == 127 for character in value)")) {
+            # py-stmt: raise WebRuntimeError('request contains an invalid header value')
+        }
+        make lower := name["casefold"]()
+        change total := (total + ((len(name) + len(value)) + 4))
+        if ((total > MAX_HEADER_BYTES) or (len(value["encode"]("utf-8")) > MAX_HEADER_VALUE)) {
+            # py-stmt: raise WebRuntimeError('request headers exceed the configured limit')
+        }
+        if ((lower in ["host", "content-length", "transfer-encoding", "authorization", "cookie", "content-type"]) and (lower in result)) {
+            # py-stmt: raise WebRuntimeError(f'duplicate request header is rejected: {name}')
+        }
+        if (lower == "transfer-encoding") {
+            # py-stmt: raise WebRuntimeError('Transfer-Encoding is disabled until a bounded decoder is available')
+        }
+        if ((lower == "content-encoding") and (not (value["strip"]()["casefold"]() in ["", "identity"]))) {
+            # py-stmt: raise WebRuntimeError('compressed request bodies are not supported')
+        }
+        if ((lower in result) and (not (lower in ["accept", "accept-encoding"]))) {
+            # py-stmt: raise WebRuntimeError(f'duplicate request header is rejected: {name}')
+        }
+        # py-assign: result[lower] = value.strip()
+        vary _tmp_assign := value["strip"]()
+    }
+    if (len(result) > MAX_HEADERS) {
+        # py-stmt: raise WebRuntimeError('request contains too many headers')
+    }
+    if ((not ("host" in result)) or (not result["host"])) {
+        # py-stmt: raise WebRuntimeError('HTTP/1.1 Host header is required')
+    }
+    yield result
+}
+
+craft ReaperWebApplication__dispatch(self, method, target) {
+    # py-try
+    if ((not isinstance(method, str)) or (not (method["upper"]() in METHODS))) {
+        yield self["_error_response"](501, "method_not_supported")
+    }
+    change method := method["upper"]()
+    if (not isinstance(body, bytes)) {
+        yield self["_error_response"](400, "body_must_be_bytes")
+    }
+    make request_headers := self["_normalise_request_headers"](headers)
+    make length_text := request_headers["get"]("content-length")
+    if (length_text != nothing) {
+        if (not re["fullmatch"]("[0-9]+", length_text)) {
+            yield self["_error_response"](400, "invalid_content_length")
+        }
+        if (int(length_text) != len(body)) {
+            yield self["_error_response"](400, "content_length_mismatch")
+        }
+    }
+    if (len(body) > self["max_body_bytes"]) {
+        yield self["_error_response"](413, "request_body_too_large")
+    }
+    make split := urlsplit(target)
+    if (split["scheme"] or split["netloc"] or split["fragment"] or (not split["path"])) {
+        yield self["_error_response"](400, "origin_form_target_required")
+    }
+    make segments := _decode_path(split["path"])
+    vary path := ("/" + "/"["join"](segments))
+    if (not segments) {
+        change path := "/"
+    }
+    vary matched_route := nothing
+    vary route_params := {}
+    make allowed_methods := set()
+    each route in self["routes"] {
+        vary params := self["_match_route"](route, segments)
+        if (params == nothing) {
+            continue
+        }
+        make _ := allowed_methods["add"](route["method"])
+        if (route["method"] == method) {
+            change matched_route := route
+            change route_params := params
+            break
+        }
+    }
+    if ((matched_route == nothing) and (method == "HEAD")) {
+        each route in self["routes"] {
+            vary params := self["_match_route"](route, segments)
+            if ((params != nothing) and (route["method"] == "GET")) {
+                change matched_route := route
+                change route_params := params
+                make _ := allowed_methods["add"]("HEAD")
+                break
+            }
+        }
+    }
+    if ((matched_route == nothing) and (method == "OPTIONS") and allowed_methods) {
+        vary allowed := sorted(bin_op("BitOr", bin_op("BitOr", allowed_methods, ["OPTIONS"]), pick(("GET" in allowed_methods), ["HEAD"], set())))
+        yield WebResponse(204, [["Allow", ", "["join"](allowed)]], "b''")
+    }
+    if ((matched_route == nothing) and path["startswith"]("/static/") and (method in ["GET", "HEAD"])) {
+        make static_response := self["_read_static"](path)
+        if (static_response != nothing) {
+            yield static_response
+        }
+    }
+    if (matched_route == nothing) {
+        if allowed_methods {
+            vary allowed := sorted(bin_op("BitOr", allowed_methods, pick(("GET" in allowed_methods), ["HEAD"], set())))
+            yield WebResponse(405, [["Content-Type", "application/json; charset=utf-8"], ["Allow", ", "["join"](allowed)]], _json_encode({"error": "method_not_allowed"})["encode"]("utf-8"))
+        }
+        yield self["_error_response"](404, "route_not_found")
+    }
+    if (len(body) > matched_route["max_body_bytes"]) {
+        yield self["_error_response"](413, "route_body_limit_exceeded")
+    }
+    if (matched_route["authentication"] == "bearer") {
+        if (not self["bearer_token"]) {
+            yield self["_error_response"](503, "bearer_auth_not_configured")
+        }
+        make authorization := request_headers["get"]("authorization", "")
+        make supplied := pick((authorization[slice_range(0, 7)]["casefold"]() == "bearer "), authorization[slice_range(7, nothing)], "")
+        if ((not supplied) or (not hmac["compare_digest"](supplied, self["bearer_token"]))) {
+            yield WebResponse(401, [["Content-Type", "application/json; charset=utf-8"], ["WWW-Authenticate", "Bearer"]], "b'{\"error\":\"authentication_required\"}'")
+        }
+    }
+    if (matched_route["capability"] and (not (matched_route["capability"] in self["capabilities"]))) {
+        yield self["_error_response"](403, "capability_not_granted")
+    }
+    # py-assign: body_text, json_body, form_body = self._parse_body(body, request_headers)
+    vary _tmp_assign := self["_parse_body"](body, request_headers)
+    make body_text := _tmp_assign[0]
+    make json_body := _tmp_assign[1]
+    make form_body := _tmp_assign[2]
+    make query := parse_qs(split["query"], true, 128)
+    make query_values := "{key: values[0] if len(values) == 1 else values for key, values in query.items()}"
+    make cookies := SimpleCookie()
+    # py-try
+    make _ := cookies["load"](request_headers["get"]("cookie", ""))
+    # py-except Exception
+    # py-stmt: raise WebRuntimeError('request cookie header is malformed') from error
+    make cookie_values := "{name: morsel.value for name, morsel in cookies.items()}"
+    make request_value := {"method": method, "path": path, "params": route_params, "query": query_values, "headers": request_headers, "cookies": cookie_values, "body": body_text, "json": json_body, "form": form_body, "remote_address": remote_address}
+    # py-try
+    make value := self["_evaluate"](text(matched_route["handler"]) ++ "(web_request)", request_value)
+    yield self["_normalise_response"](value)
+    # py-except Exception
+    yield self["_error_response"](500, "application_handler_failed")
+    # py-except WebRuntimeError
+    make message := str(error)
+    make status := pick((("limit" in message) or ("exceeds" in message)), 413, 400)
+    yield self["_error_response"](status, "invalid_request", message)
+    # py-except (ValueError, TypeError, UnicodeError)
+    yield self["_error_response"](400, "invalid_request")
+}
+
+craft ReaperWebApplication___normalise_response(self, value) {
+    if ((not isinstance(value, [list, tuple])) or (len(value) != 4) or (value[0] != SCHEMA)) {
+        # py-stmt: raise WebRuntimeError('Reaper handler must return a reaper.web.response/v1 value')
+    }
+    make status := value[1]
+    if (isinstance(status, bool) or (not isinstance(status, int)) or (not ((200 <= status) and (status <= 599)))) {
+        # py-stmt: raise WebRuntimeError('response status must be an integer from 200 to 599')
+    }
+    vary headers := _normalise_headers(value[2])
+    make content_type_set := any("(name.casefold() == 'content-type' for name, _value in headers)")
+    if (not content_type_set) {
+        change headers := (headers + [["Content-Type", "text/plain; charset=utf-8"]])
+    }
+    make body := value[3]
+    if isinstance(body, str) {
+        vary encoded := body["encode"]("utf-8")
+    } else {
+        if isinstance(body, bytes) {
+            vary encoded := body
+        } else {
+            # py-stmt: raise WebRuntimeError('response body must be UTF-8 text or bytes')
+        }
+    }
+    if (len(encoded) > self["max_output_bytes"]) {
+        # py-stmt: raise WebRuntimeError('response body exceeds the output budget')
+    }
+    if (status in [204, 304]) {
+        vary encoded := "b''"
+    }
+    yield WebResponse(status, headers, encoded)
+}
+
+# @staticmethod
+craft ReaperWebApplication___error_response(status, code, message) {
+    make payload := {"error": code}
+    if message {
+        # py-assign: payload['message'] = message[:512]
+        vary _tmp_assign := message[slice_range(0, 512)]
+    }
+    yield WebResponse(status, [["Content-Type", "application/json; charset=utf-8"], ["Cache-Control", "no-store"]], _json_encode(payload)["encode"]("utf-8"))
+}
+
+# class _BoundedThreadingHTTPServer(ThreadingHTTPServer)
+make allow_reuse_address := true
+make daemon_threads := true
+make request_queue_size := 64
+craft _BoundedThreadingHTTPServer____init__(self, server_address, request_handler) {
+    # py-assign: self._worker_slots = threading.BoundedSemaphore(max_workers)
+    vary _tmp_assign := threading["BoundedSemaphore"](max_workers)
+    make _ := super()["__init__"](server_address, request_handler)
+}
+
+craft _BoundedThreadingHTTPServer__process_request(self, request, client_address) {
+    if (not self["_worker_slots"]["acquire"](false)) {
+        # py-try
+        make _ := request["sendall"]("b'HTTP/1.1 503 Service Unavailable\\r\\nConnection: close\\r\\nContent-Length: 0\\r\\n\\r\\n'")
+        # py-except OSError
+        # pass
+        make _ := self["shutdown_request"](request)
+        yield nothing
+    }
+    # py-try
+    make _ := super()["process_request"](request, client_address)
+    # py-except BaseException
+    make _ := self["_worker_slots"]["release"]()
+    # py-stmt: raise
+}
+
+craft _BoundedThreadingHTTPServer__process_request_thread(self, request, client_address) {
+    # py-try
+    make _ := super()["process_request_thread"](request, client_address)
+    # py-finally
+    make _ := self["_worker_slots"]["release"]()
+}
+
+craft create_server(application, host, port) {
+    make address := _require_loopback(host)
+    if (isinstance(port, bool) or (not isinstance(port, int)) or (not ((0 <= port) and (port <= 65535)))) {
+        # py-stmt: raise WebRuntimeError('port must be an integer from 0 to 65535')
+    }
+    if (isinstance(max_workers, bool) or (not isinstance(max_workers, int)) or (not ((1 <= max_workers) and (max_workers <= 256)))) {
+        # py-stmt: raise WebRuntimeError('worker count must be from 1 to 256')
+    }
+    # class Handler(BaseHTTPRequestHandler)
+    make protocol_version := "HTTP/1.1"
+    make server_version := "ReaperWeb/1"
+    make sys_version := ""
+    craft Handler__setup(self) {
+        make _ := super()["setup"]()
+        make _ := self["connection"]["settimeout"](10.0)
+    }
+
+    craft Handler__log_message(self, _format) {
+        yield nothing
+    }
+
+    craft Handler__send_error(self, code, message, explain) {
+        make payload := {"error": "http_protocol_error", "message": (message or "invalid request")[slice_range(0, 256)]}
+        make response := ReaperWebApplication["_error_response"](code, payload["error"], payload["message"])
+        make _ := self["_send_response"](response, (self["command"] == "HEAD"))
+    }
+
+    craft Handler___collect_headers(self) {
+        make raw_headers := list(self["headers"]["items"]())
+        if (len(raw_headers) > MAX_HEADERS) {
+            # py-stmt: raise WebRuntimeError('request contains too many headers')
+        }
+        make values := {}
+        each _item in raw_headers {
+            make lower := name["casefold"]()
+            if ((lower in ["host", "content-length", "transfer-encoding", "authorization", "cookie", "content-type"]) and (lower in values)) {
+                # py-stmt: raise WebRuntimeError(f'duplicate request header is rejected: {name}')
+            }
+            if (lower == "transfer-encoding") {
+                # py-stmt: raise WebRuntimeError('Transfer-Encoding is unsupported')
+            }
+            if (lower in values) {
+                # py-aug: values[lower] += ', ' + value.strip()
+            } else {
+                # py-assign: values[lower] = value.strip()
+                vary _tmp_assign := value["strip"]()
+            }
+        }
+        make total := sum("(len(key) + len(value) + 4 for key, value in values.items())")
+        if (total > MAX_HEADER_BYTES) {
+            # py-stmt: raise WebRuntimeError('request headers exceed the configured limit')
+        }
+        if ((self["request_version"] == "HTTP/1.1") and (not values["get"]("host"))) {
+            # py-stmt: raise WebRuntimeError('HTTP/1.1 Host header is required')
+        }
+        yield values
+    }
+
+    craft Handler___send_response(self, response) {
+        # py-assign: self.close_connection = True
+        vary _tmp_assign := true
+        make _ := self["send_response"](response["status"])
+        vary sent_content_type := false
+        each _item in response["headers"] {
+            if (name["casefold"]() == "content-type") {
+                change sent_content_type := true
+            }
+            make _ := self["send_header"](name, value)
+        }
+        if (not sent_content_type) {
+            make _ := self["send_header"]("Content-Type", "application/octet-stream")
+        }
+        make _ := self["send_header"]("Content-Length", str(len(response["body"])))
+        make _ := self["send_header"]("Connection", "close")
+        make _ := self["send_header"]("X-Content-Type-Options", "nosniff")
+        make _ := self["end_headers"]()
+        if ((not head_only) and response["body"]) {
+            # py-try
+            make _ := self["wfile"]["write"](response["body"])
+            # py-except OSError
+            # py-assign: self.close_connection = True
+            change _tmp_assign := true
+        }
+    }
+
+    craft Handler___serve(self) {
+        # py-assign: self.close_connection = True
+        vary _tmp_assign := true
+        # py-try
+        if (self["request_version"] != "HTTP/1.1") {
+            # py-stmt: raise WebRuntimeError('only HTTP/1.1 requests are supported')
+        }
+        make headers := self["_collect_headers"]()
+        if ((self["command"] == nothing) or (self["path"] == nothing)) {
+            # py-stmt: raise WebRuntimeError('request line is incomplete')
+        }
+        if (headers["get"]("content-length") == nothing) {
+            vary length := 0
+        } else {
+            make text_length := headers["content-length"]
+            if (not re["fullmatch"]("[0-9]+", text_length)) {
+                # py-stmt: raise WebRuntimeError('Content-Length must be unsigned decimal text')
+            }
+            vary length := int(text_length)
+        }
+        if (length > application["max_body_bytes"]) {
+            make _ := self["_send_response"](application["_error_response"](413, "request_body_too_large"), (self["command"] == "HEAD"))
+            yield nothing
+        }
+        make body := pick(length, self["rfile"]["read"](length), "b''")
+        if (len(body) != length) {
+            # py-stmt: raise WebRuntimeError('request body ended before Content-Length bytes arrived')
+        }
+        make remote := pick(self["client_address"], self["client_address"][0], "unknown")
+        vary response := application["dispatch"](self["command"], self["path"], headers, body, remote)
+        make _ := self["_send_response"](response, (self["command"] == "HEAD"))
+        # py-except (OSError, WebRuntimeError, ValueError)
+        change response := application["_error_response"](400, "invalid_http_request", str(error))
+        make _ := self["_send_response"](response, (self["command"] == "HEAD"))
+    }
+
+    craft Handler__do_GET(self) {
+        make _ := self["_serve"]()
+    }
+
+    craft Handler__do_HEAD(self) {
+        make _ := self["_serve"]()
+    }
+
+    craft Handler__do_POST(self) {
+        make _ := self["_serve"]()
+    }
+
+    craft Handler__do_PUT(self) {
+        make _ := self["_serve"]()
+    }
+
+    craft Handler__do_PATCH(self) {
+        make _ := self["_serve"]()
+    }
+
+    craft Handler__do_DELETE(self) {
+        make _ := self["_serve"]()
+    }
+
+    craft Handler__do_OPTIONS(self) {
+        make _ := self["_serve"]()
+    }
+
+    if (address["version"] == 6) {
+        # class IPv6Server(_BoundedThreadingHTTPServer)
+        make address_family := socket["AF_INET6"]
+        yield IPv6Server([host, port], Handler, max_workers)
+    }
+    yield _BoundedThreadingHTTPServer([host, port], Handler, max_workers)
+}
+
+craft serve(entry) {
+    make application := ReaperWebApplication(entry, max_body_bytes, bearer_token, capabilities)
+    make server := create_server(application, host, port, max_workers)
+    emit "Reaper Web Runtime: http://" ++ text(host) ++ ":" ++ text(server["server_address"][1]) ++ "/"
+    # py-try
+    make _ := server["serve_forever"]()
+    # py-except KeyboardInterrupt
+    # pass
+    # py-finally
+    make _ := server["server_close"]()
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("reaper-web", "Serve a trusted Reaper .rpr web application on loopback.")
+    make subparsers := parser["add_subparsers"]("command", true)
+    make serve_parser := subparsers["add_parser"]("serve", "start a loopback Reaper web application")
+    make _ := serve_parser["add_argument"]("entry", "application entry point (.rpr)")
+    make _ := serve_parser["add_argument"]("--host", "127.0.0.1", "numeric loopback address (default: 127.0.0.1)")
+    make _ := serve_parser["add_argument"]("--port", int, 8080, "TCP port (default: 8080)")
+    make _ := serve_parser["add_argument"]("--workers", int, 8, "maximum concurrent request handlers (1..256)")
+    make _ := serve_parser["add_argument"]("--max-body-bytes", int, 1048576, "maximum request body size")
+    make _ := serve_parser["add_argument"]("--token-env", "REAPER_WEB_BEARER_TOKEN", "environment variable containing the bearer token")
+    make _ := serve_parser["add_argument"]("--grant-capability", "append", [], "host-issued capability available to routes; may be repeated")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make token := pick(args["token_env"], os["environ"]["get"](args["token_env"]), nothing)
+    make _ := serve(args["entry"], args["host"], args["port"], args["workers"], args["max_body_bytes"], token, args["grant_capability"])
+    yield 0
+    # py-except (OSError, WebRuntimeError, ValueError)
+    emit "reaper-web: " ++ text(error)
+    yield 1
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

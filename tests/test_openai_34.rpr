@@ -1,0 +1,19 @@
+# Converted from Python: tests/test_openai_34.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: from pathlib import Path
+# py-import: import unittest
+# py-import: from reaper import Interpreter
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make FIXTURE := ((((ROOT / "integrations") / "openai-34") / "tests") / "conformance.rpr")
+# class UTKAOpenAI34RegistryTests(unittest.TestCase)
+craft UTKAOpenAI34RegistryTests__test_registry_conformance_in_reference_runtime(self) {
+    make output := []
+    make _ := Interpreter(output["append"])["run"](FIXTURE["read_text"]("utf-8"), str(FIXTURE))
+    make _ := self["assertEqual"](output, ["UTKA_OPENAI_34_REGISTRY_V1:PASS"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

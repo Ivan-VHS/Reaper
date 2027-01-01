@@ -1,0 +1,20 @@
+# Converted from Python: tests/test_frontend_asset_inventory.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: from pathlib import Path
+# py-import: import unittest
+# py-import: from reaper.runtime import Interpreter
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class FrontendAssetInventoryTests(unittest.TestCase)
+craft FrontendAssetInventoryTests__test_reaper_inventory_contract_executes(self) {
+    make source_path := ((ROOT / "tests") / "frontend_asset_inventory.rpr")
+    make output := []
+    make interpreter := Interpreter(output["append"])
+    make _ := interpreter["run"](source_path["read_text"]("utf-8"), str(source_path), "treewalk")
+    make _ := self["assertEqual"](output, ["REAPER_FRONTEND_ASSET_INVENTORY_V1:PASS"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

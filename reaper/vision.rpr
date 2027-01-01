@@ -1,0 +1,1770 @@
+# Converted from Python: reaper/vision.py
+# Target language: Reaper (.rpr)
+
+# Reaper Vision Tensor v1: differentiable image ops, convolutional VAE and latent DDPM.
+#
+# The reference implementation uses Reaper's reverse-mode Tensor engine and Python lists.
+# It is deliberately a bounded CPU reference backend. It is useful for small images,
+# operator validation and model research, not a substitute for a CUDA kernel library.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import math
+# py-import: import random
+# py-import: import re
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Iterable, Sequence
+# py-import: from .neural import Adam, Linear, Model, Tensor, load_checkpoint, mse_loss, save_checkpoint
+make VISION_SCHEMA := "reaper.vision-tensor.v1"
+make MAX_IMAGE_EDGE := 128
+make MAX_IMAGE_PIXELS := (MAX_IMAGE_EDGE * MAX_IMAGE_EDGE)
+make MAX_DATASET_IMAGES := 4096
+make MAX_ATTENTION_TOKENS := 256
+# class ImageShape
+# py-ann: channels: int
+# py-ann: height: int
+# py-ann: width: int
+craft ImageShape____post_init__(self) {
+    if any("(not isinstance(value, int) or isinstance(value, bool) for value in (self.channels, self.height, self.width))") {
+        # py-stmt: raise ValueError('image dimensions and channels must be integers')
+    }
+    if (not (self["channels"] in [1, 3])) {
+        # py-stmt: raise ValueError('image channels must be 1 or 3')
+    }
+    if (not (((8 <= self["height"]) and (self["height"] <= MAX_IMAGE_EDGE)) and ((8 <= self["width"]) and (self["width"] <= MAX_IMAGE_EDGE)))) {
+        # py-stmt: raise ValueError(f'image edges must be in 8..{MAX_IMAGE_EDGE}')
+    }
+    if ((self["height"] % 8) or (self["width"] % 8)) {
+        # py-stmt: raise ValueError('image height and width must be divisible by eight for the VAE and U-Net down/up path')
+    }
+    if ((self["height"] * self["width"]) > MAX_IMAGE_PIXELS) {
+        # py-stmt: raise ValueError('image exceeds the Reaper Vision reference pixel budget')
+    }
+}
+
+# @property
+craft ImageShape__flattened(self) {
+    yield ((self["channels"] * self["height"]) * self["width"])
+}
+
+# @property
+craft ImageShape__latent_height(self) {
+    yield (self["height"] // 4)
+}
+
+# @property
+craft ImageShape__latent_width(self) {
+    yield (self["width"] // 4)
+}
+
+# class FeatureShape
+# py-ann: channels: int
+# py-ann: height: int
+# py-ann: width: int
+craft FeatureShape____post_init__(self) {
+    if any("(not isinstance(value, int) or isinstance(value, bool) for value in (self.channels, self.height, self.width))") {
+        # py-stmt: raise ValueError('feature-map dimensions must be integers')
+    }
+    if ((self["channels"] < 1) or (self["height"] < 2) or (self["width"] < 2)) {
+        # py-stmt: raise ValueError('feature-map dimensions must be positive and at least 2x2')
+    }
+    if ((self["height"] % 2) or (self["width"] % 2)) {
+        # py-stmt: raise ValueError('diffusion feature-map dimensions must be even for the down/up path')
+    }
+    if ((self["height"] * self["width"]) > (MAX_ATTENTION_TOKENS * 4)) {
+        # py-stmt: raise ValueError('feature map exceeds the reference image-token budget')
+    }
+}
+
+# @property
+craft FeatureShape__flattened(self) {
+    yield ((self["channels"] * self["height"]) * self["width"])
+}
+
+# class FeatureMap
+# NCHW feature maps stored as one flattened channel-first Tensor row per sample.
+# py-ann: tensor: Tensor
+# py-ann: channels: int
+# py-ann: height: int
+# py-ann: width: int
+craft FeatureMap____post_init__(self) {
+    if ((self["channels"] < 1) or (self["height"] < 1) or (self["width"] < 1)) {
+        # py-stmt: raise ValueError('feature-map dimensions must be positive')
+    }
+    if (self["tensor"]["shape"][1] != ((self["channels"] * self["height"]) * self["width"])) {
+        # py-stmt: raise ValueError('flattened tensor width does not match NCHW feature-map shape')
+    }
+}
+
+# @property
+craft FeatureMap__batch_size(self) {
+    yield self["tensor"]["shape"][0]
+}
+
+# class VAEOutput
+# py-ann: reconstruction: Tensor
+# py-ann: mean: Tensor
+# py-ann: log_variance: Tensor
+# py-ann: latent: Tensor
+# class TrainingHistory
+# py-ann: records: list[dict[str, float]]
+# @property
+craft TrainingHistory__final_loss(self) {
+    yield pick(self["records"], self["records"][(-1)]["loss"], math["inf"])
+}
+
+craft _make_op(data, parents, backward) {
+    make out := Tensor(data, any("(parent.requires_grad for parent in parents)"))
+    # py-assign: out._parents = tuple(parents)
+    vary _tmp_assign := tuple(parents)
+    # py-assign: out._backward = backward
+    change _tmp_assign := backward
+    yield out
+}
+
+craft _ensure_grad(tensor) {
+    if (tensor["grad"] == nothing) {
+        make _ := tensor["zero_grad"]()
+    }
+    # py-stmt: assert tensor.grad is not None
+    yield tensor["grad"]
+}
+
+craft _concat_columns(parts) {
+    if (not parts) {
+        # py-stmt: raise ValueError('column concatenation needs at least one tensor')
+    }
+    make rows := parts[0]["shape"][0]
+    if any("(part.shape[0] != rows for part in parts)") {
+        # py-stmt: raise ValueError('column concatenation row counts differ')
+    }
+    make data := "[sum((part.data[row] for part in parts), []) for row in range(rows)]"
+    make offsets := []
+    vary cursor := 0
+    each part in parts {
+        make _ := offsets["append"]([cursor, (cursor + part["shape"][1])])
+        change cursor := (cursor + part["shape"][1])
+    }
+    craft backward() {
+        each _item in zip(parts, offsets) {
+            if ((not part["requires_grad"]) or (out["grad"] == nothing)) {
+                continue
+            }
+            make grad := _ensure_grad(part)
+            each row in range(rows) {
+                each col in range(part["shape"][1]) {
+                    # py-aug: grad[row][col] += out.grad[row][start + col]
+                }
+            }
+        }
+    }
+
+    make out := _make_op(data, parts, backward)
+    yield out
+}
+
+craft _concat_rows(parts) {
+    if (not parts) {
+        # py-stmt: raise ValueError('row concatenation needs at least one tensor')
+    }
+    make width := parts[0]["shape"][1]
+    if any("(part.shape[1] != width for part in parts)") {
+        # py-stmt: raise ValueError('row concatenation column counts differ')
+    }
+    make data := "[row[:] for part in parts for row in part.data]"
+    make offsets := []
+    vary cursor := 0
+    each part in parts {
+        make _ := offsets["append"]([cursor, (cursor + part["shape"][0])])
+        change cursor := (cursor + part["shape"][0])
+    }
+    craft backward() {
+        each _item in zip(parts, offsets) {
+            if ((not part["requires_grad"]) or (out["grad"] == nothing)) {
+                continue
+            }
+            make grad := _ensure_grad(part)
+            each row in range(part["shape"][0]) {
+                each col in range(width) {
+                    # py-aug: grad[row][col] += out.grad[start + row][col]
+                }
+            }
+        }
+    }
+
+    make out := _make_op(data, parts, backward)
+    yield out
+}
+
+craft _softmax_rows(logits, row_masks) {
+    if (row_masks != nothing) {
+        if ((len(row_masks) != logits["shape"][0]) or any("(len(mask) != logits.shape[1] for mask in row_masks)")) {
+            # py-stmt: raise ValueError('softmax mask must match the logits matrix')
+        }
+        if any("(not any(mask) for mask in row_masks)") {
+            # py-stmt: raise ValueError('every softmax row must retain at least one unmasked position')
+        }
+    }
+    make probabilities := []
+    each _item in enumerate(logits["data"]) {
+        make mask := pick((row_masks != nothing), row_masks[row_index], ([true] * len(row)))
+        make valid := "[value for value, allowed in zip(row, mask) if allowed]"
+        make maximum := max(valid)
+        make exponents := "[math.exp(value - maximum) if allowed else 0.0 for value, allowed in zip(row, mask)]"
+        make denominator := sum(exponents)
+        if ((not math["isfinite"](denominator)) or (denominator <= 0)) {
+            # py-stmt: raise ValueError('softmax row has a non-finite normalizer')
+        }
+        make _ := probabilities["append"]("[value / denominator for value in exponents]")
+    }
+    craft backward() {
+        if ((not logits["requires_grad"]) or (out["grad"] == nothing)) {
+            yield nothing
+        }
+        make grad := _ensure_grad(logits)
+        each _item in enumerate(probabilities) {
+            make dot := sum("(out.grad[row_index][col] * row[col] for col in range(len(row)))")
+            each _item in enumerate(row) {
+                # py-aug: grad[row_index][col] += probability * (out.grad[row_index][col] - dot)
+            }
+        }
+    }
+
+    make out := _make_op(probabilities, [logits], backward)
+    yield out
+}
+
+craft _clamp(value, minimum, maximum) {
+    if ((not math["isfinite"](minimum)) or (not math["isfinite"](maximum)) or (minimum >= maximum)) {
+        # py-stmt: raise ValueError('clamp bounds must be finite and increasing')
+    }
+    make data := "[[min(maximum, max(minimum, item)) for item in row] for row in value.data]"
+    craft backward() {
+        if ((not value["requires_grad"]) or (out["grad"] == nothing)) {
+            yield nothing
+        }
+        make grad := _ensure_grad(value)
+        each row in range(value["shape"][0]) {
+            each col in range(value["shape"][1]) {
+                if ((minimum < value["data"][row][col]) and (value["data"][row][col] < maximum)) {
+                    # py-aug: grad[row][col] += out.grad[row][col]
+                }
+            }
+        }
+    }
+
+    make out := _make_op(data, [value], backward)
+    yield out
+}
+
+craft _feature_add(left, right) {
+    if ([left["channels"], left["height"], left["width"], left["batch_size"]] != [right["channels"], right["height"], right["width"], right["batch_size"]]) {
+        # py-stmt: raise ValueError('feature-map addition requires identical NCHW shapes')
+    }
+    yield FeatureMap((left["tensor"] + right["tensor"]), left["channels"], left["height"], left["width"])
+}
+
+craft add_channel_condition(feature, condition) {
+    # Add one [batch, channels] embedding vector to each spatial position.
+    if (condition["shape"] != [feature["batch_size"], feature["channels"]]) {
+        # py-stmt: raise ValueError('condition must have shape [batch, feature_channels]')
+    }
+    make positions := (feature["height"] * feature["width"])
+    make data := []
+    each batch in range(feature["batch_size"]) {
+        make row := []
+        each channel in range(feature["channels"]) {
+            make bias := condition["data"][batch][channel]
+            make start := (channel * positions)
+            make _ := row["extend"]("(value + bias for value in feature.tensor.data[batch][start:start + positions])")
+        }
+        make _ := data["append"](row)
+    }
+    craft backward() {
+        if (out["grad"] == nothing) {
+            yield nothing
+        }
+        make feature_grad := pick(feature["tensor"]["requires_grad"], _ensure_grad(feature["tensor"]), nothing)
+        make condition_grad := pick(condition["requires_grad"], _ensure_grad(condition), nothing)
+        if ((feature_grad == nothing) and (condition_grad == nothing)) {
+            yield nothing
+        }
+        each batch in range(feature["batch_size"]) {
+            each channel in range(feature["channels"]) {
+                make start := (channel * positions)
+                make values := out["grad"][batch][slice_range(start, (start + positions))]
+                if (feature_grad != nothing) {
+                    each _item in enumerate(values) {
+                        # py-aug: feature_grad[batch][start + offset] += value
+                    }
+                }
+                if (condition_grad != nothing) {
+                    # py-aug: condition_grad[batch][channel] += sum(values)
+                }
+            }
+        }
+    }
+
+    make out := _make_op(data, [feature["tensor"], condition], backward)
+    yield FeatureMap(out, feature["channels"], feature["height"], feature["width"])
+}
+
+craft avg_pool2d(feature, kernel_size, stride) {
+    if ((kernel_size < 1) or (stride < 1)) {
+        # py-stmt: raise ValueError('pool kernel and stride must be positive')
+    }
+    make out_h := (((feature["height"] - kernel_size) // stride) + 1)
+    make out_w := (((feature["width"] - kernel_size) // stride) + 1)
+    if ((out_h < 1) or (out_w < 1)) {
+        # py-stmt: raise ValueError('pool window is larger than the feature map')
+    }
+    # py-assign: in_h, in_w, channels = (feature.height, feature.width, feature.channels)
+    vary _tmp_assign := [feature["height"], feature["width"], feature["channels"]]
+    make in_h := _tmp_assign[0]
+    make in_w := _tmp_assign[1]
+    make channels := _tmp_assign[2]
+    # py-assign: in_plane, out_plane = (in_h * in_w, out_h * out_w)
+    change _tmp_assign := [(in_h * in_w), (out_h * out_w)]
+    make in_plane := _tmp_assign[0]
+    make out_plane := _tmp_assign[1]
+    make divisor := float((kernel_size * kernel_size))
+    make data := []
+    each batch in range(feature["batch_size"]) {
+        make output := []
+        make source := feature["tensor"]["data"][batch]
+        each channel in range(channels) {
+            make base := (channel * in_plane)
+            each oy in range(out_h) {
+                each ox in range(out_w) {
+                    vary total := 0.0
+                    each ky in range(kernel_size) {
+                        each kx in range(kernel_size) {
+                            # py-assign: iy, ix = (oy * stride + ky, ox * stride + kx)
+                            change _tmp_assign := [((oy * stride) + ky), ((ox * stride) + kx)]
+                            make iy := _tmp_assign[0]
+                            make ix := _tmp_assign[1]
+                            change total := (total + source[((base + (iy * in_w)) + ix)])
+                        }
+                    }
+                    make _ := output["append"]((total / divisor))
+                }
+            }
+        }
+        make _ := data["append"](output)
+    }
+    craft backward() {
+        if ((not feature["tensor"]["requires_grad"]) or (out["grad"] == nothing)) {
+            yield nothing
+        }
+        make grad := _ensure_grad(feature["tensor"])
+        each batch in range(feature["batch_size"]) {
+            each channel in range(channels) {
+                make in_base := (channel * in_plane)
+                make out_base := (channel * out_plane)
+                each oy in range(out_h) {
+                    each ox in range(out_w) {
+                        make value := (out["grad"][batch][((out_base + (oy * out_w)) + ox)] / divisor)
+                        each ky in range(kernel_size) {
+                            each kx in range(kernel_size) {
+                                # py-assign: iy, ix = (oy * stride + ky, ox * stride + kx)
+                                vary _tmp_assign := [((oy * stride) + ky), ((ox * stride) + kx)]
+                                make iy := _tmp_assign[0]
+                                make ix := _tmp_assign[1]
+                                # py-aug: grad[batch][in_base + iy * in_w + ix] += value
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    make out := _make_op(data, [feature["tensor"]], backward)
+    yield FeatureMap(out, channels, out_h, out_w)
+}
+
+craft nearest_upsample2d(feature, scale_factor) {
+    if ((scale_factor < 1) or (scale_factor > 4)) {
+        # py-stmt: raise ValueError('nearest upsample factor must be in 1..4')
+    }
+    # py-assign: in_h, in_w, channels = (feature.height, feature.width, feature.channels)
+    vary _tmp_assign := [feature["height"], feature["width"], feature["channels"]]
+    make in_h := _tmp_assign[0]
+    make in_w := _tmp_assign[1]
+    make channels := _tmp_assign[2]
+    # py-assign: out_h, out_w = (in_h * scale_factor, in_w * scale_factor)
+    change _tmp_assign := [(in_h * scale_factor), (in_w * scale_factor)]
+    make out_h := _tmp_assign[0]
+    make out_w := _tmp_assign[1]
+    # py-assign: in_plane, out_plane = (in_h * in_w, out_h * out_w)
+    change _tmp_assign := [(in_h * in_w), (out_h * out_w)]
+    make in_plane := _tmp_assign[0]
+    make out_plane := _tmp_assign[1]
+    make data := []
+    each batch in range(feature["batch_size"]) {
+        make row := []
+        each channel in range(channels) {
+            make base := (channel * in_plane)
+            each oy in range(out_h) {
+                make iy := (oy // scale_factor)
+                each ox in range(out_w) {
+                    make ix := (ox // scale_factor)
+                    make _ := row["append"](feature["tensor"]["data"][batch][((base + (iy * in_w)) + ix)])
+                }
+            }
+        }
+        make _ := data["append"](row)
+    }
+    craft backward() {
+        if ((not feature["tensor"]["requires_grad"]) or (out["grad"] == nothing)) {
+            yield nothing
+        }
+        make grad := _ensure_grad(feature["tensor"])
+        each batch in range(feature["batch_size"]) {
+            each channel in range(channels) {
+                make in_base := (channel * in_plane)
+                make out_base := (channel * out_plane)
+                each oy in range(out_h) {
+                    make iy := (oy // scale_factor)
+                    each ox in range(out_w) {
+                        make ix := (ox // scale_factor)
+                        # py-aug: grad[batch][in_base + iy * in_w + ix] += out.grad[batch][out_base + oy * out_w + ox]
+                    }
+                }
+            }
+        }
+    }
+
+    make out := _make_op(data, [feature["tensor"]], backward)
+    yield FeatureMap(out, channels, out_h, out_w)
+}
+
+craft feature_map_to_tokens(feature) {
+    # Convert NCHW flattened maps into [batch * spatial, channels] tokens.
+    make positions := (feature["height"] * feature["width"])
+    make data := []
+    each batch in range(feature["batch_size"]) {
+        each position in range(positions) {
+            make _ := data["append"]("[feature.tensor.data[batch][channel * positions + position] for channel in range(feature.channels)]")
+        }
+    }
+    craft backward() {
+        if ((not feature["tensor"]["requires_grad"]) or (out["grad"] == nothing)) {
+            yield nothing
+        }
+        make grad := _ensure_grad(feature["tensor"])
+        each batch in range(feature["batch_size"]) {
+            each position in range(positions) {
+                make out_row := ((batch * positions) + position)
+                each channel in range(feature["channels"]) {
+                    # py-aug: grad[batch][channel * positions + position] += out.grad[out_row][channel]
+                }
+            }
+        }
+    }
+
+    make out := _make_op(data, [feature["tensor"]], backward)
+    yield out
+}
+
+craft tokens_to_feature_map(tokens, batch_size, height, width) {
+    make positions := (height * width)
+    if ((positions < 1) or (batch_size < 1) or (tokens["shape"][0] != (batch_size * positions))) {
+        # py-stmt: raise ValueError('token row count does not match batch and spatial dimensions')
+    }
+    make channels := tokens["shape"][1]
+    make data := []
+    each batch in range(batch_size) {
+        make row := ([0.0] * (channels * positions))
+        each position in range(positions) {
+            make source := tokens["data"][((batch * positions) + position)]
+            each channel in range(channels) {
+                # py-assign: row[channel * positions + position] = source[channel]
+                vary _tmp_assign := source[channel]
+            }
+        }
+        make _ := data["append"](row)
+    }
+    craft backward() {
+        if ((not tokens["requires_grad"]) or (out["grad"] == nothing)) {
+            yield nothing
+        }
+        make grad := _ensure_grad(tokens)
+        each batch in range(batch_size) {
+            each position in range(positions) {
+                each channel in range(channels) {
+                    # py-aug: grad[batch * positions + position][channel] += out.grad[batch][channel * positions + position]
+                }
+            }
+        }
+    }
+
+    make out := _make_op(data, [tokens], backward)
+    yield FeatureMap(out, channels, height, width)
+}
+
+# class Conv2d
+# Differentiable NCHW convolution implemented through im2col and Reaper matmul.
+craft Conv2d____init__(self, input_channels, output_channels, kernel_size, stride, padding, seed) {
+    if (min(input_channels, output_channels, kernel_size, stride) < 1) {
+        # py-stmt: raise ValueError('convolution dimensions and stride must be positive')
+    }
+    # py-assign: self.input_channels = input_channels
+    vary _tmp_assign := input_channels
+    # py-assign: self.output_channels = output_channels
+    change _tmp_assign := output_channels
+    # py-assign: self.kernel_size = kernel_size
+    change _tmp_assign := kernel_size
+    # py-assign: self.stride = stride
+    change _tmp_assign := stride
+    # py-assign: self.padding = kernel_size // 2 if padding is None else padding
+    change _tmp_assign := pick((padding == nothing), (kernel_size // 2), padding)
+    if ((self["padding"] < 0) or (self["padding"] > kernel_size)) {
+        # py-stmt: raise ValueError('convolution padding is outside supported bounds')
+    }
+    make rng := random["Random"](seed)
+    make fan_in := ((input_channels * kernel_size) * kernel_size)
+    make scale := math["sqrt"]((2.0 / fan_in))
+    # py-assign: self.weight = Tensor([[rng.uniform(-scale, scale) for _ in range(output_channels)] for _ in range(fan_in)], True)
+    change _tmp_assign := Tensor("[[rng.uniform(-scale, scale) for _ in range(output_channels)] for _ in range(fan_in)]", true)
+    # py-assign: self.bias = Tensor([[0.0] * output_channels], True)
+    change _tmp_assign := Tensor([([0.0] * output_channels)], true)
+}
+
+craft Conv2d____call__(self, feature) {
+    if (feature["channels"] != self["input_channels"]) {
+        # py-stmt: raise ValueError('Conv2d input channel count mismatch')
+    }
+    # py-assign: batch, channels, height, width = (feature.batch_size, feature.channels, feature.height, feature.width)
+    vary _tmp_assign := [feature["batch_size"], feature["channels"], feature["height"], feature["width"]]
+    make batch := _tmp_assign[0]
+    make channels := _tmp_assign[1]
+    make height := _tmp_assign[2]
+    make width := _tmp_assign[3]
+    # py-assign: kernel, stride, padding = (self.kernel_size, self.stride, self.padding)
+    change _tmp_assign := [self["kernel_size"], self["stride"], self["padding"]]
+    make kernel := _tmp_assign[0]
+    make stride := _tmp_assign[1]
+    make padding := _tmp_assign[2]
+    make out_h := ((((height + (2 * padding)) - kernel) // stride) + 1)
+    make out_w := ((((width + (2 * padding)) - kernel) // stride) + 1)
+    if ((out_h < 1) or (out_w < 1)) {
+        # py-stmt: raise ValueError('Conv2d kernel produces an empty feature map')
+    }
+    make positions := (out_h * out_w)
+    make input_plane := (height * width)
+    make patch_width := ((channels * kernel) * kernel)
+    make patches := []
+    each batch_index in range(batch) {
+        make source := feature["tensor"]["data"][batch_index]
+        each oy in range(out_h) {
+            each ox in range(out_w) {
+                make patch := []
+                each channel in range(channels) {
+                    make channel_base := (channel * input_plane)
+                    each ky in range(kernel) {
+                        make iy := (((oy * stride) + ky) - padding)
+                        each kx in range(kernel) {
+                            make ix := (((ox * stride) + kx) - padding)
+                            if (((0 <= iy) and (iy < height)) and ((0 <= ix) and (ix < width))) {
+                                make _ := patch["append"](source[((channel_base + (iy * width)) + ix)])
+                            } else {
+                                make _ := patch["append"](0.0)
+                            }
+                        }
+                    }
+                }
+                make _ := patches["append"](patch)
+            }
+        }
+    }
+    craft patch_backward() {
+        if ((not feature["tensor"]["requires_grad"]) or (patch_tensor["grad"] == nothing)) {
+            yield nothing
+        }
+        make grad := _ensure_grad(feature["tensor"])
+        vary row_index := 0
+        each batch_index in range(batch) {
+            each oy in range(out_h) {
+                each ox in range(out_w) {
+                    make patch_grad := patch_tensor["grad"][row_index]
+                    vary cursor := 0
+                    each channel in range(channels) {
+                        make channel_base := (channel * input_plane)
+                        each ky in range(kernel) {
+                            make iy := (((oy * stride) + ky) - padding)
+                            each kx in range(kernel) {
+                                make ix := (((ox * stride) + kx) - padding)
+                                if (((0 <= iy) and (iy < height)) and ((0 <= ix) and (ix < width))) {
+                                    # py-aug: grad[batch_index][channel_base + iy * width + ix] += patch_grad[cursor]
+                                }
+                                change cursor := (cursor + 1)
+                            }
+                        }
+                    }
+                    change row_index := (row_index + 1)
+                }
+            }
+        }
+    }
+
+    make patch_tensor := _make_op(patches, [feature["tensor"]], patch_backward)
+    make convolved := (bin_op("MatMult", patch_tensor, self["weight"]) + self["bias"])
+    make data := []
+    each batch_index in range(batch) {
+        make row := ([0.0] * (self["output_channels"] * positions))
+        each position in range(positions) {
+            make source_row := convolved["data"][((batch_index * positions) + position)]
+            each channel in range(self["output_channels"]) {
+                # py-assign: row[channel * positions + position] = source_row[channel]
+                change _tmp_assign := source_row[channel]
+            }
+        }
+        make _ := data["append"](row)
+    }
+    craft pack_backward() {
+        if ((not convolved["requires_grad"]) or (packed["grad"] == nothing)) {
+            yield nothing
+        }
+        make grad := _ensure_grad(convolved)
+        each batch_index in range(batch) {
+            each position in range(positions) {
+                make target_row := ((batch_index * positions) + position)
+                each channel in range(self["output_channels"]) {
+                    # py-aug: grad[target_row][channel] += packed.grad[batch_index][channel * positions + position]
+                }
+            }
+        }
+    }
+
+    make packed := _make_op(data, [convolved], pack_backward)
+    yield FeatureMap(packed, self["output_channels"], out_h, out_w)
+}
+
+craft Conv2d__named_parameters(self, prefix) {
+    yield {text(text(prefix) ++ ".weight"): self["weight"], text(text(prefix) ++ ".bias"): self["bias"]}
+}
+
+craft _feature_relu(feature) {
+    yield FeatureMap(feature["tensor"]["relu"](), feature["channels"], feature["height"], feature["width"])
+}
+
+craft _feature_sigmoid(feature) {
+    yield FeatureMap(feature["tensor"]["sigmoid"](), feature["channels"], feature["height"], feature["width"])
+}
+
+craft _feature_tanh(feature) {
+    yield FeatureMap(feature["tensor"]["tanh"](), feature["channels"], feature["height"], feature["width"])
+}
+
+# class LayerNorm
+craft LayerNorm____init__(self, width) {
+    if (width < 1) {
+        # py-stmt: raise ValueError('LayerNorm width must be positive')
+    }
+    # py-assign: self.width = width
+    vary _tmp_assign := width
+    # py-assign: self.scale = Tensor([[1.0] * width], True)
+    change _tmp_assign := Tensor([([1.0] * width)], true)
+    # py-assign: self.bias = Tensor([[0.0] * width], True)
+    change _tmp_assign := Tensor([([0.0] * width)], true)
+}
+
+craft LayerNorm____call__(self, value, epsilon) {
+    if (value["shape"][1] != self["width"]) {
+        # py-stmt: raise ValueError('LayerNorm input width mismatch')
+    }
+    if ((epsilon <= 0) or (not math["isfinite"](epsilon))) {
+        # py-stmt: raise ValueError('LayerNorm epsilon must be finite and positive')
+    }
+    make normalized := []
+    make inverse_std := []
+    each row in value["data"] {
+        make mean := (sum(row) / self["width"])
+        make variance := (sum("((item - mean) ** 2 for item in row)") / self["width"])
+        make inv := (1.0 / math["sqrt"]((variance + epsilon)))
+        make _ := inverse_std["append"](inv)
+        make _ := normalized["append"]("[(item - mean) * inv for item in row]")
+    }
+    make output := "[[normalized[r][c] * self.scale.data[0][c] + self.bias.data[0][c] for c in range(self.width)] for r in range(value.shape[0])]"
+    craft backward() {
+        if (out["grad"] == nothing) {
+            yield nothing
+        }
+        make value_grad := pick(value["requires_grad"], _ensure_grad(value), nothing)
+        make scale_grad := pick(self["scale"]["requires_grad"], _ensure_grad(self["scale"]), nothing)
+        make bias_grad := pick(self["bias"]["requires_grad"], _ensure_grad(self["bias"]), nothing)
+        each row_index in range(value["shape"][0]) {
+            make dy := out["grad"][row_index]
+            make dxhat := "[dy[c] * self.scale.data[0][c] for c in range(self.width)]"
+            if (scale_grad != nothing) {
+                each col in range(self["width"]) {
+                    # py-aug: scale_grad[0][col] += dy[col] * normalized[row_index][col]
+                }
+            }
+            if (bias_grad != nothing) {
+                each col in range(self["width"]) {
+                    # py-aug: bias_grad[0][col] += dy[col]
+                }
+            }
+            if (value_grad != nothing) {
+                make mean_dxhat := (sum(dxhat) / self["width"])
+                make mean_dxhat_xhat := (sum("(dxhat[c] * normalized[row_index][c] for c in range(self.width))") / self["width"])
+                make inv := inverse_std[row_index]
+                each col in range(self["width"]) {
+                    # py-aug: value_grad[row_index][col] += inv * (dxhat[col] - mean_dxhat - normalized[row_index][col] * mean_dxhat_xhat)
+                }
+            }
+        }
+    }
+
+    make out := _make_op(output, [value, self["scale"], self["bias"]], backward)
+    yield out
+}
+
+craft LayerNorm__named_parameters(self, prefix) {
+    yield {text(text(prefix) ++ ".scale"): self["scale"], text(text(prefix) ++ ".bias"): self["bias"]}
+}
+
+craft sinusoidal_time_embedding(timesteps, width) {
+    if (width < 2) {
+        # py-stmt: raise ValueError('time embedding width must be at least two')
+    }
+    make half := (width // 2)
+    make rows := []
+    each timestep in timesteps {
+        if ((not isinstance(timestep, int)) or (timestep < 0)) {
+            # py-stmt: raise ValueError('timesteps must be nonnegative integers')
+        }
+        make row := []
+        each index in range(half) {
+            make frequency := math["exp"]((((-math["log"](10000.0)) * index) / max(1, (half - 1))))
+            make angle := (float(timestep) * frequency)
+            make _ := row["extend"]([math["sin"](angle), math["cos"](angle)])
+        }
+        if (width % 2) {
+            make _ := row["append"](0.0)
+        }
+        make _ := rows["append"](row[slice_range(0, width)])
+    }
+    if (not rows) {
+        # py-stmt: raise ValueError('at least one timestep is required')
+    }
+    yield Tensor(rows)
+}
+
+# class CaptionTokenizer
+# Deterministic word-level tokenizer for locally paired image captions.
+make RESERVED := ["<pad>", "<unk>", "<bos>", "<eos>"]
+craft CaptionTokenizer____init__(self, vocabulary, max_tokens) {
+    make words := list(vocabulary)
+    if ((len(words) < len(self["RESERVED"])) or (tuple(words[slice_range(0, 4)]) != self["RESERVED"])) {
+        # py-stmt: raise ValueError('caption vocabulary must start with PAD/UNK/BOS/EOS tokens')
+    }
+    if ((len(set(words)) != len(words)) or (max_tokens < 4) or (max_tokens > MAX_ATTENTION_TOKENS)) {
+        # py-stmt: raise ValueError('caption vocabulary or max token count is invalid')
+    }
+    # py-assign: self.vocabulary = tuple(words)
+    vary _tmp_assign := tuple(words)
+    # py-assign: self.lookup = {word: index for index, word in enumerate(words)}
+    change _tmp_assign := "{word: index for index, word in enumerate(words)}"
+    # py-assign: self.max_tokens = max_tokens
+    change _tmp_assign := max_tokens
+}
+
+# @staticmethod
+craft CaptionTokenizer__tokenize(caption) {
+    if ((not isinstance(caption, str)) or (len(caption) > 4096)) {
+        # py-stmt: raise ValueError('each caption must be text of at most 4096 characters')
+    }
+    yield re["findall"]("[\\w']+", caption["casefold"](), re["UNICODE"])
+}
+
+# @classmethod
+craft CaptionTokenizer__fit(cls, captions, max_vocab, max_tokens) {
+    if ((not captions) or (max_vocab < len(cls["RESERVED"])) or (max_vocab > 32768)) {
+        # py-stmt: raise ValueError('caption corpus or vocabulary size is outside bounds')
+    }
+    make frequencies := {}
+    each caption in captions {
+        each token in cls["tokenize"](caption) {
+            # py-assign: frequencies[token] = frequencies.get(token, 0) + 1
+            vary _tmp_assign := (frequencies["get"](token, 0) + 1)
+        }
+    }
+    make ordered := sorted(frequencies["items"](), "lambda item: (-item[1], item[0])")
+    make vocabulary := list(cls["RESERVED"])
+    make _ := vocabulary["extend"]("(token for token, _count in ordered if token not in cls.RESERVED)")
+    yield cls(vocabulary[slice_range(0, max_vocab)], max_tokens)
+}
+
+craft CaptionTokenizer__encode_batch(self, captions) {
+    if (not captions) {
+        # py-stmt: raise ValueError('at least one caption is required')
+    }
+    make token_rows := []
+    make masks := []
+    each caption in captions {
+        make words := self["tokenize"](caption)
+        make body := "[self.lookup.get(word, 1) for word in words[:self.max_tokens - 2]]"
+        make sequence := (([2] + body) + [3])
+        make valid := len(sequence)
+        make _ := sequence["extend"](([0] * (self["max_tokens"] - valid)))
+        make _ := token_rows["append"](sequence)
+        make _ := masks["append"]((([true] * valid) + ([false] * (self["max_tokens"] - valid))))
+    }
+    yield [token_rows, masks]
+}
+
+# class TextConditioner(Model)
+# Trainable token and position embeddings for locally captioned image datasets.
+make name := "Reaper Caption Embeddings"
+make model_id := "reaper-caption-embeddings-v1"
+craft TextConditioner____init__(self, vocabulary_size, embedding_width, max_tokens, seed) {
+    if ((vocabulary_size < 4) or (vocabulary_size > 32768)) {
+        # py-stmt: raise ValueError('caption vocabulary size must be in 4..32768')
+    }
+    if ((embedding_width < 4) or (max_tokens < 4) or (max_tokens > MAX_ATTENTION_TOKENS)) {
+        # py-stmt: raise ValueError('caption embedding width or token budget is invalid')
+    }
+    make rng := random["Random"](seed)
+    # py-assign: self.vocabulary_size = vocabulary_size
+    vary _tmp_assign := vocabulary_size
+    # py-assign: self.embedding_width = embedding_width
+    change _tmp_assign := embedding_width
+    # py-assign: self.max_tokens = max_tokens
+    change _tmp_assign := max_tokens
+    # py-assign: self.embedding = Tensor([[rng.uniform(-0.04, 0.04) for _ in range(embedding_width)] for _ in range(vocabulary_size)], True)
+    change _tmp_assign := Tensor("[[rng.uniform(-0.04, 0.04) for _ in range(embedding_width)] for _ in range(vocabulary_size)]", true)
+    # py-assign: self.position = Tensor([[rng.uniform(-0.02, 0.02) for _ in range(embedding_width)] for _ in range(max_tokens)], True)
+    change _tmp_assign := Tensor("[[rng.uniform(-0.02, 0.02) for _ in range(embedding_width)] for _ in range(max_tokens)]", true)
+    # py-assign: self.norm = LayerNorm(embedding_width)
+    change _tmp_assign := LayerNorm(embedding_width)
+}
+
+craft TextConditioner____call__(self, token_ids) {
+    if (not token_ids) {
+        # py-stmt: raise ValueError('caption token batch is empty')
+    }
+    make sequence_length := len(token_ids[0])
+    if (not ((1 <= sequence_length) and (sequence_length <= self["max_tokens"]))) {
+        # py-stmt: raise ValueError('caption sequence length exceeds the model token budget')
+    }
+    if any("(len(row) != sequence_length for row in token_ids)") {
+        # py-stmt: raise ValueError('caption token rows must have equal length')
+    }
+    make flat_ids := []
+    make position_ids := []
+    each row in token_ids {
+        each _item in enumerate(row) {
+            if ((not isinstance(token, int)) or isinstance(token, bool) or (not ((0 <= token) and (token < self["vocabulary_size"])))) {
+                # py-stmt: raise ValueError('caption token id is outside the learned vocabulary')
+            }
+            make _ := flat_ids["append"](token)
+            make _ := position_ids["append"](position)
+        }
+    }
+    make word_vectors := self["embedding"]["rows"](flat_ids)
+    make position_vectors := self["position"]["rows"](position_ids)
+    yield self["norm"]((word_vectors + position_vectors))
+}
+
+craft TextConditioner__named_parameters(self) {
+    yield {"embedding": self["embedding"], "position": self["position"]}
+}
+
+# class MultiHeadAttention
+# Differentiable multi-head self/cross-attention over bounded image tokens.
+craft MultiHeadAttention____init__(self, query_width, heads, rng, context_width, max_tokens) {
+    change context_width := pick((context_width == nothing), query_width, context_width)
+    if ((query_width < 1) or (heads < 1) or (query_width % heads)) {
+        # py-stmt: raise ValueError('attention width must be divisible by a positive head count')
+    }
+    if ((context_width < 1) or (max_tokens < 1)) {
+        # py-stmt: raise ValueError('attention context width and token budget must be positive')
+    }
+    # py-assign: self.query_width = query_width
+    vary _tmp_assign := query_width
+    # py-assign: self.context_width = context_width
+    change _tmp_assign := context_width
+    # py-assign: self.heads = heads
+    change _tmp_assign := heads
+    # py-assign: self.head_width = query_width // heads
+    change _tmp_assign := (query_width // heads)
+    # py-assign: self.max_tokens = max_tokens
+    change _tmp_assign := max_tokens
+    # py-assign: self.query = Linear(query_width, query_width, rng)
+    change _tmp_assign := Linear(query_width, query_width, rng)
+    # py-assign: self.key = Linear(context_width, query_width, rng)
+    change _tmp_assign := Linear(context_width, query_width, rng)
+    # py-assign: self.value = Linear(context_width, query_width, rng)
+    change _tmp_assign := Linear(context_width, query_width, rng)
+    # py-assign: self.output = Linear(query_width, query_width, rng)
+    change _tmp_assign := Linear(query_width, query_width, rng)
+    # py-assign: self.norm = LayerNorm(query_width)
+    change _tmp_assign := LayerNorm(query_width)
+}
+
+craft MultiHeadAttention____call__(self, feature, context, context_length, context_mask) {
+    make query_length := (feature["height"] * feature["width"])
+    if (query_length > self["max_tokens"]) {
+        # py-stmt: raise ValueError(f'attention query has {query_length} tokens; limit is {self.max_tokens}')
+    }
+    make query_tokens := feature_map_to_tokens(feature)
+    if (context == nothing) {
+        make context_tokens := query_tokens
+        change context_length := query_length
+    } else {
+        if ((context_length == nothing) or (context_length < 1)) {
+            # py-stmt: raise ValueError('cross-attention requires an explicit context_length')
+        }
+        if (context["shape"][0] != (feature["batch_size"] * context_length)) {
+            # py-stmt: raise ValueError('cross-attention context rows do not match batch * context_length')
+        }
+        if (context["shape"][1] != self["context_width"]) {
+            # py-stmt: raise ValueError('cross-attention context width mismatch')
+        }
+        if (context_length > self["max_tokens"]) {
+            # py-stmt: raise ValueError('cross-attention context exceeds the token budget')
+        }
+        if (context_mask != nothing) {
+            if ((len(context_mask) != feature["batch_size"]) or any("(len(mask) != context_length or not any(mask) for mask in context_mask)")) {
+                # py-stmt: raise ValueError('cross-attention mask must contain one non-empty mask per batch item')
+            }
+        }
+    }
+    make queries := self["query"](query_tokens)
+    make keys := self["key"](context_tokens)
+    make values := self["value"](context_tokens)
+    make batch_outputs := []
+    make scale := (1.0 / math["sqrt"](self["head_width"]))
+    each batch_index in range(feature["batch_size"]) {
+        make query_indices := list(range((batch_index * query_length), ((batch_index + 1) * query_length)))
+        make key_indices := list(range((batch_index * context_length), ((batch_index + 1) * context_length)))
+        make query_batch := queries["rows"](query_indices)
+        make key_batch := keys["rows"](key_indices)
+        make value_batch := values["rows"](key_indices)
+        make head_outputs := []
+        each head in range(self["heads"]) {
+            make start := (head * self["head_width"])
+            make end := (start + self["head_width"])
+            make q := query_batch["slice_columns"](start, end)
+            make k := key_batch["slice_columns"](start, end)
+            make v := value_batch["slice_columns"](start, end)
+            make scores := (bin_op("MatMult", q, k["T"]) * scale)
+            vary row_masks := nothing
+            if (context_mask != nothing) {
+                change row_masks := "[context_mask[batch_index] for _ in range(query_length)]"
+            }
+            make probabilities := _softmax_rows(scores, row_masks)
+            make _ := head_outputs["append"](bin_op("MatMult", probabilities, v))
+        }
+        make _ := batch_outputs["append"](_concat_columns(head_outputs))
+    }
+    make attended := _concat_rows(batch_outputs)
+    make projected := self["output"](attended)
+    make normalized := self["norm"]((projected + query_tokens))
+    yield tokens_to_feature_map(normalized, feature["batch_size"], feature["height"], feature["width"])
+}
+
+craft MultiHeadAttention__named_parameters(self, prefix) {
+    make result := {}
+    make _ := result["update"](self["query"]["named_parameters"](text(prefix) ++ ".query"))
+    make _ := result["update"](self["key"]["named_parameters"](text(prefix) ++ ".key"))
+    make _ := result["update"](self["value"]["named_parameters"](text(prefix) ++ ".value"))
+    make _ := result["update"](self["output"]["named_parameters"](text(prefix) ++ ".output"))
+    make _ := result["update"](self["norm"]["named_parameters"](text(prefix) ++ ".norm"))
+    yield result
+}
+
+# class ResidualConvBlock
+craft ResidualConvBlock____init__(self, input_channels, output_channels, time_width, rng, seed) {
+    # py-assign: self.conv1 = Conv2d(input_channels, output_channels, 3, padding=1, seed=seed)
+    vary _tmp_assign := Conv2d(input_channels, output_channels, 3, 1, seed)
+    # py-assign: self.conv2 = Conv2d(output_channels, output_channels, 3, padding=1, seed=seed + 1)
+    change _tmp_assign := Conv2d(output_channels, output_channels, 3, 1, (seed + 1))
+    # py-assign: self.skip = None if input_channels == output_channels else Conv2d(input_channels, output_channels, 1, padding=0, seed=seed + 2)
+    change _tmp_assign := pick((input_channels == output_channels), nothing, Conv2d(input_channels, output_channels, 1, 0, (seed + 2)))
+    # py-assign: self.time_projection = Linear(time_width, output_channels, rng)
+    change _tmp_assign := Linear(time_width, output_channels, rng)
+}
+
+craft ResidualConvBlock____call__(self, feature, time_embedding) {
+    vary hidden := _feature_relu(self["conv1"](feature))
+    make condition := self["time_projection"](time_embedding)
+    change hidden := _feature_relu(add_channel_condition(hidden, condition))
+    change hidden := self["conv2"](hidden)
+    make residual := pick((self["skip"] == nothing), feature, self["skip"](feature))
+    yield _feature_relu(_feature_add(hidden, residual))
+}
+
+craft ResidualConvBlock__named_parameters(self, prefix) {
+    make result := {}
+    make _ := result["update"](self["conv1"]["named_parameters"](text(prefix) ++ ".conv1"))
+    make _ := result["update"](self["conv2"]["named_parameters"](text(prefix) ++ ".conv2"))
+    make _ := result["update"](self["time_projection"]["named_parameters"](text(prefix) ++ ".time"))
+    if (self["skip"] != nothing) {
+        make _ := result["update"](self["skip"]["named_parameters"](text(prefix) ++ ".skip"))
+    }
+    yield result
+}
+
+# class ReaperDiffusionUNet(Model)
+# Compact residual convolutional denoiser with bottleneck self-attention.
+make name := "Reaper Diffusion U-Net"
+make model_id := "reaper-latent-ddpm-v2"
+craft ReaperDiffusionUNet____init__(self, image_shape, base_channels, time_width, heads, seed, vocabulary_size, max_text_tokens) {
+    if ((base_channels < 4) or (base_channels > 32) or (time_width < 8)) {
+        # py-stmt: raise ValueError('U-Net channels/time embedding are outside the reference profile')
+    }
+    if ((heads < 1) or ((base_channels * 2) % heads)) {
+        # py-stmt: raise ValueError('attention head count must divide the U-Net bottleneck channels')
+    }
+    if ((image_shape["height"] < 2) or (image_shape["width"] < 2)) {
+        # py-stmt: raise ValueError('diffusion latent map must be at least 2x2')
+    }
+    make rng := random["Random"](seed)
+    # py-assign: self.image_shape = image_shape
+    vary _tmp_assign := image_shape
+    # py-assign: self.base_channels = base_channels
+    change _tmp_assign := base_channels
+    # py-assign: self.time_width = time_width
+    change _tmp_assign := time_width
+    # py-assign: self.heads = heads
+    change _tmp_assign := heads
+    if ((vocabulary_size < 0) or (vocabulary_size > 32768)) {
+        # py-stmt: raise ValueError('text vocabulary size must be zero (unconditional) or in 4..32768')
+    }
+    # py-assign: self.vocabulary_size = vocabulary_size
+    change _tmp_assign := vocabulary_size
+    # py-assign: self.max_text_tokens = max_text_tokens
+    change _tmp_assign := max_text_tokens
+    # py-assign: self.text_conditioner = TextConditioner(vocabulary_size, base_channels * 2, max_text_tokens, seed + 70) if vocabulary_size else None
+    change _tmp_assign := pick(vocabulary_size, TextConditioner(vocabulary_size, (base_channels * 2), max_text_tokens, (seed + 70)), nothing)
+    # py-assign: self.cross_attention = MultiHeadAttention(base_channels * 2, heads, rng, context_width=base_channels * 2, max_tokens=MAX_ATTENTION_TOKENS) if vocabulary_size else None
+    change _tmp_assign := pick(vocabulary_size, MultiHeadAttention((base_channels * 2), heads, rng, (base_channels * 2), MAX_ATTENTION_TOKENS), nothing)
+    # py-assign: self.time1 = Linear(time_width, time_width, rng)
+    change _tmp_assign := Linear(time_width, time_width, rng)
+    # py-assign: self.time2 = Linear(time_width, time_width, rng)
+    change _tmp_assign := Linear(time_width, time_width, rng)
+    # py-assign: self.input = Conv2d(image_shape.channels, base_channels, 3, padding=1, seed=seed + 1)
+    change _tmp_assign := Conv2d(image_shape["channels"], base_channels, 3, 1, (seed + 1))
+    # py-assign: self.block1 = ResidualConvBlock(base_channels, base_channels, time_width, rng, seed + 10)
+    change _tmp_assign := ResidualConvBlock(base_channels, base_channels, time_width, rng, (seed + 10))
+    # py-assign: self.down = Conv2d(base_channels, base_channels * 2, 3, stride=1, padding=1, seed=seed + 20)
+    change _tmp_assign := Conv2d(base_channels, (base_channels * 2), 3, 1, 1, (seed + 20))
+    # py-assign: self.block2 = ResidualConvBlock(base_channels * 2, base_channels * 2, time_width, rng, seed + 30)
+    change _tmp_assign := ResidualConvBlock((base_channels * 2), (base_channels * 2), time_width, rng, (seed + 30))
+    # py-assign: self.attention = MultiHeadAttention(base_channels * 2, heads, rng)
+    change _tmp_assign := MultiHeadAttention((base_channels * 2), heads, rng)
+    # py-assign: self.up = Conv2d(base_channels * 2, base_channels, 3, padding=1, seed=seed + 40)
+    change _tmp_assign := Conv2d((base_channels * 2), base_channels, 3, 1, (seed + 40))
+    # py-assign: self.block3 = ResidualConvBlock(base_channels, base_channels, time_width, rng, seed + 50)
+    change _tmp_assign := ResidualConvBlock(base_channels, base_channels, time_width, rng, (seed + 50))
+    # py-assign: self.output = Conv2d(base_channels, image_shape.channels, 3, padding=1, seed=seed + 60)
+    change _tmp_assign := Conv2d(base_channels, image_shape["channels"], 3, 1, (seed + 60))
+}
+
+craft ReaperDiffusionUNet____call__(self, noisy, timesteps, token_ids, token_masks) {
+    make value := pick(isinstance(noisy, Tensor), noisy, Tensor(noisy))
+    if (value["shape"][1] != self["image_shape"]["flattened"]) {
+        # py-stmt: raise ValueError('diffusion U-Net input width does not match its latent shape')
+    }
+    if (len(timesteps) != value["shape"][0]) {
+        # py-stmt: raise ValueError('one diffusion timestep is required per image')
+    }
+    make time_embedding := self["time2"](self["time1"](sinusoidal_time_embedding(timesteps, self["time_width"]))["tanh"]())["tanh"]()
+    make feature := FeatureMap(value, self["image_shape"]["channels"], self["image_shape"]["height"], self["image_shape"]["width"])
+    make skip := self["block1"](_feature_relu(self["input"](feature)), time_embedding)
+    vary down := avg_pool2d(skip)
+    change down := _feature_relu(self["down"](down))
+    vary middle := self["block2"](down, time_embedding)
+    change middle := self["attention"](middle)
+    if (self["text_conditioner"] != nothing) {
+        if ((token_ids == nothing) or (self["cross_attention"] == nothing)) {
+            # py-stmt: raise ValueError('this DDPM checkpoint requires caption token ids')
+        }
+        if (len(token_ids) != value["shape"][0]) {
+            # py-stmt: raise ValueError('caption batch size does not match image batch')
+        }
+        make context := self["text_conditioner"](token_ids)
+        make context_length := len(token_ids[0])
+        change middle := self["cross_attention"](middle, context, context_length, token_masks)
+    } else {
+        if ((token_ids != nothing) or (token_masks != nothing)) {
+            # py-stmt: raise ValueError('unconditional DDPM checkpoint does not accept caption tokens')
+        }
+    }
+    vary upsampled := nearest_upsample2d(middle)
+    change upsampled := _feature_relu(self["up"](upsampled))
+    make merged := _feature_add(upsampled, skip)
+    make decoded := self["block3"](merged, time_embedding)
+    yield self["output"](decoded)["tensor"]
+}
+
+craft ReaperDiffusionUNet__named_parameters(self) {
+    make result := {}
+    make _ := result["update"](self["time1"]["named_parameters"]("time1"))
+    make _ := result["update"](self["time2"]["named_parameters"]("time2"))
+    make _ := result["update"](self["input"]["named_parameters"]("input"))
+    make _ := result["update"](self["block1"]["named_parameters"]("block1"))
+    make _ := result["update"](self["down"]["named_parameters"]("down"))
+    make _ := result["update"](self["block2"]["named_parameters"]("block2"))
+    make _ := result["update"](self["attention"]["named_parameters"]("attention"))
+    if ((self["text_conditioner"] != nothing) and (self["cross_attention"] != nothing)) {
+        make _ := result["update"](self["text_conditioner"]["named_parameters"]("text_conditioner"))
+        make _ := result["update"](self["cross_attention"]["named_parameters"]("cross_attention"))
+    }
+    make _ := result["update"](self["up"]["named_parameters"]("up"))
+    make _ := result["update"](self["block3"]["named_parameters"]("block3"))
+    make _ := result["update"](self["output"]["named_parameters"]("output"))
+    yield result
+}
+
+# class ReaperConvVAE(Model)
+# Small convolutional variational autoencoder for NCHW image tensors.
+make name := "Reaper Conv VAE"
+make model_id := "reaper-conv-vae-v1"
+craft ReaperConvVAE____init__(self, image_shape, latent_channels, base_channels, seed) {
+    if ((latent_channels < 1) or (latent_channels > 16)) {
+        # py-stmt: raise ValueError('VAE latent_channels must be in 1..16')
+    }
+    if ((base_channels < 4) or (base_channels > 32)) {
+        # py-stmt: raise ValueError('VAE base_channels must be in 4..32')
+    }
+    # py-assign: self.image_shape = image_shape
+    vary _tmp_assign := image_shape
+    # py-assign: self.latent_channels = latent_channels
+    change _tmp_assign := latent_channels
+    # py-assign: self.base_channels = base_channels
+    change _tmp_assign := base_channels
+    # py-assign: self.latent_height = image_shape.latent_height
+    change _tmp_assign := image_shape["latent_height"]
+    # py-assign: self.latent_width = image_shape.latent_width
+    change _tmp_assign := image_shape["latent_width"]
+    # py-assign: self.latent_features = latent_channels * self.latent_height * self.latent_width
+    change _tmp_assign := ((latent_channels * self["latent_height"]) * self["latent_width"])
+    make encoded_features := (((base_channels * 2) * self["latent_height"]) * self["latent_width"])
+    make rng := random["Random"](seed)
+    # py-assign: self.encoder1 = Conv2d(image_shape.channels, base_channels, 3, padding=1, seed=seed + 1)
+    change _tmp_assign := Conv2d(image_shape["channels"], base_channels, 3, 1, (seed + 1))
+    # py-assign: self.encoder2 = Conv2d(base_channels, base_channels * 2, 3, padding=1, seed=seed + 2)
+    change _tmp_assign := Conv2d(base_channels, (base_channels * 2), 3, 1, (seed + 2))
+    # py-assign: self.mean_projection = Linear(encoded_features, self.latent_features, rng)
+    change _tmp_assign := Linear(encoded_features, self["latent_features"], rng)
+    # py-assign: self.logvar_projection = Linear(encoded_features, self.latent_features, rng)
+    change _tmp_assign := Linear(encoded_features, self["latent_features"], rng)
+    # py-assign: self.decoder_projection = Linear(self.latent_features, encoded_features, rng)
+    change _tmp_assign := Linear(self["latent_features"], encoded_features, rng)
+    # py-assign: self.decoder1 = Conv2d(base_channels * 2, base_channels, 3, padding=1, seed=seed + 3)
+    change _tmp_assign := Conv2d((base_channels * 2), base_channels, 3, 1, (seed + 3))
+    # py-assign: self.decoder2 = Conv2d(base_channels, base_channels, 3, padding=1, seed=seed + 4)
+    change _tmp_assign := Conv2d(base_channels, base_channels, 3, 1, (seed + 4))
+    # py-assign: self.decoder_out = Conv2d(base_channels, image_shape.channels, 3, padding=1, seed=seed + 5)
+    change _tmp_assign := Conv2d(base_channels, image_shape["channels"], 3, 1, (seed + 5))
+}
+
+craft ReaperConvVAE__encode(self, images) {
+    make value := pick(isinstance(images, Tensor), images, Tensor(images))
+    if (value["shape"][1] != self["image_shape"]["flattened"]) {
+        # py-stmt: raise ValueError('VAE input width does not match the configured image shape')
+    }
+    make feature := FeatureMap(value, self["image_shape"]["channels"], self["image_shape"]["height"], self["image_shape"]["width"])
+    vary hidden := _feature_relu(self["encoder1"](feature))
+    change hidden := avg_pool2d(hidden)
+    change hidden := _feature_relu(self["encoder2"](hidden))
+    change hidden := avg_pool2d(hidden)
+    yield [self["mean_projection"](hidden["tensor"]), _clamp(self["logvar_projection"](hidden["tensor"]), (-12.0), 12.0)]
+}
+
+craft ReaperConvVAE__decode(self, latent) {
+    make value := pick(isinstance(latent, Tensor), latent, Tensor(latent))
+    if (value["shape"][1] != self["latent_features"]) {
+        # py-stmt: raise ValueError('VAE latent width does not match the configured latent shape')
+    }
+    make decoded := self["decoder_projection"](value)
+    vary feature := FeatureMap(decoded, (self["base_channels"] * 2), self["latent_height"], self["latent_width"])
+    change feature := nearest_upsample2d(feature)
+    change feature := _feature_relu(self["decoder1"](feature))
+    change feature := nearest_upsample2d(feature)
+    change feature := _feature_relu(self["decoder2"](feature))
+    yield _feature_tanh(self["decoder_out"](feature))["tensor"]
+}
+
+craft ReaperConvVAE__forward(self, images, seed) {
+    make value := pick(isinstance(images, Tensor), images, Tensor(images))
+    # py-assign: mean, log_variance = self.encode(value)
+    vary _tmp_assign := self["encode"](value)
+    make mean := _tmp_assign[0]
+    make log_variance := _tmp_assign[1]
+    make rng := random["Random"](seed)
+    make epsilon := Tensor("[[rng.gauss(0.0, 1.0) for _ in range(self.latent_features)] for _ in range(value.shape[0])]")
+    make latent := (mean + ((log_variance * 0.5)["exp"]() * epsilon))
+    yield VAEOutput(self["decode"](latent), mean, log_variance, latent)
+}
+
+craft ReaperConvVAE____call__(self, images) {
+    yield self["forward"](images)["reconstruction"]
+}
+
+craft ReaperConvVAE__encode_mean(self, images) {
+    # Deterministic latent encoding used to prepare the diffusion training set.
+    # py-assign: mean, _ = self.encode(images)
+    vary _tmp_assign := self["encode"](images)
+    make mean := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    yield Tensor(mean["to_list"]())
+}
+
+craft ReaperConvVAE__named_parameters(self) {
+    make result := {}
+    each _item in [["encoder1", self["encoder1"]], ["encoder2", self["encoder2"]], ["decoder1", self["decoder1"]], ["decoder2", self["decoder2"]], ["decoder_out", self["decoder_out"]]] {
+        make _ := result["update"](layer["named_parameters"](name))
+    }
+    make _ := result["update"](self["mean_projection"]["named_parameters"]("mean"))
+    make _ := result["update"](self["logvar_projection"]["named_parameters"]("logvar"))
+    make _ := result["update"](self["decoder_projection"]["named_parameters"]("decoder_projection"))
+    yield result
+}
+
+craft vae_loss(output, target, beta) {
+    if ((beta < 0) or (not math["isfinite"](beta))) {
+        # py-stmt: raise ValueError('VAE beta must be finite and nonnegative')
+    }
+    make reconstruction := mse_loss(output["reconstruction"], target)
+    make kl := ((-0.5) * (((1.0 + output["log_variance"]) - (output["mean"] ** 2)) - output["log_variance"]["exp"]())["mean"]())
+    yield [(reconstruction + (beta * kl)), reconstruction, kl]
+}
+
+# class DiffusionScheduler
+# Linear-beta DDPM forward/reverse schedule.
+craft DiffusionScheduler____init__(self, timesteps, beta_start, beta_end) {
+    if ((timesteps < 2) or (timesteps > 1000)) {
+        # py-stmt: raise ValueError('DDPM timesteps must be in 2..1000')
+    }
+    if (not ((0.0 < beta_start) and (beta_start < beta_end) and (beta_end < 1.0))) {
+        # py-stmt: raise ValueError('DDPM beta schedule must satisfy 0 < start < end < 1')
+    }
+    # py-assign: self.timesteps = timesteps
+    vary _tmp_assign := timesteps
+    # py-assign: self.betas = [beta_start + (beta_end - beta_start) * index / (timesteps - 1) for index in range(timesteps)]
+    change _tmp_assign := "[beta_start + (beta_end - beta_start) * index / (timesteps - 1) for index in range(timesteps)]"
+    # py-assign: self.alphas = [1.0 - beta for beta in self.betas]
+    change _tmp_assign := "[1.0 - beta for beta in self.betas]"
+    vary cumulative := 1.0
+    # py-ann: self.alpha_bars: list[float] = []
+    each alpha in self["alphas"] {
+        change cumulative := (cumulative * alpha)
+        make _ := self["alpha_bars"]["append"](cumulative)
+    }
+}
+
+craft DiffusionScheduler__add_noise(self, clean, noise, timesteps) {
+    if ((clean["shape"] != noise["shape"]) or (len(timesteps) != clean["shape"][0])) {
+        # py-stmt: raise ValueError('clean/noise tensor shapes and timestep batch must match')
+    }
+    make rows := []
+    make coefficients := []
+    each timestep in timesteps {
+        if ((not isinstance(timestep, int)) or (not ((0 <= timestep) and (timestep < self["timesteps"])))) {
+            # py-stmt: raise ValueError('timestep is outside the configured DDPM schedule')
+        }
+        make alpha_bar := self["alpha_bars"][timestep]
+        make _ := coefficients["append"]([math["sqrt"](alpha_bar), math["sqrt"]((1.0 - alpha_bar))])
+    }
+    each row in range(clean["shape"][0]) {
+        # py-assign: clean_scale, noise_scale = coefficients[row]
+        vary _tmp_assign := coefficients[row]
+        make clean_scale := _tmp_assign[0]
+        make noise_scale := _tmp_assign[1]
+        make _ := rows["append"]("[clean.data[row][col] * clean_scale + noise.data[row][col] * noise_scale for col in range(clean.shape[1])]")
+    }
+    craft backward() {
+        if (out["grad"] == nothing) {
+            yield nothing
+        }
+        make clean_grad := pick(clean["requires_grad"], _ensure_grad(clean), nothing)
+        make noise_grad := pick(noise["requires_grad"], _ensure_grad(noise), nothing)
+        each _item in enumerate(coefficients) {
+            each _item in enumerate(out["grad"][row]) {
+                if (clean_grad != nothing) {
+                    # py-aug: clean_grad[row][col] += value * clean_scale
+                }
+                if (noise_grad != nothing) {
+                    # py-aug: noise_grad[row][col] += value * noise_scale
+                }
+            }
+        }
+    }
+
+    make out := _make_op(rows, [clean, noise], backward)
+    yield out
+}
+
+craft clip_grad_norm(parameters, maximum) {
+    if ((maximum <= 0) or (not math["isfinite"](maximum))) {
+        # py-stmt: raise ValueError('gradient norm limit must be finite and positive')
+    }
+    vary squared := 0.0
+    make params := list(parameters)
+    each parameter in params {
+        if (parameter["grad"] != nothing) {
+            change squared := (squared + sum("(value * value for row in parameter.grad for value in row)"))
+        }
+    }
+    make norm := math["sqrt"](squared)
+    if (not math["isfinite"](norm)) {
+        # py-stmt: raise FloatingPointError('gradient norm became non-finite')
+    }
+    if (norm > maximum) {
+        make factor := (maximum / (norm + 1e-12))
+        each parameter in params {
+            if (parameter["grad"] != nothing) {
+                each row in parameter["grad"] {
+                    each index in range(len(row)) {
+                        # py-aug: row[index] *= factor
+                    }
+                }
+            }
+        }
+    }
+    yield norm
+}
+
+# class VAETrainer
+craft VAETrainer____init__(self, seed) {
+    # py-assign: self.seed = seed
+    vary _tmp_assign := seed
+}
+
+craft VAETrainer__fit(self, model, images) {
+    if (images["shape"][1] != model["image_shape"]["flattened"]) {
+        # py-stmt: raise ValueError('VAE dataset shape mismatch')
+    }
+    if ((epochs < 1) or (batch_size < 1) or (learning_rate <= 0)) {
+        # py-stmt: raise ValueError('invalid VAE training dimensions or hyperparameters')
+    }
+    make optimizer := Adam(model["parameters"](), learning_rate)
+    make rng := random["Random"](self["seed"])
+    make history := []
+    each epoch in range(epochs) {
+        make order := list(range(images["shape"][0]))
+        if shuffle {
+            make _ := rng["shuffle"](order)
+        }
+        vary epoch_total := 0.0
+        vary epoch_reconstruction := 0.0
+        vary epoch_kl := 0.0
+        vary batches := 0
+        each offset in range(0, len(order), batch_size) {
+            make indexes := order[slice_range(offset, (offset + batch_size))]
+            make batch := images["rows"](indexes)
+            make output := model["forward"](batch, ((self["seed"] + (epoch * 1009)) + offset))
+            # py-assign: total, reconstruction, kl = vae_loss(output, batch, beta)
+            vary _tmp_assign := vae_loss(output, batch, beta)
+            make total := _tmp_assign[0]
+            make reconstruction := _tmp_assign[1]
+            make kl := _tmp_assign[2]
+            make _ := model["zero_grad"]()
+            make _ := total["backward"]()
+            make _ := clip_grad_norm(model["parameters"](), gradient_clip)
+            make _ := optimizer["step"]()
+            change epoch_total := (epoch_total + total["data"][0][0])
+            change epoch_reconstruction := (epoch_reconstruction + reconstruction["data"][0][0])
+            change epoch_kl := (epoch_kl + kl["data"][0][0])
+            change batches := (batches + 1)
+        }
+        make _ := history["append"]({"epoch": float((epoch + 1)), "loss": (epoch_total / batches), "reconstruction": (epoch_reconstruction / batches), "kl": (epoch_kl / batches)})
+    }
+    yield TrainingHistory(history)
+}
+
+# class DiffusionTrainer
+craft DiffusionTrainer____init__(self, seed) {
+    # py-assign: self.seed = seed
+    vary _tmp_assign := seed
+}
+
+craft DiffusionTrainer__fit(self, model, latents, scheduler) {
+    if (latents["shape"][1] != model["image_shape"]["flattened"]) {
+        # py-stmt: raise ValueError('diffusion dataset shape mismatch')
+    }
+    if ((epochs < 1) or (batch_size < 1) or (learning_rate <= 0)) {
+        # py-stmt: raise ValueError('invalid diffusion training dimensions or hyperparameters')
+    }
+    if (model["text_conditioner"] != nothing) {
+        if ((token_ids == nothing) or (token_masks == nothing)) {
+            # py-stmt: raise ValueError('caption-conditioned DDPM training requires token ids and masks')
+        }
+        if ((len(token_ids) != latents["shape"][0]) or (len(token_masks) != latents["shape"][0])) {
+            # py-stmt: raise ValueError('caption rows must align one-to-one with the latent dataset')
+        }
+        if any("(len(ids) != model.max_text_tokens for ids in token_ids)") {
+            # py-stmt: raise ValueError('caption token rows must match the model token budget')
+        }
+    } else {
+        if ((token_ids != nothing) or (token_masks != nothing)) {
+            # py-stmt: raise ValueError('unconditional DDPM does not accept caption token batches')
+        }
+    }
+    make optimizer := Adam(model["parameters"](), learning_rate)
+    make rng := random["Random"](self["seed"])
+    make history := []
+    each epoch in range(epochs) {
+        make order := list(range(latents["shape"][0]))
+        make _ := rng["shuffle"](order)
+        vary total_loss := 0.0
+        vary batches := 0
+        each offset in range(0, len(order), batch_size) {
+            make indexes := order[slice_range(offset, (offset + batch_size))]
+            make batch := latents["rows"](indexes)
+            make timesteps := "[rng.randrange(scheduler.timesteps) for _ in indexes]"
+            make noise := Tensor("[[rng.gauss(0.0, 1.0) for _ in range(batch.shape[1])] for _ in indexes]")
+            make noisy := scheduler["add_noise"](batch, noise, timesteps)
+            make batch_tokens := pick((token_ids != nothing), "[token_ids[index] for index in indexes]", nothing)
+            make batch_masks := pick((token_masks != nothing), "[token_masks[index] for index in indexes]", nothing)
+            make prediction := model(noisy, timesteps, batch_tokens, batch_masks)
+            make objective := mse_loss(prediction, noise)
+            make _ := model["zero_grad"]()
+            make _ := objective["backward"]()
+            make _ := clip_grad_norm(model["parameters"](), gradient_clip)
+            make _ := optimizer["step"]()
+            change total_loss := (total_loss + objective["data"][0][0])
+            change batches := (batches + 1)
+        }
+        make _ := history["append"]({"epoch": float((epoch + 1)), "loss": (total_loss / batches)})
+    }
+    yield TrainingHistory(history)
+}
+
+craft sample_ddpm(model, scheduler, count, seed, token_ids, token_masks) {
+    if ((count < 1) or (count > 16)) {
+        # py-stmt: raise ValueError('sample count must be in 1..16')
+    }
+    if (model["text_conditioner"] != nothing) {
+        if ((token_ids == nothing) or (token_masks == nothing) or (len(token_ids) != count) or (len(token_masks) != count)) {
+            # py-stmt: raise ValueError('caption-conditioned sampling requires one token row and mask per sample')
+        }
+    } else {
+        if ((token_ids != nothing) or (token_masks != nothing)) {
+            # py-stmt: raise ValueError('unconditional DDPM does not accept caption conditions')
+        }
+    }
+    make rng := random["Random"](seed)
+    make width := model["image_shape"]["flattened"]
+    vary current := Tensor("[[rng.gauss(0.0, 1.0) for _ in range(width)] for _ in range(count)]")
+    each timestep in reversed(range(scheduler["timesteps"])) {
+        make predicted_noise := model(current, ([timestep] * count), token_ids, token_masks)
+        make beta := scheduler["betas"][timestep]
+        make alpha := scheduler["alphas"][timestep]
+        make alpha_bar := scheduler["alpha_bars"][timestep]
+        make mean := ((current - (predicted_noise * (beta / math["sqrt"]((1.0 - alpha_bar))))) * (1.0 / math["sqrt"](alpha)))
+        if (timestep > 0) {
+            make previous_alpha_bar := scheduler["alpha_bars"][(timestep - 1)]
+            make posterior_variance := ((beta * (1.0 - previous_alpha_bar)) / (1.0 - alpha_bar))
+            make noise := Tensor("[[rng.gauss(0.0, 1.0) for _ in range(width)] for _ in range(count)]")
+            change current := (mean + (noise * math["sqrt"](max(0.0, posterior_variance))))
+        } else {
+            change current := mean
+        }
+        change current := Tensor(current["to_list"]())
+    }
+    yield Tensor("[[min(4.0, max(-4.0, value)) for value in row] for row in current.data]")
+}
+
+craft load_image_directory(directory, image_shape, max_images) {
+    make root := Path(directory)["expanduser"]()["resolve"]()
+    if (not root["is_dir"]()) {
+        # py-stmt: raise ValueError(f'image dataset directory does not exist: {root}')
+    }
+    if ((max_images < 1) or (max_images > MAX_DATASET_IMAGES)) {
+        # py-stmt: raise ValueError(f'max_images must be in 1..{MAX_DATASET_IMAGES}')
+    }
+    # py-try
+    # py-import: from PIL import Image, ImageOps
+    # py-except ImportError
+    # py-stmt: raise RuntimeError('Pillow is required for image datasets; install ImageForge extras') from exc
+    make allowed := [".png", ".jpg", ".jpeg", ".webp", ".bmp"]
+    make files := "[path for path in sorted(root.rglob('*')) if path.is_file() and (not path.is_symlink()) and (path.suffix.casefold() in allowed)]"[slice_range(0, max_images)]
+    if (not files) {
+        # py-stmt: raise ValueError(f'no supported images were found under {root}')
+    }
+    make rows := []
+    make resampling := getattr(Image, "Resampling", Image)["LANCZOS"]
+    each path in files {
+        # py-try
+        # py-with: Image.open(path)
+        make mode := pick((image_shape["channels"] == 1), "L", "RGB")
+        make image := ImageOps["fit"](ImageOps["exif_transpose"](source)["convert"](mode), [image_shape["width"], image_shape["height"]], resampling)
+        make pixels := list(image["getdata"]())
+        # py-except Exception
+        # py-stmt: raise ValueError(f'cannot read training image {path}: {exc}') from exc
+        if (image_shape["channels"] == 1) {
+            make _ := rows["append"]("[float(pixel) / 127.5 - 1.0 for pixel in pixels]")
+        } else {
+            make red := "[float(pixel[0]) / 127.5 - 1.0 for pixel in pixels]"
+            make green := "[float(pixel[1]) / 127.5 - 1.0 for pixel in pixels]"
+            make blue := "[float(pixel[2]) / 127.5 - 1.0 for pixel in pixels]"
+            make _ := rows["append"](((red + green) + blue))
+        }
+    }
+    yield Tensor(rows)
+}
+
+craft load_captioned_image_directory(directory, image_shape, max_images) {
+    # Load images with adjacent same-stem UTF-8 .txt caption sidecars.
+    make root := Path(directory)["expanduser"]()["resolve"]()
+    if (not root["is_dir"]()) {
+        # py-stmt: raise ValueError(f'image dataset directory does not exist: {root}')
+    }
+    if ((max_images < 1) or (max_images > MAX_DATASET_IMAGES)) {
+        # py-stmt: raise ValueError(f'max_images must be in 1..{MAX_DATASET_IMAGES}')
+    }
+    make allowed := [".png", ".jpg", ".jpeg", ".webp", ".bmp"]
+    make files := "[path for path in sorted(root.rglob('*')) if path.is_file() and (not path.is_symlink()) and (path.suffix.casefold() in allowed)]"[slice_range(0, max_images)]
+    if (not files) {
+        # py-stmt: raise ValueError(f'no supported images were found under {root}')
+    }
+    make captions := []
+    each image_path in files {
+        make caption_path := image_path["with_suffix"](".txt")
+        if (caption_path["is_symlink"]() or (not caption_path["is_file"]())) {
+            # py-stmt: raise ValueError(f'caption sidecar is required for image: {image_path.name}')
+        }
+        make caption := caption_path["read_text"]("utf-8")["strip"]()
+        if ((not caption) or (len(caption) > 4096)) {
+            # py-stmt: raise ValueError(f'caption must contain 1..4096 characters: {caption_path.name}')
+        }
+        make _ := captions["append"](caption)
+    }
+    make images := load_image_directory(root, image_shape, max_images)
+    if (images["shape"][0] != len(captions)) {
+        # py-stmt: raise RuntimeError('caption/image ordering changed while loading the dataset')
+    }
+    yield [images, captions]
+}
+
+craft encode_dataset_latents(vae, images, batch_size) {
+    if (batch_size < 1) {
+        # py-stmt: raise ValueError('latent encoding batch size must be positive')
+    }
+    make latents := []
+    each offset in range(0, images["shape"][0], batch_size) {
+        make batch := images["rows"](list(range(offset, min(images["shape"][0], (offset + batch_size)))))
+        make encoded := vae["encode_mean"](batch)
+        make _ := latents["extend"]("(row[:] for row in encoded.data)")
+    }
+    yield Tensor(latents)
+}
+
+craft save_tensor_images(images, image_shape, output_directory, prefix) {
+    if (images["shape"][1] != image_shape["flattened"]) {
+        # py-stmt: raise ValueError('generated tensor width does not match image shape')
+    }
+    # py-try
+    # py-import: from PIL import Image
+    # py-except ImportError
+    # py-stmt: raise RuntimeError('Pillow is required to write generated images') from exc
+    if ((not isinstance(prefix, str)) or (not prefix) or (len(prefix) > 48) or any("(not (character.isalnum() or character in {'-', '_'}) for character in prefix)")) {
+        # py-stmt: raise ValueError('image output prefix must contain only letters, digits, hyphens or underscores')
+    }
+    make destination := Path(output_directory)["expanduser"]()
+    make _ := destination["mkdir"](true, true)
+    make saved := []
+    make pixels_count := (image_shape["height"] * image_shape["width"])
+    each _item in enumerate(images["data"]) {
+        make pixels := []
+        each position in range(pixels_count) {
+            make channels := []
+            each channel in range(image_shape["channels"]) {
+                make value := row[((channel * pixels_count) + position)]
+                make _ := channels["append"](int(round(((min(1.0, max((-1.0), value)) + 1.0) * 127.5))))
+            }
+            make _ := pixels["append"](pick((image_shape["channels"] == 1), channels[0], tuple(channels)))
+        }
+        make mode := pick((image_shape["channels"] == 1), "L", "RGB")
+        make image := Image["new"](mode, [image_shape["width"], image_shape["height"]])
+        make _ := image["putdata"](pixels)
+        make target := (destination / text(prefix) ++ "_" ++ text((batch + 1)) ++ ".png")
+        make _ := image["save"](target, "PNG")
+        make _ := saved["append"](str(target))
+    }
+    yield saved
+}
+
+craft _load_vae(path) {
+    make payload := json["loads"](Path(path)["read_text"]("utf-8"))
+    make metadata := payload["get"]("metadata", {})
+    make config := pick(isinstance(metadata, dict), metadata["get"]("config"), nothing)
+    if ((not isinstance(config, dict)) or (config["get"]("kind") != "conv_vae")) {
+        # py-stmt: raise ValueError('VAE checkpoint does not contain a Reaper Vision ConvVAE config')
+    }
+    make shape := ImageShape(int(config["channels"]), int(config["height"]), int(config["width"]))
+    make model := ReaperConvVAE(shape, int(config["latent_channels"]), int(config["base_channels"]), int(config["get"]("seed", 211)))
+    make loaded_metadata := load_checkpoint(model, path)
+    yield [model, loaded_metadata]
+}
+
+craft _load_diffusion(path) {
+    make payload := json["loads"](Path(path)["read_text"]("utf-8"))
+    make metadata := payload["get"]("metadata", {})
+    make config := pick(isinstance(metadata, dict), metadata["get"]("config"), nothing)
+    if ((not isinstance(config, dict)) or (config["get"]("kind") != "latent_ddpm")) {
+        # py-stmt: raise ValueError('diffusion checkpoint does not contain a Reaper latent DDPM config')
+    }
+    make latent_shape := FeatureShape(int(config["channels"]), int(config["height"]), int(config["width"]))
+    make model := ReaperDiffusionUNet(latent_shape, int(config["base_channels"]), int(config["time_width"]), int(config["heads"]), int(config["get"]("seed", 101)), len(config["get"]("vocabulary", [])), int(config["get"]("max_text_tokens", 64)))
+    make loaded_metadata := load_checkpoint(model, path)
+    make schedule := DiffusionScheduler(int(config["timesteps"]), float(config["beta_start"]), float(config["beta_end"]))
+    yield [model, schedule, loaded_metadata]
+}
+
+craft train_vae_command(args) {
+    make shape := ImageShape(args["channels"], args["height"], args["width"])
+    make images := load_image_directory(args["data"], shape, args["max_images"])
+    make model := ReaperConvVAE(shape, args["latent_channels"], args["base_channels"], args["seed"])
+    make history := VAETrainer(args["seed"])["fit"](model, images, args["epochs"], args["batch_size"], args["learning_rate"], args["beta"])
+    make metadata := {"kind": "conv_vae", "config": {"channels": shape["channels"], "height": shape["height"], "width": shape["width"], "latent_channels": args["latent_channels"], "base_channels": args["base_channels"], "seed": args["seed"]}, "training": {"epochs": args["epochs"], "samples": images["shape"][0], "final_loss": history["final_loss"]}}
+    make _ := save_checkpoint(model, args["checkpoint"], metadata)
+    yield {"status": "trained", "checkpoint": str(args["checkpoint"]), "samples": images["shape"][0], "final_loss": history["final_loss"], "history": history["records"]}
+}
+
+craft train_diffusion_command(args) {
+    # py-assign: vae, _vae_metadata = _load_vae(args.vae_checkpoint)
+    vary _tmp_assign := _load_vae(args["vae_checkpoint"])
+    make vae := _tmp_assign[0]
+    make _vae_metadata := _tmp_assign[1]
+    vary tokenizer := nothing
+    make token_ids := nothing
+    make token_masks := nothing
+    if args["captions"] {
+        # py-assign: images, captions = load_captioned_image_directory(args.data, vae.image_shape, args.max_images)
+        change _tmp_assign := load_captioned_image_directory(args["data"], vae["image_shape"], args["max_images"])
+        make images := _tmp_assign[0]
+        make captions := _tmp_assign[1]
+        change tokenizer := CaptionTokenizer["fit"](captions, args["max_vocab"], args["max_text_tokens"])
+        # py-assign: token_ids, token_masks = tokenizer.encode_batch(captions)
+        change _tmp_assign := tokenizer["encode_batch"](captions)
+        change token_ids := _tmp_assign[0]
+        change token_masks := _tmp_assign[1]
+    } else {
+        make images := load_image_directory(args["data"], vae["image_shape"], args["max_images"])
+    }
+    make latents := encode_dataset_latents(vae, images, args["batch_size"])
+    make latent_shape := FeatureShape(vae["latent_channels"], vae["image_shape"]["latent_height"], vae["image_shape"]["latent_width"])
+    make vocabulary := pick((tokenizer != nothing), list(tokenizer["vocabulary"]), [])
+    make model := ReaperDiffusionUNet(latent_shape, args["base_channels"], args["time_width"], args["heads"], args["seed"], len(vocabulary), args["max_text_tokens"])
+    make scheduler := DiffusionScheduler(args["timesteps"], args["beta_start"], args["beta_end"])
+    make history := DiffusionTrainer(args["seed"])["fit"](model, latents, scheduler, args["epochs"], args["batch_size"], args["learning_rate"], token_ids, token_masks)
+    make config := {"channels": vae["latent_channels"], "height": vae["image_shape"]["latent_height"], "width": vae["image_shape"]["latent_width"], "base_channels": args["base_channels"], "time_width": args["time_width"], "heads": args["heads"], "timesteps": args["timesteps"], "beta_start": args["beta_start"], "beta_end": args["beta_end"], "seed": args["seed"], "vocabulary": vocabulary, "max_text_tokens": args["max_text_tokens"]}
+    make metadata := {"kind": "latent_ddpm", "config": config, "vae_checkpoint": str(Path(args["vae_checkpoint"])["expanduser"]()), "training": {"epochs": args["epochs"], "samples": latents["shape"][0], "final_loss": history["final_loss"], "conditioning": pick((tokenizer != nothing), "caption_cross_attention", "unconditional")}}
+    make _ := save_checkpoint(model, args["checkpoint"], metadata)
+    yield {"status": "trained", "checkpoint": str(args["checkpoint"]), "samples": latents["shape"][0], "conditioning": pick((tokenizer != nothing), "caption_cross_attention", "unconditional"), "vocabulary_size": len(vocabulary), "final_loss": history["final_loss"], "history": history["records"]}
+}
+
+craft sample_command(args) {
+    # py-assign: vae, _ = _load_vae(args.vae_checkpoint)
+    vary _tmp_assign := _load_vae(args["vae_checkpoint"])
+    make vae := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    # py-assign: model, scheduler, diffusion_metadata = _load_diffusion(args.diffusion_checkpoint)
+    change _tmp_assign := _load_diffusion(args["diffusion_checkpoint"])
+    make model := _tmp_assign[0]
+    make scheduler := _tmp_assign[1]
+    make diffusion_metadata := _tmp_assign[2]
+    make expected_shape := FeatureShape(vae["latent_channels"], vae["image_shape"]["latent_height"], vae["image_shape"]["latent_width"])
+    if (model["image_shape"] != expected_shape) {
+        # py-stmt: raise ValueError('diffusion checkpoint latent geometry does not match the selected VAE checkpoint')
+    }
+    make token_ids := nothing
+    make token_masks := nothing
+    if (model["text_conditioner"] != nothing) {
+        if (not args["prompt"]) {
+            # py-stmt: raise ValueError('this caption-conditioned DDPM checkpoint requires --prompt')
+        }
+        make config := diffusion_metadata["config"]
+        make tokenizer := CaptionTokenizer(config["vocabulary"], model["max_text_tokens"])
+        # py-assign: token_ids, token_masks = tokenizer.encode_batch([args.prompt] * args.count)
+        change _tmp_assign := tokenizer["encode_batch"](([args["prompt"]] * args["count"]))
+        change token_ids := _tmp_assign[0]
+        change token_masks := _tmp_assign[1]
+    } else {
+        if args["prompt"] {
+            # py-stmt: raise ValueError('this DDPM checkpoint is unconditional and cannot use a prompt')
+        }
+    }
+    make latent := sample_ddpm(model, scheduler, args["count"], args["seed"], token_ids, token_masks)
+    make images := vae["decode"](latent)
+    make paths := save_tensor_images(images, vae["image_shape"], args["output"], "reaper-ddpm")
+    yield {"status": "sampled", "images": paths, "seed": args["seed"], "count": args["count"], "conditioning": pick((token_ids != nothing), "caption_cross_attention", "unconditional")}
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("reaper-vision", "Train and sample Reaper convolutional VAE and latent DDPM models")
+    make commands := parser["add_subparsers"]("command", true)
+    make vae := commands["add_parser"]("train-vae", "train a convolutional VAE on a local image directory")
+    make _ := vae["add_argument"]("--data", true)
+    make _ := vae["add_argument"]("--checkpoint", true)
+    make _ := vae["add_argument"]("--width", int, 16)
+    make _ := vae["add_argument"]("--height", int, 16)
+    make _ := vae["add_argument"]("--channels", int, [1, 3], 3)
+    make _ := vae["add_argument"]("--latent-channels", int, 4)
+    make _ := vae["add_argument"]("--base-channels", int, 8)
+    make _ := vae["add_argument"]("--epochs", int, 10)
+    make _ := vae["add_argument"]("--batch-size", int, 4)
+    make _ := vae["add_argument"]("--learning-rate", float, 0.001)
+    make _ := vae["add_argument"]("--beta", float, 0.001)
+    make _ := vae["add_argument"]("--max-images", int, 512)
+    make _ := vae["add_argument"]("--seed", int, 211)
+    make diffusion := commands["add_parser"]("train-diffusion", "train a latent DDPM denoiser using a trained VAE")
+    make _ := diffusion["add_argument"]("--data", true)
+    make _ := diffusion["add_argument"]("--vae-checkpoint", true)
+    make _ := diffusion["add_argument"]("--checkpoint", true)
+    make _ := diffusion["add_argument"]("--base-channels", int, 8)
+    make _ := diffusion["add_argument"]("--time-width", int, 32)
+    make _ := diffusion["add_argument"]("--heads", int, 4)
+    make _ := diffusion["add_argument"]("--epochs", int, 10)
+    make _ := diffusion["add_argument"]("--batch-size", int, 4)
+    make _ := diffusion["add_argument"]("--learning-rate", float, 0.001)
+    make _ := diffusion["add_argument"]("--timesteps", int, 100)
+    make _ := diffusion["add_argument"]("--beta-start", float, 0.0001)
+    make _ := diffusion["add_argument"]("--beta-end", float, 0.02)
+    make _ := diffusion["add_argument"]("--max-images", int, 512)
+    make _ := diffusion["add_argument"]("--captions", "store_true", "require same-stem .txt captions and train cross-attention conditioning")
+    make _ := diffusion["add_argument"]("--max-vocab", int, 4096)
+    make _ := diffusion["add_argument"]("--max-text-tokens", int, 64)
+    make _ := diffusion["add_argument"]("--seed", int, 401)
+    make sample := commands["add_parser"]("sample", "sample a latent DDPM checkpoint and decode images")
+    make _ := sample["add_argument"]("--vae-checkpoint", true)
+    make _ := sample["add_argument"]("--diffusion-checkpoint", true)
+    make _ := sample["add_argument"]("--output", true)
+    make _ := sample["add_argument"]("--count", int, 1)
+    make _ := sample["add_argument"]("--prompt", "required for caption-conditioned DDPM checkpoints")
+    make _ := sample["add_argument"]("--seed", int, 503)
+    yield parser
+}
+
+craft main(argv) {
+    make parser := build_parser()
+    make args := parser["parse_args"](argv)
+    # py-try
+    if (args["command"] == "train-vae") {
+        vary result := train_vae_command(args)
+    } else {
+        if (args["command"] == "train-diffusion") {
+            vary result := train_diffusion_command(args)
+        } else {
+            vary result := sample_command(args)
+        }
+    }
+    emit json["dumps"](result, false, 2, false)
+    yield 0
+    # py-except (OSError, ValueError, RuntimeError, KeyError)
+    make _ := parser["exit"](2, "reaper-vision: " ++ text(exc) ++ "\n")
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

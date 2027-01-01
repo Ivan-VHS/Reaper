@@ -1,0 +1,90 @@
+# Converted from Python: tests/test_web_typed_ui_ir.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import replace
+# py-import: import unittest
+# py-import: from reaper.web_typed_ui_ir import TypedUIIRVerificationError, verify_typed_ui_ir
+# py-import: from tools.lower_web_plan import lower_plan_artifacts
+craft sample_plan() {
+    yield ["reaper.web.render-plan.v1", "typed-ui-fixture", [["set_global_style", [["surface", "canvas"]]], ["create_node", "root", "screen"], ["create_node", "button", "button"], ["set_property", "button", "label", "Run"], ["bind_event", "button", "click", "run_action"], ["append_child", "root", "button"], ["bind_signal", "query", "button", "value"], ["register_route", "/", "root"]], [["query", 0, "initial", [], []]], [["reaper.web.binding.v1", "query", "button", "value"]], [["reaper.web.route.v1", "/", "root"]]]
+}
+
+# class TypedWebIRTests(unittest.TestCase)
+craft TypedWebIRTests__test_builds_immutable_versioned_ir_from_reaper_plan(self) {
+    # py-assign: source, ir = lower_plan_artifacts(sample_plan(), 'a' * 64)
+    vary _tmp_assign := lower_plan_artifacts(sample_plan(), ("a" * 64))
+    make source := _tmp_assign[0]
+    make ir := _tmp_assign[1]
+    make _ := verify_typed_ui_ir(ir)
+    make _ := self["assertIn"]("reaper_web_app_plan_build", source)
+    make _ := self["assertEqual"](ir["schema"], "reaper.web.typed-ui-ir.v1")
+    make _ := self["assertEqual"](ir["version"], 1)
+    make _ := self["assertEqual"](ir["application_id"], "typed-ui-fixture")
+    make _ := self["assertEqual"](ir["nodes"][0]["role"], "screen")
+    make _ := self["assertEqual"](ir["nodes"][1]["events"][0]["handler_name"], "run_action")
+    make _ := self["assertGreater"](ir["nodes"][1]["events"][0]["handler_id"], 0)
+    make _ := self["assertEqual"](ir["signals"][0]["initial_value"]["kind"], "text")
+    make _ := self["assertEqual"](ir["bindings"][0]["property_name"], "value")
+    make _ := self["assertEqual"](ir["routes"][0]["path"], "/")
+}
+
+craft TypedWebIRTests__test_signal_ir_preserves_nested_typed_values(self) {
+    make plan := sample_plan()
+    # py-assign: plan[3] = [['query', 0, ['initial', 7, True], [], []]]
+    vary _tmp_assign := [["query", 0, ["initial", 7, true], [], []]]
+    # py-assign: _, ir = lower_plan_artifacts(plan, 'e' * 64)
+    change _tmp_assign := lower_plan_artifacts(plan, ("e" * 64))
+    make _ := _tmp_assign[0]
+    make ir := _tmp_assign[1]
+    make initial := ir["signals"][0]["initial_value"]
+    make _ := self["assertEqual"](initial["kind"], "list")
+    make _ := self["assertEqual"]("[item.kind for item in initial.value]", ["text", "integer", "boolean"])
+}
+
+craft TypedWebIRTests__test_signal_ir_preserves_nested_typed_values(self) {
+    make plan := sample_plan()
+    # py-assign: plan[3] = [['query', 0, ['initial', 7, True], [], []]]
+    vary _tmp_assign := [["query", 0, ["initial", 7, true], [], []]]
+    # py-assign: _, ir = lower_plan_artifacts(plan, 'e' * 64)
+    change _tmp_assign := lower_plan_artifacts(plan, ("e" * 64))
+    make _ := _tmp_assign[0]
+    make ir := _tmp_assign[1]
+    make initial := ir["signals"][0]["initial_value"]
+    make _ := self["assertEqual"](initial["kind"], "list")
+    make _ := self["assertEqual"]("[item.kind for item in initial.value]", ["text", "integer", "boolean"])
+}
+
+craft TypedWebIRTests__test_verifier_rejects_duplicate_node_ids(self) {
+    # py-assign: _, ir = lower_plan_artifacts(sample_plan(), 'b' * 64)
+    vary _tmp_assign := lower_plan_artifacts(sample_plan(), ("b" * 64))
+    make _ := _tmp_assign[0]
+    make ir := _tmp_assign[1]
+    make invalid := replace(ir, [ir["nodes"][0], replace(ir["nodes"][1], ir["nodes"][0]["node_id"])])
+    # py-with: self.assertRaises(TypedUIIRVerificationError)
+    make _ := verify_typed_ui_ir(invalid)
+}
+
+craft TypedWebIRTests__test_verifier_rejects_unknown_signal_binding(self) {
+    # py-assign: _, ir = lower_plan_artifacts(sample_plan(), 'c' * 64)
+    vary _tmp_assign := lower_plan_artifacts(sample_plan(), ("c" * 64))
+    make _ := _tmp_assign[0]
+    make ir := _tmp_assign[1]
+    make invalid := replace(ir, [replace(ir["bindings"][0], "missing")])
+    # py-with: self.assertRaises(TypedUIIRVerificationError)
+    make _ := verify_typed_ui_ir(invalid)
+}
+
+craft TypedWebIRTests__test_verifier_rejects_unknown_route_node(self) {
+    # py-assign: _, ir = lower_plan_artifacts(sample_plan(), 'd' * 64)
+    vary _tmp_assign := lower_plan_artifacts(sample_plan(), ("d" * 64))
+    make _ := _tmp_assign[0]
+    make ir := _tmp_assign[1]
+    make invalid := replace(ir, [replace(ir["routes"][0], "absent")])
+    # py-with: self.assertRaises(TypedUIIRVerificationError)
+    make _ := verify_typed_ui_ir(invalid)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

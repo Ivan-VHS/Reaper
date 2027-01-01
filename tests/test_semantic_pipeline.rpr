@@ -1,0 +1,121 @@
+# Converted from Python: tests/test_semantic_pipeline.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.semantic_obligations import ResourceBudget, SemanticObligationContract, TargetABI
+# py-import: from reaper.semantic_pipeline import analyze_source_semantics
+# class UnifiedSemanticPipelineTests(unittest.TestCase)
+craft UnifiedSemanticPipelineTests__test_source_passes_type_effect_and_supported_ownership_stages(self) {
+    make result := analyze_source_semantics("\n            craft announce(message: Text) -> Nothing effects(console) {\n                say(message)\n            }\n            craft run() -> Nothing effects(console) {\n                announce(\"ready\")\n            }\n            ", "pipeline.rpr", "source-v1")
+    make _ := self["assertTrue"](result["ok"], result["as_dict"]())
+    make _ := self["assertFalse"](result["target_obligations_verified"])
+    make stages := "{stage.name: stage for stage in result.stages}"
+    make _ := self["assertEqual"](stages["type-solve"]["status"], "passed")
+    make _ := self["assertEqual"](stages["effect-row"]["status"], "passed")
+    make _ := self["assertEqual"](stages["source-ownership"]["status"], "passed")
+    make _ := self["assertEqual"](stages["cap-affine"]["status"], "partial")
+    make _ := self["assertEqual"](stages["source-to-target-effect-map"]["status"], "not_implemented")
+    make _ := self["assertEqual"](stages["proof-ir"]["status"], "not_implemented")
+    make _ := self["assertEqual"](stages["target-obligations"]["status"], "not_requested")
+    make _ := self["assertEqual"](stages["runtime-capability-authority"]["status"], "not_evaluated")
+}
+
+craft UnifiedSemanticPipelineTests__test_default_profile_uses_platform_v2_typed_ast_pipeline(self) {
+    make result := analyze_source_semantics("\n            craft leaf() effects(io) {\n                emit \"leaf\"\n            }\n            craft root() effects(io) {\n                leaf()\n            }\n            root()\n            ", "platform-v2.rpr", ["io", "alloc", "panic"])
+    make _ := self["assertTrue"](result["ok"], result["as_dict"]())
+    make _ := self["assertEqual"](result["profile"], "platform-v2")
+    make _ := self["assertEqual"](result["compilation"]["typed_ast"]["schema"], "reaper.typed-ast.v2")
+    make _ := self["assertTrue"](result["as_dict"]()["typecheck"]["ok"])
+    make _ := self["assertEqual"](len(result["as_dict"]()["source_digest"]), 64)
+    make _ := self["assertEqual"](result["compilation"]["effects"]["function_effects"]["root"], frozenset(["io"]))
+    make stages := "{stage.name: stage for stage in result.stages}"
+    make _ := self["assertEqual"](stages["source-parse"]["status"], "passed")
+    make _ := self["assertEqual"](stages["type-solve"]["status"], "passed")
+    make _ := self["assertEqual"](stages["effect-row"]["status"], "passed")
+    make _ := self["assertEqual"](stages["typed-ast-v2"]["status"], "passed")
+    make _ := self["assertEqual"](stages["selfhost-effect-contract"]["status"], "not_implemented")
+    make _ := self["assertEqual"](stages["source-to-target-effect-map"]["status"], "not_implemented")
+    make _ := self["assertEqual"](stages["proof-ir"]["status"], "not_implemented")
+}
+
+craft UnifiedSemanticPipelineTests__test_platform_v2_parse_failure_does_not_claim_typed_ast_passed(self) {
+    make result := analyze_source_semantics("craft (", "broken.rpr")
+    make _ := self["assertFalse"](result["ok"])
+    make stages := "{stage.name: stage for stage in result.stages}"
+    make _ := self["assertEqual"](stages["source-parse"]["status"], "failed")
+    make _ := self["assertEqual"](stages["typed-ast-v2"]["status"], "not_evaluated")
+}
+
+craft UnifiedSemanticPipelineTests__test_machine_contract_keeps_effect_domains_separate(self) {
+    # py-import: import json
+    # py-import: from pathlib import Path
+    make contract_path := ((Path(__file__)["resolve"]()["parents"][1] / "language") / "unified_semantic_contract.v1.json")
+    make contract := json["loads"](contract_path["read_text"]("utf-8"))
+    make _ := self["assertEqual"](contract["schema"], "reaper.unified-semantic-contract/v1")
+    make _ := self["assertEqual"](contract["mappings"]["conversion_policy"], "no-implicit-or-lossy-conversion")
+    make _ := self["assertEqual"](contract["pipeline_stages"]["proof-ir"], "not_implemented")
+}
+
+craft UnifiedSemanticPipelineTests__test_source_v1_is_available_only_as_an_explicit_compatibility_profile(self) {
+    make result := analyze_source_semantics("\n            craft report() -> Nothing effects(console) {\n                say(\"ready\")\n            }\n            ", "source-v1")
+    make _ := self["assertTrue"](result["ok"], result["as_dict"]())
+    make _ := self["assertEqual"](result["profile"], "source-v1")
+    make _ := self["assertEqual"](result["as_dict"]()["function_effects"][0]["inferred_effects"], ["console"])
+    # py-with: self.assertRaises(ValueError)
+    make _ := analyze_source_semantics("emit 1", "source-v1", ["console"])
+}
+
+craft UnifiedSemanticPipelineTests__test_source_v1_parse_error_is_returned_as_a_pipeline_diagnostic(self) {
+    make result := analyze_source_semantics("craft (", "legacy-broken.rpr", "source-v1")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertEqual"](result["filename"], "legacy-broken.rpr")
+    make stages := "{stage.name: stage for stage in result.stages}"
+    make _ := self["assertEqual"](stages["source-parse"]["status"], "failed")
+    make _ := self["assertEqual"](stages["type-solve"]["status"], "not_evaluated")
+    make _ := self["assertEqual"](stages["effect-row"]["status"], "not_evaluated")
+}
+
+craft UnifiedSemanticPipelineTests__test_missing_effect_is_reported_by_the_shared_entry_point(self) {
+    make result := analyze_source_semantics("\n            craft announce() -> Nothing effects() {\n                say(\"ready\")\n            }\n            ")
+    make _ := self["assertFalse"](result["ok"])
+    make effect_stage := next("(stage for stage in result.stages if stage.name == 'effect-row')")
+    make _ := self["assertEqual"](effect_stage["status"], "failed")
+    make _ := self["assertIn"]("RPR-EFF0002", effect_stage["diagnostic_codes"])
+}
+
+craft UnifiedSemanticPipelineTests__test_linear_resource_copy_is_reported_by_the_shared_entry_point(self) {
+    make result := analyze_source_semantics("\n            make handle := file_open(\"state.json\")\n            make duplicate := handle\n            ")
+    make _ := self["assertFalse"](result["ok"])
+    make ownership_stage := next("(stage for stage in result.stages if stage.name == 'source-ownership')")
+    make _ := self["assertEqual"](ownership_stage["status"], "failed")
+    make _ := self["assertIn"]("RPR-O0002", ownership_stage["diagnostic_codes"])
+}
+
+craft UnifiedSemanticPipelineTests__test_target_contract_is_verified_only_when_explicitly_supplied(self) {
+    make contract := SemanticObligationContract(TargetABI("x86_64-unknown-linux-gnu", 8, 8, "dabi64"), ResourceBudget(1, 0, 0, 0))
+    make result := analyze_source_semantics("emit 1", contract)
+    make _ := self["assertTrue"](result["ok"], result["as_dict"]())
+    make _ := self["assertTrue"](result["target_obligations_verified"])
+    make _ := self["assertEqual"](next("(stage for stage in result.stages if stage.name == 'target-obligations')")["status"], "passed")
+    make _ := self["assertEqual"](result["as_dict"]()["target_obligations"]["status"], "verified")
+}
+
+craft UnifiedSemanticPipelineTests__test_invalid_target_effect_is_not_reported_as_verified(self) {
+    make contract := SemanticObligationContract(TargetABI("x86_64-unknown-linux-gnu", 8, 8, "dabi64"), ["filesystem.read"], ResourceBudget(1, 0, 0, 0))
+    make result := analyze_source_semantics("emit 1", contract)
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertFalse"](result["target_obligations_verified"])
+    make _ := self["assertEqual"](next("(stage for stage in result.stages if stage.name == 'target-obligations')")["status"], "failed")
+    make _ := self["assertEqual"](result["as_dict"]()["target_obligations"]["error"]["code"], "RPR-SEM-0003")
+}
+
+craft UnifiedSemanticPipelineTests__test_runtime_authorization_is_never_claimed_by_static_analysis(self) {
+    make result := analyze_source_semantics("emit 1")
+    make payload := result["as_dict"]()
+    make _ := self["assertEqual"](payload["runtime_capability_authority"]["status"], "not_evaluated")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}
