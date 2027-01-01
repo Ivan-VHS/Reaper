@@ -100,7 +100,7 @@ The initial ten-repository table above is historical. The current connected port
 | Repository | Tracked `.rpr` | Tracked `.py` | Reaper-owned responsibility | Retained native boundary |
 |---|---:|---:|---|---|
 | Pytyliki | 364 | 0 | hardware workflows, evidence, diagnostics | C11 core; Rust EDAC |
-| Reaper | 3,170 | 0 | language, compiler, standard library, toolchain | C17 runtime/ABI; DABI64/ELF |
+| Reaper | 3,188 | 0 | language, compiler, standard library, toolchain | C17 runtime/ABI; DABI64/ELF |
 | OPlague | 471 | 0 | device workbench and driver/package policy | Rust/Slint; Windows device APIs |
 | VentuSample | 346 | 0 | beat/pack generation, manifests, QA | C++20/C11 DSP; Qt |
 | DAK | 6,258 | 0 | system policy, services and application integration | C11 kernel; C++20/Qt |
