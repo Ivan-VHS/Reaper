@@ -300,6 +300,11 @@ int reaper_parse_program_recovering(
             set_recovery_error(error, "token text must not be null");
             return 0;
         }
+        if (tokens->items[index].kind == REAPER_TOK_EOF &&
+            index + 1U != tokens->length) {
+            set_recovery_error(error, "EOF may only appear as the final token");
+            return 0;
+        }
     }
 
     if (maximum_diagnostics == 0U) {
