@@ -34,6 +34,17 @@ craft test_invalid_receipt_never_promotes() {
     yield true
 }
 
+craft test_svg_asset_floor() {
+    assert(roadmap["svg_size_compliant"](209920), "205 KiB must pass")
+    assert(not roadmap["svg_size_compliant"](209919), "204 KiB + 1023 bytes must fail")
+    make repositories := ["reaper","pytyliki","oplague","ventusample","dak","kaskad","sam","kungen","potreby","dind","noi","builder-upt","hope-you-rise"]
+    make good := [{"repository":"ventusample","path":"assets/cover.svg","size_bytes":209920,"well_formed_xml":true,"render_verified":true,"accessibility_verified":true}]
+    assert(roadmap["svg_inventory_validate"](good, repositories)[0], "valid SVG receipt should pass")
+    make bad := [{"repository":"dak","path":"assets/broken.svg","size_bytes":1,"well_formed_xml":false,"render_verified":false,"accessibility_verified":false}]
+    assert(not roadmap["svg_inventory_validate"](bad, repositories)[0], "invalid SVG receipt must fail")
+    yield true
+}
+
 craft test_write_policy_fails_closed() {
     assert(roadmap["write_policy"]("main", true, true, true, true, true)[0] == false, "main must be protected")
     assert(roadmap["write_policy"]("topic", true, true, false, true, true)[0] == false, "missing signed grant must deny writes")
@@ -47,6 +58,7 @@ craft self_test() {
     assert(test_deterministic_fair_batch(), "fair batch tests must pass")
     assert(test_invalid_receipt_never_promotes(), "receipt tests must pass")
     assert(test_write_policy_fails_closed(), "write policy tests must pass")
+    assert(test_svg_asset_floor(), "SVG asset floor tests must pass")
     yield true
 }
 
