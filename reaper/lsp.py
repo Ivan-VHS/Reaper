@@ -292,63 +292,6 @@ class LspServer:
 
         return actions
 
-    def _semantic_tokens(self, uri):
-        """Return Reaper Spectrum tokens encoded with LSP UTF-16 coordinates."""
-        snapshot = self.service._docs.get(uri)
-        if snapshot is None:
-            raise ValueError(f"document is not open: {uri}")
-
-        token_types = {name: index for index, name in enumerate(SEMANTIC_TOKEN_TYPES)}
-        modifier_types = {name: index for index, name in enumerate(SEMANTIC_TOKEN_MODIFIERS)}
-        role_types = {
-            "declaration": "keyword", "control": "keyword", "reserved": "keyword",
-            "import": "namespace", "type": "type", "function": "function",
-            "builtin": "function", "parameter": "parameter", "identifier": "variable",
-            "property": "property", "constant": "enumMember", "string": "string",
-            "escape": "string", "number": "number", "operator": "operator",
-            "pipeline": "operator", "punctuation": "operator", "comment": "comment",
-            "invalid": "keyword", "keyword": "keyword",
-        }
-        buffer = SourceBuffer.from_text(snapshot.text, uri)
-        absolute_tokens = []
-        for span in highlight_spans(snapshot.text, filename=uri):
-            role = span.role or span.kind
-            token_name = role_types.get(role)
-            if token_name is None:
-                continue
-            start_line, start_character = buffer.line_index.lsp_position(span.start)
-            end_line, end_character = buffer.line_index.lsp_position(span.end)
-            if start_line != end_line or end_character <= start_character:
-                continue
-            modifiers = 0
-            prefix = snapshot.text[max(0, span.start - 48):span.start]
-            if role == "function" and re.search(r"\b(?:craft|scenario)\s+$", prefix):
-                modifiers |= 1 << modifier_types["declaration"]
-            elif role == "identifier" and re.search(r"\b(?:vary|change|reg)\s+$", prefix):
-                modifiers |= 1 << modifier_types["declaration"]
-            elif role == "constant":
-                modifiers |= 1 << modifier_types["readonly"]
-                if re.search(r"\bmake\s+$", prefix):
-                    modifiers |= 1 << modifier_types["declaration"]
-            elif role == "builtin":
-                modifiers |= 1 << modifier_types["defaultLibrary"]
-            absolute_tokens.append((
-                start_line, start_character, end_character - start_character,
-                token_types[token_name], modifiers,
-            ))
-
-        absolute_tokens.sort(key=lambda item: (item[0], item[1]))
-        data = []
-        previous_line = 0
-        previous_character = 0
-        for line, character, length, token_type, modifiers in absolute_tokens:
-            delta_line = line - previous_line
-            delta_character = character - previous_character if delta_line == 0 else character
-            data.extend((delta_line, delta_character, length, token_type, modifiers))
-            previous_line = line
-            previous_character = character
-        return data
-
     def dispatch(self, message):
         method, params, request_id = message.get("method"), message.get("params") or {}, message.get("id")
         result = None
@@ -365,7 +308,7 @@ class LspServer:
                         "documentSymbolProvider": True,
                         "documentFormattingProvider": True,
                         "workspaceSymbolProvider": True,
-                        "codeActionProvider": {"codeActionKinds": ["quickfix"]},
+                        "codeActionProvider": {"codeActionKinds": ["quickfix"], "resolveProvider": False},
                     },
                     "serverInfo": {"name": "reaper-language-server", "version": "0.2.0"},
                 }
@@ -468,18 +411,9 @@ class LspServer:
                         {"range": self._range(snapshot.text, span), "newText": replacement}
                         for span, replacement in edits
                     ]}}
-            elif method == "workspace/symbol":
-                query = params.get("query", "")
-                result = []
-                for snapshot, symbol in self.service.workspace_symbols(query, limit=500):
-                    result.append({
-                        "name": symbol.name,
-                        "kind": 12 if symbol.kind == "function" else 13,
-                        "location": {
-                            "uri": snapshot.uri,
-                            "range": self._range(snapshot.text, symbol.span),
-                        },
-                    })
+            elif method == "textDocument/codeAction":
+                uri = params["textDocument"]["uri"]
+                result = self._code_actions(uri, params.get("context", {}))
             elif method == "textDocument/documentSymbol":
                 uri = params["textDocument"]["uri"]
                 analysis = self.service.result(uri) or self.service.analyze(uri)
