@@ -78,7 +78,7 @@ def _cover_spans(*spans: SourceSpan | None) -> SourceSpan | None:
 
 
 _PRECEDENCE = {
-    "::": 1, "->": 1,
+    "::": 1,
     "OR": 2,
     "AND": 3,
     "==": 4, "!=": 4, "<": 4, "<=": 4, ">": 4, ">=": 4,
@@ -96,12 +96,10 @@ class Parser:
         tokens: list[Token],
         filename: str = "<memory>",
         *,
-        flow_arrows: bool = False,
         source_buffer: Any | None = None,
     ) -> None:
         self.tokens = tokens
         self.filename = filename
-        self.grammar_id = tokens[0].grammar_id if tokens else "reaper-core-v1"
         self.source_buffer = source_buffer
         self.current = 0
         self._expression_depth = 0
@@ -744,27 +742,7 @@ class Parser:
                 )
 
             operator = self._peek().kind
-            if operator in {"??", "..<", "..="} and self.grammar_id != "reaper-expressive-v2":
-                raise self._error(
-                    self._peek(),
-                    f"operator '{operator}' requires the reaper-expressive-v2 syntax profile",
-                )
-            if (
-                self.grammar_id == "reaper-expressive-v2"
-                and operator in {"..", "..<", "..="}
-                and left.kind == "binary"
-                and left.value in {"..", "..<", "..="}
-            ):
-                raise self._error(
-                    self._peek(),
-                    "range operators cannot be chained; bind the intermediate range",
-                )
-            precedence_table = (
-                _EXPRESSIVE_V2_PRECEDENCE
-                if self.grammar_id == "reaper-expressive-v2"
-                else _PRECEDENCE
-            )
-            precedence = precedence_table.get(operator, 0)
+            precedence = _PRECEDENCE.get(operator, 0)
 
             if precedence < minimum:
                 break

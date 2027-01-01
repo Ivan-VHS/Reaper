@@ -472,7 +472,7 @@ class Lexer:
         ))
 
     def _is_function_return_arrow(self) -> bool:
-        """Distinguish a craft return-type arrow from the flow-first arrow."""
+        """Recognize the arrow used by a craft return-type annotation."""
         if not self.tokens or self.tokens[-1].kind != ")":
             return False
         for token in reversed(self.tokens):
@@ -529,30 +529,28 @@ class Lexer:
             ))
             return
 
-        if pair in {"->", "|>"}:
-            mode, _locale = self._profile_at(self.index)
+        if pair == "|>":
+            self._raise_lex_error(
+                "'|>' is not supported; use '::' for data flow",
+                start, start + len(pair),
+            )
+        if pair == "::":
             line_start = self.source.rfind("\n", 0, self.index) + 1
             is_line_step = not self.source[line_start:self.index].strip(" \t")
-            if pair == "|>" and mode != "flow":
-                self._raise_lex_error(
-                    "unsupported operator sequence '|>>'",
-                    start, start + 3,
-                )
             self._advance()
             self._advance()
-            if pair == "->" and mode != "flow":
-                # In non-flow profiles this token belongs to function return annotations.
-                # Expression parsing still rejects it as a flow operator.
-                kind, value = "->", "->"
-            else:
-                # Preserve the original flow-profile behavior for both arrow spellings.
-                kind = "PIPE" if is_line_step else "::"
-                value = pair if is_line_step else "::"
+            # The canonical token works inline and as an indented continuation.
+            kind = "PIPE" if is_line_step else "::"
             self._append_token(Token(
-                "->", "->", start_line, start_column,
+                kind, "::", start_line, start_column,
                 self._span(start, byte_start, start_line, start_column),
             ))
             return
+        if pair == "->":
+            self._raise_lex_error(
+                "'->' is reserved for function return types; use '::' for data flow",
+                start, start + len(pair),
+            )
 
         if pair == "::":
             line_start = self.source.rfind("\n", 0, self.index) + 1

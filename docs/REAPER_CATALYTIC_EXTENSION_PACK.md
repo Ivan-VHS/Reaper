@@ -1,14 +1,16 @@
 # Reaper Catalytic Extension Pack
 
-This legacy-named extension pack documents bounded experimental additions to the Reaper Python reference runtime. Its filename remains unchanged for path compatibility. It does not redefine the canonical Reaper grammar.\n\nThe documented `|>` and `??` forms are extension-profile entries, not aliases for Reaper's canonical `::` operator or a change to the language contract. The pack records bounded functional,
-data, result/option, snapshot, numeric and text constructions. It does not
-claim full C17-native parity.
+This legacy-named extension pack documents bounded experimental additions to the
+Reaper Python reference runtime. Its filename remains unchanged for path
+compatibility. It builds on the canonical `::` data-flow operator and does not
+define competing operator spellings. The pack records bounded functional, data,
+result/option, snapshot, numeric and text constructions. It does not claim full
+C17-native parity.
 
-## New operators
+## Additional operators
 
 | Form | Meaning |
 |---|---|
-| value |> transform(args) | Flow operator; equivalent to value :: transform(args) |
 | value ?? fallback | Null coalescing; evaluates fallback only when value is nothing |
 | value in sequence | Membership test for text, lists, tuples, ranges and map keys |
 
@@ -55,8 +57,8 @@ craft positive(x) { yield x > 0 }
 
 make data := [-2, 1, 3, 5]
 make transformed := data
-    |> keep(positive)
-    |> reflash(double, double)
+    :: keep(positive)
+    :: reflash(double, double)
 
 emit transformed
 emit some_value(some("Reaper"))

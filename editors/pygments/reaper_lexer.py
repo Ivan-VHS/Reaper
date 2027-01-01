@@ -264,7 +264,7 @@ class ReaperMoraLexer(RegexLexer):
             (r"[0-9]+(?:\.[0-9]+)?", Number),
             (r"[^\W\d]\w*(?=\s*\()", Name.Function),
             (r"::", Operator.Word),
-            (r"(?::=|==|!=|<=|>=|//|\*\*|\+\+|\.\.|->|\|>|[+*/%<>=!-])", Operator),
+            (r"(?::=|==|!=|<=|>=|//|\*\*|\+\+|\.\.|->|[+*/%<>=!-])", Operator),
             (r"[(){}\[\],;.]", Punctuation),
             (r"[^\W\d]\w*", Name),
             (r".", Text),
