@@ -5,7 +5,7 @@
 
 > Одна дорожная карта. Тринадцать владельцев репозиториев. Семь фаз S0–S6 и 86 задач с явными зависимостями и критериями приёмки. Оркестрация на Reaper; реализация остаётся у владельца соответствующей системы.
 
-**Состав портфеля 2027.1:** Reaper — 13 задач; Pytyliki — 4; OPlague — 4; VentuSample — 12; DAK — 8; Kaskad — 6; SAM — 5; Kungen — 6; Potreby — 5; DIND — 8; Noi — 4; Builder-UPT — 5; HopeYouRise — 6. Всего 86 задач. Их машинные ID, зависимости, статус и приёмка находятся в `sovereign-roadmap.v1.json`.
+**Состав портфеля 2027.1:** Reaper — 14 задач; Pytyliki — 4; OPlague — 4; VentuSample — 12; DAK — 8; Kaskad — 6; SAM — 5; Kungen — 6; Potreby — 5; DIND — 8; Noi — 4; Builder-UPT — 5; HopeYouRise — 6. Всего 87 задач. Их машинные ID, зависимости, статус и приёмка находятся в `sovereign-roadmap.v1.json`.
 
 ## 1. Полномочия и порядок изменений
 
@@ -29,6 +29,7 @@
 7. **Нет молчаливого продвижения.** Новый статус возможен только при свежих доказательствах PASS на точном commit. Пропуск, неизвестность, устаревший run или отсутствующий артефакт блокируют переход.
 8. **Обратимость.** Работать в отдельных ветках и reviewable PR. Не переписывать историю. Удаление, релиз, операции с драйверами и привилегированное развёртывание требуют плана восстановления.
 9. **Зрелость указывается по области.** Host test не равен QEMU, QEMU не равен физическому железу, контракт не равен адаптеру, движок не равен запущенной игре.
+10. **SVG asset floor.** Каждый SVG во всех 13 репозиториях должен иметь размер не менее 209920 байт (205 × 1024). XML/SVG обязан оставаться валидным; визуальный результат, доступность и функции сохраняются. Увеличение допускается только полезным содержимым, метаданными, символами или реальными вариантами — бессмысленное padding запрещено. Контрольный владелец — RPR-014.
 
 ## 3. Состояния и доказательства
 
@@ -115,7 +116,7 @@
 
 | Репозиторий | Каноническая роль | Первый пакет |
 |---|---|---|
-| Reaper | Язык, компилятор, семантика, .rpr governance и execution planner | 13 задач RPR-001–013: planner, language 0.3–1.0, semantic core/IR/VM parity, 66×5 catalogue, 48 quality gates, app suite и RIL ABI |
+| Reaper | Язык, компилятор, семантика, .rpr governance и execution planner | 14 задач RPR-001–014: planner, language 0.3–1.0, semantic core/IR/VM parity, 66×5 catalogue, 48 quality gates, app suite и RIL ABI |
 | Pytyliki | C11 processor/systems workbench | 4 задачи PYT-001–004: hardware discovery, bounded readers, layout/ELF и provenance-backed measurements |
 | OPlague | Windows device/driver evidence workbench | 4 задачи OPL-001–004: PnP inventory, bounded INF/ZIP inspection, compatibility evidence и approval-gated mutation |
 | VentuSample | Единственный владелец beat/sample generation, DSP и audio production | 12 задач VS-001–012: V7–V14, CRATE/MPC, synthesis, CINEFORGE packs, quality, sessions, VAS/VST3 и releases |
