@@ -1,0 +1,29 @@
+name: Reaper editor language integration
+
+on:
+  push:
+    paths:
+      - "editors/vscode/**"
+      - "editors/textmate/**"
+      - "tests/test_editor_language_manifest.py"
+      - ".github/workflows/reaper-editor-language.yml"
+  pull_request:
+    paths:
+      - "editors/vscode/**"
+      - "editors/textmate/**"
+      - "tests/test_editor_language_manifest.py"
+      - ".github/workflows/reaper-editor-language.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-editor-language:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate language IDs, extensions and TextMate scopes
+        run: python -m unittest discover --start-directory tests --pattern "test_editor_language_manifest.py" --verbosity 2
