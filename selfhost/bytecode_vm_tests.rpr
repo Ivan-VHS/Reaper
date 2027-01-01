@@ -219,4 +219,82 @@ make signed_division_overflow := ["REAPER_BC", 1, [
 make signed_division_overflow_result := vm["bytecode_vm_execute"](signed_division_overflow, "expression", [])
 assert(signed_division_overflow_result[0] == "ERR" and signed_division_overflow_result[1] == "RPR-VM-0026", "INT64_MIN divided by negative one must overflow explicitly")
 
+# Malformed envelope fixtures must be rejected before nested fields are indexed.
+assert(bytecode["bc_verify"](42)[0] == "ERROR", "scalar module envelope must be rejected")
+assert(bytecode["bc_verify"]("REAPER_BC")[0] == "ERROR", "text module envelope must be rejected")
+assert(bytecode["bc_verify"](["WRONG_MAGIC", 1, []])[0] == "ERROR", "wrong bytecode magic must be rejected")
+assert(bytecode["bc_verify"](["REAPER_BC", "1", []])[0] == "ERROR", "text bytecode version must be rejected")
+assert(bytecode["bc_verify"](["REAPER_BC", 1.5, []])[0] == "ERROR", "fractional bytecode version must be rejected")
+assert(bytecode["bc_verify"](["REAPER_BC", 2, []])[0] == "ERROR", "unknown bytecode version must be rejected")
+assert(bytecode["bc_verify"](["REAPER_BC", 1])[0] == "ERROR", "truncated module header must be rejected")
+assert(bytecode["bc_verify"](["REAPER_BC", 1, 7])[0] == "ERROR", "scalar function table must be rejected")
+assert(bytecode["bc_verify"](["REAPER_BC", 1, ["not a function"]])[0] == "ERROR", "scalar function entry must be rejected")
+assert(bytecode["bc_verify"](["REAPER_BC", 1, [["FUNCTION", 7, [], [["PUSH_CONST", "i64", "1"], ["RETURN"]]]]])[0] == "ERROR",
+    "non-text function name must be rejected")
+
+make bad_parameters := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", 7, [["PUSH_CONST", "i64", "1"], ["RETURN"]]]
+]]
+assert(bytecode["bc_verify"](bad_parameters)[0] == "ERROR", "scalar parameter table must be rejected")
+
+vary within_budget_parameters := []
+vary budget_index := 0
+loop while budget_index < 128 {
+    change within_budget_parameters := push(
+        within_budget_parameters,
+        ["PARAM", "parameter_" ++ text(budget_index), budget_index]
+    )
+    change budget_index := budget_index + 1
+}
+make within_budget_module := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", within_budget_parameters, [["PUSH_CONST", "i64", "1"], ["RETURN"]]]
+]]
+assert(bytecode["bc_verify"](within_budget_module)[0] == "OK",
+    "the maximum 128-parameter function must remain valid")
+
+change within_budget_parameters := push(
+    within_budget_parameters,
+    ["PARAM", "parameter_128", 128]
+)
+make over_budget_module := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", within_budget_parameters, [["PUSH_CONST", "i64", "1"], ["RETURN"]]]
+]]
+assert(bytecode["bc_verify"](over_budget_module)[0] == "ERROR",
+    "a 129-parameter function must be rejected by the verifier")
+
+make bad_parameter_record := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", [["PARAM", "value", "zero"]], [["PUSH_CONST", "i64", "1"], ["RETURN"]]]
+]]
+assert(bytecode["bc_verify"](bad_parameter_record)[0] == "ERROR", "text parameter index must be rejected")
+
+make bad_push_arg := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", [["PARAM", "value", 0]], [["PUSH_ARG", "zero"], ["RETURN"]]]
+]]
+assert(bytecode["bc_verify"](bad_push_arg)[0] == "ERROR", "text PUSH_ARG index must be rejected")
+
+make bad_operator := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", [], [["PUSH_CONST", "i64", "1"], ["UNARY", 7], ["RETURN"]]]
+]]
+assert(bytecode["bc_verify"](bad_operator)[0] == "ERROR", "non-text operator operand must be rejected")
+
+make bad_code := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", [], 9]
+]]
+assert(bytecode["bc_verify"](bad_code)[0] == "ERROR", "scalar instruction table must be rejected")
+
+make bad_instruction := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", [], [9, ["RETURN"]]]
+]]
+assert(bytecode["bc_verify"](bad_instruction)[0] == "ERROR", "scalar instruction must be rejected")
+
+make bad_opcode := ["REAPER_BC", 1, [
+    ["FUNCTION", "expression", [], [[9, "i64", "1"], ["RETURN"]]]
+]]
+assert(bytecode["bc_verify"](bad_opcode)[0] == "ERROR", "non-text opcode must be rejected")
+
+assert(vm["bytecode_vm_execute"](42, "expression", [])[0] == "ERR",
+    "VM must reject non-list module envelopes before dispatch")
+assert(vm["bytecode_vm_execute"](["REAPER_BC", 2, []], "expression", [])[0] == "ERR",
+    "VM must reject unsupported format versions before dispatch")
+
 emit "SELFHOST_BYTECODE_VM_OK"

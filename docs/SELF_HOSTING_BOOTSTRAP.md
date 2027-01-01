@@ -33,6 +33,8 @@ This is an initial compiler-core slice, not a complete semantic analyzer, optimi
 
 `selfhost/bytecode.rpr` now includes an executable interpreter for its verified stack-bytecode v1 profile. `selfhost/native_expression_pipeline.rpr` ties the Reaper-authored tokenizer, Pratt parser, bytecode lowerer/verifier and VM into one source-to-execution API. The VM itself is written in Reaper and supports typed scalar constants/arguments, unary and binary numeric operations, comparisons, boolean operations, string concatenation and return. It enforces per-execution instruction and stack budgets, validates tagged runtime values, rejects division by zero and detects signed i64 overflow. The independent `selfhost/bytecode_vm_tests.rpr` corpus covers success, type/arity errors, overflow and resource limits.
 
+The bytecode v1 verifier now rejects malformed module envelopes and nested records before field access: wrong magic/version, non-list function tables, invalid function/parameter/instruction shapes, non-text opcodes/operators and non-integral parameter indices are covered by negative conformance fixtures. This is structured-record validation, not yet a binary .rbc file decoder or authenticated artifact format.
+
 This is a real Reaper-authored VM slice, but it is still hosted by the current reference interpreter when CI runs the source. The bytecode profile remains expression-oriented: there are no general function calls, branch/loop bytecode, aggregate layouts, async/actor scheduling or host effects. It is not a replacement for the repository's complete runtime yet.
 
 ### Reaper-only bootstrap gate

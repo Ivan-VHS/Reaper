@@ -194,8 +194,20 @@ craft bc_verify_function(function_item) {
 }
 
 export craft bc_verify(module_item) {
-    when size(module_item) != 3 or module_item[0] != "REAPER_BC" or module_item[1] != 1 {
-        yield ["ERROR", "unsupported bytecode header or version"]
+    when kind(module_item) != "list" {
+        yield ["ERROR", "bytecode module must be a list"]
+    }
+    when size(module_item) != 3 {
+        yield ["ERROR", "bytecode module header must contain exactly three fields"]
+    }
+    when kind(module_item[0]) != "text" or module_item[0] != "REAPER_BC" {
+        yield ["ERROR", "unsupported bytecode magic"]
+    }
+    when kind(module_item[1]) != "number" or module_item[1] % 1 != 0 or module_item[1] != 1 {
+        yield ["ERROR", "unsupported bytecode version"]
+    }
+    when kind(module_item[2]) != "list" {
+        yield ["ERROR", "bytecode function table must be a list"]
     }
     when size(module_item[2]) == 0 {
         yield ["ERROR", "bytecode module must contain at least one function"]
