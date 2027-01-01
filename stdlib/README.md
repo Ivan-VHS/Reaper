@@ -91,3 +91,17 @@ Import the one-operation request validator and existing `sprite.set` command bui
     emit valid
 
 The C17 image pipeline consumes decoded RGBA8 buffers and applies one reference palette across a bounded batch. File decoding, texture registration and rendering remain host-owned. See `docs/REAPER_UNIFIED_SPRITE_FORGE_V1.md`.
+
+## Offline Fighting Policy v1
+
+Import bounded local-fighting contracts with:
+
+    import "stdlib/offline_fighting.rpr" as fighting
+    make local_match := fighting["offline_fighting_profile_valid"](60, 2, true, false)
+    make ordered_inputs := fighting["offline_fighting_input_stream_valid"](
+        [[1, 10, 0, 4], [2, 11, 1, 32]], 2, 63, 0, 0, 32
+    )
+    emit local_match
+    emit ordered_inputs
+
+The module validates offline 1-v-1 profiles, ordered input histories, local replay records, fixed-step budgets, integer combo proration, presentation-only animation metadata and bounded stage-camera geometry. It has no host, device, filesystem, clock or network effects. Contact resolution, damage, match state and replay persistence remain owned by the native game runtime. See docs/REAPER_OFFLINE_FIGHTING_LIBRARY_V1.md.
