@@ -903,7 +903,7 @@ int reaper_codegen_dak_dabi64_lir(
     if (success && fprintf(output,
         ".section .note.dak.abi,\"a\",@note\n"
         ".align 4\n"
-        ".long 7\n"
+        ".long 4\n"
         ".long 16\n"
         ".long %u\n"
         ".asciz \"DAK\"\n"
