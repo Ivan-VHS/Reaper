@@ -520,51 +520,64 @@
     },
     {
       "repository": "Ivan-VHS/SAM",
-      "role": "neural-system catalog, cognitive operations, memory ledger, orchestration and evidence contracts",
+      "role": "merge-queue automation, state machines, risk policy and neural-contract workflows",
       "source_languages": [
         "Go",
         "Python",
-        "C11",
+        "C",
+        "C#",
+        "Erlang",
+        "Haskell",
+        "Kotlin",
         "Lua",
-        "Reaper"
+        "PHP",
+        "Rust",
+        "Swift",
+        "TypeScript",
+        "Zig",
+        "Reaper",
+        "MB/custom DSL"
       ],
       "namespaces": [
+        "std.queue",
+        "std.automation",
         "std.neuro"
       ],
       "adapter_maturity": "contract-only",
       "source_anchors": [
         "README.md",
-        "src/",
         "cmd/",
+        "src/",
         "neuro/",
-        "contracts/",
+        "lua/",
+        "sql/",
         "tests/"
       ],
       "capabilities": [
         {
-          "id": "sam.neural_events",
-          "maturity": "contract-only",
+          "id": "queue.merge_orchestration",
+          "maturity": "planned",
           "effects": [
-            "pure"
+            "database.local",
+            "process.spawn"
           ],
-          "contract": "bounded neural event envelopes and deterministic metadata validation"
+          "contract": "Reaper-owned merge queue orchestration with preserved ordering, idempotency and external SCM contracts"
         },
         {
-          "id": "sam.memory_records",
-          "maturity": "contract-only",
-          "effects": [
-            "pure",
-            "database.local"
-          ],
-          "contract": "typed, bounded memory-entry records; persistence remains owned by the SAM implementation"
-        },
-        {
-          "id": "sam.cognitive_runtime",
+          "id": "queue.state_machine",
           "maturity": "planned",
           "effects": [
             "pure"
           ],
-          "contract": "the Reaper adapter does not claim to execute the SAM Go/Python cognitive engines"
+          "contract": "Deterministic merge-slot and risk state machines with differential fixtures"
+        },
+        {
+          "id": "neuro.contract_policy",
+          "maturity": "contract-only",
+          "effects": [
+            "pure"
+          ],
+          "contract": "Reaper neural-contract policy modules and versioned JSON contracts; no model execution is implied"
         }
       ]
     }

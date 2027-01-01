@@ -20,6 +20,10 @@ Reaper is intended for developers who need inspectable control and data flow, ex
 The desktop IDE also includes **Reaper UI/UX Builder**: create a component tree on a visual canvas, edit accessible properties in the inspector, validate the project with Reaper, save portable .uix.json documents and export declarative .rpr source. Open it from **Внутренние продукты → UI/UX Builder** or the Ctrl+K command palette.
 
 
+## Reaper-only ecosystem migration
+
+Reaper is the target source language for all repository-owned application and system logic across the nine Ivan-VHS repositories. The migration standard, per-repository inventories and legacy-retirement evidence gates are documented in [Reaper-only source migration v1](docs/REAPER_ONLY_SOURCE_MIGRATION_V1.md). The migration is in progress; the current Python reference runtime and partial native backends are still bootstrap implementations.
+
 ## Language model
 
 - **Flow composition:** the :: operator composes transformations in an explicit order.
