@@ -18,6 +18,21 @@ export craft portfolio_dependencies_verified(states) {
     yield true
 }
 
+export craft portfolio_dependencies_satisfied(states, root_step) {
+    when kind(states) != "list" {
+        yield false
+    }
+    when size(states) == 0 {
+        yield root_step
+    }
+    each state in states {
+        when state != "verified" {
+            yield false
+        }
+    }
+    yield true
+}
+
 export craft portfolio_effect_allowed(effect_class, approval_granted) {
     when effect_class == "read" or effect_class == "test" {
         yield true
