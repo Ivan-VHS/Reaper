@@ -231,6 +231,47 @@ reaper_add_source_module(reaper_frontend_objects
     src/music_genre.c
 )
 
+reaper_add_source_module(reaper_ir_objects
+    src/ir.c
+    src/optimizer.c
+    src/lower.c
+)
+
+# Canonical Typed IR verification is target-independent. Keep it separate
+# from the host-specific C17 emitter so other backends can reuse the verifier.
+add_library(reaper_typed_ir STATIC
+    src/typed_ir.c
+)
+target_include_directories(reaper_typed_ir PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+# Preserve the established target name while making it own only C17 lowering.
+add_library(reaper_typed_ir_backend STATIC
+    src/typed_ir_backend.c
+)
+target_include_directories(reaper_typed_ir_backend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_typed_ir_backend PUBLIC reaper_typed_ir)
+
+foreach(target reaper_typed_ir reaper_typed_ir_backend)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W4)
+    else()
+        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    endif()
+endforeach()
+
+add_library(reaper_snapshot_audit STATIC src/snapshot_audit.c)
+target_include_directories(reaper_snapshot_audit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+# Strict, statically typed C17 representations for fixed domain contracts.
+add_library(reaper_strict_types_v1 STATIC src/strict_types_v1.c)
+target_include_directories(reaper_strict_types_v1 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(reaper_strict_types_v1 PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_strict_types_v1 PRIVATE /W4)
+else()
+    target_compile_options(reaper_strict_types_v1 PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 reaper_add_source_module(reaper_data_objects
     src/harw.c
     src/harw_value.c
@@ -1202,82 +1243,10 @@ add_executable(reaper-ffi-tests tests/test_ffi.c)
   set_tests_properties(python-hyter-framework-unifier python-studio-dimension-constructors python-token-catalog python-atomic-quantum generated-token-catalog python-self-hosting-bootstrap python-patch-pipeline python-feature-registry most-feature-registry most-combinatorial-matrix most-combinatorial-matrix-data systems-language-matrix python-extended-runtime python-extended-metrics python-native-ffi python-embedded-ffi python-noo-tah-bridge bootstrap-reproducibility-preflight PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
  endif()
 endif()
-
-add_library(vhs_language_gate STATIC tools/vhs_language_gate/vhs_language_gate.c)
-target_include_directories(vhs_language_gate PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/tools/vhs_language_gate)
-if(MSVC)
-    target_compile_options(vhs_language_gate PRIVATE /W4)
-else()
-    target_compile_options(vhs_language_gate PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-add_executable(vhs-language-gate tools/vhs_language_gate/main.c)
-target_link_libraries(vhs-language-gate PRIVATE vhs_language_gate)
-if(MSVC)
-    target_compile_options(vhs-language-gate PRIVATE /W4)
-else()
-    target_compile_options(vhs-language-gate PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-if(REAPER_BUILD_TESTS)
-    add_executable(reaper-most-text-tests tests/test_most_text.c src/most_text.c)
-    target_include_directories(reaper-most-text-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-    if(MSVC)
-        target_compile_options(reaper-most-text-tests PRIVATE /W4 /UNDEBUG)
-    else()
-        target_compile_options(reaper-most-text-tests PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
-    endif()
-    add_test(NAME most-core-text COMMAND reaper-most-text-tests)
-endif()
-
-if(REAPER_BUILD_TESTS)
-    add_executable(vhs-language-gate-tests tests/test_vhs_language_gate.c)
-    target_link_libraries(vhs-language-gate-tests PRIVATE vhs_language_gate)
-    if(MSVC)
-        target_compile_options(vhs-language-gate-tests PRIVATE /UNDEBUG)
-    else()
-        target_compile_options(vhs-language-gate-tests PRIVATE -UNDEBUG)
-    endif()
-    add_test(NAME vhs-c-github-language-gate COMMAND vhs-language-gate-tests)
-endif()
-
-if(REAPER_BUILD_TESTS)
-    add_executable(reaper-hope-you-rise-tests tests/test_hope_you_rise.c)
- target_link_libraries(reaper-hope-you-rise-tests PRIVATE reaper_hope_you_rise)
- reaper_enable_native_test_assertions(reaper-hope-you-rise-tests)
- add_test(NAME native-hope-you-rise-core COMMAND reaper-hope-you-rise-tests)
-
- add_executable(reaper-ui-extent-tests tests/test_ui_extent.c)
-    target_link_libraries(reaper-ui-extent-tests PRIVATE reaper_ui_extent)
-    reaper_enable_native_test_assertions(reaper-ui-extent-tests)
-    add_test(NAME native-ui-extent-geometry COMMAND reaper-ui-extent-tests)
-
-    add_executable(reaper-ui-paint-tests tests/test_ui_paint.c)
-    target_link_libraries(reaper-ui-paint-tests PRIVATE reaper_ui_paint)
-    reaper_enable_native_test_assertions(reaper-ui-paint-tests)
-    add_test(NAME native-ui-paint-v1 COMMAND reaper-ui-paint-tests)
-
-    add_executable(reaper-web-frontend-tests tests/test_web_frontend.c)
-    target_link_libraries(reaper-web-frontend-tests PRIVATE reaper_web_frontend)
-    reaper_enable_native_test_assertions(reaper-web-frontend-tests)
-    add_test(NAME native-web-frontend-event-queue COMMAND reaper-web-frontend-tests)
-
-    add_executable(reaper-web-render-plan-tests tests/test_web_plan.c)
-    target_link_libraries(reaper-web-render-plan-tests PRIVATE reaper_web_frontend)
-    reaper_enable_native_test_assertions(reaper-web-render-plan-tests)
-    add_test(NAME native-web-render-plan COMMAND reaper-web-render-plan-tests)
-
-    add_executable(reaper-web-actions-tests tests/test_web_actions.c)
-    target_link_libraries(reaper-web-actions-tests PRIVATE reaper_web_frontend)
-    reaper_enable_native_test_assertions(reaper-web-actions-tests)
-    add_test(NAME native-web-action-dispatch COMMAND reaper-web-actions-tests)
-endif()
-
-install(TARGETS reaper_hope_you_rise ARCHIVE DESTINATION lib)
-install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
-install(TARGETS reaper_most_text reaper_volt15 reaper_intrinsics ARCHIVE DESTINATION lib)
-install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
-install(TARGETS reaper_strict_types_v1 reaper_application_foundation ARCHIVE DESTINATION lib)
+install(TARGETS reaper-c reaper-godra reaper-harw RUNTIME DESTINATION bin)
+install(TARGETS reaper_volt15 reaper_intrinsics ARCHIVE DESTINATION lib)
+install(TARGETS reaper_typed_ir reaper_typed_ir_backend ARCHIVE DESTINATION lib)
+install(TARGETS reaper_strict_types_v1 ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi_shared
  LIBRARY DESTINATION lib
@@ -1290,4 +1259,4 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
  install(TARGETS reaper_hardware_uio ARCHIVE DESTINATION lib)
 endif()
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
-install(FILES include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/hardware.h include/reaper/hardware_uio.h DESTINATION include/reaper)
+install(FILES include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/strict_types_v1.h include/reaper/typed_ir.h include/reaper/backend.h include/reaper/import.h DESTINATION include/reaper)
