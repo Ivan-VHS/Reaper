@@ -1,0 +1,269 @@
+# DAK Mora Command Palette — Reaper-owned catalogue, search and navigation policy.
+import "../../../dom/web/frontend.rpr" as web
+import "../../../reaper/stdlib/text.rpr" as text_tools
+import "./system_app_contract.rpr" as system_catalog
+
+export make COMMAND_PALETTE_SCHEMA := "dak.mora.command-palette.v1"
+export make MAX_RESULTS := 20
+export make HOST_ACTION_SCHEMA := "reaper.web.host-action.v1"
+
+make BUILTIN_ACTIONS := [
+    ["home", "Открыть обзор", "home overview workspace главный экран", "navigation", "Обзор", "dak.mora.navigation", false, "Перейти на домашний экран Mora."],
+    ["settings", "Открыть настройки", "settings preferences параметры конфигурация", "navigation", "Настройки", "dak.mora.navigation", false, "Перейти к параметрам оболочки."],
+    ["theme-toggle", "Переключить тему", "theme appearance light dark светлая тёмная", "preference", "theme.toggle", "dak.mora.preference.write", false, "Переключить светлую и тёмную тему."],
+    ["motion-toggle", "Уменьшить анимацию", "motion accessibility animation reduce движение анимация", "preference", "reducedMotion.toggle", "dak.mora.preference.write", false, "Переключить режим уменьшенного движения."],
+    ["contrast-toggle", "Высокая контрастность", "contrast accessibility visibility контраст доступность", "preference", "highContrast.toggle", "dak.mora.preference.write", false, "Переключить повышенную контрастность."],
+    ["dock-toggle", "Автоскрытие дока", "dock hide auto скрытие панель", "preference", "dockAutoHide.toggle", "dak.mora.preference.write", false, "Переключить автоскрытие дока."],
+    ["focus-30", "Фокус на 30 минут", "focus quiet dnd do not disturb режим фокуса", "preference", "focus.30m", "dak.mora.preference.write", false, "Включить локальный режим фокуса на 30 минут."],
+    ["settings-export", "Экспорт настроек", "export backup profile snapshot резервная копия выгрузка", "host", "settings.export", "dak.mora.settings.export", true, "Создать локальный экспорт настроек Mora."],
+    ["settings-import", "Импорт настроек", "import restore backup profile восстановление загрузка", "host", "settings.import", "dak.mora.settings.import", true, "Проверить и импортировать выбранный файл настроек."]
+]
+
+export craft normalize_query(query) {
+    when kind(query) != "text" or size(query) > 160 { yield [false, "", "query-length"] }
+    make clean := text_tools["lowercase"](text_tools["trim_text"](
+        text_tools["replace_text"](
+            text_tools["replace_text"](query, "\n", " "),
+            "\t", " "
+        )
+    ))
+    yield [true, clean, "ok"]
+}
+
+craft entry_matches(entry, query) {
+    when size(query) == 0 { yield true }
+    make haystack := text_tools["lowercase"](
+        entry[1] ++ " " ++ entry[2] ++ " " ++ entry[7]
+    )
+    yield text_tools["contains_text"](haystack, query)
+}
+
+export craft search_actions(query) {
+    make normalized := normalize_query(query)
+    when not normalized[0] { yield [false, [], normalized[2]] }
+    vary results := []
+    each entry in BUILTIN_ACTIONS {
+        when entry_matches(entry, normalized[1]) and size(results) < MAX_RESULTS {
+            change results := push(results, [
+                entry[0], entry[1], entry[3], entry[4],
+                entry[5], entry[6], entry[7]
+            ])
+        }
+    }
+    each app in system_catalog["SYSTEM_APPS"] {
+        make app_haystack := text_tools["lowercase"](
+            app[1] ++ " " ++ app[3] ++ " " ++ app[5]
+        )
+        when (size(normalized[1]) == 0 or text_tools["contains_text"](app_haystack, normalized[1])) and
+             size(results) < MAX_RESULTS {
+            change results := push(results, [
+                "system.open." ++ app[0],
+                "Открыть " ++ app[1],
+                "system-app",
+                app[0],
+                "dak.mora.system-app.open",
+                false,
+                app[3] ++ " · " ++ app[5]
+            ])
+        }
+    }
+    yield [true, results, "ok"]
+}
+
+export craft resolve_action(action_id) {
+    when kind(action_id) != "text" or size(action_id) > 128 {
+        yield [false, [], "invalid-action-id"]
+    }
+    each entry in BUILTIN_ACTIONS {
+        when entry[0] == action_id {
+            yield [true, [
+                COMMAND_PALETTE_SCHEMA,
+                entry[0],
+                entry[3],
+                entry[4],
+                entry[5],
+                entry[6]
+            ], "ok"]
+        }
+    }
+    each app in system_catalog["SYSTEM_APPS"] {
+        when action_id == "system.open." ++ app[0] {
+            yield [true, [
+                COMMAND_PALETTE_SCHEMA,
+                action_id,
+                "system-app",
+                app[0],
+                "dak.mora.system-app.open",
+                false
+            ], "ok"]
+        }
+    }
+    yield [false, [], "action-not-found"]
+}
+
+export craft host_request(action_id, revision, same_local_session) {
+    make resolved := resolve_action(action_id)
+    when not resolved[0] { yield [false, [], resolved[2]] }
+    when kind(revision) != "number" or revision < 0 or revision % 1 != 0 {
+        yield [false, [], "invalid-revision"]
+    }
+    when same_local_session != true { yield [false, [], "session-mismatch"] }
+    yield [true, [
+        HOST_ACTION_SCHEMA,
+        resolved[1][1],
+        resolved[1][2],
+        resolved[1][3],
+        resolved[1][4],
+        resolved[1][5],
+        revision,
+        "preview-then-explicit-approval"
+    ], "ok"]
+}
+
+export craft move_selection(current_index, direction, result_count) {
+    when kind(result_count) != "number" or result_count < 0 or result_count > MAX_RESULTS or result_count % 1 != 0 {
+        yield [false, nothing, "invalid-result-count"]
+    }
+    when result_count == 0 { yield [true, nothing, "empty-results"] }
+    when kind(current_index) != "number" or current_index % 1 != 0 or
+         kind(direction) != "number" or direction % 1 != 0 {
+        yield [false, nothing, "invalid-selection"]
+    }
+    when current_index < 0 or current_index >= result_count {
+        yield [true, 0, "select-first-result"]
+    }
+    make next := current_index + pick(direction < 0, -1, 1)
+    when next < 0 { change next := result_count - 1 }
+    when next >= result_count { change next := 0 }
+    yield [true, next, "selection-moved"]
+}
+
+export craft select_result(results, selected_index) {
+    when kind(results) != "list" or size(results) > MAX_RESULTS or
+         kind(selected_index) != "number" or selected_index % 1 != 0 {
+        yield [false, [], "invalid-selection-input"]
+    }
+    when selected_index < 0 or selected_index >= size(results) {
+        yield [false, [], "selection-out-of-range"]
+    }
+    make selected := results[selected_index]
+    make action := resolve_action(selected[0])
+    when not action[0] { yield [false, [], "selected-action-no-longer-exists"] }
+    yield [true, action[1], "selected"]
+}
+
+make root_style := web["style"]([
+    ["layout", "flex"], ["direction", "column"], ["gap", 14],
+    ["padding", 18], ["surface", "canvas"], ["ink", "text.primary"]
+])
+make header_style := web["style"]([
+    ["layout", "flex"], ["direction", "row"], ["align", "center"],
+    ["justify", "space_between"], ["gap", 10], ["padding", 12],
+    ["surface", "raised"], ["corner", 10]
+])
+make card_style := web["style"]([
+    ["layout", "flex"], ["direction", "column"], ["gap", 8],
+    ["padding", 12], ["surface", "panel"], ["corner", 10]
+])
+make row_style := web["style"]([
+    ["layout", "flex"], ["direction", "row"], ["align", "center"], ["gap", 10]
+])
+make title_style := web["style"]([
+    ["font_scale", 1.35], ["font_weight", 800], ["ink", "text.primary"]
+])
+make body_style := web["style"]([
+    ["font_scale", 0.9], ["ink", "text.secondary"]
+])
+make hint_style := web["style"]([
+    ["font_scale", 0.76], ["font_weight", 700], ["ink", "text.muted"]
+])
+make action_style := web["style"]([
+    ["surface", "action.secondary"], ["ink", "text.primary"],
+    ["corner", 8], ["padding", 10], ["font_weight", 700]
+])
+
+make search_event := web["event"]("input", "search_changed")
+make select_event := web["event"]("click", "select_command")
+make key_event := web["event"]("key_down", "move_command_selection")
+make search_signal := web["create_signal"]("dak-mora-command-query", "", [])
+make index_signal := web["create_signal"]("dak-mora-command-index", 0, [])
+
+make heading := web["node"]("heading", "dak-mora-command-title",
+    [["text", "Command Palette"], ["accessible_name", "Mora command palette"]],
+    title_style[1], [], [])
+make hint := web["text_node"](
+    "dak-mora-command-hint",
+    "Search apps, settings and workspace actions. Enter selects; Arrow keys move through results; Escape closes.",
+    body_style[1]
+)
+make search := web["node"]("input", "dak-mora-command-search",
+    [
+        ["input_type", "search"],
+        ["placeholder", "App, command, setting or synonym"],
+        ["accessible_name", "Search Mora commands"]
+    ],
+    action_style[1], [search_event[1], key_event[1]], [])
+make search_binding := web["binding"](
+    "dak-mora-command-query", "dak-mora-command-search", "value"
+)
+make empty_state := web["text_node"](
+    "dak-mora-command-empty",
+    "No results. Try an application name or a setting keyword.",
+    body_style[1]
+)
+make result_nodes := []
+make initial_results := search_actions("")
+each entry in initial_results[1] {
+    make entry_title := web["node"](
+        "heading", "dak-mora-command-entry-title-" ++ entry[0],
+        [["text", entry[1]], ["accessible_name", entry[1]]],
+        title_style[1], [], []
+    )
+    make entry_description := web["text_node"](
+        "dak-mora-command-entry-description-" ++ entry[0],
+        entry[6],
+        body_style[1]
+    )
+    make entry_button := web["node"](
+        "button", "dak-mora-command-entry-button-" ++ entry[0],
+        [
+            ["label", "Run"],
+            ["accessible_name", "Select " ++ entry[1]],
+            ["action_id", "dak.mora.command.select." ++ entry[0]],
+            ["action_kind", "host_request"],
+            ["capability", "dak.mora.command.select"],
+            ["confirmation_required", false],
+            ["action_target", entry[0]]
+        ],
+        action_style[1], [select_event[1]], []
+    )
+    make entry_card := web["node"](
+        "stack", "dak-mora-command-entry-" ++ entry[0],
+        [["accessible_name", entry[1] ++ " command"]],
+        card_style[1], [], [entry_title[1], entry_description[1], entry_button[1]]
+    )
+    change result_nodes := push(result_nodes, entry_card[1])
+}
+make results := web["node"]("list", "dak-mora-command-results",
+    [
+        ["accessible_name", "Command palette search results"],
+        ["region", "command-results"]
+    ],
+    card_style[1], [], result_nodes)
+make root := web["node"]("screen", "dak-mora-command-palette",
+    [["role", "dialog"], ["accessible_name", "Mora command palette"]],
+    root_style[1], [key_event[1]], [
+        header[1], hint[1], search[1], results[1], empty_state[1]
+    ])
+make route := web["route"]("/command-palette", "dak-mora-command-palette")
+make app := web["application"](
+    "dak.mora.command-palette",
+    root[1],
+    root_style[1][1],
+    [search_signal[1], index_signal[1]],
+    [search_binding[1]],
+    [route[1]]
+)
+assert(app[0], "Mora command palette Reaper UI validates")
+export make compiled_plan := web["render_plan"](app[1])
+assert(compiled_plan[0], "Mora command palette compiles")
