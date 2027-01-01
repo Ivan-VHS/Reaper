@@ -4,7 +4,7 @@
   "language": "Reaper",
   "required_all": [
     "^[ \\t]*(?:export[ \\t]+)?craft[ \\t]+[A-Za-z_][A-Za-z0-9_]*[ \\t]*\\(",
-    "^[ \\t]*yield\\b"
+    "\\byield\\b"
   ],
-  "explanation": "Conservative candidate signature for collision review. It is not an assertion that Linguist currently applies this rule to .rpr."
+  "explanation": "Conservative candidate signature: a Reaper craft declaration at line start plus a yield token anywhere in the source. This is a proposal for collision review, not an assertion that Linguist currently applies the rule."
 }
