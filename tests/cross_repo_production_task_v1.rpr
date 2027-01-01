@@ -1,0 +1,47 @@
+# Cross-repository production handoff through Reaper.
+# DIND plans the media job; VentuSample validates its offline audio profile;
+# Pytyliki validates bounded artifact-path handling; SAM validates release admission.
+import "../.provider-workspace/DIND/src/reaper-ports/v1/provider_dispatch.rpr" as dind
+import "../.provider-workspace/VentuSample/src/integrations/reaper/provider_dispatch.rpr" as ventu
+import "../.provider-workspace/Pytyliki/src/reaper-ports/v1/provider_dispatch.rpr" as pytyliki
+import "../.provider-workspace/SAM/src/reaper-ports/v1/provider_dispatch.rpr" as sam
+
+export craft cross_repo_production_release_v1() {
+    make frame_rate := dind["provider_dispatch"]("production.frame_rate_supported", [24])
+    make frame_budget := dind["provider_dispatch"]("production.frame_size_valid", [1920, 1080, 8294400])
+    make timeline := dind["provider_dispatch"]("production.timeline_order_valid", [100, 100])
+    make delivery := dind["provider_dispatch"]("production.delivery_ready", [true, true, true, true, true])
+    make audio := ventu["provider_dispatch"]("audio.profile_valid", [[48000, 2, "s24le", 512, 35, 65]])
+    make artifact_path := pytyliki["provider_dispatch"]("tool.path_scope_valid", [true, true, true])
+    make release := sam["provider_dispatch"]("delivery.pull_request_eligible", [4, 4, 1, 1, 0, true, true])
+
+    when frame_rate[3] != "ok" or frame_rate[4] != true or
+         frame_budget[3] != "ok" or frame_budget[4] != true or
+         timeline[3] != "ok" or timeline[4] != true or
+         delivery[3] != "ok" or delivery[4] != true or
+         audio[3] != "ok" or audio[4] != true or
+         artifact_path[3] != "ok" or artifact_path[4] != true or
+         release[3] != "ok" or release[4] != true {
+        yield ["ivan-vhs.production-release.v1", "blocked", {
+            "dind": [frame_rate, frame_budget, timeline, delivery],
+            "ventusample": audio,
+            "pytyliki": artifact_path,
+            "sam": release
+        }]
+    }
+    yield ["ivan-vhs.production-release.v1", "ready-for-native-host-execution", {
+        "dind": [frame_rate, frame_budget, timeline, delivery],
+        "ventusample": audio,
+        "pytyliki": artifact_path,
+        "sam": release,
+        "execution": "not-started",
+        "provider_side_effects": false
+    }]
+}
+
+make production_release := cross_repo_production_release_v1()
+assert(production_release[0] == "ivan-vhs.production-release.v1", "cross-repo schema mismatch")
+assert(production_release[1] == "ready-for-native-host-execution", "cross-repo production gates failed")
+assert(production_release[2]["execution"] == "not-started", "planning must not claim execution")
+assert(production_release[2]["provider_side_effects"] == false, "planning must not claim side effects")
+emit "REAPER_CROSS_REPOSITORY_PRODUCTION_RELEASE_V1:PASS"
