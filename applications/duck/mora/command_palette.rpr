@@ -214,7 +214,7 @@ make empty_state := web["text_node"](
     "No results. Try an application name or a setting keyword.",
     body_style[1]
 )
-make result_nodes := []
+vary result_nodes := []
 make initial_results := search_actions("")
 each entry in initial_results[1] {
     make entry_title := web["node"](
