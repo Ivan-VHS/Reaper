@@ -1,0 +1,46 @@
+name: Runtime Error-to-Code Gate
+
+on:
+  pull_request:
+    paths:
+      - "reaper/runtime_repair.py"
+      - "reaper/desktop.py"
+      - "tests/test_runtime_repair.py"
+      - ".github/workflows/runtime-error-to-code.yml"
+  push:
+    branches: [main, "feat/**", "feature/**"]
+    paths:
+      - "reaper/runtime_repair.py"
+      - "reaper/desktop.py"
+      - "tests/test_runtime_repair.py"
+      - ".github/workflows/runtime-error-to-code.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runtime-error-to-code-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  runtime-repair:
+    name: Python ${{ matrix.python-version }} runtime repair
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Compile changed Python entry points
+        run: python -m py_compile reaper/runtime_repair.py reaper/desktop.py tests/test_runtime_repair.py
+      - name: Run Runtime Error-to-Code regression tests
+        run: python -m unittest tests.test_runtime_repair -v
