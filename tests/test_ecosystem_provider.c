@@ -330,6 +330,30 @@ static void test_host_gateway_grant_bridge(void) {
     CHECK(rpr_ecosystem_invoke_with_host_grant_v1(
         &registry, "sam", &call, &grant, &result
     ) == REAPER_ECOSYSTEM_ABI_MISMATCH, "host grant ABI mismatch is rejected");
+
+    grant = host_grant();
+    grant.allowed_profiles = REAPER_HOST_PROFILE_KERNEL;
+    result = response(output, sizeof(output));
+    CHECK(rpr_ecosystem_invoke_with_host_grant_v1(
+        &registry, "kaskad",
+        &(ReaperEcosystemRequestV1){
+            REAPER_ECOSYSTEM_PROVIDER_ABI_VERSION,
+            (uint32_t)sizeof(ReaperEcosystemRequestV1),
+            UINT64_C(43),
+            REAPER_ECOSYSTEM_CAP_KASKAD_RESEARCH,
+            0U,
+            NULL,
+            0U
+        },
+        &grant, &result
+    ) == REAPER_ECOSYSTEM_EFFECT_DENIED, "kernel and boot profiles are not accepted by the hosted provider bridge");
+
+    grant = host_grant();
+    grant.max_payload_bytes = 4U;
+    result = response(output, sizeof(output));
+    CHECK(rpr_ecosystem_invoke_with_host_grant_v1(
+        &registry, "sam", &call, &grant, &result
+    ) == REAPER_ECOSYSTEM_PAYLOAD_LIMIT, "host grant payload limit applies to provider output buffers");
 }
 
 int main(void) {
