@@ -1,7 +1,5 @@
 # Reaper documentation
 
-- [HopeYouRise Audio Engine v1](../hyr/docs/AUDIO_ENGINE_V1.md) — bounded C17 game music/SFX mixer, realtime DSP, sample-rate/bit-depth profiles and verification boundary.
-- [HYR Audio Integration v1](HYR_AUDIO_INTEGRATION_V1.md) — Reaper policy, DAK host bridge and device-provider ownership.
 
 ## Portfolio and cross-repository documentation
 
@@ -236,8 +234,7 @@ The Python reference runtime is the current behavioral baseline. Canonical IR an
 ## Game runtime
 
 - [HYR Engine v1](HYR_ENGINE_V1.md) — standalone C17 runtime, fixed-step simulation, deterministic state hash and ownership boundaries.
-- [HopeYouRise / Reaper integration v1](HOPE_YOU_RISE_REAPER_INTEGRATION_V1.md) — combat, sprite-presentation, game-audio and platform responsibility map.
-- [HopeYouRise Game Audio Integration v1](HOPE_YOU_RISE_AUDIO_V1.md) — cue policy, stream/mix flow and host/device ownership.
-- [HYR Game Audio Runtime v1](../hyr/AUDIO_ENGINE_V1.md) — callback, SPSC, voice, bus, profile and qualification contract.
+- [HopeYouRise / Reaper integration v1](HOPE_YOU_RISE_REAPER_INTEGRATION_V1.md) — combat, sprite-presentation, host boundaries and exclusive VentuSample audio ownership.
+- [Audio-domain ownership boundary](AUDIO_DOMAIN_OWNERSHIP.md) — VentuSample is the only repository-level owner of audio authoring and runtime modules.
 
 - [HYR ecosystem adapters v1](HYR_ECOSYSTEM_ADAPTERS_V1.md) — integration boundaries for DAK, Pytyliki, OPlague, Kaskad, MEMENTO, Ynifed, VentuSample and SAM.
