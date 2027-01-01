@@ -1,0 +1,34 @@
+{
+  "schema": "dak.shell.peer-integration.v1",
+  "version": 1,
+  "repository": "Ivan-VHS/Reaper",
+  "owner": "Ivan-VHS/Reaper",
+  "role": "typed-workflow-and-policy",
+  "surface": "Theme validation and release-policy workflows",
+  "status": "contract-prepared-adapter-verification-required",
+  "platforms": [
+    "Windows",
+    "Linux",
+    "macOS",
+    "Android CI"
+  ],
+  "capabilities": [
+    "Versioned .rpr task contract",
+    "Typed validation plans and evidence receipts"
+  ],
+  "authority": "bounded adapters; no arbitrary shell execution",
+  "verification": [
+    "reaper --check path/to/dak-shell-contract.rpr",
+    "reaper path/to/dak-shell-contract-tests.rpr"
+  ],
+  "non_goals": [
+    "No arbitrary process execution",
+    "GitHub writes remain with guarded release adapters"
+  ],
+  "contract_rules": [
+    "Expose only versioned public APIs and bounded outputs.",
+    "Catalogue presence is not proof of executable capability.",
+    "Do not mark runtime adapters verified until named tests pass.",
+    "Preserve the repository product identity and single-owner boundaries."
+  ]
+}
