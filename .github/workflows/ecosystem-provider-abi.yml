@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "include/reaper/ecosystem_provider.h"
+      - "include/reaper/host_gateway.h"
       - "src/ecosystem_provider.c"
       - "tests/test_ecosystem_provider.c"
       - "tests/ecosystem-portfolio-provider-manifest.test.mjs"
