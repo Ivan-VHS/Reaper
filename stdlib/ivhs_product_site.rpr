@@ -1,0 +1,290 @@
+# Shared Reaper semantic product-site builder.
+# This replaces hand-authored HTML/CSS layout with a deterministic UI tree.
+import "../dom/web/frontend.rpr" as web
+
+export craft build_product_site(
+    product_id,
+    product_name,
+    page_title,
+    hero_title,
+    hero_tagline,
+    hero_summary,
+    repository_url,
+    readme_url,
+    features,
+    steps,
+    boundaries
+) {
+    when kind(product_id) != "text" or size(trim(product_id)) == 0 { yield [false, [], "invalid-product-id"] }
+    when kind(product_name) != "text" or size(trim(product_name)) == 0 { yield [false, [], "invalid-product-name"] }
+    when kind(page_title) != "text" or size(trim(page_title)) == 0 { yield [false, [], "invalid-page-title"] }
+    when kind(hero_title) != "text" or size(trim(hero_title)) == 0 { yield [false, [], "invalid-hero-title"] }
+    when kind(hero_tagline) != "text" or size(trim(hero_tagline)) == 0 { yield [false, [], "invalid-hero-tagline"] }
+    when kind(hero_summary) != "text" or size(trim(hero_summary)) == 0 { yield [false, [], "invalid-hero-summary"] }
+    when kind(features) != "list" or size(features) < 3 or size(features) > 12 { yield [false, [], "feature-count-out-of-range"] }
+    when kind(steps) != "list" or size(steps) < 3 or size(steps) > 8 { yield [false, [], "step-count-out-of-range"] }
+    when kind(boundaries) != "list" or size(boundaries) < 1 or size(boundaries) > 8 { yield [false, [], "boundary-count-out-of-range"] }
+
+    make canvas_style := web["style"]([
+        ["layout", "flex"], ["direction", "column"], ["gap", 20],
+        ["padding", 24], ["surface", "canvas"], ["ink", "text.primary"]
+    ])
+    make header_style := web["style"]([
+        ["layout", "flex"], ["direction", "row"], ["align", "center"],
+        ["justify", "space_between"], ["gap", 12], ["padding", 14],
+        ["surface", "raised"], ["corner", 12]
+    ])
+    make row_style := web["style"]([
+        ["layout", "flex"], ["direction", "row"], ["align", "center"], ["gap", 10]
+    ])
+    make section_style := web["style"]([
+        ["layout", "flex"], ["direction", "column"], ["gap", 12], ["padding", 8]
+    ])
+    make grid_style := web["style"]([
+        ["layout", "grid"], ["grid_columns", 3], ["grid_rows", 1], ["gap", 12]
+    ])
+    make card_style := web["style"]([
+        ["layout", "flex"], ["direction", "column"], ["gap", 10],
+        ["padding", 16], ["surface", "panel"], ["ink", "text.primary"], ["corner", 12]
+    ])
+    make title_style := web["style"]([
+        ["font_scale", 2.2], ["font_weight", 800], ["ink", "text.primary"]
+    ])
+    make heading_style := web["style"]([
+        ["font_scale", 1.25], ["font_weight", 750], ["ink", "text.primary"]
+    ])
+    make body_style := web["style"]([
+        ["font_scale", 0.98], ["ink", "text.secondary"]
+    ])
+    make eyebrow_style := web["style"]([
+        ["font_scale", 0.78], ["font_weight", 700], ["ink", "text.muted"]
+    ])
+    make action_style := web["style"]([
+        ["surface", "action.primary"], ["ink", "text.on_action"],
+        ["corner", 8], ["padding", 11], ["font_weight", 700]
+    ])
+    make quiet_style := web["style"]([
+        ["surface", "action.secondary"], ["ink", "text.primary"],
+        ["corner", 8], ["padding", 10], ["font_weight", 600]
+    ])
+
+    when not canvas_style[0] or not header_style[0] or not row_style[0] or
+         not section_style[0] or not grid_style[0] or not card_style[0] or
+         not title_style[0] or not heading_style[0] or not body_style[0] or
+         not eyebrow_style[0] or not action_style[0] or not quiet_style[0] {
+        yield [false, [], "product-site-style-construction-failed"]
+    }
+
+    make brand := web["node"](
+        "heading", product_id + "-brand",
+        [["text", product_name], ["accessible_name", product_name + " home"]],
+        heading_style[1], [], []
+    )
+    make nav_features := web["node"](
+        "link", product_id + "-nav-features",
+        [["label", "Features"], ["url", "#features"], ["accessible_name", "Jump to product features"]],
+        quiet_style[1], [], []
+    )
+    make nav_workflow := web["node"](
+        "link", product_id + "-nav-workflow",
+        [["label", "Workflow"], ["url", "#workflow"], ["accessible_name", "Jump to workflow"]],
+        quiet_style[1], [], []
+    )
+    make nav_boundaries := web["node"](
+        "link", product_id + "-nav-boundaries",
+        [["label", "Boundaries"], ["url", "#boundaries"], ["accessible_name", "Jump to product boundaries"]],
+        quiet_style[1], [], []
+    )
+    make nav := web["node"](
+        "row", product_id + "-navigation",
+        [["accessible_name", "Product navigation"]],
+        row_style[1], [], [brand[1], nav_features[1], nav_workflow[1], nav_boundaries[1]]
+    )
+
+    make hero_eyebrow := web["text_node"](
+        product_id + "-hero-eyebrow", product_name + " · REAPER PRODUCT SURFACE", eyebrow_style[1]
+    )
+    make hero_heading := web["node"](
+        "heading", product_id + "-hero-title",
+        [["text", hero_title], ["accessible_name", hero_title]],
+        title_style[1], [], []
+    )
+    make hero_tagline_node := web["text_node"](
+        product_id + "-hero-tagline", hero_tagline, heading_style[1]
+    )
+    make hero_summary_node := web["text_node"](
+        product_id + "-hero-summary", hero_summary, body_style[1]
+    )
+    make repo_link := web["node"](
+        "link", product_id + "-repository-link",
+        [["label", "Open repository"], ["url", repository_url], ["accessible_name", "Open " + product_name + " GitHub repository"]],
+        action_style[1], [], []
+    )
+    make readme_link := web["node"](
+        "link", product_id + "-readme-link",
+        [["label", "Read the project guide"], ["url", readme_url], ["accessible_name", "Read " + product_name + " project guide"]],
+        quiet_style[1], [], []
+    )
+    make hero_actions := web["node"](
+        "row", product_id + "-hero-actions",
+        [["accessible_name", "Primary project links"]],
+        row_style[1], [], [repo_link[1], readme_link[1]]
+    )
+    make hero := web["node"](
+        "stack", product_id + "-hero",
+        [["accessible_name", product_name + " product introduction"]],
+        card_style[1], [], [
+            hero_eyebrow[1], hero_heading[1], hero_tagline_node[1],
+            hero_summary_node[1], hero_actions[1]
+        ]
+    )
+
+    vary feature_cards := []
+    vary feature_ids := []
+    each feature in features {
+        when kind(feature) != "list" or size(feature) != 3 {
+            yield [false, [], "feature-descriptor-shape"]
+        }
+        when kind(feature[0]) != "text" or kind(feature[1]) != "text" or kind(feature[2]) != "text" {
+            yield [false, [], "feature-descriptor-types"]
+        }
+        when contains(feature_ids, feature[0]) { yield [false, [], "duplicate-feature-id"] }
+        change feature_ids := push(feature_ids, feature[0])
+        make feature_title := web["node"](
+            "heading", product_id + "-feature-title-" + feature[0],
+            [["text", feature[1]], ["accessible_name", feature[1]]],
+            heading_style[1], [], []
+        )
+        make feature_copy := web["text_node"](
+            product_id + "-feature-copy-" + feature[0], feature[2], body_style[1]
+        )
+        make feature_card := web["node"](
+            "stack", product_id + "-feature-card-" + feature[0],
+            [["accessible_name", feature[1] + " feature"]],
+            card_style[1], [], [feature_title[1], feature_copy[1]]
+        )
+        when not feature_title[0] or not feature_copy[0] or not feature_card[0] {
+            yield [false, [], "feature-card-construction-failed"]
+        }
+        change feature_cards := push(feature_cards, feature_card[1])
+    }
+    make features_title := web["node"](
+        "heading", product_id + "-features-title",
+        [["text", "Built around a specific job"], ["accessible_name", "Product capabilities"]],
+        heading_style[1], [], []
+    )
+    make features_grid := web["node"](
+        "grid", product_id + "-features-grid",
+        [["accessible_name", product_name + " feature catalogue"]],
+        grid_style[1], [], feature_cards
+    )
+    make features_section := web["node"](
+        "stack", product_id + "-features",
+        [["accessible_name", "Product features"]],
+        section_style[1], [], [features_title[1], features_grid[1]]
+    )
+
+    vary step_cards := []
+    vary step_ids := []
+    each step in steps {
+        when kind(step) != "list" or size(step) != 3 {
+            yield [false, [], "step-descriptor-shape"]
+        }
+        when kind(step[0]) != "text" or kind(step[1]) != "text" or kind(step[2]) != "text" {
+            yield [false, [], "step-descriptor-types"]
+        }
+        when contains(step_ids, step[0]) { yield [false, [], "duplicate-step-id"] }
+        change step_ids := push(step_ids, step[0])
+        make step_number := web["text_node"](
+            product_id + "-step-number-" + step[0], step[0], eyebrow_style[1]
+        )
+        make step_title := web["node"](
+            "heading", product_id + "-step-title-" + step[0],
+            [["text", step[1]], ["accessible_name", step[1]]],
+            heading_style[1], [], []
+        )
+        make step_copy := web["text_node"](
+            product_id + "-step-copy-" + step[0], step[2], body_style[1]
+        )
+        make step_card := web["node"](
+            "stack", product_id + "-step-card-" + step[0],
+            [["accessible_name", step[1] + " workflow step"]],
+            card_style[1], [], [step_number[1], step_title[1], step_copy[1]]
+        )
+        when not step_number[0] or not step_title[0] or not step_copy[0] or not step_card[0] {
+            yield [false, [], "workflow-step-construction-failed"]
+        }
+        change step_cards := push(step_cards, step_card[1])
+    }
+    make workflow_title := web["node"](
+        "heading", product_id + "-workflow-title",
+        [["text", "A path from first look to useful outcome"], ["accessible_name", "Product workflow"]],
+        heading_style[1], [], []
+    )
+    make workflow_grid := web["node"](
+        "grid", product_id + "-workflow-grid",
+        [["accessible_name", product_name + " workflow steps"]],
+        grid_style[1], [], step_cards
+    )
+    make workflow_section := web["node"](
+        "stack", product_id + "-workflow",
+        [["accessible_name", "Product workflow"]],
+        section_style[1], [], [workflow_title[1], workflow_grid[1]]
+    )
+
+    vary boundary_nodes := []
+    vary boundary_ids := []
+    each boundary in boundaries {
+        when kind(boundary) != "list" or size(boundary) != 2 {
+            yield [false, [], "boundary-descriptor-shape"]
+        }
+        when kind(boundary[0]) != "text" or kind(boundary[1]) != "text" {
+            yield [false, [], "boundary-descriptor-types"]
+        }
+        when contains(boundary_ids, boundary[0]) { yield [false, [], "duplicate-boundary-id"] }
+        change boundary_ids := push(boundary_ids, boundary[0])
+        make boundary_title := web["node"](
+            "heading", product_id + "-boundary-title-" + boundary[0],
+            [["text", boundary[1]], ["accessible_name", boundary[1]]],
+            heading_style[1], [], []
+        )
+        change boundary_nodes := push(boundary_nodes, boundary_title[1])
+    }
+    make boundaries_title := web["node"](
+        "heading", product_id + "-boundaries-title",
+        [["text", "Clear about the boundaries"], ["accessible_name", "Product scope boundaries"]],
+        heading_style[1], [], []
+    )
+    make boundaries_section := web["node"](
+        "stack", product_id + "-boundaries",
+        [["accessible_name", "Product scope boundaries"]],
+        card_style[1], [], [boundaries_title[1]] ++ boundary_nodes
+    )
+
+    make footer_copy := web["text_node"](
+        product_id + "-footer",
+        product_name + " · Reaper-authored application semantics · Native/domain APIs remain host-owned.",
+        muted_style[1]
+    )
+    make home := web["node"](
+        "screen", product_id + "-home",
+        [["role", "main"], ["accessible_name", product_name + " product site"]],
+        canvas_style[1], [], [
+            nav[1], hero[1], features_section[1], workflow_section[1],
+            boundaries_section[1], footer_copy[1]
+        ]
+    )
+    when not home[0] { yield [false, [], "product-site-tree-construction-failed"] }
+    make home_route := web["route"]("/", product_id + "-home")
+    when not home_route[0] { yield [false, [], "product-site-route-failed"] }
+    make app := web["application"](
+        product_id,
+        home[1],
+        canvas_style[1][1],
+        [],
+        [],
+        [home_route[1]]
+    )
+    when not app[0] { yield [false, [], app[2]] }
+    yield web["render_plan"](app[1])
+}
