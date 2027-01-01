@@ -6,7 +6,7 @@
 
 The manifest contains the migrated 100-item architecture register and the 66 Reaper backend/runtime requirements as subsystem-owned groups. Original acceptance, status and evidence data remain attached to their owning modules; this is traceability, not a completion score.
 
-This repository is organized as a domain-owned modular monolith. The composition root coordinates the subsystems below; it does not reimplement their algorithms or absorb responsibilities owned by another project.
+This repository is organized as a domain-owned modular monolith. The composition root coordinates the six subsystems below; it does not reimplement their algorithms or absorb responsibilities owned by another project.
 
 ## Composition root
 
@@ -56,3 +56,12 @@ The system-core graph is the active source of subsystem ownership, dependency or
 - The composition root orchestrates owned modules; it does not duplicate their domain algorithms.
 - Cross-repository capabilities are consumed through versioned contracts and explicit adapters, never shared mutable state.
 - A declared capability is not evidence of execution, hardware access, safety, or production readiness.
+
+
+### `game-integration-policy`
+
+Reaper-owned game-engine stage contracts, dependency IDs, maturity and acceptance criteria; not engine runtime implementation.
+
+Sources: `backend/game_engine_roadmap_100.rpr`
+
+Verification: `tests/game_engine_roadmap_100.rpr`
