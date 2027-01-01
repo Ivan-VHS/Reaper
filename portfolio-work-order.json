@@ -170,8 +170,9 @@
         "docs/DETERMINISM_AND_REPLAY.md",
         ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 1507ad6651a72a1d07098e2c449a77f966e01219e742a7213fb620e38f2848a6 on feat/hyr-replay-foundation-2027-01-01. Local task record commit aeb3f7516521d665629b8dd4d96f640dc838bee04a9744a57bcf0f11558a6e6e. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
-      "status": "implemented"
+      "evidence": "Replay C17 codec/API/tests, CMake integration and Zig build graph are present with matching blob identities on main. The replay status section and merged task manifest are committed at 5b0338ffb460eca8982fdd7f706b27d913e200690c9ff99611349229114e2945 on the HopeYouRise task branch. Focused strict-C17 and ASan/UBSan tests passed; full repository CMake/CTest and Zig build/test remain pending.",
+      "status": "implemented",
+      "record_commit": "5b0338ffb460eca8982fdd7f706b27d913e200690c9ff99611349229114e2945"
     }
   ],
   "verification": {
