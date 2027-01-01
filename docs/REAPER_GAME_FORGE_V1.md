@@ -10,7 +10,7 @@
 
 Game Forge gives Reaper a coherent, verifiable game-development domain without turning the language repository into an unqualified game engine. Reaper owns domain meaning, bounded policy, lifecycle contracts, dependency ordering, effect declarations and conformance. Pytyliki owns target-specific native mechanisms. A trusted platform host owns operating-system, device, process, durable-storage and network authority.
 
-The registry contains 24 stable subsystem records. Reaper also provides the reusable pure-policy library in stdlib/game_engine.rpr for validating DAK game-engine command envelopes, fixed-point values, monotonic command batches and bounded simulation profiles. Each record describes a domain contract, its mechanism owner, maturity, dependencies, effects and evidence. The Reaper source module also verifies catalog structure and validates runtime-profile, fixed-tick budget and monotonic sequence limits.
+The registry contains 25 stable subsystem records. Each record describes a domain contract, its mechanism owner, maturity, dependencies, effects and evidence. The Reaper source module also verifies catalog structure and validates runtime-profile, fixed-tick budget and monotonic sequence limits.
 
 ## 2. Scope and non-goals
 
@@ -36,7 +36,7 @@ Each row has eleven fields:
 | 9 | effects | Effects a future executable binding must declare |
 | 10 | evidence | Existing evidence or this specification |
 
-The 25 modules cover world identity, entity lifecycle, component storage, fixed-step simulation, input timelines, physics, AI scheduling, rendering, audio, resource lifecycle, save snapshots, deterministic replay, network sessions, script sandboxing, procedural generation, navigation, animation, UI presentation, mod admission, telemetry, achievements, leaderboards, performance policy and external launch-task description and fighting-game combat rules.
+The 25 modules cover world identity, entity lifecycle, component storage, fixed-step simulation, input timelines, physics, AI scheduling, rendering, audio, resource lifecycle, save snapshots, deterministic replay, network sessions, script sandboxing, procedural generation, navigation, animation, UI presentation, mod admission, telemetry, achievements, leaderboards, performance policy, external launch-task description and deterministic fighting-game combat rules.
 
 The registry exposes:
 
