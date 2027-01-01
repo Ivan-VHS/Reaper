@@ -59,6 +59,17 @@ from .modules import ModuleError, ModuleLoader
 from .neuro456 import Neuro456
 from .maza import MazaManager
 from .resources import ResourceError, ResourceHandle, ResourceManager
+from .file_formats import (
+    file_backend,
+    file_format,
+    file_format_registry,
+    file_is_artifact,
+    file_is_generated,
+    file_is_secret,
+    file_is_test,
+    file_is_text,
+    file_kind,
+)
 from .source import SourceMap
 from .unicode_text import (
     unicode_casefold,

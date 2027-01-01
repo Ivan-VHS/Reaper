@@ -233,9 +233,7 @@ else()
     target_compile_options(reaper_ui_compositor PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
-# Host-neutral retained UI scene, vector drawing and creative module bridge.
-target_include_directories(reaper_ui_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_ui_runtime PUBLIC reaper_ui_extent)
+# Host-neutral vector drawing and creative module bridge.
 add_library(reaper_vector_canvas STATIC src/vector_canvas.c)
 target_include_directories(reaper_vector_canvas PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 add_library(reaper_creative_bridge STATIC src/creative_bridge.c)
@@ -1740,6 +1738,37 @@ target_link_libraries(reaper-platform-runtime-tests PRIVATE reaper_platform_runt
 reaper_enable_native_test_assertions(reaper-platform-runtime-tests)
 add_test(NAME native-platform-runtime-v1 COMMAND reaper-platform-runtime-tests)
 
+add_test(NAME native-ui-runtime-v1 COMMAND reaper-ui-runtime-tests)
+
+
+add_executable(reaper-ui-filters-tests tests/test_ui_filters.c)
+target_link_libraries(reaper-ui-filters-tests PRIVATE reaper_ui_filters)
+reaper_enable_native_test_assertions(reaper-ui-filters-tests)
+add_test(NAME native-ui-filters-v1 COMMAND reaper-ui-filters-tests)
+
+add_executable(reaper-ui-svg-filter-tests tests/test_ui_svg_filter.c)
+target_link_libraries(reaper-ui-svg-filter-tests PRIVATE reaper_ui_filters)
+reaper_enable_native_test_assertions(reaper-ui-svg-filter-tests)
+add_test(NAME native-ui-svg-filter-v1 COMMAND reaper-ui-svg-filter-tests)
+
+add_executable(reaper-ui-gpu-tests tests/test_ui_gpu.c)
+target_link_libraries(reaper-ui-gpu-tests PRIVATE reaper_ui_gpu)
+reaper_enable_native_test_assertions(reaper-ui-gpu-tests)
+add_test(NAME native-ui-gpu-device-bootstrap COMMAND reaper-ui-gpu-tests)
+
+add_executable(reaper-ui-text-tests tests/test_ui_text_harfbuzz.c)
+target_link_libraries(reaper-ui-text-tests PRIVATE reaper_ui_text_harfbuzz)
+reaper_enable_native_test_assertions(reaper-ui-text-tests)
+add_test(NAME native-ui-harfbuzz-optional-contract COMMAND reaper-ui-text-tests)
+
+if(X11_FOUND)
+    add_executable(reaper-ui-host-x11-tests tests/test_ui_host_x11.c)
+    target_link_libraries(reaper-ui-host-x11-tests PRIVATE reaper_ui_host_x11)
+    reaper_enable_native_test_assertions(reaper-ui-host-x11-tests)
+    add_test(NAME native-ui-host-x11-unavailable-path COMMAND reaper-ui-host-x11-tests)
+endif()
+
+
 add_executable(reaper-ffi-tests tests/test_ffi.c)
  target_link_libraries(reaper-ffi-tests PRIVATE reaper_ffi)
  reaper_enable_native_test_assertions(reaper-ffi-tests)
@@ -1815,10 +1844,34 @@ reaper_add_native_test("reaper-framework-suite-tests" "native-framework-registry
   set_tests_properties(python-neko-runtime PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   add_test(NAME python-rfs01 COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_rfs01.py)
   add_test(NAME python-rfs01-ffi COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_rfs01_ffi.py)
-  set_tests_properties(python-processor-fabric-typed-ir PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
-  set_tests_properties(python-bua-contract PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
-  set_tests_properties(python-bua-source-integration PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
-  set_tests_properties(python-studio-dimension-constructors python-token-catalog python-atomic-quantum generated-token-catalog python-self-hosting-bootstrap python-patch-pipeline python-feature-registry most-feature-registry most-combinatorial-matrix most-combinatorial-matrix-data systems-language-matrix python-extended-runtime python-extended-metrics python-native-ffi python-embedded-ffi python-noo-tah-bridge bootstrap-reproducibility-preflight PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  foreach(_reaper_test IN ITEMS
+      python-processor-fabric-typed-ir
+      python-bua-contract
+      python-bua-source-integration
+      python-hyter-framework-unifier
+      python-studio-dimension-constructors
+      python-token-catalog
+      python-atomic-quantum
+      generated-token-catalog
+      python-self-hosting-bootstrap
+      python-patch-pipeline
+      python-feature-registry
+      most-feature-registry
+      most-combinatorial-matrix
+      most-combinatorial-matrix-data
+      systems-language-matrix
+      python-extended-runtime
+      python-extended-metrics
+      python-native-ffi
+      python-embedded-ffi
+      python-noo-tah-bridge
+      bootstrap-reproducibility-preflight
+  )
+    if(TEST ${_reaper_test})
+      set_tests_properties(${_reaper_test} PROPERTIES
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    endif()
+  endforeach()
  endif()
 endif()
 

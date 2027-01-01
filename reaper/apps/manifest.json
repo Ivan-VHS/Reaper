@@ -168,20 +168,12 @@
       "scope": "explicit-plan-bound-build-test-execution-not-sandboxed"
     },
     {
-      "id": "memento",
-      "title": "MEMENTO — Living Stickers",
-      "category": "personal-knowledge",
-      "description": "Local-first evolving notes with lifecycle states, relationships, recurrence, history and reminders.",
-      "input": "stickers: title, body, kind, state, priority, tags, due_at, recurrence, links",
-      "scope": "local-first-pwa-sqlite-wal-authenticated-https"
-    },
-    {
       "id": "motion_studio",
-      "title": "DIND Motion Studio",
+      "title": "Motion Studio",
       "category": "creative-tools",
-      "description": "Validate frame-animation project contracts and produce a bounded, auditable render plan for DIND Motion Studio without launching external renderers.",
-      "input": "task: catalog|validate|plan; project: dind.motion-project.v1",
-      "scope": "pure-project-validation-and-declarative-render-plan-no-filesystem-no-process"
+      "description": "Validate DIND motion projects and produce a declarative render plan without launching render processes.",
+      "input": "task: catalog|validate|plan; project: schema, timeline, render",
+      "scope": "offline-project-validation-and-render-plan-no-side-effects"
     }
   ]
 }
