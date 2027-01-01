@@ -1,43 +1,41 @@
-<!-- FUTURE DRAFT ONLY. DO NOT SUBMIT UNTIL THE USAGE AND DISTRIBUTION GATES ARE MET. -->
+<!-- FUTURE DRAFT ONLY. Do not submit while any adoption or classifier checklist item remains unchecked. -->
 
 ## Description
 
 Add Reaper as a programming language with canonical `.rpr` source files and the Apache-2.0 licensed `source.reaper` TextMate grammar.
 
-## Checklist — do not mark incomplete items
+## Checklist:
 
-- [ ] The `.rpr` extension meets the current 2,000 indexed non-fork file requirement in the last year.
-- [ ] Public search results demonstrate reasonable distribution across independent `user/repo` combinations after filtering out the primary owner.
-- [ ] External results have been manually reviewed and are actual Reaper source, not ILWIS, REC Studio, RE-EDS or other `.rpr` data formats.
-- [x] A TextMate-compatible grammar is available: https://github.com/Ivan-VHS/Reaper/blob/main/integrations/github-linguist/grammar/Reaper.tmLanguage.json
-- [x] The grammar source repository is licensed under Apache-2.0, which is on Linguist's approved license list.
-- [x] Three real-world samples are included with original source URLs and per-sample Apache-2.0 license declarations.
-- [x] Candidate language metadata is prepared with `type: programming`, `ace_mode: text`, `.rpr` and `tm_scope: source.reaper`.
-- [x] The `language_id` field is omitted so `script/update-ids` can generate it.
-- [ ] Any required heuristic for `.rpr` collision is accepted by Linguist maintainers and passes the regex compatibility check.
-- [ ] `bundle exec rake test` passes in the Linguist checkout.
-- [ ] `bundle exec script/cross-validation --test` passes in the Linguist checkout.
+- [ ] **I am adding a new language.**
+  - [ ] The extension of the new language is used in hundreds of repositories on GitHub.com.
+    - Current stricter maintainer gate: at least 2,000 indexed files for an ordinary extension in the last year, excluding forks, with reasonable distribution across independent `user/repo` combinations.
+    - Search results for the extension (refresh before submission):
+      - https://github.com/search?type=code&q=NOT+is%3Afork+path%3A*.rpr+craft
+      - https://github.com/search?type=code&q=NOT+is%3Afork+path%3A*.rpr+yield
+    - Supplemental owner-excluded results:
+      - https://github.com/search?q=extension%3Arpr+-user%3AIvan-VHS&type=code
+  - [x] I have included real-world usage samples for the `.rpr` extension in the contribution kit.
+    - Sample sources:
+      - https://github.com/Ivan-VHS/Reaper/blob/main/applications/hope_you_rise/combat_policy.rpr
+      - https://github.com/Ivan-VHS/Reaper/blob/main/applications/vhs_agent_code_helper/src/provider/request_contract.rpr
+      - https://github.com/Ivan-VHS/Reaper/blob/main/applications/repo_forge/rpr/pathway.rpr
+    - Sample licenses: Apache-2.0 for each sample; see `sample-manifest.json`.
+  - [x] I have included a syntax highlighting grammar: https://github.com/Ivan-VHS/Reaper/blob/main/integrations/github-linguist/grammar/Reaper.tmLanguage.json
+  - [x] I have added a color.
+    - Hex value: `#F5C518`
+    - Rationale: Reaper's established high-contrast signal-yellow identity.
+  - [ ] I have included an upstream-tested heuristic to distinguish Reaper from other formats using `.rpr`.
+    - Candidate fragment: `heuristics.fragment.yml` (not submitted or maintainer-approved).
 
-## Search evidence
+## Additional test and classifier evidence
 
-- Global non-fork: https://github.com/search?q=extension%3Arpr+-is%3Afork&type=code
-- Outside primary owner: https://github.com/search?q=extension%3Arpr+-user%3AIvan-VHS&type=code
-- Reaper function marker outside primary owner: https://github.com/search?q=extension%3Arpr+craft+-user%3AIvan-VHS&type=code
-- Reaper yield marker outside primary owner: https://github.com/search?q=extension%3Arpr+yield+-user%3AIvan-VHS&type=code
+- [x] Reaper-side tests verify the metadata, grammar scope, sample provenance, sample Git blob SHAs, source signature and negative collision fixtures.
+- [ ] Linguist's own tests pass: `bundle exec rake test`.
+- [ ] Linguist cross-validation passes: `bundle exec script/cross-validation --test`.
+- [ ] The proposed `.rpr` signature has been validated against Linguist's actual heuristic/classifier implementation and approved by maintainers.
 
-## Samples and licenses
+## Current decision
 
-| Sample | Original source | License |
-|---|---|---|
-| `combat-policy.rpr` | https://github.com/Ivan-VHS/Reaper/blob/main/applications/hope_you_rise/combat_policy.rpr | Apache-2.0 |
-| `responses-request.rpr` | https://github.com/Ivan-VHS/Reaper/blob/main/applications/vhs_agent_code_helper/src/provider/request_contract.rpr | Apache-2.0 |
-| `repo-forge-pathway.rpr` | https://github.com/Ivan-VHS/Reaper/blob/main/applications/repo_forge/rpr/pathway.rpr | Apache-2.0 |
+Do not submit this PR yet. The 2027-01-01 search snapshot records 1,996 global non-fork `.rpr` files, below the 2,000 ordinary-extension threshold. Excluding `Ivan-VHS` leaves 109 `.rpr` matches in 43 repositories; the two Reaper-specific `craft` and `yield` probes return zero. The inspected external files include ILWIS metadata and REC Studio project lists, not Reaper programs.
 
-## Color
-
-- Hex value: `#F5C518`
-- Rationale: Reaper's established high-contrast signal-yellow identity.
-
-## Status
-
-This draft is intentionally not submitted while the public adoption evidence is below the published requirements.
+The draft is intentionally incomplete. Do not mark the adoption, external-distribution or upstream-heuristic checkboxes complete until independent public projects actually use Reaper and Linguist maintainers confirm the extension-disambiguation approach.
