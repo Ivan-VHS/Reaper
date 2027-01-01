@@ -1303,6 +1303,11 @@ if(REAPER_BUILD_TESTS)
  reaper_enable_native_test_assertions(reaper-polyglot-tests)
  add_test(NAME native-polyglot-runtime-bridge-v1 COMMAND reaper-polyglot-tests)
 
+ add_executable(reaper-polyglot-provider-transport-tests modules/polyglot/tests/test_provider_transport.c)
+ target_link_libraries(reaper-polyglot-provider-transport-tests PRIVATE reaper_polyglot)
+ reaper_enable_native_test_assertions(reaper-polyglot-provider-transport-tests)
+ add_test(NAME native-polyglot-provider-transport-v1 COMMAND reaper-polyglot-provider-transport-tests)
+
  add_executable(reaper-language-foundations-tests tests/test_language_foundations.c)
  target_link_libraries(reaper-language-foundations-tests PRIVATE reaper_language_foundations)
  reaper_enable_native_test_assertions(reaper-language-foundations-tests)
