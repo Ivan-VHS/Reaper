@@ -2,7 +2,7 @@
 #define HYR_SDL_H
 
 #include "hyr/hyr.h"
-#include "hyr/hyr_audio.h"
+#include "hyr/audio.h"
 #include "hyr/hyr_scene.h"
 #include <SDL.h>
 
@@ -39,7 +39,7 @@ typedef struct HyrSdlHost {
     SDL_Window *window;
     SDL_Renderer *renderer;
     SDL_AudioDeviceID audio_device;
-    HyrAudioMixer *audio_mixer;
+    HyrAudioEngine *audio_engine;
     SDL_GameController *controllers[HYR_SDL_MAX_CONTROLLERS];
     SDL_JoystickID controller_ids[HYR_SDL_MAX_CONTROLLERS];
     HyrSdlTextureCacheEntry textures[HYR_MAX_TEXTURES];
@@ -73,8 +73,8 @@ HyrSdlStatus hyr_sdl_host_present(
     const HyrWorld *world,
     HyrCamera camera,
     uint32_t clear_argb);
-HyrSdlStatus hyr_sdl_audio_start(HyrSdlHost *host, HyrAudioMixer *mixer);
-/* Use around mixer-control calls made while the SDL audio callback is active. */
+HyrSdlStatus hyr_sdl_audio_start(HyrSdlHost *host, HyrAudioEngine *engine);
+/* Use around audio-engine control calls while the SDL audio callback is active. */
 void hyr_sdl_audio_lock(HyrSdlHost *host);
 void hyr_sdl_audio_unlock(HyrSdlHost *host);
 /* Interactive viewport: click selects the topmost sprite, arrows/controller
