@@ -106,22 +106,8 @@ from .syntax_profiles import (
     SyntaxProfile, SyntaxProfileError, available_syntax_profiles,
     get_syntax_profile, register_syntax_profile, resolve_syntax_profile,
 )
-from .neko import NekoArtifact, NekoError, compose_file_extension, compose_files, extension_pair
-from .neko_container import (
-    NekoContainerError, NekoContainerInfo, NekoStreamInfo,
-    extension_from_path as neko_extension_from_path,
-    inspect_file as neko_inspect_file,
-    pack_files as neko_pack_files,
-    resolve_extension as neko_resolve_extension,
-    unpack_file as neko_unpack_file,
-    verify_file as neko_verify_file,
-)
-from .source_extensions import (
-    CompositionArtifact, EssenceRule, SourceExtensionError,
-    assign_two_letter_by_essence, compose_extension_codes,
-    get_composition_extension, get_extension_pairs, get_two_letter_ext,
-    infer_two_letter_by_essence, merge_reaper_sources,
-    sum_two_exts_into_four, tag_reaper_source_file,
+from .qbaka import (
+    QbakaEngine, QbakaError, QbakaProposal, ensure_installed_profiles,
 )
 
 __version__ = "0.2.0"
@@ -179,9 +165,7 @@ __all__ = [
     "embedded_toolchain", "embedded_inspect", "embedded_build_plan", "SyntaxProfile",
     "SyntaxProfileError", "available_syntax_profiles", "get_syntax_profile",
     "register_syntax_profile", "resolve_syntax_profile",
-    "FUNCTIONALITET_SCHEMA", "FunctionalitetError", "FunctionalitetKind",
-    "FunctionalitetRegistry", "FunctionalitetSpec", "build_functionalitet",
-    "functionalitet_kinds", "normalize_functionalitet_kind",
+    "QbakaEngine", "QbakaError", "QbakaProposal", "ensure_installed_profiles",
     "CLifeError", "CLifeSnapshot", "FaultType", "AwakeningBranch",
     "FaultEvent", "RuntimeState", "save_snapshot", "load_snapshot",
     "restore_snapshot", "branch_awakening", "handle_fault", "transition_steps",
