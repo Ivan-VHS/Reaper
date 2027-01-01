@@ -1,0 +1,75 @@
+# Converted from Python: tests/test_dak_anthem_build_plan.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from jsonschema import Draft202012Validator
+
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SCHEMA_PATH := ROOT / "docs" / "DAK_ANTHEM_BUILD_PLAN_V1.schema.json"
+
+craft load_schema() {
+    make schema := json["loads"](SCHEMA_PATH["read_text"]("utf-8"))
+    make _ := Draft202012Validator["check_schema"](schema)
+    yield schema
+}
+
+# class DakAnthemBuildPlanTests(unittest.TestCase)
+# @classmethod
+craft DakAnthemBuildPlanTests__setUpClass(cls) {
+    vary _tmp_assign := load_schema()
+}
+
+craft DakAnthemBuildPlanTests__test_plan_only_accepts_unqualified_phone_and_tablet_targets(self) {
+    make plan := {
+        "schema_version": 1,
+        "plan_id": "anthem-arm64-phone-plan",
+        "state": "plan-only",
+        "source_revision": "0123456789abcdef0123456789abcdef01234567",
+        "target": {"architecture": "arm64", "device_class": "smartphone", "profile_id": nothing, "profile_state": "unqualified"},
+        "pipeline": [{"step_id": "compile-kernel", "stage": "compile", "executable": "cmake", "arguments": ["--build", "build"], "timeout_seconds": 1800, "shell": false}],
+        "expected_outputs": [{"path": "build/anthem-kernel.elf", "kind": "kernel"}],
+        "verification": ["ctest --test-dir build --output-on-failure"],
+        "installable_claim": false
+    }
+    make validator := Draft202012Validator(self["schema"])
+    make _ := validator["validate"](plan)
+    # py-assign: plan['target']['device_class'] = 'tablet'
+    vary _tmp_assign := "tablet"
+    make _ := validator["validate"](plan)
+}
+
+craft DakAnthemBuildPlanTests__test_unqualified_device_cannot_be_marked_built(self) {
+    make plan := {
+        "schema_version": 1,
+        "plan_id": "anthem-arm64-phone-plan",
+        "state": "built",
+        "source_revision": "0123456789abcdef0123456789abcdef01234567",
+        "target": {"architecture": "arm64", "device_class": "smartphone", "profile_id": nothing, "profile_state": "unqualified"},
+        "pipeline": [{"step_id": "compile-kernel", "stage": "compile", "executable": "cmake", "arguments": ["--build", "build"], "timeout_seconds": 1800, "shell": false}],
+        "expected_outputs": [{"path": "build/anthem-kernel.elf", "kind": "kernel"}],
+        "verification": ["ctest --test-dir build --output-on-failure"],
+        "installable_claim": false
+    }
+    make _ := self["assertFalse"](Draft202012Validator(self["schema"])["is_valid"](plan))
+}
+
+craft DakAnthemBuildPlanTests__test_shell_execution_and_installable_claim_are_rejected(self) {
+    make plan := {
+        "schema_version": 1,
+        "plan_id": "anthem-arm64-phone-plan",
+        "state": "plan-only",
+        "source_revision": "0123456789abcdef0123456789abcdef01234567",
+        "target": {"architecture": "arm64", "device_class": "smartphone", "profile_id": nothing, "profile_state": "unqualified"},
+        "pipeline": [{"step_id": "compile-kernel", "stage": "compile", "executable": "cmake", "arguments": ["--build", "build"], "timeout_seconds": 1800, "shell": true}],
+        "expected_outputs": [{"path": "build/anthem-kernel.elf", "kind": "kernel"}],
+        "verification": ["ctest --test-dir build --output-on-failure"],
+        "installable_claim": true
+    }
+    make _ := self["assertFalse"](Draft202012Validator(self["schema"])["is_valid"](plan))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}
