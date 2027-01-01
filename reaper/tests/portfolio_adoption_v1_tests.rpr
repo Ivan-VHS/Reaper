@@ -1,0 +1,44 @@
+# Executable conformance for the Reaper-only repository adoption profile.
+import "../portfolio_adoption_v1.rpr" as adoption
+
+make profile := adoption["repository_profile_v1"]()
+assert(profile["schema"] == "ivan-vhs.reaper-only-repository.v1",
+    "profile schema mismatch")
+assert(profile["repository"] == "Ivan-VHS/Reaper",
+    "repository identity mismatch")
+assert(profile["canonical_language"] == "Reaper",
+    "Reaper must own canonical source")
+assert(profile["canonical_source_extension"] == ".rpr",
+    "canonical source extension mismatch")
+assert(profile["application_logic_owner"] == "Reaper",
+    "application logic must be Reaper-owned")
+assert(profile["workflow_and_tooling_owner"] == "Reaper",
+    "tooling must be Reaper-owned")
+assert(profile["runtime_owner"] == "Reaper",
+    "runtime must be Reaper-owned")
+assert(profile["native_codegen_owner"] == "Reaper direct target-instruction and binary-object emission",
+    "native code generation must be Reaper-owned")
+assert(profile["python_policy"] == "FORBIDDEN_IN_TARGET_RUNTIME_TOOLING_TESTS_AND_RELEASE_PATHS",
+    "Python policy was weakened")
+assert(profile["c_cpp_policy"] == "FORBIDDEN_IN_TARGET_IMPLEMENTATION_AND_RUNTIME_PATHS",
+    "C/C++ policy was weakened")
+assert(profile["cmake_policy"] == "FORBIDDEN_IN_TARGET_BUILD_TEST_PACKAGE_AND_RELEASE_PATHS",
+    "CMake policy was weakened")
+assert(profile["native_boundary_policy"] == "OS_ABI_CPU_ISA_EXECUTABLE_FORMATS_ONLY; IMPLEMENTATION_IN_REAPER",
+    "native boundary must be limited to binary platform contracts")
+assert(profile["bootstrap_policy"] == "SIGNED_REAPER_STAGE0_BINARY; NO_FOREIGN_SOURCE_TOOLCHAIN",
+    "bootstrap must not depend on a foreign source toolchain")
+assert(profile["migration_status"] == "IN_PROGRESS",
+    "migration must remain evidence-based")
+assert(size(profile["reaper_surfaces"]) >= 5,
+    "Reaper implementation surfaces must be registered")
+assert(size(profile["allowed_platform_contracts"]) >= 4,
+    "platform binary contracts must be explicit")
+assert(size(profile["forbidden_implementation_families"]) >= 5,
+    "all foreign implementation families must be prohibited")
+assert(size(profile["acceptance_gates"]) >= 10,
+    "Reaper-only acceptance gates are incomplete")
+each gate in profile["acceptance_gates"] {
+    assert(kind(gate) == "text", "acceptance gates must be readable text")
+}
+emit "REAPER_ONLY_PROFILE_V1:PASS"
