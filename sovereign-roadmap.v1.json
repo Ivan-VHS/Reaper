@@ -163,7 +163,9 @@
         "KUNG-001",
         "KUNG-002",
         "KUNG-003",
-        "KUNG-004"
+        "KUNG-004",
+        "KUNG-005",
+        "KUNG-006"
       ]
     },
     {
@@ -1321,6 +1323,43 @@
         "artifact_or_test_evidence"
       ],
       "risk": "medium"
+    },
+    {
+      "id": "KUNG-005",
+      "owner": "kungen",
+      "phase": "S4",
+      "title": "Formalize the legal and federation boundary for Kungen as an authored karate school",
+      "dependencies": [
+        "KUNG-001",
+        "KUNG-002",
+        "KUNG-003"
+      ],
+      "acceptance": "the selected route A is documented; internal belts/certificates/instructor qualifications are distinguished from state ranks, official judging categories and federation authority; written Ukrainian sports-law review and actual federation relationship evidence are recorded before official competition claims",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "high"
+    },
+    {
+      "id": "KUNG-006",
+      "owner": "kungen",
+      "phase": "S6",
+      "title": "Maintain a contingency dossier for independent sports recognition without claiming recognition",
+      "dependencies": [
+        "KUNG-005",
+        "KUNG-004"
+      ],
+      "acceptance": "route B remains reserve-only; if re-evaluated, a fresh independent legal and sports review, documented separate competition discipline, safety assessment, organizational evidence and explicit strategic approval are required; no state recognition claim appears without an actual government registry record",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "high"
     }
   ]
 }
