@@ -45,17 +45,15 @@ static HyrAudioStatus enqueue(HyrAudioEngine *engine,
         return HYR_AUDIO_INVALID;
     }
 
-    write_index = atomic_load_explicit(&engine->command_write, memory_order_relaxed);
-    read_index = atomic_load_explicit(&engine->command_read, memory_order_acquire);
+    write_index = hyr_atomic_u32_load_relaxed(&engine->command_write);
+    read_index = hyr_atomic_u32_load_acquire(&engine->command_read);
     if ((uint32_t)(write_index - read_index) >= HYR_AUDIO_COMMAND_CAPACITY) {
-        (void)atomic_fetch_add_explicit(&engine->commands_dropped, 1u,
-                                        memory_order_relaxed);
+        (void)hyr_atomic_u64_fetch_add_relaxed(&engine->commands_dropped, 1u);
         return HYR_AUDIO_QUEUE_FULL;
     }
 
     engine->commands[write_index & AUDIO_COMMAND_MASK] = *command;
-    atomic_store_explicit(&engine->command_write, write_index + 1u,
-                          memory_order_release);
+    hyr_atomic_u32_store_release(&engine->command_write, write_index + 1u);
     return HYR_AUDIO_OK;
 }
 
@@ -82,18 +80,18 @@ HyrAudioStatus hyr_audio_init(HyrAudioEngine *engine, HyrAudioConfig config) {
 
     memset(engine, 0, sizeof(*engine));
     engine->config = config;
-    atomic_init(&engine->command_write, 0u);
-    atomic_init(&engine->command_read, 0u);
-    atomic_init(&engine->rendered_frames, 0u);
-    atomic_init(&engine->voices_started, 0u);
-    atomic_init(&engine->commands_dropped, 0u);
-    atomic_init(&engine->invalid_commands, 0u);
-    if (!atomic_is_lock_free(&engine->command_write) ||
-        !atomic_is_lock_free(&engine->command_read) ||
-        !atomic_is_lock_free(&engine->rendered_frames) ||
-        !atomic_is_lock_free(&engine->voices_started) ||
-        !atomic_is_lock_free(&engine->commands_dropped) ||
-        !atomic_is_lock_free(&engine->invalid_commands)) {
+    hyr_atomic_u32_init(&engine->command_write, 0u);
+    hyr_atomic_u32_init(&engine->command_read, 0u);
+    hyr_atomic_u64_init(&engine->rendered_frames, 0u);
+    hyr_atomic_u64_init(&engine->voices_started, 0u);
+    hyr_atomic_u64_init(&engine->commands_dropped, 0u);
+    hyr_atomic_u64_init(&engine->invalid_commands, 0u);
+    if (!hyr_atomic_u32_is_lock_free(&engine->command_write) ||
+        !hyr_atomic_u32_is_lock_free(&engine->command_read) ||
+        !hyr_atomic_u64_is_lock_free(&engine->rendered_frames) ||
+        !hyr_atomic_u64_is_lock_free(&engine->voices_started) ||
+        !hyr_atomic_u64_is_lock_free(&engine->commands_dropped) ||
+        !hyr_atomic_u64_is_lock_free(&engine->invalid_commands)) {
         return HYR_AUDIO_UNSUPPORTED;
     }
     engine->profile_update_rate_hz = config.sample_rate;
@@ -226,8 +224,7 @@ static void apply_command(HyrAudioEngine *engine, const HyrAudioCommand *command
         const HyrAudioClip *clip;
         if (command->id >= engine->config.max_voices ||
             command->data.play.bus_id >= HYR_AUDIO_MAX_BUSES) {
-            (void)atomic_fetch_add_explicit(&engine->invalid_commands, 1u,
-                                            memory_order_relaxed);
+            (void)hyr_atomic_u64_fetch_add_relaxed(&engine->invalid_commands, 1u);
             return;
         }
         voice = &engine->voices[command->id];
@@ -250,13 +247,11 @@ static void apply_command(HyrAudioEngine *engine, const HyrAudioCommand *command
         voice->active = 1u;
         set_gain_ramp(voice->gain, voice->gain_target, AUDIO_RAMP_FRAMES,
                       &voice->gain_step, &voice->ramp_remaining);
-        (void)atomic_fetch_add_explicit(&engine->voices_started, 1u,
-                                        memory_order_relaxed);
+        (void)hyr_atomic_u64_fetch_add_relaxed(&engine->voices_started, 1u);
     } else if (command->type == AUDIO_COMMAND_STOP) {
         HyrAudioVoiceState *voice;
         if (command->id >= engine->config.max_voices) {
-            (void)atomic_fetch_add_explicit(&engine->invalid_commands, 1u,
-                                            memory_order_relaxed);
+            (void)hyr_atomic_u64_fetch_add_relaxed(&engine->invalid_commands, 1u);
             return;
         }
         voice = &engine->voices[command->id];
@@ -274,8 +269,7 @@ static void apply_command(HyrAudioEngine *engine, const HyrAudioCommand *command
     } else if (command->type == AUDIO_COMMAND_VOICE_SET) {
         HyrAudioVoiceState *voice;
         if (command->id >= engine->config.max_voices) {
-            (void)atomic_fetch_add_explicit(&engine->invalid_commands, 1u,
-                                            memory_order_relaxed);
+            (void)hyr_atomic_u64_fetch_add_relaxed(&engine->invalid_commands, 1u);
             return;
         }
         voice = &engine->voices[command->id];
@@ -294,8 +288,7 @@ static void apply_command(HyrAudioEngine *engine, const HyrAudioCommand *command
     } else if (command->type == AUDIO_COMMAND_BUS_SET) {
         HyrAudioBusState *bus;
         if (command->id >= HYR_AUDIO_MAX_BUSES) {
-            (void)atomic_fetch_add_explicit(&engine->invalid_commands, 1u,
-                                            memory_order_relaxed);
+            (void)hyr_atomic_u64_fetch_add_relaxed(&engine->invalid_commands, 1u);
             return;
         }
         bus = &engine->buses[command->id];
@@ -324,23 +317,20 @@ static void apply_command(HyrAudioEngine *engine, const HyrAudioCommand *command
             }
         }
     } else {
-        (void)atomic_fetch_add_explicit(&engine->invalid_commands, 1u,
-                                        memory_order_relaxed);
+        (void)hyr_atomic_u64_fetch_add_relaxed(&engine->invalid_commands, 1u);
     }
 }
 
 static void consume_commands(HyrAudioEngine *engine) {
-    uint32_t read_index = atomic_load_explicit(&engine->command_read,
-                                               memory_order_relaxed);
-    uint32_t write_index = atomic_load_explicit(&engine->command_write,
-                                                memory_order_acquire);
+    uint32_t read_index = hyr_atomic_u32_load_relaxed(&engine->command_read);
+    uint32_t write_index = hyr_atomic_u32_load_acquire(&engine->command_write);
     while (read_index != write_index) {
         const HyrAudioCommand command =
             engine->commands[read_index & AUDIO_COMMAND_MASK];
         apply_command(engine, &command);
         ++read_index;
     }
-    atomic_store_explicit(&engine->command_read, read_index, memory_order_release);
+    hyr_atomic_u32_store_release(&engine->command_read, read_index);
 }
 
 static float read_sample(const HyrAudioVoiceState *voice, uint32_t frame,
@@ -528,8 +518,7 @@ HyrAudioStatus hyr_audio_render_f32(HyrAudioEngine *engine, float *output,
         }
     }
 
-    (void)atomic_fetch_add_explicit(&engine->rendered_frames, frames,
-                                    memory_order_relaxed);
+    (void)hyr_atomic_u64_fetch_add_relaxed(&engine->rendered_frames, frames);
     return HYR_AUDIO_OK;
 }
 
@@ -540,16 +529,12 @@ HyrAudioStatus hyr_audio_stats_snapshot(const HyrAudioEngine *engine,
     if (engine == NULL || out_stats == NULL || engine->config.sample_rate == 0u) {
         return HYR_AUDIO_INVALID;
     }
-    out_stats->rendered_frames = atomic_load_explicit(&engine->rendered_frames,
-                                                      memory_order_relaxed);
-    out_stats->voices_started = atomic_load_explicit(&engine->voices_started,
-                                                     memory_order_relaxed);
-    out_stats->commands_dropped = atomic_load_explicit(&engine->commands_dropped,
-                                                       memory_order_relaxed);
-    out_stats->invalid_commands = atomic_load_explicit(&engine->invalid_commands,
-                                                       memory_order_relaxed);
-    write_index = atomic_load_explicit(&engine->command_write, memory_order_acquire);
-    read_index = atomic_load_explicit(&engine->command_read, memory_order_acquire);
+    out_stats->rendered_frames = hyr_atomic_u64_load_relaxed(&engine->rendered_frames);
+    out_stats->voices_started = hyr_atomic_u64_load_relaxed(&engine->voices_started);
+    out_stats->commands_dropped = hyr_atomic_u64_load_relaxed(&engine->commands_dropped);
+    out_stats->invalid_commands = hyr_atomic_u64_load_relaxed(&engine->invalid_commands);
+    write_index = hyr_atomic_u32_load_acquire(&engine->command_write);
+    read_index = hyr_atomic_u32_load_acquire(&engine->command_read);
     out_stats->commands_pending = (uint32_t)(write_index - read_index);
     return HYR_AUDIO_OK;
 }
