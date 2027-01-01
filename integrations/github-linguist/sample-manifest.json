@@ -1,0 +1,40 @@
+{
+  "schema": "reaper.github-linguist-samples.v1",
+  "language": "Reaper",
+  "extension": ".rpr",
+  "upstream_destination": "samples/Reaper",
+  "sample_license": "Apache-2.0",
+  "license_url": "https://github.com/Ivan-VHS/Reaper/blob/main/LICENSE",
+  "samples": [
+    {
+      "local_path": "sample.rpr",
+      "upstream_filename": "combat-policy.rpr",
+      "source_repository": "Ivan-VHS/Reaper",
+      "source_path": "applications/hope_you_rise/combat_policy.rpr",
+      "source_url": "https://github.com/Ivan-VHS/Reaper/blob/main/applications/hope_you_rise/combat_policy.rpr",
+      "source_blob_sha": "4352f70364a75087f704eb3d4acab5fa960a5e30",
+      "license": "Apache-2.0",
+      "purpose": "Real game-domain policy: bounded combat profiles, action admission and active-window validation."
+    },
+    {
+      "local_path": "samples/Reaper/responses-request.rpr",
+      "upstream_filename": "responses-request.rpr",
+      "source_repository": "Ivan-VHS/Reaper",
+      "source_path": "applications/vhs_agent_code_helper/src/provider/request_contract.rpr",
+      "source_url": "https://github.com/Ivan-VHS/Reaper/blob/main/applications/vhs_agent_code_helper/src/provider/request_contract.rpr",
+      "source_blob_sha": "18797cddd305834c650d6611fd76169c67b33aec",
+      "license": "Apache-2.0",
+      "purpose": "Real provider boundary: bounded request validation, secret references, TLS policy and a typed request envelope."
+    },
+    {
+      "local_path": "samples/Reaper/repo-forge-pathway.rpr",
+      "upstream_filename": "repo-forge-pathway.rpr",
+      "source_repository": "Ivan-VHS/Reaper",
+      "source_path": "applications/repo_forge/rpr/pathway.rpr",
+      "source_url": "https://github.com/Ivan-VHS/Reaper/blob/main/applications/repo_forge/rpr/pathway.rpr",
+      "source_blob_sha": "3c8cb1786481fd2fa6b6fbf9d77e6c75e33c4c70",
+      "license": "Apache-2.0",
+      "purpose": "Real workflow-domain module: bounded pathway decisions, progress calculations, learning gates and explicit output."
+    }
+  ]
+}
