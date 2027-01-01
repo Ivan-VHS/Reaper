@@ -73,6 +73,22 @@
         "owns": "CLI/Studio/LSP/DAP policy and safe project-facing tooling."
       },
       {
+        "id": "game-integration-policy",
+        "kind": "integration-contract",
+        "maturity": "partial",
+        "sources": [
+          "backend/game_engine_roadmap_100.rpr"
+        ],
+        "tests": [
+          "tests/game_engine_roadmap_100.rpr"
+        ],
+        "depends": [
+          "semantic-core",
+          "runtime-execution"
+        ],
+        "owns": "Reaper-authored stage IDs, maturity, predecessor and acceptance contracts for consuming game engines; this module defines policy/integration requirements and does not implement the reusable engine runtime."
+      },
+      {
         "id": "composition",
         "kind": "composition",
         "maturity": "implemented",
@@ -86,7 +102,8 @@
         "depends": [
           "compiler-pipeline",
           "runtime-execution",
-          "developer-services"
+          "developer-services",
+          "game-integration-policy"
         ],
         "owns": "One Reaper language and toolchain composition root."
       }
@@ -2294,6 +2311,1389 @@
           ],
           "analog": "",
           "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        }
+      ]
+    },
+    {
+      "id": "game-engine-core-build",
+      "label": "Game-engine integration: Core & Build",
+      "module": "game-integration-policy",
+      "requirements": [
+        {
+          "id": "reaper-eng-000",
+          "number": 0,
+          "title": "Инициализация репозитория и структуры модулей",
+          "acceptance": "Чистое дерево src/, include/, tools/, assets/ и единые правила кодирования.",
+          "applicability": "Core & Build",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.runtime.foundation; predecessor: none; original display label: Готово",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-001",
+          "number": 1,
+          "title": "Сборочный контракт Reaper и воспроизводимый pipeline",
+          "acceptance": "Детерминированная сборка Debug/Release/Shipping без лишних зависимостей.",
+          "applicability": "Core & Build",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.runtime.build; predecessor: ENG-000; original display label: Готово",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-002",
+          "number": 2,
+          "title": "Логгер и уровни трассировки (Trace–Fatal)",
+          "acceptance": "Потокобезопасный кольцевой буфер логов с цветовой консолью и записью в файл.",
+          "applicability": "Core & Build",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.runtime.diagnostics; predecessor: ENG-001; original display label: Готово",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-003",
+          "number": 3,
+          "title": "Ассерты, краш-дампы и обработчик сигналов",
+          "acceptance": "Мгновенная остановка с call-stack и сохранением minidump при сбое.",
+          "applicability": "Core & Build",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.runtime.failure_policy; predecessor: ENG-002; original display label: Готово",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-004",
+          "number": 4,
+          "title": "Линейный (Arena) и стековый аллокаторы",
+          "acceptance": "Нулевая фрагментация для покадровых временных данных.",
+          "applicability": "Core & Build",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.memory.lifetime; predecessor: ENG-003; original display label: Готово",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-005",
+          "number": 5,
+          "title": "Пул-аллокатор фиксированных блоков",
+          "acceptance": "Быстрое выделение/освобождение сущностей, частиц и пакетов за O(1).",
+          "applicability": "Core & Build",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.memory.lifetime; predecessor: ENG-004; original display label: Готово",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-006",
+          "number": 6,
+          "title": "Менеджер виртуальной памяти и трекинг утечек",
+          "acceptance": "Отчёт об утечках по файлу и строке при завершении движка.",
+          "applicability": "Core & Build",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.memory.lifetime; predecessor: ENG-005; original display label: Готово",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-007",
+          "number": 7,
+          "title": "Базовые контейнеры без STL-оверхеда",
+          "acceptance": "Динамические массивы, кольцевые очереди, хэш-таблицы (open addressing).",
+          "applicability": "Core & Build",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.runtime.containers; predecessor: ENG-006; original display label: Готово",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-008",
+          "number": 8,
+          "title": "Система строк, String View и Interning",
+          "acceptance": "Хэширование имён (FNV-1a/xxHash) для мгновенного сравнения ID.",
+          "applicability": "Core & Build",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.runtime.text; predecessor: ENG-007; original display label: Готово",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-009",
+          "number": 9,
+          "title": "Файловая система VFS и асинхронный I/O",
+          "acceptance": "Виртуальные точки монтирования и фоновое чтение файлов.",
+          "applicability": "Core & Build",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.resource.lifecycle; predecessor: ENG-008; original display label: Готово",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        }
+      ]
+    },
+    {
+      "id": "game-engine-platform-input",
+      "label": "Game-engine integration: Platform & Input",
+      "module": "game-integration-policy",
+      "requirements": [
+        {
+          "id": "reaper-eng-010",
+          "number": 10,
+          "title": "Оконный слой (Win32 API) и High-DPI",
+          "acceptance": "Создание окна без рамок/fullscreen, корректный масштаб DPI.",
+          "applicability": "Platform & Input",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.input.device_adapter; predecessor: ENG-009; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-011",
+          "number": 11,
+          "title": "Главный цикл приложения (Fixed + Variable Timestep)",
+          "acceptance": "Жёсткий шаг симуляции 60 Гц (16.666 мс) и интерполяция рендера.",
+          "applicability": "Platform & Input",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.simulation.fixed_tick; predecessor: ENG-010; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-012",
+          "number": 12,
+          "title": "Абстракция таймера высокого разрешения",
+          "acceptance": "Замер delta time через QueryPerformanceCounter с защитой от спирали смерти.",
+          "applicability": "Platform & Input",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.input.device_adapter; predecessor: ENG-011; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-013",
+          "number": 13,
+          "title": "Опрос клавиатуры и мыши (Raw Input)",
+          "acceptance": "Сырой ввод без задержек ОС, обработка focus lost/gain.",
+          "applicability": "Platform & Input",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.input.device_adapter; predecessor: ENG-012; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-014",
+          "number": 14,
+          "title": "Поддержка геймпадов (XInput / DirectInput)",
+          "acceptance": "Определение горячего подключения, стиков, мёртвых зон и триггеров.",
+          "applicability": "Platform & Input",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.input.device_adapter; predecessor: ENG-013; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-015",
+          "number": 15,
+          "title": "Буферизация ввода (Input Buffer) для файтинга",
+          "acceptance": "Кольцевой буфер на 12–16 кадров для чёткого распознавания команд.",
+          "applicability": "Platform & Input",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.input.timeline; predecessor: ENG-014; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-016",
+          "number": 16,
+          "title": "Распознавание моушенов (QCF, DP, Charge)",
+          "acceptance": "Конечный автомат для комбо-вводов с настраиваемым окном терпимости.",
+          "applicability": "Platform & Input",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.input.timeline; predecessor: ENG-015; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-017",
+          "number": 17,
+          "title": "Система маппинга клавиш и профилей игроков",
+          "acceptance": "Переназначение кнопок для P1/P2 и сохранение в конфиг.",
+          "applicability": "Platform & Input",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.input.timeline; predecessor: ENG-016; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-018",
+          "number": 18,
+          "title": "Работа с буфером обмена и системными диалогами",
+          "acceptance": "Копирование логов, выбор файлов в редакторе.",
+          "applicability": "Platform & Input",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.input.device_adapter; predecessor: ENG-017; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-019",
+          "number": 19,
+          "title": "Менеджер потоков и Job System (Work-Stealing)",
+          "acceptance": "Пул воркеров под кол-во ядер CPU для параллельных задач.",
+          "applicability": "Platform & Input",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.ai.scheduler; predecessor: ENG-018; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        }
+      ]
+    },
+    {
+      "id": "game-engine-math-ecs",
+      "label": "Game-engine integration: Math & ECS",
+      "module": "game-integration-policy",
+      "requirements": [
+        {
+          "id": "reaper-eng-020",
+          "number": 20,
+          "title": "Математическая библиотека (Vec2/3/4, Mat4, Quat)",
+          "acceptance": "Векторы, матрицы, кватернионы, проекции и интерполяции.",
+          "applicability": "Math & ECS",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.math.fixed; predecessor: ENG-019; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-021",
+          "number": 21,
+          "title": "SIMD-ускорение (SSE4.2 / AVX2) для математики",
+          "acceptance": "Пакетное перемножение матриц и проверка расстояний.",
+          "applicability": "Math & ECS",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.math.fixed; predecessor: ENG-020; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-022",
+          "number": 22,
+          "title": "Генератор детерминированного PRNG (xoshiro/PCG)",
+          "acceptance": "Воспроизводимые симуляции для реплеев и rollback-неткода.",
+          "applicability": "Math & ECS",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.world.identity; predecessor: ENG-021; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-023",
+          "number": 23,
+          "title": "Архитектура ECS: Entity ID и поколения",
+          "acceptance": "32-битные идентификаторы с защитой от висячих ссылок.",
+          "applicability": "Math & ECS",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.entity.lifecycle; predecessor: ENG-022; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-024",
+          "number": 24,
+          "title": "ECS: Хранилище компонентов (Sparse Set / Archetype)",
+          "acceptance": "Плотная упаковка в памяти для максимального cache locality.",
+          "applicability": "Math & ECS",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.component.storage; predecessor: ENG-023; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-025",
+          "number": 25,
+          "title": "ECS: Планировщик систем и граф зависимостей",
+          "acceptance": "Параллельный запуск независимых систем без data race.",
+          "applicability": "Math & ECS",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.ai.scheduler; predecessor: ENG-024; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-026",
+          "number": 26,
+          "title": "Иерархия трансформаций (Scene Graph)",
+          "acceptance": "Кэширование мировых матриц и dirty-флаги для узлов.",
+          "applicability": "Math & ECS",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.entity.lifecycle; predecessor: ENG-025; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-027",
+          "number": 27,
+          "title": "Система событий и шина сообщений (Event Bus)",
+          "acceptance": "Типизированная очередь событий: хит, блок, нокаут, раунд.",
+          "applicability": "Math & ECS",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.simulation.event_bus; predecessor: ENG-026; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-028",
+          "number": 28,
+          "title": "Простая машина состояний (FSM) для сущностей",
+          "acceptance": "Переходы Idle -> Walk -> Startup -> Active -> Recovery.",
+          "applicability": "Math & ECS",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.entity.lifecycle; predecessor: ENG-027; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-029",
+          "number": 29,
+          "title": "Интеграция модульных юнит-тестов движка",
+          "acceptance": "Автоматическая проверка математики, аллокаторов и ECS.",
+          "applicability": "Math & ECS",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.quality.conformance; predecessor: ENG-028; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        }
+      ]
+    },
+    {
+      "id": "game-engine-rendering",
+      "label": "Game-engine integration: Rendering",
+      "module": "game-integration-policy",
+      "requirements": [
+        {
+          "id": "reaper-eng-030",
+          "number": 30,
+          "title": "Инициализация графического API и Swapchain",
+          "acceptance": "Выбор GPU, создание устройства, очередей и двойной/тройной буферизации.",
+          "applicability": "Rendering",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.render.commands; predecessor: ENG-029; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-031",
+          "number": 31,
+          "title": "Управление барьерами памяти и синхронизацией",
+          "acceptance": "Fence/Semaphore для предотвращения артефактов и зависаний GPU.",
+          "applicability": "Rendering",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.render.commands; predecessor: ENG-030; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-032",
+          "number": 32,
+          "title": "Абстракция буферов (Vertex, Index, Uniform, SSBO)",
+          "acceptance": "Стейджинг-загрузка данных из RAM в VRAM.",
+          "applicability": "Rendering",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.render.commands; predecessor: ENG-031; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-033",
+          "number": 33,
+          "title": "Загрузчик текстур и мип-маппинг (RGBA/BCn)",
+          "acceptance": "Сжатые текстуры с корректной фильтрацией и sRGB.",
+          "applicability": "Rendering",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.render.commands; predecessor: ENG-032; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-034",
+          "number": 34,
+          "title": "Компиляция шейдеров и Hot-Reload",
+          "acceptance": "Перекомпиляция HLSL/GLSL на лету без перезапуска движка.",
+          "applicability": "Rendering",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.render.commands; predecessor: ENG-033; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-035",
+          "number": 35,
+          "title": "2D-рендерер спрайтов и батчинг (Instanced Draw)",
+          "acceptance": "Отрисовка тысяч спрайтов за один draw call.",
+          "applicability": "Rendering",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.render.commands; predecessor: ENG-034; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-036",
+          "number": 36,
+          "title": "3D-рендерер мешей, PBR-материалы и текстуры",
+          "acceptance": "Albedo, Normal, Roughness, Metallic пайплайн.",
+          "applicability": "Rendering",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.render.commands; predecessor: ENG-035; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-037",
+          "number": 37,
+          "title": "Система камер (2D/3D, орто и перспектива)",
+          "acceptance": "Динамический зум под дистанцию бойцов и ограничение арены.",
+          "applicability": "Rendering",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.render.commands; predecessor: ENG-036; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-038",
+          "number": 38,
+          "title": "Освещение, направленные тени и rim-light",
+          "acceptance": "Shadow maps и чёткая контурная подсветка силуэтов бойцов.",
+          "applicability": "Rendering",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.render.commands; predecessor: ENG-037; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-039",
+          "number": 39,
+          "title": "Пост-обработка: Bloom, Tone Mapping, Vignette",
+          "acceptance": "Кинематографичная картинка с сохранением читаемости.",
+          "applicability": "Rendering",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.render.commands; predecessor: ENG-038; original display label: В работе",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        }
+      ]
+    },
+    {
+      "id": "game-engine-physics-combat",
+      "label": "Game-engine integration: Physics & Combat",
+      "module": "game-integration-policy",
+      "requirements": [
+        {
+          "id": "reaper-eng-040",
+          "number": 40,
+          "title": "Детерминированная 2D/3D физика и гравитация",
+          "acceptance": "Reaper уже реализует фиксированную Q16.16-симуляцию OBB-тел с SAT, угловыми импульсами, restitution, friction и positional correction. Полная 2D-матрица форм, CCD, joints, 3D и target lockstep остаются отдельными этапами.",
+          "applicability": "Physics & Combat",
+          "status": "partial",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.physics.world; predecessor: ENG-039; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-041",
+          "number": 41,
+          "title": "Широкая фаза коллизий (Sweep & Prune / Grid)",
+          "acceptance": "Быстрый отбор потенциально пересекающихся тел.",
+          "applicability": "Physics & Combat",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.physics.world; predecessor: ENG-040; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-042",
+          "number": 42,
+          "title": "Узкая фаза: AABB, OBB, Circle, Capsule",
+          "acceptance": "Reaper SAT уже решает узкую фазу для OBB-пар; AABB/Circle/Capsule как solver shapes, manifold для нескольких точек и CCD ещё не реализованы.",
+          "applicability": "Physics & Combat",
+          "status": "partial",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.physics.world; predecessor: ENG-041; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-043",
+          "number": 43,
+          "title": "Разделение Pushbox, Hurtbox и Hitbox",
+          "acceptance": "Независимые слои для толкания, получения урона и атаки.",
+          "applicability": "Physics & Combat",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.physics.world; predecessor: ENG-042; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-044",
+          "number": 44,
+          "title": "Система приоритетов ударов и Clash/Trade",
+          "acceptance": "Разрешение одновременных попаданий в одном кадре.",
+          "applicability": "Physics & Combat",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.physics.world; predecessor: ENG-043; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-045",
+          "number": 45,
+          "title": "Детекция границ арены и Corner Pushback",
+          "acceptance": "Отталкивание атакующего у стены без застревания.",
+          "applicability": "Physics & Combat",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.physics.world; predecessor: ENG-044; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-046",
+          "number": 46,
+          "title": "Рэйкастинг и свип-тесты для снарядов",
+          "acceptance": "Защита от пролёта быстрых проджектайлов сквозь хитбокс.",
+          "applicability": "Physics & Combat",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.physics.world; predecessor: ENG-045; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-047",
+          "number": 47,
+          "title": "Физика отскоков: Wall Bounce и Ground Bounce",
+          "acceptance": "Управляемые отскоки с параметрами затухания.",
+          "applicability": "Physics & Combat",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.physics.world; predecessor: ENG-046; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-048",
+          "number": 48,
+          "title": "Отладочная отрисовка хитбоксов (Debug Draw)",
+          "acceptance": "Цветные контуры поверх кадра с прозрачностью и подписями.",
+          "applicability": "Physics & Combat",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.physics.world; predecessor: ENG-047; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-049",
+          "number": 49,
+          "title": "Система хитстопа (Freeze Frames) на уровне ядра",
+          "acceptance": "Локальная пауза анимации и физики бойцов при попадании.",
+          "applicability": "Physics & Combat",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.physics.world; predecessor: ENG-048; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        }
+      ]
+    },
+    {
+      "id": "game-engine-animation",
+      "label": "Game-engine integration: Animation",
+      "module": "game-integration-policy",
+      "requirements": [
+        {
+          "id": "reaper-eng-050",
+          "number": 50,
+          "title": "Скелетная иерархия, кости и Bind Pose",
+          "acceptance": "Загрузка скелетов и расчёт матриц палитры костей.",
+          "applicability": "Animation",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.animation.graph; predecessor: ENG-049; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-051",
+          "number": 51,
+          "title": "Скиннинг на GPU (Compute / Vertex Shader)",
+          "acceptance": "Плавная деформация мешей без нагрузки на CPU.",
+          "applicability": "Animation",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.animation.graph; predecessor: ENG-050; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-052",
+          "number": 52,
+          "title": "Смешивание анимаций (Blend Trees / Crossfade)",
+          "acceptance": "Мягкие переходы между стойками и ударами.",
+          "applicability": "Animation",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.animation.graph; predecessor: ENG-051; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-053",
+          "number": 53,
+          "title": "Покадровая спрайтовая анимация с фреймдатой",
+          "acceptance": "Жёсткая привязка каждого спрайта к номеру логического кадра.",
+          "applicability": "Animation",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.animation.graph; predecessor: ENG-052; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-054",
+          "number": 54,
+          "title": "Текстурные атласы и упаковщик спрайтов",
+          "acceptance": "Минимизация переключений текстур в GPU.",
+          "applicability": "Animation",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.animation.graph; predecessor: ENG-053; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-055",
+          "number": 55,
+          "title": "Инверсная кинематика (IK) для ног и рук",
+          "acceptance": "Корректная постановка стоп на неровной арене.",
+          "applicability": "Animation",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.animation.graph; predecessor: ENG-054; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-056",
+          "number": 56,
+          "title": "События в анимации (Anim Notifies)",
+          "acceptance": "Триггеры звука, VFX и окна кенсела по кадрам.",
+          "applicability": "Animation",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.animation.graph; predecessor: ENG-055; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-057",
+          "number": 57,
+          "title": "Система частиц (Particle System) и эмиттеры",
+          "acceptance": "Искры, дым, следы рывков и вспышки критов.",
+          "applicability": "Animation",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.animation.graph; predecessor: ENG-056; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-058",
+          "number": 58,
+          "title": "Ленточные шлейфы (Weapon/Limb Trails)",
+          "acceptance": "Динамические полигональные шлейфы за кулаками и оружием.",
+          "applicability": "Animation",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.animation.graph; predecessor: ENG-057; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-059",
+          "number": 59,
+          "title": "Процедурный тряска камеры (Screen Shake)",
+          "acceptance": "Затухающие импульсы по осям при тяжёлых ударах.",
+          "applicability": "Animation",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.animation.graph; predecessor: ENG-058; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        }
+      ]
+    },
+    {
+      "id": "game-engine-audio",
+      "label": "Game-engine integration: Audio",
+      "module": "game-integration-policy",
+      "requirements": [
+        {
+          "id": "reaper-eng-060",
+          "number": 60,
+          "title": "Инициализация аудио-бэкенда (WASAPI / XAudio2)",
+          "acceptance": "Минимальная задержка вывода звука (<20 мс).",
+          "applicability": "Audio",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.audio.graph; predecessor: ENG-059; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-061",
+          "number": 61,
+          "title": "Декодирование WAV/PCM16 и потокового OGG/FLAC",
+          "acceptance": "Мгновенные SFX в RAM и стриминг длинной музыки.",
+          "applicability": "Audio",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.audio.graph; predecessor: ENG-060; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-062",
+          "number": 62,
+          "title": "Программный микшер с шинами (Master/SFX/BGM/VO)",
+          "acceptance": "Раздельная регулировка громкости и лимитер.",
+          "applicability": "Audio",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.audio.graph; predecessor: ENG-061; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-063",
+          "number": 63,
+          "title": "3D-позиционирование звука и панорамирование",
+          "acceptance": "Стерео-панорама относительно позиции бойцов.",
+          "applicability": "Audio",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.audio.graph; predecessor: ENG-062; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-064",
+          "number": 64,
+          "title": "Пул голосов и защита от клиппинга",
+          "acceptance": "Приоритизация важных ударов при большом числе звуков.",
+          "applicability": "Audio",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.audio.graph; predecessor: ENG-063; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-065",
+          "number": 65,
+          "title": "Рандомизация питча и громкости SFX",
+          "acceptance": "Естественное звучание серийных ударов и шагов.",
+          "applicability": "Audio",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.audio.graph; predecessor: ENG-064; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-066",
+          "number": 66,
+          "title": "Адаптивный музыкальный контроллер (Слои/Stems)",
+          "acceptance": "Нарастание интенсивности трека в финальном раунде.",
+          "applicability": "Audio",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.audio.graph; predecessor: ENG-065; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-067",
+          "number": 67,
+          "title": "Система реверберации и DSP-фильтров",
+          "acceptance": "Акустическая окраска закрытых и открытых арен.",
+          "applicability": "Audio",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.audio.graph; predecessor: ENG-066; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-068",
+          "number": 68,
+          "title": "Синхронизация звуковых событий с хитстопом",
+          "acceptance": "Подчёркивание импакта без задержки отклика.",
+          "applicability": "Audio",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.audio.graph; predecessor: ENG-067; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-069",
+          "number": 69,
+          "title": "Защита от аудио-просадок при сворачивании окна",
+          "acceptance": "Корректная пауза/возобновление аудио-потока.",
+          "applicability": "Audio",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.audio.graph; predecessor: ENG-068; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        }
+      ]
+    },
+    {
+      "id": "game-engine-assets-ui",
+      "label": "Game-engine integration: Assets & UI",
+      "module": "game-integration-policy",
+      "requirements": [
+        {
+          "id": "reaper-eng-070",
+          "number": 70,
+          "title": "Единый формат ассет-паков (.pak / .dat)",
+          "acceptance": "Быстрая загрузка с кэшированием заголовков и сжатием.",
+          "applicability": "Assets & UI",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.resource.lifecycle; predecessor: ENG-069; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-071",
+          "number": 71,
+          "title": "Асинхронная подгрузка ресурсов (Asset Streaming)",
+          "acceptance": "Загрузка арены и персонажей без фризов экрана.",
+          "applicability": "Assets & UI",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.resource.lifecycle; predecessor: ENG-070; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-072",
+          "number": 72,
+          "title": "Hot-Reload ассетов (текстуры, конфиги, фреймдата)",
+          "acceptance": "Мгновенное обновление баланса прямо во время боя.",
+          "applicability": "Assets & UI",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.resource.lifecycle; predecessor: ENG-071; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-073",
+          "number": 73,
+          "title": "Сериализация сцен и настроек (JSON / Binary)",
+          "acceptance": "Человекочитаемый формат для разработки и бинарный для релиза.",
+          "applicability": "Assets & UI",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.persistence.snapshot; predecessor: ENG-072; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-074",
+          "number": 74,
+          "title": "Система локализации и таблиц строк (UTF-8)",
+          "acceptance": "Переключение языков (RU/EN/UK) без пересборки.",
+          "applicability": "Assets & UI",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.ui.localization; predecessor: ENG-073; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-075",
+          "number": 75,
+          "title": "Рендеринг шрифтов (SDF / MSDF Bitmap Fonts)",
+          "acceptance": "Идеальная чёткость текста при любом разрешении.",
+          "applicability": "Assets & UI",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.ui.presentation; predecessor: ENG-074; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-076",
+          "number": 76,
+          "title": "Ядро UI-фреймворка (Layout, Anchors, Bento)",
+          "acceptance": "Гибкая вёрстка HUD, полос здоровья и карточек.",
+          "applicability": "Assets & UI",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.ui.presentation; predecessor: ENG-075; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-077",
+          "number": 77,
+          "title": "Анимации интерфейса и Glassmorphism-шейдер",
+          "acceptance": "Плавные переходы меню, размытие фона и пружины.",
+          "applicability": "Assets & UI",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.ui.presentation; predecessor: ENG-076; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-078",
+          "number": 78,
+          "title": "Встроенный редактор / оверлей (ImGui)",
+          "acceptance": "Окна инспектора ECS, фреймдаты и профайлера.",
+          "applicability": "Assets & UI",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.ui.presentation; predecessor: ENG-077; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-079",
+          "number": 79,
+          "title": "Система сохранений прогресса и настроек",
+          "acceptance": "Атомарная запись файлов с резервной копией.",
+          "applicability": "Assets & UI",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.persistence.snapshot; predecessor: ENG-078; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        }
+      ]
+    },
+    {
+      "id": "game-engine-netcode-scripting",
+      "label": "Game-engine integration: Netcode & Scripting",
+      "module": "game-integration-policy",
+      "requirements": [
+        {
+          "id": "reaper-eng-080",
+          "number": 80,
+          "title": "Низкоуровневый UDP-сокет и сериализация битов",
+          "acceptance": "Компактная упаковка ввода (1–2 байта на кадр).",
+          "applicability": "Netcode & Scripting",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.network.session; predecessor: ENG-079; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-081",
+          "number": 81,
+          "title": "Слой синхронизации времени и RTT/Jitter",
+          "acceptance": "Точный расчёт задержки и джиттера соединения.",
+          "applicability": "Netcode & Scripting",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.network.session; predecessor: ENG-080; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-082",
+          "number": 82,
+          "title": "Детерминированный снапшот состояния игры",
+          "acceptance": "Мгновенное сохранение/восстановление мира за <0.5 мс.",
+          "applicability": "Netcode & Scripting",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.replay.journal; predecessor: ENG-081; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-083",
+          "number": 83,
+          "title": "Rollback-неткод (предсказание и откат кадров)",
+          "acceptance": "Честный онлайн без ощущения вязкой задержки.",
+          "applicability": "Netcode & Scripting",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.network.session; predecessor: ENG-082; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-084",
+          "number": 84,
+          "title": "Компенсация задержки (Input Delay 0–4f)",
+          "acceptance": "Гибкий выбор игрока под разный пинг.",
+          "applicability": "Netcode & Scripting",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.network.session; predecessor: ENG-083; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-085",
+          "number": 85,
+          "title": "Лобби, матчмейкинг и защита от десинков",
+          "acceptance": "Сравнение хэшей состояния каждые N кадров.",
+          "applicability": "Netcode & Scripting",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.network.session; predecessor: ENG-084; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-086",
+          "number": 86,
+          "title": "Система записи и воспроизведения реплеев",
+          "acceptance": "Сохранение только таблицы вводов + сид PRNG.",
+          "applicability": "Netcode & Scripting",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.replay.journal; predecessor: ENG-085; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-087",
+          "number": 87,
+          "title": "Скриптовый слой для логики бойцов и режимов",
+          "acceptance": "Безопасная песочница для логики бойцов в Reaper (.rpr), с ограниченным fuel/memory и явными capability.",
+          "applicability": "Netcode & Scripting",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.script.sandbox; predecessor: ENG-086; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-088",
+          "number": 88,
+          "title": "Деревья поведения и ИИ-бот (Behavior Trees)",
+          "acceptance": "Адаптивный спарринг-партнёр с уровнями сложности.",
+          "applicability": "Netcode & Scripting",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.ai.scheduler; predecessor: ENG-087; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-089",
+          "number": 89,
+          "title": "API для модов и пользовательских сценариев",
+          "acceptance": "Расширяемость арен, костюмов и тренировочных скриптов.",
+          "applicability": "Netcode & Scripting",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.mod.package; predecessor: ENG-088; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        }
+      ]
+    },
+    {
+      "id": "game-engine-optimization-ship",
+      "label": "Game-engine integration: Optimization & Ship",
+      "module": "game-integration-policy",
+      "requirements": [
+        {
+          "id": "reaper-eng-090",
+          "number": 90,
+          "title": "Встроенный CPU/GPU профайлер (Tracy / зоны)",
+          "acceptance": "Точная визуализация каждого миллисекундного участка.",
+          "applicability": "Optimization & Ship",
+          "status": "reference_policy",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.performance.policy; predecessor: ENG-089; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-091",
+          "number": 91,
+          "title": "Оптимизация кэш-промахов и выравнивания структур",
+          "acceptance": "Инспекция hot-paths и минимизация ветвлений.",
+          "applicability": "Optimization & Ship",
+          "status": "reference_policy",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.performance.policy; predecessor: ENG-090; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-092",
+          "number": 92,
+          "title": "Пакетный рендер и отсечение невидимого (Culling)",
+          "acceptance": "Сокращение лишних draw calls на аренах.",
+          "applicability": "Optimization & Ship",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.render.commands; predecessor: ENG-091; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-093",
+          "number": 93,
+          "title": "Анализ графических кадров (RenderDoc)",
+          "acceptance": "Проверка перерисовки (overdraw) и загрузки текстур.",
+          "applicability": "Optimization & Ship",
+          "status": "delegated",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: pytyliki; consumer subsystem: game.render.commands; predecessor: ENG-092; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-094",
+          "number": 94,
+          "title": "Автоматизированные стресс-тесты и soak-тест",
+          "acceptance": "12 часов непрерывного боя ИИ vs ИИ без утечек.",
+          "applicability": "Optimization & Ship",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.quality.conformance; predecessor: ENG-093; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-095",
+          "number": 95,
+          "title": "Проверка стабильности 60 FPS на мин. железе",
+          "acceptance": "Замеры p99 frametime и устранение статтеров.",
+          "applicability": "Optimization & Ship",
+          "status": "reference_policy",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.performance.policy; predecessor: ENG-094; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-096",
+          "number": 96,
+          "title": "Конвейер CI/CD и автоматическая сборка билдов",
+          "acceptance": "Автопрогон тестов и публикация ночных версий.",
+          "applicability": "Optimization & Ship",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.release.pipeline; predecessor: ENG-095; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-097",
+          "number": 97,
+          "title": "Инструменты телеметрии и краш-репортинга",
+          "acceptance": "Сбор анонимной статистики ошибок и десинков.",
+          "applicability": "Optimization & Ship",
+          "status": "specified",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.telemetry.metrics; predecessor: ENG-096; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-098",
+          "number": 98,
+          "title": "Упаковщик релиза и проверка целостности",
+          "acceptance": "Чистый инсталлятор/архив с валидацией хэшей.",
+          "applicability": "Optimization & Ship",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.release.pipeline; predecessor: ENG-097; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-099",
+          "number": 99,
+          "title": "Документация архитектуры и API движка",
+          "acceptance": "Гайды для программистов, дизайнеров и художников.",
+          "applicability": "Optimization & Ship",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: reaper; consumer subsystem: game.documentation.contract; predecessor: ENG-098; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
+        },
+        {
+          "id": "reaper-eng-100",
+          "number": 100,
+          "title": "Финальный релизный замороз (Gold Master 100%)",
+          "acceptance": "Полная готовность движка к коммерческому выпуску.",
+          "applicability": "Optimization & Ship",
+          "status": "planned",
+          "evidence": [
+            "backend/game_engine_roadmap_100.rpr"
+          ],
+          "analog": "Source owner: platform-host; consumer subsystem: game.release.pipeline; predecessor: ENG-099; original display label: Запланировано",
+          "next_action": "Keep the original maturity; this Reaper contract does not prove that a delegated engine or host implementation exists."
         }
       ]
     }
