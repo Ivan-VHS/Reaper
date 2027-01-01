@@ -3,7 +3,7 @@
 **Contract:** `reaper.ponble-combat-policy/v1`  
 **Owner:** Reaper  
 **Native game owner:** Ponble  
-**Platform integration owner:** DAK  
+**Platform integration owner:** Duck (repository: `Ivan-VHS/DAK`)  
 **Status:** Reaper reference-policy slice; tree-walk / VM CI evidence pending
 
 ## Purpose
