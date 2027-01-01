@@ -112,6 +112,12 @@ static const UkrainianAliasCase cases[] = {
     {"вийти_з_циклу", "break"},
     {"наступний_елемент", "continue"},
     {"відкладена_дія", "defer"},
+    {"спробувати", "attempt"},
+    {"обробити", "recover"},
+    {"нарешті", "finally"},
+    {"кинути", "throw"},
+    {"випадок", "case"},
+    {"за_умови", "if"},
 };
 
 static void checks_strict_profile_routing(void)

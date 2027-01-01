@@ -286,6 +286,8 @@ class Parser:
             return self._match_statement(self._previous())
         if self._match("WHEN"):
             return self._when(self._previous())
+        if self._match("MATCH"):
+            return self._match_statement(self._previous())
         if self._match("EACH"):
             return self._each(self._previous())
         if self._match("LOOP"):

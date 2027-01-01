@@ -53,6 +53,12 @@ REAPER_KEYWORD_ALIASES = {
     "импорт": "import",
     "экспорт": "export",
     "как": "as",
+    "попытка": "attempt",
+    "обработать": "recover",
+    "наконец": "finally",
+    "бросить": "throw",
+    "случай": "case",
+    "при_условии": "if",
     "модуль": "module",
     "публичный": "pub",
     "процедура": "fn",
@@ -185,6 +191,12 @@ KA_KEYWORD_ALIASES = {
     "імпорт": "import",
     "експорт": "export",
     "як": "as",
+    "спробувати": "attempt",
+    "обробити": "recover",
+    "нарешті": "finally",
+    "кинути": "throw",
+    "випадок": "case",
+    "за_умови": "if",
     "модуль": "module",
     "публічний": "pub",
     "процедура": "fn",
@@ -277,6 +289,7 @@ CORE_KEYWORDS = frozenset({
     "raw", "arena", "signal", "async", "await", "test", "comptime",
     "requires", "ensures", "unsafe", "extern", "drop", "where", "for",
     "break", "continue", "defer", "attempt", "recover", "finally", "throw",
+    "case",
 })
 
 _PROFILES: dict[str, SyntaxProfile] = {}
@@ -296,10 +309,10 @@ def register_syntax_profile(profile: SyntaxProfile, *, replace: bool = False) ->
     extensions = tuple(dict.fromkeys(ext.casefold() for ext in profile.extensions))
     if any(not ext.startswith(".") or ext == "." or "/" in ext or "\\" in ext for ext in extensions):
         raise SyntaxProfileError("profile extensions must be simple dotted suffixes")
-    if not isinstance(profile.unicode_identifiers, bool):
-        raise SyntaxProfileError("unicode identifier setting must be boolean")
     if not isinstance(profile.default_locale, str):
         raise SyntaxProfileError("profile default locale must be text")
+    if not isinstance(profile.unicode_identifiers, bool):
+        raise SyntaxProfileError("unicode_identifiers must be a boolean")
     default_locale = profile.default_locale.strip().lower()
     if default_locale not in {"en", "ru", "uk", "most"}:
         raise SyntaxProfileError(f"unsupported profile default locale: {default_locale!r}")
@@ -403,19 +416,15 @@ register_syntax_profile(SyntaxProfile(
     "Flow-first Reaper syntax, including canonical pipeline expressions.",
 ))
 register_syntax_profile(SyntaxProfile(
-    "reaper-expressive-v2", "2.0.0", (".rpr2",), REAPER_KEYWORD_ALIASES,
-    "Opt-in expressive syntax with lazy option fallback and explicit integer ranges.",
-    experimental=False,
-    grammar_id="reaper-expressive-v2",
-))
-register_syntax_profile(SyntaxProfile(
-    "most-ru", "0.3.0", (".most",), REAPER_KEYWORD_ALIASES,
+    "most-ru", "0.4.0", (".most",), REAPER_KEYWORD_ALIASES,
     "Russian MOST surface vocabulary mapped to canonical Reaper tokens.",
+    unicode_identifiers=True,
 ))
 register_syntax_profile(SyntaxProfile(
     "most-uk", "0.1.0", (".most-uk",), MOST_UK_KEYWORD_ALIASES,
     "Ukrainian MOST surface vocabulary mapped to canonical Reaper tokens.",
     default_locale="uk",
+    unicode_identifiers=True,
 ))
 register_syntax_profile(SyntaxProfile(
     "classic", "0.1.0", (".rclass",), CLASSIC_KEYWORD_ALIASES,
@@ -423,7 +432,7 @@ register_syntax_profile(SyntaxProfile(
 ))
 
 register_syntax_profile(SyntaxProfile(
-    "ka", "1.0.0", (".ka",), MOST_UK_KEYWORD_ALIASES,
+    "ka", "1.1.0", (".ka",), KA_KEYWORD_ALIASES,
     "Український профіль KA з точними псевдонімами канонічного синтаксису Reaper.",
     default_locale="uk",
     unicode_identifiers=True,

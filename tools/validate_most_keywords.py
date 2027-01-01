@@ -110,17 +110,27 @@ def validate(root: Path = ROOT) -> list[str]:
 
     if most_manifest.get("schema") != "most-keyword-aliases/v1":
         errors.append("unsupported МОСТ alias manifest schema")
-    if ka_manifest.get("schema") != "reaper.ka-keyword-aliases.v1":
-        errors.append("unsupported strict КА alias manifest schema")
+    if ka_manifest.get("schema") != "ka-keyword-aliases/v1":
+        errors.append("unsupported КА alias manifest schema")
+    if len(most_entries) != 108 or len(ka_entries) != 108:
+        errors.append(f"expected 108 paired aliases, found МОСТ={len(most_entries)}, КА={len(ka_entries)}")
 
-    if len(most_entries) != 102:
-        errors.append(f"МОСТ catalogue must contain 102 entries, found {len(most_entries)}")
-    distribution = {
-        state: sum(item.get("support") == state for item in most_entries)
-        for state in ("runtime", "lexical_reserved")
-    }
-    if distribution != {"runtime": 39, "lexical_reserved": 63}:
-        errors.append(f"МОСТ maturity distribution must be 39 runtime / 63 reserved, found {distribution}")
+    def maturity_counts(entries: list[dict]) -> dict[str, int]:
+        return {
+            state: sum(item.get("support") == state for item in entries)
+            for state in ("runtime", "lexical_reserved")
+        }
+
+    expected_counts = {"runtime": 51, "lexical_reserved": 57}
+    if maturity_counts(most_entries) != expected_counts:
+        errors.append(f"МОСТ maturity distribution must be {expected_counts}")
+    if maturity_counts(ka_entries) != expected_counts:
+        errors.append(f"КА maturity distribution must be {expected_counts}")
+
+    most_pairs = [(item.get("canonical"), item.get("support")) for item in most_entries]
+    ka_pairs = [(item.get("canonical"), item.get("support")) for item in ka_entries]
+    if most_pairs != ka_pairs:
+        errors.append("МОСТ and КА canonical token/maturity coverage differs")
 
     if most_map != REAPER_KEYWORD_ALIASES:
         errors.append("Python REAPER_KEYWORD_ALIASES differs from the МОСТ registry")
@@ -195,7 +205,7 @@ def main() -> int:
         for error in errors:
             print(f"ERROR: {error}")
         return 1
-    print("МОСТ catalogue valid (102: 39 runtime, 63 reserved); strict КА profile valid (22 executable aliases).")
+    print("МОСТ/КА parity valid: 108 paired aliases, 51 runtime, 57 lexical reservations.")
     return 0
 
 

@@ -2,7 +2,7 @@
   "schema": "most-keyword-aliases/v1",
   "language": "МОСТ",
   "canonical_language": "REAPER",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "normalization": "curated exact-match spellings; no stemming, inflection guessing, transliteration or synonym inference",
   "aliases": [
     {
@@ -173,7 +173,7 @@
     {
       "source": "условие",
       "canonical": "if",
-      "support": "lexical_reserved"
+      "support": "runtime"
     },
     {
       "source": "альтернатива",
@@ -263,7 +263,7 @@
     {
       "source": "прервать",
       "canonical": "break",
-      "support": "lexical_reserved"
+      "support": "runtime"
     },
     {
       "source": "продолжить",

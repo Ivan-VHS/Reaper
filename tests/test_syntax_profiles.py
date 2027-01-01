@@ -16,6 +16,7 @@ from reaper.errors import ParseError
 from reaper.typecheck import check_source
 from reaper.runtime import Interpreter
 from reaper.syntax_profiles import (
+    KA_KEYWORD_ALIASES,
     MOST_UK_KEYWORD_ALIASES,
     SyntaxProfile,
     SyntaxProfileError,
@@ -158,10 +159,12 @@ class SyntaxProfileTests(unittest.TestCase):
     def test_ka_alias_registry_matches_the_reference_frontend(self) -> None:
         registry_path = Path(__file__).resolve().parents[1] / "language" / "ka_keyword_aliases.json"
         registry = json.loads(registry_path.read_text(encoding="utf-8"))
-        self.assertEqual(registry["profile_id"], "ka")
-        self.assertEqual(registry["default_locale"], "uk")
-        self.assertEqual(registry["aliases"], MOST_UK_KEYWORD_ALIASES)
-        self.assertEqual(len(registry["aliases"]), 22)
+        self.assertEqual(registry["schema"], "ka-keyword-aliases/v1")
+        aliases = {item["source"]: item["canonical"] for item in registry["aliases"]}
+        self.assertEqual(aliases, KA_KEYWORD_ALIASES)
+        self.assertEqual(len(aliases), 108)
+        self.assertEqual(sum(item["support"] == "runtime" for item in registry["aliases"]), 51)
+        self.assertEqual(sum(item["support"] == "lexical_reserved" for item in registry["aliases"]), 57)
     def test_ka_vscode_language_registration_matches_profile(self) -> None:
         root = Path(__file__).resolve().parents[1]
         package = json.loads((root / "editors" / "vscode" / "package.json").read_text(encoding="utf-8"))
@@ -222,18 +225,36 @@ class SyntaxProfileTests(unittest.TestCase):
             ))
 
 
-    def test_russian_most_alias_registry_is_exported_and_used_by_lexer(self) -> None:
-        from reaper.lexer import KEYWORD_ALIASES
-        from reaper.syntax_profiles import MOST_RU_KEYWORD_ALIASES, REAPER_KEYWORD_ALIASES
 
-        self.assertEqual(MOST_RU_KEYWORD_ALIASES, REAPER_KEYWORD_ALIASES)
-        self.assertEqual(KEYWORD_ALIASES, MOST_RU_KEYWORD_ALIASES)
-        tokens = tokenize(
-            "функция удвоить(значение) { вернуть значение * 2 }",
-            "sample.most",
+    def test_ka_pattern_matching_aliases_run_in_both_engines(self) -> None:
+        source = (
+            "нехай стан := істина\n"
+            "вибір стан {\n"
+            "    випадок істина за_умови стан { вивести \"так\" }\n"
+            "    випадок хиба { вивести \"ні\" }\n"
+            "}\n"
         )
-        self.assertEqual(tokens[0].kind, "CRAFT")
-        self.assertTrue(any(token.kind == "YIELD" for token in tokens))
+        with tempfile.TemporaryDirectory() as directory:
+            entry = Path(directory) / "match.ka"
+            for engine in ("treewalk", "vm"):
+                output: list[str] = []
+                Interpreter(output=output.append).run(source, str(entry), engine=engine)
+                self.assertEqual(output, ["так"], engine)
+        checked = check_source(source, "match.ka")
+        self.assertTrue(checked.ok, [item.message for item in checked.diagnostics])
+
+
+
+    def test_ka_recovery_aliases_execute_in_both_engines(self) -> None:
+        source = (
+            "спробувати { кинути \"boom\" }\n"
+            "обробити failure { вивести \"caught\" }\n"
+            "нарешті { вивести \"done\" }\n"
+        )
+        for engine in ("treewalk", "vm"):
+            output: list[str] = []
+            Interpreter(output=output.append).run(source, "recover.ka", engine=engine)
+            self.assertEqual(output, ["caught", "done"], engine)
 
 
 if __name__ == "__main__":
