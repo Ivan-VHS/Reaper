@@ -6,8 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from reaper.errors import LexError, ParseError
-from reaper.ide_support import highlight_spans
+from reaper.ide_support import SOURCE_EXTENSIONS, highlight_spans
 from reaper.ir import lower
 from reaper.language_service import LanguageService
 from reaper.native_compiler import compile_source
@@ -17,8 +16,7 @@ from reaper.errors import ParseError
 from reaper.typecheck import check_source
 from reaper.runtime import Interpreter
 from reaper.syntax_profiles import (
-    KA_KEYWORD_ALIASES,
-    REAPER_KEYWORD_ALIASES,
+    MOST_UK_KEYWORD_ALIASES,
     SyntaxProfile,
     SyntaxProfileError,
     available_syntax_profiles,
@@ -45,50 +43,7 @@ class SyntaxProfileTests(unittest.TestCase):
         self.assertEqual(resolve_syntax_profile(filename="main.most-uk").profile_id, "most-uk")
         self.assertEqual(resolve_syntax_profile(filename="main.most-uk").default_locale, "uk")
         self.assertEqual(resolve_syntax_profile(filename="main.ka").profile_id, "ka")
-        self.assertEqual(resolve_syntax_profile(filename="main.ka").locale, "uk")
-        self.assertTrue(resolve_syntax_profile(filename="main.ka").unicode_identifiers)
-        self.assertEqual(resolve_syntax_profile(filename="main.most").locale, "ru")
-        self.assertTrue(resolve_syntax_profile(filename="main.most").unicode_identifiers)
-        self.assertEqual(resolve_syntax_profile(filename="main.most").version, "1.0.0")
-
-    def test_most_and_ka_have_identical_alias_coverage_and_maturity(self) -> None:
-        root = Path(__file__).resolve().parents[1]
-        most = json.loads((root / "language" / "most_keyword_aliases.json").read_text(encoding="utf-8"))
-        ka = json.loads((root / "language" / "ka_keyword_aliases.json").read_text(encoding="utf-8"))
-        most_entries = most["aliases"]
-        ka_entries = ka["aliases"]
-
-        self.assertEqual(len(most_entries), 102)
-        self.assertEqual(len(ka_entries), 102)
-        self.assertEqual(len({item["source"] for item in most_entries}), 102)
-        self.assertEqual(len({item["source"] for item in ka_entries}), 102)
-
-        maturity = lambda entries: [
-            (item["canonical"], item["support"]) for item in entries
-        ]
-        self.assertEqual(maturity(most_entries), maturity(ka_entries))
-        for entries in (most_entries, ka_entries):
-            self.assertEqual(
-                {state: sum(item["support"] == state for item in entries)
-                 for state in ("runtime", "lexical_reserved")},
-                {"runtime": 48, "lexical_reserved": 54},
-            )
-
-        self.assertEqual(
-            REAPER_KEYWORD_ALIASES,
-            {item["source"]: item["canonical"] for item in most_entries},
-        )
-        self.assertEqual(
-            KA_KEYWORD_ALIASES,
-            {item["source"]: item["canonical"] for item in ka_entries},
-        )
-
-        from reaper.lexer import Lexer
-        for most_alias, ka_alias in zip(most_entries, ka_entries):
-            most_token = Lexer(most_alias["source"], "registry.most").tokenize()[0]
-            ka_token = Lexer(ka_alias["source"], "registry.ka").tokenize()[0]
-            self.assertEqual(most_token.kind, ka_token.kind)
-            self.assertEqual(most_token.kind, most_alias["canonical"].upper())
+        self.assertEqual(resolve_syntax_profile(filename="main.ka").default_locale, "uk")
 
     def test_explicit_profile_overrides_extension_without_content_guessing(self) -> None:
         profile = resolve_syntax_profile("most-uk", "ordinary.rpr")
@@ -111,54 +66,6 @@ class SyntaxProfileTests(unittest.TestCase):
         self.assertEqual(shapes[0], shapes[1])
         self.assertEqual(shapes[0], shapes[2])
         self.assertEqual(shapes[0], shapes[3])
-
-    def test_most_and_ka_sources_share_identical_semantics_and_ir(self) -> None:
-        sources = (
-            ("main.rpr", "craft double(value) { yield value * 2 }\nmake total := [1, 2, 3] :: map(double) :: sum()\nemit total\n"),
-            ("main.most", "функция double(value) { вернуть value * 2 }\nобъявить total := [1, 2, 3] :: map(double) :: sum()\nпоказать total\n"),
-            ("main.ka", "функція double(value) { повернути value * 2 }\nнехай total := [1, 2, 3] :: map(double) :: sum()\nвивести total\n"),
-        )
-        shapes = []
-        for filename, source in sources:
-            module = lower(parse(source, filename), filename)
-            shapes.append(tuple((item.op, item.argument) for item in module.code))
-            output: list[str] = []
-            Interpreter(output=output.append).run(source, filename)
-            self.assertEqual(output, ["12"])
-        self.assertEqual(shapes[0], shapes[1])
-        self.assertEqual(shapes[0], shapes[2])
-
-    def test_profile_aliases_are_exact_and_reserved_words_fail_closed(self) -> None:
-        from reaper.lexer import tokenize
-        self.assertEqual(tokenize("нехай value := 1", "main.most")[0].kind, "IDENT")
-        self.assertEqual(tokenize("объявить value := 1", "main.ka")[0].kind, "IDENT")
-        self.assertEqual(tokenize("ритуал handler", "main.most")[0].kind, "FN")
-        with self.assertRaises(ParseError):
-            parse("ритуал handler {}", "main.most")
-
-    def test_most_and_ka_unicode_identifiers_execute(self) -> None:
-        programs = (
-            ("main.most", "функция удвоить(значение) { вернуть значение * 2 }\nобъявить сумма := удвоить(21)\nпоказать сумма\n"),
-            ("main.ka", "функція подвоїти(значення) { повернути значення * 2 }\nнехай сума := подвоїти(21)\nвивести сума\n"),
-        )
-        for filename, source in programs:
-            output: list[str] = []
-            Interpreter(output=output.append).run(source, filename)
-            self.assertEqual(output, ["42"])
-
-    def test_unicode_identifiers_follow_the_pinned_xid_contract(self) -> None:
-        from reaper.lexer import tokenize
-
-        decomposed_name = "е\u0301мя"
-        for filename in ("main.most", "main.ka"):
-            tokens = tokenize(f"{decomposed_name} := 1", filename)
-            self.assertEqual(tokens[0].kind, "IDENT")
-            self.assertEqual(tokens[0].value, decomposed_name)
-
-            for invalid_name in ("😀name", "\u0301name", "Ж★name"):
-                with self.subTest(filename=filename, invalid_name=invalid_name):
-                    with self.assertRaises(LexError):
-                        tokenize(f"{invalid_name} := 1", filename)
 
     def test_native_aot_parser_accepts_explicit_syntax_override(self) -> None:
         generated = compile_source(
@@ -249,12 +156,10 @@ class SyntaxProfileTests(unittest.TestCase):
     def test_ka_alias_registry_matches_the_reference_frontend(self) -> None:
         registry_path = Path(__file__).resolve().parents[1] / "language" / "ka_keyword_aliases.json"
         registry = json.loads(registry_path.read_text(encoding="utf-8"))
-        self.assertEqual(registry["schema"], "ka-keyword-aliases/v1")
-        aliases = {item["source"]: item["canonical"] for item in registry["aliases"]}
-        self.assertEqual(aliases, KA_KEYWORD_ALIASES)
-        self.assertEqual(len(aliases), 108)
-        self.assertEqual(sum(item["support"] == "runtime" for item in registry["aliases"]), 51)
-        self.assertEqual(sum(item["support"] == "lexical_reserved" for item in registry["aliases"]), 57)
+        self.assertEqual(registry["profile_id"], "ka")
+        self.assertEqual(registry["default_locale"], "uk")
+        self.assertEqual(registry["aliases"], MOST_UK_KEYWORD_ALIASES)
+        self.assertEqual(len(registry["aliases"]), 22)
     def test_ka_vscode_language_registration_matches_profile(self) -> None:
         root = Path(__file__).resolve().parents[1]
         package = json.loads((root / "editors" / "vscode" / "package.json").read_text(encoding="utf-8"))

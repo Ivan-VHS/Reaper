@@ -106,9 +106,6 @@
         },
         "ka_alias_registry": {
           "type": "string"
-        },
-        "reference_vm": {
-          "type": "string"
         }
       }
     },

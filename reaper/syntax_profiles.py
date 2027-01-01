@@ -27,7 +27,6 @@ class SyntaxProfile:
     experimental: bool = False
     grammar_id: str = "reaper-core-v1"
     default_locale: str = "en"
-    unicode_identifiers: bool = False
 
 
 # Exact-match compatibility aliases already used by the .rpr and MOST lexer.
@@ -295,8 +294,6 @@ def register_syntax_profile(profile: SyntaxProfile, *, replace: bool = False) ->
         raise SyntaxProfileError("profile extensions must be simple dotted suffixes")
     if not isinstance(profile.default_locale, str):
         raise SyntaxProfileError("profile default locale must be text")
-    if not isinstance(profile.unicode_identifiers, bool):
-        raise SyntaxProfileError("unicode_identifiers must be a boolean")
     default_locale = profile.default_locale.strip().lower()
     if default_locale not in {"en", "ru", "uk", "most"}:
         raise SyntaxProfileError(f"unsupported profile default locale: {default_locale!r}")
@@ -312,7 +309,6 @@ def register_syntax_profile(profile: SyntaxProfile, *, replace: bool = False) ->
         profile.description.strip(), bool(profile.experimental),
         profile.grammar_id.strip() or "reaper-core-v1",
         default_locale,
-        profile.unicode_identifiers,
     )
     with _LOCK:
         if profile_id in _PROFILES and not replace:
@@ -406,12 +402,7 @@ register_syntax_profile(SyntaxProfile(
 register_syntax_profile(SyntaxProfile(
     "most-uk", "0.1.0", (".most-uk",), MOST_UK_KEYWORD_ALIASES,
     "Ukrainian MOST surface vocabulary mapped to canonical Reaper tokens.",
-    locale="uk", unicode_identifiers=True,
-))
-register_syntax_profile(SyntaxProfile(
-    "ka", "1.1.0", (".ka",), KA_KEYWORD_ALIASES,
-    "Ukrainian-first Reaper profile with Unicode identifiers and canonical Reaper semantics.",
-    locale="uk", unicode_identifiers=True,
+    default_locale="uk",
 ))
 register_syntax_profile(SyntaxProfile(
     "classic", "0.1.0", (".rclass",), CLASSIC_KEYWORD_ALIASES,
@@ -419,8 +410,7 @@ register_syntax_profile(SyntaxProfile(
 ))
 
 register_syntax_profile(SyntaxProfile(
-    "ka", "1.1.0", (".ka",), KA_KEYWORD_ALIASES,
+    "ka", "1.0.0", (".ka",), MOST_UK_KEYWORD_ALIASES,
     "Український профіль KA з точними псевдонімами канонічного синтаксису Reaper.",
     default_locale="uk",
-    unicode_identifiers=True,
 ))

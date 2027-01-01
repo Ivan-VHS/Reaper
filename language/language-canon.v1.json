@@ -20,8 +20,7 @@
     "native_lexer": "src/lexer.c",
     "native_parser": "src/parser.c",
     "native_aot_spec": "docs/NATIVE_COMPILER.md",
-    "ka_alias_registry": "language/ka_keyword_aliases.json",
-    "reference_vm": "reaper/vm.py"
+    "ka_alias_registry": "language/ka_keyword_aliases.json"
   },
   "frontend_pipeline": [
     "source",
@@ -404,6 +403,19 @@
     },
     {
       "id": "ka",
+      "kind": "exact-keyword-alias",
+      "status": "partial",
+      "alias_registry": "language/ka_keyword_aliases.json",
+      "alias_count": 22,
+      "runtime_alias_count": 22,
+      "lexical_reserved_alias_count": 0,
+      "source_extension": ".ka",
+      "default_locale": "uk",
+      "normalization": "Exact mapping to canonical Reaper keyword spellings; no stemming, inflection or synonym inference.",
+      "selection": "Automatically selected by .ka; explicit selection is supported for other source extensions."
+    },
+    {
+      "id": "most-ru",
       "kind": "exact-keyword-alias",
       "status": "current",
       "alias_registry": "language/most_keyword_aliases.json",
