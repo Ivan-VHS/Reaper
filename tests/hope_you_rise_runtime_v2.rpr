@@ -7,6 +7,13 @@ import "../games/hope_you_rise/runtime/asset_catalog.rpr" as assets
 import "../games/hope_you_rise/runtime/particle_runtime.rpr" as particles
 import "../games/hope_you_rise/runtime/frame_graph.rpr" as frame_graph
 import "../games/hope_you_rise/runtime/ai_behavior.rpr" as ai
+import "../games/hope_you_rise/runtime/input_router.rpr" as input_router
+import "../games/hope_you_rise/runtime/deterministic_rng.rpr" as rng
+import "../games/hope_you_rise/runtime/transform_hierarchy.rpr" as transforms
+import "../games/hope_you_rise/runtime/navigation_graph.rpr" as navigation
+import "../games/hope_you_rise/runtime/event_bus.rpr" as event_bus
+import "../games/hope_you_rise/runtime/scene_streaming.rpr" as streaming
+import "../games/hope_you_rise/runtime/material_pipeline.rpr" as materials
 import "../hyr/backend/hope_you_rise.rpr" as engine
 
 assert(world["hyrw_contract_valid"](), "world lifecycle and generation reuse must pass")
@@ -18,6 +25,85 @@ assert(particles["hyrpt_contract_valid"](), "fixed-step particle emission and ex
 assert(frame_graph["hyrfg_contract_valid"](), "render frame graph dependencies and hazards must pass")
 assert(ai["hyrai_contract_valid"](), "bounded deterministic utility AI must pass")
 assert(engine["hyr_policy_runtime_valid"](), "the engine adapter must expose all Reaper modules")
+
+assert(input_router["hyrin_contract_valid"](), "input normalization and bounded history must pass")
+assert(rng["hyrng_contract_valid"](), "independent deterministic random streams must pass")
+assert(transforms["hyrtf_contract_valid"](), "affine parent-child transform evaluation must pass")
+assert(navigation["hyrnv_contract_valid"](), "bounded deterministic Dijkstra must pass")
+assert(event_bus["hyreb_contract_valid"](), "event bus ordering and capability admission must pass")
+assert(streaming["hyrsc_contract_valid"](), "scene chunk residency state transitions must pass")
+assert(materials["hyrmp_contract_valid"](), "bounded PBR material descriptors must pass")
+
+# Input normalization preserves focus and button edges; negative axes are quantized consistently.
+make raw_input := [9, 30, 0, -12000, 0, 4, true]
+make normalized_input := input_router["hyrin_normalize_input"](raw_input, 4915)
+assert(normalized_input[0] == "OK" and normalized_input[1][3] == 4 and normalized_input[1][6] == 4,
+       "left input normalizes to direction four with its button mask")
+make unfocused_input := input_router["hyrin_normalize_input"]([10, 31, 0, 12000, 10000, 8, false], 4915)
+assert(unfocused_input[0] == "OK" and unfocused_input[1] == [10, 31, 0, 5, 0, 0, 0],
+       "focus loss suppresses all active controls")
+
+# Independent RNG streams derive the same result for the same domain/tick without mutating the parent.
+make base_rng := rng["hyrng_stream_create"](7, 99)
+make rng_a := rng["hyrng_derive"](7, 4, 12, 500)
+make rng_b := rng["hyrng_derive"](7, 4, 12, 500)
+assert(base_rng[0] == "OK" and rng_a[1] == rng_b[1], "derived stream identity is deterministic")
+make random_bucket := rng["hyrng_bounded"](base_rng[1], 17)
+assert(random_bucket[0] == "OK" and random_bucket[2] >= 0 and random_bucket[2] < 17,
+       "bounded RNG rejects modulo-biased tail values")
+
+# Parent affine scale transforms child-local translation before adding world translation.
+make transform_nodes := [
+    [1, 0, 131072, 0, 0, 131072, 655360, 1310720],
+    [2, 1, 65536, 0, 0, 65536, 65536, 131072]
+]
+make world_transforms := transforms["hyrtf_evaluate"](transform_nodes)
+assert(world_transforms[0] == "OK" and
+       world_transforms[1][1] == [2, 131072, 0, 0, 131072, 786432, 1572864],
+       "child world matrix composes parent scale and translation")
+
+# Dijkstra chooses the least-cost path with stable tie-breaking.
+make navigation_nodes := [
+    [1, 0, 0, [[2, 5], [3, 1]]],
+    [2, 10, 0, [[4, 1]]],
+    [3, 0, 10, [[2, 1], [4, 10]]],
+    [4, 10, 10, []]
+]
+make nav_path := navigation["hyrnv_shortest_path"](navigation_nodes, 1, 4, 1024)
+assert(nav_path[0] == "OK" and nav_path[1] == [4, 2, 3, 1] and nav_path[2] == 3,
+       "Dijkstra returns deterministic minimum-cost route")
+
+# Event dispatch sorts by tick, then descending priority, then sequence.
+make event_batch := [
+    [2, 10, 1, 7, 1, "animation.state.changed", []],
+    [3, 10, 9, 7, 1, "combat.contact.confirmed", []],
+    [1, 9, 0, 7, 1, "world.entity.created", []]
+]
+make dispatch_order := event_bus["hyreb_dispatch_order"](event_batch, 16)
+assert(dispatch_order[0] == "OK" and
+       dispatch_order[1][0][0] == 1 and
+       dispatch_order[1][1][0] == 3 and
+       dispatch_order[1][2][0] == 2,
+       "event bus dispatch order is deterministic")
+
+# Scene streaming does not exceed budget and respects dependencies/pins.
+make stream_chunks := [
+    [1, 1, 1024, "resident", 100, 1, []],
+    [2, 1, 2048, "resident", 50, 0, []],
+    [3, 1, 4096, "queued", 0, 0, [1, 2]]
+]
+assert(streaming["hyrsc_load_admissible"](stream_chunks, 3, 8192),
+       "chunk admission requires resident dependencies and fits memory")
+assert(streaming["hyrsc_eviction_candidate"](stream_chunks) == 2,
+       "eviction selects unpinned least-recently-used chunk")
+
+# Material workflow rejects invalid unlit metallic values and incompatible blend sorting.
+make texture_ids := [10, 11, 12]
+make material := [1, "metallic_roughness", 65536, 65536, 65536, 65536, 0, 32768,
+                 65536, 0, 0, 0, "opaque", 32768, false, 10, 11, 12]
+assert(materials["hyrmp_material_valid"](material, texture_ids), "PBR material references are valid")
+assert(not materials["hyrmp_sort_class_valid"]("blend", "front_to_back"),
+       "transparent materials require back-to-front sorting")
 
 # Generation-qualified world lifecycle.
 make created_world := world["hyrw_world_create"](77, 16)
