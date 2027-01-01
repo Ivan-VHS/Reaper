@@ -14,7 +14,7 @@ The responsibilities remain separated:
 |---|---|---|
 | **Reaper** | Canonical ontology, stable identity, contract semantics, KnowledgeIR, PlanIR, dependency/policy verification, lifecycle rules | Repository crawling, privileged Git writes, package hosting, signature key custody, installation |
 | **Pytyliki** | Bounded local repository inventory, source/schema/test/package inspection, diagnostics, evidence collection and snapshot integrity checks | Language semantics, global ontology authority, package distribution |
-| **DAK** | Package repositories, indexes, channels, signed distribution, installation/update transactions, snapshot storage and recovery execution | Reaper language semantics or Pytyliki's engineering scanner |
+| **Duck (DAK repository)** | Package repositories, indexes, channels, signed distribution, installation/update transactions, snapshot storage and recovery execution | Reaper language semantics or Pytyliki's engineering scanner |
 
 A cross-repository edge is a contract, not a hidden runtime dependency. Adapters exchange versioned records and evidence; reciprocal conformance is required before an integration is called complete.
 
@@ -125,15 +125,15 @@ Not implemented by this increment:
 - KnowledgeIR/PlanIR serialization and long-lived database storage;
 - a GitHub automation adapter that produces provider-side review approvals.
 
-Those operations remain with Pytyliki, DAK or a separately authorized provider adapter. The validator is local, deterministic and side-effect free.
+Those operations remain with Pytyliki, Duck (DAK repository) or a separately authorized provider adapter. The validator is local, deterministic and side-effect free.
 
 ## 8. Integration sequence
 
 1. Pytyliki publishes a bounded inventory/evidence snapshot with source identity and content digests.
 2. Reaper validates schemas, canonical IDs, ownership, contracts, dependency graphs and evidence links; it emits KnowledgeIR and a deterministic PlanIR.
-3. DAK's package layer validates package metadata, dependency closure, signatures and snapshot ancestry.
+3. Duck (DAK repository)'s package layer validates package metadata, dependency closure, signatures and snapshot ancestry.
 4. The distribution adapter promotes a sealed snapshot only when its own transaction and policy gates pass.
-5. Recovery selects a previously verified snapshot and produces an explicit restore plan; DAK executes it under platform policy.
+5. Recovery selects a previously verified snapshot and produces an explicit restore plan; Duck executes it under platform policy.
 6. Every stage appends evidence and a new version. No prior evidence or published snapshot is edited in place.
 
 ## 9. Conformance and exit gates
@@ -144,7 +144,7 @@ A capability is not marked complete until:
 - the .rpr validator runs in the supported conformance harness;
 - JSON Schema and machine-contract validation are wired into CI;
 - a Pytyliki-produced inventory fixture passes both positive and negative validation;
-- DAK validates the same package/snapshot fixtures;
+- Duck validates the same package/snapshot fixtures;
 - the KnowledgeIR and PlanIR wire formats have deterministic golden vectors;
 - repository protection/rulesets and auto-merge policy are verified at the provider level.
 

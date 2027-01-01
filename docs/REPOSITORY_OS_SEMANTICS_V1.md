@@ -63,7 +63,7 @@ The current Schema Core, parser and Semantic Core remain normative. This contrac
 
 A package is admissible only if the selected trust profile is satisfied. Hashes establish byte identity; a valid signature establishes authenticity only against a selected trusted key and applicable validity/revocation policy. Freshness checks include Date/Valid-Until or an equivalent repository policy. Acquire-By-Hash is a retrieval consistency mechanism, not anti-downgrade protection.
 
-Rollback verification is a new proposed transition. It checks target snapshot identity, previously verified state, dependency and ABI compatibility, data migration reversibility, bootability/health requirements and explicit anti-downgrade authorization. Reaper emits a decision; DAK owns activation and recovery.
+Rollback verification is a new proposed transition. It checks target snapshot identity, previously verified state, dependency and ABI compatibility, data migration reversibility, bootability/health requirements and explicit anti-downgrade authorization. Reaper emits a decision; Duck owns activation and recovery.
 
 ## 6. Effects and capability boundary
 
@@ -79,4 +79,4 @@ Plans name effects explicitly. Repository reads, local report writes, artifact p
 - Semantic Core conformance for every supported source facade and backend.
 - Differential results for deterministic ordering, diagnostics and failure codes.
 
-**Maturity:** this document and schema specify the policy interface. They do not implement a repository client, package manager, source DSL, plan executor or DAK system service.
+**Maturity:** this document and schema specify the policy interface. They do not implement a repository client, package manager, source DSL, plan executor or Duck system service.
