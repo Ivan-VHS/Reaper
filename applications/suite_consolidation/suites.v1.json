@@ -28,8 +28,10 @@
     "reaper_tools": 20,
     "owner_repositories": 13,
     "suites": 20,
-    "legacy_routes": 102,
-    "repository_modules": 13
+    "legacy_routes": 103,
+    "repository_modules": 13,
+    "internal_game_modules": 1,
+    "total_modules": 184
   },
   "suites": [
     {
@@ -1035,6 +1037,17 @@
           "status": "engine-contract-only",
           "runtime_boundary": "Reusable game engine host bridge; no direct kernel, device-driver or permission authority",
           "preserve_storage_key": "repo:hope-you-rise",
+          "capabilities": []
+        },
+        {
+          "id": "internal:entropy-relay",
+          "name": "ENTROPY RELAY",
+          "kind": "internal-game",
+          "owner_repository": "Ivan-VHS/DAK",
+          "source": "projects/entropy-relay/",
+          "status": "android-port-required",
+          "runtime_boundary": "Standalone C#/.NET 9 game; deterministic five-phase logic remains a game implementation, not an operating-system service.",
+          "preserve_storage_key": "entropy-relay",
           "capabilities": []
         }
       ]
@@ -3213,6 +3226,16 @@
       "preserve_storage_key": "repo:hope-you-rise",
       "launchable_alias": false,
       "owner_repository": "Ivan-VHS/HopeYouRise"
+    },
+    {
+      "legacy_id": "internal:entropy-relay",
+      "suite_id": "dak-play",
+      "module_id": "internal:entropy-relay",
+      "kind": "internal-game",
+      "source": "Ivan-VHS/DAK/projects/entropy-relay/",
+      "preserve_storage_key": "entropy-relay",
+      "launchable_alias": true,
+      "owner_repository": "Ivan-VHS/DAK"
     }
   ],
   "deletion_policy": {
