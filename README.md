@@ -16,12 +16,17 @@ Reaper is a systems programming language with its own UTF-8 source format (.rpr)
 The desktop workflow tests and packages the standalone Reaper Studio IDE; `v*` tags publish `Reaper-Studio-windows-x64.zip` to a GitHub Release. Reaper Studio runs the existing language runtime and keeps execution, debugging and editor interactions on their documented host paths. As of 2026-12-09, the published Releases page contains only a source-only preview and no attached Windows binary.
 
 
-- **Flow-oriented composition.** The pipeline operator makes the movement of values between operations explicit.
-- **Defined language semantics.** Syntax, evaluation order, bindings, control flow, values and failure behavior are specified independently of a particular backend.
-- **Contracts and invariants.** Preconditions, postconditions, resource limits and state rules are part of the engineering model.
-- **Explicit effects.** I/O, mutable state and privileged operations must have declared ownership and boundaries.
-- **Source-aware diagnostics.** Language tools retain source locations and structured diagnostic identity.
-- **Conformance-led compatibility.** Backend parity is claimed only for cases covered by the shared conformance corpus.
+## REAPER 456 // NEUROFABRIC
+
+**456 is Reaper's cognitive execution standard** for registering, composing and governing neurofunctions and automations. Its four execution phases, five orchestration roles and six runtime guarantees are implemented in the reference runtime.
+
+- [456 NeuroFabric v1 — architecture, contracts and API](docs/REAPER_456_NEUROFABRIC_V1.md)
+- [Runnable `.rpr` pipeline](examples/neuro456_pipeline.rpr)
+- Source API: `stdlib/neuro456.rpr`
+
+The reference implementation provides deterministic event routing, dependency ordering, payload schemas, host-controlled effect capabilities, transactional state patches and bounded run tracing. It is an orchestration substrate, not a neural-network inference engine. Native C17 and VM-independent ABI parity are not yet claimed.
+
+## Language model
 
 - **Flow composition:** the :: operator composes transformations in an explicit order.
 - **Contracts:** supported constructs express preconditions, postconditions and state invariants.

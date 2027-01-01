@@ -63,7 +63,8 @@ from .resources import ResourceError, ResourceHandle, ResourceManager
 from .source import SourceMap
 from .token_catalog import token_catalog, token_info, token_is_reserved
 from .streaming import ResultValue, StreamValue
-from . import diptera_runtime
+from .system_functions import ReaperSystemFunctions
+from .neuro456 import Neuro456
 
 
 def _is_register_number(value: Any) -> bool:
@@ -253,7 +254,8 @@ class Interpreter:
         max_open_resources: int = 64,
         debugger: RuntimeDebugger | None = None,
         consent_authority: ConsentAuthority | None = None,
-        override_authority: OverrideAuthority | None = None,
+        override_authority: Any = None,
+        neuro456_capabilities: set[str] | frozenset[str] | None = None,
         maza_poll_interval_ms: int = 1_000,
         capsule_root: str | Path | None = None,
         max_capsule_bytes: int = 8 * 1024 * 1024,
@@ -2324,21 +2326,27 @@ class Interpreter:
         register("research_kernel_catalog", research_kernel_catalog, 0, 1)
         register("research_kernel_plan", research_kernel_plan, 2, 2)
 
-        register("system_contract_graph_check", self.system_functions.contract_graph_check, 1, 1)
-        register("system_arena_slot", self.system_functions.arena_slot, 2, 2)
-        register("system_worker_budget", self.system_functions.worker_budget, 5, 5)
-        register("system_diff_reconcile", self.system_functions.diff_reconcile, 3, 3)
-        register("system_reconcile_apply", self.system_functions.reconcile_apply, 3, 3)
-        register("system_ephemeral_match", self.system_functions.ephemeral_match, 2, 2)
-        register("system_guarded_mutation", self.system_functions.guarded_mutation, 5, 5)
-        register("system_revision_log", self.system_functions.revision_log, 0, 0)
-        register("system_lease_window", self.system_functions.lease_window, 3, 3)
-        register("system_latency_measure", self.system_functions.latency_measure, 3, 3)
-        register("system_latency_report", self.system_functions.latency_report, 0, 0)
-        register("system_latency_reset", self.system_functions.latency_reset, 0, 0)
-        register("system_local_only_check", self.system_functions.local_only_check, 3, 3)
-        register("system_rollback_plan_check", self.system_functions.rollback_plan_check, 3, 3)
+        register("_456_register", self.neuro456.register, 7, 7)
+        register("_456_dispatch", self.neuro456.dispatch, 2, 2)
+        register("_456_catalog", self.neuro456.catalog, 0, 0)
+        register("_456_inspect", self.neuro456.inspect, 0, 0)
+        register("_456_enable", self.neuro456.enable, 2, 2)
+        register("_456_reset_state", self.neuro456.reset_state, 0, 0)
 
+        register("_contract_graph_check", self.system_functions.contract_graph_check, 1, 1)
+        register("_arena_slot", self.system_functions.arena_slot, 2, 2)
+        register("_worker_budget", self.system_functions.worker_budget, 5, 5)
+        register("_diff_reconcile", self.system_functions.diff_reconcile, 3, 3)
+        register("_reconcile_apply", self.system_functions.reconcile_apply, 3, 3)
+        register("_ephemeral_match", self.system_functions.ephemeral_match, 2, 2)
+        register("_guarded_mutation", self.system_functions.guarded_mutation, 5, 5)
+        register("_revision_log", self.system_functions.revision_log, 0, 0)
+        register("_lease_window", self.system_functions.lease_window, 3, 3)
+        register("_latency_measure", self.system_functions.latency_measure, 3, 3)
+        register("_latency_report", self.system_functions.latency_report, 0, 0)
+        register("_latency_reset", self.system_functions.latency_reset, 0, 0)
+        register("_local_only_check", self.system_functions.local_only_check, 3, 3)
+        register("_rollback_plan_check", self.system_functions.rollback_plan_check, 3, 3)
 
         def consent_check(token: Any, subject: Any, purpose: Any, scope: Any) -> bool:
             if self.consent_authority is None:
