@@ -1,0 +1,89 @@
+# DAK / Mora Reaper behavior conformance.
+import "../applications/duck/mora/experience_shell.rpr" as shell
+import "../applications/duck/mora/preferences.rpr" as preferences
+
+make raw_state := [
+    ["theme", "invalid"],
+    ["reducedMotion", true],
+    ["ecoMode", false],
+    ["brightness", 140],
+    ["activeApp", "Reaper"]
+]
+make normalized := shell["normalize_ui_state"](raw_state)
+assert(normalized == [
+    ["theme", "dark"],
+    ["reducedMotion", true],
+    ["ecoMode", false],
+    ["brightness", 100],
+    ["activeApp", "Reaper"]
+], "UI state is normalized and bounded")
+
+make low_brightness := shell["normalize_ui_state"]([["brightness", 1], ["activeApp", "unregistered"]])
+assert(low_brightness[3][1] == 20, "brightness has a hard lower bound")
+assert(low_brightness[4][1] == "Обзор", "unknown application selection falls back safely")
+
+make snapshot := shell["create_semantic_snapshot"](
+    normalized,
+    "local-owner-1",
+    "main",
+    1700000000
+)
+assert(snapshot[0], "semantic snapshot is created")
+assert(snapshot[1][0] == "dak.semantic-workspace-snapshot.v1", "snapshot schema is versioned")
+assert(snapshot[1][6] == "local-ui-state-only", "snapshot scope contains only UI state")
+assert(snapshot[1][7] == false and snapshot[1][8] == false, "credentials and external resources are excluded")
+assert(shell["validate_semantic_snapshot"](snapshot[1], "local-owner-1"), "valid snapshot is accepted")
+assert(not shell["validate_semantic_snapshot"](snapshot[1], "different-owner"), "snapshot is bound to local owner")
+
+make no_snapshot := shell["create_semantic_snapshot"](normalized, "", "main", 1)
+assert(not no_snapshot[0], "anonymous snapshot ownership is rejected")
+make invalid_workspace := shell["create_semantic_snapshot"](normalized, "owner", "../outside", 1)
+assert(not invalid_workspace[0], "unsafe workspace identifiers are rejected")
+
+make journal := shell["new_undo_journal"](2)
+make first := shell["journal_record"](journal, "theme change", [["theme", "dark"]], [["theme", "light"]])
+assert(first[0], "journal records reversible before/after state")
+make second := shell["journal_record"](first[1], "zoom change", [["zoom", 1]], [["zoom", 1.2]])
+assert(second[0], "journal records a second state transition")
+make third := shell["journal_record"](second[1], "density change", [["density", "comfortable"]], [["density", "compact"]])
+assert(third[0], "journal accepts the third transition")
+assert(shell["journal_status"](third[1])[2] == 2, "journal enforces its configured capacity")
+
+make undone := shell["journal_undo"](third[1], [["density", "compact"]])
+assert(undone[0], "undo applies the last before-state")
+assert(undone[2] == [["density", "comfortable"]], "undo restores the previous value")
+make redone := shell["journal_redo"](undone[1], undone[2])
+assert(redone[0], "redo applies the saved after-state")
+assert(redone[2] == [["density", "compact"]], "redo restores the later value")
+
+make supported_intent := shell["build_intent_plan"]("Переключи тему", normalized, 7)
+assert(supported_intent[0], "supported intent creates a preview plan")
+assert(supported_intent[1][0] == "dak.intent-plan.v1", "intent plan is schema-versioned")
+assert(supported_intent[1][5] == true, "intent execution requires explicit approval")
+assert(shell["intent_execution_decision"](supported_intent[1], false, 7, true) == "deny-user-approval", "unapproved intent is denied")
+assert(shell["intent_execution_decision"](supported_intent[1], true, 8, true) == "deny-stale-preview", "stale intent is denied")
+assert(shell["intent_execution_decision"](supported_intent[1], true, 7, false) == "deny-session-mismatch", "cross-session intent is denied")
+assert(shell["intent_execution_decision"](supported_intent[1], true, 7, true) == "dispatch-approved-local-action", "fresh approved local intent is admitted")
+assert(not shell["build_intent_plan"]("запусти произвольную команду", normalized, 7)[0], "unknown shell commands are not accepted")
+
+make defaults := preferences["normalize_preferences"]([])
+assert(preferences["valid_clock"]("07:00"), "valid clock values are accepted")
+assert(not preferences["valid_clock"]("25:91"), "out-of-range clock values are rejected")
+assert(preferences["theme_for"]([["theme", "auto"], ["dayStart", "07:00"], ["nightStart", "19:00"]], "12:00") == "light", "day theme schedule is deterministic")
+assert(preferences["theme_for"]([["theme", "auto"], ["dayStart", "07:00"], ["nightStart", "19:00"]], "22:00") == "dark", "night theme schedule is deterministic")
+assert(preferences["theme_for"]([["theme", "auto"], ["dayStart", "19:00"], ["nightStart", "07:00"]], "23:00") == "light", "overnight daytime interval is handled")
+assert(preferences["theme_for"]([["theme", "auto"], ["dayStart", "19:00"], ["nightStart", "07:00"]], "12:00") == "dark", "overnight nighttime interval is handled")
+
+make bounded_preferences := preferences["normalize_preferences"]([
+    ["theme", "neon"], ["zoom", 9], ["profile", "unknown"],
+    ["pinned", ["Reaper", "Reaper", "DAK"]], ["reducedMotion", true]
+])
+assert(bounded_preferences[1][1] == "dark", "unsupported theme falls back to dark")
+assert(bounded_preferences[7][1] == 1.4, "zoom is bounded to the supported maximum")
+assert(bounded_preferences[9][1] == "general", "unknown profile falls back to general")
+assert(bounded_preferences[10][1] == ["Reaper", "DAK"], "pinned apps are deduplicated")
+make reading := preferences["apply_profile"](defaults, "reading")
+assert(reading[1][1] == "light", "reading profile applies its light theme")
+assert(reading[3][1] == true, "reading profile reduces motion")
+
+emit "DAK Mora Reaper behavior checks passed"
