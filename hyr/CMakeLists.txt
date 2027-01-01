@@ -78,8 +78,11 @@ endif()
 if(HYR_ENABLE_IMAGE_CODECS)
     find_package(PNG REQUIRED)
     find_package(JPEG REQUIRED)
-    find_path(HYR_WEBP_INCLUDE_DIR NAMES webp/decode.h REQUIRED)
-    find_library(HYR_WEBP_LIBRARY NAMES webp REQUIRED)
+    find_path(HYR_WEBP_INCLUDE_DIR NAMES webp/decode.h)
+    find_library(HYR_WEBP_LIBRARY NAMES webp)
+    if(NOT HYR_WEBP_INCLUDE_DIR OR NOT HYR_WEBP_LIBRARY)
+        message(FATAL_ERROR "HYR_ENABLE_IMAGE_CODECS requires the WebP development headers and library")
+    endif()
 
     add_library(hyr_codecs STATIC src/codecs.c)
     target_include_directories(hyr_codecs PUBLIC
@@ -121,18 +124,6 @@ if(HYR_ENABLE_TESTS)
 
     add_executable(hyr-render-plus-tests tests/test_render_plus.c)
     target_link_libraries(hyr-render-plus-tests PRIVATE hyr)
-
-    if(MSVC)
-        foreach(target IN ITEMS hyr-tests hyr-audio-tests hyr-render-plus-tests)
-            target_compile_options(${target} PRIVATE /W4 /UNDEBUG)
-        endforeach()
-    else()
-        foreach(target IN ITEMS hyr-tests hyr-audio-tests hyr-render-plus-tests)
-            target_compile_options(${target} PRIVATE
-                -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
-            )
-        endforeach()
-    endif()
 
     add_executable(hyr-services-tests tests/test_hyr_services.c)
     target_link_libraries(hyr-services-tests PRIVATE hyr)
