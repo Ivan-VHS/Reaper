@@ -1,0 +1,141 @@
+# Reaper Web Source Migration Contract v1
+# Inventory, conversion evidence and safe legacy-source retirement gates.
+
+make REAPER_WEB_MIGRATION_SCHEMA := "reaper.web.source-record.v1"
+make REAPER_WEB_INVENTORY_SCHEMA := "reaper.web.source-inventory.v1"
+make REAPER_WEB_SOURCE_KINDS := ["html", "htm", "css", "javascript", "webmanifest"]
+make REAPER_WEB_SOURCE_STATES := ["inventory", "converted", "parity_verified", "retired"]
+make REAPER_WEB_REQUIRED_EVIDENCE := [
+    "source_inventory",
+    "parse",
+    "typed_ui_ir",
+    "behavior_parity",
+    "renderer_parity",
+    "interaction_parity",
+    "accessibility_parity",
+    "capability_audit",
+    "differential_tests",
+    "target_build",
+    "rollback"
+]
+
+craft valid_relative_path(path) {
+    when kind(path) != "text" or size(trim(path)) == 0 { yield false }
+    when size(path) > 1024 { yield false }
+    when path[0] == "/" or contains(path, "\\") { yield false }
+    when contains(path, "../") or contains(path, "//") or contains(path, ":") {
+        yield false
+    }
+    yield true
+}
+
+craft valid_sha1(value) {
+    when kind(value) != "text" or size(value) != 40 { yield false }
+    vary index := 0
+    loop while index < size(value) {
+        when not contains("0123456789abcdef", value[index]) { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
+craft valid_source_kind(path, source_kind) {
+    when not contains(REAPER_WEB_SOURCE_KINDS, source_kind) { yield false }
+    when source_kind == "html" and ends_with(path, ".html") { yield true }
+    when source_kind == "htm" and ends_with(path, ".htm") { yield true }
+    when source_kind == "css" and ends_with(path, ".css") { yield true }
+    when source_kind == "javascript" and (
+        ends_with(path, ".js") or ends_with(path, ".mjs")
+    ) { yield true }
+    when source_kind == "webmanifest" and ends_with(path, ".webmanifest") {
+        yield true
+    }
+    yield false
+}
+
+craft valid_evidence(evidence) {
+    when kind(evidence) != "list" { yield false }
+    when size(evidence) != size(unique(evidence)) { yield false }
+    each requirement in REAPER_WEB_REQUIRED_EVIDENCE {
+        when not contains(evidence, requirement) { yield false }
+    }
+    yield true
+}
+
+export craft source_record(path, source_kind, source_sha, target_path, state, evidence) {
+    when not valid_relative_path(path) { yield [false, [], "invalid-source-path"] }
+    when not valid_source_kind(path, source_kind) {
+        yield [false, [], "source-kind-extension-mismatch"]
+    }
+    when not valid_sha1(source_sha) { yield [false, [], "invalid-source-blob-sha"] }
+    when not valid_relative_path(target_path) or not ends_with(target_path, ".rpr") {
+        yield [false, [], "invalid-reaper-target-path"]
+    }
+    when not contains(REAPER_WEB_SOURCE_STATES, state) {
+        yield [false, [], "unknown-migration-state"]
+    }
+    when kind(evidence) != "list" { yield [false, [], "evidence-must-be-list"] }
+    when (state == "parity_verified" or state == "retired") and not valid_evidence(evidence) {
+        yield [false, [], "parity-evidence-incomplete"]
+    }
+    yield [true, [
+        REAPER_WEB_MIGRATION_SCHEMA,
+        path,
+        source_kind,
+        source_sha,
+        target_path,
+        state,
+        evidence
+    ], "ok"]
+}
+
+export craft retirement_allowed(record) {
+    when kind(record) != "list" or size(record) != 7 {
+        yield [false, ["invalid-source-record"]]
+    }
+    when record[0] != REAPER_WEB_MIGRATION_SCHEMA {
+        yield [false, ["unsupported-source-record-schema"]]
+    }
+    when not valid_evidence(record[6]) {
+        yield [false, REAPER_WEB_REQUIRED_EVIDENCE]
+    }
+    when record[5] != "parity_verified" and record[5] != "retired" {
+        yield [false, ["source-not-parity-verified"]]
+    }
+    yield [true, []]
+}
+
+export craft validate_inventory(repository, records) {
+    when kind(repository) != "text" or size(trim(repository)) == 0 {
+        yield [false, [], ["invalid-repository"]]
+    }
+    when kind(records) != "list" { yield [false, [], ["records-must-be-list"]] }
+    vary paths := []
+    vary errors := []
+    each record in records {
+        when kind(record) != "list" or size(record) != 7 {
+            change errors := push(errors, ["source-record-shape"])
+        } otherwise {
+            when record[0] != REAPER_WEB_MIGRATION_SCHEMA {
+                change errors := push(errors, ["source-record-schema"])
+            }
+            when contains(paths, record[1]) {
+                change errors := push(errors, ["duplicate-source-path", record[1]])
+            } otherwise {
+                change paths := push(paths, record[1])
+            }
+            make checked := source_record(
+                record[1], record[2], record[3], record[4], record[5], record[6]
+            )
+            when not checked[0] {
+                change errors := push(errors, [checked[2], record[1]])
+            }
+        }
+    }
+    yield [size(errors) == 0, [
+        REAPER_WEB_INVENTORY_SCHEMA,
+        repository,
+        size(records),
+        paths
+    ], errors]
+}
