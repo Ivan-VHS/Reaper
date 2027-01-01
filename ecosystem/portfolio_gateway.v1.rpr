@@ -149,13 +149,27 @@ export craft portfolio_gateway_routes() {
 }
 
 export craft portfolio_gateway_inventory() {
+    vary repositories := []
+    each product in portfolio["studio_portfolio_products"]() {
+        vary capabilities := []
+        each feature in product[5] {
+            change capabilities := push(capabilities, feature[0])
+        }
+        change repositories := push(repositories, {
+            "id": product[0],
+            "name": product[1],
+            "checkout": product[2],
+            "capabilities": capabilities,
+            "actions": portfolio_gateway_available_actions(product[0])
+        })
+    }
     yield {
         "schema": PORTFOLIO_GATEWAY_SCHEMA,
         "version": PORTFOLIO_GATEWAY_VERSION,
-        "repository_count": portfolio["studio_portfolio_count"](),
-        "repositories": portfolio["studio_portfolio_products"](),
+        "repository_count": size(repositories),
         "executor_abi": PORTFOLIO_GATEWAY_EXECUTOR_ABI,
-        "execution_mode": "argv_plan_only"
+        "execution_mode": "argv_plan_only",
+        "repositories": repositories
     }
 }
 
@@ -265,7 +279,7 @@ export craft portfolio_gateway_validate() {
             when kind(action) != "list" or size(action) != 5 {
                 yield false
             }
-            when kind(action[0]) != "text" or kind(action[2]) != "list" or kind(action[3]) != "list" or kind(action[4]) != "bool" {
+            when kind(action[0]) != "text" or kind(action[2]) != "list" or kind(action[3]) != "list" or kind(action[4]) != "boolean" {
                 yield false
             }
             when contains(action_ids, action[0]) {
@@ -275,7 +289,7 @@ export craft portfolio_gateway_validate() {
                 yield false
             }
             each step in action[2] {
-                when kind(step) != "map" or kind(step["get"]("argv")) != "list" or size(step["get"]("argv")) == 0 {
+                when kind(step["get"]("argv")) != "list" or size(step["get"]("argv")) == 0 {
                     yield false
                 }
                 when step["get"]("argv")[0] == "sh" or step["get"]("argv")[0] == "cmd" or step["get"]("argv")[0] == "powershell" {
