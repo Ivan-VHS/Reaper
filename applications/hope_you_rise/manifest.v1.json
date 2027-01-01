@@ -34,8 +34,9 @@
     },
     {
       "id": "audio-runtime",
-      "owner": "hyr",
-      "path": "../../hyr"
+      "owner": "VentuSample",
+      "repository": "Ivan-VHS/VentuSample",
+      "api_schema": "ventusample.game-audio/v1"
     }
   ],
   "capabilities_required": [
@@ -48,12 +49,14 @@
   "kernel_loading": false,
   "automatic_execution": false,
   "audio": {
-    "library": "hyr_audio",
-    "api_header": "../../hyr/include/hyr/audio.h",
-    "output_format": "interleaved-f32-stereo",
+    "repository": "Ivan-VHS/VentuSample",
+    "api_schema": "ventusample.game-audio/v1",
+    "api_header": "include/ventusample/game_audio.h",
+    "output_format": "interleaved-f32",
     "maximum_voices": 64,
     "buses": 8,
-    "callback_api": "hyr_audio_render_f32",
+    "command_capacity": 256,
+    "max_frames": 2048,
     "device_owner": "Duck"
   }
 }
