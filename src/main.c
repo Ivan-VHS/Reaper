@@ -464,7 +464,9 @@ static int emit_native_assembly(
         fprintf(stderr, "reaper-c: source tokens, output and target are required\n");
         return 2;
     }
-    if (strcmp(target, "dak-dabi64-v1") != 0) {
+    int freestanding_target =
+        strcmp(target, "reaper-freestanding-x86_64-v1") == 0;
+    if (!freestanding_target && strcmp(target, "dak-dabi64-v1") != 0) {
         fprintf(stderr, "reaper-c: unsupported native target '%s'\n", target);
         return 2;
     }
@@ -491,6 +493,12 @@ static int emit_native_assembly(
     if (freestanding_target &&
         !emit_freestanding_stage0_adapter(output, &codegen_error)) {
         fprintf(stderr, "%s: freestanding adapter error: %s\\n",
+            source_path, codegen_error.message);
+        goto cleanup;
+    }
+    if (freestanding_target &&
+        !emit_freestanding_stage0_adapter(output, &codegen_error)) {
+        fprintf(stderr, "%s: freestanding adapter error: %s\n",
             source_path, codegen_error.message);
         goto cleanup;
     }
