@@ -81,3 +81,8 @@ A `.rpr` file, binding manifest, registry entry or layout-only workflow is not, 
 ## Completion criteria
 
 Portfolio alignment is complete only when every repository has an explicit owner, an honest Reaper relationship, a link to the shared code standard, a local refinement where needed, and verification appropriate to its own stack. Backend integration is complete only for the specific capability that passes its adapter-level tests; documentation or source declarations do not promote it to runtime status.
+
+
+## Application routing and ownership
+
+The portfolio-level mapping of repository-owned systems into their primary product applications is maintained in [Portfolio Application Routing v1](PORTFOLIO_APPLICATION_ROUTING_V1.md), with the machine-readable registry at [portfolio-application-routing.v1.json](../federation/portfolio-application-routing.v1.json) and its [schema](../schemas/portfolio-application-routing.v1.schema.json). This map names application-level routes while preserving each repository's actual implementation and existing public symbols. A route is not evidence that an adapter or runtime call has already been implemented.
