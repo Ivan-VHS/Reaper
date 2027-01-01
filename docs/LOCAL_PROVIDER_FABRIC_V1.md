@@ -10,7 +10,7 @@ The portfolio registry is `providers/federation.v1.json`. It enumerates the 12 l
 
 Requests use `vhs.module-call.v1` from `language-fabric/v1/module-call.schema.json`. The request ID, function ID, argument types, argument values, ownership, declared effects and resource budget travel together. Each provider adapter checks the operation ID and exact argument count before delegating to the project-owned function.
 
-Responses use `vhs.module-result.v1`, defined in `language-fabric/v1/module-result.schema.json`. A successful result contains `ok:true` and `result`; an error contains `ok:false` and a stable `error.code`, bounded message and retryability flag. The request ID is echoed so the host can correlate a response with its request.
+Responses use `vhs.module-result.v1`, defined in `language-fabric/v1/module-result.schema.json`. A successful result contains `ok:true` and `result`; an error contains `ok:false` and a stable `error.code`, bounded message and retryability flag. The native provider dispatch validates both envelope schema identifiers, requires a non-empty request ID, checks exact request/result ID correlation, rejects duplicate top-level envelope fields and enforces the success/error result shape. A mismatched or malformed response fails closed and invokes the host cancellation hook.
 
 ## Local framed transport
 
