@@ -1,0 +1,255 @@
+# Reaper Spec-to-Reality Core v1.
+# Pure contract validation over host-supplied document and component records.
+# Reuses Repository Fabric; it does not scan files, generate code or mutate a workspace.
+import "stdlib/repository_fabric.rpr" as fabric
+import "stdlib/error_envelope.rpr" as error_model
+
+export make REALITY_SCHEMA := "reaper.spec-to-reality.v1"
+export make REALITY_REPORT_SCHEMA := "reaper.spec-to-reality-report.v1"
+export make REALITY_MAX_SPECS := 4096
+export make REALITY_MAX_REFS := 128
+export make REALITY_CLASSES := [
+    "readme", "guide", "reference", "tutorial", "decision",
+    "behavior", "invariant", "interface", "configuration", "workflow"
+]
+export make REALITY_INFORMATIONAL_CLASSES := [
+    "readme", "guide", "reference", "tutorial", "decision"
+]
+export make REALITY_STATUSES := [
+    "informational", "specified", "partial", "implemented", "verified"
+]
+export make REALITY_IMPLEMENTATION_KINDS := [
+    "source", "runtime", "config", "driver-contract"
+]
+
+craft reality_error(code, message) {
+    make envelope := error_model["error_make"](code, message, "spec-to-reality", "error", [])
+    yield ["err", envelope[1]]
+}
+
+craft reality_text_valid(value, maximum) {
+    when kind(value) != "text" { yield false }
+    when size(value) == 0 or size(value) > maximum { yield false }
+    yield true
+}
+
+craft reality_unique_text_list(values, maximum_items, maximum_text) {
+    when kind(values) != "list" { yield false }
+    when size(values) > maximum_items { yield false }
+    vary seen := {}
+    each value in values {
+        when not reality_text_valid(value, maximum_text) { yield false }
+        when value in seen { yield false }
+        change seen[value] := true
+    }
+    yield true
+}
+
+craft reality_document_component(components, component_id) {
+    each component in components {
+        when component["id"] == component_id {
+            when component["kind"] != "docs" or component["state"] != "active" {
+                yield false
+            }
+            make path := component["path"]
+            yield ends_with(path, ".md") or ends_with(path, ".mdx")
+        }
+    }
+    yield false
+}
+
+craft reality_reference_list_valid(reference_ids, components, reference_kind) {
+    when not reality_unique_text_list(reference_ids, REALITY_MAX_REFS, 128) {
+        yield false
+    }
+    each reference_id in reference_ids {
+        vary found := false
+        each component in components {
+            when component["id"] == reference_id {
+                when reference_kind == "test" {
+                    when component["kind"] == "test" and component["state"] == "active" {
+                        change found := true
+                    }
+                } otherwise {
+                    when contains(REALITY_IMPLEMENTATION_KINDS, component["kind"])
+                        and component["state"] == "active" {
+                        change found := true
+                    }
+                }
+            }
+        }
+        when not found { yield false }
+    }
+    yield true
+}
+
+craft reality_hex_text(value) {
+    when kind(value) != "text" { yield false }
+    when size(value) != 40 and size(value) != 64 { yield false }
+    make alphabet := "0123456789abcdefABCDEF"
+    each character in value {
+        when not contains(alphabet, character) { yield false }
+    }
+    yield true
+}
+
+craft reality_evidence_valid(evidence) {
+    when kind(evidence) != "map" or size(evidence) != 5 { yield false }
+    when not ("source" in evidence) or evidence["source"] != "github-actions" { yield false }
+    when not ("workflow_path" in evidence) { yield false }
+    when not reality_text_valid(evidence["workflow_path"], 512) { yield false }
+    when not starts_with(evidence["workflow_path"], ".github/workflows/") { yield false }
+    when not (ends_with(evidence["workflow_path"], ".yml") or ends_with(evidence["workflow_path"], ".yaml")) { yield false }
+    when contains(evidence["workflow_path"], "..") or contains(evidence["workflow_path"], "\\") { yield false }
+    when not ("run_id" in evidence) or kind(evidence["run_id"]) != "number" { yield false }
+    when evidence["run_id"] % 1 != 0 or evidence["run_id"] < 1 or evidence["run_id"] > 9007199254740991 { yield false }
+    when not ("commit_sha" in evidence) or not reality_hex_text(evidence["commit_sha"]) { yield false }
+    when not ("conclusion" in evidence) or evidence["conclusion"] != "success" { yield false }
+    yield true
+}
+
+export craft validate_specs(specifications, components) {
+    when kind(specifications) != "list" {
+        yield reality_error("RPR-REALITY-0001", "specifications must be a list")
+    }
+    when size(specifications) > REALITY_MAX_SPECS {
+        yield reality_error("RPR-REALITY-0002", "specification count exceeds the hard limit")
+    }
+
+    # Component identity, path safety, dependency integrity and cycle detection
+    # remain owned by Repository Fabric.
+    make registry := fabric["registry_validate"](components)
+    when registry[0] != "ok" {
+        yield registry
+    }
+
+    vary seen_spec_ids := {}
+    vary seen_documents := {}
+    vary informational_count := 0
+    vary specified_count := 0
+    vary partial_count := 0
+    vary implemented_count := 0
+    vary verified_count := 0
+    vary implementation_reference_count := 0
+    vary test_reference_count := 0
+
+    each specification in specifications {
+        when kind(specification) != "map" or size(specification) != 7 {
+            yield reality_error("RPR-REALITY-0003", "each specification must be a seven-field map")
+        }
+        when not ("id" in specification)
+            or not ("doc_component_id" in specification)
+            or not ("class" in specification)
+            or not ("status" in specification)
+            or not ("implementation_ids" in specification)
+            or not ("test_ids" in specification)
+            or not ("evidence" in specification) {
+            yield reality_error("RPR-REALITY-0004", "specification is missing a required field")
+        }
+
+        make spec_id := specification["id"]
+        make doc_id := specification["doc_component_id"]
+        make spec_class := specification["class"]
+        make spec_status := specification["status"]
+        make implementation_ids := specification["implementation_ids"]
+        make test_ids := specification["test_ids"]
+        make evidence := specification["evidence"]
+
+        when not reality_text_valid(spec_id, 128) {
+            yield reality_error("RPR-REALITY-0005", "specification id must be non-empty text of at most 128 characters")
+        }
+        when spec_id in seen_spec_ids {
+            yield reality_error("RPR-REALITY-0006", "duplicate specification id: " ++ spec_id)
+        }
+        change seen_spec_ids[spec_id] := true
+
+        when not reality_text_valid(doc_id, 128) or not reality_document_component(components, doc_id) {
+            yield reality_error("RPR-REALITY-0007", "document reference must identify one active Markdown/MDX docs component")
+        }
+        when doc_id in seen_documents {
+            yield reality_error("RPR-REALITY-0008", "one document component may have only one canonical specification record")
+        }
+        change seen_documents[doc_id] := true
+
+        when not contains(REALITY_CLASSES, spec_class) {
+            yield reality_error("RPR-REALITY-0009", "unknown documentation class")
+        }
+        when not contains(REALITY_STATUSES, spec_status) {
+            yield reality_error("RPR-REALITY-0010", "unknown realization status")
+        }
+        when not reality_reference_list_valid(implementation_ids, components, "implementation") {
+            yield reality_error("RPR-REALITY-0011", "implementation_ids must be unique references to active source/runtime/config/driver-contract components")
+        }
+        when not reality_reference_list_valid(test_ids, components, "test") {
+            yield reality_error("RPR-REALITY-0012", "test_ids must be unique references to active test components")
+        }
+        when kind(evidence) != "map" {
+            yield reality_error("RPR-REALITY-0013", "evidence must be a map")
+        }
+
+        change implementation_reference_count := implementation_reference_count + size(implementation_ids)
+        change test_reference_count := test_reference_count + size(test_ids)
+
+        when contains(REALITY_INFORMATIONAL_CLASSES, spec_class) {
+            when spec_status != "informational" {
+                yield reality_error("RPR-REALITY-0014", "README, guide, reference, tutorial and decision records must remain informational in v1")
+            }
+            when size(implementation_ids) != 0 or size(test_ids) != 0 or size(evidence) != 0 {
+                yield reality_error("RPR-REALITY-0015", "informational documents must not claim implementation, tests or verification evidence")
+            }
+            change informational_count := informational_count + 1
+        } otherwise {
+            when spec_status == "informational" {
+                yield reality_error("RPR-REALITY-0016", "behavioral and normative specifications cannot be classified as informational")
+            }
+            when spec_status == "specified" {
+                when size(implementation_ids) != 0 {
+                    yield reality_error("RPR-REALITY-0017", "specified status cannot claim an implementation; use partial or implemented")
+                }
+                when size(evidence) != 0 {
+                    yield reality_error("RPR-REALITY-0018", "specified status cannot carry verification evidence")
+                }
+                change specified_count := specified_count + 1
+            } otherwise {
+                when size(implementation_ids) == 0 or size(test_ids) == 0 {
+                    yield reality_error("RPR-REALITY-0019", "partial, implemented and verified specifications require implementation and test references")
+                }
+                when spec_status == "partial" {
+                    when size(evidence) != 0 {
+                        yield reality_error("RPR-REALITY-0020", "partial status cannot carry release verification evidence")
+                    }
+                    change partial_count := partial_count + 1
+                } otherwise {
+                    when spec_status == "implemented" {
+                        when size(evidence) != 0 {
+                            yield reality_error("RPR-REALITY-0021", "implemented status cannot carry verified evidence")
+                        }
+                        change implemented_count := implemented_count + 1
+                    } otherwise {
+                        when not reality_evidence_valid(evidence) {
+                            yield reality_error("RPR-REALITY-0022", "verified status requires a successful, host-supplied GitHub Actions evidence record")
+                        }
+                        change verified_count := verified_count + 1
+                    }
+                }
+            }
+        }
+    }
+
+    yield ["ok", {
+        "schema": REALITY_REPORT_SCHEMA,
+        "input_schema": REALITY_SCHEMA,
+        "specification_count": size(specifications),
+        "informational_count": informational_count,
+        "specified_count": specified_count,
+        "partial_count": partial_count,
+        "implemented_count": implemented_count,
+        "verified_count": verified_count,
+        "implementation_reference_count": implementation_reference_count,
+        "test_reference_count": test_reference_count,
+        "component_registry_schema": fabric["FABRIC_SCHEMA"],
+        "execution": "analysis_only",
+        "inventory_basis": "caller_supplied_component_registry",
+        "ci_evidence_authentication": "not_performed"
+    }]
+}
