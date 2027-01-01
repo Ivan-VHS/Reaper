@@ -590,6 +590,32 @@
           "evidence": []
         }
       }
+    },
+    "builtin.native-string-search": {
+      "description": "Native C17 UTF-8 exact substring, prefix and suffix predicates with empty-needle compatibility",
+      "support": {
+        "python-reference": {
+          "status": "implemented",
+          "evidence": [
+            "reaper/runtime.py",
+            "tests/test_extended_runtime.py"
+          ]
+        },
+        "native-c17": {
+          "status": "implemented",
+          "evidence": [
+            "reaper/native_compiler.py",
+            "reaper/native_runtime.py",
+            "reaper/native_ir.py",
+            "tests/test_native_compiler.py",
+            "tests/test_native_ir.py"
+          ]
+        },
+        "volt15": {
+          "status": "unsupported",
+          "evidence": []
+        }
+      }
     }
   }
 }

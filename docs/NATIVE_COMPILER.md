@@ -27,6 +27,16 @@ other value types and the remaining six backend-parity scenarios continue to
 fail closed with source-located diagnostics until their own runtime contracts
 and tests are implemented.
 
+## Native UTF-8 string predicates
+
+The hosted C17 subset now lowers `contains(text, text)`, `starts_with(text, text)`,
+and `ends_with(text, text)` to pure, verified Native IR runtime calls. The
+implementations compare exact UTF-8 byte sequences without allocating memory;
+for valid UTF-8 strings this preserves substring, prefix, suffix and empty-needle
+semantics. The native overload of `contains` is deliberately text-only; map and
+sequence membership remain reference-runtime operations until their own typed
+native contracts are implemented.
+
 ## Implemented source path
 
 The C17 compiler now has a connected whole-program path for a deliberately bounded scalar subset:
