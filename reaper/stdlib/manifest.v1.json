@@ -238,6 +238,68 @@
       "effects": [
         "host.system"
       ]
+    },
+    {
+      "name": "visual_authority_2027",
+      "source": "visual_authority_2027.rpr",
+      "exports": [
+        "brand_2027_palette",
+        "brand_2027_semantic_tokens",
+        "brand_2027_palette_valid",
+        "brand_2027_theme_valid",
+        "brand_2027_typography_roles",
+        "brand_2027_type_scale",
+        "brand_2027_spacing_scale",
+        "brand_2027_geometry_policy",
+        "brand_2027_accessibility_policy",
+        "brand_2027_motion_policy",
+        "brand_2027_motion_resolve",
+        "brand_2027_srgb_channel_linear",
+        "brand_2027_relative_luminance",
+        "brand_2027_contrast_ratio",
+        "brand_2027_aaa_text_pass",
+        "brand_2027_contrast_audit",
+        "brand_2027_imagery_policy",
+        "brand_2027_documentation_policy",
+        "brand_2027_localization_policy",
+        "brand_2027_performance_policy",
+        "brand_2027_governance_policy",
+        "brand_2027_json_value",
+        "brand_2027_json_export",
+        "brand_2027_css_export",
+        "brand_2027_typography_css_export",
+        "brand_2027_contract_valid",
+        "visual_icon_catalog",
+        "visual_component_catalog",
+        "visual_hex_color_valid",
+        "visual_icon_valid",
+        "visual_icon_svg",
+        "visual_icon_sprite_sheet",
+        "visual_svg_document_valid",
+        "visual_component_catalog_valid",
+        "visual_responsive_profile",
+        "visual_motion_resolve",
+        "visual_asset_toolkit_contract_valid"
+      ],
+      "effects": []
+    },
+    {
+      "name": "visual_assets_2027",
+      "source": "visual_assets_2027.rpr",
+      "exports": [
+        "visual_icon_catalog",
+        "visual_component_catalog",
+        "visual_hex_color_valid",
+        "visual_icon_valid",
+        "visual_icon_svg",
+        "visual_icon_sprite_sheet",
+        "visual_svg_document_valid",
+        "visual_component_catalog_valid",
+        "visual_responsive_profile",
+        "visual_motion_resolve",
+        "visual_asset_toolkit_contract_valid"
+      ],
+      "effects": []
     }
   ]
 }

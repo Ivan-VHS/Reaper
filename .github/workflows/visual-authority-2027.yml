@@ -1,0 +1,32 @@
+name: Visual Authority 2027
+on:
+  push:
+    paths:
+      - "reaper/stdlib/visual_authority_2027.rpr"
+      - "reaper/stdlib/manifest.v1.json"
+      - "tests/visual_authority_2027_conformance.rpr"
+      - ".github/workflows/visual-authority-2027.yml"
+  pull_request:
+    paths:
+      - "reaper/stdlib/visual_authority_2027.rpr"
+      - "reaper/stdlib/manifest.v1.json"
+      - "tests/visual_authority_2027_conformance.rpr"
+      - ".github/workflows/visual-authority-2027.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  conformance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Reaper compatibility toolchain
+        run: python -m pip install .
+      - name: Check Reaper fixture
+        run: reaper --check tests/visual_authority_2027_conformance.rpr
+      - name: Execute Reaper fixture
+        run: reaper tests/visual_authority_2027_conformance.rpr

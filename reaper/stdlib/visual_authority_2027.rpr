@@ -1,0 +1,401 @@
+import "text.rpr" as textlib
+import "json.rpr" as jsonlib
+
+# Reaper Standard Library — Visual Authority 2027.
+# Pure deterministic functions. Hosts own file writes, rendering, font resolution and screenshot audits.
+# Source: repository brand-system specification supplied 2027-01-01.
+
+export make BRAND_2027_SCHEMA := "ivhs.visual-authority.v1"
+export make BRAND_2027_VERSION := "1.0.0"
+export make BRAND_2027_AAA_CONTRAST := 7.0
+export make BRAND_2027_BASELINE_PX := 8
+export make BRAND_2027_TOUCH_TARGET_PX := 44
+
+export craft brand_2027_palette() {
+    yield [
+        ["void_black", "#050508"],
+        ["carbon_surface", "#121216"],
+        ["elevated_matter", "#1C1C24"],
+        ["elevated_border", "#2A2A35"],
+        ["code_surface", "#18181E"],
+        ["sovereign_gold", "#D4AF37"],
+        ["sovereign_gold_high", "#F2C94C"],
+        ["plasma_cyan", "#00E5FF"],
+        ["plasma_cyan_soft", "#4DD0E1"],
+        ["warning_amber", "#FFAB00"],
+        ["critical_crimson", "#FF3D3D"],
+        ["success_emerald", "#00E676"],
+        ["primary_text", "#F0F0F5"],
+        ["secondary_text", "#A0A0B0"],
+        ["tertiary_text", "#606070"]
+    ]
+}
+
+export craft brand_2027_semantic_tokens(mode) {
+    when mode != "dark" and mode != "light" {
+        yield ["ERR", "theme mode must be dark or light"]
+    }
+    when mode == "dark" {
+        yield ["OK", [
+            ["page", "#050508"],
+            ["surface", "#121216"],
+            ["surface_raised", "#1C1C24"],
+            ["border", "#2A2A35"],
+            ["code_surface", "#18181E"],
+            ["text", "#F0F0F5"],
+            ["text_secondary", "#A0A0B0"],
+            ["text_tertiary", "#606070"],
+            ["action", "#D4AF37"],
+            ["action_high", "#F2C94C"],
+            ["technical", "#00E5FF"],
+            ["technical_soft", "#4DD0E1"],
+            ["warning", "#FFAB00"],
+            ["critical", "#FF3D3D"],
+            ["success", "#00E676"]
+        ]]
+    }
+    yield ["OK", [
+        ["page", "#F7F7FA"],
+        ["surface", "#FFFFFF"],
+        ["surface_raised", "#F0F1F5"],
+        ["border", "#C9CBD5"],
+        ["code_surface", "#F0F1F5"],
+        ["text", "#15151B"],
+        ["text_secondary", "#414451"],
+        ["text_tertiary", "#555968"],
+        ["action", "#765500"],
+        ["action_high", "#634600"],
+        ["technical", "#006B78"],
+        ["technical_soft", "#176B76"],
+        ["warning", "#754800"],
+        ["critical", "#A51F2A"],
+        ["success", "#006B3C"]
+    ]]
+}
+
+export craft brand_2027_color_rows_valid(rows, maximum) {
+    when kind(rows) != "list" or kind(maximum) != "number" {
+        yield false
+    }
+    when size(rows) < 1 or size(rows) > maximum {
+        yield false
+    }
+    vary ids := []
+    each row in rows {
+        when kind(row) != "list" or size(row) != 2 {
+            yield false
+        }
+        when kind(row[0]) != "text" or size(trim(row[0])) < 1 or size(row[0]) > 64 {
+            yield false
+        }
+        when kind(row[1]) != "text" or size(row[1]) != 7 or not textlib["starts_with_text"](row[1], "#") {
+            yield false
+        }
+        when contains(ids, row[0]) {
+            yield false
+        }
+        change ids := push(ids, row[0])
+    }
+    yield true
+}
+
+export craft brand_2027_palette_valid() {
+    yield brand_2027_color_rows_valid(brand_2027_palette(), 32)
+}
+
+export craft brand_2027_theme_valid(mode) {
+    make result := brand_2027_semantic_tokens(mode)
+    when result[0] != "OK" {
+        yield false
+    }
+    yield brand_2027_color_rows_valid(result[1], 32)
+}
+
+export craft brand_2027_typography_roles() {
+    yield [
+        ["display", ["Monument Extended", "Clash Display", "Unbounded", "Inter Tight", "sans-serif"]],
+        ["body", ["Inter", "Satoshi", "Plus Jakarta Sans", "sans-serif"]],
+        ["code", ["JetBrains Mono", "Geist Mono", "Cascadia Code", "monospace"]],
+        ["cjk_sans", ["Noto Sans SC", "Noto Sans JP", "Noto Sans KR", "sans-serif"]],
+        ["cjk_serif", ["Source Han Serif", "serif"]]
+    ]
+}
+
+export craft brand_2027_type_scale() {
+    yield [
+        ["caption", 12, 16],
+        ["small", 14, 16],
+        ["body", 16, 24],
+        ["lead", 20, 24],
+        ["heading_3", 24, 32],
+        ["heading_2", 32, 40],
+        ["heading_1", 40, 48],
+        ["display", 56, 64],
+        ["hero", 72, 80]
+    ]
+}
+
+export craft brand_2027_spacing_scale() {
+    yield [8, 16, 24, 32, 40, 48, 64, 80]
+}
+
+export craft brand_2027_geometry_policy() {
+    yield [
+        ["baseline_grid_px", BRAND_2027_BASELINE_PX],
+        ["spacing_scale_px", brand_2027_spacing_scale()],
+        ["body_line_min_chars", 60],
+        ["body_line_max_chars", 80],
+        ["cjk_line_min_chars", 30],
+        ["cjk_line_max_chars", 40],
+        ["responsive_type", "clamp()"],
+        ["tabular_figures", true],
+        ["ligatures_and_kerning", true],
+        ["real_italic", true]
+    ]
+}
+
+export craft brand_2027_accessibility_policy() {
+    yield [
+        ["normal_text_contrast_min", BRAND_2027_AAA_CONTRAST],
+        ["large_text_contrast_min", BRAND_2027_AAA_CONTRAST],
+        ["non_text_essential_contrast_min", 3.0],
+        ["status_requires_text_and_shape", true],
+        ["color_vision_profiles", ["protanopia", "deuteranopia", "tritanopia"]],
+        ["keyboard_navigation", true],
+        ["focus_indicator_required", true],
+        ["minimum_target_px", BRAND_2027_TOUCH_TARGET_PX],
+        ["zoom_reflow_percent", [100, 125, 150, 200]],
+        ["reduced_motion", true]
+    ]
+}
+
+export craft brand_2027_motion_policy() {
+    yield [
+        ["micro_interaction_ms", [100, 200]],
+        ["transition_ms", [300, 500]],
+        ["reveal_ms", [500, 1000]],
+        ["reduced_motion", "remove_nonessential_motion"],
+        ["easing", "physics_based_spring_inertia"],
+        ["purposeful_only", true]
+    ]
+}
+
+export craft brand_2027_motion_resolve(duration_ms, reduce_motion) {
+    when kind(duration_ms) != "number" or duration_ms < 0 or duration_ms > 1000 or duration_ms % 1 != 0 {
+        yield ["ERR", "motion duration must be an integer from 0 to 1000"]
+    }
+    when kind(reduce_motion) != "boolean" {
+        yield ["ERR", "reduced-motion preference must be an explicit boolean"]
+    }
+    when reduce_motion {
+        yield ["OK", [duration_ms, 0, true]]
+    }
+    yield ["OK", [duration_ms, duration_ms, false]]
+}
+
+export craft brand_2027_srgb_channel_linear(channel) {
+    when kind(channel) != "number" or channel < 0 or channel > 255 or channel % 1 != 0 {
+        yield ["ERR", "sRGB channel must be an integer from 0 to 255"]
+    }
+    make value := channel / 255
+    when value <= 0.04045 {
+        yield ["OK", value / 12.92]
+    }
+    yield ["OK", ((value + 0.055) / 1.055) ** 2.4]
+}
+
+export craft brand_2027_relative_luminance(red, green, blue) {
+    make r := brand_2027_srgb_channel_linear(red)
+    make g := brand_2027_srgb_channel_linear(green)
+    make b := brand_2027_srgb_channel_linear(blue)
+    when r[0] != "OK" or g[0] != "OK" or b[0] != "OK" {
+        yield ["ERR", "invalid sRGB channel"]
+    }
+    yield ["OK", 0.2126 * r[1] + 0.7152 * g[1] + 0.0722 * b[1]]
+}
+
+export craft brand_2027_contrast_ratio(luminance_a, luminance_b) {
+    when kind(luminance_a) != "number" or kind(luminance_b) != "number" {
+        yield ["ERR", "relative luminance values must be numeric"]
+    }
+    when not is_finite(luminance_a) or not is_finite(luminance_b) or
+         luminance_a < 0 or luminance_a > 1 or luminance_b < 0 or luminance_b > 1 {
+        yield ["ERR", "relative luminance values must be between 0 and 1"]
+    }
+    vary lighter := luminance_a
+    vary darker := luminance_b
+    when luminance_b > luminance_a {
+        change lighter := luminance_b
+        change darker := luminance_a
+    }
+    yield ["OK", (lighter + 0.05) / (darker + 0.05)]
+}
+
+export craft brand_2027_aaa_text_pass(text_luminance, background_luminance) {
+    make ratio := brand_2027_contrast_ratio(text_luminance, background_luminance)
+    when ratio[0] != "OK" {
+        yield false
+    }
+    yield ratio[1] >= BRAND_2027_AAA_CONTRAST
+}
+
+export craft brand_2027_contrast_audit() {
+    make background := brand_2027_relative_luminance(5, 5, 8)
+    make primary := brand_2027_relative_luminance(240, 240, 245)
+    make secondary := brand_2027_relative_luminance(160, 160, 176)
+    make tertiary := brand_2027_relative_luminance(96, 96, 112)
+    when background[0] != "OK" or primary[0] != "OK" or
+         secondary[0] != "OK" or tertiary[0] != "OK" {
+        yield ["ERR", "unable to calculate reference palette luminance"]
+    }
+    yield ["OK", [
+        ["primary_on_void", brand_2027_contrast_ratio(primary[1], background[1])[1]],
+        ["secondary_on_void", brand_2027_contrast_ratio(secondary[1], background[1])[1]],
+        ["tertiary_on_void", brand_2027_contrast_ratio(tertiary[1], background[1])[1]],
+        ["primary_aaa", brand_2027_aaa_text_pass(primary[1], background[1])],
+        ["secondary_aaa", brand_2027_aaa_text_pass(secondary[1], background[1])],
+        ["tertiary_aaa", brand_2027_aaa_text_pass(tertiary[1], background[1])]
+    ]]
+}
+
+export craft brand_2027_imagery_policy() {
+    yield [
+        ["stock_photography", false],
+        ["original_product_capture", true],
+        ["custom_iconography", true],
+        ["generative_backgrounds_from_project_data", true],
+        ["technical_textures", ["grid", "dot_matrix", "scanline", "noise", "halftone"]],
+        ["status_never_color_only", true],
+        ["diagram_labels_include_version_and_phase", true]
+    ]
+}
+
+export craft brand_2027_documentation_policy() {
+    yield [
+        ["living_document", true],
+        ["design_tokens_single_source", true],
+        ["asset_library_versioned", true],
+        ["guidelines_as_code", true],
+        ["readme_is_brand_touchpoint", true],
+        ["docs_site_consistent_with_readme", true],
+        ["brand_versioning", "semantic"],
+        ["deprecation_migration_guide", true]
+    ]
+}
+
+export craft brand_2027_localization_policy() {
+    yield [
+        ["text_expansion_percent", 30],
+        ["cjk_vertical_expansion", true],
+        ["rtl_layouts", true],
+        ["mirror_safe_icons", true],
+        ["native_speaker_validation", true],
+        ["font_roles_cjk", ["Noto Sans SC", "Noto Sans JP", "Noto Sans KR", "Source Han Serif"]]
+    ]
+}
+
+export craft brand_2027_performance_policy() {
+    yield [
+        ["font_display", "swap"],
+        ["critical_font_preload", true],
+        ["remote_font_dependency", false],
+        ["image_formats", ["WebP", "AVIF"]],
+        ["responsive_images", true],
+        ["lazy_loading", true],
+        ["bundle_budget_monitoring", true],
+        ["reduced_motion_respected", true]
+    ]
+}
+
+export craft brand_2027_governance_policy() {
+    yield [
+        ["major", "identity_or_system_restructure"],
+        ["minor", "new_tokens_or_components"],
+        ["patch", "corrections_and_accessibility_fixes"],
+        ["approval_roles", ["design_lead", "tech_lead", "product_owner"]],
+        ["audit_feedback_loop", true]
+    ]
+}
+
+export craft brand_2027_json_value(mode) {
+    make semantic := brand_2027_semantic_tokens(mode)
+    when semantic[0] != "OK" {
+        yield ["ERR", semantic[1]]
+    }
+    yield ["OK", {
+        "schema": BRAND_2027_SCHEMA,
+        "version": BRAND_2027_VERSION,
+        "mode": mode,
+        "tokens": semantic[1],
+        "typography": brand_2027_typography_roles(),
+        "type_scale": brand_2027_type_scale(),
+        "geometry": brand_2027_geometry_policy(),
+        "accessibility": brand_2027_accessibility_policy(),
+        "motion": brand_2027_motion_policy(),
+        "imagery": brand_2027_imagery_policy(),
+        "documentation": brand_2027_documentation_policy(),
+        "localization": brand_2027_localization_policy(),
+        "performance": brand_2027_performance_policy(),
+        "governance": brand_2027_governance_policy()
+    }]
+}
+
+export craft brand_2027_json_export(mode) {
+    make result := brand_2027_json_value(mode)
+    when result[0] != "OK" {
+        yield result
+    }
+    yield ["OK", jsonlib["encode_json"](result[1])]
+}
+
+export craft brand_2027_css_export(mode) {
+    make result := brand_2027_semantic_tokens(mode)
+    when result[0] != "OK" {
+        yield result
+    }
+    vary css := ":root {\n"
+    each token in result[1] {
+        change css := css ++ "  --brand-" ++ textlib["replace_text"](token[0], "_", "-") ++ ": " ++ token[1] ++ ";\n"
+    }
+    change css := css ++ "  --brand-baseline-grid: 8px;\n"
+    change css := css ++ "  --brand-touch-target-min: 44px;\n"
+    change css := css ++ "}\n"
+    yield ["OK", css]
+}
+
+export craft brand_2027_typography_css_export() {
+    make roles := brand_2027_typography_roles()
+    vary css := ":root {\n"
+    each role in roles {
+        change css := css ++ "  --brand-font-" ++ textlib["replace_text"](role[0], "_", "-") ++ ": " ++ textlib["join_text"](", ", role[1]) ++ ";\n"
+    }
+    yield css ++ "}\n"
+}
+
+export craft brand_2027_contract_valid() {
+    when BRAND_2027_VERSION != "1.0.0" or not brand_2027_palette_valid() {
+        yield false
+    }
+    when not brand_2027_theme_valid("dark") or not brand_2027_theme_valid("light") {
+        yield false
+    }
+    when brand_2027_theme_valid("system") {
+        yield false
+    }
+    when size(brand_2027_typography_roles()) != 5 or
+         size(brand_2027_type_scale()) != 9 or
+         size(brand_2027_spacing_scale()) != 8 {
+        yield false
+    }
+    when size(brand_2027_accessibility_policy()) != 10 or
+         size(brand_2027_motion_policy()) != 6 or
+         size(brand_2027_localization_policy()) != 6 {
+        yield false
+    }
+    make contrast := brand_2027_contrast_audit()
+    when contrast[0] != "OK" or not contrast[1][3][1] or
+         not contrast[1][4][1] or contrast[1][5][1] {
+        yield false
+    }
+    yield true
+}

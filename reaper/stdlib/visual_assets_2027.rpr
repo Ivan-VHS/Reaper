@@ -1,0 +1,163 @@
+import "text.rpr" as textlib
+import "visual_authority_2027.rpr" as authority
+
+# Reaper Visual Asset Toolkit 2027.
+# Portable authoring contracts for SVG iconography, responsive shells and component geometry.
+# Rasterization and native host drawing remain explicit host responsibilities.
+
+export make VISUAL_ASSET_TOOLKIT_SCHEMA := "reaper.visual-assets.v1"
+export make VISUAL_ASSET_TOOLKIT_VERSION := 1
+export make VISUAL_ASSET_MAX_SVG_BYTES := 131072
+
+export craft visual_icon_catalog() {
+    yield [
+        ["grid", "M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z", "Application grid"],
+        ["folder", "M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M3 10h18", "Project folder"],
+        ["code", "m8 7-5 5 5 5 M16 7l5 5-5 5 M14 4l-4 16", "Source code"],
+        ["waveform", "M3 12h2l2-6 3 12 3-9 2 6h2l2-4 2 1", "Audio waveform"],
+        ["shield-check", "M12 3 20 6v5c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10V6z M8.5 12.5l2.2 2.2 4.8-5", "Verified shield"],
+        ["chart", "M4 19V5 M4 19h16 M7 15l4-5 3 2 5-7", "Metrics chart"],
+        ["settings", "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v2 M12 20v2 M4.93 4.93l1.42 1.42 M17.65 17.65l1.42 1.42 M2 12h2 M20 12h2 M4.93 19.07l1.42-1.42 M17.65 6.35l1.42-1.42", "Settings"],
+        ["search", "M10.8 18a7.2 7.2 0 1 0 0-14.4 7.2 7.2 0 0 0 0 14.4 M16.2 16.2 21 21", "Search"],
+        ["play", "M7 4.5v15l12-7.5z", "Play"]
+    ]
+}
+
+export craft visual_component_catalog() {
+    yield [
+        ["button", 44, 8, "action and secondary"],
+        ["input", 44, 8, "resting focus error disabled"],
+        ["card", 0, 14, "surface and raised"],
+        ["panel", 0, 16, "sidebar inspector drawer"],
+        ["tab", 40, 8, "active and inactive"],
+        ["badge", 24, 999, "status with text"],
+        ["toolbar", 48, 10, "grouped actions"],
+        ["table-row", 44, 6, "hover selected and alternating"],
+        ["timeline-lane", 36, 8, "track state and playhead"],
+        ["status-bar", 28, 0, "textual status and evidence"]
+    ]
+}
+
+export craft visual_hex_color_valid(color) {
+    when kind(color) != "text" or size(color) != 7 or
+         not textlib["starts_with_text"](color, "#") {
+        yield false
+    }
+    make digits := "0123456789ABCDEFabcdef"
+    each character in split(textlib["uppercase"](color), "") {
+        when size(character) == 0 { continue }
+        when character != "#" and not contains(digits, character) {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft visual_icon_valid(name) {
+    each icon in visual_icon_catalog() {
+        when icon[0] == name { yield true }
+    }
+    yield false
+}
+
+export craft visual_icon_svg(name, size_px, color) {
+    when not visual_icon_valid(name) { yield ["ERR", "unknown icon name"] }
+    when kind(size_px) != "number" or size_px < 12 or size_px > 256 or size_px % 1 != 0 {
+        yield ["ERR", "icon size must be an integer from 12 to 256"]
+    }
+    when not visual_hex_color_valid(color) {
+        yield ["ERR", "icon color must be a six-digit hexadecimal value"]
+    }
+    each icon in visual_icon_catalog() {
+        when icon[0] == name {
+            yield ["OK",
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" ++ text(size_px) ++
+                "\" height=\"" ++ text(size_px) ++ "\" viewBox=\"0 0 24 24\" role=\"img\" aria-label=\"" ++
+                icon[2] ++ "\" fill=\"none\" stroke=\"" ++ color ++
+                "\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"" ++
+                icon[1] ++ "\"/></svg>"]
+        }
+    }
+    yield ["ERR", "icon catalogue lookup failed"]
+}
+
+export craft visual_icon_sprite_sheet(color) {
+    when not visual_hex_color_valid(color) { yield ["ERR", "invalid sprite color"] }
+    vary markup := "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" style=\"display:none\"><defs>"
+    each icon in visual_icon_catalog() {
+        change markup := markup ++ "<symbol id=\"rpr-icon-" ++ icon[0] ++ "\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"" ++ color ++ "\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"" ++ icon[1] ++ "\"/></symbol>"
+    }
+    change markup := markup ++ "</defs></svg>"
+    yield ["OK", markup]
+}
+
+export craft visual_svg_document_valid(markup) {
+    when kind(markup) != "text" or size(markup) < 24 or size(markup) > VISUAL_ASSET_MAX_SVG_BYTES {
+        yield false
+    }
+    when not textlib["starts_with_text"](trim(markup), "<svg") or
+         not contains(markup, "</svg>") {
+        yield false
+    }
+    when contains(markup, "<script") or contains(markup, "<foreignObject") or
+         contains(markup, "javascript:") or contains(markup, "onload=") or
+         contains(markup, "onerror=") or contains(markup, "<!DOCTYPE") or
+         contains(markup, "<!ENTITY") or contains(markup, "file://") {
+        yield false
+    }
+    yield true
+}
+
+export craft visual_component_catalog_valid() {
+    make components := visual_component_catalog()
+    when size(components) != 10 { yield false }
+    vary ids := []
+    each component in components {
+        when kind(component) != "list" or size(component) != 4 { yield false }
+        when kind(component[0]) != "text" or size(trim(component[0])) == 0 { yield false }
+        when contains(ids, component[0]) { yield false }
+        when kind(component[1]) != "number" or component[1] < 0 or component[1] > 256 { yield false }
+        when kind(component[2]) != "number" or component[2] < 0 or component[2] > 999 { yield false }
+        change ids := push(ids, component[0])
+    }
+    yield true
+}
+
+export craft visual_responsive_profile(width_px) {
+    when kind(width_px) != "number" or width_px < 0 or width_px > 100000 or width_px % 1 != 0 {
+        yield ["ERR", "viewport width must be a bounded whole number"]
+    }
+    when width_px < 768 {
+        yield ["OK", ["narrow", "single-column", "navigation-drawer", "inspector-drawer", 4]]
+    }
+    when width_px < 1280 {
+        yield ["OK", ["medium", "two-column", "compact-sidebar", "collapsible-inspector", 8]]
+    }
+    yield ["OK", ["wide", "multi-panel", "full-sidebar", "visible-inspector", 12]]
+}
+
+export craft visual_motion_resolve(duration_ms, reduced_motion, eco_visuals) {
+    when kind(duration_ms) != "number" or duration_ms < 0 or duration_ms > 1000 or duration_ms % 1 != 0 {
+        yield ["ERR", "motion duration must be a whole number from 0 to 1000"]
+    }
+    when kind(reduced_motion) != "boolean" or kind(eco_visuals) != "boolean" {
+        yield ["ERR", "motion preferences must be explicit booleans"]
+    }
+    vary resolved := duration_ms
+    when reduced_motion { change resolved := 0 }
+    when eco_visuals and resolved > 80 { change resolved := 80 }
+    yield ["OK", [duration_ms, resolved, reduced_motion, eco_visuals]]
+}
+
+export craft visual_asset_toolkit_contract_valid() {
+    when VISUAL_ASSET_TOOLKIT_VERSION != 1 or
+         not authority["brand_2027_contract_valid"]() or
+         not visual_component_catalog_valid() {
+        yield false
+    }
+    when size(visual_icon_catalog()) != 9 { yield false }
+    when not visual_icon_valid("code") or visual_icon_valid("unlisted") { yield false }
+    when not visual_svg_document_valid(visual_icon_svg("code", 24, "#FFE600")[1]) { yield false }
+    when visual_svg_document_valid("<svg><script>alert(1)</script></svg>") { yield false }
+    yield true
+}
