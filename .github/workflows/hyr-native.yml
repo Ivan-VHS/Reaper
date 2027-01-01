@@ -1,0 +1,42 @@
+name: HopeYouRise native engine
+
+on:
+  push:
+    branches:
+      - main
+      - feat/hyr-native-systems-v1
+    paths:
+      - "hyr/**"
+      - ".github/workflows/hyr-native.yml"
+  pull_request:
+    paths:
+      - "hyr/**"
+      - ".github/workflows/hyr-native.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  native-c17:
+    name: Native C17 / strict warnings / sanitizers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Configure standalone HYR
+        run: >-
+          cmake -S hyr -B build/hyr
+          -DBUILD_TESTING=ON
+          -DHYR_ENABLE_SANITIZERS=ON
+          -DCMAKE_BUILD_TYPE=Debug
+
+      - name: Build engine and tests
+        run: cmake --build build/hyr --parallel
+
+      - name: Run core and extended system tests
+        env:
+          ASAN_OPTIONS: detect_leaks=1:strict_string_checks=1
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: ctest --test-dir build/hyr --output-on-failure

@@ -135,6 +135,9 @@ REAPER_KEYWORD_ALIASES = {
     "отложенное_действие": "defer",
 }
 
+# Backwards-compatible named export for the Russian МОСТ lexer profile.
+MOST_RU_KEYWORD_ALIASES = REAPER_KEYWORD_ALIASES
+
 CLASSIC_KEYWORD_ALIASES = {
     "let": "make", "var": "vary", "set": "change",
     "fn": "craft", "return": "yield", "print": "emit",
