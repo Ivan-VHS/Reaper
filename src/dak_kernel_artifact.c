@@ -263,6 +263,7 @@ static ReaperElf64Status append_dak_note(
     }
 
     uint8_t *header_segment = NULL;
+    uint64_t header_segment_offset = 0u;
     uint64_t first_payload_offset = UINT64_MAX;
     for (uint16_t i = 0u; i < phnum; ++i) {
         uint8_t *program = file + (size_t)phoff +
@@ -277,6 +278,7 @@ static ReaperElf64Status append_dak_note(
                             "linked ELF contains multiple header load segments");
             }
             header_segment = program;
+            header_segment_offset = (uint64_t)(program - file);
         } else if (offset < first_payload_offset) {
             first_payload_offset = offset;
         }
@@ -307,6 +309,7 @@ static ReaperElf64Status append_dak_note(
     }
     image->data = grown;
     file = grown;
+    header_segment = file + (size_t)header_segment_offset;
 
     uint8_t note[REAPER_DAK_KERNEL_IMAGE_NOTE_SIZE];
     make_note(note);
