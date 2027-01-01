@@ -1396,6 +1396,906 @@
           "next_action": "Inspect the owning module and tests; implement the smallest domain-owned capability or a tested analog."
         }
       ]
+    },
+    {
+      "id": "i-backend",
+      "label": "I. Архитектура, границы и контракты (1–12)",
+      "module": "semantic-core",
+      "requirements": [
+        {
+          "id": "reaper-backend-001",
+          "number": 1,
+          "title": "Границы доменов.",
+          "acceptance": "Разделять language core, compiler, runtime, host adapters, IDE services, Studio и отчётность. Домен не должен напрямую изменять внутреннее состояние другого домена в обход его API.\nПриёмка: зависимости слоёв проверяются тестом/статическим правилом; отсутствуют циклические импорты и доступ к приватному состоянию соседнего слоя.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-002",
+          "number": 2,
+          "title": "Строгие входные и выходные схемы.",
+          "acceptance": "Явно описать типы, обязательные поля, диапазоны, ограничения длины и версии для JSON-отчётов, project/target profiles, plugin manifests, LSP/DAP payloads, native ABI и межпроцессных сообщений.\nПриёмка: валидные fixtures проходят; отсутствующие, неизвестные, неверно типизированные и чрезмерные поля дают детерминированную ошибку до изменения состояния.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-003",
+          "number": 3,
+          "title": "Транспорт отдельно от логики.",
+          "acceptance": "CLI, LSP, DAP, Studio и внешние процессы преобразуют данные в вызовы ядра и обратно; бизнес- и языковая семантика не дублируется в обработчиках протоколов.\nПриёмка: одинаковая операция, запущенная из CLI и Studio, использует один сервисный путь и возвращает совместимый результат.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-004",
+          "number": 4,
+          "title": "Единый источник истины.",
+          "acceptance": "Для каждой сущности определить владельца состояния: открытый документ — document/workspace service; конфигурация проекта — project profile; активная транзакция — transaction owner; семантика — language core; статус возможностей — проверяемый feature registry. Не поддерживать независимые копии одного значения.\nПриёмка: обновление состояния проходит через владельца; кэш помечен как производный и имеет явную стратегию обновления.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-005",
+          "number": 5,
+          "title": "Идемпотентность операций.",
+          "acceptance": "Повторный запрос на форматирование, проверку, генерацию отчёта, отмену задачи или применение профиля не должен создавать дублирующие побочные эффекты. Для операций записи использовать operation key, ожидаемую версию или атомарную замену файла.\nПриёмка: повтор одинаковой команды не повреждает проект и не создаёт дополнительных артефактов; конфликт версии возвращается явно.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-006",
+          "number": 6,
+          "title": "Единая модель ошибок.",
+          "acceptance": "Ввести стабильные категории ошибок: input/validation, syntax, semantic, limit, permission/capability, IO, protocol, toolchain, conflict и internal. Сохранять source span, operation context и безопасное сообщение; traceback — только в диагностическом режиме.\nПриёмка: CLI/LSP/DAP отображают предсказуемые коды и контекст; секреты и внутренние данные не попадают в пользовательский ответ.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-007",
+          "number": 7,
+          "title": "Версионирование контрактов.",
+          "acceptance": "Версионировать report envelope, project manifests, plugin interfaces, IR serialization, language protocol extensions, target profiles и ABI. Несовместимое изменение требует новой версии или явной миграции.\nПриёмка: неизвестная major-версия отклоняется; совместимое расширение не меняет смысл существующих полей.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-008",
+          "number": 8,
+          "title": "Правильная модель синхронности.",
+          "acceptance": "Чистый анализ, parsing и локальные операции остаются прямыми вызовами. Асинхронность используется для subprocess, длительной сборки, индексирования, отменяемых задач и UI responsiveness, а не вводится без измеримой причины.\nПриёмка: короткие операции не создают фоновые очереди; долгие операции не блокируют UI и могут корректно завершаться/отменяться.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-009",
+          "number": 9,
+          "title": "Явные побочные эффекты.",
+          "acceptance": "Парсер, type checker и оптимизации не читают произвольные файлы, сеть, окружение и часы. File/process/native effects доступны только через явный adapter/capability и отражены в контракте функции.\nПриёмка: тесты доказывают отсутствие скрытого I/O при syntax/type check; запрещённый effect отклоняется до выполнения.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-010",
+          "number": 10,
+          "title": "Малые композиционные модули.",
+          "acceptance": "Новые компоненты должны иметь одну ответственность, узкий публичный API и минимум глобального изменяемого состояния. Не создавать универсальный manager, если достаточно конкретного сервиса.\nПриёмка: модуль можно тестировать отдельно через публичный контракт; циклы и необоснованные singleton-состояния отсутствуют.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-011",
+          "number": 11,
+          "title": "Конфигурация отдельно от реализации.",
+          "acceptance": "Target triple, ABI, memory map, compiler paths, timeouts, limits, feature flags и каталоги кэша задаются профилями/CLI/environment с безопасными значениями по умолчанию. Секреты не сохраняются в исходниках и примерах.\nПриёмка: поведение тестируется на разных профилях без редактирования исходного кода; неизвестные параметры отклоняются или явно помечаются.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-012",
+          "number": 12,
+          "title": "Детерминизм.",
+          "acceptance": "Одинаковые входные байты, версия компилятора, target profile и явные параметры должны давать одинаковые диагностики и воспроизводимый build output, насколько это допускает toolchain.\nПриёмка: golden и repeat-build tests сравнивают нормализованные отчёты, IR и fingerprints; недетерминированные поля исключены из сравнения документированно.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        }
+      ]
+    },
+    {
+      "id": "ii-backend",
+      "label": "II. Данные, хранилища, схемы и транзакции (13–24)",
+      "module": "runtime-execution",
+      "requirements": [
+        {
+          "id": "reaper-backend-013",
+          "number": 13,
+          "title": "Валидация на границах.",
+          "acceptance": "Проверять UTF-8, размеры файлов, source ranges, JSON shape, пути, идентификаторы, адреса и диапазоны чисел при входе, а не после частичной обработки.\nПриёмка: негативные tests покрывают пустые, повреждённые, чрезмерные и граничные значения.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-014",
+          "number": 14,
+          "title": "Инварианты данных.",
+          "acceptance": "AST, IR, target profile, register descriptors и manifests проверяются отдельными валидаторами. Некорректное состояние нельзя передать следующему этапу компилятора.\nПриёмка: каждый lowering stage имеет positive/negative invariant tests; invalid IR завершается контролируемой ошибкой.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-015",
+          "number": 15,
+          "title": "Атомарность связанных изменений.",
+          "acceptance": "Изменение профиля и его версии, запись отчёта и metadata, сохранение проекта и индекса должны фиксироваться целиком либо не применяться. Для файлов использовать temp-file + flush/fsync (где поддерживается) + atomic replace.\nПриёмка: fault-injection между стадиями не оставляет частично записанного конечного файла.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-016",
+          "number": 16,
+          "title": "Управляемые миграции.",
+          "acceptance": "Изменения project settings, target manifests, caches и persisted state оформлять как versioned migrations с проверкой исходной версии, резервной копией и документированным rollback. Не мигрировать произвольные пользовательские исходники автоматически.\nПриёмка: миграции тестируются на старых fixtures; повторное применение безопасно; отказ оставляет исходные данные целыми.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-017",
+          "number": 17,
+          "title": "Конкурентный доступ.",
+          "acceptance": "Использовать document version, generation counter, file lock или optimistic conflict check для параллельных изменений из Studio, LSP и фоновых задач.\nПриёмка: устаревшая запись не перезаписывает новую; конфликт возвращает ожидаемую и фактическую версии.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-018",
+          "number": 18,
+          "title": "Ограниченные списки и выборки.",
+          "acceptance": "Каталоги символов, diagnostics, VHS-66 и toolchain inventory должны поддерживать лимиты, фильтрацию и постраничную/ленивую выдачу там, где коллекции могут расти. SQL-пагинация не нужна без SQL-хранилища.\nПриёмка: большие workspace/catalogue не приводят к неограниченному потреблению памяти; лимиты отражаются в ответе.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-019",
+          "number": 19,
+          "title": "Индексы под реальную нагрузку.",
+          "acceptance": "Строить индексы символов, references, source maps и файлов только для наблюдаемых запросов; явно инвалидировать их по версии документа/проекта. Не вводить database indexes без БД.\nПриёмка: benchmark фиксирует ускорение целевого сценария; устаревший индекс не возвращает ложные позиции.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-020",
+          "number": 20,
+          "title": "Разделение интерактивной и тяжёлой работы.",
+          "acceptance": "Диагностика открытого файла не должна ждать полного workspace audit, массового экспорта, долгой линковки или анализа сторонних toolchain.\nПриёмка: интерактивные операции имеют отдельный бюджет задержки; тяжёлые задачи выполняются отдельно и сообщают прогресс/отмену.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-021",
+          "number": 21,
+          "title": "Время и часы.",
+          "acceptance": "В audit и persisted metadata использовать UTC; для измерения длительности — монотонные часы. Локальную временную зону применять только при отображении.\nПриёмка: тесты перехода даты/часового пояса не меняют порядок событий и длительности.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-022",
+          "number": 22,
+          "title": "Безопасное удаление и архив.",
+          "acceptance": "Удаление project profile, generated output или audit artifacts должно быть явным, ограниченным разрешённым корнем и по возможности восстанавливаемым. Исходники и пользовательские файлы не удаляются как побочный эффект проверки/сборки.\nПриёмка: path traversal и symlink escape тесты блокируются; удаление требует конкретной цели.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-023",
+          "number": 23,
+          "title": "Резервирование и восстановление.",
+          "acceptance": "Защищать пользовательские конфигурации, профили и важные локальные журналы; проверять процедуру восстановления, а не только создание копии. Сгенерированные кэши могут пересоздаваться и не должны считаться единственным источником правды.\nПриёмка: restore test поднимает валидное состояние из копии; повреждённый backup не перезаписывает оригинал.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-024",
+          "number": 24,
+          "title": "Контроль пустых и повреждённых значений.",
+          "acceptance": "Не подменять повреждённый профиль молча пустым объектом или опасными defaults. Применять миграцию/repair только с диагностикой и сохранением исходника.\nПриёмка: malformed state даёт понятный статус; восстановление не скрывает факт повреждения.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        }
+      ]
+    },
+    {
+      "id": "iii-backend",
+      "label": "III. Производительность, ресурсы и масштабирование (25–36)",
+      "module": "compiler-pipeline",
+      "requirements": [
+        {
+          "id": "reaper-backend-025",
+          "number": 25,
+          "title": "Измерять до оптимизации.",
+          "acceptance": "Ввести reproducible benchmarks для lexer/parser, semantic analysis, runtime, LSP completion, indexing, native lowering и build pipeline. Измерять CPU, wall time, peak memory и размер outputs.\nПриёмка: оптимизация сопровождается baseline, повторным измерением и отсутствием семантических регрессий.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-026",
+          "number": 26,
+          "title": "Ограничивать входные объёмы.",
+          "acceptance": "Сохранять и централизовать лимиты размера source/module, глубины AST/JSON, количества diagnostics, элементов коллекций, размера текста, heap estimate, call depth, steps и открытых ресурсов.\nПриёмка: каждый лимит имеет тест на значение ниже, на границе и выше лимита.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-027",
+          "number": 27,
+          "title": "Таймауты внешних операций.",
+          "acceptance": "Compiler/linker/debugger/Node/npm и другие внешние процессы должны иметь timeout, cancellation и ограниченное ожидание завершения. Чистые локальные вычисления ограничиваются budget/step counters, где wall-clock timeout неуместен.\nПриёмка: зависший subprocess завершается по timeout; пользователь получает код ошибки и сведения об операции.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-028",
+          "number": 28,
+          "title": "Переиспользование ресурсов.",
+          "acceptance": "Переиспользовать безопасные immutable toolchain descriptors, parsed configuration и долгоживущие worker-процессы, если это подтверждено профилированием. Не держать открытые файлы/процессы без владельца.\nПриёмка: ресурс имеет явный owner/lifecycle; повторная команда не создаёт утечку процессов/дескрипторов.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-029",
+          "number": 29,
+          "title": "Устранение N+1 в локальных сервисах.",
+          "acceptance": "Пакетно собирать symbol/reference data, читать модули и вычислять diagnostics вместо повторного обхода одного документа для каждого элемента интерфейса.\nПриёмка: тест/benchmark на большом workspace подтверждает ограниченное число проходов и не ухудшает актуальность данных.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-030",
+          "number": 30,
+          "title": "Осмысленное кэширование.",
+          "acceptance": "Ключ кэша включает хэш source, compiler/runtime version и target/config fingerprint. TTL/инвалидация — только для данных, зависящих от времени; immutable результатов предпочтителен content-addressed cache.\nПриёмка: изменение исходника, версии или target profile не возвращает старый результат; повреждённый cache безопасно пересоздаётся.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-031",
+          "number": 31,
+          "title": "Потоковая обработка крупных данных.",
+          "acceptance": "Большие logs, binary artifacts, source bundles и JSONL audit читать/писать потоково; не загружать неограниченный файл целиком.\nПриёмка: memory test показывает ограниченное потребление при увеличении входного файла.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-032",
+          "number": 32,
+          "title": "Контроль фоновых задач.",
+          "acceptance": "Очереди сборки/indexing ограничены; задачи имеют cancellation token, deadline, lifecycle и ясный результат. Ошибочные задачи не запускаются бесконечно и не создают бесконтрольные повторные попытки.\nПриёмка: при перегрузке очередь отклоняет/объединяет дублирующую работу с понятным статусом.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-033",
+          "number": 33,
+          "title": "Не блокировать UI и protocol loop.",
+          "acceptance": "Длительный compiler/linker subprocess и тяжёлые вычисления выносить из UI thread; stdio protocol loop должен своевременно принимать shutdown/cancel и не смешивать protocol output с логами.\nПриёмка: UI остаётся отзывчивым; stdout содержит только protocol frames; stderr предназначен для диагностических сообщений.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-034",
+          "number": 34,
+          "title": "Жизненный цикл ресурсов.",
+          "acceptance": "Файлы, subprocess, pipes, sockets (если явно используются), locks, worker threads и temporary directories закрываются в finally/context manager/shutdown path.\nПриёмка: повторные циклы запуска/остановки не увеличивают число открытых handles/processes.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-035",
+          "number": 35,
+          "title": "Масштабирование в пределах продукта.",
+          "acceptance": "Не привязывать общие project settings и контракты к одной UI-сессии; поддерживать корректные конфликты между несколькими окнами/процессами. Горизонтальный кластер и sticky sessions не внедрять, пока Reaper остаётся локальным single-machine инструментом.\nПриёмка: параллельные локальные процессы обнаруживают конфликт записи; кластерные гарантии не заявляются.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-036",
+          "number": 36,
+          "title": "Безопасная деградация.",
+          "acceptance": "При исчерпании квот, недоступности optional toolchain, повреждении кэша или отказе второстепенного сервиса сохранить возможность безопасного просмотра/проверки доступных данных. Не продолжать опасную операцию на неполных данных.\nПриёмка: fault-injection tests подтверждают read-only/fail-closed поведение и ясное сообщение.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        }
+      ]
+    },
+    {
+      "id": "iv-backend",
+      "label": "IV. Отказоустойчивость, процессы и протоколы (37–46)",
+      "module": "runtime-execution",
+      "requirements": [
+        {
+          "id": "reaper-backend-037",
+          "number": 37,
+          "title": "Считать внешние инструменты ненадёжными.",
+          "acceptance": "Проверять exit code, stdout/stderr, timeout, путь исполняемого файла, версию и ожидаемый формат результата. Данные subprocess не считать доверенными.\nПриёмка: fake compiler/process tests покрывают зависание, неверный вывод, преждевременное завершение и отсутствующий executable.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-038",
+          "number": 38,
+          "title": "Ограниченные retry.",
+          "acceptance": "По умолчанию не повторять неидемпотентные команды и не повторять ошибки валидации. Для безопасных повторяемых запросов к внешнему инструменту задавать максимальное число попыток, exponential backoff и jitter.\nПриёмка: retry policy тестируется детерминированным random/clock source; retry storm невозможен.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-039",
+          "number": 39,
+          "title": "Circuit breaker только для реальных зависимостей.",
+          "acceptance": "Применять breaker к повторяющимся сбоям удалённого или долгоживущего адаптера, если такой адаптер реально поддерживается. Не добавлять декоративный breaker к чистым локальным функциям или несуществующему backend endpoint.\nПриёмка: open/half-open/closed состояния тестируются на adapter boundary; recovery не блокирует обычный локальный runtime.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-040",
+          "number": 40,
+          "title": "Graceful shutdown.",
+          "acceptance": "При завершении Studio worker, LSP/DAP или build job перестать принимать новую работу, отправить корректный protocol response, отменить/дождаться активные задачи в пределах deadline и закрыть ресурсы.\nПриёмка: shutdown tests покрывают idle, active и failed task; процесс не зависает бесконечно.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-041",
+          "number": 41,
+          "title": "Разделять alive и ready.",
+          "acceptance": "Для локальных сервисов readiness означает, что протокол и зависимости инициализированы и запросы безопасно принимаются; liveness — что процесс не завис и может реагировать. HTTP health endpoints не добавлять без HTTP-сервиса.\nПриёмка: lifecycle state проверяется unit/integration tests и корректно отражается в Studio/CLI.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-042",
+          "number": 42,
+          "title": "Защита от повторных и устаревших сообщений.",
+          "acceptance": "LSP document version, DAP sequence, task generation и transaction generation сверяются прежде чем применить ответ/изменение.\nПриёмка: старое событие и дубликат не перезаписывают новое состояние; нарушение sequence диагностируется.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-043",
+          "number": 43,
+          "title": "Единые кодировки и framing.",
+          "acceptance": "Внешние текстовые контракты используют UTF-8; LSP/DAP Content-Length framing проверяется по байтам; JSON разбирается строго, без неоднозначных дублирующихся ключей там, где контракт этого требует.\nПриёмка: тесты с кириллицей, emoji, некорректным UTF-8, усечёнными frame и неверным length.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-044",
+          "number": 44,
+          "title": "Изоляция второстепенных контуров.",
+          "acceptance": "Toolchain inventory, telemetry, отчётная упаковка и optional integration не должны ломать syntax checking или запуск базовой программы, если они не являются обязательной зависимостью операции.\nПриёмка: отказ optional adapter не нарушает базовый сценарий; required adapter завершает операцию явно.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-045",
+          "number": 45,
+          "title": "Повторы неидемпотентных действий — только с защитой.",
+          "acceptance": "Не повторять установку пакета, запись/удаление, прошивку устройства или запуск пользовательской команды вслепую. Для каждого будущего destructive action нужны явное согласие, capability, audit и recovery plan.\nПриёмка: по умолчанию такие действия не повторяются автоматически; отсутствие согласия блокирует действие.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-046",
+          "number": 46,
+          "title": "Частичный успех описывать явно.",
+          "acceptance": "Batch toolchain discovery, multi-file diagnostics, project migration и массовые проверки возвращают per-item success/failure/skip, не превращая частичный результат в общий success.\nПриёмка: contract tests проверяют смешанный результат; summary соответствует фактическим элементам.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        }
+      ]
+    },
+    {
+      "id": "v-backend",
+      "label": "V. Безопасность, права и защита данных (47–56)",
+      "module": "runtime-execution",
+      "requirements": [
+        {
+          "id": "reaper-backend-047",
+          "number": 47,
+          "title": "Наименьшие привилегии.",
+          "acceptance": "Interpreter, plugin, subprocess и native adapter получают только необходимый доступ. Native FFI, MMIO, process launch, filesystem mutation и hardware actions — отдельные явные capabilities.\nПриёмка: отсутствие capability блокирует операцию; grant ограничен scope и сроком, если применимо.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-048",
+          "number": 48,
+          "title": "Проверка прав на каждой защищённой операции.",
+          "acceptance": "Проверять capability непосредственно перед действием, а не только при открытии проекта или запуска Studio. Отделять идентификацию вызывающего субъекта от разрешения конкретной операции.\nПриёмка: негативные тесты обхода через альтернативный entry point не проходят.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-049",
+          "number": 49,
+          "title": "Защита объектов и путей.",
+          "acceptance": "Локальные ID/URI/пути не дают автоматического права читать или изменять файл. Канонизировать путь, проверять разрешённый workspace root и symlink escape.\nПриёмка: ID/path traversal, symlink и подмена URI проверяются; доступ за границу workspace отклоняется.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-050",
+          "number": 50,
+          "title": "Секреты не входят в репозиторий и результаты.",
+          "acceptance": "Не сохранять credentials, tokens, private keys и secrets в коде, примерах, audit и error payload. Использовать OS secret storage только для функций, которым реально нужны credentials.\nПриёмка: secret scanning и redaction tests; отчёт не содержит совпавшего секрета.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-051",
+          "number": 51,
+          "title": "Криптография — по назначению.",
+          "acceptance": "Для подписи артефактов использовать проверяемую подпись и доверенную цепочку; для паролей — только если появится локальная account/authentication feature, использовать Argon2id/bcrypt с управляемой солью. Hash chain аудита не называть цифровой подписью или доказательством внешней подлинности.\nПриёмка: проверяется origin/signature артефактов; документация точно описывает пределы SHA-256/HMAC.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-052",
+          "number": 52,
+          "title": "Защита от injection и unsafe deserialization.",
+          "acceptance": "В subprocess вызывать executable и аргументы отдельными элементами списка, не через shell string; ограничить динамическую загрузку, JSON/YAML parsing и plugin entry points явными схемами.\nПриёмка: payload/path с shell metacharacters не меняет команду; неизвестные типы/поля отклоняются.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-053",
+          "number": 53,
+          "title": "Контроль злоупотребления ресурсами.",
+          "acceptance": "Защищать parser, LSP, DAP evaluate, plugin API и project scanning лимитами размера, глубины, частоты дорогих операций и времени. Для локального инструмента предпочитать bounded work/cancellation вместо сетевого rate limiter.\nПриёмка: stress tests подтверждают ограниченную стоимость невалидного запроса.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-054",
+          "number": 54,
+          "title": "Безопасность транспорта.",
+          "acceptance": "Основные LSP/DAP каналы остаются stdio. Для явно поддержанного сетевого адаптера потребуются TLS, authentication, origin policy и отдельный security review; CORS не относится к stdio и не должен имитироваться.\nПриёмка: сетевые listener не открываются неожиданно; protocol transport указан явно в документации.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-055",
+          "number": 55,
+          "title": "Маскирование чувствительных сведений.",
+          "acceptance": "Перед логированием нормализовать поля с credentials, private paths, environment values и пользовательским содержимым; не записывать полный source code без отдельного явного режима.\nПриёмка: тесты проверяют, что redacted fields не восстанавливаются из логов и отчётов.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-056",
+          "number": 56,
+          "title": "Минимальная поверхность атаки.",
+          "acceptance": "По умолчанию не запускать Node Inspector, remote debug, native FFI, flashing, network listener и privileged device operations. Включать только по явному запросу и проверенному профилю.\nПриёмка: secure defaults tests проверяют отсутствие незапрошенных listener/process/effects.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        }
+      ]
+    },
+    {
+      "id": "vi-backend",
+      "label": "VI. Наблюдаемость, тестирование, выпуск и эволюция (57–66)",
+      "module": "developer-services",
+      "requirements": [
+        {
+          "id": "reaper-backend-057",
+          "number": 57,
+          "title": "Структурированные события и correlation ID.",
+          "acceptance": "Каждая команда/build/debug session получает operation_id; для цепочки компонентов передаётся trace/correlation ID. Логи — локальные и с redaction.\nПриёмка: один ID связывает CLI/Studio operation, adapter call и audit record без записи секретов.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-058",
+          "number": 58,
+          "title": "Измеримые метрики.",
+          "acceptance": "Фиксировать duration, throughput, cache hit/miss, queue depth, cancellation, resource-limit hits и errors для ключевых операций. Percentiles p50/p95/p99 использовать в benchmark/CI, а не объявлять без измерений.\nПриёмка: benchmark artifacts воспроизводимы и сравнимы между commit/target; метрики не подменяют correctness tests.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-059",
+          "number": 59,
+          "title": "Трассировка этапов.",
+          "acceptance": "Компиляция должна позволять определить время lexer, parser, semantic analysis, IR verification, lowering, external compiler и linker. Для локальной цепочки достаточно span/event trace; распределённую tracing-инфраструктуру не вводить без распределённых сервисов.\nПриёмка: медленный этап локализуется по operation_id; trace не меняет семантику программы.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-060",
+          "number": 60,
+          "title": "Оповещения по реальному влиянию.",
+          "acceptance": "CI должен блокировать воспроизводимые регрессии, нарушение security policy, ошибку schema и отказ обязательного теста. Не создавать шумные алерты на незначительные локальные колебания.\nПриёмка: каждый blocking check имеет владельца, понятный текст ошибки и remediation.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-061",
+          "number": 61,
+          "title": "Многоуровневые тесты.",
+          "acceptance": "Unit — чистая логика; integration — runtime/FS/protocol/toolchain adapters; differential — Python vs native для общего подмножества; fuzz/property — lexer/parser/JSON/IR; smoke — CLI/Studio packaging; load/stress — resource bounds.\nПриёмка: изменение не проходит merge без релевантных тестов; native parity ограничена реально покрытыми конструкциями.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-062",
+          "number": 62,
+          "title": "Воспроизводимая сборка.",
+          "acceptance": "Зафиксировать версии build tools, Python, C compiler и optional Node compatibility matrix; CI должен одинаково проверять lint/format, tests, schemas, docs links и packaging.\nПриёмка: чистый checkout собирается по опубликованным командам; версия и источник toolchain отражены в build evidence.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-063",
+          "number": 63,
+          "title": "Безопасный выпуск и откат.",
+          "acceptance": "Release artifacts привязываются к commit, имеют checksum/provenance и, где настроено, подпись. Предыдущая версия должна оставаться доступной; миграции persisted state должны иметь rollback или безопасный forward-recovery.\nПриёмка: release verification и restore/rollback procedure проходят на тестовом артефакте.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-064",
+          "number": 64,
+          "title": "Документация соответствует коду.",
+          "acceptance": "Для каждого публичного API/protocol/schema описывать версии, входы, выходы, ошибки, effects, limits, supported targets и maturity. Обновлять feature matrix только после тестового подтверждения.\nПриёмка: ссылки/примеры проверяются CI; статусы Available/Experimental/Planned сверяются с кодом и тестами.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-065",
+          "number": 65,
+          "title": "Удалять мёртвый код и устаревшие контракты.",
+          "acceptance": "Удаление проводится после поиска всех call sites, migration/compatibility review и тестов. Не удалять reserved syntax/API молча, если это меняет совместимость.\nПриёмка: dead code не остаётся активным entry point; удалённый контракт имеет release note/deprecation path при необходимости.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        },
+        {
+          "id": "reaper-backend-066",
+          "number": 66,
+          "title": "Backend незаметен, но проверяем.",
+          "acceptance": "Runtime должен быть предсказуемым, ограниченным, безопасным и понятным при отказе. Любая заявленная возможность подтверждается исходником, тестом, схемой и evidence; планы и registry entries не выдаются за работающую функцию.\nПриёмка: release gate не допускает статус «implemented» без исполняемого end-to-end сценария и соответствующих тестов.",
+          "applicability": "Reaper backend/runtime",
+          "status": "specified",
+          "evidence": [
+            "docs/REAPER_BACKEND_66_IMPLEMENTATION.md"
+          ],
+          "analog": "",
+          "next_action": "Implement or verify in the owning module; this specification is not implementation evidence."
+        }
+      ]
     }
   ]
 }
