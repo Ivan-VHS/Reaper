@@ -6,22 +6,10 @@ applications run through the C17 native host and the Win32 renderer.
 from __future__ import annotations
 
 import copy
-import json
 import subprocess
 import tkinter as tk
 from pathlib import Path
-from tkinter import colorchooser, filedialog, messagebox, simpledialog, ttk
-from typing import Any
-
-from .gui_builder_rpr import (
-    GuiBuilderRprError,
-    load_rpr_project,
-    parse_rpr_declarations,
-    save_rpr_project,
-    serialize_rpr_project,
-)
-
-from .ui_theme import apply_studio_surface, fit_studio_window, studio_font
+from tkinter import colorchooser, filedialog, messagebox, ttk
 
 from .gui_builder_project import (
     COMPONENT_DIMENSIONS,
@@ -36,7 +24,6 @@ from .gui_builder_project import (
     new_project,
     save_project,
     resolve_project_layout,
-    snap_coordinate,
     validate_project,
 )
 
@@ -81,21 +68,14 @@ THEME_FIELDS = {
 }
 
 
-class RguiDesignerWindow(tk.Frame):
+class RguiDesignerWindow(tk.Toplevel):
     """A draggable, editable project canvas with properties, events and theme tabs."""
 
-    def __init__(
-        self,
-        master: tk.Misc,
-        project_path: str | Path | None = None,
-        *,
-        host: tk.Misc | None = None,
-    ) -> None:
+    def __init__(self, master: tk.Misc, project_path: str | Path | None = None) -> None:
         super().__init__(master)
-        apply_studio_surface(self)
         self.title("RGUI Studio · Reaper")
-        fit_studio_window(self, preferred_width=1600, preferred_height=1000,
-                          min_width=980, min_height=620, aspect_ratio=16 / 9)
+        self.geometry("1440x900")
+        self.minsize(1040, 680)
         self.transient(master)
         self.project = new_project()
         self.history = ProjectHistory(self.project)
@@ -113,11 +93,9 @@ class RguiDesignerWindow(tk.Frame):
         self._title_var = tk.StringVar(value="Untitled Reaper Application")
         self._component_filter = tk.StringVar()
         self._selected_label = tk.StringVar(value="Nothing selected")
-        self._snap_enabled = tk.BooleanVar(value=True)
-        self._snap_step = tk.IntVar(value=8)
-        self._preset_var = tk.StringVar(value="Studio HUD")
         self._build_shell()
         self._render_all()
+        self.protocol("WM_DELETE_WINDOW", self._close_window)
         if project_path is not None:
             self.open_project(project_path)
 
@@ -125,8 +103,6 @@ class RguiDesignerWindow(tk.Frame):
         self.bind("<Control-z>", lambda _event: self.undo())
         self.bind("<Control-y>", lambda _event: self.redo())
         self.bind("<Control-d>", lambda _event: self.duplicate_selected())
-        self.bind("<Control-Shift-s>", lambda _event: self.export_rpr_dialog())
-        self.bind("<Control-Shift-p>", lambda _event: self.show_code_preview())
         self.bind("<Delete>", lambda _event: self.delete_selected())
 
     def _build_shell(self) -> None:
@@ -135,44 +111,13 @@ class RguiDesignerWindow(tk.Frame):
         for label, action in (
             ("New", self.new_document),
             ("Open", self.open_project_dialog),
-            ("Import .RPR", self.import_rpr_dialog),
             ("Save", self.save_project_dialog),
-            ("Export .RPR", self.export_rpr_dialog),
             ("Undo", self.undo),
             ("Redo", self.redo),
-            ("Duplicate", self.duplicate_selected),
-            ("Delete", self.delete_selected),
-            ("Code", self.show_code_preview),
             ("Export C", self.export_c),
             ("Build .exe", self.build_executable),
         ):
-            ttk.Button(toolbar, text=label, command=action).pack(side="left", padx=(0, 5))
-
-        design_options = ttk.Frame(self, padding=(10, 0, 10, 7))
-        design_options.pack(fill="x")
-        ttk.Label(design_options, text="STARTER PRESET").pack(side="left", padx=(0, 6))
-        ttk.Combobox(
-            design_options,
-            textvariable=self._preset_var,
-            state="readonly",
-            width=22,
-            values=("Studio HUD", "VentuSample Deck", "Potreby HUD"),
-        ).pack(side="left")
-        ttk.Button(
-            design_options, text="Load preset", command=self.load_selected_preset
-        ).pack(side="left", padx=(6, 18))
-        ttk.Checkbutton(
-            design_options, text="Snap to grid", variable=self._snap_enabled,
-            command=self._draw_canvas,
-        ).pack(side="left")
-        ttk.Label(design_options, text="Grid step").pack(side="left", padx=(10, 4))
-        grid_step = ttk.Spinbox(
-            design_options, from_=1, to=256, increment=1,
-            textvariable=self._snap_step, width=5, command=self._draw_canvas,
-        )
-        grid_step.pack(side="left")
-        grid_step.bind("<KeyRelease>", lambda _event: self._draw_canvas(), add="+")
-        ttk.Label(design_options, text="px").pack(side="left", padx=(3, 0))
+            ttk.Button(toolbar, text=label, command=action).pack(side="left", padx=(0, 6))
         ttk.Separator(self, orient="horizontal").pack(fill="x")
 
         workspace = ttk.Panedwindow(self, orient="horizontal")
@@ -180,7 +125,7 @@ class RguiDesignerWindow(tk.Frame):
 
         palette = ttk.Frame(workspace, padding=8)
         workspace.add(palette, weight=1)
-        ttk.Label(palette, text="COMPONENT PALETTE", font=studio_font(self, "ui", 9, "bold")).pack(anchor="w")
+        ttk.Label(palette, text="COMPONENT PALETTE", font=("Segoe UI", 9, "bold")).pack(anchor="w")
         ttk.Entry(palette, textvariable=self._component_filter).pack(fill="x", pady=(7, 8))
         self.palette_tree = ttk.Treeview(palette, show="tree", selectmode="browse", height=24)
         self.palette_tree.pack(fill="both", expand=True)
@@ -202,13 +147,13 @@ class RguiDesignerWindow(tk.Frame):
         workspace.add(canvas_host, weight=4)
         canvas_toolbar = ttk.Frame(canvas_host)
         canvas_toolbar.pack(fill="x", pady=(0, 7))
-        ttk.Label(canvas_toolbar, text="DESIGN CANVAS", font=studio_font(self, "ui", 9, "bold")).pack(side="left")
+        ttk.Label(canvas_toolbar, text="DESIGN CANVAS", font=("Segoe UI", 9, "bold")).pack(side="left")
         ttk.Label(canvas_toolbar, textvariable=self._selected_label).pack(side="right")
         canvas_frame = ttk.Frame(canvas_host)
         canvas_frame.pack(fill="both", expand=True)
         self.canvas = tk.Canvas(
             canvas_frame, background=self.project["theme"]["canvas"],
-            highlightthickness=1, highlightbackground=self.project["theme"]["border"],
+            highlightthickness=1, highlightbackground="#344453",
             width=820, height=650, scrollregion=(0, 0, 1100, 800),
         )
         horizontal = ttk.Scrollbar(canvas_frame, orient="horizontal", command=self.canvas.xview)
@@ -226,7 +171,7 @@ class RguiDesignerWindow(tk.Frame):
 
         inspector = ttk.Frame(workspace, padding=8)
         workspace.add(inspector, weight=2)
-        ttk.Label(inspector, text="OBJECT INSPECTOR", font=studio_font(self, "ui", 9, "bold")).pack(anchor="w")
+        ttk.Label(inspector, text="OBJECT INSPECTOR", font=("Segoe UI", 9, "bold")).pack(anchor="w")
         self.inspector_tabs = ttk.Notebook(inspector)
         self.inspector_tabs.pack(fill="both", expand=True, pady=(8, 0))
         properties_tab = ttk.Frame(self.inspector_tabs, padding=8)
@@ -293,7 +238,7 @@ class RguiDesignerWindow(tk.Frame):
         ).pack(anchor="w", pady=(12, 0))
 
     def _build_events_tab(self, parent: ttk.Frame) -> None:
-        ttk.Label(parent, text="EVENT DESIGNER", font=studio_font(self, "ui", 9, "bold")).pack(anchor="w")
+        ttk.Label(parent, text="EVENT DESIGNER", font=("Segoe UI", 9, "bold")).pack(anchor="w")
         ttk.Label(parent, text="Supported event").pack(anchor="w", pady=(12, 3))
         self._event_action_var = tk.StringVar(value="")
         ttk.Combobox(
@@ -311,7 +256,7 @@ class RguiDesignerWindow(tk.Frame):
         ).pack(anchor="w", pady=(12, 0))
 
     def _build_theme_tab(self, parent: ttk.Frame) -> None:
-        ttk.Label(parent, text="THEME STUDIO", font=studio_font(self, "ui", 9, "bold")).pack(anchor="w")
+        ttk.Label(parent, text="THEME STUDIO", font=("Segoe UI", 9, "bold")).pack(anchor="w")
         for key, label in (
             ("canvas", "Canvas"), ("surface", "Surface"), ("text", "Text"),
             ("muted", "Muted"), ("accent", "Accent"), ("border", "Border"),
@@ -379,22 +324,20 @@ class RguiDesignerWindow(tk.Frame):
     def _update_window_title(self) -> None:
         title = self.project.get("metadata", {}).get("title", "Untitled Reaper Application")
         dirty = self.project != self._saved_snapshot
-
-    def confirm_close(self) -> bool:
-        if self.project == self._saved_snapshot:
-            return True
-        choice = messagebox.askyesnocancel(
-            "Unsaved RGUI project",
-            "Save changes before closing Reaper Studio?",
-            parent=self,
-        )
-        if choice is None:
-            return False
-        return not choice or self.save_project_dialog()
+        self.title(f"{title}{' *' if dirty else ''} · RGUI Studio")
 
     def _close_window(self) -> None:
-        if self.confirm_close():
-            self.host.show_ide()
+        if self.project != self._saved_snapshot:
+            choice = messagebox.askyesnocancel(
+                "Unsaved RGUI project",
+                "Save changes before closing the visual designer?",
+                parent=self,
+            )
+            if choice is None:
+                return
+            if choice and not self.save_project_dialog():
+                return
+        self.destroy()
 
     def _draw_canvas(self) -> None:
         if not hasattr(self, "canvas"):
@@ -419,13 +362,10 @@ class RguiDesignerWindow(tk.Frame):
         self.canvas.create_text(
             root_box[0] + 14, root_box[1] + 12, anchor="nw",
             text=self.project.get("metadata", {}).get("title", "RGUI Application"),
-            fill=theme["muted"], font=studio_font(self, "ui", max(8, int(10 * self._scale))),
+            fill=theme["muted"], font=("Segoe UI", max(8, int(10 * self._scale))),
         )
         # The canvas grid is a visual aid and never becomes a serialized component.
-        if self._snap_enabled.get():
-            grid = max(3, int(self._current_snap_step() * self._scale))
-        else:
-            grid = max(12, int(20 * self._scale))
+        grid = max(12, int(20 * self._scale))
         for x in range(int(root_box[0] + grid), int(root_box[2]), grid):
             self.canvas.create_line(x, root_box[1], x, root_box[3], fill=theme["border"], dash=(1, 6))
         for y in range(int(root_box[1] + grid), int(root_box[3]), grid):
@@ -463,7 +403,7 @@ class RguiDesignerWindow(tk.Frame):
             self.canvas.create_text(
                 left + 8, top + max(5, 8 * self._scale), anchor="nw",
                 text=label, fill=text_color,
-                font=studio_font(self, "ui", max(7, int(9 * self._scale))),
+                font=("Segoe UI", max(7, int(9 * self._scale))),
                 width=max(10, right - left - 16),
             )
             if selected:
@@ -527,58 +467,24 @@ class RguiDesignerWindow(tk.Frame):
         assert isinstance(original, dict)
         node = self._find_node(int(self._drag_state["id"]))
         frame = node["frame"]
-        snap_step = self._current_snap_step() if self._snap_enabled.get() else 0
         if self._drag_state["mode"] == "resize":
-            width = float(original["width"]) + dx
-            height = float(original["height"]) + dy
-            if snap_step:
-                width = snap_coordinate(width, snap_step)
-                height = snap_coordinate(height, snap_step)
-            frame["width"] = max(
-                float(node["min_width"]),
-                min(float(node["max_width"]), width),
-            )
-            frame["height"] = max(
-                float(node["min_height"]),
-                min(float(node["max_height"]), height),
-            )
+            frame["width"] = max(float(node["min_width"]), min(1000000, float(original["width"]) + dx))
+            frame["height"] = max(float(node["min_height"]), min(1000000, float(original["height"]) + dy))
         else:
-            left = float(original["x"]) + dx
-            top = float(original["y"]) + dy
-            if snap_step:
-                left = snap_coordinate(left, snap_step)
-                top = snap_coordinate(top, snap_step)
-            frame["x"] = max(-1000000, min(1000000, left))
-            frame["y"] = max(-1000000, min(1000000, top))
+            frame["x"] = max(-1000000, min(1000000, float(original["x"]) + dx))
+            frame["y"] = max(-1000000, min(1000000, float(original["y"]) + dy))
         self._drag_state["moved"] = abs(dx) > 0 or abs(dy) > 0
         self._draw_canvas()
 
     def _canvas_release(self, _event: tk.Event) -> None:
-        drag = self._drag_state
-        if drag and drag["moved"]:
-            node = self._find_node(int(drag["id"]))
-            original = drag["original"]
-            assert isinstance(original, dict)
-            try:
-                validate_project(self.project)
-                resolve_project_layout(self.project)
-            except GuiBuilderProjectError as exc:
-                node["frame"].update(original)
-                self._status_var.set(f"Geometry rejected; original frame restored: {exc}")
-            else:
-                self.history.record()
-                self.history.replace(self.project, record=False)
-                self._status_var.set("Component geometry changed · undo available")
+        if self._drag_state and self._drag_state["moved"]:
+            self.history.record()
+            validate_project(self.project)
+            self.history.replace(self.project, record=False)
+            self._status_var.set("Component geometry changed · undo available")
         self._drag_state = None
         self._refresh_inspector()
         self._draw_canvas()
-
-    def _current_snap_step(self) -> int:
-        try:
-            value = int(self._snap_step.get())
-        except (TypeError, ValueError, tk.TclError):
-            value = 8
-        return max(1, min(256, value))
 
     def _find_node(self, node_id: int) -> dict[str, object]:
         for node in self.project["nodes"]:
@@ -836,44 +742,6 @@ class RguiDesignerWindow(tk.Frame):
         self.selected_id = None
         self._render_all()
 
-    def import_legacy_flow_dialog(self) -> None:
-        path = filedialog.askopenfilename(
-            parent=self,
-            title="Import legacy Flow UI source",
-            filetypes=(("Legacy Reaper Flow UI", "*.rpr"), ("All files", "*.*")),
-        )
-        if not path:
-            return
-        if self.project != self._saved_snapshot:
-            choice = messagebox.askyesnocancel(
-                "Unsaved RGUI project",
-                "Save current changes before importing another design?",
-                parent=self,
-            )
-            if choice is None:
-                return
-            if choice and not self.save_project_dialog():
-                return
-        source_path = Path(path)
-        try:
-            from .gui_builder_flow_import import import_flow_file
-            project = import_flow_file(source_path, write=False)
-        except (OSError, ValueError) as exc:
-            messagebox.showerror("Cannot import legacy Flow UI", str(exc), parent=self)
-            return
-
-        self.project = copy.deepcopy(project)
-        self.history = ProjectHistory(self.project)
-        self._saved_snapshot = {}
-        self.project_path = source_path.with_suffix(".rgui.json")
-        self.selected_id = None
-        title = project.get("metadata", {}).get("title", "Reaper Application")
-        self.title(f"{title} · RGUI Studio")
-        self._render_all()
-        self._status_var.set(
-            f"Imported {source_path.name} · Save to create {self.project_path.name}"
-        )
-
     def open_project_dialog(self) -> None:
         path = filedialog.askopenfilename(
             parent=self, title="Open RGUI project",
@@ -894,6 +762,7 @@ class RguiDesignerWindow(tk.Frame):
         self.project_path = Path(path)
         self.selected_id = None
         title = project.get("metadata", {}).get("title", "RGUI Application")
+        self.title(f"{title} · RGUI Studio")
         self._render_all()
         self._status_var.set(f"Opened {self.project_path}")
 
@@ -919,152 +788,6 @@ class RguiDesignerWindow(tk.Frame):
         self._render_all()
         self._status_var.set(f"Saved {self.project_path}")
         return True
-
-    def _replace_with_imported_project(
-        self, project: dict[str, Any], status: str
-    ) -> None:
-        self.project = copy.deepcopy(project)
-        self.history = ProjectHistory(self.project)
-        # The imported design is not yet saved as an RGUI project.
-        self._saved_snapshot = {}
-        self.project_path = None
-        self.selected_id = None
-        self._render_all()
-        self._status_var.set(status)
-
-    def load_selected_preset(self) -> None:
-        declarations = {
-            "Studio HUD": "studio",
-            "VentuSample Deck": "deck",
-            "Potreby HUD": "fighters",
-        }
-        declaration = declarations.get(self._preset_var.get())
-        if declaration is None:
-            messagebox.showerror("RGUI preset", "Choose a known starter preset.", parent=self)
-            return
-        if self.project != self._saved_snapshot and not messagebox.askyesno(
-            "Replace current design",
-            "Discard the current unsaved changes and load this preset?",
-            parent=self,
-        ):
-            return
-        preset_path = Path(__file__).with_name("gui_builder_presets.rpr")
-        try:
-            project = load_rpr_project(preset_path, declaration)
-        except (GuiBuilderRprError, GuiBuilderProjectError, OSError) as exc:
-            messagebox.showerror("Preset load failed", str(exc), parent=self)
-            return
-        self._replace_with_imported_project(
-            project, f"Loaded {self._preset_var.get()} · save as .rgui.json or export .rpr"
-        )
-
-    def import_rpr_dialog(self) -> None:
-        chosen = filedialog.askopenfilename(
-            parent=self, title="Import a Reaper GUI declaration",
-            filetypes=(("Reaper source", "*.rpr"), ("All files", "*.*")),
-        )
-        if not chosen:
-            return
-        try:
-            source = Path(chosen).read_text(encoding="utf-8")
-            declarations = parse_rpr_declarations(source, chosen)
-        except (OSError, UnicodeError, GuiBuilderRprError) as exc:
-            messagebox.showerror("Cannot inspect .rpr source", str(exc), parent=self)
-            return
-        if not declarations:
-            messagebox.showerror("Import .rpr", "No immutable data declarations were found.", parent=self)
-            return
-        default_name = next(iter(declarations))
-        declaration = simpledialog.askstring(
-            "Import .rpr",
-            "Declaration name to import:",
-            initialvalue=default_name,
-            parent=self,
-        )
-        if declaration is None:
-            return
-        try:
-            project = load_rpr_project(chosen, declaration.strip())
-        except (GuiBuilderRprError, GuiBuilderProjectError, OSError) as exc:
-            messagebox.showerror("Import failed", str(exc), parent=self)
-            return
-        if self.project != self._saved_snapshot and not messagebox.askyesno(
-            "Replace current design",
-            "Discard the current unsaved changes and import this declaration?",
-            parent=self,
-        ):
-            return
-        self._replace_with_imported_project(project, f"Imported {declaration.strip()} from {chosen}")
-
-    def export_rpr_dialog(self) -> None:
-        chosen = filedialog.asksaveasfilename(
-            parent=self, title="Export editable Reaper source",
-            defaultextension=".rpr",
-            filetypes=(("Reaper source", "*.rpr"),),
-        )
-        if not chosen:
-            return
-        declaration = simpledialog.askstring(
-            "Export .rpr",
-            "Name for the immutable project declaration:",
-            initialvalue="layout",
-            parent=self,
-        )
-        if declaration is None:
-            return
-        try:
-            destination = save_rpr_project(self.project, chosen, declaration.strip())
-        except (OSError, GuiBuilderRprError, GuiBuilderProjectError) as exc:
-            messagebox.showerror("RPR export failed", str(exc), parent=self)
-            return
-        self._status_var.set(f"Exported editable Reaper source: {destination}")
-
-    def show_code_preview(self) -> None:
-        try:
-            outputs = {
-                ".RPR": serialize_rpr_project(self.project, "layout"),
-                "C17": generate_app_source(self.project),
-                "RGUI JSON": json.dumps(
-                    self.project, ensure_ascii=False, indent=2, sort_keys=True
-                ) + "\n",
-            }
-        except (GuiBuilderProjectError, GuiBuilderRprError) as exc:
-            messagebox.showerror("Code preview failed", str(exc), parent=self)
-            return
-
-        window = tk.Toplevel(self)
-        window.title("RGUI Studio · Generated source")
-        window.geometry("980x720")
-        window.transient(self)
-        notebook = ttk.Notebook(window)
-        notebook.pack(fill="both", expand=True, padx=8, pady=8)
-        for label, content in outputs.items():
-            page = ttk.Frame(notebook, padding=6)
-            notebook.add(page, text=label)
-            toolbar = ttk.Frame(page)
-            toolbar.pack(fill="x", pady=(0, 5))
-            code_area = ttk.Frame(page)
-            code_area.pack(fill="both", expand=True)
-            editor = tk.Text(code_area, wrap="none", undo=False)
-            vertical = ttk.Scrollbar(code_area, orient="vertical", command=editor.yview)
-            horizontal = ttk.Scrollbar(code_area, orient="horizontal", command=editor.xview)
-            editor.configure(yscrollcommand=vertical.set, xscrollcommand=horizontal.set)
-            editor.grid(row=0, column=0, sticky="nsew")
-            vertical.grid(row=0, column=1, sticky="ns")
-            horizontal.grid(row=1, column=0, sticky="ew")
-            code_area.rowconfigure(0, weight=1)
-            code_area.columnconfigure(0, weight=1)
-            editor.insert("1.0", content)
-            editor.configure(state="disabled")
-            ttk.Button(
-                toolbar, text="Copy",
-                command=lambda text=content: self._copy_preview_text(text),
-            ).pack(side="left")
-
-    def _copy_preview_text(self, content: str) -> None:
-        self.clipboard_clear()
-        self.clipboard_append(content)
-        self._status_var.set("Generated source copied to clipboard")
 
     def export_c(self) -> None:
         path = filedialog.asksaveasfilename(
@@ -1108,15 +831,16 @@ class RguiDesignerWindow(tk.Frame):
 
 
 def main() -> int:
-    """Open the RGUI designer as a page in the one Reaper Studio application."""
+    """Open RGUI Studio as a standalone desktop application."""
     import argparse
-    from reaper.desktop import ReaperStudio
 
     parser = argparse.ArgumentParser(prog="reaper-gui-builder", description="Open the Reaper visual GUI Builder.")
     parser.add_argument("project", nargs="?", help="optional .rgui.json project to open")
     args = parser.parse_args()
-    root = ReaperStudio()
-    root.after_idle(lambda: root.open_gui_builder(args.project))
+    root = tk.Tk()
+    root.withdraw()
+    designer = RguiDesignerWindow(root, args.project)
+    designer.bind("<Destroy>", lambda event: root.destroy() if event.widget is designer else None, add="+")
     root.mainloop()
     return 0
 

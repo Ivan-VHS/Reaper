@@ -276,13 +276,13 @@ COMPONENT_DIMENSIONS = {
 CONTAINER_COMPONENTS = frozenset({"panel", "card", "group_box", "stack", "split_view", "scroll_view", "tabs", "navigation_rail", "command_bar", "toolbar", "menu", "context_menu", "dialog", "modal_dialog", "desktop", "application_window", "desktop_shell", "taskbar", "dock", "start_menu", "app_launcher", "system_tray", "notification_center", "quick_settings", "widget_panel", "lock_screen", "login_screen", "window_switcher", "virtual_desktop", "snap_layout", "status_bar", "window_titlebar", "control_panel", "file_browser", "settings_page", "settings_group", "settings_card", "accessibility_panel", "performance_dashboard", "sensor_dashboard", "security_dashboard", "terminal_tabs"})
 
 DEFAULT_THEME = {
-    "canvas": "#F2F5FA",
-    "surface": "#FFFFFF",
-    "text": "#17243A",
-    "muted": "#5F6F85",
-    "accent": "#175FE8",
-    "border": "#7C94B4",
-    "button_text": "#FFFFFF",
+    "canvas": "#111820",
+    "surface": "#1B2732",
+    "text": "#F3F5F7",
+    "muted": "#AAB6C2",
+    "accent": "#B9E46D",
+    "border": "#344453",
+    "button_text": "#182012",
 }
 
 class GuiBuilderProjectError(ValueError):
@@ -305,19 +305,6 @@ def _finite_number(value: Any, field: str, minimum: float, maximum: float) -> fl
     if not math.isfinite(result) or result < minimum or result > maximum:
         raise GuiBuilderProjectError(f"{field} must be between {minimum:g} and {maximum:g}")
     return result
-
-
-def snap_coordinate(value: int | float, step: int = 8) -> float:
-    """Snap a finite design coordinate to a symmetric nearest grid point."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError("coordinate must be a finite number")
-    coordinate = float(value)
-    if not math.isfinite(coordinate):
-        raise ValueError("coordinate must be a finite number")
-    if isinstance(step, bool) or not isinstance(step, int) or not 1 <= step <= 256:
-        raise ValueError("snap step must be an integer from 1 to 256")
-    magnitude = math.floor(abs(coordinate) / step + 0.5) * step
-    return math.copysign(float(magnitude), coordinate)
 
 
 def _integer(value: Any, field: str, minimum: int, maximum: int) -> int:
