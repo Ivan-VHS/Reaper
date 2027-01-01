@@ -1,20 +1,15 @@
-# Reaper Syntax — Ghost & Cable (browser extension)
+# Reaper syntax — MORA browser adapter
 
-A local-only Manifest V3 content-script extension for Chromium browsers and Firefox. It colorizes explicitly labeled Reaper code blocks, `.rpr` file views, and high-confidence Reaper snippets on pages that render code in `<pre>`/`<code>` elements. It does not send page content anywhere and does not execute code samples.
+A local-only Manifest V3 extension for Chromium browsers and Firefox. It highlights explicitly labelled Reaper/MOST code, high-confidence Reaper examples and GitHub/Gist source blocks using the same semantic token roles as Reaper Studio and the MORA editor themes.
 
-## Install in Chromium browsers
+## Install (developer mode)
 
-1. Open `chrome://extensions` (or `edge://extensions` / `opera://extensions`).
-2. Enable Developer mode.
-3. Choose **Load unpacked** and select this `editors/browser` directory.
-4. Allow the extension to run on the sites where Reaper snippets should be highlighted.
+**Chromium / Edge / Opera:** open the browser's extensions page, enable Developer mode, choose **Load unpacked**, and select this directory.
 
-## Install in Firefox
+**Firefox:** open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on…**, and select `manifest.json`. Temporary Firefox installs are removed when the browser restarts; signing and store publication are separate release steps.
 
-Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on...**, and select `manifest.json`. A temporary installation is removed when Firefox restarts; signed distribution is a separate release task.
+## Access and privacy
 
-## Scope and privacy
+The checked-in manifest is deliberately limited to GitHub and Gist. The content script processes visible HTML code blocks locally; it does not upload source, make network requests, use telemetry, or execute highlighted snippets. Users may further narrow site access in browser settings.
 
-The manifest requests page access on all URLs so code blocks can be recognized without a per-site allowlist. Processing is local in the tab; there are no network requests, remote scripts, analytics, background worker or storage. Users who do not want broad page access should limit site access in browser extension settings. Browser stores require their own review and publication; this repository change does not publish the extension.
-
-The extension only changes syntax presentation. It cannot recolor native application windows, PDFs rendered outside HTML text nodes, screenshots, images, canvas editors or code rendered inside inaccessible cross-origin frames.
+The extension cannot recolor arbitrary native application windows, local files outside browser content, PDF canvases, screenshots, image-only code, inaccessible cross-origin frames or terminal emulators. Extending the site allowlist requires an explicit manifest change and review.

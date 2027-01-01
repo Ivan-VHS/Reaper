@@ -78,5 +78,10 @@
   [data-mora-accent="ging"]{--mora-persona-accent:#A5B27D;--mora-persona-deep:#2F4A3D}
   [data-mora-accent="shanks"]{--mora-persona-accent:#CB645A;--mora-persona-deep:#4C202B}
   [data-mora-accent="mora"]{--mora-persona-accent:var(--mora-product-accent);--mora-persona-deep:var(--mora-surface)}
+  [data-mora-theme="light"][data-mora-accent="cable"]{--mora-persona-accent:#7A4A18;--mora-persona-deep:#28343F}
+  [data-mora-theme="light"][data-mora-accent="harper"]{--mora-persona-accent:#1D5D86;--mora-persona-deep:#142B40}
+  [data-mora-theme="light"][data-mora-accent="ging"]{--mora-persona-accent:#465D37;--mora-persona-deep:#2F4A3D}
+  [data-mora-theme="light"][data-mora-accent="shanks"]{--mora-persona-accent:#94343D;--mora-persona-deep:#4C202B}
+  [data-mora-theme="light"][data-mora-accent="mora"]{--mora-persona-accent:#5842A1;--mora-persona-deep:#FFFFFF}
   @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 }

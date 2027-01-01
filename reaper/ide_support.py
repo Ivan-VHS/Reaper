@@ -7,7 +7,7 @@ import re
 from collections.abc import Iterable, Mapping
 from typing import Any, Iterator
 
-from .syntax_profiles import keyword_spellings, resolve_syntax_profile, CORE_KEYWORDS
+from .syntax_profiles import CORE_KEYWORDS, keyword_spellings, resolve_syntax_profile
 
 SOURCE_EXTENSIONS = frozenset({".rpr", ".rpr2", ".most", ".most-uk", ".rclass", ".rflow", ".ka", ".js", ".mjs", ".cjs"})
 IGNORED_DIRECTORIES = frozenset({"__pycache__", "node_modules", "build", "dist", ".venv"})
@@ -172,224 +172,13 @@ class ProjectEntry:
     depth: int
 
 
-_REAPER_DECLARATIONS = frozenset({"make", "vary", "change", "craft", "reg", "scenario"})
-_REAPER_CONTROL = frozenset({
-    "yield", "emit", "when", "otherwise", "each", "in", "loop", "while",
-    "continue", "and", "or", "not",
-})
-_REAPER_IMPORTS = frozenset({"import", "export", "as"})
-_REAPER_CONSTANTS = frozenset({"true", "false", "nothing"})
-_REAPER_TYPES = frozenset({
-    "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "f32", "f64",
-    "bool", "string", "unit", "option", "result",
-})
-_REAPER_BUILTINS = frozenset({
-    "absolute_path",
-    "accumulate",
-    "aggregate",
-    "amplify",
-    "analysis_empty",
-    "angle_between",
-    "app_run",
-    "ask",
-    "assert",
-    "calculate",
-    "capsule_checkpoint",
-    "capsule_list",
-    "capsule_load",
-    "capsule_restore",
-    "capsule_save",
-    "capsule_verify",
-    "cartesianize",
-    "chebyshev_distance",
-    "chunk",
-    "combine",
-    "combine_variances",
-    "compound",
-    "compute",
-    "concat",
-    "consent_check",
-    "consent_revoke",
-    "contains",
-    "convolve",
-    "cosine_similarity",
-    "couple",
-    "cross_multiply",
-    "de_gua_area",
-    "distribute",
-    "divmod_euclidean",
-    "embedded_build_plan",
-    "embedded_inspect",
-    "embedded_profile",
-    "embedded_targets",
-    "embedded_toolchain",
-    "ends_with",
-    "err",
-    "euclidean_distance",
-    "euclidean_divmod",
-    "expand",
-    "exponentiate",
-    "extend",
-    "factorize",
-    "ffi_bind",
-    "ffi_close",
-    "ffi_open",
-    "file_close",
-    "file_open",
-    "file_read",
-    "file_write",
-    "filter",
-    "first",
-    "flatten",
-    "fold",
-    "fuse",
-    "get",
-    "has_key",
-    "heap_collect",
-    "heap_stats",
-    "hyperbolic_hypotenuse",
-    "impact_catalog",
-    "impact_profile",
-    "impact_rank",
-    "impact_search",
-    "is_divisible",
-    "is_finite",
-    "is_orthogonal",
-    "iterate",
-    "join",
-    "keep",
-    "kind",
-    "law_of_cosines",
-    "len",
-    "lower",
-    "manhattan_distance",
-    "map",
-    "map_alter",
-    "map_err",
-    "map_new",
-    "map_ok",
-    "map_values",
-    "max_or",
-    "maza_detach",
-    "maza_links",
-    "maza_refresh",
-    "maza_status",
-    "metric_dot",
-    "minkowski_interval",
-    "multiply",
-    "none",
-    "normalize_vector",
-    "number",
-    "octa8_assert_kind",
-    "octa8_digest",
-    "octa8_kind",
-    "octa8_map",
-    "octa8_pack",
-    "octa8_unpack",
-    "octa8_validate",
-    "ok",
-    "oplage_compare",
-    "oplage_gpu_load",
-    "oplage_gpu_normalize",
-    "oplage_metrics",
-    "option_is_none",
-    "option_is_some",
-    "option_or",
-    "option_value",
-    "pair",
-    "parse_rfc3339",
-    "parseval_energy",
-    "partition",
-    "path_exists",
-    "path_is_dir",
-    "path_is_file",
-    "path_join",
-    "path_name",
-    "path_stem",
-    "path_suffix",
-    "product",
-    "proportional_split",
-    "push",
-    "pytyliki_analyze_file",
-    "pytyliki_benchmark",
-    "pytyliki_cpu_profile",
-    "pytyliki_distance",
-    "pytyliki_dot",
-    "pytyliki_embedded_budget",
-    "pytyliki_embedded_inspect",
-    "pytyliki_embedded_profiles",
-    "pytyliki_embedded_targets",
-    "pytyliki_norm",
-    "pytyliki_open",
-    "pytyliki_orthogonal",
-    "pytyliki_plugin_catalog",
-    "pytyliki_plugin_info",
-    "pytyliki_write_json",
-    "quadratic_form",
-    "quotient",
-    "range",
-    "read_json",
-    "reciprocal_altitude",
-    "reduce",
-    "region_begin",
-    "region_end",
-    "remainder",
-    "replace",
-    "research_kernel_catalog",
-    "research_kernel_plan",
-    "resource_stats",
-    "rest",
-    "result_error",
-    "result_is_err",
-    "result_is_ok",
-    "result_value",
-    "reverse",
-    "say",
-    "scale_values",
-    "size",
-    "some",
-    "sort_by",
-    "sorted",
-    "spherical_hypotenuse",
-    "split",
-    "split_limit",
-    "squared_euclidean_distance",
-    "starts_with",
-    "stream",
-    "sum",
-    "take",
-    "text",
-    "to_float",
-    "to_int",
-    "to_str",
-    "token_catalog",
-    "token_info",
-    "token_is_reserved",
-    "trim",
-    "try_float",
-    "try_int",
-    "try_rfc3339",
-    "unique",
-    "unit_circle_residual",
-    "upper",
-    "vector_centroid",
-    "vector_norm",
-    "vector_normalize",
-    "vector_projection",
-    "ventusample_compare",
-    "ventusample_metrics",
-    "with_file",
-    "write_json",
-    "zip3_ok",
-    "zip_ok",
-})
 _REAPER_TOKEN_PATTERN = re.compile(
     r'(?P<comment>\#[^\n]*)'
     r'|(?P<string>"(?:\\.|[^"\\\n])*")'
     r'|(?P<number>[0-9]+(?:\.[0-9]+)?)'
     r'|(?P<identifier>[^\W\d]\w*)'
     r'|(?P<operator>::|:=|==|!=|<=|>=|//|\*\*|\+\+|\.\.|->|\|>|[+\-*/%<>=!])'
-    r'|(?P<punctuation>[()\\[\\]{},;.:])',
+    r'|(?P<punctuation>[()\[\]{},;.:])',
     re.UNICODE,
 )
 
@@ -487,10 +276,10 @@ def _reaper_highlight_spans(
                 role = "import"
             elif type_context or canonical in _REAPER_TYPES or (canonical[:1].isupper() and canonical in {"Int","Float","Number","Text","Bool","Unit","Result","Option","List","Map"}):
                 role = "type"
-            elif canonical in _REAPER_BUILTINS:
-                role = "builtin"
             elif canonical in CORE_KEYWORDS or value in KEYWORDS:
                 role = "reserved"
+            elif canonical in _REAPER_BUILTINS:
+                role = "builtin"
             elif awaiting_function_name:
                 role = "function"
                 awaiting_function_name = False
@@ -499,7 +288,7 @@ def _reaper_highlight_spans(
                 role = "parameter"
             elif previous_word == ".":
                 role = "property"
-            elif re.match(r'\\s*\\(', source[match.end():]):
+            elif re.match(r'\s*\(', source[match.end():]):
                 role = "function"
             else:
                 role = "identifier"

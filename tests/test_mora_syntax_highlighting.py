@@ -44,6 +44,8 @@ class MoraReaperSyntaxTests(unittest.TestCase):
         self.assertIn("::", roles["pipeline"])
         self.assertIn("# note", roles["comment"])
         self.assertIn("module", roles["reserved"])
+        self.assertIn("drop", roles["reserved"])
+        self.assertNotIn("drop", roles["builtin"])
         self.assertNotIn("module", roles["declaration"])
 
     def test_localized_keywords_use_the_same_semantic_roles(self) -> None:
