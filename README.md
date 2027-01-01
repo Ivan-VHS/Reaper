@@ -2,8 +2,6 @@
 <div align="center">
 <img src="assets/reaper-hero.svg" alt="Reaper language and toolchain hero artwork" width="100%" />
 <img src="assets/reaper-architecture.svg" alt="Reaper source-to-runtime architecture diagram" width="49%" />
-<img src="assets/screenshots/reaper-studio.png" alt="Reaper Studio desktop screenshot" width="49%" />
-
 # Reaper — Flow-First Programming Language
 
 **One semantic core. Typed FlowIR. Verified lowering. Predictable execution.**
