@@ -1,0 +1,9 @@
+# Reaper freestanding DAK stage-zero policy module.
+#
+# This intentionally stays inside the currently qualified scalar source subset.
+# The freestanding backend emits a SysV entry adapter around the DABI64 program
+# so DAK's C kernel can call this module without a hosted runtime.
+
+craft reaper_kernel_stage0() {
+    yield 0
+}
