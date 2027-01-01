@@ -27,7 +27,11 @@ make HOST_GATEWAY_OPERATIONS := [
     ["installer.asset.verify", "crypto.v1", ["crypto.hash"], ["installer.verify.digest"], ["hosted", "simulator"], 30000],
     ["installer.archive.extract.safe", "filesystem.v1", ["filesystem.write"], ["filesystem.stage", "filesystem.rooted"], ["hosted", "simulator"], 60000],
     ["installer.publish.atomic", "filesystem.v1", ["filesystem.write", "filesystem.rename"], ["filesystem.install", "filesystem.rooted"], ["hosted", "simulator"], 30000],
-    ["installer.record", "filesystem.v1", ["filesystem.write"], ["filesystem.install", "filesystem.rooted"], ["hosted", "simulator"], 30000]
+    ["installer.record", "filesystem.v1", ["filesystem.write"], ["filesystem.install", "filesystem.rooted"], ["hosted", "simulator"], 30000],
+    ["fonts.install.user", "fonts.v1", ["fonts.install", "filesystem.write"], ["fonts.install.user", "filesystem.rooted", "resource.acquire"], ["hosted", "simulator"], 60000],
+    ["fonts.replace.user", "fonts.v1", ["fonts.replace", "filesystem.write"], ["fonts.replace.user", "filesystem.rooted", "resource.acquire", "crypto.hash"], ["hosted", "simulator"], 60000],
+    ["fonts.uninstall.user", "fonts.v1", ["fonts.remove", "filesystem.write"], ["fonts.remove.owned", "filesystem.rooted", "resource.acquire"], ["hosted", "simulator"], 30000],
+    ["fonts.inventory.read", "fonts.v1", ["fonts.read", "filesystem.metadata"], ["fonts.read", "filesystem.rooted"], ["hosted", "simulator"], 30000]
 ]
 
 craft _host_text_list_valid(values, maximum) {
