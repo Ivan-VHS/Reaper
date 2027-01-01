@@ -1,0 +1,15 @@
+# Reaper peer protocol v1 conformance
+# Run with: reaper tests/peer_protocol_v1.rpr
+
+import reaper.peer_protocol
+import reaper.portfolio_gateway
+
+assert(reaper.portfolio_gateway["portfolio_validate_registry"]() == true, "portfolio must contain 13 repositories")
+assert(reaper.peer_protocol["PEER_PROTOCOL_VERSION"] == 1, "protocol version must be one")
+assert(reaper.peer_protocol["peer_request_plan"]("wrong", "Ivan-VHS/Reaper", "language.check", [], 1000, 1000, 1000)[0] == "rejected", "wrong request schema must fail")
+assert(reaper.peer_protocol["peer_request_plan"]("ivan-vhs.reaper-peer-request.v1", "Ivan-VHS/VentuSample", "audio.beat.generate", [], 30000, 4096, 4096)[0] == "blocked", "missing effect grant must block")
+assert(reaper.peer_protocol["peer_request_plan"]("ivan-vhs.reaper-peer-request.v1", "Ivan-VHS/Potreby", "game.combat.simulate", ["game.simulate"], 30000, 4096, 4096)[0] == "plan_only", "route plan must not claim execution")
+assert(reaper.peer_protocol["peer_request_plan"]("ivan-vhs.reaper-peer-request.v1", "Ivan-VHS/DAK", "github.merge.request", ["github.read","github.write","operator.approval"], 30000, 4096, 4096)[0] == "rejected", "misrouted operations must fail")
+assert(reaper.peer_protocol["peer_request_plan"]("ivan-vhs.reaper-peer-request.v1", "Ivan-VHS/Reaper", "language.check", [], 0, 4096, 4096)[0] == "rejected", "runtime budget must be bounded")
+assert(reaper.peer_protocol["peer_receipt_completed_valid"]("contract-only", false, false) == false, "no completed receipt without provider qualification")
+emit "REAPER_PEER_PROTOCOL_TESTS_V1:PASS"
