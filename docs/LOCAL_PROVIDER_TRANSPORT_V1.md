@@ -9,7 +9,7 @@
 
 This ABI is the common request/result boundary between Reaper and a trusted local provider host. Reaper names the provider, operation and contract; the owning repository remains authoritative for the operation itself. The host adapter supplies local IPC (for example, a named pipe or Unix-domain socket), principal authentication, permission decisions, monotonic time, cancellation and provider lifecycle.
 
-The C transport does not open sockets, spawn processes, load libraries or mint capabilities. It accepts a host-owned exchange callback only after a separate authorization callback approves the exact request. Callers supply scratch buffers; the core performs no allocation.
+The core accepts a host-owned exchange callback only after a separate authorization callback approves the exact request. On POSIX, `src/provider_transport_posix.c` supplies a concrete AF_UNIX stream implementation: it writes the complete request frame, reads the fixed response header and bounded payload, and polls against the same absolute monotonic deadline. The host creates/connects the socket and must authenticate the peer (for example, by checking `SO_PEERCRED`) before exposing the descriptor. The POSIX helper does not choose a path, spawn a process, grant capabilities or load libraries. Callers supply scratch buffers; the core performs no allocation.
 
 ## Request envelope
 
@@ -54,7 +54,11 @@ Run:
 \`\`\`sh
 cmake -S . -B build/provider-transport -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON
 cmake --build build/provider-transport --parallel 2 --target reaper-provider-transport-tests
-ctest --test-dir build/provider-transport --output-on-failure -R '^native-reaper-local-provider-transport-v1$'
+ctest --test-dir build/provider-transport --output-on-failure -R '^native-reaper-local-provider-(transport|posix-stream)-v1
 \`\`\`
 
-The conformance fixture covers an authorized round trip, denied permissions, malformed identity, missing permissions, invalid timeout, request-size limits, late results, remote errors, mismatched request IDs and provider resource overruns. It uses a fake local host; it proves the core transport contract, not a live DAK/Pytyliki/peer IPC endpoint.
+The core conformance fixture covers an authorized round trip, denied permissions, malformed identity, missing permissions, invalid timeout, request-size limits, late results, remote errors, mismatched request IDs and provider resource overruns. The POSIX socketpair fixture additionally executes a real full-duplex local stream exchange through the production socket helper. It proves framed local IPC and deadline-aware I/O, but does not authenticate a separately installed provider binary or qualify any DAK/Pytyliki/peer endpoint.
+
+\`\`\`
+
+The core conformance fixture covers an authorized round trip, denied permissions, malformed identity, missing permissions, invalid timeout, request-size limits, late results, remote errors, mismatched request IDs and provider resource overruns. The POSIX socketpair fixture additionally executes a real full-duplex local stream exchange through the production socket helper. It proves framed local IPC and deadline-aware I/O, but does not authenticate a separately installed provider binary or qualify any DAK/Pytyliki/peer endpoint.
