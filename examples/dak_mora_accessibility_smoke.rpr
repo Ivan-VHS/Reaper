@@ -15,6 +15,20 @@ make ids := a11y["focusable_element_ids"](elements)
 assert(ids[0], "valid focus target list is accepted")
 assert(ids[1] == ["first", "middle", "last"], "hidden, disabled and aria-hidden nodes are excluded")
 
+make tab_order := a11y["focusable_element_ids"]([
+    ["normal-first", true, false, false, 0, true, "button"],
+    ["priority-two", true, false, false, 2, true, "button"],
+    ["negative-two", true, false, false, -2, true, "button"],
+    ["priority-one", true, false, false, 1, true, "button"],
+    ["normal-last", true, false, false, 0, true, "link"]
+])
+assert(tab_order[0], "positive and zero tabindex values are accepted")
+assert(tab_order[1] == ["priority-one", "priority-two", "normal-first", "normal-last"], "positive tabindex values sort first and zero values retain source order")
+assert(not a11y["focusable_element_ids"]([
+    ["duplicate", true, false, false, 0, true, "button"],
+    ["duplicate", true, false, false, 0, true, "link"]
+])[0], "duplicate focus identifiers are rejected")
+
 make wrap_last := a11y["trap_tab"](elements, "first", true, "dialog")
 assert(wrap_last[0] and wrap_last[1] == "last" and wrap_last[2], "Shift+Tab from first wraps to last")
 make wrap_first := a11y["trap_tab"](elements, "last", false, "dialog")
