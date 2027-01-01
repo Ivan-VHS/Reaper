@@ -136,7 +136,7 @@
         ".github/workflows/portfolio-task.yml",
         ".portfolio/task.json"
       ],
-      "evidence": "DAK validator/test artifact commit dcd170a4af9d71105d00541c24aab452604c489b; DAK-specific adoption contract commit 35592964c4a6ed6545611a124b3e6f741f314902; portfolio standard link commit bab4f3e7f18bfdd21c1adc039ebcbf7514668e87; AGENTS adoption commit 2b3b830ed98e637bbd506194439fef2878ff92ff. Local mirrored unit suite: 11 passed; local validator accepted all 8 declared deliverables in a mirror with existing files.",
+      "evidence": "DAK validator/test artifact commit dcd170a4af9d71105d00541c24aab452604c489b; DAK-specific adoption contract commit 35592964c4a6ed6545611a124b3e6f741f314902; portfolio standard link commit bab4f3e7f18bfdd21c1adc039ebcbf7514668e87; AGENTS adoption commit 2b3b830ed98e637bbd506194439fef2878ff92ff; Makefile shell-continuation repair commit 37ae4bf26dc49226331563356ca3f210aa2c63ac. Local mirrored unit suite: 11 passed; task record admission passed for all 8 deliverables; make help passed.",
       "verification": {
         "source_commit": "35592964c4a6ed6545611a124b3e6f741f314902",
         "branch": "feat/2027-01-01-duck-zero-na-portfolio-gate",
@@ -149,6 +149,11 @@
           {
             "name": "DAK task record admission",
             "command": "python3 scripts/validate_portfolio_task.py --expected-repository Ivan-VHS/DAK",
+            "result": "passed"
+          },
+          {
+            "name": "Makefile help target",
+            "command": "make help",
             "result": "passed"
           }
         ]
@@ -342,11 +347,11 @@
   ],
   "verification": {
     "inventory": "13-of-13 repository task records inspected and updated on the shared task branch",
-    "work_order_rows": "13-of-13 structured rows generated from the matching repository task records",
-    "exact_commit_binding": "implemented in the Reaper gate",
-    "matching_deliverable_paths": "implemented in the Reaper gate",
-    "local_DAK_gate_tests": "passed (11 tests in local mirrored workspace)",
-    "Reaper_receipt_tests": "passed (9 tests in local mirrored workspace)",
+    "work_order_rows": "13-of-13 structured rows derived from the matching repository task records",
+    "exact_commit_binding": "implemented and locally tested in the Reaper gate",
+    "matching_deliverable_paths": "implemented and locally tested in the Reaper gate",
+    "DAK_local_gate_tests": "passed (11 tests in a local mirrored workspace)",
+    "Reaper_receipt_tests": "passed (9 tests in a local mirrored workspace)",
     "Reaper_portfolio_gate": "pending until all 13 PRs are merged and their deliverables are visible on main",
     "github_pull_request_checks": "pending"
   },
