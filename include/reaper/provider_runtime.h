@@ -7,6 +7,7 @@
 #include "reaper/native_module.h"
 #include "reaper/saturation.h"
 #include "reaper/provider_sdk_v1.h"
+#include "reaper/provider_client_v1.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -75,6 +76,7 @@ ReaperSaturationStatus reaper_provider_runtime_bind(
     uint64_t granted_capabilities,
     ReaperSaturationBinding *binding
 );
+ReaperSaturationStatus reaper_provider_runtime_get_client(ReaperProviderRuntime *runtime, ReaperProviderClientV1 *client);
 ReaperTypedStatus reaper_provider_runtime_invoke(
     const ReaperProviderRuntime *runtime,
     const ReaperSaturationBinding *binding,
