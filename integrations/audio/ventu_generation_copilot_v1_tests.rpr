@@ -1,0 +1,49 @@
+import "ventu_generation_copilot_v1.rpr" as copilot
+import "../../stdlib/neural_systems.rpr" as neural
+
+make valid_request := copilot["heavyweight_neo_dipset_request"](20261225)
+assert(valid_request[0] == "OK", "Neo-Dipset preset request must pass")
+assert(copilot["generation_request_valid"](valid_request[1]), "generated request must match Ventu bounds")
+assert(valid_request[1][3] == 93 and valid_request[1][8] == 58, "tempo and MPC swing profile must be stable")
+
+make invalid_seed := copilot["heavyweight_neo_dipset_request"](-1)
+assert(invalid_seed[0] == "ERR", "negative deterministic seed must fail")
+make invalid_bpm := valid_request[1]
+change invalid_bpm[3] := 191
+assert(not copilot["generation_request_valid"](invalid_bpm), "BPM outside 60..190 must fail")
+make invalid_filter := valid_request[1]
+change invalid_filter[15] := 22050
+assert(not copilot["generation_request_valid"](invalid_filter), "filter must stay below Nyquist")
+
+make diagnostics := copilot["review_audio_metrics"]([-3.0, -0.5, 4.5, -0.2, 0.2, -24.0])
+assert(diagnostics[0] == "OK", "valid Ventu diagnostic vector must pass")
+assert(diagnostics[1][1] and diagnostics[1][2] and diagnostics[1][3], "true-peak, low-end and phase risks must be flagged")
+assert(copilot["review_audio_metrics"]([-3.0, -0.5])[0] == "ERR", "short metric vector must fail")
+assert(copilot["review_audio_metrics"]([-3.0, -0.5, 4.5, 1.5, 0.2, -24.0])[0] == "ERR", "invalid correlation must fail")
+
+make model := copilot["create_audio_quality_model"]()
+assert(neural["validate_network"](model) == "", "audio quality network must validate")
+make contract_result := copilot["audio_quality_contract"](model)
+assert(contract_result[0] == "OK", "local offline neural contract must be created")
+assert(neural["validate_contract"](contract_result[1]) == "", "offline neural contract must validate")
+
+make first_prediction := copilot["predict_finishing_profile"](model, [0.8, 0.6, 0.4, 0.7, 0.5])
+make second_prediction := copilot["predict_finishing_profile"](model, [0.8, 0.6, 0.4, 0.7, 0.5])
+assert(first_prediction[0] == "OK" and size(first_prediction[1]) == 5, "inference must return five finishing controls")
+assert(first_prediction == second_prediction, "inference must be deterministic")
+each control in first_prediction[1] {
+    assert(control >= 0 and control <= 1, "finishing controls must be clamped to normalized range")
+}
+
+make feedback := [
+    [[0.8, 0.3, 0.4, 0.5, 0.7], [0.8, 0.7, 0.4, 0.5, 0.2]],
+    [[0.2, 0.8, 0.7, 0.3, 0.2], [0.3, 0.9, 0.6, 0.3, 0.5]]
+]
+assert(copilot["feedback_samples_valid"](feedback), "valid user-labelled samples must pass")
+make trained := copilot["learn_from_feedback"](model, feedback, 2)
+assert(trained[0] == "OK", "bounded offline feedback training must complete")
+assert(copilot["feedback_model_update_valid"](trained), "trained model must remain valid")
+assert(not copilot["feedback_samples_valid"]([[[2, 0, 0, 0, 0], [0, 0, 0, 0, 0]]]), "out-of-range feedback must fail")
+assert(copilot["learn_from_feedback"](model, feedback, 17)[0] == "ERR", "training beyond the epoch limit must fail")
+
+emit "VENTUSAMPLE_GENERATION_COPILOT_V1:PASS"
