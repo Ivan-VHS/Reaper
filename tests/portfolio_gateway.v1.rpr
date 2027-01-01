@@ -58,7 +58,7 @@ make system_request := ["proc.inspect", ["process.read"], ["process.read"], 4096
 make service_check := gateway["reference_check_v1"]("dak", "service.contract.validate", system_request)
 assert(service_check[0] and service_check[2], "DAK system request validation calls the existing OS contract")
 
-make capability_request := ["duck.capability-request.v1", "process.read", "self", "reaper", "diagnostic inspection", 1024]
+make capability_request := ["dak.capability-request.v1", "process.read", "self", "reaper", "diagnostic inspection", 1024]
 make capability_check := gateway["reference_check_v1"]("dak", "capability.request.plan", capability_request)
 assert(capability_check[0] and capability_check[2][0], "DAK capability request remains a validated plan, not a grant")
 
