@@ -1,0 +1,39 @@
+name: Reaper 8-Gate Verification
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - "bootstrap/**"
+      - "scripts/gates/**"
+      - "include/reaper/stdlib_host.h"
+      - "src/stdlib_host.c"
+      - "tests/test_stdlib_host.c"
+      - ".github/workflows/reaper-8-gates.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reaper-8-gates:
+    name: reaper-8-gates
+    runs-on: ubuntu-latest
+    container: debian:bookworm-slim
+    timeout-minutes: 45
+    steps:
+      - name: Install C17 build tools only (no Python or external language toolchains)
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential cmake git ca-certificates
+          rm -rf /var/lib/apt/lists/*
+      - uses: actions/checkout@v4
+      - name: Execute Gates 1-7 (Seed, Compiler, Stage0-3, Repro, Conformance, Clean Host, Release)
+        run: sh scripts/gates/run_all_gates.sh
+      - name: Upload verifiable 8-gate evidence artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: reaper-8-gates-evidence
+          path: build/gates/
