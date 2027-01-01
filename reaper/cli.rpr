@@ -31,6 +31,7 @@
 # py-import: from .plugins import PluginError, PluginManager
 # py-import: from .syntax_profiles import available_syntax_profiles
 # py-import: from .targets import detect_target
+import "./portfolio_cli.rpr" as portfolio_cli
 craft build_parser() {
     make parser := argparse["ArgumentParser"]("reaper", "Run and improve a Reaper language project.")
     make _ := parser["add_argument"]("source", "?", "path to a Reaper source file, or project directory with --evolve")
@@ -106,6 +107,9 @@ craft build_parser() {
 
 craft main(argv) {
     make arguments := pick((argv == nothing), sys["argv"][slice_range(1, nothing)], argv)
+    if (arguments and (arguments[0] == "portfolio")) {
+        yield portfolio_cli["main"](arguments[slice_range(1, nothing)])
+    }
     if (arguments and (arguments[0] == "loom")) {
         # py-import: from .loom import main as loom_main
         yield loom_main(arguments[slice_range(1, nothing)])
