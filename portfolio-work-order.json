@@ -29,7 +29,7 @@
         "docs/PORTFOLIO_ROADMAP_2027.md",
         ".portfolio/task.json"
       ],
-      "evidence": "Roadmap commit ea7dbed678d52231e39c4b7af8307183bb99e0e5; local task-record commit 2ec52d0faa7d60b02b0b73550008fd54f48c4737 on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending.",
+      "evidence": "Roadmap commit ea7dbed678d52231e39c4b7af8307183bb99e0e5; local task record commit 2ec52d0faa7d60b02b0b73550008fd54f48c4737 on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending.",
       "status": "implemented"
     },
     {
@@ -48,19 +48,7 @@
         "portfolio-work-order.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Portfolio roadmap, controller, tests, schema, adapter contract and operating guide are committed on the feature branch. Reaper runtime/conformance and remote main/global gate are pending; this row does not claim verified execution.",
-      "status": "implemented"
-    },
-    {
-      "task_id": "2027-01-01-portfolio-roadmap-auto-realization",
-      "repository": "Ivan-VHS/Reaper",
-      "role": "Canonical portfolio coordinator and Reaper language/toolchain authority",
-      "contribution": "Add the canonical portfolio roadmap, eight-stage dependency plan, pure Reaper admission/state controller, host-adapter envelope, conformance tests and execution lifecycle specification.",
-      "deliverables": [
-        "docs/PORTFOLIO_ROADMAP_2027.md",
-        ".portfolio/task.json"
-      ],
-      "evidence": "Roadmap commit a0dc61acd9b231eb3b8437c78950e9e69e10ca2c; local task-record commit 9273597d792308d4b43211db7098be9b6e7e4624 on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending.",
+      "evidence": "Portfolio roadmap, controller, schema, adapter contract and operating guide are committed on the feature branch. RPR conformance and remote main/global gate remain pending.",
       "status": "implemented"
     },
     {
@@ -72,7 +60,7 @@
         "docs/PORTFOLIO_ROADMAP_2027.md",
         ".portfolio/task.json"
       ],
-      "evidence": "Roadmap commit c46c60f5a0bce1aa5f36a49e18f4c3ea80077cbb; local task-record commit 275aacd883f7dddb9bd85a3f8284fe4e49f1c828 on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending.",
+      "evidence": "Roadmap commit c46c60f5a0bce1aa5f36a49e18f4c3ea80077cbb; local task record commit 275aacd883f7dddb9bd85a3f8284fe4e49f1c828 on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending.",
       "status": "implemented"
     },
     {
@@ -84,7 +72,7 @@
         "docs/PORTFOLIO_ROADMAP_2027.md",
         ".portfolio/task.json"
       ],
-      "evidence": "Roadmap commit 91d3ab698db9fea096a5a299632daed8b9ac3fe9; local task-record commit 724d56fc1365df2a04d10cbd56d0951610307ac0 on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending.",
+      "evidence": "Roadmap commit 91d3ab698db9fea096a5a299632daed8b9ac3fe9; local task record commit 724d56fc1365df2a04d10cbd56d0951610307ac0 on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending.",
       "status": "implemented"
     },
     {
@@ -96,7 +84,7 @@
         "docs/PORTFOLIO_ROADMAP_2027.md",
         ".portfolio/task.json"
       ],
-      "evidence": "Roadmap commit e1708651f45f7bc881fa14aeaf7d93541d579557; local task-record commit ea72058bc45d022d81b398e9fe994b3ebe240617 on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending.",
+      "evidence": "Roadmap commit e1708651f45f7bc881fa14aeaf7d93541d579557; local task record commit ea72058bc45d022d81b398e9fe994b3ebe240617 on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending.",
       "status": "implemented"
     },
     {
@@ -108,7 +96,7 @@
         "docs/PORTFOLIO_ROADMAP_2027.md",
         ".portfolio/task.json"
       ],
-      "evidence": "Roadmap commit dcea3104ac7f9bc84a5149ab654df25b14fb2870; local task-record commit 52f4a2ca2c68389f57859a273e73856784aa106d on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending.",
+      "evidence": "Roadmap commit dcea3104ac7f9bc84a5149ab654df25b14fb2870; local task record commit 52f4a2ca2c68389f57859a273e73856784aa106d on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending.",
       "status": "implemented"
     },
     {
@@ -120,7 +108,7 @@
         "docs/PORTFOLIO_ROADMAP_2027.md",
         ".portfolio/task.json"
       ],
-      "evidence": "Roadmap commit 0c00fcbbf4bfe6a1bceb63a85e5bb492b9f0386da145e31ee23986d7c3d76da6; local task-record commit e061f100d0168db25e43877efc74729bb76a6267bf0839c4d008382eee449099 on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending.",
+      "evidence": "Roadmap commit 0c00fcbbf4bfe6a1bceb63a85e5bb492b9f0386da145e31ee23986d7c3d76da6; local task record commit e061f100d0168db25e43877efc74729bb76a6267bf0839c4d008382eee449099 on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending.",
       "status": "implemented"
     },
     {
@@ -132,7 +120,7 @@
         "docs/PORTFOLIO_ROADMAP_2027.md",
         ".portfolio/task.json"
       ],
-      "evidence": "Roadmap commit 43e4c8385def22379823d0a847a9fb9ade2e03706fc29a2acebf5bc6ed677031; local task-record commit c83e5f995d9db2f44751f4450d12d3de141fee56ce2042f8a366acf4a78d21aa on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending.",
+      "evidence": "Roadmap commit 43e4c8385def22379823d0a847a9fb9ade2e03706fc29a2acebf5bc6ed677031; local task record commit c83e5f995d9db2f44751f4450d12d3de141fee56ce2042f8a366acf4a78d21aa on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending.",
       "status": "implemented"
     },
     {
@@ -144,7 +132,7 @@
         "docs/PORTFOLIO_ROADMAP_2027.md",
         ".portfolio/task.json"
       ],
-      "evidence": "Roadmap commit 2880b56e0a94c1b9939a8bdd940498c36e49aa51ec5e9ec275e887a42df00757; local task-record commit 955e44a4bf7ee44074c6b7df294ffc89168eb1ce567d4c909d8cb7e5983dcdcd on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending.",
+      "evidence": "Roadmap commit 2880b56e0a94c1b9939a8bdd940498c36e49aa51ec5e9ec275e887a42df00757; local task record commit 955e44a4bf7ee44074c6b7df294ffc89168eb1ce567d4c909d8cb7e5983dcdcd on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending.",
       "status": "implemented"
     },
     {
@@ -156,7 +144,7 @@
         "docs/PORTFOLIO_ROADMAP_2027.md",
         ".portfolio/task.json"
       ],
-      "evidence": "Roadmap commit c99d32df068727ab43c5a71ef933ae60bb9c3fa39ae7630e7e6c60a8ad62d1b1; local task-record commit ebe939231cec237640fd9941e915a5e4ed50ef57ac02d8ba9abd910bb29cb1c5 on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending.",
+      "evidence": "Roadmap commit c99d32df068727ab43c5a71ef933ae60bb9c3fa39ae7630e7e6c60a8ad62d1b1; local task record commit ebe939231cec237640fd9941e915a5e4ed50ef57ac02d8ba9abd910bb29cb1c5 on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending.",
       "status": "implemented"
     },
     {
@@ -168,7 +156,7 @@
         "docs/PORTFOLIO_ROADMAP_2027.md",
         ".portfolio/task.json"
       ],
-      "evidence": "Roadmap commit b14113742b24c8a9b00f79cd6b6b30cc22d063620ce52b67631377da3e0dc9bf; local task-record commit 531cb15255edb74071191a4788925b3f27eace2a3997e4d6b48d27fa6a4afee9 on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending.",
+      "evidence": "Roadmap commit b14113742b24c8a9b00f79cd6b6b30cc22d063620ce52b67631377da3e0dc9bf; local task record commit 531cb15255edb74071191a4788925b3f27eace2a3997e4d6b48d27fa6a4afee9 on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending.",
       "status": "implemented"
     },
     {
@@ -180,7 +168,7 @@
         "docs/PORTFOLIO_ROADMAP_2027.md",
         ".portfolio/task.json"
       ],
-      "evidence": "Roadmap commit bb3e6dcf6a2d63dc24dbc631e85a9a404cb143497d30fc6667a4256f61eebd94; local task-record commit 66d487060e245e86cac1ddd30843bce0a39c26aa823ed769a074802724502d2c on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending.",
+      "evidence": "Roadmap commit bb3e6dcf6a2d63dc24dbc631e85a9a404cb143497d30fc6667a4256f61eebd94; local task record commit 66d487060e245e86cac1ddd30843bce0a39c26aa823ed769a074802724502d2c on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending.",
       "status": "implemented"
     },
     {
@@ -192,7 +180,7 @@
         "docs/PORTFOLIO_ROADMAP_2027.md",
         ".portfolio/task.json"
       ],
-      "evidence": "Roadmap commit 41829ef8d30cd4cacaf762c293e2d87ba2f3c0251a598b9694cbf2820fbf9138; local task-record commit 21290084b8377d4c5acd9c7dc76724b496302b803c3a8603d7fddaf04587e278 on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending.",
+      "evidence": "Roadmap commit 41829ef8d30cd4cacaf762c293e2d87ba2f3c0251a598b9694cbf2820fbf9138; local task record commit 21290084b8377d4c5acd9c7dc76724b496302b803c3a8603d7fddaf04587e278 on feat/portfolio-roadmap-auto-realization-2027-01-01. Local CI and remote main/global portfolio verification remain pending.",
       "status": "implemented"
     }
   ]
