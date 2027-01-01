@@ -10,6 +10,8 @@ extern "C" {
 #define REAPER_VISUAL_FRAME_BUDGET_60_US 16666u
 #define REAPER_VISUAL_FRAME_BUDGET_120_US 8333u
 
+#include <stddef.h>
+
 typedef struct { double lightness, chroma, hue_degrees; } ReaperVisualOklch;
 typedef struct { double red, green, blue; } ReaperVisualSrgb;
 
@@ -39,6 +41,9 @@ typedef struct { double position, velocity; } ReaperVisualSpringState;
 
 /* Outputs are modified only after every input has passed validation. */
 int reaper_visual_oklch_to_srgb(const ReaperVisualOklch *source, ReaperVisualSrgb *output);
+/* Equal-weight sRGB palette blend performed in linear-light space. */
+int reaper_visual_blend_srgb_linear(const ReaperVisualSrgb *samples, size_t sample_count,
+                                    ReaperVisualSrgb *output);
 /* Local SAPC/APCA 0.0.98G-4g measurement adapter; not the official APCA-W3 package. */
 int reaper_visual_apca_lc_098g(const ReaperVisualSrgb *text, const ReaperVisualSrgb *background, double *lc);
 int reaper_visual_contrast_gate(double lc, double minimum_lc, int *passed);

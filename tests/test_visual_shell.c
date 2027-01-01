@@ -11,6 +11,33 @@ int main(void) {
     const ReaperVisualOklch invalid={0.72,0.61,84.0};
     const ReaperVisualSrgb black={0.0,0.0,0.0}, white={1.0,1.0,1.0};
     const ReaperVisualSrgb red={0.9059,0.2980,0.2353}, green={0.1725,0.6275,0.1725};
+    const ReaperVisualSrgb cobalt_samples[10]={
+        {14.0/255.0,77.0/255.0,164.0/255.0},
+        {0.0,62.0/255.0,149.0/255.0},
+        {0.0,61.0/255.0,147.0/255.0},
+        {0.0,71.0/255.0,171.0/255.0},
+        {31.0/255.0,88.0/255.0,220.0/255.0},
+        {36.0/255.0,91.0/255.0,231.0/255.0},
+        {0.0,61.0/255.0,148.0/255.0},
+        {0.0,66.0/255.0,158.0/255.0},
+        {29.0/255.0,84.0/255.0,214.0/255.0},
+        {0.0,71.0/255.0,171.0/255.0}
+    };
+    const ReaperVisualSrgb accent_samples[10]={
+        {14.0/255.0,165.0/255.0,233.0/255.0},
+        {14.0/255.0,165.0/255.0,233.0/255.0},
+        {14.0/255.0,165.0/255.0,233.0/255.0},
+        {14.0/255.0,165.0/255.0,233.0/255.0},
+        {14.0/255.0,165.0/255.0,233.0/255.0},
+        {14.0/255.0,165.0/255.0,233.0/255.0},
+        {99.0/255.0,102.0/255.0,241.0/255.0},
+        {92.0/255.0,107.0/255.0,192.0/255.0},
+        {6.0/255.0,182.0/255.0,212.0/255.0},
+        {99.0/255.0,102.0/255.0,241.0/255.0}
+    };
+    const ReaperVisualSrgb invalid_samples[1]={{1.1,0.0,0.0}};
+    const ReaperVisualSrgb unchanged={0.2,0.3,0.4};
+    ReaperVisualSrgb blended={-1.0,-1.0,-1.0};
     ReaperVisualSrgb encoded={-1.0,-1.0,-1.0};
     ReaperVisualGlassProfile glass={0.0,0.0,0.0,0.0};
     ReaperVisualButtonProfile button={0.0,0.0,0.0,0.0,0,0};
@@ -23,6 +50,22 @@ int main(void) {
     assert(encoded.green>=0.0 && encoded.green<=1.0);
     assert(encoded.blue>=0.0 && encoded.blue<=1.0);
     assert(!reaper_visual_oklch_to_srgb(&invalid,&encoded));
+
+    assert(reaper_visual_blend_srgb_linear(cobalt_samples,10u,&blended));
+    assert(near(blended.red,15.0/255.0,0.003));
+    assert(near(blended.green,74.0/255.0,0.003));
+    assert(near(blended.blue,181.0/255.0,0.003));
+    assert(reaper_visual_blend_srgb_linear(accent_samples,10u,&blended));
+    assert(near(blended.red,55.0/255.0,0.012));
+    assert(near(blended.green,152.0/255.0,0.012));
+    assert(near(blended.blue,229.0/255.0,0.012));
+    blended=unchanged;
+    assert(!reaper_visual_blend_srgb_linear(invalid_samples,1u,&blended));
+    assert(near(blended.red,unchanged.red,1e-12));
+    assert(near(blended.green,unchanged.green,1e-12));
+    assert(near(blended.blue,unchanged.blue,1e-12));
+    assert(!reaper_visual_blend_srgb_linear(cobalt_samples,0u,&blended));
+    assert(!reaper_visual_blend_srgb_linear(cobalt_samples,65u,&blended));
 
     assert(reaper_visual_apca_lc_098g(&black,&white,&lc));
     assert(lc>100.0 && lc<110.0);

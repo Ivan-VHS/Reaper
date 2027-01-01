@@ -36,3 +36,23 @@ A native Windows screenshot and cross-platform interactive check are still requi
 ## Focused verification
 
 Recommended verification commands: python -m unittest tests.test_studio_visual_profile -v; python -m unittest discover -s tests -v; python -m compileall -q reaper tests reaper_desktop.py
+
+
+## Ranked white / cobalt palette v2
+
+The supplied source contains **500 six-color palettes**. Their semantic roles were ranked for a white workbench, cobalt primary action, deep neutral ink, pale blue surface, cool-blue secondary accent and muted slate. The leading single candidate is **palette 30** (score 5.769); the selected blend cohort is **30, 491, 435, 449, 46, 74, 451, 406, 68 and 465**.
+
+The Reaper source module `studio/reaper_studio_white_cobalt_v1.rpr` stores the selected source RGB triplets, validates their shape and computes an equal-weight blend in **linear sRGB**. The native C17 visual-shell leaf exposes the same bounded blend primitive. The resulting role colors are:
+
+| Role | Linear-sRGB blend |
+|---|---|
+| Canvas | `#FFFFFF` |
+| Cobalt | `#0F4AB5` |
+| Deep ink | `#10131B` |
+| Pale surface | `#E3E8F4` |
+| Blue detail | `#3798E5` |
+| Muted blue | `#6B7789` |
+
+The raw muted blend is too weak for normal-sized text on the Studio canvas, so the renderer token is deliberately deepened to **`#5D6B80`** (4.95:1 against `#F2F5FA`). The primary action uses a darker blue highlight/base pair so white button labels retain at least 4.5:1 contrast. Error, warning, success and information colors remain separate semantic roles rather than becoming brand accents.
+
+The native header mark now uses the blue detail token instead of a warm gold beak. The shared `ui_theme.PALETTES`, Mora styling and other products are unchanged. The native Windows screenshot and cross-platform interactive check remain required for visual sign-off.
