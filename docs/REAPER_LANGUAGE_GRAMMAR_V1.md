@@ -51,16 +51,13 @@ emit-statement      = "emit", expression ;
 yield-statement     = "yield", [ expression ] ;
 
 function-declaration
-                    = "craft", IDENT, "(", [ parameters ], ")", block ;
-
-morph-declaration  = "morph", IDENT, "{", { morph-role }, "}" ;
-morph-role         = ROLE, (":=", expression
-                    | "(", [ typed-parameters ], ")", [ "->", type ],
-                      [ "effects", "(", [ IDENT, { ",", IDENT } ], ")" ], block) ;
-typed-parameters   = IDENT, [ ":", type ], { ",", IDENT, [ ":", type ] } ;
-ROLE               = "noun" | "adjective" | "verb" | "adverb"
-                    | "participle" | "gerund" | "pronoun" | "numeral" ;
-parameters          = IDENT, { ",", IDENT } ;
+                    = "craft", IDENT, [ generic-parameters ], "(", [ parameters ], ")",
+                      [ "->", type-expression ], [ effects-clause ], block ;
+generic-parameters   = "<", IDENT, [ ":", IDENT, { "+", IDENT } ],
+                       { ",", IDENT, [ ":", IDENT, { "+", IDENT } ] }, ">" ;
+parameters           = parameter, { ",", parameter } ;
+parameter            = IDENT, [ ":", type-expression ] ;
+effects-clause       = IDENT, "(", [ IDENT, { ",", IDENT } ], ")" ;
 
 when-statement      = "when", expression, block, [ "otherwise", block ] ;
 match-statement     = "match", expression, "{", { NEWLINE }, case-clause,
@@ -179,9 +176,7 @@ Unknown escapes and unterminated strings are lexical errors.
 
 ### Punctuation and operators
 
-Longest-match scanning runs before shorter punctuation tokens. Active compound forms include `?.`, `??`, `..=` and `..<`; `::` remains the only canonical pipeline operator. Two-character tokens also include `:=`, `==`, `!=`, `<=`, `>=`, `//`, `**` and `++`. Single-character tokens include `.`, `:` and `&` for member/type/reference punctuation, arithmetic/comparison punctuation, delimiters, comma and `=`. The `->` spelling is a function return-type separator after a `craft` signature and is not a pipeline alias.
-
-The lexer recognizes `::#name` and registered `::domain` tags as distinct contextual tokens; until directive productions are registered, the parser rejects them with a contextual-tag diagnostic. The lexer preserves `...`, `=>`, `|>>`, `|=>`, `-+`, `--`, `&&&`, `|||`, `<<<`, `>>>`, `::@`, `::*`, `::?` and `::!` as complete reserved tokens. The existing `:::` catalogue operator is also reserved. Reserved tokens are not executable merely because the lexer recognizes them.
+Two-character tokens include `:=`, `==`, `!=`, `<=`, `>=`, `//`, `**`, `++` and `::`. Single-character tokens include `:` and `&` for type/reference annotations, arithmetic/comparison punctuation, delimiters, comma and `=`. The `->` spelling is context-sensitive: it is a function return-type separator after a `craft` signature, and a flow-first separator only in the flow profile. A catalogued three-character operator is reserved and rejected by the parser unless a later grammar version assigns it a production.
 
 The lexer limits source input to 4,000,000 host-language characters and the token stream to 1,000,000 tokens.
 
@@ -218,6 +213,8 @@ Other localized spellings in the lexer are reserved aliases only. They do not ha
 ## 6. Source positions and implementation gaps
 
 The current compatibility lexer records half-open source ranges in both host code-point coordinates (`start`/`end`) and UTF-8 byte coordinates (`byte_start`/`byte_end`), together with one-based line/column positions. `reaper.source.LineIndex` provides byte-offset-to-line/code-point lookup. The Reaper-authored bootstrap Span and SourceMap modules still use code-point offsets only. The language does not yet have one end-to-end, versioned SourceMap contract shared by the reference lexer, self-hosted compiler, every IR stage and the LSP UTF-16 projection; this remains a compiler conformance gate.
+
+The parser stores typed local declarations as `declare` AST nodes with a third `declared_type` field. The executable fixed-width types are `i8`, `u8`, `i16`, `u16`, `i32`, `u32`, `i64` and `u64`. Their range is checked by the type checker and both reference execution engines; arithmetic on a fixed-width value rejects mixed fixed-width types and overflow. Generic/reference type expressions in function signatures are preserved for static checking; this does not activate user-defined structs/enums/traits, general borrow checking or native AOT parity.
 
 The parser stores typed local declarations as `declare` AST nodes with a third `declared_type` field. The executable fixed-width types are `i8`, `u8`, `i16`, `u16`, `i32`, `u32`, `i64` and `u64`. Their range is checked by the type checker and both reference execution engines; arithmetic on a fixed-width value rejects mixed fixed-width types and overflow. Generic/reference type expressions in function signatures are preserved for static checking; this does not activate user-defined structs/enums/traits, general borrow checking or native AOT parity.
 

@@ -98,7 +98,7 @@ class Lexer:
     """Convert source text into a profile-aware, position-aware token stream."""
 
     _TWO_CHAR = {":=", "==", "!=", "<=", ">=", "//", "**", "++", "::", ".."}
-    _ONE_CHAR = set("+-*/%<>(){}[],;&")
+    _ONE_CHAR = set("+-*/%<>(){}[],;:&")
     _GLYPH_CHARS = frozenset(GLYPH_ALPHABET)
 
     def __init__(self, source: str, filename: str = "<memory>", syntax: str | None = None) -> None:
@@ -477,7 +477,7 @@ class Lexer:
         ))
 
     def _is_function_return_arrow(self) -> bool:
-        """Recognize the arrow used by a craft return-type annotation."""
+        """Distinguish a craft return-type arrow from the flow-first arrow."""
         if not self.tokens or self.tokens[-1].kind != ")":
             return False
         for token in reversed(self.tokens):
@@ -534,13 +534,18 @@ class Lexer:
             return
 
         pair = self._peek() + self._peek(1)
-        if pair == "-+":
-            self._raise_lex_error(
-                "unsupported operator sequence '-+'; separate the operators with whitespace",
-                start, start + 2,
-            )
-        if pair == "|>":
-            if self._peek(2) == ">":
+        if pair == "->" and self._is_function_return_arrow():
+            self._advance()
+            self._advance()
+            self._append_token(Token(
+                "->", "->", start_line, start_column,
+                self._span(start, byte_start, start_line, start_column),
+            ))
+            return
+
+        if pair in {"->", "|>"}:
+            mode, _locale = self._profile_at(self.index)
+            if mode != "flow":
                 self._raise_lex_error(
                     "unsupported operator sequence '|>>'",
                     start, start + 3,

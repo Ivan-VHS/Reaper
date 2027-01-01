@@ -133,18 +133,13 @@ class Environment:
             if binding.register and not _is_register_number(value):
                 location = f"{filename}:{token.line}:{token.column}: " if token is not None else ""
                 raise ReaperRuntimeError(f"{location}register '{name}' only accepts finite numeric values")
-            if isinstance(binding.value, FixedInteger):
+            if binding.fixed_type is not None:
                 try:
-                    if isinstance(value, FixedInteger) and value.type_name != binding.value.type_name:
-                        raise ValueError(
-                            f"cannot assign {value.type_name} to {binding.value.type_name} binding"
-                        )
-                    binding.value = FixedInteger(value, binding.value.type_name)
-                except (TypeError, ValueError) as error:
+                    value = _coerce_fixed_integer(value, binding.fixed_type)
+                except ValueError as error:
                     location = f"{filename}:{token.line}:{token.column}: " if token is not None else ""
-                    raise ReaperRuntimeError(f"{location}{error}") from error
-            else:
-                binding.value = value
+                    raise ReaperRuntimeError(f"{location}'{name}' {error}") from error
+            binding.value = value
             return
         if self.parent is not None:
             self.parent.change(name, value, token, filename)
@@ -474,10 +469,9 @@ class Interpreter:
             environment.exports.add(name)
         elif node.kind == "declare":
             name, mutable = node.value[:2]
-            declared_type = node.value[2] if len(node.value) > 2 else None
+            fixed_type = node.value[2] if len(node.value) > 2 else None
             value = self._evaluate(children[0], environment)
-            value = self._coerce_declared_value(name, declared_type, value, node.token)
-            environment.define(name, self.memory.track(value), mutable)
+            environment.define(name, value, mutable, fixed_type=fixed_type)
         elif node.kind == "register":
             value = self._evaluate(children[0], environment)
             if not _is_register_number(value):
