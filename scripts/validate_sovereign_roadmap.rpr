@@ -37,6 +37,14 @@ craft main() {
         emit "FAIL: portfolio task registry is unexpectedly small"
         yield 2
     }
+    when data["rules"]["assets"]["svg_min_bytes"] != 209920 {
+        emit "FAIL: portfolio SVG minimum must be 205 KiB"
+        yield 2
+    }
+    when data["rules"]["assets"]["contentful_expansion_only"] != true {
+        emit "FAIL: SVG padding-only expansion is prohibited"
+        yield 2
+    }
 
     make result := roadmap["roadmap_validate"](data)
     when not result[0] {
