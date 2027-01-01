@@ -1,0 +1,160 @@
+# HopeYouRise deterministic 2D affine transform hierarchy v2.
+# Transform composition is fixed-point and policy-only; native HYR stores the authoritative world components.
+
+export make HYRTF_SCHEMA := "hope-you-rise.transform-hierarchy/v2"
+export make HYRTF_Q16_ONE := 65536
+export make HYRTF_MAX_NODES := 4096
+export make HYRTF_MAX_COEFFICIENT := 1048576
+export make HYRTF_MAX_TRANSLATION := 1073741824
+
+export craft hyrtf_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+# Node: [id, parent_id, m00, m01, m10, m11, tx, ty].
+# Matrix coefficients and translations are signed Q16.16.
+export craft hyrtf_node_valid(node) {
+    when kind(node) != "list" or size(node) != 8 or
+         not hyrtf_integer_between(node[0], 1, 9007199254740991) or
+         not hyrtf_integer_between(node[1], 0, 9007199254740991) or
+         node[0] == node[1] {
+        yield false
+    }
+    each index in [2, 3, 4, 5] {
+        when not hyrtf_integer_between(node[index], -HYRTF_MAX_COEFFICIENT, HYRTF_MAX_COEFFICIENT) {
+            yield false
+        }
+    }
+    yield hyrtf_integer_between(node[6], -HYRTF_MAX_TRANSLATION, HYRTF_MAX_TRANSLATION) and
+        hyrtf_integer_between(node[7], -HYRTF_MAX_TRANSLATION, HYRTF_MAX_TRANSLATION)
+}
+
+export craft hyrtf_node_index(nodes, node_id) {
+    vary index := 0
+    each node in nodes {
+        when node[0] == node_id { yield index }
+        change index := index + 1
+    }
+    yield -1
+}
+
+export craft hyrtf_graph_valid(nodes) {
+    when kind(nodes) != "list" or size(nodes) == 0 or size(nodes) > HYRTF_MAX_NODES {
+        yield false
+    }
+    vary ids := []
+    each node in nodes {
+        when not hyrtf_node_valid(node) or contains(ids, node[0]) { yield false }
+        change ids := push(ids, node[0])
+    }
+    each node in nodes {
+        when node[1] != 0 and hyrtf_node_index(nodes, node[1]) < 0 {
+            yield false
+        }
+    }
+    yield true
+}
+
+# Deterministic parent-before-child order. Stable source order resolves sibling ties.
+export craft hyrtf_topological_order(nodes) {
+    when not hyrtf_graph_valid(nodes) { yield ["ERR", "HYRTF-E0001"] }
+    vary remaining := []
+    each node in nodes { change remaining := push(remaining, node[0]) }
+    vary ordered := []
+    vary rounds := 0
+    loop while size(remaining) > 0 and rounds < size(nodes) {
+        vary next_remaining := []
+        vary progress := false
+        each node_id in remaining {
+            make index := hyrtf_node_index(nodes, node_id)
+            make node := nodes[index]
+            when node[1] == 0 or contains(ordered, node[1]) {
+                change ordered := push(ordered, node_id)
+                change progress := true
+            } otherwise {
+                change next_remaining := push(next_remaining, node_id)
+            }
+        }
+        when not progress { yield ["ERR", "HYRTF-E0002"] }
+        change remaining := next_remaining
+        change rounds := rounds + 1
+    }
+    when size(remaining) != 0 { yield ["ERR", "HYRTF-E0003"] }
+    yield ["OK", ordered]
+}
+
+export craft hyrtf_compose(parent, local) {
+    when kind(parent) != "list" or size(parent) != 7 or
+         kind(local) != "list" or size(local) != 8 {
+        yield ["ERR", "HYRTF-E0004"]
+    }
+    make p00 := parent[1]
+    make p01 := parent[2]
+    make p10 := parent[3]
+    make p11 := parent[4]
+    make ptx := parent[5]
+    make pty := parent[6]
+    make l00 := local[2]
+    make l01 := local[3]
+    make l10 := local[4]
+    make l11 := local[5]
+    make ltx := local[6]
+    make lty := local[7]
+
+    make m00 := ((p00 * l00) + (p01 * l10)) // HYRTF_Q16_ONE
+    make m01 := ((p00 * l01) + (p01 * l11)) // HYRTF_Q16_ONE
+    make m10 := ((p10 * l00) + (p11 * l10)) // HYRTF_Q16_ONE
+    make m11 := ((p10 * l01) + (p11 * l11)) // HYRTF_Q16_ONE
+    make tx := ((p00 * ltx) + (p01 * lty)) // HYRTF_Q16_ONE + ptx
+    make ty := ((p10 * ltx) + (p11 * lty)) // HYRTF_Q16_ONE + pty
+
+    each value in [m00, m01, m10, m11] {
+        when not hyrtf_integer_between(value, -HYRTF_MAX_COEFFICIENT, HYRTF_MAX_COEFFICIENT) {
+            yield ["ERR", "HYRTF-E0005"]
+        }
+    }
+    when not hyrtf_integer_between(tx, -HYRTF_MAX_TRANSLATION, HYRTF_MAX_TRANSLATION) or
+         not hyrtf_integer_between(ty, -HYRTF_MAX_TRANSLATION, HYRTF_MAX_TRANSLATION) {
+        yield ["ERR", "HYRTF-E0006"]
+    }
+    yield ["OK", [local[0], m00, m01, m10, m11, tx, ty]]
+}
+
+export craft hyrtf_evaluate(nodes) {
+    when not hyrtf_graph_valid(nodes) { yield ["ERR", "HYRTF-E0007"] }
+    make order := hyrtf_topological_order(nodes)
+    when order[0] != "OK" { yield order }
+    vary world := []
+    each node_id in order[1] {
+        make index := hyrtf_node_index(nodes, node_id)
+        make node := nodes[index]
+        when node[1] == 0 {
+            change world := push(world, [node[0], node[2], node[3], node[4], node[5], node[6], node[7]])
+        } otherwise {
+            vary parent_world := []
+            each transform in world {
+                when transform[0] == node[1] { change parent_world := transform }
+            }
+            when size(parent_world) != 7 { yield ["ERR", "HYRTF-E0008"] }
+            make composed := hyrtf_compose(parent_world, node)
+            when composed[0] != "OK" { yield composed }
+            change world := push(world, composed[1])
+        }
+    }
+    yield ["OK", world]
+}
+
+export craft hyrtf_contract_valid() {
+    make one := HYRTF_Q16_ONE
+    make nodes := [
+        [1, 0, 2 * one, 0, 0, 2 * one, 10 * one, 20 * one],
+        [2, 1, one, 0, 0, one, one, 2 * one],
+        [3, 0, one, 0, 0, one, 0, 0]
+    ]
+    make evaluated := hyrtf_evaluate(nodes)
+    when evaluated[0] != "OK" or size(evaluated[1]) != 3 { yield false }
+    make child := evaluated[1][1]
+    yield child == [2, 2 * one, 0, 0, 2 * one, 12 * one, 24 * one] and
+        hyrtf_topological_order([[1, 2, one, 0, 0, one, 0, 0], [2, 1, one, 0, 0, one, 0, 0]])[0] == "ERR"
+}
