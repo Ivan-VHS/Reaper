@@ -43,8 +43,13 @@ assert(not arbitrary[0] and arbitrary[1] == "reject", "arbitrary shell commands 
 make trailing := system_apps["parse_terminal_command"]("status extra")
 assert(not trailing[0], "commands with extra arguments are rejected")
 
-assert(system_apps["valid_iso_timestamp"]("2027-01-01T13:00:00.000Z"), "ISO UTC timestamps are accepted")
+assert(system_apps["valid_iso_timestamp"]("2027-01-01T13:00:00.000Z"), "ISO UTC timestamps with milliseconds are accepted")
+assert(system_apps["valid_iso_timestamp"]("2027-01-01T13:00:00Z"), "ISO UTC timestamps without milliseconds are accepted")
+assert(system_apps["valid_iso_timestamp"]("2024-02-29T13:00:00.000Z"), "leap-day timestamps are accepted")
 assert(not system_apps["valid_iso_timestamp"]("2027-19-99T29:90:90Z"), "out-of-range timestamp fields are rejected")
+assert(not system_apps["valid_iso_timestamp"]("2027-02-29T13:00:00.000Z"), "non-leap February 29 is rejected")
+assert(not system_apps["valid_iso_timestamp"]("2027-04-31T13:00:00.000Z"), "invalid month day counts are rejected")
+assert(not system_apps["valid_iso_timestamp"]("2027-01-01T13:00:00+02:00"), "non-UTC offsets are not admitted in this local snapshot contract")
 
 make workspace_state := system_apps["validate_workspace_state"]([
     1,
