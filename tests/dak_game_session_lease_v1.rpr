@@ -1,0 +1,22 @@
+import "../stdlib/dak_game_session_lease_v1.rpr" as session
+make lease := [41,3,7,"active",["clock.read","input.read","surface.present","user-data.read"],60,32,4096,20000,268435456,12000,16777216,4,90,5,1280,720,5120,3686400,"argb8888",0,0]
+assert(session["dak_game_session_lease_valid"](lease),"bounded active lease is valid")
+assert(not session["dak_game_session_capabilities_valid"](["clock.read","network.access"]),"network access is not in the allowlist")
+assert(not session["dak_game_session_capabilities_valid"](["clock.read","clock.read"]),"duplicate capability is invalid")
+assert(session["dak_game_session_input_valid"](lease,[41,3,7,1,1,4],0,0),"monotonic input batch passes")
+assert(not session["dak_game_session_input_valid"](lease,[41,3,7,1,1,4],1,1),"replayed input sequence fails")
+assert(not session["dak_game_session_input_valid"](lease,[41,3,6,2,2,1],1,1),"old authority epoch fails")
+assert(not session["dak_game_session_input_valid"](lease,[41,3,7,2,2,33],1,1),"input burst quota fails")
+assert(session["dak_game_session_present_valid"](lease,[41,3,7,90,5,1280,720,5120,"argb8888",3686400,2000,16000]),"generation-bound surface is admitted")
+assert(not session["dak_game_session_present_valid"](lease,[41,3,7,90,4,1280,720,5120,"argb8888",3686400,2000,16000]),"stale surface generation fails")
+assert(not session["dak_game_session_present_valid"](lease,[41,3,7,90,5,1280,720,5120,"argb8888",3686400,4097,16000]),"render quota is enforced")
+assert(session["dak_game_session_usage_valid"](lease,[41,3,7,0,200000000,8000000,10000,3]),"bounded usage sample passes")
+assert(not session["dak_game_session_usage_valid"](lease,[41,3,7,0,300000000,8000000,10000,3]),"memory overcommit is rejected")
+make suspended := lease
+change suspended[3] := "suspended"
+assert(not session["dak_game_session_input_valid"](suspended,[41,3,7,2,2,1],1,1),"suspended session cannot consume input")
+make revoked := lease
+change revoked[3] := "revoked"
+change revoked[4] := []
+assert(session["dak_game_session_lease_valid"](revoked),"revoked lease is a representable lifecycle state")
+emit "REAPER_DAK_GAME_SESSION_LEASE_V1:PASS"
