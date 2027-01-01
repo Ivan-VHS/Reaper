@@ -36,7 +36,7 @@ For a consumer repository, pin the Reaper source archive or binary distribution 
 
 ## Transitional compatibility host
 
-The complete language and several developer-facing services still have compatibility-host dependencies. The current compatibility implementation includes legacy Python-based components and packaging metadata. This is migration-only infrastructure; it is not the target runtime, must not be advertised as the product's runtime language, and must not become a new production dependency for consuming repositories.
+The current `main` tree has no tracked `.py` source files, but `pyproject.toml` still declares a Python package, entry points and setuptools build backend, while CI still invokes Python-based compatibility commands. These are transitional packaging/CI blockers, not the target runtime. They must be replaced by Reaper-native commands and native packaging before a Python-free production claim is made.
 
 Do not remove that compatibility code until the matching Reaper-native implementation has passed:
 - positive, negative, malformed-input, boundary and recovery fixtures;
