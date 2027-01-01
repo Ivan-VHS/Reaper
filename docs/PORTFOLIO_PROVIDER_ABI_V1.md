@@ -9,7 +9,7 @@ The canonical entry points are:
 - `rpr_ecosystem_invoke(registry, repository_id, request, per_call_grants, response)`
 - `rpr_ecosystem_invoke_capability(registry, request, per_call_grants, response)`
 
-The public ABI is `include/reaper/ecosystem_provider.h`. The transport/registry implementation is `src/ecosystem_provider.c`.
+The public, peer-consumable ABI is `include/reaper/ecosystem_provider.h` and depends only on the C standard headers. The Reaper-internal host permission bridge is separated into `include/reaper/ecosystem_provider_host.h`, which includes the existing host gateway types. The transport/registry implementation is `src/ecosystem_provider.c`.
 
 ## Runtime model
 
@@ -56,7 +56,7 @@ The ABI currently defines filesystem read/write, process, network, device and re
 
 ## Existing host-grant bridge
 
-The provider dispatcher also accepts the existing `ReaperHostGatewayGrantV1` through:
+The Reaper-internal provider bridge also accepts the existing `ReaperHostGatewayGrantV1` through:
 
 - `rpr_ecosystem_invoke_with_host_grant_v1(...)`
 - `rpr_ecosystem_invoke_capability_with_host_grant_v1(...)`
