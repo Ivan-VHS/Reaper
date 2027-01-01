@@ -538,18 +538,38 @@ int reaper_polyglot_provider_dispatch_v1(
                          "provider transport context ABI is unsupported");
         return -1;
     }
-    if (provider->channel == NULL || provider->max_frame_bytes == 0U ||
+    if (request->abi_version != REAPER_POLYGLOT_ABI_VERSION ||
+        request->struct_size < (uint32_t)sizeof(*request)) {
+        write_diagnostic(diagnostic, diagnostic_capacity,
+                         "provider request ABI is unsupported");
+        return -1;
+    }
+    if (provider->channel == NULL) {
+        write_diagnostic(diagnostic, diagnostic_capacity,
+                         "provider channel is required");
+        return -1;
+    }
+    if (provider->channel->abi_version != REAPER_PROVIDER_TRANSPORT_ABI_VERSION ||
+        provider->channel->struct_size < (uint32_t)sizeof(*provider->channel)) {
+        write_diagnostic(diagnostic, diagnostic_capacity,
+                         "provider channel ABI is unsupported");
+        return -1;
+    }
+    if (!valid_channel(provider->channel)) {
+        write_diagnostic(diagnostic, diagnostic_capacity,
+                         "provider channel callbacks are incomplete");
+        return -1;
+    }
+    if (provider->max_frame_bytes == 0U ||
         request->request_json == NULL || request->request_json_size == 0U ||
         request->request_json_size > (uint64_t)SIZE_MAX ||
         request->wall_time_ms == 0U) {
         write_diagnostic(diagnostic, diagnostic_capacity,
-                         "provider channel, bounded request and wall-time budget are required");
+                         "bounded request, frame limit and wall-time budget are required");
         return -1;
     }
 
-    now = provider->channel->monotonic_now_ns != NULL
-        ? provider->channel->monotonic_now_ns(provider->channel->context)
-        : 0U;
+    now = provider->channel->monotonic_now_ns(provider->channel->context);
     duration = (uint64_t)request->wall_time_ms * UINT64_C(1000000);
     if (request->wall_time_ms > UINT64_MAX / UINT64_C(1000000) ||
         now > UINT64_MAX - duration) {
