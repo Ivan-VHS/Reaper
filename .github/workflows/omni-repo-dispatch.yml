@@ -45,8 +45,8 @@ jobs:
           args=()
           if [ -n "$OMNI_TASK_ID" ]; then args+=(--task-id "$OMNI_TASK_ID"); fi
           if [ -n "$OMNI_ACCEPTANCE" ]; then args+=(--acceptance "$OMNI_ACCEPTANCE"); fi
-          reaper-c tools/omni_repo.rpr validate
-          reaper-c tools/omni_repo.rpr plan --title "$OMNI_TITLE" --summary "$OMNI_SUMMARY" --output omni_repo_task_plan.json "${args[@]}"
+          reaper-c scripts/tools/omni_repo.rpr validate
+          reaper-c scripts/tools/omni_repo.rpr plan --title "$OMNI_TITLE" --summary "$OMNI_SUMMARY" --output omni_repo_task_plan.json "${args[@]}"
       - name: Check out SAM GitHub dispatch actuator
         uses: actions/checkout@v7
         with:

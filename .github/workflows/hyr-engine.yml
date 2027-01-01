@@ -1,22 +1,22 @@
-name: HopeYouRise game runtime
+name: HopeYouRise game src/runtime
 
 on:
   pull_request:
     paths:
-      - "hyr/**"
-      - "applications/hope_you_rise/**"
+      - "src/hyr/**"
+      - "src/applications/hope_you_rise/**"
       - "docs/HYR_ENGINE_V3.md"
       - ".github/workflows/hyr-engine.yml"
-      - "reaper/lexer.rpr"
+      - "src/reaper/lexer.rpr"
       - "tests/test_lexer_operator_registry.rpr"
   push:
     branches: [main]
     paths:
-      - "hyr/**"
-      - "applications/hope_you_rise/**"
+      - "src/hyr/**"
+      - "src/applications/hope_you_rise/**"
       - "docs/HYR_ENGINE_V3.md"
       - ".github/workflows/hyr-engine.yml"
-      - "reaper/lexer.rpr"
+      - "src/reaper/lexer.rpr"
       - "tests/test_lexer_operator_registry.rpr"
   workflow_dispatch:
 
@@ -29,7 +29,7 @@ concurrency:
 
 jobs:
   portable:
-    name: HYR C17 core · ${{ matrix.os }}
+    name: HYR C17 src/core · ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
@@ -42,17 +42,17 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Configure portable game runtime
-        run: cmake -S hyr -B build/hyr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DCMAKE_INSTALL_PREFIX=build/install
+      - name: Configure portable game src/runtime
+        run: scripts/cmake -S src/hyr -B build/hyr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DCMAKE_INSTALL_PREFIX=build/install
 
-      - name: Build runtime and tests
-        run: cmake --build build/hyr --config Release --parallel 2
+      - name: Build src/runtime and tests
+        run: scripts/cmake --build build/hyr --config Release --parallel 2
 
       - name: Run CTest
         run: ctest --test-dir build/hyr -C Release --output-on-failure
 
       - name: Verify install/package layout
-        run: cmake --install build/hyr --config Release
+        run: scripts/cmake --install build/hyr --config Release
 
   optional-video-and-codecs:
     name: HYR SDL2 video and image codecs
@@ -71,18 +71,18 @@ jobs:
 
       - name: Configure optional adapters
         run: >
-          cmake -S hyr -B build/hyr-optional
+          scripts/cmake -S src/hyr -B build/hyr-optional
           -DCMAKE_BUILD_TYPE=Release
           -DBUILD_TESTING=ON
           -DHYR_ENABLE_SDL2_VIDEO_HOST=ON
           -DHYR_ENABLE_IMAGE_CODECS=ON
           -DCMAKE_INSTALL_PREFIX=build/install-optional
 
-      - name: Build optional adapters and test targets
-        run: cmake --build build/hyr-optional --config Release --parallel 2
+      - name: Build optional adapters and test src/targets
+        run: scripts/cmake --build build/hyr-optional --config Release --parallel 2
 
       - name: Run CTest
         run: ctest --test-dir build/hyr-optional -C Release --output-on-failure
 
       - name: Verify optional adapter installation
-        run: cmake --install build/hyr-optional --config Release
+        run: scripts/cmake --install build/hyr-optional --config Release

@@ -3,23 +3,23 @@ name: Runtime Error-to-Code Amplification
 on:
   pull_request:
     paths:
-      - "reaper/errors.rpr"
-      - "reaper/diagnostic_catalog.rpr"
-      - "reaper/error_to_code.rpr"
+      - "src/reaper/errors.rpr"
+      - "src/reaper/diagnostic_catalog.rpr"
+      - "src/reaper/error_to_code.rpr"
       - "tests/test_diagnostics.rpr"
       - "tests/test_error_to_code.rpr"
-      - "schemas/runtime-error-to-code.v1.schema.json"
+      - "config/schemas/runtime-error-to-code.v1.schema.json"
       - "docs/RUNTIME_ERROR_TO_CODE_AMPLIFICATION_V1.md"
       - ".github/workflows/runtime-error-to-code.yml"
   push:
     branches: [main]
     paths:
-      - "reaper/errors.rpr"
-      - "reaper/diagnostic_catalog.rpr"
-      - "reaper/error_to_code.rpr"
+      - "src/reaper/errors.rpr"
+      - "src/reaper/diagnostic_catalog.rpr"
+      - "src/reaper/error_to_code.rpr"
       - "tests/test_diagnostics.rpr"
       - "tests/test_error_to_code.rpr"
-      - "schemas/runtime-error-to-code.v1.schema.json"
+      - "config/schemas/runtime-error-to-code.v1.schema.json"
       - "docs/RUNTIME_ERROR_TO_CODE_AMPLIFICATION_V1.md"
       - ".github/workflows/runtime-error-to-code.yml"
   workflow_dispatch:
@@ -48,15 +48,15 @@ jobs:
         run: python -m unittest discover -s tests -p "test_diagnostics.rpr" -v
       - name: Test bounded error-to-code amplification
         run: python -m unittest discover -s tests -p "test_error_to_code.rpr" -v
-      - name: Compile touched runtime and test modules
-        run: python -m compileall -q reaper/errors.reaper-c reaper/diagnostic_catalog.rpr reaper/error_to_code.reaper-c tests/test_diagnostics.rpr tests/test_error_to_code.rpr
+      - name: Compile touched src/runtime and test src/modules
+        run: python -m compileall -q src/reaper/errors.reaper-c src/reaper/diagnostic_catalog.rpr src/reaper/error_to_code.reaper-c tests/test_diagnostics.rpr tests/test_error_to_code.rpr
       - name: Validate the versioned JSON schema
         run: |
           python - <<'PY'
           import json
           from pathlib import Path
 
-          path = Path("schemas/runtime-error-to-code.v1.schema.json")
+          path = Path("config/schemas/runtime-error-to-code.v1.schema.json")
           schema = json.loads(path.read_text(encoding="utf-8"))
           required = {
               "schema", "report_id", "operation_id", "input_fingerprint",

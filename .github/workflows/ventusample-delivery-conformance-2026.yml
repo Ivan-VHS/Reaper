@@ -1,15 +1,15 @@
-name: VentuSample delivery conformance 2026
+name: VentuSample delivery tests/conformance 2026
 
 on:
   push:
     branches: [main, "feature/**"]
     paths:
-      - "integrations/ventu_delivery_conformance_2026.rpr"
+      - "src/integrations/ventu_delivery_conformance_2026.rpr"
       - "tests/ventu_delivery_conformance_2026.rpr"
       - ".github/workflows/ventusample-delivery-conformance-2026.yml"
   pull_request:
     paths:
-      - "integrations/ventu_delivery_conformance_2026.rpr"
+      - "src/integrations/ventu_delivery_conformance_2026.rpr"
       - "tests/ventu_delivery_conformance_2026.rpr"
       - ".github/workflows/ventusample-delivery-conformance-2026.yml"
 
@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 jobs:
-  conformance:
+  tests/conformance:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -26,18 +26,18 @@ jobs:
           persist-credentials: false
       - name: Use Reaper toolchain (Python retired)
         run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
-      - name: Check Reaper delivery policy and fixture
+      - name: Check Reaper delivery config/policy and fixture
         run: |
           set -euo pipefail
-          python -m reaper --check integrations/ventu_delivery_conformance_2026.rpr
-          python -m reaper --check tests/ventu_delivery_conformance_2026.rpr
-      - name: Run reference-runtime conformance
+          python -m src/reaper --check src/integrations/ventu_delivery_conformance_2026.rpr
+          python -m src/reaper --check tests/ventu_delivery_conformance_2026.rpr
+      - name: Run reference-runtime tests/conformance
         run: |
           set -euo pipefail
-          python -m reaper tests/ventu_delivery_conformance_2026.rpr | tee delivery-conformance.txt
+          python -m src/reaper tests/ventu_delivery_conformance_2026.rpr | tee delivery-conformance.txt
           grep -qx "REAPER_VENTU_DELIVERY_CONFORMANCE_2026:PASS" delivery-conformance.txt
-      - name: Run bytecode-VM conformance
+      - name: Run bytecode-VM tests/conformance
         run: |
           set -euo pipefail
-          python -m reaper --engine vm tests/ventu_delivery_conformance_2026.rpr | tee delivery-conformance-vm.txt
+          python -m src/reaper --engine vm tests/ventu_delivery_conformance_2026.rpr | tee delivery-conformance-vm.txt
           grep -qx "REAPER_VENTU_DELIVERY_CONFORMANCE_2026:PASS" delivery-conformance-vm.txt

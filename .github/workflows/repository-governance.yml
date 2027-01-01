@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  governance:
+  config/governance:
     name: Repository Governance
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -29,7 +29,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Validate governance contracts
+      - name: Validate config/governance config/contracts
         shell: bash
         run: |
           set -euo pipefail
@@ -64,4 +64,4 @@ jobs:
                 .parameters.strict_required_status_checks_policy == true))
             ' "$manifest" >/dev/null
           done
-          echo "Repository governance manifests are valid."
+          echo "Repository config/governance manifests are valid."

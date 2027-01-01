@@ -4,12 +4,12 @@ on:
   push:
     branches: ["**"]
     paths:
-      - "tools/release_bundle.rpr"
+      - "scripts/tools/release_bundle.rpr"
       - "tests/test_release_bundle.rpr"
       - ".github/workflows/release-bundle-contract.yml"
   pull_request:
     paths:
-      - "tools/release_bundle.rpr"
+      - "scripts/tools/release_bundle.rpr"
       - "tests/test_release_bundle.rpr"
       - ".github/workflows/release-bundle-contract.yml"
   workflow_dispatch:
@@ -30,8 +30,8 @@ jobs:
       - uses: actions/checkout@v7
       - name: Use Reaper toolchain (Python retired)
         run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
-      - name: Compile release tooling
-        run: python -m py_compile tools/release_bundle.reaper-c tests/test_release_bundle.rpr
+      - name: Compile scripts/release tooling
+        run: python -m py_compile scripts/tools/release_bundle.reaper-c tests/test_release_bundle.rpr
       - name: Run deterministic bundle tests
         run: python -m unittest discover -s tests -p 'test_release_bundle.rpr' -v
       - name: Exercise the real CLI on a staged package
@@ -39,13 +39,13 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build/release-smoke/bin
-          printf 'release payload\n' > build/release-smoke/README.txt
-          printf 'native executable fixture\n' > build/release-smoke/bin/app.exe
-          reaper-c tools/release_bundle.rpr create \
+          printf 'scripts/release payload\n' > build/release-smoke/README.txt
+          printf 'src/native executable fixture\n' > build/release-smoke/bin/app.exe
+          reaper-c scripts/tools/release_bundle.rpr create \
             --package-dir build/release-smoke \
             --repository "$GITHUB_REPOSITORY" \
             --version v1.0.0 \
             --source-ref "$GITHUB_REF" \
             --source-commit "$GITHUB_SHA" \
             --platform test-fixture
-          reaper-c tools/release_bundle.rpr verify --package-dir build/release-smoke
+          reaper-c scripts/tools/release_bundle.rpr verify --package-dir build/release-smoke

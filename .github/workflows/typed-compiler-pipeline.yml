@@ -1,43 +1,43 @@
-name: Reaper CFG compiler and host C17 release-candidate conformance
+name: Reaper CFG compiler and host C17 release-candidate tests/conformance
 
 on:
   push:
     branches: [main, "feat/**", "integration/**"]
     paths:
-      - "selfhost/compiler.rpr"
-      - "selfhost/bootstrap_stage0_smoke.rpr"
-      - "selfhost/bootstrap_stage0_smoke_helper.rpr"
-      - "selfhost/bootstrap_subset_v1.rpr"
-      - "selfhost/bootstrap_subset_v1_tests.rpr"
+      - "src/selfhost/compiler.rpr"
+      - "src/selfhost/bootstrap_stage0_smoke.rpr"
+      - "src/selfhost/bootstrap_stage0_smoke_helper.rpr"
+      - "src/selfhost/bootstrap_subset_v1.rpr"
+      - "src/selfhost/bootstrap_subset_v1_tests.rpr"
       - "tests/test_bootstrap_stage0.rpr"
       - "tests/test_bootstrap_subset_contract.rpr"
-      - "selfhost/cfg_dominance.rpr"
-      - "selfhost/cfg_dominance_tests.rpr"
+      - "src/selfhost/cfg_dominance.rpr"
+      - "src/selfhost/cfg_dominance_tests.rpr"
       - "src/cfg_dominance.c"
-      - "include/reaper/cfg_dominance.h"
+      - "src/include/reaper/cfg_dominance.h"
       - "tests/test_cfg_dominance.c"
       - "src/universum_ir_v1.c"
-      - "include/reaper/universum_ir_v1.h"
+      - "src/include/reaper/universum_ir_v1.h"
       - "docs/UNIVERSUM_IR_V1.md"
       - "docs/UNIVERSUM_IR_V1_NATIVE_CFG.md"
-      - "CMakeLists.txt"
-      - "selfhost/compiler_pipeline.rpr"
-      - "selfhost/bootstrap_runtime_smoke.rpr"
-      - "selfhost/bootstrap_smoke_helper.rpr"
-      - "selfhost/compiler_authority.rpr"
-      - "selfhost/compiler_authority_tests.rpr"
-      - "selfhost/runtime_core.rpr"
-      - "selfhost/vm_core.rpr"
-      - "selfhost/native_backend_core.rpr"
-      - "selfhost/execution_kernel.rpr"
-      - "selfhost/execution_kernel_tests.rpr"
-      - "selfhost/execution_kernel_native_smoke.rpr"
-      - "selfhost/execution_kernel_v2_tests.rpr"
-      - "selfhost/execution_kernel_native_smoke_v2.rpr"
-      - "selfhost/lexer_core.rpr"
-      - "selfhost/program_parser_core.rpr"
-      - "selfhost/typed_ast_core.rpr"
-      - "selfhost/ir_core.rpr"
+      - "scripts/CMakeLists.txt"
+      - "src/selfhost/compiler_pipeline.rpr"
+      - "src/selfhost/bootstrap_runtime_smoke.rpr"
+      - "src/selfhost/bootstrap_smoke_helper.rpr"
+      - "src/selfhost/compiler_authority.rpr"
+      - "src/selfhost/compiler_authority_tests.rpr"
+      - "src/selfhost/runtime_core.rpr"
+      - "src/selfhost/vm_core.rpr"
+      - "src/selfhost/native_backend_core.rpr"
+      - "src/selfhost/execution_kernel.rpr"
+      - "src/selfhost/execution_kernel_tests.rpr"
+      - "src/selfhost/execution_kernel_native_smoke.rpr"
+      - "src/selfhost/execution_kernel_v2_tests.rpr"
+      - "src/selfhost/execution_kernel_native_smoke_v2.rpr"
+      - "src/selfhost/lexer_core.rpr"
+      - "src/selfhost/program_parser_core.rpr"
+      - "src/selfhost/typed_ast_core.rpr"
+      - "src/selfhost/ir_core.rpr"
       - "tests/test_selfhost_execution_kernel_v2.rpr"
       - "tests/test_self_hosting.rpr"
       - "docs/COMPILER_PIPELINE_V1.md"
@@ -45,79 +45,79 @@ on:
       - "docs/SELFHOST_EXECUTION_KERNEL_V1.md"
       - "docs/SELF_HOSTING_BOOTSTRAP.md"
       - "docs/REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md"
-      - "selfhost/compiler_c17_smoke.rpr"
+      - "src/selfhost/compiler_c17_smoke.rpr"
       - "tests/test_selfhost_c17_codegen.rpr"
       - "tests/test_selfhost_compiler_cli.rpr"
       - "tests/test_compiler_runtime.c"
       - "src/compiler_runtime.c"
-      - "include/reaper/compiler_runtime.h"
-      - "reaper/selfhost_compiler.rpr"
-      - "reaper/runtime.rpr"
-      - "reaper/__init__.rpr"
-      - "reaper/system_functions.rpr"
-      - "reaper/modules.rpr"
-      - "reaper/lexer.rpr"
-      - "reaper/parser.rpr"
-      - "reaper/ir.rpr"
-      - "reaper/vm.rpr"
-      - "reaper/memory.rpr"
-      - "reaper/source.rpr"
-      - "reaper/language_service.rpr"
+      - "src/include/reaper/compiler_runtime.h"
+      - "src/reaper/selfhost_compiler.rpr"
+      - "src/reaper/runtime.rpr"
+      - "src/reaper/__init__.rpr"
+      - "src/reaper/system_functions.rpr"
+      - "src/reaper/modules.rpr"
+      - "src/reaper/lexer.rpr"
+      - "src/reaper/parser.rpr"
+      - "src/reaper/ir.rpr"
+      - "src/reaper/vm.rpr"
+      - "src/reaper/memory.rpr"
+      - "src/reaper/source.rpr"
+      - "src/reaper/language_service.rpr"
       - "tests/test_language_service.rpr"
       - "tests/test_source_buffer.rpr"
       - "tests/test_language_v2.rpr"
       - "tests/test_resources.rpr"
       - "tests/test_streaming_runtime.rpr"
       - "tests/test_system_functions.rpr"
-      - "pyproject.toml"
-      - "selfhost/typed_ir.rpr"
-      - "selfhost/generic_types.rpr"
-      - "selfhost/typed_lowering.rpr"
-      - "selfhost/native_abi.rpr"
-      - "selfhost/bytecode.rpr"
-      - "selfhost/bytecode_vm.rpr"
-      - "selfhost/bytecode_vm_tests.rpr"
-      - "selfhost/object_pipeline_contract.rpr"
-      - "selfhost/rupture_backend_contract.rpr"
-      - "selfhost/rupture_backend_contract_tests.rpr"
-      - "language/rupture_*.json"
-      - "conformance/rupture/**"
+      - "scripts/pyproject.toml"
+      - "src/selfhost/typed_ir.rpr"
+      - "src/selfhost/generic_types.rpr"
+      - "src/selfhost/typed_lowering.rpr"
+      - "src/selfhost/native_abi.rpr"
+      - "src/selfhost/bytecode.rpr"
+      - "src/selfhost/bytecode_vm.rpr"
+      - "src/selfhost/bytecode_vm_tests.rpr"
+      - "src/selfhost/object_pipeline_contract.rpr"
+      - "src/selfhost/rupture_backend_contract.rpr"
+      - "src/selfhost/rupture_backend_contract_tests.rpr"
+      - "src/language/rupture_*.json"
+      - "tests/conformance/rupture/**"
       - "docs/REAPER_RUPTURE_BACKEND_V1.md"
-      - "selfhost/*_tests.rpr"
-      - "examples/native_target_runtime_smoke.rpr"
+      - "src/selfhost/*_tests.rpr"
+      - "config/examples/native_target_runtime_smoke.rpr"
       - ".github/workflows/typed-compiler-pipeline.yml"
   pull_request:
     paths:
-      - "selfhost/cfg_dominance.rpr"
-      - "selfhost/cfg_dominance_tests.rpr"
+      - "src/selfhost/cfg_dominance.rpr"
+      - "src/selfhost/cfg_dominance_tests.rpr"
       - "src/cfg_dominance.c"
-      - "include/reaper/cfg_dominance.h"
+      - "src/include/reaper/cfg_dominance.h"
       - "tests/test_cfg_dominance.c"
       - "src/universum_ir_v1.c"
-      - "include/reaper/universum_ir_v1.h"
+      - "src/include/reaper/universum_ir_v1.h"
       - "docs/UNIVERSUM_IR_V1.md"
       - "docs/UNIVERSUM_IR_V1_NATIVE_CFG.md"
-      - "CMakeLists.txt"
-      - "selfhost/compiler.rpr"
-      - "selfhost/bootstrap_stage0_smoke.rpr"
-      - "selfhost/bootstrap_stage0_smoke_helper.rpr"
-      - "selfhost/bootstrap_subset_v1.rpr"
-      - "selfhost/bootstrap_subset_v1_tests.rpr"
-      - "selfhost/compiler_pipeline.rpr"
-      - "selfhost/bootstrap_runtime_smoke.rpr"
-      - "selfhost/bootstrap_smoke_helper.rpr"
-      - "selfhost/runtime_core.rpr"
-      - "selfhost/vm_core.rpr"
-      - "selfhost/native_backend_core.rpr"
-      - "selfhost/execution_kernel.rpr"
-      - "selfhost/execution_kernel_tests.rpr"
-      - "selfhost/execution_kernel_native_smoke.rpr"
-      - "selfhost/execution_kernel_v2_tests.rpr"
-      - "selfhost/execution_kernel_native_smoke_v2.rpr"
-      - "selfhost/lexer_core.rpr"
-      - "selfhost/program_parser_core.rpr"
-      - "selfhost/typed_ast_core.rpr"
-      - "selfhost/ir_core.rpr"
+      - "scripts/CMakeLists.txt"
+      - "src/selfhost/compiler.rpr"
+      - "src/selfhost/bootstrap_stage0_smoke.rpr"
+      - "src/selfhost/bootstrap_stage0_smoke_helper.rpr"
+      - "src/selfhost/bootstrap_subset_v1.rpr"
+      - "src/selfhost/bootstrap_subset_v1_tests.rpr"
+      - "src/selfhost/compiler_pipeline.rpr"
+      - "src/selfhost/bootstrap_runtime_smoke.rpr"
+      - "src/selfhost/bootstrap_smoke_helper.rpr"
+      - "src/selfhost/runtime_core.rpr"
+      - "src/selfhost/vm_core.rpr"
+      - "src/selfhost/native_backend_core.rpr"
+      - "src/selfhost/execution_kernel.rpr"
+      - "src/selfhost/execution_kernel_tests.rpr"
+      - "src/selfhost/execution_kernel_native_smoke.rpr"
+      - "src/selfhost/execution_kernel_v2_tests.rpr"
+      - "src/selfhost/execution_kernel_native_smoke_v2.rpr"
+      - "src/selfhost/lexer_core.rpr"
+      - "src/selfhost/program_parser_core.rpr"
+      - "src/selfhost/typed_ast_core.rpr"
+      - "src/selfhost/ir_core.rpr"
       - "tests/test_selfhost_execution_kernel.rpr"
       - "tests/test_selfhost_execution_kernel_v2.rpr"
       - "tests/test_self_hosting.rpr"
@@ -126,43 +126,43 @@ on:
       - "docs/SELFHOST_EXECUTION_KERNEL_V1.md"
       - "docs/SELF_HOSTING_BOOTSTRAP.md"
       - "docs/REAPER_SEMANTIC_CORE_MIGRATION_ROADMAP.md"
-      - "selfhost/compiler_c17_smoke.rpr"
+      - "src/selfhost/compiler_c17_smoke.rpr"
       - "tests/test_selfhost_c17_codegen.rpr"
       - "tests/test_selfhost_compiler_cli.rpr"
       - "tests/test_compiler_runtime.c"
       - "src/compiler_runtime.c"
-      - "include/reaper/compiler_runtime.h"
-      - "reaper/selfhost_compiler.rpr"
-      - "reaper/runtime.rpr"
-      - "reaper/__init__.rpr"
-      - "reaper/system_functions.rpr"
-      - "reaper/modules.rpr"
-      - "reaper/lexer.rpr"
-      - "reaper/parser.rpr"
-      - "reaper/ir.rpr"
-      - "reaper/vm.rpr"
-      - "reaper/memory.rpr"
-      - "reaper/source.rpr"
-      - "reaper/language_service.rpr"
+      - "src/include/reaper/compiler_runtime.h"
+      - "src/reaper/selfhost_compiler.rpr"
+      - "src/reaper/runtime.rpr"
+      - "src/reaper/__init__.rpr"
+      - "src/reaper/system_functions.rpr"
+      - "src/reaper/modules.rpr"
+      - "src/reaper/lexer.rpr"
+      - "src/reaper/parser.rpr"
+      - "src/reaper/ir.rpr"
+      - "src/reaper/vm.rpr"
+      - "src/reaper/memory.rpr"
+      - "src/reaper/source.rpr"
+      - "src/reaper/language_service.rpr"
       - "tests/test_language_service.rpr"
       - "tests/test_source_buffer.rpr"
       - "tests/test_language_v2.rpr"
       - "tests/test_resources.rpr"
       - "tests/test_streaming_runtime.rpr"
       - "tests/test_system_functions.rpr"
-      - "pyproject.toml"
-      - "selfhost/typed_ir.rpr"
-      - "selfhost/generic_types.rpr"
-      - "selfhost/typed_lowering.rpr"
-      - "selfhost/native_abi.rpr"
-      - "selfhost/object_pipeline_contract.rpr"
-      - "selfhost/rupture_backend_contract.rpr"
-      - "selfhost/rupture_backend_contract_tests.rpr"
-      - "language/rupture_*.json"
-      - "conformance/rupture/**"
+      - "scripts/pyproject.toml"
+      - "src/selfhost/typed_ir.rpr"
+      - "src/selfhost/generic_types.rpr"
+      - "src/selfhost/typed_lowering.rpr"
+      - "src/selfhost/native_abi.rpr"
+      - "src/selfhost/object_pipeline_contract.rpr"
+      - "src/selfhost/rupture_backend_contract.rpr"
+      - "src/selfhost/rupture_backend_contract_tests.rpr"
+      - "src/language/rupture_*.json"
+      - "tests/conformance/rupture/**"
       - "docs/REAPER_RUPTURE_BACKEND_V1.md"
-      - "selfhost/*_tests.rpr"
-      - "examples/native_target_runtime_smoke.rpr"
+      - "src/selfhost/*_tests.rpr"
+      - "config/examples/native_target_runtime_smoke.rpr"
       - ".github/workflows/typed-compiler-pipeline.yml"
   workflow_dispatch:
 
@@ -179,44 +179,44 @@ jobs:
         run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
       - name: Execute stage-zero functions, loops, lists, imports and output smoke
         run: |
-          output="$(python -m reaper selfhost/bootstrap_stage0_smoke.rpr)"
+          output="$(python -m src/reaper src/selfhost/bootstrap_stage0_smoke.rpr)"
           test "$output" = "BOOTSTRAP_STAGE0_SMOKE_OK"
-      - name: Execute the versioned self-host bootstrap subset contract
-        run: python -m reaper selfhost/bootstrap_subset_v1_tests.rpr
-      - name: Verify bootstrap source imports, parser coverage and builtin inventory
+      - name: Execute the versioned self-host scripts/bootstrap subset contract
+        run: python -m src/reaper src/selfhost/bootstrap_subset_v1_tests.rpr
+      - name: Verify scripts/bootstrap source imports, parser coverage and builtin inventory
         run: python -m unittest discover -s tests -p test_bootstrap_subset_contract.rpr
       - name: Execute Canonical Typed IR and SourceMap checks
-        run: python -m reaper selfhost/typed_ir_tests.rpr
-      - name: Execute Reaper CFG dominator analysis conformance
-        run: python -m reaper selfhost/cfg_dominance_tests.rpr
-      - name: Compile and execute the native C17 CFG dominator fixture
+        run: python -m src/reaper src/selfhost/typed_ir_tests.rpr
+      - name: Execute Reaper CFG dominator analysis tests/conformance
+        run: python -m src/reaper src/selfhost/cfg_dominance_tests.rpr
+      - name: Compile and execute the src/native C17 CFG dominator fixture
         run: |
           mkdir -p build
-          cc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror -I include src/cfg_dominance.c tests/test_cfg_dominance.c -o build/reaper-cfg-dominance
+          cc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror -I src/include src/cfg_dominance.c tests/test_cfg_dominance.c -o build/reaper-cfg-dominance
           ./build/reaper-cfg-dominance
-      - name: Compile and execute the native Universum IR v1 scalar/CFG verifier
+      - name: Compile and execute the src/native Universum IR v1 scalar/CFG verifier
         run: |
           mkdir -p build
-          cc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror -I include src/cfg_dominance.c src/universum_ir_v1.c tests/test_cfg_dominance.c -o build/reaper-universum-ir-v1
+          cc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror -I src/include src/cfg_dominance.c src/universum_ir_v1.c tests/test_cfg_dominance.c -o build/reaper-universum-ir-v1
           ./build/reaper-universum-ir-v1
-      - name: Verify Reaper-only bootstrap admission and stage ordering
-        run: python -m reaper selfhost/bootstrap_contract_tests.rpr
+      - name: Verify Reaper-only scripts/bootstrap admission and stage ordering
+        run: python -m src/reaper src/selfhost/bootstrap_contract_tests.rpr
       - name: Verify the integrated Stage-0 CLI module and control-flow smoke
         run: python -m unittest discover -s tests -p test_bootstrap_stage0.rpr -v
-      - name: Execute Reaper-authored CFG and C17 compiler conformance
-        run: python -m reaper selfhost/compiler_pipeline.rpr
+      - name: Execute Reaper-authored CFG and C17 compiler tests/conformance
+        run: python -m src/reaper src/selfhost/compiler_pipeline.rpr
       - name: Smoke-test reference functions, loops, lists, imports and output
         run: |
-          python -m reaper selfhost/bootstrap_runtime_smoke.rpr > bootstrap-runtime-smoke.txt
+          python -m src/reaper src/selfhost/bootstrap_runtime_smoke.rpr > bootstrap-runtime-smoke.txt
           grep -qx "12" bootstrap-runtime-smoke.txt
           grep -qx "REAPER_BOOTSTRAP_RUNTIME_SMOKE:PASS" bootstrap-runtime-smoke.txt
       - name: Verify Reaper-owned compiler authority contract
-        run: python -m reaper selfhost/compiler_authority_tests.rpr
-      - name: Verify Reaper-only bootstrap admission contract
-        run: python -m reaper selfhost/bootstrap_contract_tests.rpr
+        run: python -m src/reaper src/selfhost/compiler_authority_tests.rpr
+      - name: Verify Reaper-only scripts/bootstrap admission contract
+        run: python -m src/reaper src/selfhost/bootstrap_contract_tests.rpr
       - name: Exercise the public self-host compiler CLI end to end
         run: python -m unittest discover -s tests -p test_selfhost_compiler_cli.rpr
-      - name: Verify reference runtime system function services
+      - name: Verify reference src/runtime system function services
         run: python -m unittest discover -s tests -p test_system_functions.rpr
       - name: Verify strict numeric, result and timestamp builtins
         run: python -m unittest discover -s tests -p test_streaming_runtime.rpr
@@ -226,31 +226,31 @@ jobs:
         run: python -m unittest discover -s tests -p test_resources.rpr
       - name: Verify source buffers, byte spans and UTF-16 LSP projection
         run: python -m unittest discover -s tests -p test_source_buffer.rpr
-      - name: Verify language service and LSP integration
+      - name: Verify src/language service and LSP integration
         run: python -m unittest discover -s tests -p test_language_service.rpr
-      - name: Verify language service and LSP integration
+      - name: Verify src/language service and LSP integration
         run: python -m unittest discover -s tests -p test_language_service.rpr
       - name: Compile and execute the generated C17 control-flow program
         run: python -m unittest discover -s tests -p test_selfhost_c17_codegen.rpr
       - name: Execute generic, constraint and interface checks
-        run: python -m reaper selfhost/generic_types_tests.rpr
+        run: python -m src/reaper src/selfhost/generic_types_tests.rpr
       - name: Execute HIR, MIR and LIR lowering checks
-        run: python -m reaper selfhost/typed_lowering_tests.rpr
-      - name: Execute Rupture symbolic backend registry contract checks
-        run: python -m reaper selfhost/rupture_backend_contract_tests.rpr
+        run: python -m src/reaper src/selfhost/typed_lowering_tests.rpr
+      - name: Execute Rupture symbolic src/backend registry contract checks
+        run: python -m src/reaper src/selfhost/rupture_backend_contract_tests.rpr
       - name: Execute aggregate ABI classification checks
-        run: python -m reaper selfhost/native_abi_tests.rpr
-      - name: Execute Reaper-authored expression bytecode VM on the reference runtime
-        run: python -m reaper selfhost/bytecode_vm_tests.rpr
+        run: python -m src/reaper src/selfhost/native_abi_tests.rpr
+      - name: Execute Reaper-authored expression bytecode VM on the reference src/runtime
+        run: python -m src/reaper src/selfhost/bytecode_vm_tests.rpr
       - name: Execute Reaper-authored expression bytecode VM on the bytecode VM
-        run: python -m reaper --engine vm selfhost/bytecode_vm_tests.rpr
+        run: python -m src/reaper --engine vm src/selfhost/bytecode_vm_tests.rpr
       - name: Execute fail-closed ELF/PE/linker/loader boundary checks
-        run: python -m reaper selfhost/object_pipeline_tests.rpr
-      - name: Validate target runtime smoke source
-        run: python -m reaper --check examples/native_target_runtime_smoke.rpr
+        run: python -m src/reaper src/selfhost/object_pipeline_tests.rpr
+      - name: Validate target src/runtime smoke source
+        run: python -m src/reaper --check config/examples/native_target_runtime_smoke.rpr
 
   native-host-runtime:
-    name: Native host runtime (${{ matrix.runner }})
+    name: Native host src/runtime (${{ matrix.runner }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 8
     strategy:
@@ -273,15 +273,15 @@ jobs:
         shell: bash
         run: |
           mkdir -p build
-          python -m reaper examples/native_target_runtime_smoke.rpr --native build/native-target-smoke
-      - name: Execute the produced native binary
+          python -m src/reaper config/examples/native_target_runtime_smoke.rpr --native build/native-target-smoke
+      - name: Execute the produced src/native binary
         shell: bash
         run: |
           ./build/native-target-smoke > build/native-target-smoke.out
           test "$(cat build/native-target-smoke.out)" = "42"
 
   native-windows-host-runtime:
-    name: Native host runtime (windows-latest)
+    name: Native host src/runtime (windows-latest)
     runs-on: windows-latest
     timeout-minutes: 12
     steps:
@@ -301,12 +301,12 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force build | Out-Null
-          python -m reaper examples/native_target_runtime_smoke.rpr --native build/native-target-smoke.exe --cc C:\msys64\mingw64\bin\gcc.exe
+          python -m src/reaper config/examples/native_target_runtime_smoke.rpr --native build/native-target-smoke.exe --cc C:\msys64\mingw64\bin\gcc.exe
       - name: Execute the produced Windows binary
         shell: pwsh
         run: |
           $output = & .\build\native-target-smoke.exe
           if ($LASTEXITCODE -ne 0 -or (($output -join "`n").Trim() -ne "42")) {
-            Write-Error "Unexpected native output: $output"
+            Write-Error "Unexpected src/native output: $output"
             exit 1
           }

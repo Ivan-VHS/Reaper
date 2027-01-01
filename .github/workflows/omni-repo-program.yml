@@ -4,16 +4,16 @@ on:
   push:
     branches: [main, "omni-repo/**"]
     paths:
-      - "ecosystem/github_fleet.v1.json"
-      - "ecosystem/github_fleet.v1.rpr"
-      - "tools/omni_repo.rpr"
+      - "src/ecosystem/github_fleet.v1.json"
+      - "src/ecosystem/github_fleet.v1.rpr"
+      - "scripts/tools/omni_repo.rpr"
       - "tests/ecosystem/test_omni_repo.rpr"
       - ".github/workflows/omni-repo-program.yml"
   pull_request:
     paths:
-      - "ecosystem/github_fleet.v1.json"
-      - "ecosystem/github_fleet.v1.rpr"
-      - "tools/omni_repo.rpr"
+      - "src/ecosystem/github_fleet.v1.json"
+      - "src/ecosystem/github_fleet.v1.rpr"
+      - "scripts/tools/omni_repo.rpr"
       - "tests/ecosystem/test_omni_repo.rpr"
       - ".github/workflows/omni-repo-program.yml"
   workflow_dispatch:
@@ -32,6 +32,6 @@ jobs:
       - name: Use Reaper toolchain (Python retired)
         run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
       - name: Validate the complete roster
-        run: reaper-c tools/omni_repo.rpr validate
-      - name: Run planner conformance tests
+        run: reaper-c scripts/tools/omni_repo.rpr validate
+      - name: Run planner tests/conformance tests
         run: python -m unittest tests.ecosystem.test_omni_repo -v

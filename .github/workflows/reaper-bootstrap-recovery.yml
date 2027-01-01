@@ -1,12 +1,12 @@
-name: Reaper bootstrap recovery
+name: Reaper scripts/bootstrap recovery
 
 on:
   push:
     branches: [main, "feat/**", "integration/**"]
     paths:
-      - "reaper/cli.rpr"
-      - "reaper/parser.rpr"
-      - "selfhost/**"
+      - "src/reaper/cli.rpr"
+      - "src/reaper/parser.rpr"
+      - "src/selfhost/**"
       - "tests/test_bootstrap_recovery.rpr"
       - "tests/test_cli_operators.rpr"
       - "tests/test_parser_block_spans.rpr"
@@ -14,9 +14,9 @@ on:
       - ".github/workflows/reaper-bootstrap-recovery.yml"
   pull_request:
     paths:
-      - "reaper/cli.rpr"
-      - "reaper/parser.rpr"
-      - "selfhost/**"
+      - "src/reaper/cli.rpr"
+      - "src/reaper/parser.rpr"
+      - "src/selfhost/**"
       - "tests/test_bootstrap_recovery.rpr"
       - "tests/test_cli_operators.rpr"
       - "tests/test_parser_block_spans.rpr"
@@ -36,7 +36,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Use Reaper toolchain (Python retired)
         run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
-      - name: Install the current reference bootstrap host
+      - name: Install the current reference scripts/bootstrap host
         run: python -m pip install -e .
       - name: Verify CLI and parser recovery regressions
         run: |
@@ -46,33 +46,33 @@ jobs:
         run: |
           set -euo pipefail
           expected_compiler="$(printf '%s\n' 'import "ir_core.rpr" as ir' 'import "lexer_core.rpr" as lexer' 'import "optimizer_core.rpr" as optimizer' 'import "program_parser_core.rpr" as parser' 'import "typed_ast_core.rpr" as typed_ast' | LC_ALL=C sort)"
-          actual_compiler="$(grep -F 'import "' selfhost/compiler.rpr | LC_ALL=C sort)"
+          actual_compiler="$(grep -F 'import "' src/selfhost/compiler.rpr | LC_ALL=C sort)"
           if [[ "$actual_compiler" != "$expected_compiler" ]]; then
             printf 'Unexpected compiler-core imports. Expected:\n%s\nActual:\n%s\n' "$expected_compiler" "$actual_compiler" >&2
             exit 1
           fi
-          test "$(grep -F 'import "' selfhost/compiler_authority.rpr)" = 'import "compiler.rpr" as compiler'
-          for source in selfhost/lexer_core.rpr selfhost/program_parser_core.rpr selfhost/typed_ast_core.rpr selfhost/ir_core.rpr selfhost/optimizer_core.rpr; do
+          test "$(grep -F 'import "' src/selfhost/compiler_authority.rpr)" = 'import "compiler.rpr" as compiler'
+          for source in src/selfhost/lexer_core.rpr src/selfhost/program_parser_core.rpr src/selfhost/typed_ast_core.rpr src/selfhost/ir_core.rpr src/selfhost/optimizer_core.rpr; do
             if grep -nF 'import "' "$source"; then
-              printf 'Leaf bootstrap module gained an undeclared import: %s\n' "$source" >&2
+              printf 'Leaf scripts/bootstrap module gained an undeclared import: %s\n' "$source" >&2
               exit 1
             fi
           done
-          for source in selfhost/lexer_core.rpr selfhost/program_parser_core.rpr selfhost/typed_ast_core.rpr selfhost/ir_core.rpr selfhost/optimizer_core.rpr selfhost/compiler.rpr selfhost/compiler_authority.rpr; do
+          for source in src/selfhost/lexer_core.rpr src/selfhost/program_parser_core.rpr src/selfhost/typed_ast_core.rpr src/selfhost/ir_core.rpr src/selfhost/optimizer_core.rpr src/selfhost/compiler.rpr src/selfhost/compiler_authority.rpr; do
             test -s "$source"
           done
       - name: Execute the Reaper-authored compiler pipeline
-        run: python -m reaper selfhost/compiler_pipeline.rpr
-      - name: Execute the Reaper-owned bootstrap contract tests
-        run: python -m reaper selfhost/bootstrap_contract_tests.rpr
+        run: python -m src/reaper src/selfhost/compiler_pipeline.rpr
+      - name: Execute the Reaper-owned scripts/bootstrap contract tests
+        run: python -m src/reaper src/selfhost/bootstrap_contract_tests.rpr
       - name: Validate the frozen bootstrap-subset profile
-        run: python -m reaper selfhost/bootstrap_subset_tests.rpr
-      - name: Validate native module-link contracts
-        run: python -m reaper selfhost/module_link_plan_tests.rpr
+        run: python -m src/reaper src/selfhost/bootstrap_subset_tests.rpr
+      - name: Validate src/native module-link config/contracts
+        run: python -m src/reaper src/selfhost/module_link_plan_tests.rpr
       - name: Run compiler Stage0 corpus
-        run: python -m reaper selfhost/compiler_stage_corpus.rpr
-      - name: Run the Reaper-native bootstrap test manifest
-        run: python -m reaper selfhost/reaper_test_runner.rpr
+        run: python -m src/reaper src/selfhost/compiler_stage_corpus.rpr
+      - name: Run the Reaper-native scripts/bootstrap test manifest
+        run: python -m src/reaper src/selfhost/reaper_test_runner.rpr
       - name: Compile and execute both generated C17 smoke programs
         run: python -m unittest tests.test_selfhost_c17_codegen -v
       - name: Verify the self-host compiler CLI

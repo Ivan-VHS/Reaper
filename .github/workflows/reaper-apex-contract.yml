@@ -1,27 +1,27 @@
-name: Reaper APEX governance contract
+name: Reaper APEX config/governance contract
 
 on:
   pull_request:
     paths:
-      - "AGENTS.md"
-      - "SYSTEM_CONTEXT.prompt"
+      - "docs/AGENTS.md"
+      - "docs/SYSTEM_CONTEXT.prompt"
       - "README.md"
       - ".github/copilot-instructions.md"
       - ".github/PULL_REQUEST_TEMPLATE.md"
       - ".github/workflows/reaper-apex-contract.yml"
-      - ".architecture/reaper-apex.policy.v1.json"
+      - "config/.architecture/reaper-apex.policy.v1.json"
       - "docs/REAPER_APEX_UNIVERSAL_EVOLUTION_SYSTEM_V1.md"
       - "scripts/check_reaper_apex_contract.rpr"
   push:
     branches: [main]
     paths:
-      - "AGENTS.md"
-      - "SYSTEM_CONTEXT.prompt"
+      - "docs/AGENTS.md"
+      - "docs/SYSTEM_CONTEXT.prompt"
       - "README.md"
       - ".github/copilot-instructions.md"
       - ".github/PULL_REQUEST_TEMPLATE.md"
       - ".github/workflows/reaper-apex-contract.yml"
-      - ".architecture/reaper-apex.policy.v1.json"
+      - "config/.architecture/reaper-apex.policy.v1.json"
       - "docs/REAPER_APEX_UNIVERSAL_EVOLUTION_SYSTEM_V1.md"
       - "scripts/check_reaper_apex_contract.rpr"
   workflow_dispatch:
@@ -35,7 +35,7 @@ concurrency:
 
 jobs:
   governance-contract:
-    name: Validate APEX governance wiring
+    name: Validate APEX config/governance wiring
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

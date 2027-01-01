@@ -4,29 +4,29 @@ on:
   push:
     branches: [main, "feature/**"]
     paths:
-      - "include/reaper/ventu_delivery.h"
+      - "src/include/reaper/ventu_delivery.h"
       - "src/ventu_delivery.c"
       - "tests/test_ventu_delivery.c"
-      - "integrations/ventu_release_admission_2026.rpr"
+      - "src/integrations/ventu_release_admission_2026.rpr"
       - "tests/ventu_release_admission_2026.rpr"
-      - "schemas/ventu.delivery-profile.v1.schema.json"
-      - "schemas/reaper.ventu-native-delivery-report.v1.schema.json"
-      - "schemas/ventusample.quality-receipt.v1.schema.json"
+      - "config/schemas/ventu.delivery-profile.v1.schema.json"
+      - "config/schemas/reaper.ventu-native-delivery-report.v1.schema.json"
+      - "config/schemas/ventusample.quality-receipt.v1.schema.json"
       - "tests/test_ventu_delivery_schemas.rpr"
-      - "CMakeLists.txt"
+      - "scripts/CMakeLists.txt"
       - ".github/workflows/ventu-delivery-assurance-2026.yml"
   pull_request:
     paths:
-      - "include/reaper/ventu_delivery.h"
+      - "src/include/reaper/ventu_delivery.h"
       - "src/ventu_delivery.c"
       - "tests/test_ventu_delivery.c"
-      - "integrations/ventu_release_admission_2026.rpr"
+      - "src/integrations/ventu_release_admission_2026.rpr"
       - "tests/ventu_release_admission_2026.rpr"
-      - "schemas/ventu.delivery-profile.v1.schema.json"
-      - "schemas/reaper.ventu-native-delivery-report.v1.schema.json"
-      - "schemas/ventusample.quality-receipt.v1.schema.json"
+      - "config/schemas/ventu.delivery-profile.v1.schema.json"
+      - "config/schemas/reaper.ventu-native-delivery-report.v1.schema.json"
+      - "config/schemas/ventusample.quality-receipt.v1.schema.json"
       - "tests/test_ventu_delivery_schemas.rpr"
-      - "CMakeLists.txt"
+      - "scripts/CMakeLists.txt"
       - ".github/workflows/ventu-delivery-assurance-2026.yml"
 
 permissions:
@@ -46,53 +46,53 @@ jobs:
         run: |
           set -euo pipefail
           python -m pip install --disable-pip-version-check "jsonschema>=4.23,<5"
-      - name: Validate delivery schemas and examples
+      - name: Validate delivery config/schemas and config/examples
         run: |
           set -euo pipefail
           python -m unittest discover -s tests -p 'test_ventu_delivery_schemas.rpr' -v
-      - name: Configure Reaper native build
+      - name: Configure Reaper src/native build
         run: |
           set -euo pipefail
-          cmake -S . -B build -DREAPER_BUILD_TESTS=ON -DREAPER_BUILD_FUZZERS=OFF
-      - name: Build native delivery evidence gate
+          scripts/cmake -S . -B build -DREAPER_BUILD_TESTS=ON -DREAPER_BUILD_FUZZERS=OFF
+      - name: Build src/native delivery evidence gate
         run: |
           set -euo pipefail
-          cmake --build build --target reaper-ventu-delivery-tests --parallel 2
-      - name: Run native C17 delivery tests
+          scripts/cmake --build build --target reaper-ventu-delivery-tests --parallel 2
+      - name: Run src/native C17 delivery tests
         run: |
           set -euo pipefail
           ctest --test-dir build --output-on-failure -R '^native-ventusample-delivery-assurance-v1
         run: |
           set -euo pipefail
-          python -m reaper --check integrations/ventu_release_admission_2026.rpr
-          python -m reaper --check tests/ventu_release_admission_2026.rpr
-      - name: Run reference-runtime release admission tests
+          python -m src/reaper --check src/integrations/ventu_release_admission_2026.rpr
+          python -m src/reaper --check tests/ventu_release_admission_2026.rpr
+      - name: Run reference-runtime scripts/release admission tests
         run: |
           set -euo pipefail
-          python -m reaper tests/ventu_release_admission_2026.rpr | tee delivery-admission.txt
+          python -m src/reaper tests/ventu_release_admission_2026.rpr | tee delivery-admission.txt
           grep -qx "REAPER_VENTU_RELEASE_ADMISSION_2026:PASS" delivery-admission.txt
-      - name: Run bytecode-VM release admission tests
+      - name: Run bytecode-VM scripts/release admission tests
         run: |
           set -euo pipefail
-          python -m reaper --engine vm tests/ventu_release_admission_2026.rpr | tee delivery-admission-vm.txt
+          python -m src/reaper --engine vm tests/ventu_release_admission_2026.rpr | tee delivery-admission-vm.txt
           grep -qx "REAPER_VENTU_RELEASE_ADMISSION_2026:PASS" delivery-admission-vm.txt
 
-      - name: Validate receipt emitted by the native C17 test
+      - name: Validate receipt emitted by the src/native C17 test
         run: |
           set -euo pipefail
           python -m unittest discover -s tests -p 'test_ventu_delivery_schemas.rpr' -v
-      - name: Check Reaper release policy and fixture
+      - name: Check Reaper scripts/release config/policy and fixture
         run: |
           set -euo pipefail
-          python -m reaper --check integrations/ventu_release_admission_2026.rpr
-          python -m reaper --check tests/ventu_release_admission_2026.rpr
-      - name: Run reference-runtime release admission tests
+          python -m src/reaper --check src/integrations/ventu_release_admission_2026.rpr
+          python -m src/reaper --check tests/ventu_release_admission_2026.rpr
+      - name: Run reference-runtime scripts/release admission tests
         run: |
           set -euo pipefail
-          python -m reaper tests/ventu_release_admission_2026.rpr | tee delivery-admission.txt
+          python -m src/reaper tests/ventu_release_admission_2026.rpr | tee delivery-admission.txt
           grep -qx "REAPER_VENTU_RELEASE_ADMISSION_2026:PASS" delivery-admission.txt
-      - name: Run bytecode-VM release admission tests
+      - name: Run bytecode-VM scripts/release admission tests
         run: |
           set -euo pipefail
-          python -m reaper --engine vm tests/ventu_release_admission_2026.rpr | tee delivery-admission-vm.txt
+          python -m src/reaper --engine vm tests/ventu_release_admission_2026.rpr | tee delivery-admission-vm.txt
           grep -qx "REAPER_VENTU_RELEASE_ADMISSION_2026:PASS" delivery-admission-vm.txt

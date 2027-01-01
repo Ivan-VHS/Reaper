@@ -2,31 +2,31 @@ name: Native Python-absent build
 
 on:
   push:
-    branches: [main, migration/reaper-native-python-exit-v1]
+    branches: [main, config/migration/reaper-native-python-exit-v1]
     paths:
-      - "CMakeLists.txt"
-      - "include/reaper/stdlib_host.h"
+      - "scripts/CMakeLists.txt"
+      - "src/include/reaper/stdlib_host.h"
       - "src/stdlib_host.c"
       - "tests/test_stdlib_host.c"
-      - "stdlib/**"
-      - "selfhost/**"
+      - "src/stdlib/**"
+      - "src/selfhost/**"
       - ".github/workflows/native-python-absent.yml"
   pull_request:
     branches: [main]
     paths:
-      - "CMakeLists.txt"
-      - "cmake/**"
-      - "reaper/**"
-      - "selfhost/**"
-      - "migration/**"
-      - "include/**"
+      - "scripts/CMakeLists.txt"
+      - "scripts/cmake/**"
+      - "src/reaper/**"
+      - "src/selfhost/**"
+      - "config/migration/**"
+      - "src/include/**"
       - "src/**"
-      - "tools/python_exit_audit/**"
-      - "tools/bootstrap_evidence/**"
+      - "scripts/tools/python_exit_audit/**"
+      - "scripts/tools/bootstrap_evidence/**"
       - "src/bootstrap_evidence.c"
-      - "include/reaper/bootstrap_evidence.h"
+      - "src/include/reaper/bootstrap_evidence.h"
       - "scripts/bootstrap_check.cmake"
-      - "selfhost/**"
+      - "src/selfhost/**"
       - "tests/**"
       - ".github/workflows/native-python-absent.yml"
   workflow_dispatch:
@@ -40,10 +40,10 @@ jobs:
     container: debian:bookworm-slim
     timeout-minutes: 30
     steps:
-      - name: Install native build essentials only
+      - name: Install src/native build essentials only
         run: |
           apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential cmake git ca-certificates
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential scripts/cmake git ca-certificates
           rm -rf /var/lib/apt/lists/*
       - uses: actions/checkout@v4
       - name: Prove Python is absent
@@ -53,25 +53,25 @@ jobs:
             exit 1
           fi
       - name: Configure without Python discovery
-        run: cmake -S . -B build/no-python -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON -DCMAKE_DISABLE_FIND_PACKAGE_Python3=TRUE
-      - name: Build native targets
-        run: cmake --build build/no-python --parallel 2
-      - name: Run native CTest suite
+        run: scripts/cmake -S . -B build/no-python -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON -DCMAKE_DISABLE_FIND_PACKAGE_Python3=TRUE
+      - name: Build src/native src/targets
+        run: scripts/cmake --build build/no-python --parallel 2
+      - name: Run src/native CTest suite
         run: ctest --test-dir build/no-python --output-on-failure
-      - name: Exercise the Python-free bootstrap evidence tools
+      - name: Exercise the Python-free scripts/bootstrap evidence scripts/tools
         run: |
-          build/no-python/reaper-bootstrap-evidence sha256 selfhost/compiler.rpr
-          build/no-python/reaper-bootstrap-evidence sha256 selfhost/compiler_pipeline.rpr
+          build/no-python/reaper-bootstrap-evidence sha256 src/selfhost/compiler.rpr
+          build/no-python/reaper-bootstrap-evidence sha256 src/selfhost/compiler_pipeline.rpr
           build/no-python/reaper-bootstrap-evidence sha256 src/stdlib_host.c
           build/no-python/reaper-bootstrap-evidence --help
-      - name: Run native stdlib host tests explicitly
+      - name: Run src/native src/stdlib host tests explicitly
         run: build/no-python/reaper-stdlib-host-tests
       - name: Exercise the Reaper-owned compiler while Python is absent
         run: |
-          build/no-python/reaper-c --check-program examples/native/program.rpr
-          build/no-python/reaper-c --emit-asm --target dak-dabi64-v1 examples/native/program.rpr -o build/no-python/native-program.s
+          build/no-python/reaper-c --check-program config/examples/native/program.rpr
+          build/no-python/reaper-c --emit-asm --target dak-dabi64-v1 config/examples/native/program.rpr -o build/no-python/native-program.s
           test -s build/no-python/native-program.s
           build/no-python/reaper-c --run-dabi64-program tests/fixtures/dabi64_lir_smoke.rpr > build/no-python/dabi64-lir.out
           test -s build/no-python/dabi64-lir.out
-      - name: Inventory remaining Python migration blockers
+      - name: Inventory remaining Python config/migration blockers
         run: git ls-files -z | build/no-python/reaper-python-exit-audit --root .

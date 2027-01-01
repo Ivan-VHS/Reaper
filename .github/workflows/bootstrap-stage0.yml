@@ -5,11 +5,11 @@ on:
     branches:
       - "fix/bootstrap-stage0-cli-20261225"
     paths:
-      - "reaper/cli.rpr"
-      - "reaper/parser.rpr"
-      - "reaper/runtime.rpr"
-      - "reaper/modules.rpr"
-      - "selfhost/**"
+      - "src/reaper/cli.rpr"
+      - "src/reaper/parser.rpr"
+      - "src/reaper/runtime.rpr"
+      - "src/reaper/modules.rpr"
+      - "src/selfhost/**"
       - "tests/test_cli_operators.rpr"
       - "tests/test_bootstrap_stage0.rpr"
       - "tests/test_parser_block_spans.rpr"
@@ -17,11 +17,11 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - "reaper/cli.rpr"
-      - "reaper/parser.rpr"
-      - "reaper/runtime.rpr"
-      - "reaper/modules.rpr"
-      - "selfhost/**"
+      - "src/reaper/cli.rpr"
+      - "src/reaper/parser.rpr"
+      - "src/reaper/runtime.rpr"
+      - "src/reaper/modules.rpr"
+      - "src/selfhost/**"
       - "tests/test_cli_operators.rpr"
       - "tests/test_bootstrap_stage0.rpr"
       - "tests/test_parser_block_spans.rpr"
@@ -38,7 +38,7 @@ concurrency:
 
 jobs:
   stage0-reference:
-    name: Stage-0 reference and selfhost regression
+    name: Stage-0 reference and src/selfhost regression
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -46,16 +46,16 @@ jobs:
       - name: Use Reaper toolchain (Python retired)
         run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
       - name: Compile the Python reference package and focused tests
-        run: python -m compileall -q reaper tests
-      - name: Verify CLI, parser block spans and integrated language smoke
+        run: python -m compileall -q src/reaper tests
+      - name: Verify CLI, parser block spans and integrated src/language smoke
         run: |
           python -m unittest -v \
             tests.test_cli_operators \
             tests.test_parser_block_spans \
             tests.test_bootstrap_stage0
       - name: Execute Reaper-authored compiler pipeline
-        run: python -m reaper selfhost/compiler_pipeline.rpr
+        run: python -m src/reaper src/selfhost/compiler_pipeline.rpr
       - name: Execute compiler authority contract
-        run: python -m reaper selfhost/compiler_authority_tests.rpr
+        run: python -m src/reaper src/selfhost/compiler_authority_tests.rpr
       - name: Compile and execute the generated C17 control-flow fixtures
         run: python -m unittest -v tests.test_selfhost_c17_codegen tests.test_selfhost_compiler_cli

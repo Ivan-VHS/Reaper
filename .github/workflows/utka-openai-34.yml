@@ -3,12 +3,12 @@ name: UTKA OpenAI 34 Reaper registry
 on:
   push:
     paths:
-      - "integrations/openai-34/**"
+      - "src/integrations/openai-34/**"
       - "tests/test_openai_34.rpr"
       - ".github/workflows/utka-openai-34.yml"
   pull_request:
     paths:
-      - "integrations/openai-34/**"
+      - "src/integrations/openai-34/**"
       - "tests/test_openai_34.rpr"
       - ".github/workflows/utka-openai-34.yml"
   workflow_dispatch:
@@ -31,16 +31,16 @@ jobs:
           from pathlib import Path
           from reaper.parser import parse
           for name in [
-              "integrations/openai-34/registry.rpr",
-              "integrations/openai-34/tests/conformance.rpr",
+              "src/integrations/openai-34/registry.rpr",
+              "src/integrations/openai-34/tests/conformance.rpr",
           ]:
               path = Path(name)
               parse(path.read_text(encoding="utf-8"), str(path))
-              print(f"{path}: Reaper grammar valid")
+              print(f"{path}: Reaper src/grammar valid")
           PY
-      - name: Run Reaper conformance fixture
-        run: python -m reaper integrations/openai-34/tests/conformance.rpr
+      - name: Run Reaper tests/conformance fixture
+        run: python -m src/reaper src/integrations/openai-34/tests/conformance.rpr
       - name: Run reference-runtime unittest
         run: python -m unittest tests.test_openai_34 -v
       - name: Validate package manifest
-        run: python -m json.tool integrations/openai-34/package.v1.json > /dev/null
+        run: python -m json.tool src/integrations/openai-34/package.v1.json > /dev/null

@@ -6,7 +6,7 @@ on:
     tags: ["v*"]
     paths-ignore: ["README*", "docs/**"]
   pull_request:
-    paths: ["reaper/**", "tests/**", "src/**", "include/reaper/**", "studio/native/**", "CMakeLists.txt", "studio/experience_shell.rpr", "reaper_desktop.rpr", "pyproject.toml", "tools/release_bundle.rpr", ".github/workflows/release-bundle-contract.yml", ".github/workflows/desktop-build.yml"]
+    paths: ["src/reaper/**", "tests/**", "src/**", "src/include/reaper/**", "src/studio/native/**", "scripts/CMakeLists.txt", "src/studio/experience_shell.rpr", "scripts/reaper_desktop.rpr", "scripts/pyproject.toml", "scripts/tools/release_bundle.rpr", ".github/workflows/release-bundle-contract.yml", ".github/workflows/desktop-build.yml"]
   workflow_dispatch:
 
 permissions:
@@ -29,21 +29,21 @@ jobs:
       - uses: actions/checkout@v7
       - name: Use Reaper toolchain (Python retired)
         run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
-      - name: Install packaging tool
+      - name: Install scripts/packaging tool
         run: python -m pip install --disable-pip-version-check --upgrade pyinstaller
-      - name: Compile and test runtime
+      - name: Compile and test src/runtime
         run: |
-          python -m compileall -q reaper tests reaper_desktop.rpr
+          python -m compileall -q src/reaper tests scripts/reaper_desktop.rpr
           python -m unittest discover -s tests -v
-          python -m reaper --check examples/flow.rpr
-          python -m reaper examples/flow.rpr
-      - name: Build native Studio shell
+          python -m src/reaper --check config/examples/flow.rpr
+          python -m src/reaper config/examples/flow.rpr
+      - name: Build src/native Studio shell
         run: |
-          cmake -S . -B build-native -DREAPER_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
-          cmake --build build-native --config Release --target reaper-studio-native reaper-studio-shell-tests --parallel
+          scripts/cmake -S . -B build-native -DREAPER_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
+          scripts/cmake --build build-native --config Release --target reaper-studio-native reaper-studio-shell-tests --parallel
           ctest --test-dir build-native -C Release --output-on-failure -R native-studio-shell-contract
       - name: Build standalone desktop application
-        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Reaper-Studio --add-data "reaper/ui_ux_builder;reaper/ui_ux_builder" reaper_desktop.rpr
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Reaper-Studio --add-data "src/reaper/ui_ux_builder;src/reaper/ui_ux_builder" scripts/reaper_desktop.rpr
       - name: Sign Reaper Studio executable for tagged releases
         if: startsWith(github.ref, 'refs/tags/')
         shell: pwsh
@@ -69,7 +69,7 @@ jobs:
           if (-not (Test-Path $iscc)) { $iscc = Join-Path $env:ProgramFiles "Inno Setup 6\ISCC.exe" }
           $outputRoot = Join-Path $PWD "dist/installer"
           New-Item -ItemType Directory -Force -Path $outputRoot | Out-Null
-          & $iscc "/DOutputDir=$outputRoot" "/DAppVersion=$appVersion" "/DAppSourceDir=$sourceRoot" "/DMainExecutable=Reaper-Studio.exe" "packaging/windows/installer.iss"
+          & $iscc "/DOutputDir=$outputRoot" "/DAppVersion=$appVersion" "/DAppSourceDir=$sourceRoot" "/DMainExecutable=Reaper-Studio.exe" "scripts/packaging/windows/installer.iss"
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup installer compilation failed." }
 
           if ($env:GITHUB_REF_TYPE -eq "tag") {
@@ -99,19 +99,19 @@ jobs:
       - uses: actions/checkout@v7
       - name: Use Reaper toolchain (Python retired)
         run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
-      - name: Install Tk and packaging dependencies
+      - name: Install Tk and scripts/packaging dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb python3-tk
           python -m pip install --upgrade pip pyinstaller
-      - name: Compile and test runtime
+      - name: Compile and test src/runtime
         run: |
-          python -m compileall -q reaper tests reaper_desktop.rpr
+          python -m compileall -q src/reaper tests scripts/reaper_desktop.rpr
           python -m unittest discover -s tests -v
-          python -m reaper --check examples/flow.rpr
-          python -m reaper examples/flow.rpr
+          python -m src/reaper --check config/examples/flow.rpr
+          python -m src/reaper config/examples/flow.rpr
       - name: Build standalone Linux desktop executable
-        run: python -m PyInstaller --noconfirm --clean --onefile --name Reaper-Studio --collect-data reaper reaper_desktop.rpr
+        run: python -m PyInstaller --noconfirm --clean --onefile --name Reaper-Studio --collect-data src/reaper scripts/reaper_desktop.rpr
       - name: Smoke test real Tk window under Xvfb
         shell: bash
         run: |
@@ -122,7 +122,7 @@ jobs:
             echo "Reaper Studio failed before its window smoke-test timeout (exit $status)." >&2
             exit 1
           fi
-      - name: Prepare Linux distribution
+      - name: Prepare Linux scripts/distribution
         run: |
           mkdir -p package
           cp dist/Reaper-Studio README.md LICENSE package/
@@ -153,16 +153,16 @@ jobs:
           persist-credentials: false
       - name: Use Reaper toolchain (Python retired)
         run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
-      - name: Install packaging tool
+      - name: Install scripts/packaging tool
         run: python -m pip install --disable-pip-version-check --upgrade pip pyinstaller
-      - name: Compile and test Reaper runtime
+      - name: Compile and test Reaper src/runtime
         run: |
-          python -m compileall -q reaper tests reaper_desktop.rpr
+          python -m compileall -q src/reaper tests scripts/reaper_desktop.rpr
           python -m unittest discover -s tests -v
-          python -m reaper --check examples/flow.rpr
-          python -m reaper examples/flow.rpr
+          python -m src/reaper --check config/examples/flow.rpr
+          python -m src/reaper config/examples/flow.rpr
       - name: Build standalone macOS application
-        run: python -m PyInstaller --noconfirm --clean --windowed --name Reaper-Studio --collect-data reaper reaper_desktop.rpr
+        run: python -m PyInstaller --noconfirm --clean --windowed --name Reaper-Studio --collect-data src/reaper scripts/reaper_desktop.rpr
       - name: Smoke-test the packaged macOS app
         shell: bash
         run: |
@@ -177,7 +177,7 @@ jobs:
             exit 1
           }
           pkill -f "$executable" || true
-      - name: Build installable Python runtime wheel
+      - name: Build installable Python src/runtime wheel
         run: |
           python -m pip wheel . --no-deps --wheel-dir dist
           python - <<'PY'
@@ -188,11 +188,11 @@ jobs:
           assert len(wheels) == 1, wheels
           with zipfile.ZipFile(wheels[0]) as archive:
               names = set(archive.namelist())
-          assert "reaper/__init__.rpr" in names
-          assert "reaper/cli.rpr" in names
+          assert "src/reaper/__init__.rpr" in names
+          assert "src/reaper/cli.rpr" in names
           print(wheels[0])
           PY
-      - name: Install and smoke-test the packaged runtime wheel
+      - name: Install and smoke-test the packaged src/runtime wheel
         shell: bash
         run: |
           set -euo pipefail
@@ -200,9 +200,9 @@ jobs:
           python -m venv "$venv"
           "$venv/bin/python" -m pip install --no-deps dist/reaper_lang-*.whl
           "$venv/bin/reaper" --version
-          "$venv/bin/reaper" --check examples/flow.rpr
-          "$venv/bin/reaper" --engine vm examples/flow.rpr
-      - name: Prepare macOS distribution archive
+          "$venv/bin/reaper" --check config/examples/flow.rpr
+          "$venv/bin/reaper" --engine vm config/examples/flow.rpr
+      - name: Prepare macOS scripts/distribution archive
         shell: bash
         run: |
           set -euo pipefail
@@ -220,7 +220,7 @@ jobs:
           path: Reaper-Studio-macos-arm64.zip
           if-no-files-found: error
           retention-days: 90
-      - name: Upload installable runtime wheel
+      - name: Upload installable src/runtime wheel
         uses: actions/upload-artifact@v7
         with:
           name: Reaper-runtime-wheel
@@ -243,21 +243,21 @@ jobs:
           persist-credentials: false
       - name: Use Reaper toolchain (Python retired)
         run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
-      - name: Install desktop packaging tool
+      - name: Install desktop scripts/packaging tool
         run: python -m pip install --disable-pip-version-check --upgrade pip pyinstaller
-      - name: Compile and test Reaper runtime
+      - name: Compile and test Reaper src/runtime
         run: |
-          python -m compileall -q reaper tests reaper_desktop.rpr
+          python -m compileall -q src/reaper tests scripts/reaper_desktop.rpr
           python -m unittest discover -s tests -v
-          python -m reaper --check examples/flow.rpr
-          python -m reaper examples/flow.rpr
-      - name: Build native Studio shell and contract tests
+          python -m src/reaper --check config/examples/flow.rpr
+          python -m src/reaper config/examples/flow.rpr
+      - name: Build src/native Studio shell and contract tests
         run: |
-          cmake -S . -B build-native -DREAPER_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
-          cmake --build build-native --config Release --target reaper-studio-shell-tests --parallel 2
+          scripts/cmake -S . -B build-native -DREAPER_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
+          scripts/cmake --build build-native --config Release --target reaper-studio-shell-tests --parallel 2
           ctest --test-dir build-native -C Release --output-on-failure -R native-studio-shell-contract
       - name: Build x86_64 desktop application
-        run: python -m PyInstaller --noconfirm --clean --windowed --target-architecture x86_64 --name Reaper-Studio --collect-data reaper reaper_desktop.rpr
+        run: python -m PyInstaller --noconfirm --clean --windowed --target-architecture x86_64 --name Reaper-Studio --collect-data src/reaper scripts/reaper_desktop.rpr
       - name: Verify Intel macOS bundle
         shell: bash
         run: |
@@ -270,7 +270,7 @@ jobs:
           sleep 8
           pgrep -f "$executable" >/dev/null
           pkill -f "$executable" || true
-      - name: Package Intel macOS distribution
+      - name: Package Intel macOS scripts/distribution
         shell: bash
         run: |
           set -euo pipefail
@@ -298,7 +298,7 @@ jobs:
       release_title: "Reaper Studio"
       draft: true
       prerelease: false
-      platform: "windows-x64,linux-x86_64,macos-arm64"
+      src/platform: "windows-x64,linux-x86_64,macos-arm64"
     permissions:
       actions: read
       contents: write

@@ -3,26 +3,26 @@ on:
   push:
     branches: ["main", "feat/**", "fix/**"]
     paths:
-      - "CMakeLists.txt"
+      - "scripts/CMakeLists.txt"
       - "src/lexer.c"
       - "src/parser.c"
       - "src/program_parser.c"
       - "src/ast_json.c"
-      - "include/reaper/lexer.h"
-      - "include/reaper/ast.h"
+      - "src/include/reaper/lexer.h"
+      - "src/include/reaper/ast.h"
       - "tests/fuzz/**"
       - "tests/fuzz_native_frontend.c"
       - ".github/workflows/native-frontend-fuzz.yml"
       - "docs/NATIVE_FRONTEND_FUZZING.md"
   pull_request:
     paths:
-      - "CMakeLists.txt"
+      - "scripts/CMakeLists.txt"
       - "src/lexer.c"
       - "src/parser.c"
       - "src/program_parser.c"
       - "src/ast_json.c"
-      - "include/reaper/lexer.h"
-      - "include/reaper/ast.h"
+      - "src/include/reaper/lexer.h"
+      - "src/include/reaper/ast.h"
       - "tests/fuzz/**"
       - "tests/fuzz_native_frontend.c"
       - ".github/workflows/native-frontend-fuzz.yml"
@@ -40,16 +40,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install Clang and CMake
-        run: sudo apt-get update && sudo apt-get install -y clang cmake
+        run: sudo apt-get update && sudo apt-get install -y clang scripts/cmake
       - name: Configure instrumented frontend
         run: |
-          cmake -S . -B build-fuzz \
+          scripts/cmake -S . -B build-fuzz \
             -DCMAKE_C_COMPILER=clang \
             -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DREAPER_BUILD_FUZZERS=ON \
             -DREAPER_BUILD_TESTS=OFF
-      - name: Build native frontend fuzz target
-        run: cmake --build build-fuzz --target reaper-native-frontend-fuzz --parallel 2
+      - name: Build src/native frontend fuzz target
+        run: scripts/cmake --build build-fuzz --target reaper-native-frontend-fuzz --parallel 2
       - name: Run bounded fuzz corpus
         shell: bash
         run: |

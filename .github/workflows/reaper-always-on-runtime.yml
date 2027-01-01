@@ -4,18 +4,18 @@ on:
   push:
     branches: [main]
     paths:
-      - "deploy/reaper-runtime/**"
-      - "reaper/web_runtime.rpr"
-      - "stdlib/web.rpr"
+      - "scripts/deploy/reaper-runtime/**"
+      - "src/reaper/web_runtime.rpr"
+      - "src/stdlib/web.rpr"
       - "tests/test_reaper_runtime_service.rpr"
       - "scripts/*reaper-studio*keepalive.ps1"
       - "scripts/reaper-studio-watchdog.ps1"
       - ".github/workflows/reaper-always-on-runtime.yml"
   pull_request:
     paths:
-      - "deploy/reaper-runtime/**"
-      - "reaper/web_runtime.rpr"
-      - "stdlib/web.rpr"
+      - "scripts/deploy/reaper-runtime/**"
+      - "src/reaper/web_runtime.rpr"
+      - "src/stdlib/web.rpr"
       - "tests/test_reaper_runtime_service.rpr"
       - "scripts/*reaper-studio*keepalive.ps1"
       - "scripts/reaper-studio-watchdog.ps1"
@@ -33,7 +33,7 @@ concurrency:
 
 jobs:
   runtime-health:
-    name: Validate Reaper runtime service
+    name: Validate Reaper src/runtime service
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -44,17 +44,17 @@ jobs:
         run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
       - name: Install Reaper package
         run: python -m pip install --disable-pip-version-check --no-deps .
-      - name: Compile the runtime modules
-        run: python -m compileall -q reaper
+      - name: Compile the src/runtime src/modules
+        run: python -m compileall -q src/reaper
       - name: Check the Reaper-authored service application
-        run: python -m reaper --check deploy/reaper-runtime/app.rpr
-      - name: Exercise status, health and restart contracts
+        run: python -m src/reaper --check scripts/deploy/reaper-runtime/app.rpr
+      - name: Exercise status, health and restart config/contracts
         run: python -m unittest tests.test_reaper_runtime_service tests.test_web_runtime -v
       - name: Validate host installation scripts
         run: |
-          bash -n deploy/reaper-runtime/install-systemd.sh
-          bash -n deploy/reaper-runtime/update-systemd.sh
-          bash -n deploy/reaper-runtime/healthcheck.sh
+          bash -n scripts/deploy/reaper-runtime/install-systemd.sh
+          bash -n scripts/deploy/reaper-runtime/update-systemd.sh
+          bash -n scripts/deploy/reaper-runtime/healthcheck.sh
 
   windows-startup-contract:
     name: Validate Windows Studio keepalive scripts

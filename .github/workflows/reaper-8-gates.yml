@@ -6,9 +6,9 @@ on:
   push:
     branches: [main]
     paths:
-      - "bootstrap/**"
+      - "scripts/bootstrap/**"
       - "scripts/gates/**"
-      - "include/reaper/stdlib_host.h"
+      - "src/include/reaper/stdlib_host.h"
       - "src/stdlib_host.c"
       - "tests/test_stdlib_host.c"
       - ".github/workflows/reaper-8-gates.yml"
@@ -24,10 +24,10 @@ jobs:
     container: debian:bookworm-slim
     timeout-minutes: 45
     steps:
-      - name: Install C17 build tools only (no Python or external language toolchains)
+      - name: Install C17 build scripts/tools only (no Python or external src/language toolchains)
         run: |
           apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential cmake git ca-certificates
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential scripts/cmake git ca-certificates
           rm -rf /var/lib/apt/lists/*
       - uses: actions/checkout@v4
       - name: Execute Gates 1-7 (Seed, Compiler, Stage0-3, Repro, Conformance, Clean Host, Release)

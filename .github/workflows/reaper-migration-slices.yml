@@ -1,12 +1,12 @@
-name: Reaper migration slice conformance
+name: Reaper config/migration slice tests/conformance
 
 on:
   pull_request:
     paths:
-      - "reaper/frameworks/06-basis/fixed_integer_types.rpr"
-      - "reaper/frameworks/06-basis/fixed_integer_types_tests.rpr"
-      - "reaper/runtime.rpr"
-      - "reaper/typecheck.rpr"
+      - "src/reaper/frameworks/06-basis/fixed_integer_types.rpr"
+      - "src/reaper/frameworks/06-basis/fixed_integer_types_tests.rpr"
+      - "src/reaper/runtime.rpr"
+      - "src/reaper/typecheck.rpr"
       - "tests/test_fixed_width.rpr"
       - ".github/workflows/reaper-migration-slices.yml"
 
@@ -22,16 +22,16 @@ jobs:
       - name: Use Reaper toolchain (Python retired)
         run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
       - name: Check Reaper fixed-width contract
-        run: python -m reaper --check reaper/frameworks/06-basis/fixed_integer_types.rpr
+        run: python -m src/reaper --check src/reaper/frameworks/06-basis/fixed_integer_types.rpr
       - name: Check Reaper fixed-width regression suite
-        run: python -m reaper --check reaper/frameworks/06-basis/fixed_integer_types_tests.rpr
-      - name: Execute tree-walk conformance
+        run: python -m src/reaper --check src/reaper/frameworks/06-basis/fixed_integer_types_tests.rpr
+      - name: Execute tree-walk tests/conformance
         run: |
-          python -m reaper reaper/frameworks/06-basis/fixed_integer_types_tests.rpr | tee fixed-integer-treewalk.txt
+          python -m src/reaper src/reaper/frameworks/06-basis/fixed_integer_types_tests.rpr | tee fixed-integer-treewalk.txt
           grep -qx "REAPER_FIXED_INTEGER_TYPES_V1:PASS" fixed-integer-treewalk.txt
-      - name: Execute VM conformance
+      - name: Execute VM tests/conformance
         run: |
-          python -m reaper --engine vm reaper/frameworks/06-basis/fixed_integer_types_tests.rpr | tee fixed-integer-vm.txt
+          python -m src/reaper --engine vm src/reaper/frameworks/06-basis/fixed_integer_types_tests.rpr | tee fixed-integer-vm.txt
           grep -qx "REAPER_FIXED_INTEGER_TYPES_V1:PASS" fixed-integer-vm.txt
-      - name: Run fixed-width runtime unit tests
+      - name: Run fixed-width src/runtime unit tests
         run: python -m unittest tests.test_fixed_width -v

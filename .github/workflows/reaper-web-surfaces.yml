@@ -3,14 +3,14 @@ name: Reaper Web Surface Contracts
 on:
   pull_request:
     paths:
-      - "web-surfaces/**"
-      - "frameworks/native_ui_scene_v1.rpr"
+      - "src/web-surfaces/**"
+      - "src/frameworks/native_ui_scene_v1.rpr"
       - ".github/workflows/reaper-web-surfaces.yml"
   push:
     branches: [main]
     paths:
-      - "web-surfaces/**"
-      - "frameworks/native_ui_scene_v1.rpr"
+      - "src/web-surfaces/**"
+      - "src/frameworks/native_ui_scene_v1.rpr"
       - ".github/workflows/reaper-web-surfaces.yml"
 
 permissions:
@@ -32,5 +32,5 @@ jobs:
       - name: Validate every Reaper web surface
         run: |
           set -euo pipefail
-          python -m reaper web-surfaces/checks.rpr | tee reaper-web-surfaces.txt
+          python -m src/reaper src/web-surfaces/checks.rpr | tee reaper-web-surfaces.txt
           grep -qx "REAPER_WEB_SURFACES_V1:PASS" reaper-web-surfaces.txt

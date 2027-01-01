@@ -3,12 +3,12 @@ name: VHS Agent Reaper Pro Workbench
 on:
   push:
     paths:
-      - "integrations/vhs-agent/**"
+      - "src/integrations/vhs-agent/**"
       - "docs/VHS_AGENT_REAPER_PRO_WORKBENCH_V1.md"
       - ".github/workflows/vhs-agent-workbench.yml"
   pull_request:
     paths:
-      - "integrations/vhs-agent/**"
+      - "src/integrations/vhs-agent/**"
       - "docs/VHS_AGENT_REAPER_PRO_WORKBENCH_V1.md"
       - ".github/workflows/vhs-agent-workbench.yml"
 
@@ -22,19 +22,19 @@ jobs:
       - uses: actions/checkout@v4
       - name: Use Reaper toolchain (Python retired)
         run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
-      - name: Install Reaper and MCP reference runtime
+      - name: Install Reaper and MCP reference src/runtime
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e .
-          python -m pip install -r integrations/vhs-agent/workbench-50/requirements.txt
+          python -m pip install -r src/integrations/vhs-agent/workbench-50/requirements.txt
       - name: Verify Python source
         run: |
-          python -m py_compile integrations/vhs-agent/workbench-50/workbench_tools.reaper-c integrations/vhs-agent/workbench-50/workbench_server.rpr
+          python -m py_compile src/integrations/vhs-agent/workbench-50/workbench_tools.reaper-c src/integrations/vhs-agent/workbench-50/workbench_server.rpr
       - name: Run workbench contract tests
-        run: python -m unittest discover -s integrations/vhs-agent/workbench-50/tests -v
+        run: python -m unittest discover -s src/integrations/vhs-agent/workbench-50/tests -v
       - name: Validate Reaper registry and plugin descriptors
         run: |
-          python -m reaper --check integrations/vhs-agent/workbench-50/reaper_pro_workbench.rpr
-          for source in integrations/vhs-agent/workbench-50/plugins/*.rpr; do
-            python -m reaper --check "$source"
+          python -m src/reaper --check src/integrations/vhs-agent/workbench-50/reaper_pro_workbench.rpr
+          for source in src/integrations/vhs-agent/workbench-50/plugins/*.rpr; do
+            python -m src/reaper --check "$source"
           done

@@ -1,4 +1,4 @@
-name: Reusable verified release bundle
+name: Reusable verified scripts/release bundle
 
 on:
   workflow_call:
@@ -12,17 +12,17 @@ on:
         required: true
         type: string
       draft:
-        description: Create a draft release when the tag has no release yet.
+        description: Create a draft scripts/release when the tag has no scripts/release yet.
         required: false
         default: true
         type: boolean
       prerelease:
-        description: Mark a newly created release as a prerelease.
+        description: Mark a newly created scripts/release as a prerelease.
         required: false
         default: false
         type: boolean
-      platform:
-        description: Platform coverage recorded in the unified release manifest.
+      src/platform:
+        description: Platform coverage recorded in the unified scripts/release manifest.
         required: false
         default: multi-platform
         type: string
@@ -35,7 +35,7 @@ permissions:
 
 jobs:
   publish:
-    name: Verify, attest, and replace release assets
+    name: Verify, attest, and replace scripts/release config/assets
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -52,7 +52,7 @@ jobs:
             exit 1
           }
 
-      - name: Download only the caller's release candidates
+      - name: Download only the caller's scripts/release candidates
         uses: actions/download-artifact@v8
         with:
           pattern: ${{ inputs.artifact_pattern }}
@@ -89,7 +89,7 @@ jobs:
           used = set()
           files = sorted(path for path in source.rglob("*") if path.is_file())
           if not files:
-              raise SystemExit("No release candidate files were downloaded.")
+              raise SystemExit("No scripts/release candidate files were downloaded.")
           for path in files:
               relative = path.relative_to(source)
               name = path.name
@@ -102,10 +102,10 @@ jobs:
                       counter += 1
               used.add(name)
               copy2(path, target / name)
-          print(f"Prepared {len(used)} unique release assets.")
+          print(f"Prepared {len(used)} unique scripts/release assets.")
           PY
           test -n "$(find publish-assets -maxdepth 1 -type f -print -quit)"
-      - name: Fetch the canonical Reaper release verifier
+      - name: Fetch the canonical Reaper scripts/release verifier
         shell: bash
         run: |
           set -euo pipefail
@@ -115,7 +115,7 @@ jobs:
           git -C reaper-tooling checkout --detach FETCH_HEAD
           test -s reaper-tooling/tools/release_bundle.rpr
 
-      - name: Generate and verify exact release inventory
+      - name: Generate and verify exact scripts/release inventory
         shell: bash
         env:
           RELEASE_PLATFORM: ${{ inputs.platform }}
@@ -133,13 +133,13 @@ jobs:
           cd publish-assets
           sha256sum --check SHA256SUMS.txt
 
-      - name: Attest the complete release inventory
+      - name: Attest the complete scripts/release inventory
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
           subject-path: |
             publish-assets/*
 
-      - name: Create release if missing, upload new assets, then prune stale assets
+      - name: Create scripts/release if missing, upload new config/assets, then prune stale config/assets
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -151,37 +151,37 @@ jobs:
           tag="$GITHUB_REF_NAME"
           repo="$GITHUB_REPOSITORY"
 
-          if ! gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
+          if ! gh scripts/release view "$tag" --repo "$repo" >/dev/null 2>&1; then
             if [[ "$RELEASE_DRAFT" == "true" && "$RELEASE_PRERELEASE" == "true" ]]; then
-              gh release create "$tag" --title "$RELEASE_TITLE" --generate-notes --draft --prerelease --repo "$repo"
+              gh scripts/release create "$tag" --title "$RELEASE_TITLE" --generate-notes --draft --prerelease --repo "$repo"
             elif [[ "$RELEASE_DRAFT" == "true" ]]; then
-              gh release create "$tag" --title "$RELEASE_TITLE" --generate-notes --draft --repo "$repo"
+              gh scripts/release create "$tag" --title "$RELEASE_TITLE" --generate-notes --draft --repo "$repo"
             elif [[ "$RELEASE_PRERELEASE" == "true" ]]; then
-              gh release create "$tag" --title "$RELEASE_TITLE" --generate-notes --prerelease --repo "$repo"
+              gh scripts/release create "$tag" --title "$RELEASE_TITLE" --generate-notes --prerelease --repo "$repo"
             else
-              gh release create "$tag" --title "$RELEASE_TITLE" --generate-notes --repo "$repo"
+              gh scripts/release create "$tag" --title "$RELEASE_TITLE" --generate-notes --repo "$repo"
             fi
           fi
 
           find publish-assets -type f -print0 | while IFS= read -r -d '' file; do
-            gh release upload "$tag" "$file" --clobber --repo "$repo"
+            gh scripts/release upload "$tag" "$file" --clobber --repo "$repo"
           done
 
           find publish-assets -type f -printf '%f\n' | sort -u > expected-assets.txt
-          gh release view "$tag" --repo "$repo" --json assets --jq '.assets[].name' > existing-assets.txt
+          gh scripts/release view "$tag" --repo "$repo" --json config/assets --jq '.assets[].name' > existing-assets.txt
           while IFS= read -r old_name; do
             if ! grep -Fxq -- "$old_name" expected-assets.txt; then
-              gh release delete-asset "$tag" "$old_name" --yes --repo "$repo"
+              gh scripts/release delete-asset "$tag" "$old_name" --yes --repo "$repo"
             fi
           done < existing-assets.txt
 
           {
-            echo "## Verified release bundle"
+            echo "## Verified scripts/release bundle"
             echo
             echo "- Repository: $repo"
             echo "- Tag: $tag"
             echo "- Source commit: $GITHUB_SHA"
-            echo "- Replaced release assets with the exact verified bundle inventory."
+            echo "- Replaced scripts/release config/assets with the exact verified bundle inventory."
             echo
             echo "### Assets"
             sed 's/^/- /' expected-assets.txt

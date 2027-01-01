@@ -1,4 +1,4 @@
-name: Reaper migration fixtures
+name: Reaper config/migration fixtures
 
 on:
   pull_request:
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   reaper-reference-fixtures:
-    name: Reaper reference runtime fixtures (Python 3.12)
+    name: Reaper reference src/runtime fixtures (Python 3.12)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -27,17 +27,17 @@ jobs:
           persist-credentials: false
       - name: Use Reaper toolchain (Python retired)
         run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
-      - name: Install Reaper reference runtime
+      - name: Install Reaper reference src/runtime
         run: python -m pip install --editable ./.reaper-runtime
-      - name: Check and execute Reaper migration fixtures
+      - name: Check and execute Reaper config/migration fixtures
         shell: bash
         run: |
           set -euo pipefail
-          echo "Checking migration/pure_algorithms/arithmetic_sequences_tests.rpr"
-          python -m reaper --check "migration/pure_algorithms/arithmetic_sequences_tests.rpr"
-          python -m reaper "migration/pure_algorithms/arithmetic_sequences_tests.rpr" | tee "$RUNNER_TEMP/reaper-fixture-0.log"
+          echo "Checking config/migration/pure_algorithms/arithmetic_sequences_tests.rpr"
+          python -m src/reaper --check "config/migration/pure_algorithms/arithmetic_sequences_tests.rpr"
+          python -m src/reaper "config/migration/pure_algorithms/arithmetic_sequences_tests.rpr" | tee "$RUNNER_TEMP/reaper-fixture-0.log"
           grep -Fxq "REAPER_ARITHMETIC_SEQUENCES_V1:PASS" "$RUNNER_TEMP/reaper-fixture-0.log"
-          echo "Checking migration/pure_algorithms/arithmetic_extended_tests.rpr"
-          python -m reaper --check "migration/pure_algorithms/arithmetic_extended_tests.rpr"
-          python -m reaper "migration/pure_algorithms/arithmetic_extended_tests.rpr" | tee "$RUNNER_TEMP/reaper-fixture-1.log"
+          echo "Checking config/migration/pure_algorithms/arithmetic_extended_tests.rpr"
+          python -m src/reaper --check "config/migration/pure_algorithms/arithmetic_extended_tests.rpr"
+          python -m src/reaper "config/migration/pure_algorithms/arithmetic_extended_tests.rpr" | tee "$RUNNER_TEMP/reaper-fixture-1.log"
           grep -Fxq "REAPER_ARITHMETIC_EXTENDED_V1:PASS" "$RUNNER_TEMP/reaper-fixture-1.log"

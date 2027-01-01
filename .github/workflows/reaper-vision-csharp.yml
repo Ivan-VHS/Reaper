@@ -3,14 +3,14 @@ name: Reaper Vision C# Runtime
 on:
   pull_request:
     paths:
-      - "vision/**"
-      - "polyglot/**"
+      - "docs/vision/**"
+      - "src/polyglot/**"
       - ".github/workflows/reaper-vision-csharp.yml"
   push:
     branches: [main]
     paths:
-      - "vision/**"
-      - "polyglot/**"
+      - "docs/vision/**"
+      - "src/polyglot/**"
       - ".github/workflows/reaper-vision-csharp.yml"
   workflow_dispatch:
 
@@ -31,9 +31,9 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: dotnet restore vision/Reaper.Vision.sln
-      - run: dotnet build vision/Reaper.Vision.sln --configuration Release --no-restore
-      - run: dotnet test vision/Reaper.Vision.sln --configuration Release --no-build --logger "console;verbosity=normal"
+      - run: dotnet restore docs/vision/Reaper.Vision.sln
+      - run: dotnet build docs/vision/Reaper.Vision.sln --configuration Release --no-restore
+      - run: dotnet test docs/vision/Reaper.Vision.sln --configuration Release --no-build --logger "console;verbosity=normal"
 
   managed-windows:
     name: .NET 10 build and tests on Windows
@@ -44,9 +44,9 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: dotnet restore vision/Reaper.Vision.sln
-      - run: dotnet build vision/Reaper.Vision.sln --configuration Release --no-restore
-      - run: dotnet test vision/Reaper.Vision.sln --configuration Release --no-build --logger "console;verbosity=normal"
+      - run: dotnet restore docs/vision/Reaper.Vision.sln
+      - run: dotnet build docs/vision/Reaper.Vision.sln --configuration Release --no-restore
+      - run: dotnet test docs/vision/Reaper.Vision.sln --configuration Release --no-build --logger "console;verbosity=normal"
 
   managed-macos:
     name: .NET 10 build and tests on macOS
@@ -57,9 +57,9 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: dotnet restore vision/Reaper.Vision.sln
-      - run: dotnet build vision/Reaper.Vision.sln --configuration Release --no-restore
-      - run: dotnet test vision/Reaper.Vision.sln --configuration Release --no-build --logger "console;verbosity=normal"
+      - run: dotnet restore docs/vision/Reaper.Vision.sln
+      - run: dotnet build docs/vision/Reaper.Vision.sln --configuration Release --no-restore
+      - run: dotnet test docs/vision/Reaper.Vision.sln --configuration Release --no-build --logger "console;verbosity=normal"
 
   spit-managed:
     name: .SPIT Project Compass, Impact Radar and Roslyn API Radar on Linux, Windows and macOS
@@ -75,18 +75,18 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - name: Build the unified framework
-        run: dotnet build polyglot/csharp/spit/Reaper.SPIT.csproj --configuration Release
+        run: dotnet build src/polyglot/csharp/spit/Reaper.SPIT.csproj --configuration Release
       - name: Build the Roslyn API Radar package
-        run: dotnet build polyglot/csharp/spit-roslyn/Reaper.SPIT.Roslyn.csproj --configuration Release
+        run: dotnet build src/polyglot/csharp/spit-roslyn/Reaper.SPIT.Roslyn.csproj --configuration Release
       - name: Build the spit command-line client
-        run: dotnet build polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj --configuration Release
+        run: dotnet build src/polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj --configuration Release
       - name: Run Project Compass, Impact Radar, Atomic State Weave and API Radar smoke checks
-        run: dotnet run --project polyglot/csharp/spit-smoke/Reaper.SPIT.Smoke.csproj --configuration Release
+        run: dotnet run --project src/polyglot/csharp/spit-smoke/Reaper.SPIT.Smoke.csproj --configuration Release
       - name: Inspect the C# workspace through the public CLI
         shell: bash
         run: |
           set +e
-          dotnet run --project polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj -- doctor polyglot/csharp
+          dotnet run --project src/polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj -- doctor src/polyglot/csharp
           exit_code=$?
           set -e
           if [[ "$exit_code" -gt 1 ]]; then
@@ -95,8 +95,8 @@ jobs:
       - name: Snapshot and compare a public API baseline
         shell: bash
         run: |
-          dotnet run --project polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj -- api snapshot polyglot/csharp/spit/Reaper.SPIT.csproj --out "$RUNNER_TEMP/spit-api.json"
-          dotnet run --project polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj -- api compare "$RUNNER_TEMP/spit-api.json" polyglot/csharp/spit/Reaper.SPIT.csproj
+          dotnet run --project src/polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj -- api snapshot src/polyglot/csharp/spit/Reaper.SPIT.csproj --out "$RUNNER_TEMP/spit-api.json"
+          dotnet run --project src/polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj -- api compare "$RUNNER_TEMP/spit-api.json" src/polyglot/csharp/spit/Reaper.SPIT.csproj
 
 
   spit-packaging:
@@ -112,9 +112,9 @@ jobs:
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/spit-feed"
-          dotnet pack polyglot/csharp/spit/Reaper.SPIT.csproj --configuration Release --output "$RUNNER_TEMP/spit-feed"
-          dotnet pack polyglot/csharp/spit-roslyn/Reaper.SPIT.Roslyn.csproj --configuration Release --output "$RUNNER_TEMP/spit-feed"
-          dotnet pack polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj --configuration Release --output "$RUNNER_TEMP/spit-feed"
+          dotnet pack src/polyglot/csharp/spit/Reaper.SPIT.csproj --configuration Release --output "$RUNNER_TEMP/spit-feed"
+          dotnet pack src/polyglot/csharp/spit-roslyn/Reaper.SPIT.Roslyn.csproj --configuration Release --output "$RUNNER_TEMP/spit-feed"
+          dotnet pack src/polyglot/csharp/spit-cli/Reaper.SPIT.Cli.csproj --configuration Release --output "$RUNNER_TEMP/spit-feed"
           test -f "$RUNNER_TEMP/spit-feed/Reaper.SPIT.0.2.0.nupkg"
           test -f "$RUNNER_TEMP/spit-feed/Reaper.SPIT.Roslyn.0.2.0.nupkg"
           test -f "$RUNNER_TEMP/spit-feed/Reaper.SPIT.Tool.0.2.0.nupkg"
@@ -126,7 +126,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          spit doctor polyglot/csharp
+          spit doctor src/polyglot/csharp
           exit_code=$?
           set -e
           if [[ "$exit_code" -gt 1 ]]; then
@@ -134,7 +134,7 @@ jobs:
           fi
 
   native-managed-abi:
-    name: C17 ABI conformance consumed by C#
+    name: C17 ABI tests/conformance consumed by C#
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -142,13 +142,13 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - name: Build native ABI and conformance tests
+      - name: Build src/native ABI and tests/conformance tests
         run: |
-          cmake -S polyglot -B build/polyglot -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
-          cmake --build build/polyglot --config Release --parallel 2
+          scripts/cmake -S src/polyglot -B build/polyglot -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+          scripts/cmake --build build/polyglot --config Release --parallel 2
           ctest --test-dir build/polyglot -C Release --output-on-failure
-      - name: Run the managed consumer against the native ABI
+      - name: Run the managed consumer against the src/native ABI
         shell: bash
         run: |
           export VHS_POLYGLOT_NATIVE_DIR="$GITHUB_WORKSPACE/build/polyglot/managed-native"
-          dotnet run --project polyglot/csharp/VhsPolyglot.Smoke.csproj --configuration Release
+          dotnet run --project src/polyglot/csharp/VhsPolyglot.Smoke.csproj --configuration Release

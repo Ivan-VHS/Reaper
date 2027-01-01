@@ -4,47 +4,47 @@ on:
   push:
     branches: [main, "feat/**", "integration/**"]
     paths:
-      - "reaper/effects.rpr"
-      - "reaper/typecheck.rpr"
-      - "reaper/semantic_pipeline.rpr"
-      - "reaper/semantic_obligations.rpr"
-      - "reaper/ownership.rpr"
-      - "reaper/capabilities.rpr"
-      - "reaper/platform_v2/**"
-      - "language/unified_semantic_contract.v1.json"
-      - "selfhost/type_system.rpr"
-      - "selfhost/effects.rpr"
+      - "src/reaper/effects.rpr"
+      - "src/reaper/typecheck.rpr"
+      - "src/reaper/semantic_pipeline.rpr"
+      - "src/reaper/semantic_obligations.rpr"
+      - "src/reaper/ownership.rpr"
+      - "src/reaper/capabilities.rpr"
+      - "src/reaper/platform_v2/**"
+      - "src/language/unified_semantic_contract.v1.json"
+      - "src/selfhost/type_system.rpr"
+      - "src/selfhost/effects.rpr"
       - "docs/REAPER_EFFECT_CONTRACTS_V1.md"
       - "tests/test_typecheck.rpr"
       - "tests/test_semantic_pipeline.rpr"
-      - "include/reaper/effect_registry.h"
+      - "src/include/reaper/effect_registry.h"
       - "src/effect_registry.c"
       - "tests/test_effect_registry.c"
-      - "CMakeLists.txt"
+      - "scripts/CMakeLists.txt"
       - "docs/REAPER_UNIFIED_SEMANTIC_LAYER_V1.md"
-      - ".vhs/tasks/reaper-unified-semantic-core-v1.json"
+      - "config/.vhs/tasks/reaper-unified-semantic-core-v1.json"
       - ".github/workflows/unified-semantic-layer.yml"
   pull_request:
     paths:
-      - "reaper/effects.rpr"
-      - "reaper/typecheck.rpr"
-      - "reaper/semantic_pipeline.rpr"
-      - "reaper/semantic_obligations.rpr"
-      - "reaper/ownership.rpr"
-      - "reaper/capabilities.rpr"
-      - "reaper/platform_v2/**"
-      - "language/unified_semantic_contract.v1.json"
-      - "selfhost/type_system.rpr"
-      - "selfhost/effects.rpr"
+      - "src/reaper/effects.rpr"
+      - "src/reaper/typecheck.rpr"
+      - "src/reaper/semantic_pipeline.rpr"
+      - "src/reaper/semantic_obligations.rpr"
+      - "src/reaper/ownership.rpr"
+      - "src/reaper/capabilities.rpr"
+      - "src/reaper/platform_v2/**"
+      - "src/language/unified_semantic_contract.v1.json"
+      - "src/selfhost/type_system.rpr"
+      - "src/selfhost/effects.rpr"
       - "docs/REAPER_EFFECT_CONTRACTS_V1.md"
       - "tests/test_typecheck.rpr"
       - "tests/test_semantic_pipeline.rpr"
-      - "include/reaper/effect_registry.h"
+      - "src/include/reaper/effect_registry.h"
       - "src/effect_registry.c"
       - "tests/test_effect_registry.c"
-      - "CMakeLists.txt"
+      - "scripts/CMakeLists.txt"
       - "docs/REAPER_UNIFIED_SEMANTIC_LAYER_V1.md"
-      - ".vhs/tasks/reaper-unified-semantic-core-v1.json"
+      - "config/.vhs/tasks/reaper-unified-semantic-core-v1.json"
       - ".github/workflows/unified-semantic-layer.yml"
   workflow_dispatch:
 
@@ -59,7 +59,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Use Reaper toolchain (Python retired)
         run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
-      - name: Verify canonical type and effect contracts
+      - name: Verify canonical type and effect config/contracts
         run: python -m unittest discover -s tests -p test_typecheck.rpr
       - name: Verify unified source and target semantic report
         run: python -m unittest discover -s tests -p test_semantic_pipeline.rpr
@@ -73,9 +73,9 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v7
-      - name: Configure the native test build
-        run: cmake -S . -B build -DREAPER_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Debug
+      - name: Configure the src/native test build
+        run: scripts/cmake -S . -B build -DREAPER_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Debug
       - name: Build the canonical C17 source effect registry tests
-        run: cmake --build build --target reaper-source-effect-registry-tests --parallel 2
+        run: scripts/cmake --build build --target reaper-source-effect-registry-tests --parallel 2
       - name: Run the canonical C17 source effect registry
         run: ctest --test-dir build -R "^native-source-effect-registry-v1$" --output-on-failure

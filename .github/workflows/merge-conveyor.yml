@@ -11,7 +11,7 @@ on:
       - "Reaper CI"
       - "Reaper Native C"
       - "Architecture Contract"
-      - "Beelzebul security gate"
+      - "Beelzebul config/security gate"
       - "CodeQL"
       - "Quality, Repeatability and Native Contract"
       - "Orchestration Contract"
@@ -59,14 +59,14 @@ jobs:
       pull-requests: write
       statuses: read
     steps:
-      - name: Check out trusted mainline automation
+      - name: Check out trusted mainline scripts/automation
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: main
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Validate policy and consolidate verified current heads
+      - name: Validate config/policy and consolidate verified current heads
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}

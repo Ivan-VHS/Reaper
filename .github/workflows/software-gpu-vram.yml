@@ -4,13 +4,13 @@ on:
   push:
     branches: [main, "feat/**"]
     paths:
-      - "backend/software_gpu_vram_policy.rpr"
-      - "examples/software_gpu_vram_policy.rpr"
+      - "src/backend/software_gpu_vram_policy.rpr"
+      - "config/examples/software_gpu_vram_policy.rpr"
       - ".github/workflows/software-gpu-vram.yml"
   pull_request:
     paths:
-      - "backend/software_gpu_vram_policy.rpr"
-      - "examples/software_gpu_vram_policy.rpr"
+      - "src/backend/software_gpu_vram_policy.rpr"
+      - "config/examples/software_gpu_vram_policy.rpr"
       - ".github/workflows/software-gpu-vram.yml"
   workflow_dispatch:
 
@@ -25,15 +25,15 @@ jobs:
       - uses: actions/checkout@v7
       - name: Use Reaper toolchain (Python retired)
         run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
-      - name: Check Reaper policy module and fixture
+      - name: Check Reaper config/policy module and fixture
         run: |
-          python -m reaper --check backend/software_gpu_vram_policy.rpr
-          python -m reaper --check examples/software_gpu_vram_policy.rpr
-      - name: Execute policy fixture with tree-walk runtime
+          python -m src/reaper --check src/backend/software_gpu_vram_policy.rpr
+          python -m src/reaper --check config/examples/software_gpu_vram_policy.rpr
+      - name: Execute config/policy fixture with tree-walk src/runtime
         run: |
-          python -m reaper examples/software_gpu_vram_policy.rpr | tee softgpu-policy-treewalk.txt
+          python -m src/reaper config/examples/software_gpu_vram_policy.rpr | tee softgpu-policy-treewalk.txt
           grep -qx "REAPER_SOFTGPU_VRAM_POLICY:PASS" softgpu-policy-treewalk.txt
-      - name: Execute policy fixture with bytecode VM
+      - name: Execute config/policy fixture with bytecode VM
         run: |
-          python -m reaper --engine vm examples/software_gpu_vram_policy.rpr | tee softgpu-policy-vm.txt
+          python -m src/reaper --engine vm config/examples/software_gpu_vram_policy.rpr | tee softgpu-policy-vm.txt
           grep -qx "REAPER_SOFTGPU_VRAM_POLICY:PASS" softgpu-policy-vm.txt

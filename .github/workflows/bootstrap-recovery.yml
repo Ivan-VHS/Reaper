@@ -19,24 +19,24 @@ jobs:
       - uses: actions/checkout@v7
       - name: Use Reaper toolchain (Python retired)
         run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
-      - name: Enforce the exact Reaper compiler bootstrap dependency closure
+      - name: Enforce the exact Reaper compiler scripts/bootstrap dependency closure
         run: node .github/scripts/verify_bootstrap_subset.mjs
-      - name: Verify bootstrap contract positive and negative cases
+      - name: Verify scripts/bootstrap contract positive and negative cases
         run: |
-          python -m reaper selfhost/bootstrap_contract_tests.rpr | tee bootstrap-contract.txt
+          python -m src/reaper src/selfhost/bootstrap_contract_tests.rpr | tee bootstrap-contract.txt
           grep -qx "SELFHOST_BOOTSTRAP_CONTRACT_OK" bootstrap-contract.txt
       - name: Verify CLI option registration and parser block handling
         run: python -m unittest tests.test_cli_parser tests.test_parser_block_spans -v
       - name: Execute the Reaper-authored compiler pipeline
         run: |
-          python -m reaper selfhost/compiler_pipeline.rpr | tee compiler-pipeline.txt
+          python -m src/reaper src/selfhost/compiler_pipeline.rpr | tee compiler-pipeline.txt
           grep -qx "SELFHOST_COMPILER_PIPELINE_OK" compiler-pipeline.txt
           grep -qx "SELFHOST_COMPILER_CFG_C17_OK" compiler-pipeline.txt
       - name: Verify C17 code-generation smoke fixtures
         run: |
-          python -m reaper selfhost/compiler_c17_smoke.rpr > compiler-c17-smoke.c
-          python -m reaper selfhost/compiler_c17_text_smoke.rpr > compiler-c17-text-smoke.c
+          python -m src/reaper src/selfhost/compiler_c17_smoke.rpr > compiler-c17-smoke.c
+          python -m src/reaper src/selfhost/compiler_c17_text_smoke.rpr > compiler-c17-text-smoke.c
           test -s compiler-c17-smoke.c
           test -s compiler-c17-text-smoke.c
-          grep -q 'reaper/compiler_runtime.h' compiler-c17-smoke.c
-          grep -q 'reaper/compiler_runtime.h' compiler-c17-text-smoke.c
+          grep -q 'src/reaper/compiler_runtime.h' compiler-c17-smoke.c
+          grep -q 'src/reaper/compiler_runtime.h' compiler-c17-text-smoke.c
