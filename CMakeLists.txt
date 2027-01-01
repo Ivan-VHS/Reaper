@@ -791,7 +791,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_cfg_dominance reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics reaper_polyglot reaper_varint reaper_semantic_gate reaper_markdown)
+target_link_libraries(reaper_core PUBLIC reaper_cfg_dominance reaper_typed_ir_backend reaper_typed_registry reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics reaper_polyglot reaper_varint reaper_semantic_gate reaper_markdown)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -1491,6 +1491,7 @@ reaper_add_native_test("reaper-next10-framework-tests" "native-next10-framework-
  reaper_enable_native_test_assertions(reaper-seadlow-span-tests)
  add_test(NAME native-seadlow-scanline-spans COMMAND reaper-seadlow-span-tests)
 reaper_add_native_test("reaper-typed-registry-tests" "native-typed-registry" "tests/test_typed_registry.c" LINK_LIBRARIES "reaper_typed_registry")
+reaper_add_native_test("reaper-saturation-tests" "native-mutual-saturation-v1" "tests/test_saturation.c" LINK_LIBRARIES "reaper_typed_registry")
  add_executable(reaper-chatgpt-github-fabric-tests tests/test_chatgpt_github_fabric.c)
  target_link_libraries(reaper-chatgpt-github-fabric-tests PRIVATE reaper_chatgpt_github_fabric)
  reaper_enable_native_test_assertions(reaper-chatgpt-github-fabric-tests)
