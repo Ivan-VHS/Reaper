@@ -26,12 +26,12 @@ set(REAPER_ZIG_TARGET "" CACHE STRING "Zig target triple matching the active CMa
 
 # SHA-256 and repository content identity are independent C17 leaf modules.
 add_library(reaper_sha256 STATIC src/sha256.c)
-target_include_directories(reaper_sha256 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_sha256 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 
 # Host-neutral delivery evidence gate. Audio decoding and DSP remain owned by
 # VentuSample; this module validates the re-opened file/measurement attestations.
 add_library(reaper_ventu_delivery STATIC src/ventu_delivery.c)
-target_include_directories(reaper_ventu_delivery PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_ventu_delivery PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 target_link_libraries(reaper_ventu_delivery PUBLIC reaper_sha256)
 if(UNIX)
     target_link_libraries(reaper_ventu_delivery PUBLIC m)
@@ -44,7 +44,7 @@ endif()
 
 # Shared portable Castagnoli CRC32C framing for HARW and Workframe WFRL.
 add_library(reaper_crc32c STATIC src/crc32c.c)
-target_include_directories(reaper_crc32c PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_crc32c PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 if(MSVC)
     target_compile_options(reaper_crc32c PRIVATE /W4)
 else()
@@ -52,7 +52,7 @@ else()
 endif()
 
 add_library(reaper_repo_fabric STATIC src/repo_fabric.c)
-target_include_directories(reaper_repo_fabric PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_repo_fabric PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 target_link_libraries(reaper_repo_fabric PUBLIC reaper_sha256)
 
 # Runtime-sized automatic arrays make stack consumption input-dependent.
@@ -62,7 +62,7 @@ if(CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
 endif()
 
 add_library(reaper_ivhs_installer_host STATIC src/ivhs_installer_host.c)
-target_include_directories(reaper_ivhs_installer_host PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_ivhs_installer_host PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 if(MSVC)
     target_compile_options(reaper_ivhs_installer_host PRIVATE /W4)
 else()
@@ -71,11 +71,11 @@ endif()
 add_executable(ivhs-installer-host src/ivhs_installer_host_cli.c)
 target_link_libraries(ivhs-installer-host PRIVATE reaper_ivhs_installer_host)
 add_library(reaper_most_text STATIC src/most_text.c)
-target_include_directories(reaper_most_text PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_most_text PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 
 # Lossless UTF-8 Markdown structure for Reaper programs and native hosts.
 add_library(reaper_markdown STATIC src/markdown.c)
-target_include_directories(reaper_markdown PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_markdown PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 set_target_properties(reaper_markdown PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
     target_compile_options(reaper_markdown PRIVATE /W4)
@@ -85,7 +85,7 @@ endif()
 
 # Opt-in scalar ABI consumed by Reaper's checked ffi_open/ffi_bind interface.
 add_library(reaper_markdown_ffi SHARED src/markdown_ffi.c)
-target_include_directories(reaper_markdown_ffi PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_markdown_ffi PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 target_link_libraries(reaper_markdown_ffi PRIVATE reaper_markdown)
 set_target_properties(reaper_markdown_ffi PROPERTIES OUTPUT_NAME reaper_markdown_ffi WINDOWS_EXPORT_ALL_SYMBOLS ON)
 if(MSVC)
@@ -96,7 +96,7 @@ endif()
 
 # Reusable C17 nearest-rank primitive; Reaper source remains the application-level implementation.
 add_library(reaper_latency_rank STATIC src/latency_rank.c)
-target_include_directories(reaper_latency_rank PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_latency_rank PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 if(MSVC)
     target_compile_options(reaper_latency_rank PRIVATE /W4)
 else()
@@ -110,7 +110,7 @@ endif()
 
 # Portable, deterministic package-tree identity shared with the Python toolchain.
 add_library(reaper_package_tree STATIC src/package_tree.c src/sha256.c)
-target_include_directories(reaper_package_tree PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_package_tree PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 if(MSVC)
  target_compile_options(reaper_package_tree PRIVATE /W4)
 else()
@@ -119,7 +119,7 @@ endif()
 
 # Shared C17 geometry and dimension primitives for Studio interface hosts.
 add_library(reaper_memory STATIC src/memory.c)
-target_include_directories(reaper_memory PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_memory PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 if(REAPER_ENABLE_ZIG_NATIVE_ABI)
     find_program(REAPER_ZIG_EXECUTABLE NAMES zig)
     if(NOT REAPER_ZIG_EXECUTABLE)
@@ -185,7 +185,7 @@ add_library(reaper_ui_spatial STATIC
     src/studio_spatial_manifest.c
     src/studio_spatial_renderer.c
 )
-target_include_directories(reaper_ui_spatial PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_ui_spatial PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 if(UNIX)
     target_link_libraries(reaper_ui_spatial PUBLIC m)
 endif()
@@ -211,7 +211,7 @@ endif()
 
 # Bounded high-fidelity vector paint and deterministic SVG export.
 add_library(reaper_ui_paint STATIC src/ui_paint.c)
-target_include_directories(reaper_ui_paint PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_ui_paint PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 if(UNIX)
     target_link_libraries(reaper_ui_paint PUBLIC m)
 endif()
@@ -223,7 +223,7 @@ endif()
 
 # Advanced bounded vector compositor: gradients, paths, clipping, transforms, shadows and blend modes.
 add_library(reaper_ui_compositor STATIC src/ui_compositor.c)
-target_include_directories(reaper_ui_compositor PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_ui_compositor PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 if(UNIX)
     target_link_libraries(reaper_ui_compositor PUBLIC m)
 endif()
@@ -235,9 +235,9 @@ endif()
 
 # Host-neutral vector drawing and creative module bridge.
 add_library(reaper_vector_canvas STATIC src/vector_canvas.c)
-target_include_directories(reaper_vector_canvas PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_vector_canvas PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 add_library(reaper_creative_bridge STATIC src/creative_bridge.c)
-target_include_directories(reaper_creative_bridge PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_creative_bridge PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 if(UNIX)
     target_link_libraries(reaper_ui_runtime PUBLIC m)
     target_link_libraries(reaper_vector_canvas PUBLIC m)
@@ -257,7 +257,7 @@ add_library(reaper_web_frontend STATIC
     src/web_frontend.c
     src/web_render_plan.c
 )
-target_include_directories(reaper_web_frontend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_web_frontend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 set_target_properties(reaper_web_frontend PROPERTIES
     C_STANDARD 17
     C_STANDARD_REQUIRED ON
@@ -311,14 +311,14 @@ endif()
 
 # Bounded, allocation-free HTTP/1.1 request-line parsing for native adapters.
 add_library(reaper_http_request STATIC src/http_request.c)
-target_include_directories(reaper_http_request PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_http_request PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 set_target_properties(reaper_http_request PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
     target_compile_options(reaper_http_request PRIVATE /W4)
 else()
     target_compile_options(reaper_http_request PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
-target_include_directories(reaper_ui_extent PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_ui_extent PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 if(UNIX)
     target_link_libraries(reaper_ui_extent PUBLIC m)
 endif()
@@ -330,7 +330,7 @@ endif()
 
 # Reaper GUI Builder: immutable component catalogue, typed design tree and native layouts.
 add_library(reaper_gui_builder STATIC src/gui_builder.c)
-target_include_directories(reaper_gui_builder PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_gui_builder PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 set_target_properties(reaper_gui_builder PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(UNIX)
     target_link_libraries(reaper_gui_builder PUBLIC m)
@@ -343,7 +343,7 @@ endif()
 
 # Platform-neutral native desktop-provider contract and event dispatcher.
 add_library(reaper_gui_builder_native STATIC src/gui_builder_native.c)
-target_include_directories(reaper_gui_builder_native PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_gui_builder_native PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 target_link_libraries(reaper_gui_builder_native PUBLIC reaper_gui_builder)
 if(MSVC)
     target_compile_options(reaper_gui_builder_native PRIVATE /W4)
@@ -354,7 +354,7 @@ endif()
 # Direct Win32/GDI renderer. The symbol exists only on Windows builds.
 if(WIN32)
     add_library(reaper_gui_builder_win32 STATIC src/gui_builder_win32.c)
-    target_include_directories(reaper_gui_builder_win32 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_include_directories(reaper_gui_builder_win32 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
     target_link_libraries(reaper_gui_builder_win32 PUBLIC reaper_gui_builder user32 gdi32)
     if(MSVC)
         target_compile_options(reaper_gui_builder_win32 PRIVATE /W4)
@@ -365,17 +365,17 @@ endif()
 
 # Independent C17 leaf modules with explicit public ownership boundaries.
 add_library(reaper_hardware STATIC src/hardware.c)
-target_include_directories(reaper_hardware PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_hardware PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 
 # Adapter-driven firmware transaction service; physical mechanisms stay in the trusted host adapter.
 add_library(reaper_firmware STATIC src/firmware.c)
-target_include_directories(reaper_firmware PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_firmware PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 
 add_library(reaper_locale_tag STATIC src/locale_tag.c)
-target_include_directories(reaper_locale_tag PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_locale_tag PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 
 add_library(reaper_neko STATIC src/neko.c)
-target_include_directories(reaper_neko PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_neko PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 if(MSVC)
     target_compile_options(reaper_neko PRIVATE /W4)
 else()
@@ -384,10 +384,10 @@ endif()
 
 # Reaper source-role and module composition adapters share the NEKO extension core.
 add_library(reaper_source_extension STATIC src/source_extension.c)
-target_include_directories(reaper_source_extension PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_source_extension PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 target_link_libraries(reaper_source_extension PUBLIC reaper_neko)
 add_library(reaper_file_composition STATIC src/file_composition.c)
-target_include_directories(reaper_file_composition PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_file_composition PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 target_link_libraries(reaper_file_composition PUBLIC reaper_neko)
 if(MSVC)
     target_compile_options(reaper_file_composition PRIVATE /W4)
@@ -403,11 +403,11 @@ endif()
 
 
 add_library(reaper_evolution STATIC src/evolution.c)
-target_include_directories(reaper_evolution PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_evolution PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 
 # Immutable native discovery metadata for the Reaper Next10 source framework family.
 add_library(reaper_next10_frameworks STATIC src/framework_next10.c)
-target_include_directories(reaper_next10_frameworks PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_next10_frameworks PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 if(MSVC)
     target_compile_options(reaper_next10_frameworks PRIVATE /W4)
 else()
@@ -415,11 +415,11 @@ else()
 endif()
 
 add_library(reaper_token_catalog STATIC src/token_catalog.c)
-target_include_directories(reaper_token_catalog PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_token_catalog PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 
 # ZDMO's bounded C17 value contracts and Obscura scratch allocator.
 add_library(reaper_zdmo STATIC src/zdmo.c)
-target_include_directories(reaper_zdmo PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_zdmo PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 set_target_properties(reaper_zdmo PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
  target_compile_options(reaper_zdmo PRIVATE /W4)
@@ -429,23 +429,23 @@ endif()
 
 add_library(reaper_capability_suite STATIC src/capability_suite.c)
 add_library(reaper_vhs_agent_github_fabric STATIC src/vhs_agent_github_fabric_policy.c)
-target_include_directories(reaper_vhs_agent_github_fabric PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_vhs_agent_github_fabric PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 if(MSVC)
     target_compile_options(reaper_vhs_agent_github_fabric PRIVATE /W4)
 else()
     target_compile_options(reaper_vhs_agent_github_fabric PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
-target_include_directories(reaper_capability_suite PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_capability_suite PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 if(UNIX)
  target_link_libraries(reaper_capability_suite PUBLIC m)
 endif()
 
 add_library(reaper_execution_trace STATIC src/execution_trace.c)
-target_include_directories(reaper_execution_trace PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_execution_trace PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 
 # Native UTF-8 / UTF-16 coordinate index shared by editor and LSP adapters.
 add_library(reaper_ide_source STATIC src/ide_source.c)
-target_include_directories(reaper_ide_source PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_ide_source PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 set_target_properties(reaper_ide_source PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
     target_compile_options(reaper_ide_source PRIVATE /W4)
@@ -464,7 +464,7 @@ add_library(reaper_seadlow STATIC
     src/seadlow.c
     src/seadlow_abstract.c
 )
-target_include_directories(reaper_seadlow PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_seadlow PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 set_target_properties(reaper_seadlow PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
     target_compile_options(reaper_seadlow PRIVATE /W4)
@@ -474,7 +474,7 @@ endif()
 
 # Portable C17 CPU renderer. Surfaces and raster scratch buffers are caller-owned.
 add_library(reaper_graphics_renderer STATIC src/graphics_renderer.c src/graphics_bootstrap.c)
-target_include_directories(reaper_graphics_renderer PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_graphics_renderer PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 target_link_libraries(reaper_graphics_renderer PUBLIC reaper_memory)
 set_target_properties(reaper_graphics_renderer PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
@@ -488,7 +488,7 @@ endif()
 
 # Native VOLT//15 execution engine and compiler-facing intrinsic catalogue.
 add_library(reaper_volt15 STATIC src/volt15.c)
-target_include_directories(reaper_volt15 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_volt15 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 set_target_properties(reaper_volt15 PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(UNIX)
     target_link_libraries(reaper_volt15 PUBLIC m)
@@ -503,7 +503,7 @@ endif()
 # Bounded native adapters for structured data, safe markup, read-only SQL plans,
 # and the explicitly isolated Malbolge reference VM.
 add_library(reaper_format_fabric STATIC src/format_fabric.c)
-target_include_directories(reaper_format_fabric PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_format_fabric PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 set_target_properties(reaper_format_fabric PROPERTIES
     C_STANDARD 17
     C_STANDARD_REQUIRED ON
@@ -518,7 +518,7 @@ endif()
 
 # Bounded caller-owned runtime primitives adopted from the 15-construct proposal.
 add_library(reaper_constructs_runtime STATIC src/constructs_runtime.c)
-target_include_directories(reaper_constructs_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_constructs_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 set_target_properties(reaper_constructs_runtime PROPERTIES
     C_STANDARD 17
     C_STANDARD_REQUIRED ON
@@ -532,7 +532,7 @@ else()
 endif()
 
 add_library(reaper_intrinsics STATIC src/intrinsics.c src/volt15_intrinsic.c)
-target_include_directories(reaper_intrinsics PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_intrinsics PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 target_link_libraries(reaper_intrinsics PUBLIC reaper_volt15 reaper_system reaper_constructs_runtime)
 set_target_properties(reaper_intrinsics PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
@@ -543,7 +543,7 @@ endif()
 
 function(reaper_add_source_module target)
     add_library(${target} OBJECT ${ARGN})
-    target_include_directories(${target} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_include_directories(${target} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
     set_target_properties(${target} PROPERTIES POSITION_INDEPENDENT_CODE ON)
     if(MSVC)
         target_compile_options(${target} PRIVATE /W4)
@@ -553,11 +553,11 @@ function(reaper_add_source_module target)
 endfunction()
 
 # The division leaf owns its public C17 API and remains independent of compiler internals.
-add_subdirectory(modules/division)
-add_subdirectory(modules/polyglot)
+add_subdirectory(src/modules/division)
+add_subdirectory(src/modules/polyglot)
 
 # Reaper-owned bounded tensor/graph reference runtime and autodiff core.
-add_subdirectory(native/compute)
+add_subdirectory(src/native/compute)
 
 reaper_add_source_module(reaper_frontend_objects
     src/lexer.c
@@ -585,7 +585,7 @@ reaper_add_source_module(reaper_compiler_ir_objects
 # Bounded caller-workspace CFG dominance analysis for canonical SSA verification.
 add_library(reaper_cfg_dominance STATIC src/cfg_dominance.c)
 target_sources(reaper_cfg_dominance PRIVATE src/universum_ir_v1.c)
-target_include_directories(reaper_cfg_dominance PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_cfg_dominance PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 set_target_properties(reaper_cfg_dominance PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
     target_compile_options(reaper_cfg_dominance PRIVATE /W4)
@@ -597,13 +597,13 @@ endif()
 add_library(reaper_typed_ir STATIC
     src/typed_ir.c
 )
-target_include_directories(reaper_typed_ir PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_typed_ir PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 
 # Preserve the established target name while making it own only C17 lowering.
 add_library(reaper_typed_ir_backend STATIC
     src/typed_ir_backend.c
 )
-target_include_directories(reaper_typed_ir_backend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_typed_ir_backend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 target_link_libraries(reaper_typed_ir_backend PUBLIC reaper_typed_ir)
 
 foreach(target reaper_typed_ir reaper_typed_ir_backend)
@@ -615,7 +615,7 @@ foreach(target reaper_typed_ir reaper_typed_ir_backend)
 endforeach()
 
 add_library(reaper_typed_ir_v2 STATIC src/typed_ir_v2.c)
-target_include_directories(reaper_typed_ir_v2 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_typed_ir_v2 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 target_link_libraries(reaper_typed_ir_v2 PUBLIC reaper_typed_ir_backend)
 if(MSVC)
     target_compile_options(reaper_typed_ir_v2 PRIVATE /W4)
@@ -626,7 +626,7 @@ endif()
 # Direct machine-code emission from verified Canonical Typed IR.
 # The serializer and x86-64 target backend are independent static leaves.
 add_library(reaper_elf64_writer STATIC src/elf64.c)
-target_include_directories(reaper_elf64_writer PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_elf64_writer PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 set_target_properties(reaper_elf64_writer PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
     target_compile_options(reaper_elf64_writer PRIVATE /W4)
@@ -636,7 +636,7 @@ endif()
 
 # Reaper-owned static ELF64 linker: ET_REL objects -> ET_EXEC image.
 add_library(reaper_elf64_linker STATIC src/elf64_link.c)
-target_include_directories(reaper_elf64_linker PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_elf64_linker PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 target_link_libraries(reaper_elf64_linker PUBLIC reaper_elf64_writer)
 set_target_properties(reaper_elf64_linker PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
@@ -649,7 +649,7 @@ add_library(reaper_native_x86_64_backend STATIC
     src/native_x86_64_backend.c
     src/machine_ir_x86_64.c
 )
-target_include_directories(reaper_native_x86_64_backend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_native_x86_64_backend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 target_link_libraries(reaper_native_x86_64_backend PUBLIC
     reaper_typed_ir
     reaper_elf64_writer
@@ -663,15 +663,15 @@ endif()
 
 # Independent v1 semantic admission verifier for effects, ownership and budgets.
 add_library(reaper_semantic_obligations STATIC src/semantic_obligations.c)
-target_include_directories(reaper_semantic_obligations PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_semantic_obligations PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 set_target_properties(reaper_semantic_obligations PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 add_library(reaper_snapshot_audit STATIC src/snapshot_audit.c)
-target_include_directories(reaper_snapshot_audit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_snapshot_audit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 
 # Typed C17 preflight for explicit Reaper repository-rule host requests.
 add_library(reaper_repo_rule_host_contract STATIC src/repo_rule_host_contract.c)
-target_include_directories(reaper_repo_rule_host_contract PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_repo_rule_host_contract PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 if(MSVC)
     target_compile_options(reaper_repo_rule_host_contract PRIVATE /W4)
 else()
@@ -680,7 +680,7 @@ endif()
 
 # Strict, statically typed C17 representations for fixed domain contracts.
 add_library(reaper_strict_types_v1 STATIC src/strict_types_v1.c)
-target_include_directories(reaper_strict_types_v1 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_strict_types_v1 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 set_target_properties(reaper_strict_types_v1 PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
     target_compile_options(reaper_strict_types_v1 PRIVATE /W4)
@@ -690,7 +690,7 @@ endif()
 
 # Typed, capability-gated operation registry and explicit mutual-saturation binding layer.
 add_library(reaper_typed_registry STATIC src/typed_registry.c src/saturation.c)
-target_include_directories(reaper_typed_registry PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_typed_registry PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 set_target_properties(reaper_typed_registry PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
     target_compile_options(reaper_typed_registry PRIVATE /W4)
@@ -722,21 +722,21 @@ reaper_add_source_module(reaper_architecture_services_objects
 # Static leaves extracted from the broader object groups after verifying their
 # public-header and symbol dependencies. The aggregate remains a compatibility target.
 add_library(reaper_system_features STATIC src/system_features.c)
-target_include_directories(reaper_system_features PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_system_features PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 
 # Admission policy for evidence-qualified cross-repository adapters.
 add_library(reaper_federation_gate STATIC src/federation_gate.c)
-target_include_directories(reaper_federation_gate PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_federation_gate PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 
 add_library(reaper_lineage STATIC src/lineage.c)
-target_include_directories(reaper_lineage PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_lineage PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 
 add_library(reaper_architecture STATIC src/architecture.c)
-target_include_directories(reaper_architecture PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_architecture PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 
 # Bounded deterministic intent ranking and preview preparation for the global builder.
 add_library(reaper_global_builder_neuro STATIC src/global_builder_neuro.c)
-target_include_directories(reaper_global_builder_neuro PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_global_builder_neuro PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 if(MSVC)
     target_compile_options(reaper_global_builder_neuro PRIVATE /W4)
 else()
@@ -762,7 +762,7 @@ endif()
 
 # Portable C17 tensor reference operations used by Reaper neural and GPU contracts.
 add_library(reaper_tensor_compute STATIC src/tensor_compute.c)
-target_include_directories(reaper_tensor_compute PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_tensor_compute PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 if(UNIX)
     target_link_libraries(reaper_tensor_compute PUBLIC m)
 endif()
@@ -774,7 +774,7 @@ endif()
 
 # Durable, bounded level-3 compensation journal for composed Workframes.
 add_library(reaper_workframe_rollback STATIC src/workframe_rollback.c)
-target_include_directories(reaper_workframe_rollback PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_workframe_rollback PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 target_link_libraries(reaper_workframe_rollback PUBLIC reaper_crc32c reaper_sha256)
 if(MSVC)
     target_compile_options(reaper_workframe_rollback PRIVATE /W4)
@@ -790,7 +790,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_language_services_objects>
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
-target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 target_link_libraries(reaper_core PUBLIC reaper_cfg_dominance reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics reaper_polyglot reaper_varint reaper_semantic_gate reaper_markdown)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
@@ -814,7 +814,7 @@ add_library(reaper_native_backend STATIC
     src/codegen_dak_lir.c
 )
 target_include_directories(reaper_native_backend PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/include
 )
 target_link_libraries(reaper_native_backend PUBLIC reaper_core reaper_dabi64_runtime reaper_source_extension)
 set_target_properties(reaper_native_backend PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -842,7 +842,7 @@ add_library(reaper_dabi64_runtime STATIC
     src/dabi64_program.c
 )
 target_include_directories(reaper_dabi64_runtime PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/include
 )
 target_link_libraries(reaper_dabi64_runtime PUBLIC reaper_core)
 if(MSVC)
@@ -855,7 +855,7 @@ endif()
 
 # Existing DABI64 value/runtime ABI used by the native backend and host adapters.
 add_library(reaper_dabi64_runtime STATIC src/dabi64_runtime.c)
-target_include_directories(reaper_dabi64_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_dabi64_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 set_target_properties(reaper_dabi64_runtime PROPERTIES
     C_STANDARD 17
     C_STANDARD_REQUIRED ON
@@ -874,7 +874,7 @@ add_library(reaper_dabi64_runtime STATIC
     src/dabi64_program.c
 )
 target_include_directories(reaper_dabi64_runtime PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/include
 )
 target_link_libraries(reaper_dabi64_runtime PUBLIC reaper_core)
 set_target_properties(reaper_dabi64_runtime PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -899,14 +899,14 @@ add_library(reaper_native_backend STATIC
     src/dabi64_lir.c
 )
 target_include_directories(reaper_native_backend PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/include
 )
 target_link_libraries(reaper_native_backend PUBLIC reaper_core reaper_dabi64_runtime)
 
 # One supported facade over the existing C17 lexer, parser, typed-IR verifier
 # and bounded expression compiler. The prior source pipeline is now built.
 add_library(reaper_compiler_pipeline STATIC src/compiler_pipeline.c)
-target_include_directories(reaper_compiler_pipeline PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_compiler_pipeline PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 target_link_libraries(reaper_compiler_pipeline PUBLIC reaper_core)
 
 # Full bounded source-to-process-executable route for Reaper i64 expressions.
@@ -914,7 +914,7 @@ target_link_libraries(reaper_compiler_pipeline PUBLIC reaper_core)
 # x86-64 encoding and ELF64 writing/linking are explicit target components.
 add_library(reaper_native_expression_elf64 STATIC src/native_expression_elf64.c)
 target_include_directories(reaper_native_expression_elf64 PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/include
 )
 target_link_libraries(reaper_native_expression_elf64 PUBLIC
     reaper_core
@@ -937,7 +937,7 @@ else()
     target_compile_options(reaper-native-aot PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 add_library(reaper_facade STATIC src/facade.c)
-target_include_directories(reaper_facade PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_facade PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 target_link_libraries(reaper_facade PUBLIC reaper_core reaper_compiler_pipeline)
 if(MSVC)
     target_compile_options(reaper_compiler_pipeline PRIVATE /W4)
@@ -990,7 +990,7 @@ set_target_properties(reaper_hardware reaper_locale_tag reaper_evolution reaper_
 
 # Bounded, capability-gated host platform ABI; OS-specific work stays in adapters.
 add_library(reaper_platform_runtime STATIC src/platform_runtime.c)
-target_include_directories(reaper_platform_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_platform_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 set_target_properties(reaper_platform_runtime PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
  target_compile_options(reaper_platform_runtime PRIVATE /W4)
@@ -999,7 +999,7 @@ else()
 endif()
 
 add_library(reaper2_catalog STATIC src/reaper2_catalog.c)
-target_include_directories(reaper2_catalog PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper2_catalog PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 if(MSVC)
     target_compile_options(reaper2_catalog PRIVATE /W4)
 else()
@@ -1037,7 +1037,7 @@ if(REAPER_BUILD_TESTS)
     add_test(NAME native-reaper-semantic-security-gate COMMAND reaper-semantic-gate-tests)
 
     if(REAPER_ENABLE_ZIG_NATIVE_ABI)
-        add_executable(reaper-zig-abi-tests zig/tests/c_abi_smoke.c)
+        add_executable(reaper-zig-abi-tests src/zig/tests/c_abi_smoke.c)
         add_dependencies(reaper-zig-abi-tests reaper_zig_native_abi_build)
         target_include_directories(reaper-zig-abi-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/zig/include)
         target_link_libraries(reaper-zig-abi-tests PRIVATE reaper_zig_native_abi)
@@ -1047,7 +1047,7 @@ if(REAPER_BUILD_TESTS)
 endif()
 
 add_library(reaper_system STATIC src/system.c)
-target_include_directories(reaper_system PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_system PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 if(MSVC)
  target_compile_options(reaper_system PRIVATE /W4)
 else()
@@ -1058,7 +1058,7 @@ add_library(reaper_toolforge STATIC
     src/toolforge_plan.c
     src/toolforge_host.c
 )
-target_include_directories(reaper_toolforge PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_toolforge PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 target_link_libraries(reaper_toolforge PUBLIC reaper_system)
 if(MSVC)
  target_compile_options(reaper_toolforge PRIVATE /W4)
@@ -1067,7 +1067,7 @@ else()
 endif()
 
 add_library(reaper_dabi64_desktop STATIC src/dabi64_desktop.c)
-target_include_directories(reaper_dabi64_desktop PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_dabi64_desktop PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 target_link_libraries(reaper_dabi64_desktop PUBLIC reaper_system)
 if(MSVC)
  target_compile_options(reaper_dabi64_desktop PRIVATE /W4)
@@ -1076,7 +1076,7 @@ else()
 endif()
 
 add_library(reaper_dabi64_process STATIC src/dabi64_process.c)
-target_include_directories(reaper_dabi64_process PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_dabi64_process PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 target_link_libraries(reaper_dabi64_process PUBLIC reaper_system)
 if(MSVC)
  target_compile_options(reaper_dabi64_process PRIVATE /W4)
@@ -1087,7 +1087,7 @@ endif()
 # Versioned extension-module ABI: deliberately separate from runtime values.
 add_library(reaper_dabi64_module_abi STATIC src/dabi64.c)
 target_include_directories(reaper_dabi64_module_abi PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/include
 )
 if(MSVC)
  target_compile_options(reaper_dabi64_module_abi PRIVATE /W4)
@@ -1098,7 +1098,7 @@ else()
 endif()
 
 add_library(reaper_ffi STATIC src/ffi.c)
-target_include_directories(reaper_ffi PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_ffi PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 target_link_libraries(reaper_ffi PUBLIC reaper_core)
 if(MSVC)
  target_compile_options(reaper_ffi PRIVATE /W4)
@@ -1111,7 +1111,7 @@ endif()
 # combinational RTL/formal services as independently testable static leaves.
 function(reaper_add_processor_leaf target)
     add_library(${target} STATIC ${ARGN})
-    target_include_directories(${target} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
+    target_include_directories(${target} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include
                                   PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     set_target_properties(${target} PROPERTIES POSITION_INDEPENDENT_CODE ON)
     if(MSVC)
@@ -1138,10 +1138,10 @@ reaper_add_processor_leaf(reaper_processor_formal src/processor_formal_backend.c
 target_link_libraries(reaper_processor_formal PUBLIC reaper_processor_logic)
 
 add_library(reaper_ffi_shared SHARED src/ffi.c)
-target_include_directories(reaper_ffi_shared PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_ffi_shared PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 target_link_libraries(reaper_ffi_shared PRIVATE reaper_core)
 
-# BUA is the consumer-facing aggregate for the canonical language/runtime base.
+# BUA is the consumer-facing aggregate for the canonical src/language/runtime base.
 add_library(reaper_bua INTERFACE)
 target_link_libraries(reaper_bua INTERFACE
     reaper_core
@@ -1167,7 +1167,7 @@ else()
  target_compile_options(reaper_ffi_shared PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 add_library(reaper_ecosystem_index STATIC src/ecosystem_index.c)
-target_include_directories(reaper_ecosystem_index PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_ecosystem_index PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 
 set(_reaper_native_leaf_targets
  reaper_hardware reaper_locale_tag reaper_evolution reaper_prism_plan reaper_token_catalog
@@ -1184,7 +1184,7 @@ else()
  endforeach()
 endif()
 add_library(reaper_compiler_runtime STATIC src/compiler_runtime.c)
-target_include_directories(reaper_compiler_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_compiler_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 if(MSVC)
  target_compile_options(reaper_compiler_runtime PRIVATE /W4)
 else()
@@ -1197,7 +1197,7 @@ set_target_properties(reaper_rpr_core PROPERTIES
     OUTPUT_NAME rpr_core
     POSITION_INDEPENDENT_CODE ON
 )
-target_include_directories(reaper_rpr_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_rpr_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 target_link_libraries(reaper_rpr_core PUBLIC
     reaper_memory
     reaper_typed_ir
@@ -1298,7 +1298,7 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-strict-types-v1-tests PRIVATE reaper_strict_types_v1)
  reaper_enable_native_test_assertions(reaper-strict-types-v1-tests)
  add_test(NAME native-strict-domain-types-v1 COMMAND reaper-strict-types-v1-tests)
- add_executable(reaper-polyglot-tests modules/polyglot/tests/test_polyglot.c)
+ add_executable(reaper-polyglot-tests src/modules/polyglot/tests/test_polyglot.c)
  target_link_libraries(reaper-polyglot-tests PRIVATE reaper_polyglot)
  reaper_enable_native_test_assertions(reaper-polyglot-tests)
  add_test(NAME native-polyglot-runtime-bridge-v1 COMMAND reaper-polyglot-tests)
@@ -1452,7 +1452,7 @@ reaper_add_native_test("reaper-harw-context-tests" "native-harw-context" "tests/
      tests/test_linguistic_pragmatics.c
      src/linguistic_pragmatics.c
  )
- target_include_directories(reaper-linguistic-pragmatics-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+ target_include_directories(reaper-linguistic-pragmatics-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
  reaper_enable_native_test_assertions(reaper-linguistic-pragmatics-tests)
  add_test(NAME native-linguistic-pragmatics COMMAND reaper-linguistic-pragmatics-tests)
 reaper_add_native_test("reaper-project-quality-tests" "native-project-quality" "tests/test_project_quality.c" LINK_LIBRARIES "reaper_core")
@@ -1599,7 +1599,7 @@ reaper_add_native_test("reaper-typed-registry-tests" "native-typed-registry" "te
  add_test(NAME native-hardware COMMAND reaper-hardware-tests)
  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   add_executable(reaper-hardware-uio-tests tests/test_hardware_uio.c src/hardware_uio.c)
-  target_include_directories(reaper-hardware-uio-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+  target_include_directories(reaper-hardware-uio-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
   target_compile_definitions(reaper-hardware-uio-tests PRIVATE REAPER_HW_UIO_TESTING=1)
   target_link_libraries(reaper-hardware-uio-tests PRIVATE reaper_hardware)
   target_compile_options(reaper-hardware-uio-tests PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
@@ -1809,14 +1809,14 @@ reaper_add_native_test("reaper-framework-suite-tests" "native-framework-registry
   add_test(NAME python-system-graphics-minimums COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_system_graphics_minimums.py)
   add_test(NAME python-self-hosting-bootstrap COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_self_hosting.py)
   add_test(NAME python-discourse-semantics COMMAND ${Python3_EXECUTABLE} -m unittest tests.test_discourse_semantics)
-  add_test(NAME generated-token-catalog COMMAND ${Python3_EXECUTABLE} tools/generate_token_catalog.py --check)
+  add_test(NAME generated-token-catalog COMMAND ${Python3_EXECUTABLE} scripts/tools/generate_token_catalog.py --check)
   add_test(NAME python-patch-pipeline COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_patch_pipeline.py)
   add_test(NAME python-feature-registry COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_feature_registry.py)
   add_test(NAME python-workframe-autoscaling COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_workframe_autoscaling.py)
   add_test(NAME python-hyter-framework-unifier COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_hyter.py -v)
-  add_test(NAME most-feature-registry COMMAND ${Python3_EXECUTABLE} tools/validate_features.py language/features.json)
+  add_test(NAME most-feature-registry COMMAND ${Python3_EXECUTABLE} scripts/tools/validate_features.py src/language/features.json)
   add_test(NAME most-combinatorial-matrix COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_most_matrix.py)
-  add_test(NAME most-combinatorial-matrix-data COMMAND ${Python3_EXECUTABLE} tools/validate_most_matrix.py language/most_matrix_20x20.json)
+  add_test(NAME most-combinatorial-matrix-data COMMAND ${Python3_EXECUTABLE} scripts/tools/validate_most_matrix.py src/language/most_matrix_20x20.json)
   add_test(NAME systems-language-matrix COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_systems_languages.py)
   add_test(NAME python-extended-runtime COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_extended_runtime.py)
   add_test(NAME python-prism-runtime COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_prism_runtime.py)
@@ -1826,7 +1826,7 @@ reaper_add_native_test("reaper-framework-suite-tests" "native-framework-registry
   add_test(NAME python-native-ffi COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_native.py)
   add_test(NAME python-embedded-ffi COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_embedded_ffi.py)
   add_test(NAME python-dak-target-profile COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_dak_target.py)
-  add_test(NAME dak-target-profile-contract COMMAND ${Python3_EXECUTABLE} tools/validate_system_target.py)
+  add_test(NAME dak-target-profile-contract COMMAND ${Python3_EXECUTABLE} scripts/tools/validate_system_target.py)
   if(UNIX AND CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|amd64")
     add_test(
       NAME native-dak-systems-elf
@@ -1875,7 +1875,7 @@ reaper_add_native_test("reaper-framework-suite-tests" "native-framework-registry
  endif()
 endif()
 
-add_library(vhs_language_gate STATIC tools/vhs_language_gate/vhs_language_gate.c)
+add_library(vhs_language_gate STATIC scripts/tools/vhs_language_gate/vhs_language_gate.c)
 target_include_directories(vhs_language_gate PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/tools/vhs_language_gate)
 if(MSVC)
     target_compile_options(vhs_language_gate PRIVATE /W4)
@@ -1883,7 +1883,7 @@ else()
     target_compile_options(vhs_language_gate PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
-add_executable(vhs-language-gate tools/vhs_language_gate/main.c)
+add_executable(vhs-language-gate scripts/tools/vhs_language_gate/main.c)
 target_link_libraries(vhs-language-gate PRIVATE vhs_language_gate)
 if(MSVC)
     target_compile_options(vhs-language-gate PRIVATE /W4)
@@ -1893,7 +1893,7 @@ endif()
 
 if(REAPER_BUILD_TESTS)
     add_executable(reaper-most-text-tests tests/test_most_text.c src/most_text.c)
-    target_include_directories(reaper-most-text-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_include_directories(reaper-most-text-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
     if(MSVC)
         target_compile_options(reaper-most-text-tests PRIVATE /W4 /UNDEBUG)
     else()
@@ -1955,7 +1955,7 @@ endif()
 add_subdirectory(hyr)
 
 add_library(reaper_hope_you_rise_combat STATIC src/hope_you_rise_combat.c)
-target_include_directories(reaper_hope_you_rise_combat PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_hope_you_rise_combat PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 target_link_libraries(reaper_hope_you_rise_combat PUBLIC hyr)
 if(MSVC)
     target_compile_options(reaper_hope_you_rise_combat PRIVATE /W4 /UNDEBUG)
@@ -1964,7 +1964,7 @@ else()
 endif()
 
 add_library(reaper_hope_you_rise_presentation STATIC src/hope_you_rise_presentation.c)
-target_include_directories(reaper_hope_you_rise_presentation PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_hope_you_rise_presentation PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 target_link_libraries(reaper_hope_you_rise_presentation PUBLIC reaper_hope_you_rise_combat hyr)
 if(MSVC)
     target_compile_options(reaper_hope_you_rise_presentation PRIVATE /W4 /UNDEBUG)
@@ -1973,7 +1973,7 @@ else()
 endif()
 
 add_library(reaper_hope_you_rise_architecture STATIC src/hope_you_rise_architecture.c)
-target_include_directories(reaper_hope_you_rise_architecture PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_hope_you_rise_architecture PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 if(MSVC)
     target_compile_options(reaper_hope_you_rise_architecture PRIVATE /W4 /UNDEBUG)
 else()
@@ -2011,7 +2011,7 @@ if(REAPER_BUILD_TESTS)
 endif()
 
 add_library(reaper_fundamental_atoms STATIC src/fundamental_atoms.c)
-target_include_directories(reaper_fundamental_atoms PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_fundamental_atoms PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 if(MSVC)
     target_compile_options(reaper_fundamental_atoms PRIVATE /W4)
 else()
@@ -2033,27 +2033,27 @@ if(REAPER_BUILD_TESTS)
 endif()
 
 install(TARGETS reaper_ventu_delivery ARCHIVE DESTINATION lib)
-install(FILES include/reaper/ventu_delivery.h DESTINATION include/reaper)
+install(FILES src/include/reaper/ventu_delivery.h DESTINATION include/reaper)
 install(TARGETS reaper_fundamental_atoms ARCHIVE DESTINATION lib)
 install(TARGETS reaper_win32_fabric ARCHIVE DESTINATION lib)
-install(FILES include/reaper/win32_fabric.h DESTINATION include/reaper)
-install(FILES include/reaper/fundamental_atoms.h DESTINATION include/reaper)
+install(FILES src/include/reaper/win32_fabric.h DESTINATION include/reaper)
+install(FILES src/include/reaper/fundamental_atoms.h DESTINATION include/reaper)
 
 install(TARGETS reaper-c reaper-godra reaper-harw vhs-language-gate RUNTIME DESTINATION bin)
 install(TARGETS reaper_hyter ARCHIVE DESTINATION lib)
-install(FILES include/reaper/hyter.h DESTINATION include/reaper)
+install(FILES src/include/reaper/hyter.h DESTINATION include/reaper)
 install(TARGETS reaper_most_text reaper_markdown reaper_volt15 reaper_intrinsics hyr reaper_hope_you_rise_combat reaper_hope_you_rise_presentation ARCHIVE DESTINATION lib)
 install(TARGETS reaper_markdown_ffi LIBRARY DESTINATION lib RUNTIME DESTINATION bin ARCHIVE DESTINATION lib)
-install(FILES include/reaper/markdown.h DESTINATION include/reaper)
+install(FILES src/include/reaper/markdown.h DESTINATION include/reaper)
 install(TARGETS reaper_kaskad_cascade ARCHIVE DESTINATION lib)
-install(FILES include/reaper/kaskad_cascade.h DESTINATION include/reaper)
+install(FILES src/include/reaper/kaskad_cascade.h DESTINATION include/reaper)
 install(TARGETS reaper_typed_ir_backend ARCHIVE DESTINATION lib)
 install(TARGETS reaper_compiler_runtime ARCHIVE DESTINATION lib)
-install(FILES include/reaper/compiler_runtime.h DESTINATION include/reaper)
+install(FILES src/include/reaper/compiler_runtime.h DESTINATION include/reaper)
 
 # Bounded C17 stdlib host bindings: file I/O, JSON, subprocess, test runner.
 add_library(reaper_stdlib_host STATIC src/stdlib_host.c)
-target_include_directories(reaper_stdlib_host PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_stdlib_host PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 if(MSVC)
     target_compile_options(reaper_stdlib_host PRIVATE /W4)
 else()
@@ -2076,7 +2076,7 @@ install(TARGETS reaper_stdlib_host ARCHIVE DESTINATION lib)
 
 # Standalone Reaper self-execution bridge and reaper-exec CLI launcher.
 add_library(reaper_self_exec STATIC src/self_exec.c)
-target_include_directories(reaper_self_exec PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(reaper_self_exec PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/include)
 target_link_libraries(reaper_self_exec PUBLIC reaper_stdlib_host)
 if(MSVC)
     target_compile_options(reaper_self_exec PRIVATE /W4)
@@ -2100,17 +2100,17 @@ if(REAPER_BUILD_TESTS)
 endif()
 install(TARGETS reaper_self_exec ARCHIVE DESTINATION lib)
 install(TARGETS reaper-exec RUNTIME DESTINATION bin)
-install(FILES include/reaper/self_exec.h DESTINATION include/reaper)
+install(FILES src/include/reaper/self_exec.h DESTINATION include/reaper)
 
-install(FILES include/reaper/stdlib_host.h DESTINATION include/reaper)
+install(FILES src/include/reaper/stdlib_host.h DESTINATION include/reaper)
 install(TARGETS reaper_strict_types_v1 ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ffi ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_runtime ARCHIVE DESTINATION lib)
 install(TARGETS reaper_native_backend ARCHIVE DESTINATION lib)
 install(FILES
-    include/reaper/dabi64_runtime.h
-    include/reaper/dabi64_program.h
-    include/reaper/dabi64_lir.h
+    src/include/reaper/dabi64_runtime.h
+    src/include/reaper/dabi64_program.h
+    src/include/reaper/dabi64_lir.h
     DESTINATION include/reaper
 )
 install(TARGETS reaper_ffi_shared
@@ -2119,22 +2119,22 @@ install(TARGETS reaper_ffi_shared
  ARCHIVE DESTINATION lib
 )
 install(TARGETS reaper_hope_you_rise_combat ARCHIVE DESTINATION lib)
-install(FILES include/reaper/hope_you_rise_combat.h DESTINATION include/reaper)
+install(FILES src/include/reaper/hope_you_rise_combat.h DESTINATION include/reaper)
 install(TARGETS reaper_hope_you_rise_presentation ARCHIVE DESTINATION lib)
-install(FILES include/reaper/hope_you_rise_presentation.h DESTINATION include/reaper)
+install(FILES src/include/reaper/hope_you_rise_presentation.h DESTINATION include/reaper)
 install(TARGETS reaper_hope_you_rise_architecture ARCHIVE DESTINATION lib)
-install(FILES include/reaper/hope_you_rise_architecture.h DESTINATION include/reaper)
+install(FILES src/include/reaper/hope_you_rise_architecture.h DESTINATION include/reaper)
 install(TARGETS reaper_dabi64_runtime ARCHIVE DESTINATION lib)
-install(FILES include/reaper/dabi64_runtime.h include/reaper/dabi64_program.h
+install(FILES src/include/reaper/dabi64_runtime.h include/reaper/dabi64_program.h
     DESTINATION include/reaper
 )
 install(TARGETS reaper_system ARCHIVE DESTINATION lib)
 install(TARGETS reaper_toolforge ARCHIVE DESTINATION lib)
 install(TARGETS reaper_dabi64_desktop ARCHIVE DESTINATION lib)
 install(TARGETS reaper_ui_extent reaper_ui_spatial ARCHIVE DESTINATION lib)
-install(FILES include/reaper/ui_spatial.h include/reaper/studio_spatial_renderer.h DESTINATION include/reaper)
+install(FILES src/include/reaper/ui_spatial.h include/reaper/studio_spatial_renderer.h DESTINATION include/reaper)
 install(TARGETS reaper_ui_runtime reaper_vector_canvas reaper_creative_bridge ARCHIVE DESTINATION lib)
-install(FILES include/reaper/ui_runtime.h include/reaper/vector_canvas.h include/reaper/creative_bridge.h DESTINATION include/reaper)
+install(FILES src/include/reaper/ui_runtime.h include/reaper/vector_canvas.h include/reaper/creative_bridge.h DESTINATION include/reaper)
 install(TARGETS reaper_web_frontend ARCHIVE DESTINATION lib)
-install(FILES include/reaper/web_frontend.h include/reaper/web_render_plan.h include/reaper/web_wasm.h DESTINATION include/reaper)
-install(FILES include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/constructs_runtime.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/hope_you_rise_combat.h include/reaper/hope_you_rise_presentation.h DESTINATION include/reaper)
+install(FILES src/include/reaper/web_frontend.h include/reaper/web_render_plan.h include/reaper/web_wasm.h DESTINATION include/reaper)
+install(FILES src/include/reaper/most_text.h include/reaper/ffi.h include/reaper/system.h include/reaper/intrinsics.h include/reaper/dabi64_desktop.h include/reaper/architecture.h include/reaper/snapshot_audit.h include/reaper/system_features.h include/reaper/godra.h include/reaper/locale_tag.h include/reaper/linguistic_system.h include/reaper/harw.h include/reaper/harw_value.h include/reaper/harw_context.h include/reaper/volt15.h include/reaper/constructs_runtime.h include/reaper/strict_types_v1.h include/reaper/ui_extent.h include/reaper/hope_you_rise_combat.h include/reaper/hope_you_rise_presentation.h DESTINATION include/reaper)
