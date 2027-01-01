@@ -1,0 +1,90 @@
+{
+  "schema": "reaper.github-linguist-evidence.v1",
+  "captured_on": "2027-01-01",
+  "source": "GitHub Code Search API; historical snapshot to be refreshed before upstream submission.",
+  "official_thresholds": {
+    "ordinary_extension_files_last_year_excluding_forks": 2000,
+    "once_per_repository_filename_files_last_year_excluding_forks": 200
+  },
+  "queries": {
+    "all_non_fork": {
+      "query": "extension:rpr -is:fork",
+      "total_count": 1996,
+      "url": "https://github.com/search?q=extension%3Arpr+-is%3Afork&type=code"
+    },
+    "primary_owner": {
+      "query": "extension:rpr user:Ivan-VHS",
+      "total_count": 1816,
+      "url": "https://github.com/search?q=extension%3Arpr+user%3AIvan-VHS&type=code"
+    },
+    "outside_primary_owner": {
+      "query": "extension:rpr -user:Ivan-VHS",
+      "total_count": 109,
+      "unique_repositories": 43,
+      "url": "https://github.com/search?q=extension%3Arpr+-user%3AIvan-VHS&type=code",
+      "top_repository_hits": [
+        {
+          "repository": "Ilwis/ilwis386",
+          "files": 23
+        },
+        {
+          "repository": "rcfdtools/R.SIGE",
+          "files": 13
+        },
+        {
+          "repository": "lup109533/ms_labs",
+          "files": 12
+        },
+        {
+          "repository": "milisarge/giom",
+          "files": 8
+        },
+        {
+          "repository": "rinikerlab/reeds",
+          "files": 5
+        },
+        {
+          "repository": "OpenRCE/Malware-Analysis-Training",
+          "files": 3
+        }
+      ]
+    },
+    "outside_owner_reaper_craft_probe": {
+      "query": "extension:rpr craft -user:Ivan-VHS",
+      "total_count": 0,
+      "url": "https://github.com/search?q=extension%3Arpr+craft+-user%3AIvan-VHS&type=code"
+    },
+    "outside_owner_reaper_yield_probe": {
+      "query": "extension:rpr yield -user:Ivan-VHS",
+      "total_count": 0,
+      "url": "https://github.com/search?q=extension%3Arpr+yield+-user%3AIvan-VHS&type=code"
+    }
+  },
+  "repo_tree": {
+    "repository": "Ivan-VHS/Reaper",
+    "branch": "main",
+    "tracked_rpr_path_count": 2122,
+    "interpretation": "A single-repository project corpus is not evidence of independent ecosystem adoption."
+  },
+  "verified_collision_examples": [
+    {
+      "repository": "OSGeo/gdal",
+      "path": "autotest/gdrivers/data/ilwis/LanduseSmall.rpr",
+      "format": "ILWIS representation/table metadata",
+      "evidence": "The file begins with [Ilwis] and describes a representation/table store."
+    },
+    {
+      "repository": "OpenRCE/Malware-Analysis-Training",
+      "path": "Training CD/REC/Rec Studio/ia32WinGCC.rpr",
+      "format": "REC Studio prototype-list input",
+      "evidence": "The file identifies itself as a prototype list of object files with symbolic information."
+    }
+  ],
+  "status": "not_ready",
+  "notes": [
+    "The global non-fork result count is four below the 2,000 ordinary-extension threshold.",
+    "The external results outside the primary owner are not verified Reaper source files.",
+    "The two Reaper-specific source probes returned zero external matches.",
+    "The .rpr suffix is used by unrelated public formats; unqualified registration risks false classification."
+  ]
+}
