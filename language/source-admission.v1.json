@@ -19,7 +19,9 @@
       "read_only": false,
       "reaper_managed_execution": true,
       "native_c17": true,
-      "effects": ["declared-reaper-runtime-effects"]
+      "effects": [
+        "declared-reaper-runtime-effects"
+      ]
     },
     {
       "extension": ".ka",
@@ -32,7 +34,9 @@
       "read_only": false,
       "reaper_managed_execution": true,
       "native_c17": false,
-      "effects": ["declared-reaper-runtime-effects"],
+      "effects": [
+        "declared-reaper-runtime-effects"
+      ],
       "profile_id": "ka",
       "locale": "uk",
       "canonical_parser": "reaper.parser.Parser",
@@ -49,7 +53,9 @@
       "read_only": false,
       "reaper_managed_execution": true,
       "native_c17": false,
-      "effects": ["declared-reaper-runtime-effects"],
+      "effects": [
+        "declared-reaper-runtime-effects"
+      ],
       "profile_id": "most-ru",
       "locale": "ru",
       "canonical_parser": "reaper.parser.Parser",
@@ -66,7 +72,28 @@
       "read_only": false,
       "reaper_managed_execution": true,
       "native_c17": false,
-      "effects": ["declared-reaper-runtime-effects"],
+      "effects": [
+        "declared-reaper-runtime-effects"
+      ],
+      "profile_id": "most-uk",
+      "locale": "uk",
+      "canonical_parser": "reaper.parser.Parser",
+      "canonical_lowering": "reaper.ir.lower"
+    },
+    {
+      "extension": ".most-uk",
+      "format_id": "reaper-most-uk",
+      "owner_repository": "Reaper",
+      "route": "reaper-profile",
+      "adapter_id": "reaper-profile-most-uk",
+      "entrypoint": "Reaper reference frontend / VM",
+      "reaper_admission_required": true,
+      "read_only": false,
+      "reaper_managed_execution": true,
+      "native_c17": false,
+      "effects": [
+        "declared-reaper-runtime-effects"
+      ],
       "profile_id": "most-uk",
       "locale": "uk",
       "canonical_parser": "reaper.parser.Parser",
@@ -104,18 +131,30 @@
     },
     {
       "extension": ".ptl",
-      "format_id": "pytyliki-target-contract",
+      "format_id": "pytyliki-source-v1",
       "owner_repository": "Pytyliki",
       "route": "contract-validator",
-      "adapter_id": "pytyliki-target-profile-v1",
-      "entrypoint": "Pytyliki target-contract validator",
+      "adapter_id": "pytyliki-ptl-v1",
+      "entrypoint": "KREMNIY v1 validator or hardware-syntax structural frontend, selected by declared module/version",
       "reaper_admission_required": true,
       "read_only": true,
       "reaper_managed_execution": false,
       "native_c17": false,
       "effects": [],
-      "semantic_status": "domain-owned-target-descriptor",
-      "reaper_role": "canonical-admission-source-map-and-diagnostics"
+      "semantic_status": "domain-owned-source; KREMNIY v1 subset has bounded semantic checks; hardware constructs parser is structural-only",
+      "reaper_role": "mandatory extension admission, source-map and diagnostic boundary; Pytyliki owns grammar-specific validation",
+      "source_limit_bytes": 65536,
+      "additional_limits": {
+        "hardware_syntax_source_bytes": 1048576,
+        "kremniy_workspace_bytes": 131072
+      },
+      "prohibited_effects": [
+        "implicit-mmio",
+        "implicit-dma",
+        "implicit-irq-control",
+        "implicit-device-write",
+        "implicit-firmware-write"
+      ]
     },
     {
       "extension": ".opl",
@@ -128,9 +167,21 @@
       "read_only": true,
       "reaper_managed_execution": false,
       "native_c17": false,
-      "effects": ["workspace-read", "stdout", "explicit-report-file-write"],
+      "effects": [
+        "workspace-read",
+        "stdout",
+        "explicit-report-file-write"
+      ],
       "semantic_status": "oplague-owned-read-only-inspection",
-      "prohibited_effects": ["network", "shell", "driver-load", "binary-execution", "device-mutation", "registry-write", "firmware-write"]
+      "prohibited_effects": [
+        "network",
+        "shell",
+        "driver-load",
+        "binary-execution",
+        "device-mutation",
+        "registry-write",
+        "firmware-write"
+      ]
     },
     {
       "extension": ".rflow",
@@ -143,7 +194,9 @@
       "read_only": false,
       "reaper_managed_execution": true,
       "native_c17": false,
-      "effects": ["declared-reaper-runtime-effects"],
+      "effects": [
+        "declared-reaper-runtime-effects"
+      ],
       "profile_id": "reaper-flow"
     },
     {
@@ -157,7 +210,9 @@
       "read_only": false,
       "reaper_managed_execution": true,
       "native_c17": false,
-      "effects": ["declared-reaper-runtime-effects"],
+      "effects": [
+        "declared-reaper-runtime-effects"
+      ],
       "profile_id": "reaper-unicode"
     },
     {
@@ -171,7 +226,9 @@
       "read_only": false,
       "reaper_managed_execution": true,
       "native_c17": false,
-      "effects": ["declared-reaper-runtime-effects"],
+      "effects": [
+        "declared-reaper-runtime-effects"
+      ],
       "profile_id": "classic"
     },
     {
@@ -185,7 +242,9 @@
       "read_only": false,
       "reaper_managed_execution": true,
       "native_c17": false,
-      "effects": ["declared-reaper-runtime-effects"],
+      "effects": [
+        "declared-reaper-runtime-effects"
+      ],
       "profile_id": "reaper-expressive-v2"
     }
   ]
