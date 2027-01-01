@@ -55,6 +55,7 @@ void hyr_mat4_identity(HyrMat4 *matrix);
 HyrSceneStatus hyr_mat4_multiply(const HyrMat4 *left, const HyrMat4 *right, HyrMat4 *output);
 HyrSceneStatus hyr_mat4_transform_point(const HyrMat4 *matrix, HyrVec3 point, HyrVec3 *output);
 HyrSceneStatus hyr_projection_orthographic(int32_t left, int32_t right, int32_t bottom, int32_t top, int32_t near_plane, int32_t far_plane, HyrMat4 *output);
+/* vertical_scale is a Q16.16 projection scale; aspect is width / height. */
 HyrSceneStatus hyr_projection_perspective(int32_t vertical_scale, int32_t aspect, int32_t near_plane, int32_t far_plane, HyrMat4 *output);
 
 /* Generation-checked scene graph. Evaluation publishes all world transforms or none. */
