@@ -1,0 +1,49 @@
+import "../automation/portfolio/roadmap_controller.rpr" as ctl
+
+assert(ctl["portfolio_dependencies_verified"](["verified", "verified"]), "all verified dependencies admit a step")
+assert(not ctl["portfolio_dependencies_verified"](["verified", "blocked"]), "a blocked dependency blocks the step")
+assert(not ctl["portfolio_dependencies_verified"]([]), "an empty dependency list must not imply readiness")
+
+assert(ctl["portfolio_effect_allowed"]("read", false), "read operations are allowed without mutation approval")
+assert(ctl["portfolio_effect_allowed"]("test", false), "bounded test operations are allowed without mutation approval")
+assert(ctl["portfolio_effect_allowed"]("branch_write", true), "approved branch writes are allowed")
+assert(not ctl["portfolio_effect_allowed"]("branch_write", false), "branch writes require approval")
+assert(not ctl["portfolio_effect_allowed"]("merge", true), "the controller never authorizes merges")
+assert(not ctl["portfolio_effect_allowed"]("production_deploy", true), "the controller never authorizes deployment")
+assert(not ctl["portfolio_effect_allowed"]("driver_install", true), "driver installation is never admitted")
+
+assert(ctl["portfolio_step_admissible"](true, true, true, true, true, true, false, 0, 2, "branch_write"), "a pinned, clean, approved branch step is admissible")
+assert(not ctl["portfolio_step_admissible"](true, false, true, true, true, true, false, 0, 2, "branch_write"), "dependencies must be verified")
+assert(not ctl["portfolio_step_admissible"](true, true, true, false, true, true, false, 0, 2, "branch_write"), "base SHA must be pinned")
+assert(not ctl["portfolio_step_admissible"](true, true, true, true, true, false, false, 0, 2, "branch_write"), "branch write approval is required")
+assert(not ctl["portfolio_step_admissible"](true, true, true, true, true, true, true, 0, 2, "branch_write"), "duplicate receipts prevent duplicate execution")
+assert(not ctl["portfolio_step_admissible"](true, true, true, true, true, true, false, 0, 4, "branch_write"), "retry limit is bounded")
+assert(not ctl["portfolio_step_admissible"](true, true, true, true, true, true, false, 2, 2, "branch_write"), "exhausted retries block a step")
+
+assert(ctl["portfolio_retry_admissible"](0, 2, true, false), "idempotent retry is allowed within the retry ceiling")
+assert(ctl["portfolio_retry_admissible"](1, 2, false, true), "non-idempotent retry requires verified workspace reset")
+assert(not ctl["portfolio_retry_admissible"](1, 2, false, false), "unsafe non-idempotent retry is denied")
+assert(not ctl["portfolio_retry_admissible"](3, 2, true, true), "retry ceiling is enforced")
+
+assert(ctl["portfolio_step_transition"]("in_progress", true, true, true) == "verified", "passing evidence verifies the step")
+assert(ctl["portfolio_step_transition"]("in_progress", true, false, true) == "implemented", "missing evidence is not verified")
+assert(ctl["portfolio_step_transition"]("in_progress", false, false, false) == "blocked", "execution failure blocks the step")
+assert(ctl["portfolio_step_transition"]("verified", true, true, true) == "blocked", "terminal states cannot be advanced by replay")
+
+assert(ctl["portfolio_replan_required"]("ready", true, false, false), "source changes invalidate a forecast")
+assert(ctl["portfolio_replan_required"]("blocked", false, false, false), "blocked work triggers a new forecast")
+assert(not ctl["portfolio_replan_required"]("ready", false, false, false), "unchanged ready work need not be replanned")
+
+assert(ctl["portfolio_human_gate_required"]("merge"), "merge requires a separate human/repository gate")
+assert(ctl["portfolio_human_gate_required"]("firmware_flash"), "firmware changes require a separate gate")
+assert(not ctl["portfolio_human_gate_required"]("test"), "tests do not require a release gate")
+
+assert(ctl["portfolio_receipt_admissible"](true, true, true, true, true, true, true, true, true), "complete revision-bound receipt is admissible")
+assert(not ctl["portfolio_receipt_admissible"](true, true, true, false, true, true, true, true, true), "receipt without pinned base is rejected")
+assert(not ctl["portfolio_receipt_admissible"](true, true, true, true, true, true, true, true, false), "receipt without digest is rejected")
+
+assert(ctl["portfolio_completion_gate"](13, 13, true, true, true, true), "all repositories and global checks are required")
+assert(not ctl["portfolio_completion_gate"](12, 13, true, true, true, true), "one missing repository blocks portfolio completion")
+assert(not ctl["portfolio_completion_gate"](13, 13, true, true, true, false), "global portfolio gate is mandatory")
+
+emit "PORTFOLIO_ROADMAP_CONTROLLER_V1:PASS"
