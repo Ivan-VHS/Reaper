@@ -2,7 +2,7 @@
   "schema_version": 1,
   "task_id": "2027-01-01-reaper-unified-portfolio-entry",
   "repository": "Ivan-VHS/Reaper",
-  "contribution": "Add Reaper's 13-repository portfolio gateway, versioned peer protocol, exact owner/capability routing, effect-gated admission, request/receipt schemas and cross-repository work order. Preserve each peer's domain ownership and require provider qualification before execution. Add the `reaper portfolio` CLI as the single user-facing discovery and routing command.",
+  "contribution": "Add Reaper's 13-repository portfolio gateway, versioned peer protocol, exact owner/capability routing, effect-gated admission, request/receipt schemas and cross-repository work order. Preserve each peer's domain ownership and require provider qualification before execution. Add the `reaper portfolio` CLI as the single user-facing discovery and routing command. Publish Reaper's own canonical participant manifest under the same shared schema used by all peers.",
   "deliverables": [
     "ecosystem/portfolio.v1.json",
     "ecosystem/portfolio.v1.schema.json",
@@ -20,8 +20,10 @@
     "reaper/__main__.rpr",
     "tests/portfolio_cli_v1.rpr",
     "docs/REAPER_PORTFOLIO_CLI_V1.md",
-    "README.md"
+    "README.md",
+    "ecosystem/reaper-participant.v1.json",
+    "ecosystem/participant.v1.schema.json"
   ],
-  "evidence": "Gateway, registry, schemas, protocol module, test fixtures, documentation and 13-row work order are committed on feat/reaper-unified-portfolio-entry-2027-01-01. The prior active task 2027-01-01-hyr-replay-zig-foundation remains preserved in portfolio-work-order.json history. Runtime tests and peer provider qualification were not run in this GitHub-only session; all peer adapters remain contract-only. The `reaper portfolio` dispatcher, CLI source, CLI conformance fixture and README commands are now included in the branch. CLI/runtime verification remains pending.",
+  "evidence": "Gateway, registry, schemas, protocol module, test fixtures, documentation and 13-row work order are committed on feat/reaper-unified-portfolio-entry-2027-01-01. The prior active task 2027-01-01-hyr-replay-zig-foundation remains preserved in portfolio-work-order.json history. Runtime tests and peer provider qualification were not run in this GitHub-only session; all peer adapters remain contract-only. The `reaper portfolio` dispatcher, CLI source, CLI conformance fixture and README commands are now included in the branch. CLI/runtime verification remains pending. Reaper's self-participant descriptor and the shared strict participant schema are committed and the central registry points to the self-manifest.",
   "status": "implemented"
 }
