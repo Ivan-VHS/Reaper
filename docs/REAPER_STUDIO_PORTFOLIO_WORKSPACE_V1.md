@@ -1,4 +1,4 @@
-# Reaper Studio Portfolio Workspace v1
+# Clo Reaper Studio Portfolio Workspace v1
 
 **Schema:** `reaper.studio-portfolio.v1`  
 **Semantic registry:** `frameworks/studio_portfolio.rpr`  
@@ -9,7 +9,7 @@
 
 ## Purpose
 
-The Portfolio Workspace is a single native control surface inside Reaper Studio for the linked Ivan-VHS repositories. It presents project identity, capability inventory, source maturity, local repository location, and the commands that can be resolved against the current host.
+The Portfolio Workspace is a single native control surface inside Clo Reaper Studio for the linked Ivan-VHS repositories. It presents project identity, capability inventory, source maturity, local repository location, and the commands that can be resolved against the current host.
 
 It is an orchestration surface, not a second runtime for the products. Reaper owns the catalogue, navigation, maturity labels, action allow-list, and host interaction. Each repository remains authoritative for its own data model, processing engine, device access, and domain behavior.
 

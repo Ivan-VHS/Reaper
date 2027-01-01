@@ -1,4 +1,4 @@
-# REAPER STUDIO — Reaper semantic view (2027)
+# CLO REAPER STUDIO — Reaper semantic view (2027)
 
 **Source:** `ui/2027/reaper_view.rpr`  
 **Shared Reaper modules:** `ui/2027/frameworks/`  

@@ -1,4 +1,4 @@
-"""Accessible joystick and switch-driven source builder for Reaper Studio."""
+"""Accessible joystick and switch-driven source builder for Clo Reaper Studio."""
 from __future__ import annotations
 
 from .ui_theme import apply_studio_surface, fit_studio_window
@@ -34,6 +34,10 @@ class JoystickStudio(tk.Frame):
         self.on_insert = on_insert
         self.on_close = on_close
         self._closed = False
+        self.title("Clo Reaper Studio · Джойстик")
+        fit_studio_window(self, preferred_width=1280, preferred_height=900,
+                          min_width=840, min_height=620, aspect_ratio=16 / 9)
+        self.transient(master)
 
         self._blocks: list[ProgramBlock] = []
         self._current = -1
@@ -81,7 +85,7 @@ class JoystickStudio(tk.Frame):
             root,
             text=(
                 "Собирайте программу из больших блоков. Не нужно знать синтаксис: "
-                "выбирайте действия и варианты, а Reaper Studio создаст настоящий файл .rpr."
+                "выбирайте действия и варианты, а Clo Reaper Studio создаст настоящий файл .rpr."
             ),
             style="JoystickHelp.TLabel",
             wraplength=970,

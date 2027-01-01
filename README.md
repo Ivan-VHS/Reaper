@@ -1,4 +1,4 @@
-# Reaper: Flow-First Programming Language
+# Clo Reaper — Flow-First Language Platform
 
 **Windows release trust:** Reaper Studio tagged releases can Authenticode-sign the Windows application and setup installer. The release workflow retains its GitHub provenance attestation. See [release trust guidance](docs/RELEASE_TRUST.md); this does not bypass SmartScreen or antivirus scanning.
 
@@ -6,7 +6,9 @@
 
 **English** · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
-## Language and runtime
+<p align="center"><strong>CLO REAPER / LANGUAGE CORE / TOOLCHAIN / STUDIO</strong></p>
+<p align="center">[English (US)](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)</p>
+<p align="center"><sub>SOVEREIGN EDITION 2027 · CLO REAPER</sub></p>
 
 - Lexer, parser, syntax profiles and a structured language runtime for .rpr source files.
 - Static analysis and diagnostics through the command-line interface.
@@ -15,13 +17,20 @@
 - REPL, JSON output, execution limits and optional hash-chained audit logs.
 - Tooling and integrations for editors, frameworks and local project workbenches.
 
-## Implementation status
+Clo Reaper is the integrated language platform built around the Reaper programming language: editor, compiler, runtime, and integrations form one contract-driven toolchain.
 
 The Python reference runtime is the primary executable language implementation. Native C17 libraries and integrations are developing alongside it; they do not yet imply full native compiler parity, self-hosting or native ahead-of-time compilation for every language feature.
 
 ## Quick start
 
-Use Python 3.10 or newer from the repository root:
+- Explicit language syntax and typed program structures.
+- Diagnostics and conformance tests for language behavior.
+- Command-line workflows and a desktop Studio environment.
+- **NEKO:** one language/runtime namespace for legacy byte joining and the lossless NEKO v2 indexed container; neko.pack, neko.verify, neko.inspect and neko.unpack are available from Reaper source and the reaper-neko CLI.
+- **RPR File Editor:** a multi-document `.rpr` source workbench integrated into Clo Reaper Studio, with canonical syntax/type diagnostics, syntax highlighting, safe saves and formatting.
+- **Hyter:** a Reaper-native framework unifier with deterministic semantic pruning, `workframe.lock`, verified `wfplan.bin`, and explicit promote/rollback snapshots. v1 compiles bounded framework descriptors into plans; it does not claim universal cross-language source fusion or native executable code generation.
+- Shared contracts and integrations across the Ivan-VHS project family.
+- **ImageForge:** offline local AI image generation, model registry, inference runtime, Clo Reaper Studio UI and loopback API for Duck, Potreby and DIND.
 
 ~~~bash
 python -m reaper --version

@@ -1,10 +1,12 @@
-# Reaper: потоково-ориентированный язык программирования
+# Clo Reaper — платформа языка программирования Reaper
 
-> Reaper — язык программирования с ориентацией на поток выполнения, Python reference runtime, явной системой модулей, инструментами разработчика и развиваемой нативной реализацией на C17.
+<p align="center"><strong>CLO REAPER / ЯДРО ЯЗЫКА / TOOLCHAIN / STUDIO</strong></p>
+<p align="center">[English (US)](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)</p>
+<p align="center"><sub>SOVEREIGN EDITION 2027 · CLO REAPER</sub></p>
 
 [English](README.md) · [Українська](README.uk.md) · **Русский** · [简体中文](README.zh-CN.md)
 
-## Язык и среда выполнения
+Clo Reaper — интегрированная платформа вокруг языка программирования Reaper: редактор, компилятор, runtime и интеграции образуют единый контрактный toolchain.
 
 - Лексер, парсер, профили синтаксиса и структурированная среда выполнения для файлов .rpr.
 - Статический анализ и диагностика через командную строку.

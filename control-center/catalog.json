@@ -4,9 +4,9 @@
   "product": "Reaper",
   "center": "Flow Compiler Control Center",
   "tagline": "Главный центр языка, компилятора, IDE и прикладных продуктов.",
-  "description": "Единая точка входа в Reaper Studio, Flow Frontend, FlowIR, Verifier, backend-пакеты, фреймворки и приложения на .rpr. Семантика языка остаётся единой нормативной системой.",
+  "description": "Единая точка входа в Clo Reaper Studio, Flow Frontend, FlowIR, Verifier, backend-пакеты, фреймворки и приложения на .rpr. Семантика языка остаётся единой нормативной системой.",
   "mainApplication": {
-    "name": "Reaper Studio",
+    "name": "Clo Reaper Studio",
     "path": "reaper_desktop.py",
     "role": "Основная desktop-точка входа к editor и compiler services.",
     "status": "host"
@@ -47,7 +47,7 @@
       "title": "Основные подсистемы главного приложения",
       "items": [
         {
-          "name": "Reaper Studio",
+          "name": "Clo Reaper Studio",
           "path": "reaper_desktop.py",
           "detail": "Главный workspace и рабочее место разработчика. Следующий шаг: Связать редактор, проектную модель, compiler services, build/test и сохранение состояния в один сквозной workflow.",
           "status": "host"

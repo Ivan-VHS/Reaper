@@ -1,7 +1,7 @@
-# Reaper Studio — IDE implementation contract
+# Clo Reaper Studio — IDE implementation contract
 
 **Status:** implementation baseline, not a claim of full IDE parity  
-**Product:** Reaper Studio  
+**Product:** Clo Reaper Studio  
 **Runtime:** existing Reaper interpreter and debugger APIs  
 **Desktop UI:** Python standard-library Tkinter  
 **Rulebook:** complete engineering requirement set, normalized into seven non-overlapping domains
@@ -65,7 +65,7 @@ The branch adds or strengthens the following usable foundations:
 
 VHS-66 is a metadata catalogue with implemented, partial, planned and unsupported states; it does not turn roadmap entries into features. The editor now exposes local LanguageService completion, current-document definition lookup, lexical references and current-document rename. It does not provide cross-file type inference, AST-safe refactoring or cloud AI.
 
-The unified Reaper Studio host now mounts the primary IDE editor, Native Workbench and searchable first-party adapter registry in one three-tab desktop shell. The main IDE buffer remains single-document; the RPR File Editor provides the separate multi-document editing surface, launched from the same host. The AST-backed visual UI Builder now provides a bounded v1 design model, layer tree, canvas preview and source-buffer synchronization for `make ui` declarations; it does not yet provide a production layout/runtime engine, live data binding, route/state graphs or automated accessibility/localization analysis. Multi-tab sessions, cross-file semantic intelligence, integrated Git review and plugin execution are not claimed as complete.
+The unified Clo Reaper Studio host now mounts the primary IDE editor, Native Workbench and searchable first-party adapter registry in one three-tab desktop shell. The main IDE buffer remains single-document; the RPR File Editor provides the separate multi-document editing surface, launched from the same host. The AST-backed visual UI Builder now provides a bounded v1 design model, layer tree, canvas preview and source-buffer synchronization for `make ui` declarations; it does not yet provide a production layout/runtime engine, live data binding, route/state graphs or automated accessibility/localization analysis. Multi-tab sessions, cross-file semantic intelligence, integrated Git review and plugin execution are not claimed as complete.
 
 ## 4. Architecture boundaries
 
@@ -126,4 +126,4 @@ The unified Reaper Studio host now mounts the primary IDE editor, Native Workben
 
 ## 7. Definition of done
 
-Reaper Studio is a complete IDE only when the core editor, semantic language services, execution/debugging, test/build workflow, safe Git collaboration, extension model, accessibility and security gates are all implemented and verified. Until then, each capability must be reported with its actual status and evidence.
+Clo Reaper Studio is a complete IDE only when the core editor, semantic language services, execution/debugging, test/build workflow, safe Git collaboration, extension model, accessibility and security gates are all implemented and verified. Until then, each capability must be reported with its actual status and evidence.

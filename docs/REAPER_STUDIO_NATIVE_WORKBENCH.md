@@ -1,12 +1,12 @@
-# Reaper Studio — Native Workbench
+# Clo Reaper Studio — Native Workbench
 
 **Implementation:** `reaper/studio_native.py`  
-**Host:** existing Tkinter Reaper Studio desktop application  
-**Access:** Reaper Studio → Workspace → Studio Workbench (same application window).
+**Host:** existing Tkinter Clo Reaper Studio desktop application  
+**Access:** Clo Reaper Studio → Workspace → Studio Workbench (same application window).
 
-The workbench is a native Tk surface mounted inside the Studio · Workbench tab and linked to the active Reaper Studio editor. It can still run in a standalone Toplevel when hosted directly for compatibility. It is not a WebView and does not add a second parser or interpreter. Source edits remain owned by the existing editor; analysis is obtained from `reaper.parser.parse` and `reaper.typecheck.TypeChecker`.
+The workbench is a native Tk surface mounted inside the Studio · Workbench tab and linked to the active Clo Reaper Studio editor. It can still run in a standalone Toplevel when hosted directly for compatibility. It is not a WebView and does not add a second parser or interpreter. Source edits remain owned by the existing editor; analysis is obtained from `reaper.parser.parse` and `reaper.typecheck.TypeChecker`.
 
-## Function mapping from the supplied Reaper Studio mockup
+## Function mapping from the supplied Clo Reaper Studio mockup
 
 | Mockup capability | Native implementation | Boundary |
 |---|---|---|

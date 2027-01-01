@@ -42,7 +42,7 @@ from reaper.studio_visual import studio_palette_for
 from reaper.studio_native import NativeStudioWorkbench
 from reaper.studio_adapters import StudioAdapter, StudioAdapterRegistry
 
-APP_TITLE = "Reaper Studio 2027 · RPR IDE"
+APP_TITLE = "Clo Reaper Studio 2027 · Ivan-VHS"
 EDITOR_FONT_MIN = 10
 EDITOR_FONT_MAX = 22
 

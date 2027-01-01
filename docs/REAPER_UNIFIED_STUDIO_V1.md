@@ -1,4 +1,4 @@
-# Reaper Studio — one-window desktop application
+# Clo Reaper Studio — one-window desktop application
 
 ## Single application boundary
 
@@ -32,7 +32,7 @@ The global command palette (Ctrl+K) and autocomplete are embedded in the app. To
 ## Adapter maturity
 
 StudioAdapterRegistry contains stable IDs, category, description, maturity and optional in-process dispatch:
-- integrated: opens a page or action inside the one Reaper Studio root;
+- integrated: opens a page or action inside the one Clo Reaper Studio root;
 - protocol: a separate stdio endpoint such as reaper-lsp or reaper-dap; it serves clients but creates no GUI;
 - partial: a visible implementation boundary, not a competing desktop host.
 
@@ -42,7 +42,7 @@ The partial native C17 shell remains an implementation path, not a second GUI.
 
 tests/test_studio_single_window.py enforces the one-window contract. It scans integrated UI modules and fails if they instantiate tk.Toplevel or another tk.Tk root.
 
-On shutdown, Reaper Studio asks about unsaved IDE, RPR, UI/UX, RGUI and Native UI documents; stops Node, LSP and DAP sessions; cancels timers; releases editor/workbench bindings; and closes the single root only after the user accepts.
+On shutdown, Clo Reaper Studio asks about unsaved IDE, RPR, UI/UX, RGUI and Native UI documents; stops Node, LSP and DAP sessions; cancels timers; releases editor/workbench bindings; and closes the single root only after the user accepts.
 
 ## Verification
 

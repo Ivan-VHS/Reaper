@@ -1,12 +1,12 @@
-# Reaper Studio — Tactile Instrument Visual System v1.2
+# Clo Reaper Studio — Tactile Instrument Visual System v1.2
 
 **Status:** active visual contract for the Tk desktop host  
-**Scope:** Reaper Studio shell, project explorer, editor, output and debugger panes, navigation, controls and status surfaces  
+**Scope:** Clo Reaper Studio shell, project explorer, editor, output and debugger panes, navigation, controls and status surfaces  
 **Compatibility:** preserves Reaper language semantics, command routing, capability gates, editor behavior and the accessibility/security requirements of the existing Studio contracts
 
 ## Design thesis
 
-Reaper Studio should feel like a precision instrument for working with code: calm at rest, tactile under interaction, information-dense without becoming cramped, and unmistakably a developer workbench rather than a dashboard or a consumer device skin.
+Clo Reaper Studio should feel like a precision instrument for working with code: calm at rest, tactile under interaction, information-dense without becoming cramped, and unmistakably a developer workbench rather than a dashboard or a consumer device skin.
 
 The visual hierarchy is deliberately weighted:
 
@@ -22,7 +22,7 @@ The source editor and its text contrast always outrank material effects.
 
 ## The ten visual directions, with explicit roles
 
-| Direction | Reaper Studio role | Guardrail |
+| Direction | Clo Reaper Studio role | Guardrail |
 |---|---|---|
 | Neumorphism / Soft UI | A shallow raised default and inset pressed state on hardware-like controls. | Never use paired soft shadows as the only boundary; keep a visible edge and focus ring. |
 | Claymorphism | Small, friendly emphasis for non-critical empty states or onboarding surfaces. | No inflated pill controls, toy-like buttons or large rounded cards in the editor. |

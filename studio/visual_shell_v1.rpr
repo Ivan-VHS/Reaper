@@ -223,6 +223,12 @@ export craft frame_budget(frame_time_us, target_fps) {
     when kind(frame_time_us) != "number" or kind(target_fps) != "number" {
         yield ["ERR", "VIS-E023", "frame time and target fps must be numeric"]
     }
+    when target_fps == 20 and frame_time_us <= 50000 {
+        yield ["OK", "native-spatial-software", 50000]
+    }
+    when target_fps == 20 {
+        yield ["OK", "degrade-lod", 50000]
+    }
     when target_fps == 60 and frame_time_us <= 16666 {
         yield ["OK", "full-fidelity", 16666]
     }

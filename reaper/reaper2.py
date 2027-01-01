@@ -146,7 +146,7 @@ class Reaper2Installer:
         packages: dict[str, dict[str, Any]] = {
             "reaper-studio": {
                 "id": "reaper-studio",
-                "title": "Reaper Studio",
+                "title": "Clo Reaper Studio",
                 "category": "Development",
                 "description": "The Reaper language workbench: editor, checks, execution and debugging.",
                 "kind": "bundled",

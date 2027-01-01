@@ -1,7 +1,7 @@
-# Reaper Studio — Stage 0.4: IDE Implementation Contract
+# Clo Reaper Studio — Stage 0.4: IDE Implementation Contract
 
 **Status:** implementation baseline, not a claim of full IDE parity  
-**Product:** Reaper Studio  
+**Product:** Clo Reaper Studio  
 **Runtime:** existing Reaper interpreter and debugger APIs  
 **Desktop UI:** Python standard-library Tkinter  
 **Rulebook:** Reaper Psychoporter — Stage 0.1; stable requirement IDs are grouped into seven non-overlapping domains
@@ -122,4 +122,4 @@ The existing editor is a single-document workbench. Multi-tab sessions, semantic
 
 ## 7. Definition of done
 
-Reaper Studio is a complete IDE only when the core editor, semantic language services, execution/debugging, test/build workflow, safe Git collaboration, extension model, accessibility and security gates are all implemented and verified. Until then, each capability must be reported with its actual status and evidence.
+Clo Reaper Studio is a complete IDE only when the core editor, semantic language services, execution/debugging, test/build workflow, safe Git collaboration, extension model, accessibility and security gates are all implemented and verified. Until then, each capability must be reported with its actual status and evidence.

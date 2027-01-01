@@ -11,6 +11,8 @@
 
 #include "reaper/studio_shell.h"
 #include "reaper/lexer.h"
+#include "reaper/studio_theme.h"
+#include "reaper/studio_spatial_renderer.h"
 
 #include <stdint.h>
 #include <limits.h>
@@ -20,13 +22,14 @@
 #include <wchar.h>
 
 #define APP_CLASS_NAME L"ReaperStudioNativeShell"
-#define APP_TITLE L"Reaper Studio - Native"
+#define APP_TITLE L"Clo Reaper Studio"
 #define APP_MAX_PATH 32768u
 #define APP_MAX_SOURCE_BYTES (16u * 1024u * 1024u)
 #define APP_MAX_OUTPUT_BYTES (2u * 1024u * 1024u)
 #define WM_ENGINE_FINISHED (WM_APP + 17u)
 #define PROJECT_TREE_ENTRY_LIMIT 2000u
 #define PROJECT_TREE_MAX_DEPTH 4u
+#define ID_SPATIAL_REFRESH_TIMER 3002u
 
 #define ID_FILE_NEW 1000
 #define ID_FILE_OPEN 1001
@@ -53,6 +56,7 @@
 #define ID_OUTPUT 2103
 #define ID_INSPECTOR 2104
 #define ID_STATUS 2105
+#define IDR_CLO_REAPER_SPATIAL_SCENE 3201
 
 /* Reaper Studio 2027: high-contrast graphite, chalk text and signal yellow. */
 #define COLOR_BG RGB(8, 8, 8)
@@ -95,6 +99,13 @@ typedef struct {
     int loading;
     int running;
     int close_when_finished;
+    double pointer_x;
+    double pointer_y;
+    int window_active;
+    int reduced_motion;
+    int show_project_tree;
+    int show_inspector;
+    ReaperStudioSpatialRenderer *spatial_renderer;
 } StudioWindow;
 
 typedef struct {
@@ -115,6 +126,147 @@ typedef struct {
 } EngineResult;
 
 static StudioWindow g_studio;
+static ReaperStudioSpatialManifest g_spatial_manifest;
+static int g_spatial_manifest_valid;
+
+static int load_spatial_manifest_resource(void) {
+    HRSRC resource = FindResourceW(g_instance,
+        MAKEINTRESOURCEW(IDR_CLO_REAPER_SPATIAL_SCENE), RT_RCDATA);
+    HGLOBAL loaded;
+    DWORD size;
+    const char *bytes;
+    if (resource == NULL) return 0;
+    loaded = LoadResource(g_instance, resource);
+    if (loaded == NULL) return 0;
+    size = SizeofResource(g_instance, resource);
+    if (size == 0u || size > 65536u) return 0;
+    bytes = (const char *)LockResource(loaded);
+    if (bytes == NULL) return 0;
+    return reaper_studio_spatial_manifest_parse(bytes, (size_t)size,
+                                                &g_spatial_manifest);
+}
+
+static void update_spatial_pointer(void) {
+    POINT point;
+    RECT client;
+    if (g_studio.window == NULL || !GetCursorPos(&point) ||
+        !ScreenToClient(g_studio.window, &point) ||
+        !GetClientRect(g_studio.window, &client)) return;
+    if (client.right <= client.left || client.bottom <= client.top) return;
+    g_studio.pointer_x = (double)point.x / (double)(client.right - client.left);
+    g_studio.pointer_y = (double)point.y / (double)(client.bottom - client.top);
+    if (g_studio.pointer_x < 0.0) g_studio.pointer_x = 0.0;
+    if (g_studio.pointer_x > 1.0) g_studio.pointer_x = 1.0;
+    if (g_studio.pointer_y < 0.0) g_studio.pointer_y = 0.0;
+    if (g_studio.pointer_y > 1.0) g_studio.pointer_y = 1.0;
+    InvalidateRect(g_studio.window, NULL, TRUE);
+}
+
+static LRESULT CALLBACK spatial_input_subclass_proc(
+    HWND control, UINT message, WPARAM wparam, LPARAM lparam,
+    UINT_PTR subclass_id, DWORD_PTR reference_data) {
+    (void)wparam;
+    (void)lparam;
+    (void)subclass_id;
+    (void)reference_data;
+    if (message == WM_MOUSEMOVE) {
+        TRACKMOUSEEVENT tracking;
+        update_spatial_pointer();
+        ZeroMemory(&tracking, sizeof tracking);
+        tracking.cbSize = sizeof tracking;
+        tracking.dwFlags = TME_LEAVE;
+        tracking.hwndTrack = control;
+        (void)TrackMouseEvent(&tracking);
+    } else if (message == WM_MOUSELEAVE) {
+        update_spatial_pointer();
+    } else if (message == WM_NCDESTROY) {
+        RemoveWindowSubclass(control, spatial_input_subclass_proc, 1u);
+    }
+    return DefSubclassProc(control, message, wparam, lparam);
+}
+
+static void render_spatial_backdrop(HDC dc) {
+    RECT client;
+    BITMAPINFO bitmap;
+    uint32_t width, height, render_width, render_height;
+    uint32_t divisor;
+    ReaperStudioSpatialFrame frame;
+    ReaperStudioSpatialRenderResult result;
+    const uint32_t *pixels;
+    if (dc == NULL || g_studio.window == NULL ||
+        !GetClientRect(g_studio.window, &client)) return;
+    if (client.right <= client.left || client.bottom <= client.top) return;
+    width = (uint32_t)(client.right - client.left);
+    height = (uint32_t)(client.bottom - client.top);
+    divisor = 2u;
+    if (width / divisor > REAPER_STUDIO_SPATIAL_RENDERER_MAX_EDGE ||
+        height / divisor > REAPER_STUDIO_SPATIAL_RENDERER_MAX_EDGE) {
+        uint32_t by_width = (width + REAPER_STUDIO_SPATIAL_RENDERER_MAX_EDGE - 1u) /
+                           REAPER_STUDIO_SPATIAL_RENDERER_MAX_EDGE;
+        uint32_t by_height = (height + REAPER_STUDIO_SPATIAL_RENDERER_MAX_EDGE - 1u) /
+                             REAPER_STUDIO_SPATIAL_RENDERER_MAX_EDGE;
+        divisor = by_width > by_height ? by_width : by_height;
+        if (divisor < 2u) divisor = 2u;
+    }
+    render_width = (width + divisor - 1u) / divisor;
+    render_height = (height + divisor - 1u) / divisor;
+    if (render_width == 0u) render_width = 1u;
+    if (render_height == 0u) render_height = 1u;
+    if (g_studio.spatial_renderer == NULL) {
+        result = reaper_studio_spatial_renderer_create(
+            render_width, render_height, &g_studio.spatial_renderer);
+        if (result != REAPER_STUDIO_SPATIAL_RENDER_OK) {
+            FillRect(dc, &client, g_background_brush);
+            return;
+        }
+        if (g_spatial_manifest_valid &&
+            reaper_studio_spatial_renderer_set_manifest(
+                g_studio.spatial_renderer, &g_spatial_manifest) !=
+                REAPER_STUDIO_SPATIAL_RENDER_OK) {
+            reaper_studio_spatial_renderer_destroy(g_studio.spatial_renderer);
+            g_studio.spatial_renderer = NULL;
+            FillRect(dc, &client, g_background_brush);
+            return;
+        }
+    } else if (reaper_studio_spatial_renderer_width(g_studio.spatial_renderer) != render_width ||
+               reaper_studio_spatial_renderer_height(g_studio.spatial_renderer) != render_height) {
+        result = reaper_studio_spatial_renderer_resize(
+            g_studio.spatial_renderer, render_width, render_height);
+        if (result != REAPER_STUDIO_SPATIAL_RENDER_OK) {
+            FillRect(dc, &client, g_background_brush);
+            return;
+        }
+    }
+    frame.time_seconds = (double)GetTickCount() / 1000.0;
+    frame.pointer_x = g_studio.pointer_x;
+    frame.pointer_y = g_studio.pointer_y;
+    frame.window_focused = g_studio.window_active;
+    frame.reduced_motion = g_studio.reduced_motion;
+    frame.show_project_tree = g_studio.show_project_tree;
+    frame.show_inspector = g_studio.show_inspector;
+    result = reaper_studio_spatial_renderer_render(g_studio.spatial_renderer, &frame);
+    if (result != REAPER_STUDIO_SPATIAL_RENDER_OK) {
+        FillRect(dc, &client, g_background_brush);
+        return;
+    }
+    pixels = reaper_studio_spatial_renderer_pixels(g_studio.spatial_renderer);
+    if (pixels == NULL) {
+        FillRect(dc, &client, g_background_brush);
+        return;
+    }
+    ZeroMemory(&bitmap, sizeof bitmap);
+    bitmap.bmiHeader.biSize = sizeof bitmap.bmiHeader;
+    bitmap.bmiHeader.biWidth = (LONG)render_width;
+    bitmap.bmiHeader.biHeight = -(LONG)render_height;
+    bitmap.bmiHeader.biPlanes = 1u;
+    bitmap.bmiHeader.biBitCount = 32u;
+    bitmap.bmiHeader.biCompression = BI_RGB;
+    SetStretchBltMode(dc, HALFTONE);
+    (void)SetBrushOrgEx(dc, 0, 0, NULL);
+    (void)StretchDIBits(dc, 0, 0, (int)width, (int)height,
+        0, 0, (int)render_width, (int)render_height,
+        pixels, &bitmap, DIB_RGB_COLORS, SRCCOPY);
+}
 
 static void set_status(const wchar_t *message) {
     if (g_studio.status != NULL) SetWindowTextW(g_studio.status, message);
@@ -1501,40 +1653,146 @@ static void mark_editor_changed(void) {
     }
 }
 
-static void draw_toolbar_button(const DRAWITEMSTRUCT *draw) {
-    COLORREF fill = COLOR_PANEL_ELEVATED;
-    COLORREF text = COLOR_TEXT;
-    HBRUSH brush;
-    RECT rect;
-    wchar_t label[64];
-    if (draw == NULL) return;
-    rect = draw->rcItem;
-    if (draw->itemState & ODS_DISABLED) text = COLOR_MUTED;
-    if (draw->CtlID == ID_BUTTON_RUN) {
-        fill = COLOR_ACCENT;
-        text = RGB(7, 7, 7);
-    } else if (draw->CtlID == ID_BUTTON_CHECK) {
-        fill = RGB(37, 44, 48);
-        text = RGB(203, 218, 220);
-    } else if (draw->CtlID == ID_BUTTON_STOP) {
-        fill = RGB(92, 35, 39);
-        text = COLOR_TEXT;
-    }
-    if (draw->itemState & ODS_SELECTED) {
-        InflateRect(&rect, -1, -1);
-        fill = draw->CtlID == ID_BUTTON_RUN ? RGB(255, 227, 95) : RGB(45, 45, 45);
-    }
-    brush = CreateSolidBrush(fill);
-    FillRect(draw->hDC, &rect, brush);
-    DeleteObject(brush);
-    FrameRect(draw->hDC, &rect, g_panel_brush);
-    GetWindowTextW(draw->hwndItem, label, (int)(sizeof label / sizeof label[0]));
-    SetBkMode(draw->hDC, TRANSPARENT);
-    SetTextColor(draw->hDC, text);
-    SelectObject(draw->hDC, g_ui_font);
-    DrawTextW(draw->hDC, label, -1, &rect, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+static COLORREF blend_color(COLORREF first, COLORREF second, unsigned int step,
+                            unsigned int steps) {
+    const unsigned int inverse = steps - step;
+    const unsigned int red = ((unsigned int)GetRValue(first) * inverse +
+                              (unsigned int)GetRValue(second) * step) / steps;
+    const unsigned int green = ((unsigned int)GetGValue(first) * inverse +
+                                (unsigned int)GetGValue(second) * step) / steps;
+    const unsigned int blue = ((unsigned int)GetBValue(first) * inverse +
+                               (unsigned int)GetBValue(second) * step) / steps;
+    return RGB(red, green, blue);
 }
 
+static void draw_toolbar_button(const DRAWITEMSTRUCT *draw) {
+    COLORREF top_color = RGB(39, 43, 47);
+    COLORREF bottom_color = RGB(13, 16, 19);
+    COLORREF border_color = RGB(74, 80, 84);
+    COLORREF text_color = COLOR_TEXT;
+    RECT rect, band, label;
+    HRGN clip;
+    HBRUSH brush;
+    HPEN pen, old_pen;
+    HGDIOBJ old_brush;
+    wchar_t caption[64];
+    unsigned int index;
+    int disabled, pressed, hot, focused;
+    int saved_state;
+
+    if (draw == NULL || draw->hDC == NULL) return;
+    disabled = (draw->itemState & ODS_DISABLED) != 0u;
+    pressed = (draw->itemState & ODS_SELECTED) != 0u;
+    hot = (draw->itemState & ODS_HOTLIGHT) != 0u;
+    focused = (draw->itemState & ODS_FOCUS) != 0u;
+    rect = draw->rcItem;
+    if (rect.right <= rect.left || rect.bottom <= rect.top) return;
+    saved_state = SaveDC(draw->hDC);
+    if (saved_state == 0) return;
+
+    if (draw->CtlID == ID_BUTTON_RUN) {
+        top_color = RGB(255, 231, 120);
+        bottom_color = RGB(188, 131, 17);
+        border_color = RGB(255, 244, 183);
+        text_color = RGB(16, 15, 10);
+    } else if (draw->CtlID == ID_BUTTON_CHECK) {
+        top_color = RGB(75, 83, 87);
+        bottom_color = RGB(24, 30, 34);
+        border_color = RGB(151, 160, 163);
+    } else if (draw->CtlID == ID_BUTTON_STOP) {
+        top_color = RGB(119, 47, 48);
+        bottom_color = RGB(48, 18, 22);
+        border_color = RGB(181, 85, 77);
+    } else if (hot) {
+        top_color = RGB(67, 71, 72);
+        bottom_color = RGB(25, 29, 31);
+        border_color = COLOR_ACCENT;
+    }
+
+    if (disabled) {
+        top_color = blend_color(top_color, RGB(28, 31, 33), 2u, 3u);
+        bottom_color = blend_color(bottom_color, RGB(15, 17, 19), 2u, 3u);
+        border_color = RGB(49, 54, 56);
+        text_color = COLOR_MUTED;
+    }
+
+    if (pressed) {
+        OffsetRect(&rect, 0, 2);
+        top_color = blend_color(top_color, bottom_color, 1u, 3u);
+        border_color = blend_color(border_color, RGB(8, 9, 10), 1u, 2u);
+    }
+
+    /* Physical shadow and dark undercut make the control read as an extruded part. */
+    band = rect;
+    OffsetRect(&band, 0, pressed ? 1 : 4);
+    brush = CreateSolidBrush(RGB(2, 3, 4));
+    if (brush != NULL) {
+        HGDIOBJ previous = SelectObject(draw->hDC, brush);
+        RoundRect(draw->hDC, band.left, band.top, band.right, band.bottom, 12, 12);
+        SelectObject(draw->hDC, previous);
+        DeleteObject(brush);
+    }
+
+    clip = CreateRoundRectRgn(rect.left, rect.top, rect.right, rect.bottom, 12, 12);
+    if (clip != NULL) {
+        const int gradient_state = SaveDC(draw->hDC);
+        if (gradient_state != 0) (void)SelectClipRgn(draw->hDC, clip);
+        for (index = 0u; index < 8u; ++index) {
+            const int height = rect.bottom - rect.top;
+            const int y0 = rect.top + (int)((unsigned int)height * index / 8u);
+            const int y1 = rect.top + (int)((unsigned int)height * (index + 1u) / 8u);
+            COLORREF color = blend_color(top_color, bottom_color, index, 7u);
+            band.left = rect.left;
+            band.right = rect.right;
+            band.top = y0;
+            band.bottom = y1 > y0 ? y1 : y0 + 1;
+            brush = CreateSolidBrush(color);
+            if (brush != NULL) {
+                FillRect(draw->hDC, &band, brush);
+                DeleteObject(brush);
+            }
+        }
+        if (gradient_state != 0) (void)RestoreDC(draw->hDC, gradient_state);
+        DeleteObject(clip);
+    }
+
+    pen = CreatePen(PS_SOLID, focused ? 2 : 1, border_color);
+    old_pen = pen != NULL ? (HPEN)SelectObject(draw->hDC, pen) : NULL;
+    old_brush = SelectObject(draw->hDC, GetStockObject(NULL_BRUSH));
+    RoundRect(draw->hDC, rect.left, rect.top, rect.right, rect.bottom, 12, 12);
+    SelectObject(draw->hDC, old_brush);
+    if (old_pen != NULL) SelectObject(draw->hDC, old_pen);
+    if (pen != NULL) DeleteObject(pen);
+
+    /* Thin bevel catches the key light; focus remains independent of bloom. */
+    if (!pressed && rect.bottom - rect.top >= 8) {
+        pen = CreatePen(PS_SOLID, 1, blend_color(top_color, RGB(255, 255, 255), 1u, 3u));
+        if (pen != NULL) {
+            old_pen = (HPEN)SelectObject(draw->hDC, pen);
+            MoveToEx(draw->hDC, rect.left + 7, rect.top + 2, NULL);
+            LineTo(draw->hDC, rect.right - 8, rect.top + 2);
+            SelectObject(draw->hDC, old_pen);
+            DeleteObject(pen);
+        }
+    }
+
+    GetWindowTextW(draw->hwndItem, caption, (int)(sizeof caption / sizeof caption[0]));
+    label = rect;
+    if (!pressed) OffsetRect(&label, 0, -1);
+    SetBkMode(draw->hDC, TRANSPARENT);
+    SelectObject(draw->hDC, g_ui_font);
+    if (!disabled) {
+        RECT shadow_label = label;
+        OffsetRect(&shadow_label, 0, 1);
+        SetTextColor(draw->hDC, RGB(0, 0, 0));
+        DrawTextW(draw->hDC, caption, -1, &shadow_label,
+                  DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    }
+    SetTextColor(draw->hDC, text_color);
+    DrawTextW(draw->hDC, caption, -1, &label,
+              DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    (void)RestoreDC(draw->hDC, saved_state);
+}
 static void layout_children(HWND window) {
     RECT client;
     unsigned int width;
@@ -1545,53 +1803,58 @@ static void layout_children(HWND window) {
     int output_height;
     int editor_left;
     int editor_right;
-    int workspace_top = 50;
+    int workspace_top = 56;
+    const int panel_inset = 7;
     int workspace_bottom;
     int editor_width;
     GetClientRect(window, &client);
     width = (unsigned int)(client.right - client.left);
     height = (unsigned int)(client.bottom - client.top);
     if (!reaper_studio_layout_for_viewport(width, height, &layout)) return;
+    g_studio.show_project_tree = layout.show_project_tree;
+    g_studio.show_inspector = layout.show_inspector;
     tree_width = (int)layout.project_width;
     inspector_width = (int)layout.inspector_width;
     output_height = (int)layout.output_height;
     workspace_bottom = (int)height - 28;
     if (workspace_bottom < workspace_top + 80) workspace_bottom = workspace_top + 80;
-    editor_left = layout.show_project_tree ? tree_width + 12 : 12;
-    editor_right = (int)width - (layout.show_inspector ? inspector_width + 12 : 12);
+    editor_left = layout.show_project_tree ? tree_width + 20 : 12;
+    editor_right = (int)width - (layout.show_inspector ? inspector_width + 20 : 12);
     if (editor_right < editor_left + 240) editor_right = editor_left + 240;
     editor_width = editor_right - editor_left;
     if (g_studio.project_tree != NULL) {
         ShowWindow(g_studio.project_tree, layout.show_project_tree ? SW_SHOW : SW_HIDE);
         if (layout.show_project_tree)
-            MoveWindow(g_studio.project_tree, 0, workspace_top, tree_width,
-                       workspace_bottom - workspace_top, TRUE);
+            MoveWindow(g_studio.project_tree, panel_inset + 11, workspace_top + panel_inset,
+                       tree_width > 12 ? tree_width - 12 : tree_width,
+                       workspace_bottom - workspace_top - 2 * panel_inset, TRUE);
     }
     if (g_studio.inspector != NULL) {
         ShowWindow(g_studio.inspector, layout.show_inspector ? SW_SHOW : SW_HIDE);
         if (layout.show_inspector)
-            MoveWindow(g_studio.inspector, (int)width - inspector_width,
-                       workspace_top, inspector_width,
-                       workspace_bottom - workspace_top, TRUE);
+            MoveWindow(g_studio.inspector, (int)width - inspector_width - 6,
+                       workspace_top + panel_inset,
+                       inspector_width > 12 ? inspector_width - 12 : inspector_width,
+                       workspace_bottom - workspace_top - 2 * panel_inset, TRUE);
     }
-    MoveWindow(g_studio.editor, editor_left, workspace_top,
-               editor_width, workspace_bottom - workspace_top - output_height - 8, TRUE);
+    MoveWindow(g_studio.editor, editor_left, workspace_top + panel_inset,
+               editor_width, workspace_bottom - workspace_top - output_height - 8 - panel_inset, TRUE);
     MoveWindow(g_studio.output, editor_left,
-               workspace_bottom - output_height,
-               editor_width, output_height, TRUE);
-    MoveWindow(g_studio.status, 0, (int)height - 26, (int)width, 26, TRUE);
-    MoveWindow(g_studio.open_button, 12, 9, 74, 30, TRUE);
-    MoveWindow(g_studio.save_button, 92, 9, 74, 30, TRUE);
-    ShowWindow(g_studio.check_button, width >= 270u ? SW_SHOW : SW_HIDE);
-    ShowWindow(g_studio.run_button, width >= 350u ? SW_SHOW : SW_HIDE);
-    ShowWindow(g_studio.format_button, width >= 440u ? SW_SHOW : SW_HIDE);
-    MoveWindow(g_studio.check_button, 174, 9, 82, 30, TRUE);
-    MoveWindow(g_studio.run_button, 264, 9, 74, 30, TRUE);
-    MoveWindow(g_studio.format_button, 346, 9, 84, 30, TRUE);
-    ShowWindow(g_studio.folder_button, width >= 530u ? SW_SHOW : SW_HIDE);
-    MoveWindow(g_studio.folder_button, 438, 9, 84, 30, TRUE);
-    ShowWindow(g_studio.stop_button, width >= 620u ? SW_SHOW : SW_HIDE);
-    MoveWindow(g_studio.stop_button, 530, 9, 74, 30, TRUE);
+               workspace_bottom - output_height + panel_inset,
+               editor_width, output_height - 2 * panel_inset, TRUE);
+    MoveWindow(g_studio.status, 0, (int)height - 28, (int)width, 28, TRUE);
+    MoveWindow(g_studio.open_button, 12, 6, 80, 44, TRUE);
+    MoveWindow(g_studio.save_button, 100, 6, 80, 44, TRUE);
+    ShowWindow(g_studio.check_button, width >= 280u ? SW_SHOW : SW_HIDE);
+    ShowWindow(g_studio.run_button, width >= 370u ? SW_SHOW : SW_HIDE);
+    ShowWindow(g_studio.format_button, width >= 460u ? SW_SHOW : SW_HIDE);
+    MoveWindow(g_studio.check_button, 188, 6, 84, 44, TRUE);
+    MoveWindow(g_studio.run_button, 280, 6, 74, 44, TRUE);
+    MoveWindow(g_studio.format_button, 362, 6, 84, 44, TRUE);
+    ShowWindow(g_studio.folder_button, width >= 550u ? SW_SHOW : SW_HIDE);
+    MoveWindow(g_studio.folder_button, 454, 6, 84, 44, TRUE);
+    ShowWindow(g_studio.stop_button, width >= 640u ? SW_SHOW : SW_HIDE);
+    MoveWindow(g_studio.stop_button, 546, 6, 74, 44, TRUE);
 }
 
 static HMENU create_main_menu(void) {
@@ -1633,22 +1896,22 @@ static void create_controls(HWND window) {
         edit_style, 240, 50, 800, 500, window,
         (HMENU)(INT_PTR)ID_EDITOR, g_instance, NULL);
     g_studio.output = CreateWindowExW(WS_EX_CLIENTEDGE, MSFTEDIT_CLASS,
-        L"Reaper Studio native session ready.\r\nThe shell is native; language execution uses the installed Reaper reference runtime.",
+        L"Clo Reaper Studio native session ready.\r\nThe shell is native; language execution uses the installed Reaper reference runtime.",
         output_style, 240, 560, 800, 180, window,
         (HMENU)(INT_PTR)ID_OUTPUT, g_instance, NULL);
     g_studio.inspector = CreateWindowExW(WS_EX_CLIENTEDGE, MSFTEDIT_CLASS,
         L"DOCUMENT\r\nNo file open\r\n\r\nENGINE\r\nReaper reference runtime\r\n\r\nSHELL\r\nC17 + Win32",
         WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE | ES_READONLY,
         1040, 50, 220, 600, window, (HMENU)(INT_PTR)ID_INSPECTOR, g_instance, NULL);
-    g_studio.status = CreateWindowExW(0, L"STATIC", L"Ready - Native Win32 shell",
+    g_studio.status = CreateWindowExW(0, L"STATIC", L"Ready - Reaper spatial shell",
         WS_CHILD | WS_VISIBLE | SS_LEFTNOWORDWRAP,
         0, 760, 1200, 26, window, (HMENU)(INT_PTR)ID_STATUS, g_instance, NULL);
     g_studio.open_button = CreateWindowExW(0, L"BUTTON", L"Open",
-        WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
-        12, 9, 74, 30, window, (HMENU)(INT_PTR)ID_BUTTON_OPEN, g_instance, NULL);
+        WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW | BS_NOTIFY,
+        12, 6, 80, 44, window, (HMENU)(INT_PTR)ID_BUTTON_OPEN, g_instance, NULL);
     g_studio.save_button = CreateWindowExW(0, L"BUTTON", L"Save",
-        WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
-        92, 9, 74, 30, window, (HMENU)(INT_PTR)ID_BUTTON_SAVE, g_instance, NULL);
+        WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW | BS_NOTIFY,
+        100, 6, 80, 44, window, (HMENU)(INT_PTR)ID_BUTTON_SAVE, g_instance, NULL);
     g_studio.check_button = CreateWindowExW(0, L"BUTTON", L"Check",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
         174, 9, 82, 30, window, (HMENU)(INT_PTR)ID_BUTTON_CHECK, g_instance, NULL);
@@ -1685,6 +1948,20 @@ static void create_controls(HWND window) {
     SendMessageW(g_studio.output, EM_SETLIMITTEXT, APP_MAX_OUTPUT_BYTES, 0);
     SendMessageW(g_studio.inspector, EM_SETLIMITTEXT, 32768u, 0);
     SendMessageW(g_studio.editor, EM_SETMODIFY, FALSE, 0);
+    {
+        HWND input_controls[] = {
+            g_studio.project_tree, g_studio.editor, g_studio.output, g_studio.inspector,
+            g_studio.status, g_studio.open_button, g_studio.save_button,
+            g_studio.check_button, g_studio.run_button, g_studio.format_button,
+            g_studio.folder_button, g_studio.stop_button
+        };
+        size_t index;
+        for (index = 0u; index < sizeof input_controls / sizeof input_controls[0]; ++index) {
+            if (input_controls[index] != NULL)
+                (void)SetWindowSubclass(input_controls[index],
+                    spatial_input_subclass_proc, 1u, 0u);
+        }
+    }
     refresh_project_tree();
     update_inspector();
 }
@@ -1764,13 +2041,42 @@ static void handle_command(HWND window, int command_id) {
 static LRESULT CALLBACK window_proc(HWND window, UINT message,
                                     WPARAM wparam, LPARAM lparam) {
     switch (message) {
-        case WM_CREATE:
+        case WM_CREATE: {
+            BOOL animations_enabled = TRUE;
             create_controls(window);
+            g_studio.pointer_x = 0.5;
+            g_studio.pointer_y = 0.5;
+            g_studio.window_active = 1;
+            if (SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0,
+                                      &animations_enabled, 0u))
+                g_studio.reduced_motion = animations_enabled ? 0 : 1;
+            if (!g_studio.reduced_motion)
+                (void)SetTimer(window, ID_SPATIAL_REFRESH_TIMER, 50u, NULL);
             return 0;
+        }
         case WM_SIZE:
             layout_children(window);
+            InvalidateRect(window, NULL, TRUE);
             return 0;
+        case WM_MOUSEMOVE:
+            update_spatial_pointer();
+            return 0;
+        case WM_ACTIVATE:
+            g_studio.window_active = LOWORD(wparam) != WA_INACTIVE;
+            InvalidateRect(window, NULL, TRUE);
+            return 0;
+        case WM_PAINT: {
+            PAINTSTRUCT paint;
+            HDC dc = BeginPaint(window, &paint);
+            render_spatial_backdrop(dc);
+            EndPaint(window, &paint);
+            return 0;
+        }
         case WM_TIMER:
+            if (wparam == ID_SPATIAL_REFRESH_TIMER) {
+                if (!IsIconic(window)) InvalidateRect(window, NULL, TRUE);
+                return 0;
+            }
             if (wparam == ID_SYNTAX_HIGHLIGHT_TIMER) {
                 KillTimer(window, ID_SYNTAX_HIGHLIGHT_TIMER);
                 highlight_source_tokens();
@@ -1845,12 +2151,8 @@ static LRESULT CALLBACK window_proc(HWND window, UINT message,
             SetTextColor((HDC)wparam, COLOR_TEXT);
             SetBkColor((HDC)wparam, COLOR_PANEL_ELEVATED);
             return (LRESULT)g_elevated_brush;
-        case WM_ERASEBKGND: {
-            RECT rect;
-            GetClientRect(window, &rect);
-            FillRect((HDC)wparam, &rect, g_background_brush);
+        case WM_ERASEBKGND:
             return 1;
-        }
         case WM_ENGINE_FINISHED: {
             EngineResult *result = (EngineResult *)lparam;
             if (result != NULL) {
@@ -1905,6 +2207,11 @@ static LRESULT CALLBACK window_proc(HWND window, UINT message,
             DestroyWindow(window);
             return 0;
         case WM_DESTROY:
+            KillTimer(window, ID_SPATIAL_REFRESH_TIMER);
+            if (g_studio.spatial_renderer != NULL) {
+                reaper_studio_spatial_renderer_destroy(g_studio.spatial_renderer);
+                g_studio.spatial_renderer = NULL;
+            }
             PostQuitMessage(0);
             return 0;
         default:
@@ -1932,6 +2239,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous,
         }
     }
     g_instance = instance;
+    g_spatial_manifest_valid = load_spatial_manifest_resource();
+    if (!g_spatial_manifest_valid) {
+        reaper_studio_spatial_manifest_default(&g_spatial_manifest);
+    }
     g_com_initialized = SUCCEEDED(CoInitializeEx(NULL, COINIT_APARTMENTTHREADED));
     ZeroMemory(&common_controls, sizeof common_controls);
     common_controls.dwSize = sizeof common_controls;

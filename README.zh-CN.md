@@ -1,10 +1,12 @@
-# Reaper：面向流程的编程语言
+# Clo Reaper：Reaper 编程语言平台
 
-> Reaper 是一种以流程为核心的编程语言，提供 Python 参考运行时、显式模块系统、开发工具以及持续演进的原生 C17 实现。
+<p align="center"><strong>CLO REAPER / 语言核心 / 工具链 / STUDIO</strong></p>
+<p align="center">[English (US)](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)</p>
+<p align="center"><sub>SOVEREIGN EDITION 2027 · CLO REAPER</sub></p>
 
 [English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · **简体中文**
 
-## 语言与运行时
+Clo Reaper 是围绕 Reaper 编程语言构建的集成平台：编辑器、编译器、运行时和集成共同组成一套契约驱动的工具链。
 
 - 为 .rpr 源文件提供词法分析器、语法分析器、语法配置和结构化运行时。
 - 通过命令行提供静态分析与诊断。
