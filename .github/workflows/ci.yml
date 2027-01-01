@@ -86,6 +86,7 @@ jobs:
           node-version: "22"
       - name: Validate unified 13-repository portfolio gateway and CLI
         run: |
+          python -m reaper --check ecosystem/dak/platform.rpr
           python -m reaper --check backend/portfolio_gateway.v1.rpr
           python -m reaper --check tests/portfolio_gateway.v1.rpr
           python -m reaper --check reaper/portfolio_cli.rpr
