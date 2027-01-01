@@ -7,7 +7,7 @@
   "source_format": ".rpr",
   "source_files": [
     "domain.rpr",
-    "experience.rpr",
+    "threads.rpr",
     "main.rpr",
     "checks.rpr",
     "threads.checks.rpr"
@@ -19,8 +19,7 @@
     "versioned thread, message, content-part, attachment and import-manifest validation",
     "explicit local import admission and mutation-generation decisions",
     "local demonstration entry point",
-    "smoke-check scenarios",
-    "contact profiles, conversation drafts, local outbox entries and saved sharing records; persistent adapter pending"
+    "Reaper-native positive and negative contract fixtures"
   ],
   "pending": [
     "HARW append-journal storage adapter and transactional recovery integration",

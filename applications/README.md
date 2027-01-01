@@ -1,8 +1,16 @@
 # Reaper application foundations and experiences
 
-This directory contains six independent Reaper-language application foundations. They are starter projects with deterministic domain functions and local demonstrations, not completed or installable applications. The directory also contains Reaper-native developer tools, which are documented separately and are not counted as product applications.
+## 🧸 Kids’ Corner
 
-**Application access policy:** no product is assigned a blanket `read-only` mode. Applications are intended to create and update their own managed state and outputs through declared host capabilities. Inspection operations may remain read-only; device, driver, process, network and privileged system changes use separate typed, user-approved host actions and remain unavailable until their adapters are implemented and qualified.
+**What is this?** This folder contains six separate starter projects for Reaper-based applications. Think of them as six workbenches, each for a different job.
+
+**How do I use it?** Choose one application from the table, open its own directory, and read its own contract before trying anything.
+
+**Remember:** A starter project is not automatically a finished, installable app. Check each app’s own status and instructions.
+
+**Little dictionary:** application = a tool for one job; starter = a beginning; status = what is ready today.
+
+Six independent Reaper-language application foundations live here:
 
 | Product | Responsibility |
 |---|---|
@@ -57,19 +65,8 @@ System effects must be introduced through versioned DOM/DAK host contracts with 
 
 ## Validation status
 
-The foundation `checks.rpr` files define smoke-check scenarios; their execution state must be recorded by CI, not inferred from their presence. MEMENTO has separate Node policy tests and a Chromium interaction smoke record; its Reaper `.rpr` policy still requires reference-runtime CI evidence. Uploading source is not compiler, test or product-completeness evidence.
+LoLo's new threads.checks.rpr fixture runs in the dedicated LoLo Thread Archive CI workflow. Existing application smoke files must still be assessed independently. A successful source upload is not compiler or product-completeness evidence.
 
 ## Status vocabulary
 
-- `DONE` — shipped behavior with relevant passing verification.
-- `PARTIAL` — a bounded slice or contract is delivered; the application backend remains incomplete.
-- `STUB` — placeholder behavior.
-- `MISSING` — not present.
-- `DEPRECATED` — superseded.
-
-A descriptor, payload validator or smoke scenario is not proof of an operational DAK application.
-
-
-## Reaper developer tools
-
-- **UI/UX Builder** — visual component canvas, Reaper-validated project model, accessibility checks, portable .uix.json files and declarative .rpr export. See [UI/UX Builder v1](../docs/UI_UX_BUILDER_V1_RU.md).
+DONE requires shipped behavior and relevant passing verification. PARTIAL means a bounded slice or contract is delivered while the application backend remains incomplete. STUB is placeholder behavior, MISSING is not present, and DEPRECATED is superseded. A descriptor, payload validator or smoke scenario is not proof of an operational DAK application.
