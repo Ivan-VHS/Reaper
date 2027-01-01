@@ -698,6 +698,22 @@ else()
     target_compile_options(reaper_typed_registry PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+
+# Pinned native provider host: checksum-gated dynamic loading, common SDK entrypoint,
+# directed-consumer registration, typed ABI validation and startup sealing.
+add_library(reaper_provider_runtime STATIC
+    src/provider_runtime.c
+    src/native_module.c
+)
+target_include_directories(reaper_provider_runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_provider_runtime PUBLIC reaper_typed_registry reaper_sha256 ${CMAKE_DL_LIBS})
+set_target_properties(reaper_provider_runtime PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(reaper_provider_runtime PRIVATE /W4)
+else()
+    target_compile_options(reaper_provider_runtime PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 reaper_add_source_module(reaper_data_objects
     src/harw.c
     src/harw_value.c
@@ -791,7 +807,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_cfg_dominance reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics reaper_polyglot reaper_varint reaper_semantic_gate reaper_markdown)
+target_link_libraries(reaper_core PUBLIC reaper_cfg_dominance reaper_typed_ir_backend reaper_typed_registry reaper_provider_runtime reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics reaper_polyglot reaper_varint reaper_semantic_gate reaper_markdown)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -1491,6 +1507,17 @@ reaper_add_native_test("reaper-next10-framework-tests" "native-next10-framework-
  reaper_enable_native_test_assertions(reaper-seadlow-span-tests)
  add_test(NAME native-seadlow-scanline-spans COMMAND reaper-seadlow-span-tests)
 reaper_add_native_test("reaper-typed-registry-tests" "native-typed-registry" "tests/test_typed_registry.c" LINK_LIBRARIES "reaper_typed_registry")
+reaper_add_native_test("reaper-saturation-tests" "native-mutual-saturation-v1" "tests/test_saturation.c" LINK_LIBRARIES "reaper_typed_registry")
+
+    add_library(reaper-native-provider-fixture SHARED tests/fixtures/native_provider_fixture.c)
+    target_include_directories(reaper-native-provider-fixture PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    set_target_properties(reaper-native-provider-fixture PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
+    add_executable(reaper-provider-runtime-tests tests/test_provider_runtime.c)
+    target_link_libraries(reaper-provider-runtime-tests PRIVATE reaper_provider_runtime reaper_sha256)
+    reaper_enable_native_test_assertions(reaper-provider-runtime-tests)
+    add_test(NAME native-provider-runtime-v1
+        COMMAND reaper-provider-runtime-tests $<TARGET_FILE:reaper-native-provider-fixture>)
+
  add_executable(reaper-chatgpt-github-fabric-tests tests/test_chatgpt_github_fabric.c)
  target_link_libraries(reaper-chatgpt-github-fabric-tests PRIVATE reaper_chatgpt_github_fabric)
  reaper_enable_native_test_assertions(reaper-chatgpt-github-fabric-tests)

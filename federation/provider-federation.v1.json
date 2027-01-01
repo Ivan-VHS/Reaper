@@ -1,0 +1,538 @@
+{
+  "schema": "reaper.provider-federation.v1",
+  "schema_version": 1,
+  "host": {
+    "repository": "Ivan-VHS/Reaper",
+    "pull_request": 1518,
+    "source_branch": "provider-runtime-v1",
+    "runtime": "reaper_provider_runtime",
+    "client_abi": "ReaperProviderClientV1",
+    "startup": "explicit_manifest_bootstrap_then_seal"
+  },
+  "graph": {
+    "peer_repository_count": 12,
+    "providers": 12,
+    "native_provider_count": 11,
+    "reaper_module_provider_count": 1,
+    "peer_to_peer_directed_edges": 132,
+    "reaper_host_consumer_edges": 12,
+    "total_provider_consumer_edges": 144,
+    "consumer_policy": "each provider is visible to every other peer and to Reaper; never to itself"
+  },
+  "activation_requirements": {
+    "ci": "all provider-specific build, ABI and integration jobs must pass",
+    "artifact": "publish native shared libraries for each target platform; Builder-UPT is imported as a Reaper module",
+    "provenance": [
+      "canonical_absolute_artifact_path",
+      "64-character lowercase SHA-256",
+      "40-character source commit",
+      "64-character manifest SHA-256"
+    ],
+    "maturity": "verified",
+    "runtime": "load all native providers, register for exact consumer allowlists, import Builder-UPT module, seal before binding",
+    "security": "native providers execute in-process; SHA-256 pins integrity but does not sandbox code or prove publisher identity"
+  },
+  "test_status": {
+    "central_hash_pinned_native_load": true,
+    "common_client_bind_invoke": true,
+    "all_12_consumer_fanout_fixture": true,
+    "real_provider_native_abi_tests_added": true,
+    "complete_real_provider_cross_matrix": false,
+    "reason": "provider artifacts and successful CI evidence are not yet available to the central federation test"
+  },
+  "providers": [
+    {
+      "provider_id": "noi",
+      "repository": "Ivan-VHS/Noi",
+      "transport": "native-c-abi",
+      "source_branch": "reaper-native-provider-v1",
+      "pull_request": 100,
+      "entrypoint": "reaper_provider_register_v1",
+      "module_path": null,
+      "operations": [
+        {
+          "name": "media.frame_budget_us",
+          "abi_major": 1,
+          "abi_minor": 0
+        }
+      ],
+      "consumer_allowlist": [
+        "Ivan-VHS/Reaper",
+        "Ivan-VHS/Pytyliki",
+        "Ivan-VHS/DAK",
+        "Ivan-VHS/SAM",
+        "Ivan-VHS/Kaskad",
+        "Ivan-VHS/Potreby",
+        "Ivan-VHS/HopeYouRise",
+        "Ivan-VHS/VentuSample",
+        "Ivan-VHS/DIND",
+        "Ivan-VHS/Kungen",
+        "Ivan-VHS/OPlague",
+        "Ivan-VHS/Builder-UPT"
+      ],
+      "artifact": {
+        "absolute_path": null,
+        "sha256": null
+      },
+      "source_revision": null,
+      "manifest_sha256": null,
+      "maturity": "implemented",
+      "status": "awaiting_ci_and_artifact_pin",
+      "binding_enabled": false
+    },
+    {
+      "provider_id": "pytyliki",
+      "repository": "Ivan-VHS/Pytyliki",
+      "transport": "native-c-abi",
+      "source_branch": "reaper-native-provider-v1",
+      "pull_request": 942,
+      "entrypoint": "reaper_provider_register_v1",
+      "module_path": null,
+      "operations": [
+        {
+          "name": "math.dot2",
+          "abi_major": 1,
+          "abi_minor": 0
+        }
+      ],
+      "consumer_allowlist": [
+        "Ivan-VHS/Reaper",
+        "Ivan-VHS/Noi",
+        "Ivan-VHS/DAK",
+        "Ivan-VHS/SAM",
+        "Ivan-VHS/Kaskad",
+        "Ivan-VHS/Potreby",
+        "Ivan-VHS/HopeYouRise",
+        "Ivan-VHS/VentuSample",
+        "Ivan-VHS/DIND",
+        "Ivan-VHS/Kungen",
+        "Ivan-VHS/OPlague",
+        "Ivan-VHS/Builder-UPT"
+      ],
+      "artifact": {
+        "absolute_path": null,
+        "sha256": null
+      },
+      "source_revision": null,
+      "manifest_sha256": null,
+      "maturity": "implemented",
+      "status": "awaiting_ci_and_artifact_pin",
+      "binding_enabled": false
+    },
+    {
+      "provider_id": "dak",
+      "repository": "Ivan-VHS/DAK",
+      "transport": "native-c-abi",
+      "source_branch": "reaper-native-provider-v1",
+      "pull_request": 1286,
+      "entrypoint": "reaper_provider_register_v1",
+      "module_path": null,
+      "operations": [
+        {
+          "name": "process.admit",
+          "abi_major": 1,
+          "abi_minor": 0
+        }
+      ],
+      "consumer_allowlist": [
+        "Ivan-VHS/Reaper",
+        "Ivan-VHS/Noi",
+        "Ivan-VHS/Pytyliki",
+        "Ivan-VHS/SAM",
+        "Ivan-VHS/Kaskad",
+        "Ivan-VHS/Potreby",
+        "Ivan-VHS/HopeYouRise",
+        "Ivan-VHS/VentuSample",
+        "Ivan-VHS/DIND",
+        "Ivan-VHS/Kungen",
+        "Ivan-VHS/OPlague",
+        "Ivan-VHS/Builder-UPT"
+      ],
+      "artifact": {
+        "absolute_path": null,
+        "sha256": null
+      },
+      "source_revision": null,
+      "manifest_sha256": null,
+      "maturity": "implemented",
+      "status": "awaiting_ci_and_artifact_pin",
+      "binding_enabled": false
+    },
+    {
+      "provider_id": "sam",
+      "repository": "Ivan-VHS/SAM",
+      "transport": "native-c-abi",
+      "source_branch": "reaper-native-provider-v1",
+      "pull_request": 377,
+      "entrypoint": "reaper_provider_register_v1",
+      "module_path": null,
+      "operations": [
+        {
+          "name": "merge.title_valid",
+          "abi_major": 1,
+          "abi_minor": 0
+        }
+      ],
+      "consumer_allowlist": [
+        "Ivan-VHS/Reaper",
+        "Ivan-VHS/Noi",
+        "Ivan-VHS/Pytyliki",
+        "Ivan-VHS/DAK",
+        "Ivan-VHS/Kaskad",
+        "Ivan-VHS/Potreby",
+        "Ivan-VHS/HopeYouRise",
+        "Ivan-VHS/VentuSample",
+        "Ivan-VHS/DIND",
+        "Ivan-VHS/Kungen",
+        "Ivan-VHS/OPlague",
+        "Ivan-VHS/Builder-UPT"
+      ],
+      "artifact": {
+        "absolute_path": null,
+        "sha256": null
+      },
+      "source_revision": null,
+      "manifest_sha256": null,
+      "maturity": "implemented",
+      "status": "awaiting_ci_and_artifact_pin",
+      "binding_enabled": false
+    },
+    {
+      "provider_id": "kaskad",
+      "repository": "Ivan-VHS/Kaskad",
+      "transport": "native-c-abi",
+      "source_branch": "reaper-native-provider-v1",
+      "pull_request": 664,
+      "entrypoint": "reaper_provider_register_v1",
+      "module_path": null,
+      "operations": [
+        {
+          "name": "k3.compare",
+          "abi_major": 1,
+          "abi_minor": 0
+        }
+      ],
+      "consumer_allowlist": [
+        "Ivan-VHS/Reaper",
+        "Ivan-VHS/Noi",
+        "Ivan-VHS/Pytyliki",
+        "Ivan-VHS/DAK",
+        "Ivan-VHS/SAM",
+        "Ivan-VHS/Potreby",
+        "Ivan-VHS/HopeYouRise",
+        "Ivan-VHS/VentuSample",
+        "Ivan-VHS/DIND",
+        "Ivan-VHS/Kungen",
+        "Ivan-VHS/OPlague",
+        "Ivan-VHS/Builder-UPT"
+      ],
+      "artifact": {
+        "absolute_path": null,
+        "sha256": null
+      },
+      "source_revision": null,
+      "manifest_sha256": null,
+      "maturity": "implemented",
+      "status": "awaiting_ci_and_artifact_pin",
+      "binding_enabled": false
+    },
+    {
+      "provider_id": "potreby",
+      "repository": "Ivan-VHS/Potreby",
+      "transport": "native-c-abi",
+      "source_branch": "reaper-native-provider-v1",
+      "pull_request": 202,
+      "entrypoint": "reaper_provider_register_v1",
+      "module_path": null,
+      "operations": [
+        {
+          "name": "combat.state_hash_after",
+          "abi_major": 1,
+          "abi_minor": 0
+        }
+      ],
+      "consumer_allowlist": [
+        "Ivan-VHS/Reaper",
+        "Ivan-VHS/Noi",
+        "Ivan-VHS/Pytyliki",
+        "Ivan-VHS/DAK",
+        "Ivan-VHS/SAM",
+        "Ivan-VHS/Kaskad",
+        "Ivan-VHS/HopeYouRise",
+        "Ivan-VHS/VentuSample",
+        "Ivan-VHS/DIND",
+        "Ivan-VHS/Kungen",
+        "Ivan-VHS/OPlague",
+        "Ivan-VHS/Builder-UPT"
+      ],
+      "artifact": {
+        "absolute_path": null,
+        "sha256": null
+      },
+      "source_revision": null,
+      "manifest_sha256": null,
+      "maturity": "implemented",
+      "status": "awaiting_ci_and_artifact_pin",
+      "binding_enabled": false
+    },
+    {
+      "provider_id": "hopeyourise",
+      "repository": "Ivan-VHS/HopeYouRise",
+      "transport": "native-c-abi",
+      "source_branch": "reaper-native-provider-v1",
+      "pull_request": 36,
+      "entrypoint": "reaper_provider_register_v1",
+      "module_path": null,
+      "operations": [
+        {
+          "name": "world.motion_hash",
+          "abi_major": 1,
+          "abi_minor": 0
+        }
+      ],
+      "consumer_allowlist": [
+        "Ivan-VHS/Reaper",
+        "Ivan-VHS/Noi",
+        "Ivan-VHS/Pytyliki",
+        "Ivan-VHS/DAK",
+        "Ivan-VHS/SAM",
+        "Ivan-VHS/Kaskad",
+        "Ivan-VHS/Potreby",
+        "Ivan-VHS/VentuSample",
+        "Ivan-VHS/DIND",
+        "Ivan-VHS/Kungen",
+        "Ivan-VHS/OPlague",
+        "Ivan-VHS/Builder-UPT"
+      ],
+      "artifact": {
+        "absolute_path": null,
+        "sha256": null
+      },
+      "source_revision": null,
+      "manifest_sha256": null,
+      "maturity": "implemented",
+      "status": "awaiting_ci_and_artifact_pin",
+      "binding_enabled": false
+    },
+    {
+      "provider_id": "ventusample",
+      "repository": "Ivan-VHS/VentuSample",
+      "transport": "native-c-abi",
+      "source_branch": "reaper-native-provider-v1",
+      "pull_request": 809,
+      "entrypoint": "reaper_provider_register_v1",
+      "module_path": null,
+      "operations": [
+        {
+          "name": "dsp.sine_metric",
+          "abi_major": 1,
+          "abi_minor": 0
+        }
+      ],
+      "consumer_allowlist": [
+        "Ivan-VHS/Reaper",
+        "Ivan-VHS/Noi",
+        "Ivan-VHS/Pytyliki",
+        "Ivan-VHS/DAK",
+        "Ivan-VHS/SAM",
+        "Ivan-VHS/Kaskad",
+        "Ivan-VHS/Potreby",
+        "Ivan-VHS/HopeYouRise",
+        "Ivan-VHS/DIND",
+        "Ivan-VHS/Kungen",
+        "Ivan-VHS/OPlague",
+        "Ivan-VHS/Builder-UPT"
+      ],
+      "artifact": {
+        "absolute_path": null,
+        "sha256": null
+      },
+      "source_revision": null,
+      "manifest_sha256": null,
+      "maturity": "implemented",
+      "status": "awaiting_ci_and_artifact_pin",
+      "binding_enabled": false
+    },
+    {
+      "provider_id": "dind",
+      "repository": "Ivan-VHS/DIND",
+      "transport": "native-c-abi",
+      "source_branch": "reaper-native-provider-v1",
+      "pull_request": 165,
+      "entrypoint": "reaper_provider_register_v1",
+      "module_path": null,
+      "operations": [
+        {
+          "name": "canvas.tick",
+          "abi_major": 1,
+          "abi_minor": 0
+        }
+      ],
+      "consumer_allowlist": [
+        "Ivan-VHS/Reaper",
+        "Ivan-VHS/Noi",
+        "Ivan-VHS/Pytyliki",
+        "Ivan-VHS/DAK",
+        "Ivan-VHS/SAM",
+        "Ivan-VHS/Kaskad",
+        "Ivan-VHS/Potreby",
+        "Ivan-VHS/HopeYouRise",
+        "Ivan-VHS/VentuSample",
+        "Ivan-VHS/Kungen",
+        "Ivan-VHS/OPlague",
+        "Ivan-VHS/Builder-UPT"
+      ],
+      "artifact": {
+        "absolute_path": null,
+        "sha256": null
+      },
+      "source_revision": null,
+      "manifest_sha256": null,
+      "maturity": "implemented",
+      "status": "awaiting_ci_and_artifact_pin",
+      "binding_enabled": false
+    },
+    {
+      "provider_id": "kungen",
+      "repository": "Ivan-VHS/Kungen",
+      "transport": "native-c-abi",
+      "source_branch": "reaper-native-provider-v1",
+      "pull_request": 361,
+      "entrypoint": "reaper_provider_register_v1",
+      "module_path": null,
+      "operations": [
+        {
+          "name": "polyglot.context_create",
+          "abi_major": 1,
+          "abi_minor": 0
+        },
+        {
+          "name": "polyglot.module_load",
+          "abi_major": 1,
+          "abi_minor": 0
+        },
+        {
+          "name": "polyglot.call_i64_2",
+          "abi_major": 1,
+          "abi_minor": 0
+        },
+        {
+          "name": "polyglot.context_destroy",
+          "abi_major": 1,
+          "abi_minor": 0
+        }
+      ],
+      "consumer_allowlist": [
+        "Ivan-VHS/Reaper",
+        "Ivan-VHS/Noi",
+        "Ivan-VHS/Pytyliki",
+        "Ivan-VHS/DAK",
+        "Ivan-VHS/SAM",
+        "Ivan-VHS/Kaskad",
+        "Ivan-VHS/Potreby",
+        "Ivan-VHS/HopeYouRise",
+        "Ivan-VHS/VentuSample",
+        "Ivan-VHS/DIND",
+        "Ivan-VHS/OPlague",
+        "Ivan-VHS/Builder-UPT"
+      ],
+      "artifact": {
+        "absolute_path": null,
+        "sha256": null
+      },
+      "source_revision": null,
+      "manifest_sha256": null,
+      "maturity": "implemented",
+      "status": "awaiting_ci_and_artifact_pin",
+      "binding_enabled": false
+    },
+    {
+      "provider_id": "oplague",
+      "repository": "Ivan-VHS/OPlague",
+      "transport": "native-c-abi",
+      "source_branch": "reaper-native-provider-v1",
+      "pull_request": 780,
+      "entrypoint": "reaper_provider_register_v1",
+      "module_path": null,
+      "operations": [
+        {
+          "name": "policy.read_only_action_allowed",
+          "abi_major": 1,
+          "abi_minor": 0
+        }
+      ],
+      "consumer_allowlist": [
+        "Ivan-VHS/Reaper",
+        "Ivan-VHS/Noi",
+        "Ivan-VHS/Pytyliki",
+        "Ivan-VHS/DAK",
+        "Ivan-VHS/SAM",
+        "Ivan-VHS/Kaskad",
+        "Ivan-VHS/Potreby",
+        "Ivan-VHS/HopeYouRise",
+        "Ivan-VHS/VentuSample",
+        "Ivan-VHS/DIND",
+        "Ivan-VHS/Kungen",
+        "Ivan-VHS/Builder-UPT"
+      ],
+      "artifact": {
+        "absolute_path": null,
+        "sha256": null
+      },
+      "source_revision": null,
+      "manifest_sha256": null,
+      "maturity": "implemented",
+      "status": "awaiting_ci_and_artifact_pin",
+      "binding_enabled": false
+    },
+    {
+      "provider_id": "builder-upt",
+      "repository": "Ivan-VHS/Builder-UPT",
+      "transport": "reaper-module",
+      "source_branch": "reaper-native-provider-v1",
+      "pull_request": 97,
+      "entrypoint": "provider_open/provider_call/provider_close",
+      "module_path": "scripts/reaper-ops/provider.rpr",
+      "operations": [
+        {
+          "name": "build.resolve_order",
+          "abi_major": 1,
+          "abi_minor": 0
+        },
+        {
+          "name": "build.plan",
+          "abi_major": 1,
+          "abi_minor": 0
+        },
+        {
+          "name": "build.receipt.verify",
+          "abi_major": 1,
+          "abi_minor": 0
+        }
+      ],
+      "consumer_allowlist": [
+        "Ivan-VHS/Reaper",
+        "Ivan-VHS/Noi",
+        "Ivan-VHS/Pytyliki",
+        "Ivan-VHS/DAK",
+        "Ivan-VHS/SAM",
+        "Ivan-VHS/Kaskad",
+        "Ivan-VHS/Potreby",
+        "Ivan-VHS/HopeYouRise",
+        "Ivan-VHS/VentuSample",
+        "Ivan-VHS/DIND",
+        "Ivan-VHS/Kungen",
+        "Ivan-VHS/OPlague"
+      ],
+      "artifact": {
+        "absolute_path": null,
+        "sha256": null
+      },
+      "source_revision": null,
+      "manifest_sha256": null,
+      "maturity": "implemented",
+      "status": "awaiting_ci_and_artifact_pin",
+      "binding_enabled": false
+    }
+  ]
+}
