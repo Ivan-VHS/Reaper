@@ -161,3 +161,10 @@ The central Reaper branch now includes `applications/duck/mora/system_app_contra
 `applications/duck/mora/accessibility.rpr` re-authors the pure policy behind the legacy focus helper: visible/focusable element filtering, `aria-hidden`/`aria-disabled`/disabled/tabindex exclusion, cyclic Tab and Shift+Tab behavior, initial fallback to the dialog container when no controls exist, Escape dismissal, backdrop-only dismissal and safe restoration of the previously focused element. It also emits a versioned labelled-modal contract with a stable label and initial-focus target.
 
 `examples/dak_mora_accessibility_smoke.rpr` covers the keyboard and focus boundary cases. The native/browser host still owns actual DOM/native focus calls, focus visibility and screen-reader integration; the Reaper module supplies the deterministic policy and validated target IDs.
+
+
+### DAK Mora command-palette conversion
+
+`applications/duck/mora/command_palette.rpr` re-authors the legacy quick-command catalogue as structured Reaper data and a semantic UI tree. The catalogue combines navigation, theme, reduced-motion, contrast, dock, focus, settings export/import and the ten registered system-app panels. Search is case-normalized, matches declared keywords/aliases, and is bounded to twenty results. Navigation wraps across the filtered results, selection is resolved again against the current action registry, and host requests carry a stable action ID, target, capability and revision/session context.
+
+Settings import/export are marked confirmation-required. Unknown command IDs, arbitrary shell text, stale or cross-session requests are rejected. The command-palette host still needs to connect the named Reaper events to the Reaper handler runtime and to the DAK preference/settings adapters; a render-plan descriptor by itself does not execute those operations. `examples/dak_mora_command_palette_smoke.rpr` is included in migration CI.
