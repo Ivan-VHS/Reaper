@@ -28,7 +28,7 @@ class GitHubLinguistReadinessTests(unittest.TestCase):
         self.assertIn("Reaper:", entry)
         self.assertIn('    - ".rpr"', entry)
         self.assertIn("tm_scope: source.reaper", entry)
-        self.assertNotRegex(entry, r"(?m)^\\s*language_id:")
+        self.assertNotRegex(entry, r"(?m)^\s*language_id:")
 
     def test_linguist_grammar_has_canonical_scope_and_extension_only(self) -> None:
         self.assertEqual(self.grammar["scopeName"], "source.reaper")
@@ -54,9 +54,9 @@ class GitHubLinguistReadinessTests(unittest.TestCase):
     def test_source_signature_rejects_known_non_reaper_shapes(self) -> None:
         patterns = [re.compile(value, re.MULTILINE) for value in self.signature["required_all"]]
         fixtures = [
-            "[Ilwis]\\nDescription=Representation of land use units\\n[Table]\\nType=TableStore\\n",
-            "# rec prototype list file\\nwin32supp/mmsystem.o\\nwin32supp/shellapi.o\\n",
-            "# ordinary prose mentions craft and yield\\nthis is documentation, not a program\\n",
+            "[Ilwis]\nDescription=Representation of land use units\n[Table]\nType=TableStore\n",
+            "# rec prototype list file\nwin32supp/mmsystem.o\nwin32supp/shellapi.o\n",
+            "# ordinary prose mentions craft and yield\nthis is documentation, not a program\n",
         ]
         for fixture in fixtures:
             self.assertFalse(all(pattern.search(fixture) for pattern in patterns))
