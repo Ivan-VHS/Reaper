@@ -337,6 +337,8 @@ static const char *source_language_for_path(const char *path)
 
     /* Canonical VHS Language Fabric profiles. */
     if (strcmp(dot, ".c") == 0) return "c";
+    if (strcmp(dot, ".cc") == 0 || strcmp(dot, ".cpp") == 0 || strcmp(dot, ".cxx") == 0 ||
+        strcmp(dot, ".hpp") == 0 || strcmp(dot, ".hh") == 0 || strcmp(dot, ".hxx") == 0) return "cpp20";
     if (strcmp(dot, ".h") == 0) return "c-header";
     if (strcmp(dot, ".cc") == 0 || strcmp(dot, ".cpp") == 0 || strcmp(dot, ".cxx") == 0 ||
         strcmp(dot, ".hpp") == 0 || strcmp(dot, ".hh") == 0 || strcmp(dot, ".hxx") == 0) return "cpp20";
@@ -362,36 +364,14 @@ static const char *source_language_for_path(const char *path)
         strcmp(dot, ".f90") == 0 || strcmp(dot, ".f95") == 0 ||
         strcmp(dot, ".f03") == 0 || strcmp(dot, ".f08") == 0) return "fortran";
     if (strcmp(dot, ".jl") == 0) return "julia";
-    if (strcmp(dot, ".hs") == 0) return "haskell";
     if (strcmp(dot, ".ml") == 0 || strcmp(dot, ".mli") == 0) return "ocaml";
     if (strcmp(dot, ".erl") == 0 || strcmp(dot, ".hrl") == 0) return "erlang";
-    if (strcmp(dot, ".ex") == 0 || strcmp(dot, ".exs") == 0) return "elixir";
-    if (strcmp(dot, ".dart") == 0) return "dart";
-    if (strcmp(dot, ".scala") == 0 || strcmp(dot, ".sc") == 0) return "scala";
-    if (strcmp(dot, ".sh") == 0 || strcmp(dot, ".bash") == 0) return "bash";
-    if (strcmp(dot, ".ps1") == 0 || strcmp(dot, ".psm1") == 0 ||
-        strcmp(dot, ".psd1") == 0) return "powershell";
-    if (strcmp(dot, ".sql") == 0) return "sql";
-    if (strcmp(dot, ".wasm") == 0) return "wasm";
-
-    /* Repository-owned and domain DSLs remain distinct from general-purpose languages. */
+    if (strcmp(dot, ".wat") == 0 || strcmp(dot, ".wast") == 0) return "webassembly";
     if (strcmp(dot, ".opl") == 0) return "opl";
     if (strcmp(dot, ".oplag") == 0) return "oplag";
     if (strcmp(dot, ".vnt") == 0) return "ventu";
     if (strcmp(dot, ".vas") == 0) return "ventu-audio-script";
     if (strcmp(dot, ".yni") == 0) return "yni";
-
-    /* Additional source families already observed by OmniCore. */
-    if (strcmp(dot, ".pl") == 0) return "perl";
-    if (strcmp(dot, ".nim") == 0) return "nim";
-    if (strcmp(dot, ".clj") == 0) return "clojure";
-    if (strcmp(dot, ".elm") == 0) return "elm";
-    if (strcmp(dot, ".sol") == 0) return "solidity";
-    if (strcmp(dot, ".move") == 0) return "move";
-    if (strcmp(dot, ".wat") == 0) return "webassembly-text";
-    if (strcmp(dot, ".r") == 0) return "r";
-    if (strcmp(dot, ".html") == 0 || strcmp(dot, ".htm") == 0) return "html";
-    if (strcmp(dot, ".css") == 0) return "css";
     if (strcmp(dot, ".s") == 0 || strcmp(dot, ".S") == 0 || strcmp(dot, ".asm") == 0) return "assembly";
     if (strcmp(dot, ".bat") == 0 || strcmp(dot, ".cmd") == 0) return "batch";
     return NULL;
