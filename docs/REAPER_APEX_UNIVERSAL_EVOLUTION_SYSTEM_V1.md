@@ -1,4 +1,6 @@
-# REAPER APEX — Universal Engineering Evolution System
+> **Authority:** Portfolio priority and task order are governed exclusively by [SOVEREIGN-ROADMAP.md](../SOVEREIGN-ROADMAP.md). This document is a subordinate safety/architecture specification; its capability descriptions are not evidence that a host adapter exists.
+
+# Reaper Evolution Safety and Execution Policy Specification v1
 
 **System ID:** `reaper.apex.universal-engineering-evolution/v1`  
 **Short name:** Reaper APEX  
