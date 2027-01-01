@@ -46,7 +46,7 @@ Meet WCAG 2.2 AA: 4.5:1 normal text, 3:1 large text and essential non-text contr
 | **Pytyliki** | Precision engineering and measurement lab | Units, provenance, bounded measurements and read-only defaults |
 | **OPlague** | Evidence-led hardware inspection workbench | Device identity, operator approval, recovery and privilege boundaries |
 | **VentuSample** | Professional audio production workstation | Timeline density, waveform semantics, transport clarity and audio-thread safety |
-| **Duck** (repository `DAK`) | Native-first operating-system shell | Distinguish kernel, host desktop, browser shell and mobile PWA |
+| **DAK** | Native-first operating-system shell | Distinguish kernel, host desktop, browser shell and mobile PWA |
 | **Kaskad** | Mathematical research publication and exact computation workspace | Notation, assumptions, claims, proof status and reproducible evidence |
 | **SAM** | Merge and policy control plane | CI/review eligibility, risk, queue state and audit evidence |
 | **KUNGEN** | Learning and editorial experience | KUNGEN QUIET PRISM identity and technical/educational hierarchy |
@@ -55,6 +55,6 @@ Potreby is a fully offline 1-v-1 fighting game. Do not add online multiplayer, m
 
 ## Naming and adoption
 
-The operating system's only user-facing product name is **Duck**. The `DAK` repository slug and existing technical identifiers remain unchanged unless separately migrated with compatibility evidence. The programming language is always **Reaper**. Preserve Pytyliki, OPlague, VentuSample, Kaskad, SAM and KUNGEN exactly.
+The operating system's only user-facing product name is **DAK**. The `DAK` repository slug and existing technical identifiers remain unchanged unless separately migrated with compatibility evidence. The programming language is always **Reaper**. Preserve Pytyliki, OPlague, VentuSample, Kaskad, SAM and KUNGEN exactly.
 
 Adopt incrementally. A design document or mockup does not mark a screen complete. Each implementation change must preserve behavior and permissions, use semantic tokens, define all interactive states, pass accessibility and scaling checks, honor Reduced Motion, represent real system status and add functional tests where behavior changes. Product-local documents are adapters, not competing global rules.
