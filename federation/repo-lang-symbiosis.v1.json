@@ -335,9 +335,9 @@
       "schema": "ivan-vhs.repo-lang-symbiosis.profile.v1",
       "version": "1.0.0",
       "repository": {
-        "id": "duck",
+        "id": "dak",
         "full_name": "Ivan-VHS/DAK",
-        "project_name": "Duck OS"
+        "project_name": "DAK OS"
       },
       "role": "Experimental x86_64 operating-system foundation and host desktop surfaces",
       "language_surfaces": [
@@ -367,14 +367,14 @@
         }
       ],
       "domain": {
-        "id": "duck-os-platform",
+        "id": "dak-os-platform",
         "summary": "Kernel foundations, native platform contracts and MORA desktop/mobile host surfaces."
       },
       "language_to_repository": {
         "status": "partial",
         "contracts": [
           {
-            "id": "duck.native-system-contracts.v1",
+            "id": "dak.native-system-contracts.v1",
             "summary": "Represent bounded boot, memory, capability and audit facts through native contracts.",
             "binding": "native-c-abi",
             "maturity": "partial",
@@ -392,7 +392,7 @@
         ],
         "exports": [
           {
-            "id": "repo.duck.boot-audit",
+            "id": "repo.dak.boot-audit",
             "summary": "Expose boot and system-contract metadata as bounded user-space evidence; no kernel authority is granted.",
             "binding": "bounded-json",
             "maturity": "partial",
@@ -863,23 +863,23 @@
       "scope": "Deterministic offline control/preset arithmetic only; excluded from audio callbacks and DSP."
     },
     {
-      "from": "duck",
+      "from": "dak",
       "to": "reaper",
       "transport": "bounded-json",
-      "interface": "duck.hardware-inventory.v1",
+      "interface": "dak.hardware-inventory.v1",
       "maturity": "partial",
       "scope": "User-space system inventory and audit evidence only."
     },
     {
       "from": "reaper",
-      "to": "duck",
+      "to": "dak",
       "transport": "reaper-contract",
-      "interface": "reaper.duck-toolchain.v1",
+      "interface": "reaper.dak-toolchain.v1",
       "maturity": "planned",
       "scope": "Reaper policy/source checks in user space; no kernel privilege."
     },
     {
-      "from": "duck",
+      "from": "dak",
       "to": "pytyliki",
       "transport": "git-submodule-pin",
       "interface": "pytyliki.source-pin.v1",
@@ -888,7 +888,7 @@
     },
     {
       "from": "ventusample",
-      "to": "duck",
+      "to": "dak",
       "transport": "git-submodule-pin",
       "interface": "ventusample.source-pin.v1",
       "maturity": "source_pinned_only",
@@ -896,7 +896,7 @@
     },
     {
       "from": "oplague",
-      "to": "duck",
+      "to": "dak",
       "transport": "bounded-json",
       "interface": "oplague.gpu-telemetry.v1",
       "maturity": "partial",
