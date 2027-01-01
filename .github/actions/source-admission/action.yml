@@ -4,8 +4,7 @@ description: Route every PTL, OPL, KA, GDR and MOST source through Reaper before
 inputs:
   reaper-ref:
     description: Reaper revision containing the source-admission contract and CLI.
-    required: false
-    default: cb67ecac5cfefe3ac572b04eac7f952b556a73b1
+    required: true
 
 runs:
   using: composite
@@ -16,6 +15,7 @@ runs:
         repository: Ivan-VHS/Reaper
         ref: ${{ inputs.reaper-ref }}
         path: .reaper/_deps/reaper
+        persist-credentials: false
 
     - name: Build the Reaper source-route gate and admit repository sources
       shell: bash
