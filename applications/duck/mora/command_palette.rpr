@@ -196,6 +196,9 @@ make hint := web["text_node"](
     "Search apps, settings and workspace actions. Enter selects; Arrow keys move through results; Escape closes.",
     body_style[1]
 )
+make header := web["node"]("row", "dak-mora-command-header",
+    [["accessible_name", "Command palette title and guidance"]],
+    header_style[1], [], [heading[1], hint[1]])
 make search := web["node"]("input", "dak-mora-command-search",
     [
         ["input_type", "search"],
