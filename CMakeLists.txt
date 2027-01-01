@@ -128,23 +128,13 @@ endif()
 add_library(reaper_evolution STATIC src/evolution.c)
 target_include_directories(reaper_evolution PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-# Immutable native discovery metadata for the Reaper Next10 source framework family.
-add_library(reaper_next10_frameworks STATIC src/framework_next10.c)
-target_include_directories(reaper_next10_frameworks PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-if(MSVC)
-    target_compile_options(reaper_next10_frameworks PRIVATE /W4)
-else()
-    target_compile_options(reaper_next10_frameworks PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
-
-# Bounded C17 policy primitives for trusted runtime/host adapters.
-add_library(reaper_runtime_policy STATIC src/runtime_policy.c)
-target_include_directories(reaper_runtime_policy PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-if(MSVC)
-    target_compile_options(reaper_runtime_policy PRIVATE /W4)
-else()
-    target_compile_options(reaper_runtime_policy PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
-endif()
+add_library(reaper_realization STATIC
+    src/realization.c
+    src/realization_evolution_gate.c
+    src/sha256.c
+)
+target_include_directories(reaper_realization PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_realization PUBLIC reaper_evolution reaper_frameworks)
 
 add_library(reaper_token_catalog STATIC src/token_catalog.c)
 target_include_directories(reaper_token_catalog PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -413,7 +403,7 @@ else()
 endif()
 
 set(_reaper_static_leaf_targets
-    reaper_varint reaper_semantic_gate reaper_locale_tag reaper_capability_suite reaper_chatgpt_github_fabric reaper_hardware
+    reaper_locale_tag reaper_capability_suite reaper_realization reaper_hardware
     reaper_system_features reaper_evolution reaper_lineage
     reaper_architecture reaper_snapshot_audit reaper_effect_analysis
 )
@@ -460,7 +450,7 @@ add_library(reaper_core STATIC
     $<TARGET_OBJECTS:reaper_architecture_services_objects>
 )
 target_include_directories(reaper_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_effect_analysis reaper_volt15 reaper_intrinsics)
+target_link_libraries(reaper_core PUBLIC reaper_typed_ir_backend reaper_division reaper_locale_tag reaper_capability_suite reaper_realization reaper_hardware reaper_system_features reaper_evolution reaper_lineage reaper_architecture reaper_snapshot_audit reaper_volt15 reaper_intrinsics)
 if(UNIX)
  target_link_libraries(reaper_core PUBLIC m)
 endif()
@@ -483,7 +473,7 @@ else()
 endif()
 
 # The static core is also linked into the optional shared ABI bridge.
-set_target_properties(reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog reaper_capability_suite reaper_lineage reaper_architecture reaper_snapshot_audit reaper_system_features reaper_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+set_target_properties(reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog reaper_capability_suite reaper_realization reaper_lineage reaper_architecture reaper_snapshot_audit reaper_system_features reaper_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 # Complete-source frontend and target-independent HIR/MIR/LIR pipeline.
 add_library(reaper_native_backend STATIC
@@ -652,8 +642,8 @@ endif()
 
 set(_reaper_native_leaf_targets
  reaper_hardware reaper_locale_tag reaper_evolution reaper_token_catalog
- reaper_capability_suite reaper_lineage reaper_architecture
- reaper_snapshot_audit reaper_system_features reaper_volt15 reaper_constructs_runtime reaper_intrinsics reaper_seadlow reaper_core
+ reaper_capability_suite reaper_realization reaper_lineage reaper_architecture
+ reaper_snapshot_audit reaper_system_features reaper_volt15 reaper_intrinsics reaper_core
 )
 if(MSVC)
  foreach(target IN LISTS _reaper_native_leaf_targets)
@@ -952,11 +942,10 @@ if(REAPER_BUILD_TESTS)
  target_link_libraries(reaper-evolution-tests PRIVATE reaper_core)
  reaper_enable_native_test_assertions(reaper-evolution-tests)
  add_test(NAME native-evolution COMMAND reaper-evolution-tests)
-
- add_executable(reaper-github-auto-forge-tests tests/test_github_auto_forge.c)
- target_link_libraries(reaper-github-auto-forge-tests PRIVATE reaper_github_auto_forge)
- reaper_enable_native_test_assertions(reaper-github-auto-forge-tests)
- add_test(NAME native-github-auto-forge-release-gate COMMAND reaper-github-auto-forge-tests)
+ add_executable(reaper-realization-tests tests/test_realization.c)
+ target_link_libraries(reaper-realization-tests PRIVATE reaper_realization)
+ reaper_enable_native_test_assertions(reaper-realization-tests)
+ add_test(NAME native-realization-kernel-v1 COMMAND reaper-realization-tests)
  add_executable(reaper-framework-tests tests/test_frameworks.c)
  target_link_libraries(reaper-framework-tests PRIVATE reaper_core)
  add_test(NAME native-framework-family COMMAND reaper-framework-tests)
