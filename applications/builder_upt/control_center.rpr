@@ -1,0 +1,18 @@
+# Builder-UPT Control Center — Reaper-authored build and release workflow.
+import "../../stdlib/ivhs_control_center.rpr" as shell
+
+export make compiled_plan := shell["build_control_center"](
+    "builder_upt.control-center",
+    "Builder-UPT",
+    "LOCAL BUILD · RELEASE AND ARTIFACT CONTROL",
+    "A guarded workbench for project discovery, toolchain inventory, declarative build plans, reviewed execution, bounded logs, artifact verification and portable packaging. Reaper owns workflow semantics; Builder-UPT's execution core retains command admission, timeouts, safety policy and receipts.",
+    [
+        ["projects", "Project discovery", "discover_projects", "Inspect supported project roots and identify their declared build systems."],
+        ["toolchains", "Toolchain inventory", "inspect_toolchains", "Review locally installed compiler, SDK and build-tool versions."],
+        ["plans", "Build plans", "open_build_plans", "Review targets, dependencies, duplicate IDs, missing steps and dependency cycles."],
+        ["execution", "Reviewed execution", "review_execution", "Inspect the exact command argument arrays, working directory, environment and timeout before execution."],
+        ["artifacts", "Artifact and release verification", "verify_release_artifacts", "Validate output manifests, hashes, package contents and reproducible release receipts."]
+    ]
+)
+assert(compiled_plan[0], "Builder-UPT control center compiles from Reaper source")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "Builder-UPT render-plan schema is canonical")
