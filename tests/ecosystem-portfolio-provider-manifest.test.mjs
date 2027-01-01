@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 const catalog = JSON.parse(readFileSync("ecosystem/portfolio-providers.v1.json", "utf8"));
 const addonRegistry = JSON.parse(readFileSync("addons/ecosystem/registry.v1.json", "utf8"));
 const coreRegistry = JSON.parse(readFileSync("core/ecosystem_core.v1.json", "utf8"));
+const legacyCatalog = JSON.parse(readFileSync("ecosystem/catalog.v1.json", "utf8"));
 const nativeSource = readFileSync("src/ecosystem_provider.c", "utf8");
 const addonIndex = readFileSync("addons/ecosystem/index.rpr", "utf8");
 
@@ -26,6 +27,9 @@ const expected = [
 test("portfolio inventory covers the Reaper host and all twelve peer repositories", () => {
   assert.equal(catalog.portfolio_repository_count, 13);
   assert.equal(catalog.peer_provider_count, 12);
+  assert.equal(legacyCatalog.repository_count, 13);
+  assert.equal(legacyCatalog.peer_provider_count, 12);
+  assert.equal(legacyCatalog.runtime_provider_count, 0);
   assert.equal(catalog.providers.length, 12);
   assert.deepEqual(
     catalog.providers.map(provider => [provider.id, provider.repository.split("/")[1]]),
