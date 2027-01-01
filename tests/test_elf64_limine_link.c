@@ -36,7 +36,8 @@ static uint64_t read64(const uint8_t *p) {
 
 static const uint8_t *find_section(
     const ReaperElf64Buffer *image,
-    const char *wanted_name
+    const char *wanted_name,
+    uint32_t occurrence
 ) {
     const uint64_t shoff = read64(image->data + 40u);
     const uint16_t shentsize = read16(image->data + 58u);
@@ -52,6 +53,7 @@ static const uint8_t *find_section(
     assert(strings_offset <= image->size &&
            strings_size <= image->size - strings_offset);
     const char *strings = (const char *)(image->data + (size_t)strings_offset);
+    uint32_t matches = 0u;
 
     for (uint16_t i = 1u; i < shnum; ++i) {
         const uint8_t *header = image->data + (size_t)shoff +
@@ -61,7 +63,10 @@ static const uint8_t *find_section(
         const char *name = strings + name_offset;
         if (memchr(name, '\0', (size_t)(strings_size - name_offset)) == NULL)
             continue;
-        if (strcmp(name, wanted_name) == 0) return header;
+        if (strcmp(name, wanted_name) == 0) {
+            if (matches == occurrence) return header;
+            ++matches;
+        }
     }
     return NULL;
 }
@@ -122,6 +127,7 @@ static void test_limine_high_half_group_and_physical_load(void) {
         ".limine_requests",
         ".limine_requests_end"
     };
+    static const uint32_t request_occurrences[] = {0u, 0u, 1u, 0u};
     static const uint8_t *request_bytes[] = {
         (const uint8_t[]){
             0xf6u,0x69u,0x94u,0x96u,0x85u,0x62u,0xf2u,0x74u,
@@ -181,7 +187,9 @@ static void test_limine_high_half_group_and_physical_load(void) {
 
     uint64_t previous_end = 0u;
     for (size_t i = 0u; i < 4u; ++i) {
-        const uint8_t *section = find_section(&image, request_names[i]);
+        const uint8_t *section = find_section(
+            &image, request_names[i], request_occurrences[i]
+        );
         assert(section != NULL);
         const uint64_t address = read64(section + 16u);
         const uint64_t offset = read64(section + 24u);
