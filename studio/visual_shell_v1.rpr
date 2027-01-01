@@ -2,6 +2,9 @@
 # Contracts and state descriptors only; native adapters own actual rasterization.
 # The canonical 22-token values remain in design-system/ivhs-color-system-v1.json.
 
+import "../frameworks/ui_spatial_v1.rpr" as spatial
+
+
 export craft triad22_contract() {
     yield ["ivhs.triad22.v1", 22, "design-system/ivhs-color-system-v1.json"]
 }
@@ -261,4 +264,22 @@ export craft render_adjudication(layout_valid, native_glass_capability, frame_de
         yield ["OK", "native-volumetric-adapter", "renderer-capability-confirmed"]
     }
     yield ["OK", "opaque-native-fallback", "preserve-contrast-and-frame-budget"]
+}
+
+
+# Optional spatial renderer bridge. The host still owns GPU device and frame submission.
+export craft visual_shell_spatial_render_plan(vulkan_13, descriptor_indexing, ibl,
+                                               ray_tracing, vsm, pcf, msdf, sdf,
+                                               compute_animation, hdr_composite) {
+    yield spatial.spatial_ui_render_plan(vulkan_13, descriptor_indexing, ibl,
+                                         ray_tracing, vsm, pcf, msdf, sdf,
+                                         compute_animation, hdr_composite)
+}
+
+export craft visual_shell_material_valid(material) {
+    yield spatial.spatial_ui_material_valid(material)
+}
+
+export craft visual_shell_button_depth_state(state, reduced_motion) {
+    yield spatial.spatial_ui_button_state(state, reduced_motion)
 }

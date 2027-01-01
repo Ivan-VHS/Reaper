@@ -113,6 +113,10 @@ A backend initializes a \`ReaperUiRenderer\` with the exact ABI version and the 
 
 Potential adapters include the existing Tk/Win32 Studio surface, Qt Widgets, a strictly render-only Qt Quick surface, macOS native drawing, Wayland/X11 hosts and GPU-backed vector/raster engines. These are extension points, not claims that those adapters are present in this change. Each adapter needs real platform tests before being considered supported.
 
+## Spatial extension
+
+The base UI Runtime v1 contract remains a 2D retained-scene ABI. Spatial geometry, PBR material/light validation and render-capability selection are defined separately in REAPER_UI_SPATIAL_V1.md and frameworks/ui_spatial_v1.rpr. This separation keeps the v1 renderer ABI stable while native hosts adopt the optional mesh/material interface.
+
 ## Explicit v1 boundaries
 
 This release does **not** claim to replace every UI framework or provide a complete cross-platform application toolkit. The following are not implemented here:
