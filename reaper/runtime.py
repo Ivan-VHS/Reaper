@@ -7,16 +7,16 @@ import hmac
 import math
 import json
 import re
-import secrets
 import time
-from datetime import datetime, timezone
+from datetime import datetime
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from . import algebra
 from . import embedded
 
-from .errors import FAILURE_KINDS, ExecutionLimitError, FailureContext, ReaperRuntimeError
+from .errors import ExecutionLimitError, ReaperRuntimeError
+from .system_functions import OverrideAuthority, ReaperSystemFunctions, WorkerBudgetExceeded
 from .fixed_width import fixed_integer_bounds, fixed_integer_fits, is_fixed_integer_type
 from .mood import result_contract_expectation
 
@@ -282,8 +282,6 @@ class Interpreter:
         max_capsule_bytes: int = 8 * 1024 * 1024,
         max_capsule_snapshots: int = 16,
         override_authority: OverrideAuthority | None = None,
-        pipeline_observer: Callable[[str, str, Any, Any, Any, tuple[str, ...]], None] | None = None,
-        program_arguments: list[str] | None = None,
     ) -> None:
         if (
             max_steps < 1
@@ -319,7 +317,10 @@ class Interpreter:
         self.debugger = debugger
         self.pipeline_observer = pipeline_observer
         self.consent_authority = consent_authority
-        self.system_functions = ReaperSystemFunctions(self)
+        self._worker_budgets: list[dict[str, int]] = []
+        self.system_functions = ReaperSystemFunctions(
+            self, override_authority=override_authority
+        )
         self.capsules = (
             CapsuleStore(
                 capsule_root,
@@ -1081,9 +1082,7 @@ class Interpreter:
                         self._execute_block(callee.body, local, create_scope=False)
                     )
                 except _ReturnSignal as signal:
-                    result = self.memory.track(signal.value)
-                except _BreakSignal as signal:
-                    raise self._error(token, "break cannot cross a function boundary") from signal
+                    return self.memory.track(signal.value)
                 except _ContinueSignal as signal:
                     raise self._error(token, "continue cannot cross a function boundary") from signal
                 return self._enforce_mood_contract(callee.name, callee.mood, result, token)
