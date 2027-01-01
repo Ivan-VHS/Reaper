@@ -18,6 +18,7 @@ endif()
 
 option(HYR_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 option(HYR_ENABLE_IMAGE_CODECS "Build optional PNG, JPEG and WebP image decoding" OFF)
+option(HYR_ENABLE_SDL2_VIDEO_HOST "Build the optional SDL2 window, input and accelerated presentation host" OFF)
 
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -98,6 +99,26 @@ if(HYR_ENABLE_IMAGE_CODECS)
     endif()
 endif()
 
+if(HYR_ENABLE_SDL2_VIDEO_HOST)
+    find_package(SDL2 CONFIG REQUIRED)
+    add_library(hyr_sdl_video STATIC src/sdl_host.c)
+    target_include_directories(hyr_sdl_video PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(hyr_sdl_video PUBLIC hyr SDL2::SDL2)
+    set_target_properties(hyr_sdl_video PROPERTIES
+        POSITION_INDEPENDENT_CODE ON
+        C_STANDARD 17
+        C_STANDARD_REQUIRED ON
+        C_EXTENSIONS OFF
+    )
+    if(MSVC)
+        target_compile_options(hyr_sdl_video PRIVATE /W4 /sdl)
+    else()
+        target_compile_options(hyr_sdl_video PRIVATE
+            -Wall -Wextra -Wpedantic -Wconversion -Wshadow
+        )
+    endif()
+endif()
+
 if(HYR_ENABLE_TESTS)
     enable_testing()
 
@@ -156,6 +177,12 @@ endif()
 
 include(GNUInstallDirs)
 install(TARGETS hyr ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+if(TARGET hyr_sdl_video)
+    install(TARGETS hyr_sdl_video ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+    install(FILES include/hyr/hyr_sdl.h
+        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/hyr
+    )
+endif()
 install(FILES
     include/hyr/hyr.h
     include/hyr/hyr_animation.h
