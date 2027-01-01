@@ -1,7 +1,7 @@
 # IVHS Unified Visual System 2027
 
 **Status:** proposed canonical cross-repository design contract  
-**Version:** 1.0.0  
+**Version:** 1.0.1  
 **Owner:** Ivan-VHS  
 **Applies to:** product interfaces, desktop shells, web surfaces, documentation, project websites, release pages and visual assets  
 **Machine-readable source:** [ivhs-unified-design-tokens-2027.json](ivhs-unified-design-tokens-2027.json)
@@ -23,7 +23,7 @@ These are not competing themes. Neo-Industrial defines how components are built;
 - Give all products one recognizable family resemblance.
 - Reuse the same spacing, typography roles, focus behavior, control grammar, layout principles and semantic state vocabulary.
 - Support dark technical workspaces and light editorial/reading surfaces.
-- Preserve the product's own logo, name, accent palette and domain-specific graphic signature.
+- Preserve each product's own logo, name, accent palette and domain-specific graphic signature.
 - Make visual states truthful: no fake progress, fabricated telemetry, misleading health indicators or decorative severity changes.
 - Keep the system portable across native desktop, browser, mobile and static documentation.
 
@@ -45,7 +45,7 @@ Use a clear structural hierarchy:
 - One contextual inspector or supporting information plane.
 - Secondary navigation and tools that can collapse without hiding essential state.
 - Rectangular, precisely aligned panels; thin purposeful dividers; stable opaque content surfaces.
-- restrained elevation, no ornamental glass over dense data.
+- Restrained elevation; no ornamental glass over dense data.
 - A visible distinction between controls, content, selected state, status and metadata.
 - Product-specific geometry only in its own artwork and signature elements.
 
@@ -133,7 +133,7 @@ Components consume named semantic roles rather than inline hex values:
 
 `page`, `surface`, `surfaceRaised`, `surfaceActive`, `text`, `textSecondary`, `textMuted`, `border`, `accent`, `onAccent`, `focus`, `selection`, `success`, `warning`, `danger` and `info`.
 
-Status is always conveyed with a label and/or icon/shape as well as color. Product accents never replace status semantics. Measurements, code syntax, proof states, driver severity, queue eligibility and audio data retain their domain-defined color/meaning.
+Status is always conveyed with a label and/or icon/shape as well as color. Status foregrounds are theme-specific: use the `noir` or `editorial` semantic status tokens against their matching surfaces so the same status remains legible in both modes. Product accents never replace status semantics. Measurements, code syntax, proof states, driver severity, queue eligibility and audio data retain their domain-defined color and meaning.
 
 ### 4.4 Interaction grammar
 
@@ -179,14 +179,30 @@ Editorial Minimal is the default for reading surfaces. Shared documentation shou
 
 README files should lead with purpose, current maturity, supported entry points and evidence-backed status. Do not add ornamental badges that imply health, support or release availability without current evidence. Release pages should use consistent naming and asset layout while preserving product-local artwork.
 
-## 7. Repository adoption contract
+## 7. Existing 2027 CSS concept
 
-The shared system is defined centrally in Reaper:
+The existing [`ivhs-concept-2027.css`](ivhs-concept-2027.css) is retained as an early Total Noir visual prototype and reference for the shared black/white/yellow direction. It is not the final cross-product implementation.
+
+Before production adoption:
+
+- Replace broad selectors targeting generic names such as `.primary`, `.card`, `.status`, `.main` and `.nav` with product-scoped component classes or explicit token adapters.
+- Remove assumptions that every surface is dark; map the stylesheet to both `noir` and `editorial` tokens.
+- Restore distinct semantic status colors and labels; success, warning, danger and info must not collapse into neutral grey or yellow.
+- Scope glass/blur to optional shell chrome, never precision data surfaces.
+- Test the actual DOM and native widget hierarchy before applying selectors; a matching class name is not proof of matching behavior.
+- Preserve the reduced-motion, forced-colors, keyboard-focus and small-viewport provisions, and verify them against real rendered surfaces.
+
+Do not load this prototype globally across all repositories as a drop-in override.
+
+## 8. Repository adoption contract
+
+Reaper is the canonical source for the contract and token map:
 
 - [Design contract](IVHS_UNIFIED_DESIGN_SYSTEM_2027.md)
 - [Machine-readable tokens](ivhs-unified-design-tokens-2027.json)
 - [Existing IVHS Triad 22 palette inventory](IVHS_COLOR_SYSTEM_V1.md)
 - [Existing unified typography inventory](TYPOGRAPHY_SYSTEM_V1.md)
+- [Early 2027 CSS concept](ivhs-concept-2027.css)
 
 Each repository adopts the common semantic roles and geometry locally. A repository may generate or copy a versioned token snapshot for its own build, but it must record the source version and must not silently edit the canonical meaning of shared roles. Product skins are local overrides. Cross-repository token updates are reviewed as a coordinated change.
 
@@ -200,7 +216,7 @@ Each repository adopts the common semantic roles and geometry locally. A reposit
 6. Verify contrast, keyboard navigation, scaling, reduced motion, offline operation and product-specific data semantics.
 7. Record screenshots and the exact surfaces changed. Do not claim portfolio-wide completion until every repository's acceptance evidence exists.
 
-## 8. Change boundaries and precedence
+## 9. Change boundaries and precedence
 
 When visual documents disagree, use this order:
 
@@ -211,6 +227,6 @@ When visual documents disagree, use this order:
 
 A visual migration must not change a product's algorithms, API, data model, file formats, runtime guarantees, permissions or release claims. UI must not promise a capability that its connected backend does not provide.
 
-## 9. Current rollout status
+## 10. Current rollout status
 
 This change establishes the cross-repository design contract and machine-readable token map. It does **not** claim that all eight repository interfaces have already been restyled. Application-level adoption must be delivered and verified per repository and per real UI surface.

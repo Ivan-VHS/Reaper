@@ -36,10 +36,18 @@
     }
   },
   "semantic_status": {
-    "success": "#267A52",
-    "warning": "#8A5A00",
-    "danger": "#B83232",
-    "info": "#245D91"
+    "noir": {
+      "success": "#6EDAA3",
+      "warning": "#FFC400",
+      "danger": "#FF7777",
+      "info": "#79B8FF"
+    },
+    "editorial": {
+      "success": "#267A52",
+      "warning": "#8A5A00",
+      "danger": "#B83232",
+      "info": "#245D91"
+    }
   },
   "geometry": {
     "base_unit_px": 4,
@@ -246,6 +254,7 @@
       "domainDataSemantics"
     ],
     "presentation_code_must_not_enter_domain_critical_worker_paths": true,
-    "offline_products_must_not_require_network_for_core_ui": true
+    "offline_products_must_not_require_network_for_core_ui": true,
+    "prototype_css_must_be_scoped_before_global_adoption": true
   }
 }
