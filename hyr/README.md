@@ -11,7 +11,6 @@ HYR is a standalone, embeddable C17 game-runtime and software-rendering library.
 - deterministic CPU reference rendering for solid/textured sprites;
 - canonical field-by-field world hash schema v3;
 - caller-owned scene serialization, an edit-command/undo model, snapshot rollback ring and per-player input timeline;
-- bounded float32 real-time audio engine with 64 voices and 8 buses;
 
 - Caller-owned fixed-capacity world storage; no heap allocation in the core.
 - World-scoped, generation-checked entity handles; stale and cross-world handles fail closed.
@@ -31,7 +30,7 @@ The engine library itself is native C17. Reaper's `.rpr` modules define applicat
 cmake -S hyr -B build/hyr -DCMAKE_BUILD_TYPE=Release
 cmake --build build/hyr --parallel
 ctest --test-dir build/hyr --output-on-failure
-~~~
+```
 
 The same library is available as a subdirectory of the Reaper build. The public APIs are in `hyr/include/hyr/hyr.h` and `hyr/include/hyr/hyr_render_plus.h`.
 
@@ -39,13 +38,13 @@ The same library is available as a subdirectory of the Reaper build. The public 
 
 **HYR owns:** world state, entity lifecycle, fixed ticks, engine-level collision queries and CPU software rendering primitives.
 
-## Audio runtime
+## Audio ownership
 
-The C17 audio module provides 64 fixed voice slots, 8 buses, fractional sample-rate conversion, looping/one-shot float32 playback, pitch and pan, gain ramps, bus mute/solo, low-pass filtering, soft saturation, bit-depth reduction and sample-rate character profiles. The callback allocates no memory and takes no blocking locks. See [Audio Engine v1](docs/AUDIO_ENGINE_V1.md) for the API, tests and qualification limits.
+HYR contains no PCM mixer, DSP callback or audio-device provider. Reaper owns deterministic gameplay cue policy; VentuSample owns the `ventusample.game-audio/v1` PCM voice provider; Duck or another trusted host owns physical device lifecycle and callback submission. Audio is presentation-only and cannot mutate simulation state.
 
 ## Current scope
 
-HYR is a bounded game-runtime foundation, not a complete commercial game engine. The 3D path is a native CPU renderer and does not provide a qualified Vulkan/Direct3D/Metal/WebGPU backend, shader pipeline or GPU resource recovery. The optional SDL2 adapter supplies accelerated 2D presentation and a float32 audio device callback; the optional codec adapter decodes PNG/JPEG/WebP buffers. Full asset streaming, scene-editor UI, game-specific content and the complete release pipeline remain host/application deliverables. The AABB solver is deliberately limited and does not adjudicate combat; Reaper retains game/combat policy.
+HYR is a bounded game-runtime foundation, not a complete commercial game engine. The 3D path is a native CPU renderer and does not provide a qualified Vulkan/Direct3D/Metal/WebGPU backend, shader pipeline or GPU resource recovery. The optional SDL2 adapter supplies accelerated 2D presentation and a window and input provider only; the optional codec adapter decodes PNG/JPEG/WebP buffers. Full asset streaming, scene-editor UI, game-specific content and the complete release pipeline remain host/application deliverables. The AABB solver is deliberately limited and does not adjudicate combat; Reaper retains game/combat policy.
 
 ## Determinism contract
 

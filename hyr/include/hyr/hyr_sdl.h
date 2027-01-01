@@ -2,7 +2,6 @@
 #define HYR_SDL_H
 
 #include "hyr/hyr.h"
-#include "hyr/audio.h"
 #include "hyr/hyr_scene.h"
 #include <SDL.h>
 
@@ -38,8 +37,6 @@ typedef struct HyrSdlTextureCacheEntry {
 typedef struct HyrSdlHost {
     SDL_Window *window;
     SDL_Renderer *renderer;
-    SDL_AudioDeviceID audio_device;
-    HyrAudioEngine *audio_engine;
     SDL_GameController *controllers[HYR_SDL_MAX_CONTROLLERS];
     SDL_JoystickID controller_ids[HYR_SDL_MAX_CONTROLLERS];
     HyrSdlTextureCacheEntry textures[HYR_MAX_TEXTURES];
@@ -48,7 +45,6 @@ typedef struct HyrSdlHost {
     uint32_t previous_mouse_buttons;
     char renderer_name[64];
     uint32_t initialized;
-    uint32_t audio_initialized;
 } HyrSdlHost;
 
 typedef enum HyrSdlStatus {
@@ -73,10 +69,6 @@ HyrSdlStatus hyr_sdl_host_present(
     const HyrWorld *world,
     HyrCamera camera,
     uint32_t clear_argb);
-HyrSdlStatus hyr_sdl_audio_start(HyrSdlHost *host, HyrAudioEngine *engine);
-/* Exclude callback execution during engine teardown or borrowed-buffer replacement. */
-void hyr_sdl_audio_lock(HyrSdlHost *host);
-void hyr_sdl_audio_unlock(HyrSdlHost *host);
 /* Interactive viewport: click selects the topmost sprite, arrows/controller
  * translate it, Ctrl+Z/Y undo/redo. snap_step_q16==0 uses a quarter-unit movement step. */
 HyrSdlStatus hyr_sdl_scene_editor_update(

@@ -1,13 +1,12 @@
-# Audio runtime v1 — superseded contract
+# Audio runtime moved
 
-This historical runtime note described an earlier mixer shape that is not
-present in the current source tree. It is retained so existing links do not
-break; do not implement against the old 32-voice/PCM16 API.
+This file is retained as a compatibility pointer. The PCM mixer and public C API have been consolidated into VentuSample.
 
-The canonical contract is [AUDIO_ENGINE_V1.md](AUDIO_ENGINE_V1.md). The
-supported implementation is `include/hyr/audio.h` plus `src/audio.c`:
-`HyrAudioEngine`, float32 PCM clips, 64 fixed voice slots, 8 buses and the
-bounded `hyr_audio_render_f32` callback.
+Canonical provider:
+- Repository: `Ivan-VHS/VentuSample`
+- Public header: `include/ventusample/game_audio.h`
+- Implementation: `src/game_audio.c`
+- API: `ventusample.game-audio/v1`
+- Tests: `tests/test_game_audio.c`
 
-The SDL2 adapter in `src/sdl_host.c` uses that same engine. No second
-`HyrAudioMixer` implementation is maintained.
+Reaper retains gameplay cue policy; HYR contains no mixer, DSP callback or audio-device code. See the Reaper repository `docs/HOPE_YOU_RISE_AUDIO_RUNTIME_V1.md` and VentuSample `docs/GAME_AUDIO_RUNTIME_V1.md`.
