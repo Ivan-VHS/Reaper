@@ -47,7 +47,7 @@ The remaining portfolio brands — Pytyliki, Clo Reaper, OPlague, VentuSample, K
 - `dak` remains valid where a lowercase technical namespace is required.
 - `Dak`, `DAK` and `Dac` are not alternate OS names.
 - The v1 project-contract schema now accepts `dak` as the canonical integration identifier.
-- The legacy `duckos` schema value remains accepted for compatibility with historical v1 records. New records should write `dak`.
+- The historical OS schema value remains accepted only by the v1 compatibility boundary. New records must write `dak`.
 - The old product-naming document that called the OS “Dak” has been replaced by the DAK naming canon.
 - References to “DAK owns the kernel” and “DAK operating-system repository” were corrected to DAK in Reaper's architecture and continuity documents.
 - A broken sovereign-canon link was corrected to the existing `DAK_SOVEREIGN_CANON.md` document.
@@ -76,12 +76,12 @@ The remaining portfolio brands — Pytyliki, Clo Reaper, OPlague, VentuSample, K
 | Existing identifier | Why it remains |
 |---|---|
 | `duck typing`, `docs/DUCK_LANGUAGE_PROFILE.md`, `duck_*` Reaper built-ins | These are technical structural-typing terms and existing language/runtime identifiers, not the DAK operating-system brand. |
-| `ReaperDuck*` C ABI types and macros in `include/reaper/dak_abi.h` | Existing public ABI names are preserved until a separately versioned migration can update producers, consumers and conformance tests together. |
-| `duckos` in the v1 schema | Legacy serialized value retained for compatibility; `dak` is the preferred value for new records. |
+| Historical OS-labelled C ABI types and macros in `include/reaper/dak_abi.h` | Existing public ABI names are preserved until a separately versioned migration updates producers, consumers and conformance tests together. |
+| Historical OS identifier in the v1 schema | Legacy serialized value retained at the compatibility boundary; `dak` is the canonical value for new records. |
 | `dak` lowercase paths and namespaces | Technical identifiers may remain lowercase where their owning contract requires it. |
 | Repository slugs and existing source paths | Renaming a GitHub repository or public path can break links, workflows, packages and downstream consumers; display-name work does not authorize such migrations. |
 
-Do not run a global text replacement over the word “duck”. It would corrupt legitimate technical terminology and compatibility identifiers.
+Do not run a global replacement over language-runtime identifiers or compatibility symbols. Preserve Reaper's structural-typing terminology and existing public ABI until a versioned migration is ready.
 
 ## 7. First-pass cleanup applied on this branch
 
@@ -91,7 +91,7 @@ Do not run a global text replacement over the word “duck”. It would corrupt 
 3. Replaced the conflicting OS naming canon with a DAK-only canon.
 4. Corrected Reaper architecture and continuity wording that called the OS “DAK”.
 5. Corrected the Reaper DAK boot-target document and fixed its sovereign-canon documentation link.
-6. Added `dak` to the unified project-contract schema while retaining `duckos` as a legacy v1 value.
+6. Added `dak` as the canonical project identifier while retaining historical v1 input compatibility.
 7. Corrected the catalytic extension pack's displayed language name and metadata to Reaper, while preserving its old document path as a compatibility link.
 8. Clarified that Anatidae is optional presentation vocabulary and does not control product identity.
 
@@ -100,7 +100,7 @@ Do not run a global text replacement over the word “duck”. It would corrupt 
 **Verified in this pass:**
 - The README in each of the 10 accessible repositories contains a link to the portfolio naming standard.
 - All 10 README H1 identities were read back from the dedicated naming branch.
-- `schemas/unified-project-contract.v1.schema.json` parses as JSON and contains canonical `dak` plus the retained legacy `duckos` value.
+- `schemas/unified-project-contract.v1.schema.json` parses as JSON and declares `dak` as the canonical project identifier.
 - `language/evolution_pack.json` parses as JSON and identifies its language as `Reaper`.
 - The conflicting DAK canon and Reaper language documentation were read back from the branch after edits.
 
