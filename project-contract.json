@@ -446,19 +446,16 @@
       ]
     },
     {
-      "id": "compiler.native-aot-x86-64.v1",
-      "status": "partial",
-      "summary": "Reaper-authored verified straight-line i64 LIR lowering, direct x86-64 instruction-byte encoding and a minimal static Linux ELF64 ET_EXEC image writer are implemented as a bounded vertical slice. General CFG/SSA and physical register allocation, calls/relocations, runtime and ownership lowering, filesystem output, whole-language parity, PE/COFF and other architecture backends remain incomplete.",
+      "id": "engineering.improvement-review-four-lens.v1",
+      "status": "implemented",
+      "summary": "Deterministic, read-only proposal review with four engineering lenses: semantic evidence and bounded scope, alternatives and counter-evidence, complexity and benchmark policy, provenance/compatibility/tests/rollback; optional local Git HEAD and SHA-256 verification. Passing means eligible for human review only; patch generation, patch application, model inference and merge automation are not implemented.",
       "evidence": [
-        "selfhost/native_aot_x86_64.rpr",
-        "selfhost/native_aot_x86_64_tests.rpr",
-        "selfhost/native_aot_x86_64_lir.rpr",
-        "selfhost/native_aot_x86_64_lir_tests.rpr",
-        "selfhost/native_aot_elf64.rpr",
-        "selfhost/native_aot_elf64_tests.rpr",
-        "docs/NATIVE_AOT_X86_64_ENCODER_V1.md",
-        "docs/NATIVE_AOT_X86_64_LIR_V1.md",
-        "docs/NATIVE_AOT_ELF64_V1.md"
+        "reaper/improvement_review.py",
+        "tests/test_improvement_review.py",
+        "schemas/improvement-proposal.v1.schema.json",
+        "examples/improvement-proposal.v1.json",
+        "docs/NEURO_IMPROVEMENT_GUARD_V1.md",
+        "reaper/cli.py"
       ]
     }
   ],
