@@ -1,9 +1,12 @@
 {
   "schema": "ka-keyword-aliases/v1",
-  "language": "КА",
-  "canonical_language": "REAPER",
-  "version": "0.5.0",
-  "normalization": "Curated exact-match Ukrainian spellings; no stemming, inflection guessing, transliteration or synonym inference.",
+  "language": "KA — Код українською",
+  "canonical_language": "Reaper",
+  "version": "1.1.0",
+  "source_extension": ".ka",
+  "locale": "uk",
+  "identifier_policy": "Unicode letters and digits are accepted in KA identifiers; original source spelling is preserved without transliteration.",
+  "normalization": "Curated exact-match aliases; no stemming, inflection guessing, transliteration or synonym inference.",
   "aliases": [
     {
       "source": "нехай",
@@ -123,7 +126,7 @@
     {
       "source": "процедура",
       "canonical": "fn",
-      "support": "lexical_reserved"
+      "support": "runtime"
     },
     {
       "source": "структура",
@@ -153,22 +156,22 @@
     {
       "source": "константа",
       "canonical": "const",
-      "support": "lexical_reserved"
+      "support": "runtime"
     },
     {
       "source": "визначити",
       "canonical": "let",
-      "support": "lexical_reserved"
+      "support": "runtime"
     },
     {
       "source": "змінюваний",
       "canonical": "mut",
-      "support": "lexical_reserved"
+      "support": "runtime"
     },
     {
       "source": "повернення",
       "canonical": "return",
-      "support": "lexical_reserved"
+      "support": "runtime"
     },
     {
       "source": "умова",
@@ -178,12 +181,12 @@
     {
       "source": "альтернатива",
       "canonical": "else",
-      "support": "lexical_reserved"
+      "support": "runtime"
     },
     {
       "source": "вибір",
       "canonical": "match",
-      "support": "runtime"
+      "support": "lexical_reserved"
     },
     {
       "source": "область",
@@ -258,7 +261,7 @@
     {
       "source": "для_кожного",
       "canonical": "for",
-      "support": "lexical_reserved"
+      "support": "runtime"
     },
     {
       "source": "перервати",
@@ -423,7 +426,7 @@
     {
       "source": "зіставлення",
       "canonical": "match",
-      "support": "runtime"
+      "support": "lexical_reserved"
     },
     {
       "source": "контур",
@@ -503,48 +506,26 @@
     {
       "source": "вийти_з_циклу",
       "canonical": "break",
-      "support": "runtime"
+      "support": "lexical_reserved"
     },
     {
       "source": "наступний_елемент",
       "canonical": "continue",
-      "support": "runtime"
+      "support": "lexical_reserved"
     },
     {
       "source": "відкладена_дія",
       "canonical": "defer",
       "support": "lexical_reserved"
-    },
-    {
-      "source": "спробувати",
-      "canonical": "attempt",
-      "support": "runtime"
-    },
-    {
-      "source": "обробити",
-      "canonical": "recover",
-      "support": "runtime"
-    },
-    {
-      "source": "нарешті",
-      "canonical": "finally",
-      "support": "runtime"
-    },
-    {
-      "source": "кинути",
-      "canonical": "throw",
-      "support": "runtime"
-    },
-    {
-      "source": "випадок",
-      "canonical": "case",
-      "support": "runtime"
-    },
-    {
-      "source": "за_умови",
-      "canonical": "if",
-      "support": "runtime"
     }
   ],
-  "profile_version": "1.1.0"
+  "invariants": [
+    "All 102 KA spellings map one-to-one, in canonical meaning and maturity, to the 102 МОСТ manifest entries.",
+    "The paired profiles contain the same canonical token coverage and the same runtime versus lexical-reserved classification.",
+    "All aliases map only to existing canonical Reaper tokens; the parser, AST, type checker, semantic model, IR, runtime and ABI remain shared.",
+    "The canonical :: pipeline operator and numeric serialization are unchanged.",
+    "Lexical-reserved aliases do not imply parser, type-checker, code-generation or runtime support.",
+    "Aliases are exact matches only; there is no stemming, inflection guessing, transliteration or semantic synonym inference.",
+    "The .ka extension and Ukrainian locale are preserved, and original Unicode source spelling is retained."
+  ]
 }
