@@ -12,7 +12,6 @@
 
 #include <stddef.h>
 #include <stdint.h>
-#include "reaper/host_gateway.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -157,24 +156,6 @@ ReaperEcosystemStatus rpr_ecosystem_invoke_capability(
     const ReaperEcosystemRegistryV1 *registry,
     const ReaperEcosystemRequestV1 *request,
     uint64_t invocation_effect_grants,
-    ReaperEcosystemResponseV1 *response
-);
-
-/* Map an existing Reaper host grant into per-call provider effects. The current
- * host gateway authorizes filesystem and HTTPS effects only; process, device and
- * real-time requests remain denied until their host policies exist. */
-ReaperEcosystemStatus rpr_ecosystem_invoke_with_host_grant_v1(
-    const ReaperEcosystemRegistryV1 *registry,
-    const char *repository_id,
-    const ReaperEcosystemRequestV1 *request,
-    const ReaperHostGatewayGrantV1 *host_grant,
-    ReaperEcosystemResponseV1 *response
-);
-
-ReaperEcosystemStatus rpr_ecosystem_invoke_capability_with_host_grant_v1(
-    const ReaperEcosystemRegistryV1 *registry,
-    const ReaperEcosystemRequestV1 *request,
-    const ReaperHostGatewayGrantV1 *host_grant,
     ReaperEcosystemResponseV1 *response
 );
 
