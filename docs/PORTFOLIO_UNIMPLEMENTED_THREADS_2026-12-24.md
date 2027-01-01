@@ -81,7 +81,7 @@
 - [#268: feat(ecosystem): coordinate VHS production engineering workstreams](https://github.com/Ivan-VHS/DAK/issues/268)
 - [#256: test(migration): replace failing game-profile Python conformance with native Reaper checks](https://github.com/Ivan-VHS/DAK/issues/256)
 - [#253: security(git): enforce main-branch protection across the ecosystem](https://github.com/Ivan-VHS/DAK/issues/253)
-- [#157: feat(roadmap): deliver the full native DuckOS system](https://github.com/Ivan-VHS/DAK/issues/157)
+- [#157: feat(roadmap): deliver the full native DAKOS system](https://github.com/Ivan-VHS/DAK/issues/157)
 - [#120: feat(ecosystem): unify native glass materials and shell quality across five repositories](https://github.com/Ivan-VHS/DAK/issues/120)
 
 ### Kungen — 1
