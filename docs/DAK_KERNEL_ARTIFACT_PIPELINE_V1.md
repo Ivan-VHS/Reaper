@@ -52,11 +52,11 @@ or execute it.
 
 ```sh
 cmake -S . -B build -DREAPER_BUILD_TESTS=ON
-cmake --build build --target reaper-dak-kernel-artifact-tests --parallel
-ctest --test-dir build --output-on-failure -R native-dak-kernel-artifact
+cmake --build build --target reaper-dak-kernel-artifact-tests reaper-dak-kernel-image --parallel
+ctest --test-dir build --output-on-failure -R 'native-dak-kernel-(artifact|image-help|image-roundtrip)'
 ```
 
-Tests cover a successful ET_REL-to-ET_EXEC build, DAK ABI-note validation, incompatible ABI versions, missing notes, W^X rejection and linked-image identity validation.
+Tests cover a successful ET_REL-to-ET_EXEC build, allocatable assembler-style DAK ABI notes, incompatible ABI versions, missing notes, W^X rejection and linked-image identity validation. The CLI round-trip test writes a fixture ET_REL object, builds the image through the executable, and verifies the on-disk result.
 
 ## Remaining gates before a loaded DAK desktop
 
