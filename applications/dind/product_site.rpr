@@ -1,0 +1,32 @@
+# DIND — Reaper product-site semantic source.
+import "../../stdlib/ivhs_product_site.rpr" as site
+
+export make compiled_plan := site["build_product_site"](
+    "dind.product-site",
+    "DIND",
+    "DIND — AI Video Production Workflow Orchestration",
+    "Turn creative briefs into production-ready plans.",
+    "Built around a specific job. Clear about the boundaries.",
+    "DIND organizes creative intent into projects, scenes, storyboards, shot plans, typed jobs and production-stage contracts. It gives teams a structured control plane for AI-assisted production while keeping provider execution and received media explicit.",
+    "https://github.com/Ivan-VHS/DIND",
+    "https://github.com/Ivan-VHS/DIND/blob/main/README.md",
+    [
+        ["planning", "Brief-to-plan structure", "Turn prompts and briefs into validated project, scene, storyboard and shot plans."],
+        ["jobs", "Job and dependency graph", "Organize characters, keyframes, motion, compositing, rendering and delivery."],
+        ["providers", "Provider boundaries", "Keep provider dispatch, received media and execution adapters explicit."],
+        ["quality", "Quality evidence", "Track artifact receipt and QC results separately from a compiled plan."]
+    ],
+    [
+        ["01", "Brief", "Capture the creative brief and the intended production outcome."],
+        ["02", "Plan", "Create project, scene, storyboard, shot and job dependency structures."],
+        ["03", "Dispatch", "Send explicitly approved jobs to configured media providers."],
+        ["04", "Review", "Inspect received media and quality evidence before delivery."]
+    ],
+    [
+        ["provider", "Provider-neutral control plane", "DIND is a workflow orchestrator, not a generative foundation model."],
+        ["receipt", "Plan is not delivery", "A compiled plan does not prove a provider ran or media was received."],
+        ["quality", "Quality is explicit", "Artifact receipt, validation and quality review remain separate workflow states."]
+    ]
+)
+assert(compiled_plan[0], "DIND product-site compiles from Reaper source")
+assert(compiled_plan[1][0] == "reaper.web.render-plan.v1", "DIND product-site uses canonical render-plan schema")
