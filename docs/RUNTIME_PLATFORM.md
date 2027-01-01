@@ -7,11 +7,15 @@
 
 | Track | Owns | Current maturity |
 |---|---|---|
-| Python reference runtime | Tree-walk execution, host built-ins, module loading, memory/resource accounting, debugging and system-function adapters | Compatibility baseline and differential oracle |
-| Bytecode VM | Verified Canonical IR assembly and stack execution | Implemented for the current verified IR subset; delegates shared built-ins and host services to the reference runtime |
-| Native C17 AOT | Bounded generated program support and embedded string/array/map helpers | Partial backend; not feature-equivalent to the reference runtime or VM |
+| Reaper compatibility execution host | Tree-walk execution, host built-ins, module loading, memory/resource accounting, debugging and system-function adapters | Transitional compatibility implementation; not the target production runtime |
+| Reaper bytecode VM | Verified Canonical IR assembly and stack execution | Implemented for the current verified IR subset; shared host services remain transitional |
+| Native C17 backend | Bounded generated program support and embedded string/array/map helpers | Partial backend; not yet feature-equivalent to the complete Reaper language surface |
 
 These are execution backends, not three independent language definitions. A feature is not considered cross-backend merely because it has a descriptor, catalogue row, ABI header or generated-code helper. It needs source-level lowering, runtime behavior and conformance evidence on every backend that claims support.
+
+
+
+**Production-direction note:** Reaper is the language, semantic authority and target runtime. The current broad compatibility host still contains a legacy Python implementation dependency; that dependency is migration debt, not an accepted product runtime or tooling architecture. It may remain only until the native Reaper bootstrap, CLI, runtime services and conformance suite pass on a clean host with Python absent.
 
 ## 2. Interpreter bootstrap
 
@@ -47,9 +51,9 @@ The global environment and module cache intentionally survive successive top-lev
 | Managed heap | 64 MiB estimate | Tracks reachable host objects; not a process RSS cap |
 | Open files | 64 handles | Deterministic resource quota |
 | Worker deadline | Caller-supplied milliseconds | Checked at Reaper execution checkpoints |
-| Worker memory | Caller-supplied tracked-region bytes | Accounts tracked allocations, not arbitrary Python/native host allocations |
+| Worker memory | Caller-supplied tracked-region bytes | Accounts tracked allocations, not arbitrary host allocations |
 
-Worker deadlines use a monotonic clock. A worker budget can stop cooperative Reaper code at execution checkpoints, but it cannot pre-empt a blocking host call or enforce an OS-level CPU, memory, thread or process limit. The reference runtime is not a security sandbox.
+Worker deadlines use a monotonic clock. A worker budget can stop cooperative Reaper code at execution checkpoints, but it cannot pre-empt a blocking host call or enforce an OS-level CPU, memory, thread or process limit. The compatibility host is not a security sandbox.
 
 ## 5. Host and privilege boundary
 
