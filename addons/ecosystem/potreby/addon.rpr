@@ -1,0 +1,30 @@
+# Reaper Ecosystem Addon: Ivan-VHS/Potreby
+# Layer: game-and-asset-runtime | Native target: x86_64
+
+make ADDON_SCHEMA := "reaper.ecosystem-addon.v1"
+make ADDON_ID := "reaper.addon.potreby"
+make SOURCE_REPO := "Ivan-VHS/Potreby"
+make ADDON_LAYER := "game-and-asset-runtime"
+make NATIVE_TARGET := "x86_64"
+make ADDON_ROLE := "Native game loop contracts, asset integrity verification, and deterministic simulation timing"
+make CAPABILITIES := ["game-loop", "asset-integrity", "sim-tick"]
+
+craft capabilities() {
+    yield CAPABILITIES
+}
+
+craft register_backend_extension() {
+    yield {
+        "schema": ADDON_SCHEMA,
+        "id": ADDON_ID,
+        "source_repo": SOURCE_REPO,
+        "layer": ADDON_LAYER,
+        "native_target": NATIVE_TARGET,
+        "capabilities": CAPABILITIES,
+        "parity_required": true
+    }
+}
+
+craft addon_status() {
+    yield ADDON_ID ++ " | target=" ++ NATIVE_TARGET ++ " | layer=" ++ ADDON_LAYER
+}
