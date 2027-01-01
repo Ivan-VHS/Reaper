@@ -168,3 +168,8 @@ The central Reaper branch now includes `applications/duck/mora/system_app_contra
 `applications/duck/mora/command_palette.rpr` re-authors the legacy quick-command catalogue as structured Reaper data and a semantic UI tree. The catalogue combines navigation, theme, reduced-motion, contrast, dock, focus, settings export/import and the ten registered system-app panels. Search is case-normalized, matches declared keywords/aliases, and is bounded to twenty results. Navigation wraps across the filtered results, selection is resolved again against the current action registry, and host requests carry a stable action ID, target, capability and revision/session context.
 
 Settings import/export are marked confirmation-required. Unknown command IDs, arbitrary shell text, stale or cross-session requests are rejected. The command-palette host still needs to connect the named Reaper events to the Reaper handler runtime and to the DAK preference/settings adapters; a render-plan descriptor by itself does not execute those operations. `examples/dak_mora_command_palette_smoke.rpr` is included in migration CI.
+
+
+### DAK Mora backup import/export conversion
+
+`applications/duck/mora/backup_workflow.rpr` adds a separate host-operation policy around the versioned local backup validator. Export accepts only a validated snapshot in the current local session. Import requires a validated candidate, explicit user approval, a matching local session and a fresh preview revision; the host receives a typed request that validates the file before restoring and preserves the current state until that validation completes. Invalid backups are rejected without dispatch. The behavior is covered by `examples/dak_mora_backup_smoke.rpr`.
