@@ -9,6 +9,7 @@
     "portfolio-roadmap.v1.schema.json",
     "automation/portfolio/roadmap_controller.rpr",
     "automation/portfolio/step_executor.rpr",
+    "portfolio-step-envelope.v1.schema.json",
     "automation/portfolio/host-adapter-contract.v1.json",
     "tests/portfolio_roadmap_controller.rpr",
     "docs/PORTFOLIO_AUTOMATIC_STEP_EXECUTION_V1.md",
