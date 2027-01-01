@@ -39,7 +39,8 @@ static void test_arena_bounds_and_alignment(void)
     void *second = NULL;
 
     memset(&storage, 0xA5, sizeof(storage));
-    assert(reaper_arena_init(&arena, storage.bytes, sizeof(storage.bytes)) ==
+    /* Offset the backing storage so the allocator must compute real padding. */
+    assert(reaper_arena_init(&arena, storage.bytes + 1u, sizeof(storage.bytes) - 1u) ==
            REAPER_MEMORY_OK);
     assert(reaper_arena_alloc(&arena, 7u, 16u, &first) == REAPER_MEMORY_OK);
     assert(first != NULL);

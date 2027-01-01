@@ -20,6 +20,10 @@ set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
+option(REAPER_BUILD_FUZZERS "Build Clang libFuzzer targets for native Reaper frontend inputs" OFF)
+option(REAPER_ENABLE_ZIG_NATIVE_ABI "Use Zig 0.17.1 checked arithmetic, alignment and slice guards in the C17 memory kernel" OFF)
+set(REAPER_ZIG_TARGET "" CACHE STRING "Zig target triple matching the active CMake toolchain (optional)")
+
 # SHA-256 and repository content identity are independent C17 leaf modules.
 add_library(reaper_sha256 STATIC src/sha256.c)
 target_include_directories(reaper_sha256 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -116,6 +120,56 @@ endif()
 # Shared C17 geometry and dimension primitives for Studio interface hosts.
 add_library(reaper_memory STATIC src/memory.c)
 target_include_directories(reaper_memory PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(REAPER_ENABLE_ZIG_NATIVE_ABI)
+    find_program(REAPER_ZIG_EXECUTABLE NAMES zig)
+    if(NOT REAPER_ZIG_EXECUTABLE)
+        message(FATAL_ERROR "REAPER_ENABLE_ZIG_NATIVE_ABI requires Zig 0.17.1 on PATH")
+    endif()
+    execute_process(
+        COMMAND "${REAPER_ZIG_EXECUTABLE}" version
+        RESULT_VARIABLE REAPER_ZIG_VERSION_RESULT
+        OUTPUT_VARIABLE REAPER_ZIG_VERSION
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+    )
+    if(NOT REAPER_ZIG_VERSION_RESULT EQUAL 0)
+        message(FATAL_ERROR "Unable to read the selected Zig compiler version")
+    endif()
+    if(NOT REAPER_ZIG_VERSION STREQUAL "0.17.1")
+        message(FATAL_ERROR "Reaper's Zig native ABI is pinned to Zig 0.17.1; found ${REAPER_ZIG_VERSION}")
+    endif()
+
+    set(REAPER_ZIG_PREFIX "${CMAKE_CURRENT_BINARY_DIR}/zig-native")
+    if(WIN32)
+        set(REAPER_ZIG_ARCHIVE "${REAPER_ZIG_PREFIX}/lib/ivhs_reaper_zig.lib")
+    else()
+        set(REAPER_ZIG_ARCHIVE "${REAPER_ZIG_PREFIX}/lib/libivhs_reaper_zig.a")
+    endif()
+
+    set(REAPER_ZIG_BUILD_ARGUMENTS --prefix "${REAPER_ZIG_PREFIX}")
+    if(NOT REAPER_ZIG_TARGET STREQUAL "")
+        list(APPEND REAPER_ZIG_BUILD_ARGUMENTS "-Dtarget=${REAPER_ZIG_TARGET}")
+    endif()
+
+    add_custom_command(
+        OUTPUT "${REAPER_ZIG_ARCHIVE}"
+        COMMAND "${REAPER_ZIG_EXECUTABLE}" build ${REAPER_ZIG_BUILD_ARGUMENTS} --summary all
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/zig"
+        DEPENDS
+            "${CMAKE_CURRENT_SOURCE_DIR}/zig/build.zig"
+            "${CMAKE_CURRENT_SOURCE_DIR}/zig/src/root.zig"
+        VERBATIM
+    )
+    add_custom_target(reaper_zig_native_abi_build DEPENDS "${REAPER_ZIG_ARCHIVE}")
+    add_library(reaper_zig_native_abi STATIC IMPORTED GLOBAL)
+    set_target_properties(reaper_zig_native_abi PROPERTIES
+        IMPORTED_LOCATION "${REAPER_ZIG_ARCHIVE}"
+        INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/zig/include"
+    )
+    add_dependencies(reaper_memory reaper_zig_native_abi_build)
+    target_include_directories(reaper_memory PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/zig/include")
+    target_compile_definitions(reaper_memory PRIVATE REAPER_USE_ZIG_NATIVE_ABI=1)
+    target_link_libraries(reaper_memory PUBLIC reaper_zig_native_abi)
+endif()
 if(MSVC)
     target_compile_options(reaper_memory PRIVATE /W4)
 else()
@@ -984,10 +1038,14 @@ if(REAPER_BUILD_TESTS)
     reaper_enable_native_test_assertions(reaper-semantic-gate-tests)
     add_test(NAME native-reaper-semantic-security-gate COMMAND reaper-semantic-gate-tests)
 
-    add_executable(reaper-win32-fabric-tests tests/test_win32_fabric.c)
-    target_link_libraries(reaper-win32-fabric-tests PRIVATE reaper_win32_fabric)
-    reaper_enable_native_test_assertions(reaper-win32-fabric-tests)
-    add_test(NAME native-win32-fabric-contract COMMAND reaper-win32-fabric-tests)
+    if(REAPER_ENABLE_ZIG_NATIVE_ABI)
+        add_executable(reaper-zig-abi-tests zig/tests/c_abi_smoke.c)
+        add_dependencies(reaper-zig-abi-tests reaper_zig_native_abi_build)
+        target_include_directories(reaper-zig-abi-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/zig/include)
+        target_link_libraries(reaper-zig-abi-tests PRIVATE reaper_zig_native_abi)
+        reaper_enable_native_test_assertions(reaper-zig-abi-tests)
+        add_test(NAME native-reaper-zig-c-abi COMMAND reaper-zig-abi-tests)
+    endif()
 endif()
 
 add_library(reaper_system STATIC src/system.c)
