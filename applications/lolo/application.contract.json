@@ -7,7 +7,7 @@
   "source_format": ".rpr",
   "source_files": [
     "domain.rpr",
-    "threads.rpr",
+    "experience.rpr",
     "main.rpr",
     "checks.rpr",
     "threads.checks.rpr"
