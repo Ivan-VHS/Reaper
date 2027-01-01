@@ -462,17 +462,12 @@
             "pattern": "^\\.[a-z0-9]{1,12}$"
           },
           "parent_track": {
-            "type": [
-              "string",
-              "null"
-            ],
             "enum": [
               "pytyliki",
               "oplag",
               "ventu",
               "reaper",
-              "ynifed",
-              null
+              "ynifed"
             ]
           },
           "purpose": {
