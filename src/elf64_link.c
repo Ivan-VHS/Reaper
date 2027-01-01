@@ -17,6 +17,7 @@
 #define ELF_SHT_PROGBITS 1u
 #define ELF_SHT_SYMTAB 2u
 #define ELF_SHT_STRTAB 3u
+#define ELF_SHT_NOTE 7u
 #define ELF_SHT_RELA 4u
 #define ELF_SHT_NOBITS 8u
 #define ELF_SHN_UNDEF 0u
@@ -259,7 +260,8 @@ static int section_symbol_value(const LinkObject *object,
         symbol->section_index >= object->section_count)
         return 0;
     const LinkSection *section = &object->sections[symbol->section_index];
-    if ((section->flags & ELF_SHF_ALLOC) == 0u ||
+    if (section->type == ELF_SHT_NOTE ||
+        (section->flags & ELF_SHF_ALLOC) == 0u ||
         symbol->value >= section->size ||
         !checked_add_u64(section->address, symbol->value, address))
         return 0;
@@ -428,7 +430,9 @@ ReaperElf64Status reaper_elf64_link(
         }
         for (uint32_t si = 0u; si < objects[oi].section_count; ++si) {
             const LinkSection *section = &objects[oi].sections[si];
-            if ((section->flags & ELF_SHF_ALLOC) == 0u || section->size == 0u)
+            /* Notes are metadata; the DAK image layer re-emits them as PT_NOTE. */
+            if (section->type == ELF_SHT_NOTE ||
+                (section->flags & ELF_SHF_ALLOC) == 0u || section->size == 0u)
                 continue;
             if (section->type != ELF_SHT_PROGBITS &&
                 section->type != ELF_SHT_NOBITS) {
@@ -477,7 +481,8 @@ ReaperElf64Status reaper_elf64_link(
     for (uint32_t oi = 0u; oi < input->object_count; ++oi) {
         for (uint32_t si = 0u; si < objects[oi].section_count; ++si) {
             LinkSection *section = &objects[oi].sections[si];
-            if ((section->flags & ELF_SHF_ALLOC) == 0u || section->size == 0u)
+            if (section->type == ELF_SHT_NOTE ||
+                (section->flags & ELF_SHF_ALLOC) == 0u || section->size == 0u)
                 continue;
             uint64_t alignment = section->alignment > page_size ?
                                  section->alignment : page_size;
@@ -631,7 +636,8 @@ ReaperElf64Status reaper_elf64_link(
     for (uint32_t oi = 0u; oi < input->object_count; ++oi) {
         for (uint32_t si = 0u; si < objects[oi].section_count; ++si) {
             const LinkSection *section = &objects[oi].sections[si];
-            if ((section->flags & ELF_SHF_ALLOC) == 0u || section->size == 0u)
+            if (section->type == ELF_SHT_NOTE ||
+                (section->flags & ELF_SHF_ALLOC) == 0u || section->size == 0u)
                 continue;
             uint32_t flags = ELF_PF_R;
             if ((section->flags & ELF_SHF_WRITE) != 0u) flags |= ELF_PF_W;
