@@ -66,6 +66,11 @@ This artifact pipeline is an enabling compiler/toolchain slice, not a bootable k
 2. A Reaper-authored Limine entry/startup module and a freestanding runtime with zero hosted symbols.
 3. Reaper-owned construction and verification of the boot image/initramfs, pinned to the DAK boot contract.
 4. QEMU BIOS/UEFI tests that prove kernel entry, memory initialization, scheduler, IPC and service startup.
-5. A real DABI64 user process and display/compositor services that start Mora, followed by a captured desktop session tied to the exact image hash and commit.
+5. Preserve the ELF section-header table and Limine request sections
+   (`.limine_requests_start`, `.limine_requests`, `.limine_requests_end`);
+   the current generic static linker intentionally emits a section-header-free
+   ET_EXEC and is not yet a Limine-qualified kernel linker.
+6. A real DABI64 user process and display/compositor services that start Mora,
+   followed by a captured desktop session tied to the exact image hash and commit.
 
 Until these pass, describe this feature as **DAK ET_EXEC artifact pipeline verified**, not **DAK kernel booted** or **desktop running**.
