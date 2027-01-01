@@ -271,7 +271,7 @@ def write_source_archive(project_root: Path | None, active_file: Path | None,
 class NativeStudioWorkbench:
     """Native Tk workbench linked to the live ReaperStudio source editor."""
 
-    def __init__(self, app: Any, parent: Any) -> None:
+    def __init__(self, app: Any) -> None:
         import tkinter as tk
         from tkinter import filedialog, messagebox, ttk
         from tkinter.scrolledtext import ScrolledText
@@ -283,11 +283,9 @@ class NativeStudioWorkbench:
         self.ScrolledText = ScrolledText
         self.app = app
         self.window = tk.Toplevel(app)
-        from reaper.ui_theme import apply_studio_surface, fit_studio_window
-        apply_studio_surface(self.window)
         self.window.title("Reaper Studio — Native Workbench")
-        fit_studio_window(self.window, preferred_width=1440, preferred_height=900,
-                          min_width=960, min_height=600, aspect_ratio=16 / 9)
+        self.window.geometry("1360x860")
+        self.window.minsize(1040, 680)
         self._tree_nodes: dict[str, Node] = {}
         self._flow_nodes: dict[str, Node] = {}
         self._analysis: dict[str, Any] = {}
@@ -304,38 +302,29 @@ class NativeStudioWorkbench:
         self._build()
         self.refresh()
         try:
-            self._editor_bind_id = app.editor.bind("<KeyRelease>", self._schedule_refresh, add="+")
+            app.editor.bind("<KeyRelease>", self._schedule_refresh, add="+")
         except Exception:
-            self._editor_bind_id = None
+            pass
+        self.window.protocol("WM_DELETE_WINDOW", self.close)
+
     def _build(self) -> None:
         ttk = self.ttk
-        root = ttk.Frame(self.window, padding=12)
+        root = ttk.Frame(self.window, padding=8)
         root.pack(fill="both", expand=True)
 
-        header = ttk.Frame(root, style="StudioHeader.TFrame", padding=(14, 10))
-        header.pack(fill="x", pady=(0, 8))
-        identity = ttk.Frame(header, style="StudioHeader.TFrame")
-        identity.pack(side="left", fill="x", expand=True)
-        ttk.Label(identity, text="REAPER STUDIO", style="StudioBrand.TLabel").pack(anchor="w")
-        ttk.Label(identity, text="NATIVE WORKBENCH  /  AST · FLOW · QUALITY", style="StudioMeta.TLabel").pack(anchor="w")
-        source_name = Path(self.app._source_name()).name
-        ttk.Label(header, text=f"{source_name}  ·  .RPR", style="FileContext.TLabel").pack(side="right")
-
-        toolbar = ttk.Frame(root, style="Toolbar.TFrame", padding=(8, 7))
-        toolbar.pack(fill="x", pady=(0, 8))
-        for label, command, style_name in (
-            ("Синхр. AST", self.refresh, "Toolbar.TButton"),
-            ("UI Builder", self.open_ui_builder, "Toolbar.TButton"),
-            ("Проверить", self.check_source, "Toolbar.TButton"),
-            ("Формат", self.format_source, "Toolbar.TButton"),
-            ("Сохранить", self.save_source, "Toolbar.TButton"),
-            ("▶ Запустить", self.run_source, "Primary.TButton"),
-            ("Отладка", self.debug_source, "Toolbar.TButton"),
-            ("Пакет исходников", self.build_source_bundle, "Toolbar.TButton"),
+        toolbar = ttk.Frame(root)
+        toolbar.pack(fill="x", pady=(0, 7))
+        for label, command in (
+            ("Синхр. AST", self.refresh),
+            ("UI Builder", self.open_ui_builder),
+            ("Проверить", self.check_source),
+            ("Формат", self.format_source),
+            ("Сохранить", self.save_source),
+            ("Запустить", self.run_source),
+            ("Отладка", self.debug_source),
+            ("Пакет исходников", self.build_source_bundle),
         ):
-            ttk.Button(toolbar, text=label, command=command, style=style_name).pack(
-                side="left", padx=(0, 5)
-            )
+            ttk.Button(toolbar, text=label, command=command).pack(side="left", padx=(0, 5))
         ttk.Separator(root, orient="horizontal").pack(fill="x", pady=(0, 7))
 
         vertical = ttk.Panedwindow(root, orient="vertical")
@@ -493,10 +482,21 @@ class NativeStudioWorkbench:
         ttk.Label(root, textvariable=self.status_var, anchor="w").pack(fill="x", pady=(6, 0))
 
     def open_ui_builder(self) -> None:
-        """Switch to the native UI Builder page in the same Reaper Studio window."""
+        """Open or focus the separate native component-tree builder."""
+        existing = getattr(self, "_ui_builder", None)
+        if existing is not None:
+            try:
+                if existing.window.winfo_exists():
+                    existing.window.deiconify()
+                    existing.window.lift()
+                    return
+            except self.tk.TclError:
+                self._ui_builder = None
         try:
-            self.app.show_native_ui_builder()
-        except (AttributeError, self.tk.TclError, OSError, ValueError) as error:
+            from .studio_ui_builder import NativeUIBuilder
+
+            self._ui_builder = NativeUIBuilder(self.window)
+        except (ImportError, self.tk.TclError, OSError, ValueError) as error:
             self.messagebox.showerror("Reaper Studio UI Builder", str(error), parent=self.window)
 
     def _source(self) -> tuple[str, str]:
@@ -932,21 +932,14 @@ class NativeStudioWorkbench:
         self._event(f"Открыт файл проекта: {path.name}")
 
     def close(self) -> None:
-        """Release refresh hooks and destroy only a window owned by this workbench."""
         try:
             if self._refresh_job is not None:
                 self.window.after_cancel(self._refresh_job)
         except self.tk.TclError:
             pass
         try:
-            if self._editor_bind_id:
-                self.app.editor.unbind("<KeyRelease>", self._editor_bind_id)
-        except (AttributeError, self.tk.TclError):
+            self.window.destroy()
+        except self.tk.TclError:
             pass
-        if self._owns_window:
-            try:
-                self.window.destroy()
-            except self.tk.TclError:
-                pass
         if getattr(self.app, "_native_workbench", None) is self:
             self.app._native_workbench = None

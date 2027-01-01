@@ -13,7 +13,8 @@ The language is defined by the **Semantic Core** and its versioned conformance c
 
 [Start with the Semantic Core](docs/REAPER_SEMANTIC_CORE_V1.md) · [Feature matrix](docs/FEATURES.md) · [Conformance corpus](conformance/README.md) · [Build and verify](#build-and-verify) · [Studio / IDE](docs/REAPER_IDE.md) · [Architecture](docs/ARCHITECTURE.md) · [Documentation index](docs/README.md)
 
-## Why use Reaper
+Open the **Native Workbench** from View, the toolbar, or **Ctrl+Alt+W** for a live AST inspector, source-flow view, type/theme quality report, Reaper language templates and bounded source/AST exports. The workbench is native Tkinter UI and delegates parsing, type checking, execution and debugging to existing Reaper services. Its ZIP output is a source archive, not a compiled binary. It also opens a separate native **UI Builder** with editable component layers, a property inspector, interactive Tk preview, locale/device/theme controls, and versioned `.reaper-ui.json` documents (kept separate from Reaper grammar).
+
 
 - **Flow-oriented composition.** The pipeline operator makes the movement of values between operations explicit.
 - **Defined language semantics.** Syntax, evaluation order, bindings, control flow, values and failure behavior are specified independently of a particular backend.
