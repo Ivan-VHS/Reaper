@@ -1,51 +1,72 @@
 # HYR — HopeYouRise Engine v3
 
-HYR is a standalone, embeddable C17 game-runtime and software-rendering library. It is built independently from the Reaper language toolchain and can be hosted by Reaper, DAK or another application without granting the engine operating-system privileges.
+HYR is a standalone, embeddable C17 game-runtime and software-rendering library. It is built independently from the Reaper language toolchain and can be hosted by Reaper, Duck or another application without granting the engine operating-system privileges.
+
+## Native runtime
 
 - generation-qualified world entities and texture handles;
 - Q16.16 fixed-step simulation with an all-or-nothing catch-up frame;
-- AABB candidate pair queries and a bounded sequential AABB contact solver;
+- AABB candidate-pair queries and a bounded sequential AABB contact solver;
 - texture registration over borrowed immutable ARGB8888 buffers;
 - BMP BI_RGB 24/32-bit import to ARGB8888;
 - one renderer-neutral, stable-layer HyrDrawCommand list;
 - deterministic CPU reference rendering for solid/textured sprites;
 - canonical field-by-field world hash schema v3;
-- caller-owned scene serialization, an edit-command/undo model, snapshot rollback ring and per-player input timeline;
-- fixed-capacity PCM16 voice mixer.
+- caller-owned scene serialization, edit-command/undo model, snapshot rollback ring and per-player input timeline;
+- fixed-capacity PCM16 voice mixer, exposed as a separately selected audio API.
 
-- Caller-owned fixed-capacity world storage; no heap allocation in the core.
-- World-scoped, generation-checked entity handles; stale and cross-world handles fail closed.
-- Q16.16 fixed-step movement with a bounded accumulator and per-frame step budget.
-- Layer-masked AABB collision-pair reporting with explicit output-capacity reporting.
-- Deterministic ARGB8888 software rectangle renderer with camera transform, zoom, clipping, stable layer order and source-over alpha blending.
-- Native 2D/3D rendering extension with 12 2D and 13 3D algorithms. See [Render Plus v1](docs/RENDER_PLUS_V1.md) for the API, numeric contracts and limitations.
-- Canonical field-by-field FNV-1a state hash. The hash does not read struct padding and serializes integers in a fixed byte order, so identical logical states produce identical replay evidence on supported C implementations.
-- Bounded Carmack-era technique pack in `hyr/techniques.h`: dirty-tile invalidation, fixed-point 2.5D grid ray casting, front-to-back BSP traversal, visplane span merging, PVS bitsets, generation-aware LRU surface/page cache, triangle scan conversion, cubic Bezier tessellation, validated material-pass descriptors, Q16.16 square-root/reciprocal-square-root and trigonometric LUT, 2D software light accumulation, asset-descriptor admission and frame-budget evidence.
-- Offline execution policy: network prediction/transport/server discovery and VR timewarp/stereo are not built into the runtime. Self-modifying code is explicitly disabled. GPU stencil shadow volumes remain a future qualified backend capability.
+The full C17 source set is listed in hyr/CMakeLists.txt. The CMake graph keeps the two historical audio API families in separate libraries because their entry points overlap. Optional SDL2 host, PNG/JPEG/WebP codecs and Zig conformance are explicit opt-in targets.
 
-The engine library itself is native C17. Reaper's `.rpr` modules define application/game policy and validation. DAK is a host and platform provider; the engine is not a kernel module.
+## Reaper policy layer
+
+The companion Reaper .rpr layer owns deterministic policy and validation rather than native world mutation. Fifteen bounded modules cover:
+
+- world/entity command envelopes and generation handles;
+- spatial broad phase, animation graph and rollback timeline;
+- asset dependency validation, particles and render frame graphs;
+- bounded utility AI and normalized input history;
+- domain-derived deterministic RNG streams;
+- Q16.16 affine transform hierarchy and weighted navigation;
+- priority-ordered event bus and scene-chunk residency;
+- PBR material descriptors and alpha-sort constraints.
+
+The adapter is hyr/backend/hope_you_rise.rpr. The reference/VM regression pack is tests/hope_you_rise_runtime_v2.rpr; CI runs source check, reference engine and VM. See hyr/docs/REAPER_NATIVE_RUNTIME_V3.md.
 
 ## Build HYR on its own
 
 ```sh
-cmake -S hyr -B build/hyr -DCMAKE_BUILD_TYPE=Release
+cmake -S hyr -B build/hyr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
 cmake --build build/hyr --parallel
 ctest --test-dir build/hyr --output-on-failure
-~~~
 
-The same library is available as a subdirectory of the Reaper build. The public APIs are in `hyr/include/hyr/hyr.h` and `hyr/include/hyr/hyr_render_plus.h`.
+# Optional independent Zig 0.17.1 conformance
+zig fmt --check hyr/zig/src/hyr.zig
+zig test hyr/zig/src/hyr.zig
+```
+
+Enable optional providers only when their dependencies are installed:
+
+```sh
+cmake -S hyr -B build/hyr-full \
+  -DBUILD_TESTING=ON \
+  -DHYR_ENABLE_SDL2_HOST=ON \
+  -DHYR_ENABLE_IMAGE_CODECS=ON \
+  -DHYR_ENABLE_ZIG_CONFORMANCE=ON
+```
 
 ## Ownership
 
-**HYR owns:** world state, entity lifecycle, fixed ticks, engine-level collision queries and CPU software rendering primitives.
+**HYR owns:** world state, entity lifecycle, fixed ticks, engine-level collision/physics execution, scene serialization and CPU reference rendering.
 
-## Audio runtime
+**Reaper owns:** game-domain policy, input/AI proposals, event/asset/animation/frame-graph validation and deterministic command envelopes.
 
-The C17 audio module provides 64 fixed voice slots, 8 buses, fractional sample-rate conversion, looping/one-shot playback, pitch and pan, gain ramps, bus mute/solo, low-pass filtering, soft saturation, bit-depth reduction and sample-rate character profiles. The callback allocates no memory and takes no blocking locks. See the Audio Engine v1 document under hyr/docs for the API, tests and qualification limits.
+**Duck owns:** clock/input/window/surface/device providers and user-space OS integration.
+
+**VentuSample owns:** audio assets, samples, offline DSP and creative audio work. Keep audio authoring and DSP outside the engine repository.
 
 ## Current scope
 
-HYR is a bounded foundation, not a complete commercial engine. The new 3D path is a native CPU renderer and does not provide a Vulkan/Direct3D/Metal/WebGPU backend, window or swapchain presentation, texture decoding, asset streaming, a scene editor or a complete game pipeline. Collision detection reports candidate pairs; it does not move bodies or adjudicate combat. Reaper's combat policy and trusted physics/contact provider remain separate.
+HYR is a bounded foundation, not a complete commercial engine. The 3D path includes CPU rendering and math foundations but does not provide a qualified production GPU backend, swapchain, full 3D physics/CCD, general asset streaming, online transport or a complete editor. Reaper frame-graph descriptors do not imply GPU device creation. Scene streaming and navigation modules define deterministic policy contracts; host I/O and path following remain explicit providers.
 
 ## Determinism contract
 
@@ -54,6 +75,7 @@ HYR is a bounded foundation, not a complete commercial engine. The new 3D path i
 - Entity handles include world ID, slot and generation.
 - Collision pair order is stable by entity slot.
 - State hashing is canonical and excludes memory padding.
-- Host input must be normalized, ordered and supplied for an identified simulation tick.
+- Host input is normalized, ordered and supplied for an identified simulation tick.
+- Reaper policy results are revalidated by the native owner before mutation.
 
-A hash is a divergence detector, not an authentication signature or anti-cheat proof.
+A state hash is a divergence detector, not an authentication signature or anti-cheat proof. A committed source file is not a verified runtime until its owning test suite passes on the cited commit.
