@@ -275,6 +275,15 @@ make settings_route := web["route"]("/settings", "settings-screen")
 assert(search_signal[0] and search_binding[0], "DAK desktop search state is valid")
 assert(home_route[0] and settings_route[0], "DAK desktop routes are valid")
 
+make theme_binding := web["binding"]("mora-theme", "mora-theme-toggle", "value")
+make motion_binding := web["binding"]("mora-reduced-motion", "mora-reduced-motion", "checked")
+make contrast_binding := web["binding"]("mora-high-contrast", "mora-high-contrast", "checked")
+make dock_binding := web["binding"]("mora-dock-autohide", "mora-dock-autohide", "checked")
+make zoom_binding := web["binding"]("mora-desktop-zoom", "mora-desktop-zoom", "value")
+make eco_binding := web["binding"]("mora-economy-mode", "mora-economy-mode", "checked")
+assert(theme_binding[0] and motion_binding[0] and contrast_binding[0], "Mora theme and accessibility bindings validate")
+assert(dock_binding[0] and zoom_binding[0] and eco_binding[0], "Mora layout and energy bindings validate")
+
 make app := web["application"](
     "duck.mora.desktop",
     root[1],
@@ -284,13 +293,8 @@ make app := web["application"](
         contrast_signal[1], dock_signal[1], zoom_signal[1], eco_signal[1]
     ],
     [
-        search_binding[1],
-        web["binding"]("mora-theme", "mora-theme-toggle", "value")[1],
-        web["binding"]("mora-reduced-motion", "mora-reduced-motion", "checked")[1],
-        web["binding"]("mora-high-contrast", "mora-high-contrast", "checked")[1],
-        web["binding"]("mora-dock-autohide", "mora-dock-autohide", "checked")[1],
-        web["binding"]("mora-desktop-zoom", "mora-desktop-zoom", "value")[1],
-        web["binding"]("mora-economy-mode", "mora-economy-mode", "checked")[1]
+        search_binding[1], theme_binding[1], motion_binding[1],
+        contrast_binding[1], dock_binding[1], zoom_binding[1], eco_binding[1]
     ],
     [home_route[1], settings_route[1]]
 )
