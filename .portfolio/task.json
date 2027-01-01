@@ -27,8 +27,11 @@
     ".github/workflows/hyr.yml",
     "hyr/docs/REAPER_NATIVE_RUNTIME_V3.md",
     ".portfolio/task.json",
-    "portfolio-work-order.json"
+    "portfolio-work-order.json",
+    "README.md",
+    "hyr/README.md",
+    ".github/workflows/portfolio-work-order.yml"
   ],
-  "evidence": "All 15 Reaper runtime modules, 215-line regression pack, adapter, CMake repair, native and reference/VM CI workflows and runtime-v3 documentation are committed. Canonical 13-repository work-order commit 3cbc97c60cae18bf577f293ae5103e7c4d6d0cdc; local task-record revision is aligned to task_id 2027-01-01-hyr-reaper-runtime-expansion-v2. GitHub Actions run state is pending/queued at last observation; no reference/VM or native C17/Zig green result is claimed. Local task record is synchronized with the canonical Reaper work-order deliverable list for the current HopeYouRise runtime-v2 task.",
+  "evidence": "2,270 lines across the 15 Reaper runtime modules and 215 lines of regression scenarios are present on main. Adapter f92618687cea01876ae7c50dc8b569ba6c00ed07; expanded test d27610f5d743183e90a6d7e80e2c22a3ca952cb6; input guard 6953443769306dd262dcd7586b3d3792945b840f; CMake repair 0b2c6fafd299c00fcaad01edb11195e3a3e8980d; Reaper CI 40d9cd9516c28942642aeba345ddef3d631ddda4; native CI 80f3816ccce8c56db242b20a7c8ed55ebab2f61a; updated portfolio work order commit 9c9494bcc4fea1c37e361b8e728255f6b41b725d. Last observed CI states were queued/in progress; passing test results are not claimed.",
   "status": "implemented"
 }
