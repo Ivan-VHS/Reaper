@@ -1,0 +1,65 @@
+name: ChatGPT Code Helper (Reaper)
+
+on:
+  push:
+    branches: ["feat/**", "main"]
+    paths:
+      - "applications/chatgpt_code_helper/**"
+      - ".github/workflows/chatgpt-code-helper.yml"
+  pull_request:
+    paths:
+      - "applications/chatgpt_code_helper/**"
+      - ".github/workflows/chatgpt-code-helper.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reaper-runtime:
+    name: Reaper source conformance (reference bootstrap)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Reaper reference runtime
+        run: python -m pip install -e .
+      - name: Check application and test entry points
+        run: |
+          python -m reaper --check applications/chatgpt_code_helper/main.rpr
+          python -m reaper --check applications/chatgpt_code_helper/tests/conformance.rpr
+          python -m reaper --check applications/chatgpt_code_helper/tests/patch_conformance.rpr
+          python -m reaper --check applications/chatgpt_code_helper/tests/native_runtime_contract.rpr
+          python -m reaper --check applications/chatgpt_code_helper/tests/native_ui_stream.rpr
+      - name: Run tree-walk conformance
+        run: |
+          python -m reaper applications/chatgpt_code_helper/tests/conformance.rpr
+          python -m reaper applications/chatgpt_code_helper/tests/patch_conformance.rpr
+          python -m reaper applications/chatgpt_code_helper/tests/native_runtime_contract.rpr
+          python -m reaper applications/chatgpt_code_helper/tests/native_ui_stream.rpr
+      - name: Run bytecode VM conformance
+        run: |
+          python -m reaper --engine vm applications/chatgpt_code_helper/tests/conformance.rpr
+          python -m reaper --engine vm applications/chatgpt_code_helper/tests/patch_conformance.rpr
+          python -m reaper --engine vm applications/chatgpt_code_helper/tests/native_runtime_contract.rpr
+          python -m reaper --engine vm applications/chatgpt_code_helper/tests/native_ui_stream.rpr
+
+  native-host:
+    name: Transitional C17 HTTPS bridge (removal gate)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install C toolchain and libcurl
+        run: sudo apt-get update && sudo apt-get install -y build-essential cmake libcurl4-openssl-dev
+      - name: Restore compressed C17 adapter source
+        run: gzip -dc applications/chatgpt_code_helper/native/chatgpt_host.c.gz > applications/chatgpt_code_helper/native/chatgpt_host.c
+      - name: Configure
+        run: cmake -S applications/chatgpt_code_helper/native -B build/chatgpt-host -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+      - name: Build
+        run: cmake --build build/chatgpt-host --parallel 2
+      - name: Test
+        run: ctest --test-dir build/chatgpt-host --output-on-failure

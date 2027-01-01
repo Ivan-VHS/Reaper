@@ -1,0 +1,23 @@
+# Prompt assembly with explicit character budget.
+
+export craft render_section(section) {
+    when kind(section) != "list" or size(section) != 3 { yield "" }
+    make name := text(section[0])
+    make body := trim(text(section[1]))
+    when size(body) == 0 { yield "" }
+    yield "=== " ++ name ++ " ===\n" ++ body ++ "\n"
+}
+
+export craft assemble(sections, max_chars) {
+    vary output := ""
+    each section in sections {
+        make block := render_section(section)
+        when size(block) > 0 {
+            when size(output) + size(block) > max_chars {
+                yield output ++ "\n[TRUNCATED_BY_BUDGET]\n"
+            }
+            change output := output ++ block
+        }
+    }
+    yield output
+}
