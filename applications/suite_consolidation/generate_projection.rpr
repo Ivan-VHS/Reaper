@@ -1,5 +1,5 @@
-# Reaper source: generate the browser-facing projection from the suite contract.
-# The JSON contract remains the authority; generated JS is an interface projection.
+# Reaper source: generate browser navigation projection from the suite contract.
+# The JSON suite contract remains the source of truth; this file is derived.
 
 # py-import: from __future__ import annotations
 # py-import: import json
@@ -9,70 +9,17 @@ make ROOT := Path(__file__).resolve().parents[2]
 make REGISTRY_PATH := ROOT / "applications" / "suite_consolidation" / "suites.v1.json"
 make OUTPUT_PATH := ROOT / "applications" / "suite_consolidation" / "suite-catalog.generated.mjs"
 
-craft glyph_for(module: dict, suite: dict) -> text {
-    make module_id := module["id"]
-    when module_id.starts_with("repo:") {
-        yield suite["glyph"]
-    }
-    when module_id.starts_with("reaper:") {
-        yield "R"
-    }
-    when module_id.starts_with("belle:") {
-        yield "✿"
-    }
-    make name := module["name"]
-    yield name[0:1].upper()
-}
-
-craft build_projection(registry: dict) -> dict {
-    make groups := []
-    make modules := []
-
-    each suite in registry["suites"] {
-        make items := []
-        each module in suite["modules"] {
-            make glyph := glyph_for(module, suite)
-            make item := {
-                "id": module["id"],
-                "name": module["name"],
-                "glyph": glyph,
-                "kind": module["kind"],
-                "owner_repository": module["owner_repository"],
-                "source": module["source"],
-                "status": module["status"],
-                "runtime_boundary": module["runtime_boundary"] or "",
-                "capabilities": module["capabilities"],
-                "summary": module.get("summary", ""),
-                "group": suite["name"],
-                "suite_id": suite["id"]
-            }
-            items.append([module["id"], module["name"], glyph])
-            modules.append(item)
-        }
-        groups.append({
-            "suite_id": suite["id"],
-            "title": suite["name"],
-            "items": items
-        })
-    }
-
-    yield {"groups": groups, "modules": modules}
-}
-
 craft main() {
-    # py-with: REGISTRY_PATH.open(encoding="utf-8") as stream
-    make registry := json.load(stream)
-
-    make projection := build_projection(registry)
-    make group_text := json.dumps(projection["groups"], ensure_ascii=False, indent=2)
-    make module_text := json.dumps(projection["modules"], ensure_ascii=False, indent=2)
-    make output := "export const SUITE_GROUPS = " + group_text + ";\n"
-    # py-stmt: output += "export const SUITE_MODULES = " + module_text + ";\n"
+    # py-stmt: registry = json.loads(REGISTRY_PATH.read_text(encoding="utf-8"))
+    # py-stmt: glyph_for = lambda module, suite: (suite["glyph"] if module["id"].startswith("repo:") else "R" if module["id"].startswith("reaper:") else "✿" if module["id"].startswith("belle:") else (module.get("name") or module["id"])[0].upper())
+    # py-stmt: groups = [{"suite_id": suite["id"], "title": suite["name"], "items": [[module["id"], module["name"], glyph_for(module, suite)] for module in suite["modules"]]} for suite in registry["suites"]]
+    # py-stmt: modules = [{"id": module["id"], "name": module["name"], "glyph": glyph_for(module, suite), "kind": module["kind"], "owner_repository": module["owner_repository"], "source": module["source"], "status": module["status"], "runtime_boundary": module.get("runtime_boundary", ""), "capabilities": module.get("capabilities", []), "summary": module.get("summary", ""), "group": suite["name"], "suite_id": suite["id"]} for suite in registry["suites"] for module in suite["modules"]]
+    # py-stmt: output = "export const SUITE_GROUPS = " + json.dumps(groups, ensure_ascii=False, indent=2) + ";\\n" + "export const SUITE_MODULES = " + json.dumps(modules, ensure_ascii=False, indent=2) + ";\\n"
     # py-stmt: OUTPUT_PATH.write_text(output, encoding="utf-8")
     yield {
         "output": "applications/suite_consolidation/suite-catalog.generated.mjs",
         "suite_count": len(registry["suites"]),
-        "module_count": len(projection["modules"]),
+        "module_count": len(modules),
         "bytes": len(output.encode("utf-8"))
     }
 }
