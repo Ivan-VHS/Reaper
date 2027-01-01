@@ -65,6 +65,26 @@ else()
     target_compile_options(reaper_ecosystem_provider PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
 
+# SHA-pinned native module loading composes with the provider registry. Loaded
+# code remains resident until the registry has been quiesced and cleared.
+add_library(reaper_native_module STATIC src/native_module.c)
+target_include_directories(reaper_native_module PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_native_module PUBLIC reaper_sha256 ${CMAKE_DL_LIBS})
+if(MSVC)
+    target_compile_options(reaper_native_module PRIVATE /W4)
+else()
+    target_compile_options(reaper_native_module PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+add_library(reaper_ecosystem_module_host STATIC src/ecosystem_module_host.c)
+target_include_directories(reaper_ecosystem_module_host PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(reaper_ecosystem_module_host PUBLIC reaper_ecosystem_provider reaper_native_module)
+if(MSVC)
+    target_compile_options(reaper_ecosystem_module_host PRIVATE /W4)
+else()
+    target_compile_options(reaper_ecosystem_module_host PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
 # Runtime-sized automatic arrays make stack consumption input-dependent.
 # Reject them in every GNU/Clang-family C target to keep native memory bounds explicit.
 if(CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
@@ -1242,7 +1262,26 @@ if(REAPER_BUILD_TESTS)
      "tests/test_ecosystem_provider.c"
      LINK_LIBRARIES "reaper_ecosystem_provider"
  )
- add_executable(reaper-markdown-tests tests/test_markdown.c)
+ add_library(reaper-ecosystem-provider-fixture SHARED
+      tests/fixtures/ecosystem_provider_fixture.c
+  )
+  target_include_directories(reaper-ecosystem-provider-fixture PRIVATE
+      ${CMAKE_CURRENT_SOURCE_DIR}/include
+  )
+  add_executable(reaper-ecosystem-module-host-tests tests/test_ecosystem_module_host.c)
+  target_link_libraries(reaper-ecosystem-module-host-tests PRIVATE
+      reaper_ecosystem_module_host
+      reaper_sha256
+  )
+  reaper_enable_native_test_assertions(reaper-ecosystem-module-host-tests)
+  add_dependencies(reaper-ecosystem-module-host-tests reaper-ecosystem-provider-fixture)
+  add_test(
+      NAME native-reaper-ecosystem-pinned-module-host-v1
+      COMMAND reaper-ecosystem-module-host-tests
+          "$<TARGET_FILE:reaper-ecosystem-provider-fixture>"
+  )
+
+  add_executable(reaper-markdown-tests tests/test_markdown.c)
  target_link_libraries(reaper-markdown-tests PRIVATE reaper_markdown)
  reaper_enable_native_test_assertions(reaper-markdown-tests)
  add_test(NAME native-markdown-document-core COMMAND reaper-markdown-tests)
@@ -2115,6 +2154,9 @@ if(REAPER_BUILD_TESTS)
     )
 endif()
 install(TARGETS reaper_ecosystem_provider ARCHIVE DESTINATION lib)
+
+install(TARGETS reaper_native_module reaper_ecosystem_module_host ARCHIVE DESTINATION lib)
+install(FILES include/reaper/ecosystem_module_host.h include/reaper/native_module.h DESTINATION include/reaper)
 install(FILES include/reaper/ecosystem_provider.h include/reaper/ecosystem_provider_host.h DESTINATION include/reaper)
 install(TARGETS reaper_self_exec ARCHIVE DESTINATION lib)
 install(TARGETS reaper-exec RUNTIME DESTINATION bin)
