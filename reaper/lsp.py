@@ -365,15 +365,7 @@ class LspServer:
                         "documentSymbolProvider": True,
                         "documentFormattingProvider": True,
                         "workspaceSymbolProvider": True,
-                        "semanticTokensProvider": {
-                            "legend": {
-                                "tokenTypes": SEMANTIC_TOKEN_TYPES,
-                                "tokenModifiers": SEMANTIC_TOKEN_MODIFIERS,
-                            },
-                            "full": True,
-                            "range": False,
-                        },
-                        "codeActionProvider": {"codeActionKinds": ["quickfix"], "resolveProvider": False},
+                        "codeActionProvider": {"codeActionKinds": ["quickfix"]},
                     },
                     "serverInfo": {"name": "reaper-language-server", "version": "0.2.0"},
                 }
@@ -405,6 +397,36 @@ class LspServer:
                 elif word:
                     result = {"contents": {"kind": "markdown", "value": f"REAPER symbol `{word}`."}}
             elif method == "textDocument/codeAction":
+                uri = params["textDocument"]["uri"]
+                snapshot = self.service._docs[uri]
+                actions = []
+                for diagnostic in (params.get("context") or {}).get("diagnostics", []):
+                    code = diagnostic.get("code")
+                    details = (diagnostic.get("data") or {}).get("details") or {}
+                    if code not in {"RPR-EFF0002", "RPR-EFF0003"}:
+                        continue
+                    edit = self._effect_contract_edit(
+                        snapshot.text,
+                        details.get("function"),
+                        details.get("missing_effects", details.get("required_effects", [])),
+                    )
+                    if edit is None:
+                        continue
+                    function_name = details.get("function", "function")
+                    title = (
+                        f"Add missing effects to '{function_name}'"
+                        if code == "RPR-EFF0002"
+                        else f"Declare effects on '{function_name}'"
+                    )
+                    actions.append({
+                        "title": title,
+                        "kind": "quickfix",
+                        "isPreferred": True,
+                        "diagnostics": [diagnostic],
+                        "edit": {"changes": {uri: [edit]}},
+                    })
+                result = actions
+            elif method in {"textDocument/definition", "textDocument/references", "textDocument/rename"}:
                 uri = params["textDocument"]["uri"]
                 snapshot = self.service.snapshot(uri)
                 if snapshot is None:

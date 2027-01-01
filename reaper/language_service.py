@@ -218,7 +218,8 @@ def _scan(snapshot):
                 (explain_diagnostic(item.code, profile.locale) or {}).get("help"),
                 item.span,
                 "typecheck",
-                getattr(item, "syntax_mode", "classic"),
+                source_span.syntax_mode if source_span is not None else buffer.syntax_mode,
+                dict(item.details) if item.details else None,
             ))
     except (ReaperError, ValueError) as error:
         mapped = diagnostic_from_error(error, syntax_mode=buffer.syntax_mode)

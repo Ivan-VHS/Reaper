@@ -16,7 +16,8 @@ from .errors import ReaperError
 from .effects import CALLBACK_ARGUMENTS, SUPPORTED_EFFECTS
 from .parser import Node, parse
 from .fixed_width import fixed_integer_fits, is_fixed_integer_type
-from .shellfish_taxonomy import SHELLFISH_FUNCTION_NAMES
+from .effects import BUILTIN_EFFECTS, CALLBACK_ARGUMENTS, SUPPORTED_EFFECTS
+from .source_profile import SourceSpan, span_for_node
 
 def _integer_literal_value(node: Node) -> int | None:
     if node.kind == "literal" and isinstance(node.value, int) and not isinstance(node.value, bool):
@@ -299,19 +300,19 @@ class TypeChecker:
         self.function_stack: list[FunctionInfo] = []
 
     @staticmethod
-    def _top_level_functions(tree: Node) -> list[Node]:
-        return [
-            statement for statement in tree.children or []
-            if statement.kind == "function"
-        ]
+    def _top_level_functions(tree: Node):
+        for statement in tree.children or []:
+            if statement.kind == "function":
+                yield statement
+            elif statement.kind == "export":
+                children = statement.children or []
+                if children and children[0].kind == "function":
+                    yield children[0]
 
     def check(self, tree: Node) -> TypeCheckResult:
         self._collect_functions(tree)
-        for statement in tree.children or []:
-            if statement.kind == "function":
-                self._check_function(statement)
-            elif statement.kind == "morph":
-                self._check_morph(statement)
+        for statement in self._top_level_functions(tree):
+            self._check_function(statement)
         self._visit_block_contents(tree)
         from .ownership import check_ownership
         for item in check_ownership(tree, self.filename):
@@ -337,13 +338,6 @@ class TypeChecker:
             for name, info in sorted(self.functions.items())
         )
         return TypeCheckResult(self.filename, tuple(self.diagnostics), summaries)
-
-    @staticmethod
-    def _top_level_functions(tree: Node):
-        return (
-            statement for statement in tree.children or []
-            if statement.kind == "function"
-        )
 
     def _infer_function_effects(self) -> dict[str, frozenset[str]]:
         """Compute a bounded call-graph fixed point for known function effects."""
@@ -436,40 +430,12 @@ class TypeChecker:
                 effects=effects,
             )
             for effect in effects or ():
-                if effect not in self.supported_effects:
+                if effect not in SUPPORTED_EFFECTS:
                     self._report(child, "RPR-EFF0001", f"unknown effect '{effect}'")
             for declared_type in [*(parameter_types or ()), metadata.get("return_type")]:
                 if declared_type is not None:
                     self._validate_type_expression(declared_type, child)
 
-        for child in node.children or []:
-            if child.kind != "morph":
-                continue
-            roles: dict[str, tuple[str, Any]] = {}
-            for role_node in child.children or []:
-                metadata = role_node.metadata or {}
-                if metadata.get("role_kind") == "value":
-                    roles[role_node.value] = ("value", ANY)
-                    continue
-                parameters = tuple(metadata.get("parameters", ()))
-                parameter_types = tuple(metadata.get("parameter_types", ()))
-                effects_value = metadata.get("effects")
-                effects = None if effects_value is None else frozenset(effects_value)
-                info = FunctionInfo(
-                    arity=len(parameters), return_type=metadata.get("return_type") or ANY,
-                    parameter_types=parameter_types, type_parameters=(), trait_bounds={},
-                    declared_return_type=metadata.get("return_type"), effects=effects,
-                )
-                if len(parameter_types) != len(parameters):
-                    self._report(role_node, "RPR-M004", "morph role parameter metadata does not match its arity")
-                for effect in effects or ():
-                    if effect not in self.supported_effects:
-                        self._report(role_node, "RPR-EFF0001", f"unknown effect '{effect}'")
-                for declared_type in [*parameter_types, metadata.get("return_type")]:
-                    if declared_type is not None:
-                        self._validate_type_expression(declared_type, role_node)
-                roles[role_node.value] = ("function", info)
-            self.morphs[child.value] = roles
     def _validate_type_expression(self, type_name: str, node: Node) -> None:
         parts = self._generic_parts(type_name)
         if parts is None:
@@ -1198,11 +1164,7 @@ class TypeChecker:
         if not self.function_stack:
             return
         info = self.function_stack[-1]
-        required_effects = set(BUILTIN_ADDITIONAL_EFFECTS.get(name, ()))
-        primary_effect = BUILTIN_EFFECTS.get(name)
-        if primary_effect is not None:
-            required_effects.add(primary_effect)
-        for effect in sorted(required_effects):
+        for effect in sorted(BUILTIN_EFFECTS.get(name, frozenset())):
             info.direct_effects.add(effect)
             info.effect_sites.append((name, effect, node))
 

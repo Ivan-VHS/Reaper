@@ -62,7 +62,6 @@ def effect_scope(effects: Mapping[str, Any] | None = None, **bindings: Any) -> I
 SUPPORTED_EFFECTS = frozenset({
     "console", "filesystem", "network", "clock", "native",
     "process", "device", "unsafe", "allocate", "synchronize",
-    "bridge", "ffi", "hardware", "memory", "random", "security", "ui",
 })
 
 # A declared effect is a requirement contract, never a capability grant.
@@ -87,10 +86,6 @@ _BUILTIN_EFFECTS = {
     "consent_revoke": frozenset({"synchronize"}),
     "maza_refresh": frozenset({"filesystem", "synchronize"}),
     "maza_detach": frozenset({"synchronize"}),
-    "neko.pack": frozenset({"filesystem"}),
-    "neko.verify": frozenset({"filesystem"}),
-    "neko.inspect": frozenset({"filesystem"}),
-    "neko.unpack": frozenset({"filesystem"}),
 }
 BUILTIN_EFFECTS = MappingProxyType(_BUILTIN_EFFECTS)
 
@@ -100,13 +95,9 @@ CALLBACK_ARGUMENTS = MappingProxyType({
     "map": (1,),
     "keep": (1,),
     "filter": (1,),
-    "filter_entries": (1,),
     "sort_by": (1,),
     "fold": (2,),
     "reduce": (2,),
-    "map_ok": (1,),
-    "map_err": (1,),
-    "filter_entries": (1,),
 })
 
 

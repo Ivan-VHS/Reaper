@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 from pathlib import Path
-from importlib.resources import files as package_files
+import hashlib
+import json
 from typing import Any
 
 from .errors import ReaperRuntimeError
@@ -188,7 +189,7 @@ class ModuleLoader:
         """
         graph = self.scan(entry, syntax)
         modules: dict[str, dict[str, Any]] = {}
-        from .typecheck import check_tree
+        from .typecheck import TypeChecker
 
         for filename in sorted(graph):
             path = Path(filename)
@@ -205,7 +206,7 @@ class ModuleLoader:
             except UnicodeError as error:
                 raise ModuleError(f"module is not valid UTF-8: {path}") from error
             tree = parse(source, filename, syntax=syntax if filename == self._canonical(Path(entry)) else None)
-            checked = check_tree(tree, filename)
+            checked = TypeChecker(filename).check(tree)
             summaries = {item.name: item for item in checked.function_effects}
             exports: list[dict[str, Any]] = []
 
