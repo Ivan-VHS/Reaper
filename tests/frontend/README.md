@@ -1,15 +1,15 @@
 # Native frontend golden cases
 
-These fixtures exercise the C17 frontend that is actually shipped by this repository:
+The repository's `tests/golden_runner.c` exercises expression parsing. The companion `tests/program_golden_runner.c` exercises complete `.rpr` programs through `reaper_parse_program`.
 
-- positive: expression precedence and a complete nested program;
-- negative: lexer rejection and expression-parser rejection, including diagnostic text and source coordinates;
-- recovery: the strict program parser must clear a failed AST, after which a new, independent parse must succeed.
+- **positive**: nested function, declaration, call, conditional block and three top-level statements;
+- **negative**: trailing expression tokens are rejected with the parser's actual diagnostic message and source position;
+- **recovery**: a malformed program leaves the output AST cleared, and a separate follow-up program parses into two top-level statements.
 
-## Current boundary
+## Current implementation boundary
 
-This is a bounded test harness, not an end-to-end zero-allocation frontend. The runner uses fixed-size storage and does not allocate its own buffers, but the Reaper lexer and parser APIs currently allocate token/AST storage internally.
+The program parser is strict: it rejects a malformed program as a whole. It does not yet recover later statements from the same source or construct `NODE_ERR`. The recovery case therefore verifies AST rollback and parser reuse across independent calls, not in-source recovery.
 
-The current C17 parser is strict: a malformed program is rejected as a whole. It does not preserve later statements from the same source, emit NODE_ERR, or expose the proposed RPR-L001 / RPR-Pxxx diagnostic registry. The recovery case therefore verifies failure rollback and parser reuse across independent calls; it deliberately does not claim in-source statement recovery.
+The golden harness uses fixed-size result and input buffers, but `reaper_lex` and `reaper_parse_program` allocate their token and AST storage internally. This is not an end-to-end zero-allocation frontend.
 
-The golden runner checks the public API's actual diagnostic message and line/column. Stable diagnostic IDs and in-source recovery require public frontend API work before they can be asserted without inventing a test-only contract.
+Diagnostic IDs in the C17 parser are not yet part of its public ABI. The test records the current parser message, stage and source coordinates rather than inventing stable diagnostic IDs.
