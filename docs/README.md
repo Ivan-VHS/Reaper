@@ -75,7 +75,7 @@ The Python tree-walk runtime is a temporary compatibility implementation and dif
 - [Architecture](ARCHITECTURE.md) — ownership and dependency direction.
 - [Reaper IR v1](REAPER_IR_V1.md) — current basic-block representation and verifier boundary.
 - [Typed compiler IR](NATIVE_IR_EXECUTION.md) — HIR/MIR/LIR contracts and native-emission limits.
-- [Native SQLite database facade v1](STANDARD_DATABASE_V1.md) — opaque C ABI handles, parameter binding, copied result rows, managed transactions, optional SQLite build and the remaining Reaper-source FFI gates.
+- [Direct Typed IR to x86-64 ELF64 backend v1](NATIVE_TYPED_IR_X86_64_BACKEND_V1.md) — experimental, bounded TIR v1 to machine-code and ET_REL path; not full source AOT or DAK ABI qualification.
 - [Execution Trace v1](REAPER_EXECUTION_TRACE_V1.md) — bounded source-mapped evidence stream; backend emission hooks remain incomplete.
 - [Reaper System Features](REAPER_SYSTEM_FEATURES_V1.md) — bounded systems-language contracts and maturity.
 - [Application Foundation 2026](APPLICATION_FOUNDATION_2026.md) — owner-specific identity, agent, approval, budget, local-first, resilience, observability and delivery contracts with explicit host-integration gates.
