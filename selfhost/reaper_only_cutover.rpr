@@ -1,0 +1,114 @@
+# Reaper-only inventory gate.
+# It classifies tracked-source evidence and refuses to call a mixed-language
+# tree Reaper-only. Filesystem and Git enumeration are supplied by a Reaper
+# repository adapter; this module never invokes a foreign host runtime.
+
+export craft cutover_has_suffix(value, suffix) {
+    when size(suffix) == 0 { yield true }
+    when size(value) < size(suffix) { yield false }
+    vary offset := 0
+    vary matches := true
+    loop while offset < size(suffix) {
+        when value[size(value) - size(suffix) + offset] != suffix[offset] {
+            change matches := false
+        }
+        change offset := offset + 1
+    }
+    yield matches
+}
+
+export craft cutover_contains(value, needle) {
+    when size(needle) == 0 { yield true }
+    when size(value) < size(needle) { yield false }
+    vary start := 0
+    loop while start <= size(value) - size(needle) {
+        vary offset := 0
+        vary matches := true
+        loop while offset < size(needle) {
+            when value[start + offset] != needle[offset] {
+                change matches := false
+            }
+            change offset := offset + 1
+        }
+        when matches { yield true }
+        change start := start + 1
+    }
+    yield false
+}
+
+export craft cutover_classify(path, content) {
+    when path == "CMakeLists.txt" or cutover_has_suffix(path, ".cmake") {
+        yield "FOREIGN_BUILD_SYSTEM"
+    }
+    when path == "pyproject.toml" or cutover_has_suffix(path, ".py") or cutover_has_suffix(path, ".pyi") {
+        yield "FORBIDDEN_PYTHON"
+    }
+    when cutover_has_suffix(path, ".c") or cutover_has_suffix(path, ".h") or cutover_has_suffix(path, ".cc") or cutover_has_suffix(path, ".cpp") or cutover_has_suffix(path, ".cxx") or cutover_has_suffix(path, ".hh") or cutover_has_suffix(path, ".hpp") or cutover_has_suffix(path, ".hxx") {
+        yield "FORBIDDEN_C_FAMILY"
+    }
+    when cutover_has_suffix(path, ".js") or cutover_has_suffix(path, ".mjs") or cutover_has_suffix(path, ".ts") or cutover_has_suffix(path, ".tsx") or cutover_has_suffix(path, ".jsx") or cutover_has_suffix(path, ".java") or cutover_has_suffix(path, ".kt") or cutover_has_suffix(path, ".cs") or cutover_has_suffix(path, ".swift") or cutover_has_suffix(path, ".rs") or cutover_has_suffix(path, ".go") or cutover_has_suffix(path, ".zig") or cutover_has_suffix(path, ".sh") or cutover_has_suffix(path, ".ps1") or cutover_has_suffix(path, ".bat") or cutover_has_suffix(path, ".cmd") or cutover_has_suffix(path, ".lua") or cutover_has_suffix(path, ".rb") or cutover_has_suffix(path, ".php") or cutover_has_suffix(path, ".pl") or cutover_has_suffix(path, ".ex") or cutover_has_suffix(path, ".exs") or cutover_has_suffix(path, ".hs") or cutover_has_suffix(path, ".ml") or cutover_has_suffix(path, ".mli") or cutover_has_suffix(path, ".scala") or cutover_has_suffix(path, ".dart") {
+        yield "FOREIGN_IMPLEMENTATION"
+    }
+    when cutover_has_suffix(path, ".rpr") {
+        make import_marker := "# py-" ++ "import:"
+        make statement_marker := "# py-" ++ "stmt:"
+        make annotation_marker := "# py-" ++ "ann:"
+        make assignment_marker := "# py-" ++ "assign:"
+        when cutover_contains(content, import_marker) or cutover_contains(content, statement_marker) or cutover_contains(content, annotation_marker) or cutover_contains(content, assignment_marker) {
+            yield "REAPER_TRANSLATION_DEBT"
+        }
+        yield "REAPER_SOURCE"
+    }
+    yield "DATA_OR_ASSET"
+}
+
+export craft cutover_inventory(entries) {
+    vary total := 0
+    vary reaper_sources := 0
+    vary foreign_implementations := 0
+    vary translation_debt := 0
+    vary findings := []
+
+    each entry in entries {
+        when size(entry) < 2 {
+            yield ["ERR", "RPR-CUTOVER-E001", "inventory entries must contain path and content"]
+        }
+        make path := entry[0]
+        make content := entry[1]
+        make classification := cutover_classify(path, content)
+        change total := total + 1
+        when classification == "REAPER_SOURCE" {
+            change reaper_sources := reaper_sources + 1
+        }
+        when classification == "REAPER_TRANSLATION_DEBT" {
+            change reaper_sources := reaper_sources + 1
+            change translation_debt := translation_debt + 1
+            change findings := push(findings, [path, classification])
+        }
+        when classification == "DATA_OR_ASSET" {
+            # Data and visual assets are not implementation-language sources.
+        } otherwise {
+            change foreign_implementations := foreign_implementations + 1
+            change findings := push(findings, [path, classification])
+        }
+    }
+
+    yield ["reaper.only-cutover-report.v1", total, reaper_sources, foreign_implementations, translation_debt, findings]
+}
+
+export craft cutover_gate(report) {
+    when size(report) != 6 or report[0] != "reaper.only-cutover-report.v1" {
+        yield ["ERR", "RPR-CUTOVER-E002", "unsupported cutover report"]
+    }
+    when report[3] != 0 {
+        yield ["ERR", "RPR-CUTOVER-E003", "foreign implementation or build-system files remain", report[5]]
+    }
+    when report[4] != 0 {
+        yield ["ERR", "RPR-CUTOVER-E004", "translated Reaper files still contain host-language escape markers", report[5]]
+    }
+    yield ["OK", "REAPER_ONLY", report[1], report[2]]
+}
+
+export craft cutover_phase_order() {
+    yield ["R0_INVENTORY", "R1_CANONICAL_RUNTIME", "R2_NATIVE_TOOLCHAIN", "R3_DEVELOPER_DELIVERY", "R4_VERIFIED_BOOTSTRAP", "R5_RETIREMENT"]
+}
