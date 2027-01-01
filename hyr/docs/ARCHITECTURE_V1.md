@@ -11,11 +11,11 @@ HopeYouRise is the game and HYR is its standalone engine runtime. Reaper and DAK
 | World, entity lifecycle, fixed tick, AABB pair query, software rendering | HYR | C17 library API |
 | Combat decision rules, attack/cancel windows, contact adjudication, AI policy | Reaper | C17 bounded domain library plus `.rpr` policy contracts |
 | Sprite atlas/clip timing, animation events and presentation policy | Reaper + HYR renderer | bounded atlas/presentation adapter |
-| Decoded PCM playback, real-time voice mixing, game buses and platform DSP profiles | HYR | C17 F32 stereo mixer; DAK host supplies the PCM output endpoint |
+| Audio authoring, DSP, mixing, mastering and playback | VentuSample | Sole audio subsystem and authoring boundary |
 | Device input, monotonic clock, window/surface lifecycle, present, session rights | DAK host services | versioned host callback ABI |
 | Privileged device access, memory isolation and process lifecycle | DAK kernel, when implemented | kernel-owned capability and process services |
 
-## Frame and audio pipelines
+## Frame and content pipelines
 
 ```text
 DAK host clock + input provider
@@ -33,17 +33,17 @@ HYR world advance / collision candidate query
 Reaper combat resolution against trusted contact evidence
             |
             v
-HYR audio render callback (independent of simulation tick) + software render or qualified future renderer
+Renderer-neutral frame presentation (independent of simulation tick) + software render or qualified future renderer
             |
             v
 DAK-owned surface presentation
 ```
 
-Game events / Reaper cue policy -> HYR audio command queue -> voice mixer -> profile DSP -> float32 stereo block -> host device callback
-Worker thread / VentuSample asset export -> PCM decode/resample -> caller-owned stream ring ----^
+VentuSample exported content -> versioned manifest -> host asset delivery -> HopeYouRise content identifiers
+
 \`\`\`
 
-The simulation does not read input devices, open files, allocate OS objects, create windows or make network requests. The audio callback does not read simulation state, perform I/O, allocate, lock, wait, log or invoke host callbacks. The host owns both input acquisition and the physical audio device.
+The simulation does not read input devices, open files, allocate OS objects, create windows or make network requests. The host owns input acquisition, window lifecycle and platform services. HYR contains no audio callback, player or playback runtime.
 
 - HYR is independently buildable through its own CMake project and has a native C17 static library target.
 - Reaper composes HYR with independently tested combat and sprite-presentation libraries and ships `.rpr` combat/presentation policy modules.
@@ -62,6 +62,6 @@ The simulation does not read input devices, open files, allocate OS objects, cre
 | Combat decision/contact policy | implemented as Reaper native policy library; trusted physics evidence remains a host obligation |
 | Sprite clip/presentation policy | implemented as Reaper native policy library; pixel decoding/provider remains separate |
 | DAK input/window/present host adapter | host bridge only; concrete providers remain required |
-| HYR real-time mixer and game-audio DSP | implemented in HYR; target audio backend qualification remains open |
-| Native GPU, audio codecs/device provider, scene/save, asset manager, editor, online PvP/rollback | roadmap / not claimed |
+| Audio production, DSP, mixing and playback | exclusively VentuSample-owned; no HYR runtime module |
+| Native GPU, scene/save, asset manager, editor, online PvP/rollback | roadmap / not claimed |
 
