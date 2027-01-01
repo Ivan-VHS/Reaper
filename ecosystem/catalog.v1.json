@@ -209,13 +209,21 @@
       "name": "HopeYouRise",
       "repository": "Ivan-VHS/HopeYouRise",
       "role": "C17 deterministic simulation, entities, renderer, collision, animation/scenes, input and rollback primitives.",
-      "adapter_maturity": "contract-only",
+      "adapter_maturity": "partial",
       "adapters": [
         {
           "namespace": "hope-you-rise.engine",
           "module": "addons/ecosystem/hope_you_rise/addon.rpr",
           "contract": "hope-you-rise.engine.v1",
           "maturity": "contract-only"
+        },
+        {
+          "namespace": "native.engine",
+          "module": "src/engine/hyr/src/reaper_provider.c",
+          "contract": "reaper.portfolio-provider.v1",
+          "maturity": "implementation_available_not_registered",
+          "build_target": "hyr_reaper_provider",
+          "test": "hyr-reaper-provider"
         }
       ]
     }
@@ -234,5 +242,6 @@
     "claiming that parsing or validating a request invokes a foreign engine",
     "ambient filesystem, network, process, device, kernel or real-time audio privileges",
     "treating hashes or local metrics as proof of signer trust or a security verdict"
-  ]
+  ],
+  "integration_note": "HopeYouRise has an executable native provider adapter in its review branch, but it is not yet registered by a running Reaper host; runtime_provider_count therefore remains zero."
 }
