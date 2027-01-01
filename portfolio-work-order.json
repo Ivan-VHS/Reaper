@@ -1,9 +1,8 @@
 {
   "schema_version": 1,
-  "task_id": "2027-01-01-hyr-zig-native-profile",
-  "title": "Add native Zig conformance to HopeYouRise and exclude Python from the HopeYouRise bundle",
+  "task_id": "2027-01-01-hyr-replay-zig-foundation",
+  "title": "Add bounded deterministic replay envelope and native Zig build support to HopeYouRise",
   "state": "implemented",
-  "registry_source": "GitHub connected account inventory",
   "inventory_checked_at": "2027-01-01",
   "required_repositories": [
     "Ivan-VHS/Pytyliki",
@@ -23,146 +22,168 @@
   "repositories": [
     {
       "repository": "Ivan-VHS/Pytyliki",
-      "role": "C11 processor diagnostics, read-only hardware discovery, bounded measurement and native systems workbench.",
-      "contribution": "Add a read-only Zig CPU benchmark intake profile with target provenance and bounded non-mutating measurement rules; no hardware result is fabricated.",
+      "role": "C11 processor diagnostics and read-only native systems inspection.",
+      "contribution": "Add independent replay-envelope C11 conformance and diagnostics requirements without duplicating the authoritative HYR codec.",
       "deliverables": [
-        "docs/HYR_ZIG_CPU_MEASUREMENT_PROFILE_V1.md"
+        "docs/HYR_REPLAY_C_ABI_CONFORMANCE_V1.md",
+        ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit a98c159000d6ec5f05aa122001a2c1e32010be9c and local task-record commit def4c476a7ec3aab9e4adda3f094fca4ddfa836f are on main; a target benchmark run remains pending.",
+      "evidence": "Artifact commit 1a9a40836b22190fe520468963df4ae401947554 on feat/hyr-replay-foundation-2027-01-01. Local task record commit d496c15f0b3759a2455c46db77da82483391d9be. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/Reaper",
-      "role": "Flow-first programming language, compiler/toolchain, runtime and Studio; canonical portfolio task orchestrator.",
-      "contribution": "Define the Reaper-to-Zig native toolchain bridge, preserve Reaper semantic ownership, and coordinate the 13-repository HopeYouRise C17+Zig Python-free bundle and its verification gates.",
+      "role": "Reaper language/toolchain, deterministic game-policy validation and canonical portfolio orchestration.",
+      "contribution": "Add game/runtime/policy revision admission, replay-frame and checkpoint ordering validators, CRC32 trust-boundary tests and the 13-repository work order.",
       "deliverables": [
-        "docs/HYR_ZIG_TOOLCHAIN_BRIDGE_V1.md",
+        "applications/hope_you_rise/replay_policy.rpr",
+        "tests/hope_you_rise_replay_policy.rpr",
+        "docs/HYR_REPLAY_REAPER_POLICY_V1.md",
         "portfolio-work-order.json",
         ".portfolio/task.json"
       ],
-      "evidence": "Toolchain bridge commit 11faae758488075288e29d90ed43dd70fc0919ec; portfolio work-order commit 0a75f1773c6b8301545a9a6de34f6997d15aa8b7; Reaper local task-record update follows this work-order revision. Global portfolio gate result remains pending.",
+      "evidence": "Artifact commit c14e92fd5f51aed226750e74d6ad572d0472bbbd on feat/hyr-replay-foundation-2027-01-01. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/OPlague",
-      "role": "Windows device, driver and package inspection with explicit safety and evidence boundaries.",
-      "contribution": "Define compiler/toolchain provenance, authenticated Zig archive admission, digest recording and privilege boundaries for native build artifacts.",
+      "role": "Windows device, driver, package and target evidence inspection.",
+      "contribution": "Add a strict replay target-evidence schema with compiler/driver provenance and separate decode, CRC, checkpoint and authenticity states.",
       "deliverables": [
-        "docs/HYR_ZIG_BINARY_INTEGRITY_POLICY_V1.md"
+        "schemas/hyr-replay-target-evidence.v1.schema.json",
+        ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit b6853a0f55499e7db47df1e7069d72a20738ce76 and local task-record commit eeb5c588fb1c4acd34fbd5c9a365bcdfd466df46 are on main; no device probe or release-signing event is claimed.",
+      "evidence": "Artifact commit dfd73ac1515b9d08251083047965711203a28f5c on feat/hyr-replay-foundation-2027-01-01. Local task record commit 1c8e1b49f4aa66a4c8e4d6907ddfa681dfb694c9. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/VentuSample",
-      "role": "Sole owner of audio production, sample creation, DSP, offline rendering and music workstation capabilities.",
-      "contribution": "Define the optional Zig DSP extension and C ABI boundary while keeping all audio runtime, DSP, sample and device ownership in VentuSample.",
+      "role": "Exclusive owner of audio creation, samples, DSP, workstation and audio-device output.",
+      "contribution": "Add a schema for optional presentation-only cues derived from confirmed replay events; keep audio buffers and runtime outside HYR.",
       "deliverables": [
-        "docs/HYR_ZIG_AUDIO_EXTENSION_BOUNDARY_V1.md"
+        "schemas/hyr-replay-audio-cue.v1.schema.json",
+        ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 8d2952837781b3bb886c76e3c0bbef5424d76706 and local task-record commit 815c0afedad447566c81eb76ce450574b8434af9 are on main; no DSP kernel is claimed as ported.",
+      "evidence": "Artifact commit 0e0734502b685a1b71826c6b34b918c2eb60aad4 on feat/hyr-replay-foundation-2027-01-01. Local task record commit a439b0905f65262aed4020275033cb74e97f5b78. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/DAK",
-      "role": "Duck operating-system project: kernel, platform contracts, desktop shell and system integration; repository slug remains DAK.",
-      "contribution": "Define a constrained Duck user-space C ABI for Zig-built adapters, including ownership, capability and failure requirements without kernel coupling.",
+      "role": "Duck operating-system user-space host providers, platform capabilities and desktop integration.",
+      "contribution": "Specify an explicit user-space replay file-provider boundary for bounded reads, durable writes, atomic replacement and path capabilities.",
       "deliverables": [
-        "docs/HYR_ZIG_DUCK_USERSPACE_ABI_V1.md"
+        "docs/HYR_REPLAY_DUCK_HOST_FILE_PROVIDER_V1.md",
+        ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 01f593877cc5ae9a22bb0e6a1312d0d19de2d976 and local task-record commit bbb6d449dbb897a756c6901a8e6f815f18b2b37d are on main; provider conformance is not claimed.",
+      "evidence": "Artifact commit f4d85382179993514b662a540a4752acc3359fed on feat/hyr-replay-foundation-2027-01-01. Local task record commit 0a80754bfcd7e9b63bd1caefb7f2114dab84822c. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/Kaskad",
-      "role": "Mathematical research corpus, exact finite arithmetic, formal claims and reproducible computational evidence.",
-      "contribution": "Specify Q16.16 scaling, saturating bounds, truncation toward zero and deterministic AABB contact invariants for C17/Zig cross-checks.",
+      "role": "Exact mathematics, finite arithmetic, invariant catalog and reproducible property research.",
+      "contribution": "Specify exact byte layout arithmetic, signed-axis conversion, CRC32 parameters, record-order constraints and cross-implementation property vectors.",
       "deliverables": [
-        "docs/HYR_ZIG_Q16_16_PROPERTY_PROFILE_V1.md"
+        "docs/HYR_REPLAY_FORMAT_ARITHMETIC_PROFILE_V1.md",
+        ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 5415b68dc4aef8b35a04cf618db876302493f51f and local task-record commit b0258a8399e76e2006617a077ea8d8c12089904e are on main; no exhaustive proof is claimed.",
+      "evidence": "Artifact commit c0867241781c0735fc46be069f6996cf9033a760 on feat/hyr-replay-foundation-2027-01-01. Local task record commit 6aa9dc3045df89dd25b7018046401f03aa6f4e38. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/SAM",
-      "role": "Guarded GitHub delivery, pull-request policy, merge queue, audit and repository orchestration.",
-      "contribution": "Define a delivery receipt gate that binds Zig compiler version, source SHA, formatter/test outcomes and artifact digests before release promotion.",
+      "role": "Guarded delivery, GitHub automation, merge policy, audit and release evidence.",
+      "contribution": "Define a typed delivery-receipt schema binding source revision, compiler/toolchain, test results and portfolio gate outcomes.",
       "deliverables": [
-        "docs/engineering/HYR_ZIG_CI_DELIVERY_GATE_V1.md"
+        "schemas/hyr-replay-delivery-receipt.v1.schema.json",
+        ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit da1a625806d80d85e551572e5683923b856e7fc56c0beb3ae3c286067dab65ec and local task-record commit 17f6eda919a936b137175676d1eaf436c77b0836609518a0e4a41980ddb89b21 are on main; no successful workflow run is claimed.",
+      "evidence": "Artifact commit 1a13da099fdca496a08de514569ed118860bbbb278f443df064c3091de127e0b on feat/hyr-replay-foundation-2027-01-01. Local task record commit a442b2ee39b35f51b9bdce8bcebfc5e88c9c87422a9b584fcdcbd03af18e79f8. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/Kungen",
-      "role": "Karate school methodology, curriculum, handbook, safeguarding and learning materials.",
-      "contribution": "Add an instructor-led integer-frame timing observation module with uncertainty and safeguarding, without gamifying instruction or requiring a development toolchain.",
+      "role": "Karate curriculum, educational materials, instructor practice and safeguarding.",
+      "contribution": "Add an instructor-led learning module on integer-frame timelines, replay reconstruction, checkpoint divergence and CRC32 limitations.",
       "deliverables": [
-        "docs/HYR_FRAME_TIMING_OBSERVATION_MODULE_V1.md"
+        "docs/curriculum/HYR_REPLAY_FRAME_DETERMINISM_MODULE_V1.md",
+        ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 516a604e9b2b5b4d78976e283651dc5c230aeda3edbc1cdc00e39623149e05d5 and local task-record commit 298ae2de4ce2289038f65dd21cb837d5e95e3afbf7c620a63736749b74b47707 are on main; lesson delivery is not asserted.",
+      "evidence": "Artifact commit 8f05cf833c75417b8037fb45b5f7cde46056b21ac97ba42207e70be3975881a3 on feat/hyr-replay-foundation-2027-01-01. Local task record commit c1b898b3adc94df17850966650c4f7e4b8559b926a504723d1d11bba55ebf57c. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/Potreby",
-      "role": "Native C++20 fighting-game implementation, gameplay systems, content contracts and deterministic game tests.",
-      "contribution": "Define the C++20 consumer boundary for HYR C ABI and future Zig helpers while preserving game-state authority, stale-handle checks and deterministic replay.",
+      "role": "C++20 consumer game and authority for fighters, combat semantics, match state and balance.",
+      "contribution": "Define fail-closed replay admission and checkpoint verification while preserving Potreby's ownership of game-command meaning and authoritative match state.",
       "deliverables": [
-        "docs/engineering/HYR_ZIG_GAME_CONSUMER_BINDING_V1.md"
+        "docs/engineering/HYR_REPLAY_GAME_CONSUMER_BOUNDARY_V1.md",
+        ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit a921c87e358e798dfe301e9cf62cb4e259bc9a694cd5c56bdcf283fd7886c702 and local task-record commit 597cb4ed00d1ac279d6c02d375e23f5736fdcbf3b9cd63bda694079f40c3302a are on main; a direct consumer link is not claimed.",
+      "evidence": "Artifact commit 94befb99bc5d255da1fb1ec559cde498612cd9f2fdbc92808999db5d9704e473 on feat/hyr-replay-foundation-2027-01-01. Local task record commit d73511e8963a641d86f462c577be4f0534e04979afcc26e6b0e2e4b3594dedb4. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/DIND",
-      "role": "Video and animation production planning, scene/shot manifests, dependency graphs and authorized execution adapters.",
-      "contribution": "Define a deterministic, bounded frame-export handoff for future Zig-built media utilities with explicit dimensions, paths, frame rate and ownership.",
+      "role": "Video and animation planning, shot manifests, frame ranges and media handoff.",
+      "contribution": "Add a validated tick-to-shot-frame handoff schema that keeps presentation edits outside simulation state.",
       "deliverables": [
-        "docs/HYR_ZIG_FRAME_EXPORT_HANDOFF_V1.md"
+        "schemas/hyr-replay-shot-handoff.v1.schema.json",
+        ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 995aa4f98f7024604f76a486b8ce54705ce565c3b41faf78a4aa5a77eebb72d5 and local task-record commit 17de986a9d3eff75c23252d2c98d2ff1e0bb46b853b16facd8be03352b0b2463 are on main; no frame encoder is claimed.",
+      "evidence": "Artifact commit 6cf4d85fc91dc4697e37a117e5ce8f05f01ecc84e5cfe3131f3ee5e917b68804 on feat/hyr-replay-foundation-2027-01-01. Local task record commit 5175c46e79cb04c2e62b42bab73f1a2b4d51e9e1a008c858ffbb84dec1582cfc. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/Noi",
-      "role": "Offline-first media playback, visual review, look-development, lens and motion workstation.",
-      "contribution": "Specify raw-pixel conformance review that separates HYR ARGB8888 evidence from creative look-development and defines deterministic metadata requirements.",
+      "role": "Offline media playback, visual review, look-development and raw-pixel inspection.",
+      "contribution": "Specify separate evidence for replay integrity, simulation checkpoints, raw renderer pixels and display-only grading.",
       "deliverables": [
-        "docs/HYR_ZIG_PIXEL_CONFORMANCE_REVIEW_V1.md"
+        "docs/HYR_REPLAY_RAW_FRAME_REVIEW_PROTOCOL_V1.md",
+        ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit 44bdf5dcc7ab365048ce39a92f44cadb516d0366fb8733198811c84a7f8db957 and local task-record commit 36e3378cc97d4b938cacb7db5b12e3c51410800be9f80d0b5d5656223bc0fc3f are on main; no Zig pixel verifier is claimed.",
+      "evidence": "Artifact commit 79bf9363910190e97ef123beab434e20cb760fb7e3fe9d1458e5d78072c415c8 on feat/hyr-replay-foundation-2027-01-01. Local task record commit 8100325c61b0ef0c267281fd439061ba9dec324e6718ff5ffdd3314710199384. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/Builder-UPT",
-      "role": "Local build planning, toolchain discovery, guarded execution, receipts and release packaging.",
-      "contribution": "Add a guarded C17 + Zig 0.17.1 execution plan with explicit formatting, test, CTest and fail-closed toolchain discovery commands.",
+      "role": "Build orchestration, guarded toolchain discovery, deterministic test execution and release packaging.",
+      "contribution": "Add a machine-readable C17 and Zig build/test plan with explicit commands, no Python requirement and fail-closed handling for missing tools.",
       "deliverables": [
-        "docs/HYR_ZIG_TOOLCHAIN_EXECUTION_PLAN_V1.md"
+        "examples/hyr-replay-zig-build-plan.v1.json",
+        ".portfolio/task.json"
       ],
-      "evidence": "Artifact commit a5c070cf81b624b135272a9bac604460e233564c6a752d8092430f2ed597ed48 and local task-record commit a1f73fce11329e5ce14a672b7b86cc20cd1d42c3804907af2af2d14dc9025994 are on main; plan execution/schema validation remain pending.",
+      "evidence": "Artifact commit 643d67fcf948a083bbd20b1d0cab4f05a5f732c008f0707fe9e1a216b0044e45 on feat/hyr-replay-foundation-2027-01-01. Local task record commit 9e0e1a868602918ed93aef3c730242d28e0ec8d536766c8f88e475aa1e377b55. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
       "status": "implemented"
     },
     {
       "repository": "Ivan-VHS/HopeYouRise",
-      "role": "Reusable game-engine project: authoritative bounded C17 runtime, deterministic simulation, CPU reference rendering and staged 2D/2.5D/3D foundations.",
-      "contribution": "Maintain the authoritative bounded C17 engine and add Zig 0.17.1 numerical/AABB conformance, optional CMake wiring, a dedicated Zig workflow, and a Python-excluding ZIP builder that packages the full HopeYouRise source plus role-fit artifacts and records from all 12 companion repositories.",
+      "role": "Authoritative bounded C17 reusable engine runtime, deterministic simulation, reference renderer, rollback and replay foundation.",
+      "contribution": "Add HYRRP1 little-endian replay encode/decode, revision metadata, bounded input/checkpoint validation, C17 regression tests, CMake integration, Zig-native build graph and maturity documentation.",
       "deliverables": [
-        "engine/hyr/zig/src/hyr.zig",
-        "engine/hyr/zig/README.md",
-        ".zigversion",
-        ".github/workflows/zig.yml",
+        "engine/hyr/include/hyr/hyr_replay.h",
+        "engine/hyr/src/replay.c",
+        "engine/hyr/tests/test_hyr_replay.c",
         "engine/hyr/CMakeLists.txt",
-        "docs/HYR_ZIG_NATIVE_PROFILE_V1.md",
-        "scripts/build_portfolio_bundle.sh",
-        "provenance/PORTFOLIO_BUNDLE_INPUTS_V1.tsv",
-        "portfolio/README.md",
-        ".github/workflows/portfolio-bundle.yml",
+        "build.zig",
+        "docs/REPLAY_ENVELOPE_V1.md",
+        "docs/IMPLEMENTATION_STATUS.md",
+        "docs/DETERMINISM_AND_REPLAY.md",
         ".portfolio/task.json"
       ],
-      "evidence": "Zig source commit 75a14c5aac6bbdc657c4d9871bfa3e214463f652b54fafe199cd060d09e89f1c; CMake Zig integration commit e8803a3f9f7f4e09fbc52bbd166c0b9ace89d17f96710f8b53ba789af32196e2; archive workflow commit ae8693bfeec629ddcc029f5aa885854139aed915667f7e73df288804d9bd4ac4; bundle script final sparse-checkout fix commit c9c2a70b2d061c11a496e870c99daaefb48f5f0ef621a28fbaf4e6890cf10ddd; local task record commit 47b05c4a447b34fd6e5db9e42d3590812b1482f4f14a4982d9171987c03f7a68. CI results and archive artifact publication remain pending.",
+      "evidence": "Artifact commit 1507ad6651a72a1d07098e2c449a77f966e01219e742a7213fb620e38f2848a6 on feat/hyr-replay-foundation-2027-01-01. Local task record commit aeb3f7516521d665629b8dd4d96f640dc838bee04a9744a57bcf0f11558a6e6e. Implementation artifacts are present; repository-specific test evidence and the final portfolio gate must be checked separately.",
       "status": "implemented"
     }
   ],
-  "completion_rule": "Do not mark this task verified until all 13 local records and deliverables are present; the HopeYouRise archive workflow successfully compiles/tests C17 and Zig 0.17.1, confirms the archive contains no Python artifacts, uploads the ZIP+SHA-256 artifact, and the Reaper portfolio validation gate passes on the recorded source heads."
+  "verification": {
+    "focused_c17_codec_tests": "pass",
+    "focused_address_undefined_sanitizer_tests": "pass",
+    "full_cmake_ctest": "pending",
+    "zig_build": "pending",
+    "zig_test": "pending",
+    "reaper_policy_conformance": "pending",
+    "github_pull_request_checks": "pending",
+    "portfolio_gate": "pending",
+    "notes": "The focused HYR replay codec test was compiled with strict C17 warnings-as-errors and run normally and with AddressSanitizer/UndefinedBehaviorSanitizer. The full repository suite was not run. Zig is not installed in the current local execution environment, so Zig build/test remains pending."
+  },
+  "completion_rule": "Do not mark verified or merge until all 13 repository task records and listed deliverables are present on their task branches, full HopeYouRise CMake/CTest is green, Zig 0.17.1 formatting/build/test is green on CI, Reaper replay policy conformance passes, all relevant PR checks are green, and the Reaper portfolio gate confirms the exact source heads and test receipts."
 }
