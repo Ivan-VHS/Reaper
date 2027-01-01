@@ -47,9 +47,9 @@ from .result import (
 )
 from .evolution import EvolutionEngine, EvolutionReport
 from .clife import (
-    AwakeningBranch, CLifeError, ClifeError, FaultEvent, FaultType, RuntimeState, Snapshot,
-    branch_awakening, handle_fault, load_snapshot, restore_snapshot,
-    save_snapshot, transition_steps,
+    CLifeError, ClifeError, Snapshot, RuntimeState, FaultEvent, FaultType,
+    AwakeningBranch, save_snapshot, load_snapshot, restore_snapshot,
+    branch_awakening, handle_fault, transition_steps,
 )
 from .runtime import Interpreter, run
 from .system_functions import OverrideAuthority, ReaperSystemFunctions, SystemFunctionError, WorkerBudgetExceeded
