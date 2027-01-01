@@ -65,3 +65,29 @@ python -m reaper examples/web_migration_contract_smoke.rpr
 ```
 
 The per-repository source inventories under `reaper/migration/` record every source path and Git blob SHA discovered on the default branch. Re-run the inventory after each source change; do not infer completion from file counts alone.
+
+
+## Audit snapshot — January 1, 2027
+
+The current default-branch inventory covers **13 repositories and 1,331 source files**. It includes `.html`, `.htm`, `.css`, `.js`, `.mjs` and `.webmanifest` files.
+
+| Repository | HTML/HTM | CSS | JS | MJS | Web manifests | Total |
+|---|---:|---:|---:|---:|---:|---:|
+| Pytyliki | 9 | 22 | 0 | 12 | 0 | 43 |
+| Reaper | 21 | 45 | 11 | 27 | 1 | 105 |
+| OPlague | 6 | 1 | 0 | 9 | 0 | 16 |
+| VentuSample | 6 | 2 | 0 | 10 | 0 | 18 |
+| DAK | 102 | 212 | 96 | 221 | 7 | 638 |
+| Kaskad | 10 | 31 | 1 | 24 | 0 | 66 |
+| SAM | 12 | 35 | 6 | 13 | 0 | 66 |
+| Kungen | 8 | 33 | 1 | 2 | 0 | 44 |
+| Potreby | 47 | 75 | 55 | 128 | 5 | 310 |
+| DIND | 4 | 6 | 1 | 0 | 0 | 11 |
+| Noi | 4 | 1 | 0 | 0 | 0 | 5 |
+| Builder-UPT | 4 | 1 | 0 | 0 | 0 | 5 |
+| HopeYouRise | 1 | 1 | 0 | 2 | 0 | 4 |
+| **Total** | **234** | **465** | **171** | **448** | **13** | **1,331** |
+
+These are source-file counts, not a count of active product screens. They include tests, tooling, design tokens, examples, archived/recovered paths and vendored integrations. The detailed source paths, Git blob SHAs, reserved Reaper target paths and scope classifications are recorded in each repository at `.vhs/reaper-web-source-inventory.v1.json`; the corresponding Reaper-readable inventory is `reaper-migration/web_source_inventory.v1.rpr`.
+
+**Migration status at this snapshot: inventory registered; source conversion and parity are not claimed.** The target paths in the inventories are reserved destinations, not files already materialized. All legacy sources remain in place. This is deliberate: current Reaper Web Frontend limitations around browser-side handler execution and full CSS compatibility make early deletion unsafe.
