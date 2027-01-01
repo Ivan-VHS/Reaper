@@ -7,11 +7,12 @@ The goal is one coherent product family: recognizable structure and quality acro
 
 ## Shared visual language
 
-- **Portfolio reference:** IVHS Triad 22 (Noir / Chalk / Signal Yellow) defines the shared palette vocabulary. Duck / Mora uses the strict black, white and yellow treatment. Other products keep their explicitly registered product themes; common components map semantic roles through local adapters instead of forcing a global recolor.
-- **Material language:** Future Luminous Functionalism — calm chassis, raised work surfaces, tactile controls, recessed data wells and useful information layers.
-- **Typography:** use the shared UTS-30 catalogue and semantic font roles. Prefer Inter for interface text and JetBrains Mono / IBM Plex Mono for code, identifiers and measurements. Display and script faces are accents, never substitutes for dense UI text.
-- **Geometry:** consume the local layout and native token adapters where available. Reuse spacing, radii, elevation and focus tokens instead of inventing per-screen values.
-- **Domain integrity:** preserve meaningful product accents, diagnostics, waveform/spectral colors, measurements, code syntax, severity and source evidence. Common chrome may unify; real data must not be cosmetically recolored.
+- [Sovereign Maximalism Constitution](SOVEREIGN_MAXIMALISM_CONSTITUTION_V1.md): art direction and visual asset fidelity across the product family. It raises the standard for material definition, depth, anatomy, composition and editorial finish without overriding semantic tokens, accessibility, runtime truth or product identity.
+- [IVHS Triad 22 — shared color system](IVHS_COLOR_SYSTEM_V1.md) and [machine-readable palette](ivhs-color-system-v1.json): black, white and signal yellow form the common visual foundation. Use semantic roles rather than one-off hex values.
+- [Native application tokens](native-application-2026.tokens.json): spacing, surfaces, radii, motion, typography fallbacks, icon geometry, accessibility and rendering guidance.
+- [Unified typography — UTS-30](TYPOGRAPHY_SYSTEM_V1.md), [font register](typography-v1.json), [CSS](typography-v1.css) and [Qt stylesheet](typography-v1.qss): one controlled type vocabulary for interface, editorial and code surfaces.
+- [Future Luminous Functionalism](FUTURE_LUMINOUS_FUNCTIONALISM_V1.md) and [material layer](future-luminous-functionalism-v1.css): depth and tactile treatment without decorative noise.
+- [Responsive layout contract](ui-resolution-layout-v2.json) and [CSS primitives](ui-resolution-layout-v2.css): fluid layouts and deliberate behavior across screen sizes.
 
 ## Composition rules
 
@@ -27,13 +28,14 @@ The goal is one coherent product family: recognizable structure and quality acro
 
 Applications should use the same interaction grammar where the platform allows it:
 
-- **Application shell:** stable title area, primary navigation and contextual actions.
-- **Workspace:** one dominant work surface with a predictable content hierarchy.
-- **Inspector:** secondary properties and metadata, separate from the primary task.
-- **Collections:** consistent search, filtering, sorting, empty states and selection behavior.
-- **Status:** concise label plus icon/shape where needed; never color alone.
-- **Feedback:** consistent loading, success, warning, error and destructive-confirmation patterns.
-- **Command surface:** predictable keyboard access and discoverable shortcuts where a command palette exists.
+- **Pytyliki:** diagnostics, hardware evidence and operator workbench.
+- **Reaper:** language tooling, compiler surfaces and Reaper Studio.
+- **OPlague:** device inventory, driver evidence and controlled lifecycle operations; retain its scoped product identity.
+- **VentuSample:** audio workstation and deterministic sample generation; preserve audio-domain colors and its product theme.
+- **DAK:** operating-system foundation with the Mora desktop shell; keep host-side and kernel capabilities clearly distinguished.
+- **Kaskad:** mathematical research, proof records and the K3 positional system.
+- **SAM:** merge orchestration and audit queues; keep terminal and log surfaces text-first.
+- **Kungen:** Shotokan learning and editorial training records; preserve the KUNGEN visual identity.
 
 These are shared patterns, not a mandate to make every product use the same screen layout.
 
