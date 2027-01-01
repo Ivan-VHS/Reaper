@@ -5,10 +5,16 @@
 #include <string.h>
 
 static int clip_valid(const HyrAudioClip *clip) {
-    return clip != NULL && clip->samples != NULL &&
-        clip->frame_count > 0u && clip->frame_count <= UINT32_MAX &&
-        clip->sample_rate > 0u && clip->sample_rate <= HYR_AUDIO_MAX_SAMPLE_RATE &&
-        (clip->channels == 1u || clip->channels == 2u);
+    if (clip == NULL || clip->samples == NULL ||
+        clip->frame_count == 0u || clip->frame_count > UINT32_MAX ||
+        clip->sample_rate == 0u || clip->sample_rate > HYR_AUDIO_MAX_SAMPLE_RATE ||
+        (clip->channels != 1u && clip->channels != 2u)) {
+        return 0;
+    }
+    /* The clip is borrowed through size_t indexing, so validate its addressable
+       sample count before multiplying frame and channel indices. */
+    return clip->frame_count <=
+        (uint64_t)(SIZE_MAX / ((size_t)clip->channels * sizeof(int16_t)));
 }
 
 static int pan_valid(int32_t pan_q15) {
