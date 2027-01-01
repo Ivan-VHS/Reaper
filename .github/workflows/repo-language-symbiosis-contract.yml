@@ -135,19 +135,3 @@ jobs:
             rm -f "$profile_file"
             echo "Validated ${repository} (${id})."
           done < <(jq -r '.repositories[] | [.id, .repository, .profile_path] | @tsv' "$registry")
-\t' read -r id repository profile_path; do
-            profile_file="$(mktemp)"
-            curl --fail --silent --show-error --location --retry 3 \
-              "https://raw.githubusercontent.com/${repository}/main/${profile_path}" -o "$profile_file"
-            npm exec --yes --package=ajv-cli@5 -- ajv validate --spec=draft2020 --strict=false -s "$schema" -d "$profile_file"
-            jq -e --arg repo "$repository" --arg id "$id" --argjson contracts "$contracts" '
-              .schema == "repo-language-symbiosis.repository.v1"
-              and .repository == $repo
-              and all(.provides[]; . as $contract | any($contracts[]; .id == $contract and (.providers | index($id)) != null))
-              and all(.consumes[]; . as $contract | any($contracts[]; .id == $contract and (.consumers | index($id)) != null))
-              and .extension_policy.live_grammar_mutation == false
-              and .extension_policy.runtime_code_loading == "verified-adapter-only"
-            ' "$profile_file" >/dev/null
-            rm -f "$profile_file"
-            echo "Validated ${repository} (${id})."
-          done < <(jq -r '.repositories[] | [.id, .repository, .profile_path] | @tsv' "$registry")
