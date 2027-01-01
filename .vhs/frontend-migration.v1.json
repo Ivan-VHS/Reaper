@@ -59,7 +59,9 @@
         "kontexa/web/app.js",
         "kontexa/web/app.css",
         "kontexa/web/cognition.js",
-        "kontexa/web/cognition.css"
+        "kontexa/web/cognition.css",
+        "kontexa/web/linguistics.js",
+        "kontexa/web/linguistics.css"
       ],
       "current_languages": [
         "html",
@@ -95,8 +97,18 @@
       "id": "design-tokens",
       "source_files": [
         "assets/identity/tokens.css",
+        "design-system/concept-visual-system.v1.css",
+        "design-system/east-coast-night-v1.css",
+        "design-system/future-luminous-functionalism-v1.css",
+        "design-system/ghost-cable/components.css",
+        "design-system/ghost-cable/tokens.css",
         "design-system/ivhs-color-system-v1.css",
-        "design-system/typography-v1.css"
+        "design-system/ivhs-concept-2027.css",
+        "design-system/ivhs-concept-surface.v2.css",
+        "design-system/mora/components.css",
+        "design-system/mora/tokens.css",
+        "design-system/typography-v1.css",
+        "design-system/ui-resolution-layout-v2.css"
       ],
       "current_languages": [
         "css"
@@ -107,6 +119,145 @@
       "target_contract": "ivhs-ui-ir-v1",
       "target_renderer": "pytyliki_native",
       "migration_phase": "token_extraction_pending"
+    },
+    {
+      "id": "memento-browser",
+      "source_files": [
+        "applications/memento/index.html",
+        "applications/memento/app.js",
+        "applications/memento/policy.js",
+        "applications/memento/sw.js",
+        "applications/memento/styles.css",
+        "applications/memento/styles-part-2.css",
+        "applications/memento/styles-part-3.css",
+        "applications/memento/styles-part-4.css"
+      ],
+      "current_languages": [
+        "html",
+        "javascript",
+        "css"
+      ],
+      "current_renderer": "browser_dom",
+      "status": "legacy_compatibility",
+      "target_language": "reaper",
+      "target_contract": "ivhs-ui-ir-v1",
+      "target_renderer": "pytyliki_native",
+      "migration_phase": "inventory_only"
+    },
+    {
+      "id": "reaper-public-site",
+      "source_files": [
+        "site/index.html"
+      ],
+      "current_languages": [
+        "html"
+      ],
+      "current_renderer": "browser_dom",
+      "status": "legacy_compatibility",
+      "target_language": "reaper",
+      "target_contract": "ivhs-ui-ir-v1",
+      "target_renderer": "pytyliki_native",
+      "migration_phase": "scene_mapped_renderer_pending"
+    },
+    {
+      "id": "mini-apps-deck",
+      "source_files": [
+        "mini-apps/index.html"
+      ],
+      "current_languages": [
+        "html"
+      ],
+      "current_renderer": "browser_dom",
+      "status": "legacy_compatibility",
+      "target_language": "reaper",
+      "target_contract": "ivhs-ui-ir-v1",
+      "target_renderer": "pytyliki_native",
+      "migration_phase": "scene_mapped_renderer_pending"
+    },
+    {
+      "id": "design-system-previews",
+      "source_files": [
+        "design-system/ghost-cable/preview.html",
+        "design-system/mora/preview.html"
+      ],
+      "current_languages": [
+        "html"
+      ],
+      "current_renderer": "browser_dom",
+      "status": "legacy_compatibility",
+      "target_language": "reaper",
+      "target_contract": "ivhs-ui-ir-v1",
+      "target_renderer": "pytyliki_native",
+      "migration_phase": "scene_mapped_renderer_pending"
+    },
+    {
+      "id": "documentation-pages",
+      "source_files": [
+        "docs/reaper2-launcher/index.html",
+        "docs/reaper2-launcher/launcher.css",
+        "docs/resource-allocation-500-uah.html"
+      ],
+      "current_languages": [
+        "html",
+        "css"
+      ],
+      "current_renderer": "browser_dom",
+      "status": "legacy_compatibility",
+      "target_language": "reaper",
+      "target_contract": "ivhs-ui-ir-v1",
+      "target_renderer": "pytyliki_native",
+      "migration_phase": "scene_mapped_renderer_pending"
+    },
+    {
+      "id": "browser-editor-extension",
+      "source_files": [
+        "editors/browser/content.js",
+        "editors/browser/theme.css"
+      ],
+      "current_languages": [
+        "javascript",
+        "css"
+      ],
+      "current_renderer": "browser_extension_dom",
+      "status": "legacy_compatibility",
+      "target_language": "reaper",
+      "target_contract": "ivhs-ui-ir-v1",
+      "target_renderer": "pytyliki_native",
+      "migration_phase": "inventory_only"
+    },
+    {
+      "id": "generated-web-host",
+      "source_files": [
+        "runtime/web/reaper_web_host.template.js",
+        "runtime/web/reaper_web_host.css"
+      ],
+      "current_languages": [
+        "javascript",
+        "css"
+      ],
+      "current_renderer": "generated_browser_host",
+      "status": "compatibility_host_template",
+      "target_language": "reaper",
+      "target_contract": "ivhs-ui-ir-v1",
+      "target_renderer": "generated_host_artifact",
+      "migration_phase": "generated_compatibility_surface"
     }
-  ]
+  ],
+  "asset_inventory": {
+    "schema": "reaper.frontend-asset-inventory.v1",
+    "source_module": "web-surfaces/frontend-assets.rpr",
+    "verification_test": "tests/frontend_asset_inventory.rpr",
+    "counts": {
+      "html": 9,
+      "css": 24,
+      "javascript": 9,
+      "legacy_authored_sources": 40,
+      "compatibility_host_templates": 2,
+      "reaper_studio_python_sources": 4,
+      "tracked_frontend_assets": 42,
+      "total_inventory_paths": 46
+    },
+    "verification_state": "pending_pull_request_ci",
+    "retirement_state": "no_legacy_sources_retired"
+  }
 }

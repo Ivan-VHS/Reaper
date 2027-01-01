@@ -1,10 +1,18 @@
 # Run: python -m reaper applications/web_surface_migration/checks.rpr
 import "domain.rpr" as migration
 import "../../frameworks/native_ui_scene_v1.rpr" as ui
+import "../../web-surfaces/frontend-assets.rpr" as frontend_assets
 
 assert(migration["contract_valid"](), "all migrated scenes and source routes must validate")
 assert(migration["scene_count"]() == 14, "fourteen unique page surfaces must be defined")
 assert(migration["source_path_count"]() == 21, "all twenty-one HTML paths must be accounted for")
+assert(frontend_assets["inventory_valid"](), "every tracked Reaper frontend asset must be indexed")
+assert(frontend_assets["source_count"]() == 42, "all 42 HTML/CSS/JS assets must be accounted for")
+assert(frontend_assets["count_kind"]("html") == 9, "all nine HTML sources must be inventoried")
+assert(frontend_assets["count_kind"]("css") == 24, "all twenty-four CSS sources must be inventoried")
+assert(frontend_assets["count_kind"]("js") == 9, "all nine JavaScript sources must be inventoried")
+assert(frontend_assets["count_origin"]("legacy-authored") == 40, "legacy authored assets remain in the compatibility window")
+assert(frontend_assets["count_origin"]("compatibility-host-template") == 2, "generated browser host templates remain separately classified")
 
 each scene_id in migration["scene_ids"]() {
     make scene := migration["scene"](scene_id)
