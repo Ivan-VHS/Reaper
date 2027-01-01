@@ -37,6 +37,7 @@ add_library(hyr STATIC
     src/physics.c
     src/rollback.c
     src/scene.c
+    src/scene_graph.c
     src/techniques.c
 )
 target_include_directories(hyr PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
