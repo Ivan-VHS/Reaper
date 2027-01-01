@@ -1,4 +1,6 @@
-# Reaper `.rpr` Task Evolution Agent v1
+> **Authority:** Canonical work and ordering are governed by [SOVEREIGN-ROADMAP.md](../SOVEREIGN-ROADMAP.md). The agent is a local bounded executor, not a remote GitHub portfolio writer or autonomous merger.
+
+# Reaper Task Evolution Agent — Local Execution Specification v1
 
 The evolution agent is a local host for **Reaper-native improvement tasks**. The task logic is authored in `.rpr`; the host supplies a bounded source snapshot, runs the task, validates the proposed edits, and optionally applies them.
 
