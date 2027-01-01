@@ -19,7 +19,7 @@ The module is pure Reaper source. It performs deterministic catalog lookup and c
 | Reaper | 5 | Language, diagnostics, toolchain and ImageForge |
 | OPlague | 5 | Windows device/driver safety and release compliance |
 | VentuSample | 5 | Sample creation, chopping, sound design, metering and print |
-| DAK / DAK OS | 5 | DAK architecture, kernel, ABI, Mora and release integration |
+| DAK / Duck OS | 5 | Duck architecture, kernel, ABI, Mora and release integration |
 | Kaskad | 5 | K3 research, proofs, finite experiments and publication |
 | SAM | 5 | GitHub merge gate, queue, actuator policy and receipts |
 | Kungen | 5 | Karate learning, technique, kata, practice and handbook |
@@ -27,7 +27,7 @@ The module is pure Reaper source. It performs deterministic catalog lookup and c
 | DIND | 5 | Film direction, storyboards, character bible, continuity and delivery |
 | **Total** | **50** | **10 domains** |
 
-The canonical operating-system name is **DAK**. DAK is the repository identifier; it is not the OS product name.
+The canonical operating-system name is **Duck**. DAK is the repository identifier; it is not the OS product name.
 
 ## Shared ChatGPT skill palette
 

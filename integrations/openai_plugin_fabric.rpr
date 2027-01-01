@@ -35,11 +35,11 @@ export make OPF_PLUGINS := [
     ["ventusample-meter-room", "VentuSample", "VentuSample Meter Room", "Mix measurement and audio-quality interpretation", "media-production,analytics-data,learning-tutoring,testing-quality,documentation"],
     ["ventusample-print-master", "VentuSample", "VentuSample Print Master", "Deterministic offline audio render and delivery", "media-production,planning-strategy,testing-quality,documentation,knowledge-notes"],
 
-    ["duck-architecture-navigator", "DAK", "DAK Architecture Navigator", "DAK OS ownership, architecture and maturity navigation", "system-development,code-engineering,learning-tutoring,knowledge-notes,documentation"],
-    ["duck-kernel-bringup", "DAK", "DAK Kernel Bring-up", "DAK kernel, boot and target bring-up", "system-development,code-engineering,testing-quality,planning-strategy,documentation"],
-    ["duck-abi-userspace", "DAK", "DAK ABI & Userspace", "DAK ABI, ELF loader and userspace contracts", "system-development,code-engineering,testing-quality,documentation,learning-tutoring"],
-    ["duck-mora-desktop", "DAK", "DAK Mora Desktop", "Mora desktop, window manager and shell design", "design-visualization,system-development,brainstorming-creativity,planning-strategy,documentation"],
-    ["duck-release-integrator", "DAK", "DAK Release Integrator", "DAK system build, boot, desktop and package release review", "system-development,testing-quality,planning-strategy,security-risk,documentation"],
+    ["duck-architecture-navigator", "DAK", "Duck Architecture Navigator", "Duck OS ownership, architecture and maturity navigation", "system-development,code-engineering,learning-tutoring,knowledge-notes,documentation"],
+    ["duck-kernel-bringup", "DAK", "Duck Kernel Bring-up", "Duck kernel, boot and target bring-up", "system-development,code-engineering,testing-quality,planning-strategy,documentation"],
+    ["duck-abi-userspace", "DAK", "Duck ABI & Userspace", "Duck ABI, ELF loader and userspace contracts", "system-development,code-engineering,testing-quality,documentation,learning-tutoring"],
+    ["duck-mora-desktop", "DAK", "Duck Mora Desktop", "Mora desktop, window manager and shell design", "design-visualization,system-development,brainstorming-creativity,planning-strategy,documentation"],
+    ["duck-release-integrator", "DAK", "Duck Release Integrator", "Duck system build, boot, desktop and package release review", "system-development,testing-quality,planning-strategy,security-risk,documentation"],
 
     ["kaskad-research-navigator", "Kaskad", "Kaskad Research Navigator", "K3 research corpus and claim-status navigation", "science-math,research-search,knowledge-notes,analytics-data,documentation"],
     ["kaskad-proof-desk", "Kaskad", "Kaskad Proof Desk", "Mathematical derivation and proof-obligation review", "science-math,learning-tutoring,writing-editing,testing-quality,documentation"],
