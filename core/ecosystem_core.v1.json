@@ -3,9 +3,9 @@
   "version": "1.0.0",
   "host_repository": "Ivan-VHS/Reaper",
   "standalone": true,
-  "python_policy": "retired",
+  "python_policy": "TRANSITIONAL_COMPATIBILITY_ONLY",
   "legacy_policy": "preserved_until_parity_pass",
-  "subsystem_count": 11,
+  "subsystem_count": 12,
   "subsystems": [
     {
       "subsystem": "kernel_abi",
@@ -83,6 +83,13 @@
       "source_repo": "Ivan-VHS/Potreby",
       "native_target": "x86_64",
       "purpose": "Core simulation loop timing and asset integrity layer"
+    },
+    {
+      "subsystem": "game_engine",
+      "addon_id": "reaper.addon.hope_you_rise",
+      "source_repo": "Ivan-VHS/HopeYouRise",
+      "native_target": "x86_64",
+      "purpose": "Reusable deterministic C17 game engine: entities, fixed-step simulation, CPU renderer, collision, input and rollback primitives"
     }
   ]
 }
