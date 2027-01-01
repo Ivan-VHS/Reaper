@@ -1,8 +1,10 @@
 # HopeYouRise game audio policy v1.
-# The native HYR module executes the bounded mixer; Reaper owns cue policy.
+# Reaper validates gameplay audio events; VentuSample owns PCM mixing and rendering.
 
 export make HYR_AUDIO_SCHEMA := "hope-you-rise.audio/v1"
+export make HYR_AUDIO_PROVIDER_SCHEMA := "ventusample.game-audio/v1"
 export make HYR_AUDIO_MAX_VOICES := 64
+export make HYR_AUDIO_MAX_BLOCK_FRAMES := 2048
 export make HYR_AUDIO_MAX_COMMANDS := 256
 export make HYR_AUDIO_BUSES := [
     "master", "music", "sfx", "voice",
@@ -54,4 +56,13 @@ export craft hyr_audio_sequence_accept(previous_sequence, next_sequence) {
         yield false
     }
     yield next_sequence > previous_sequence
+}
+
+export craft hyr_audio_contract_valid() {
+    yield HYR_AUDIO_SCHEMA == "hope-you-rise.audio/v1" and
+        HYR_AUDIO_PROVIDER_SCHEMA == "ventusample.game-audio/v1" and
+        HYR_AUDIO_MAX_VOICES == 64 and
+        HYR_AUDIO_MAX_COMMANDS == 256 and
+        HYR_AUDIO_MAX_BLOCK_FRAMES == 2048 and
+        size(HYR_AUDIO_BUSES) == 8
 }
