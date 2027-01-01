@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "task_id": "2027-01-01-all-repositories-zero-na-rollout",
-  "title": "Install mandatory ALL-REPOSITORIES / ZERO-N/A execution mechanism",
+  "task_id": "2027-01-01-hyr-engine-consolidation",
+  "title": "Consolidate HopeYouRise game-engine runtime and portfolio integration",
   "state": "implemented",
   "registry_source": "GitHub connected account inventory",
   "inventory_checked_at": "2027-01-01",
@@ -24,190 +24,151 @@
     {
       "repository": "Ivan-VHS/Pytyliki",
       "role": "C11 processor diagnostics, read-only hardware discovery, bounded measurement and native systems workbench.",
-      "contribution": "Adopt and enforce the portfolio execution standard in the context and workflow of Pytyliki; establish a role-specific participation lens and require a verifiable per-task deliverable.",
+      "contribution": "Produce a read-only target benchmark profile for HYR fixed-step simulation, stable draw-list generation, CPU ARGB8888 rendering and bounded collision workloads; preserve processor inventory provenance and avoid host reconfiguration.",
       "deliverables": [
-        "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
-        "SYSTEM_CONTEXT.prompt",
-        ".portfolio/task.json",
-        ".github/workflows/portfolio-task.yml"
+        "docs/HYR_CPU_REFERENCE_BENCHMARK_PROFILE_V1.md"
       ],
-      "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
+      "evidence": "Artifact commit 888434e969284c4076b41c0c862c1ba7306b1ed9 and local task-record commit 61f67d61746d965af6ceb5b0764fcdfbed20ad23 are on main; runtime benchmark itself remains a future measured run.",
       "status": "implemented",
-      "task_id": "2027-01-01-all-repositories-zero-na-rollout"
+      "task_id": "2027-01-01-hyr-engine-consolidation"
     },
     {
       "repository": "Ivan-VHS/Reaper",
       "role": "Flow-first programming language, compiler/toolchain, runtime and Studio; canonical portfolio task orchestrator.",
-      "contribution": "Adopt and enforce the portfolio execution standard in the context and workflow of Reaper; establish a role-specific participation lens and require a verifiable per-task deliverable.",
+      "contribution": "Coordinate the 13-repository HYR engine consolidation, preserve Reaper policy ownership, update the canonical work order and expose explicit local and remote verification semantics.",
       "deliverables": [
-        "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
-        "SYSTEM_CONTEXT.prompt",
+        "docs/HYR_ENGINE_CONSOLIDATION_PORTFOLIO_V1.md",
         "portfolio-work-order.json",
         ".portfolio/task.json",
-        "tools/portfolio_work_order_gate.py",
-        ".github/workflows/portfolio-work-order.yml",
-        "IVAN_VHS_STYLE_MANIFESTO.md",
-        "docs/IVAN_VHS_PORTFOLIO_INDEX.md"
+        "tools/portfolio_work_order_gate.py"
       ],
-      "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
+      "evidence": "Artifact commit b6da98f7da9fa650f6887a66732296b6f7141df6 is on main; local task record is updated; global gate execution is pending.",
       "status": "implemented",
-      "task_id": "2027-01-01-all-repositories-zero-na-rollout"
+      "task_id": "2027-01-01-hyr-engine-consolidation"
     },
     {
       "repository": "Ivan-VHS/OPlague",
       "role": "Windows device, driver and package inspection with explicit safety and evidence boundaries.",
-      "contribution": "Adopt and enforce the portfolio execution standard in the context and workflow of OPlague; establish a role-specific participation lens and require a verifiable per-task deliverable.",
+      "contribution": "Define a non-mutating graphics-device and driver evidence boundary for HYR backend admission, distinguishing inventory metadata from verified runtime GPU capability.",
       "deliverables": [
-        "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
-        "SYSTEM_CONTEXT.prompt",
-        ".portfolio/task.json",
-        ".github/workflows/portfolio-task.yml"
+        "docs/HYR_GRAPHICS_DEVICE_EVIDENCE_BOUNDARY_V1.md"
       ],
-      "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
+      "evidence": "Artifact commit 8c66953d4ad3b14f27a54a44729f17e5002ddb63 and local task-record commit b82e787a69624b1086083e13d23cb55036bd9430 are on main; no hardware probe is claimed.",
       "status": "implemented",
-      "task_id": "2027-01-01-all-repositories-zero-na-rollout"
+      "task_id": "2027-01-01-hyr-engine-consolidation"
     },
     {
       "repository": "Ivan-VHS/VentuSample",
       "role": "Sole owner of audio production, sample creation, DSP, offline rendering and music workstation capabilities.",
-      "contribution": "Adopt and enforce the portfolio execution standard in the context and workflow of VentuSample; establish a role-specific participation lens and require a verifiable per-task deliverable.",
+      "contribution": "Define the semantic game-audio cue handoff from committed simulation events to VentuSample-owned asset mapping, DSP, offline rendering and device output; keep audio runtime outside HYR.",
       "deliverables": [
-        "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
-        "SYSTEM_CONTEXT.prompt",
-        ".portfolio/task.json",
-        ".github/workflows/portfolio-task.yml"
+        "docs/HYR_GAME_AUDIO_CUE_HANDOFF_V1.md"
       ],
-      "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
+      "evidence": "Artifact commit 2f83331afef37a4c13c5c9627aa923eb9eff75d1 and local task-record commit 173153a629f96eb720f37d13c5abf49706324c4b are on main; no audio rendering test is claimed.",
       "status": "implemented",
-      "task_id": "2027-01-01-all-repositories-zero-na-rollout"
+      "task_id": "2027-01-01-hyr-engine-consolidation"
     },
     {
       "repository": "Ivan-VHS/DAK",
       "role": "Duck operating-system project: kernel, platform contracts, desktop shell and system integration; repository slug remains DAK.",
-      "contribution": "Adopt and enforce the portfolio execution standard in the context and workflow of DAK; establish a role-specific participation lens and require a verifiable per-task deliverable.",
+      "contribution": "Reconcile the Duck user-space host transaction for HYR clock, ordered input, session authority, validated surface and presentation; preserve DAK source licensing and avoid kernel coupling.",
       "deliverables": [
-        "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
-        "SYSTEM_CONTEXT.prompt",
-        ".portfolio/task.json",
-        ".github/workflows/portfolio-task.yml"
+        "docs/HYR_HOST_INTEGRATION_RECONCILIATION_V1.md"
       ],
-      "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
+      "evidence": "Artifact commit 7c00e0d9afe5062b2539b1cd5ac885d13e13b8b8 and local task-record commit c8a79c693cd3645f159585fe9aaa6585f94ef9d1 are on main; provider conformance is not claimed.",
       "status": "implemented",
-      "task_id": "2027-01-01-all-repositories-zero-na-rollout"
+      "task_id": "2027-01-01-hyr-engine-consolidation"
     },
     {
       "repository": "Ivan-VHS/Kaskad",
       "role": "Mathematical research corpus, exact finite arithmetic, formal claims and reproducible computational evidence.",
-      "contribution": "Adopt and enforce the portfolio execution standard in the context and workflow of Kaskad; establish a role-specific participation lens and require a verifiable per-task deliverable.",
+      "contribution": "Specify exact Q16.16 rational representation, overflow and rounding obligations, reference-oracle evidence and finite property tests for engine numeric contracts.",
       "deliverables": [
-        "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
-        "SYSTEM_CONTEXT.prompt",
-        ".portfolio/task.json",
-        ".github/workflows/portfolio-task.yml"
+        "docs/07-applied-models/HYR_Q16_16_REPRODUCIBLE_NUMERIC_PROFILE_V1.md"
       ],
-      "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
+      "evidence": "Artifact commit 8016b944f5081042d5ba4a1dd06bd2daff3c80c3 and local task-record commit 4eb4441f33d4e60ba1c7f67f672c96b2dd77e4aa are on main; no unrestricted proof is claimed.",
       "status": "implemented",
-      "task_id": "2027-01-01-all-repositories-zero-na-rollout"
+      "task_id": "2027-01-01-hyr-engine-consolidation"
     },
     {
       "repository": "Ivan-VHS/SAM",
       "role": "Guarded GitHub delivery, pull-request policy, merge queue, audit and repository orchestration.",
-      "contribution": "Adopt and enforce the portfolio execution standard in the context and workflow of SAM; establish a role-specific participation lens and require a verifiable per-task deliverable.",
+      "contribution": "Define an auditable, idempotent cross-repository delivery receipt for the HYR task, recording task IDs, branch heads, artifact digests and actual CI conclusions without bypassing GitHub protections.",
       "deliverables": [
-        "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
-        "SYSTEM_CONTEXT.prompt",
-        ".portfolio/task.json",
-        ".github/workflows/portfolio-task.yml"
+        "docs/engineering/HYR_PORTFOLIO_DELIVERY_RECEIPT_V1.md"
       ],
-      "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
+      "evidence": "Artifact commit b2f595c7388e74391ecca52da6e19f4a49854b63295a7f367c65f08e65455e7c and local task-record commit 4496a8d7f280b3bf1a95b26e77c6ab0dac84667bece5d2fcb876e4e51f80fecd are on main; delivery reconciliation not yet run.",
       "status": "implemented",
-      "task_id": "2027-01-01-all-repositories-zero-na-rollout"
+      "task_id": "2027-01-01-hyr-engine-consolidation"
     },
     {
       "repository": "Ivan-VHS/Kungen",
       "role": "Karate school methodology, curriculum, handbook, safeguarding and learning materials.",
-      "contribution": "Adopt and enforce the portfolio execution standard in the context and workflow of Kungen; establish a role-specific participation lens and require a verifiable per-task deliverable.",
+      "contribution": "Add an instructor-led frame and timing literacy lesson using safe movement observation, integer-frame measurement and reflection without importing game characters or fictional combat techniques into the school curriculum.",
       "deliverables": [
-        "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
-        "SYSTEM_CONTEXT.prompt",
-        ".portfolio/task.json",
-        ".github/workflows/portfolio-task.yml"
+        "docs/curriculum/hyr-frame-and-timing-literacy-module.md"
       ],
-      "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
+      "evidence": "Artifact commit a4ec2753a10b225ee5cb5eb262e2912d656ed48df5a0c2c56003eeb7ec5ef4c4 and local task-record commit 0151573da59bd7ad2fcd9a25edf5a26b38ef7814dbc071aa43a960f7235b626d are on main; lesson delivery is not asserted.",
       "status": "implemented",
-      "task_id": "2027-01-01-all-repositories-zero-na-rollout"
+      "task_id": "2027-01-01-hyr-engine-consolidation"
     },
     {
       "repository": "Ivan-VHS/Potreby",
       "role": "Native C++20 fighting-game implementation, gameplay systems, content contracts and deterministic game tests.",
-      "contribution": "Adopt and enforce the portfolio execution standard in the context and workflow of Potreby; establish a role-specific participation lens and require a verifiable per-task deliverable.",
+      "contribution": "Sharpen the existing Potreby-to-HYR consumer boundary with an immutable post-tick snapshot envelope, stale-generation handling, read-only presentation and replay-preservation acceptance tests.",
       "deliverables": [
-        "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
-        "SYSTEM_CONTEXT.prompt",
-        ".portfolio/task.json",
-        ".github/workflows/portfolio-task.yml"
+        "04-GDD-and-Roadmaps/HYR_READ_ONLY_PRESENTATION_HANDOFF_V2.md"
       ],
-      "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
+      "evidence": "Artifact commit ff581289ef72f9084f6203515286ec3c5d0bb3ebc7685454b56b83acd123e175 and local task-record commit 5edd599c3230cc3d65b2c834d30e35266f8528c35aed7333f8a7669eb25e24aa are on main; no runtime integration test is claimed.",
       "status": "implemented",
-      "task_id": "2027-01-01-all-repositories-zero-na-rollout"
+      "task_id": "2027-01-01-hyr-engine-consolidation"
     },
     {
       "repository": "Ivan-VHS/DIND",
       "role": "Video and animation production planning, scene/shot manifests, dependency graphs and authorized execution adapters.",
-      "contribution": "Adopt and enforce the portfolio execution standard in the context and workflow of DIND; establish a role-specific participation lens and require a verifiable per-task deliverable.",
+      "contribution": "Define a versioned HYR animation clip and event handoff into DIND's integer-frame animation pipeline, with explicit tick-rate conversion, ordering, digest and render-provider boundaries.",
       "deliverables": [
-        "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
-        "SYSTEM_CONTEXT.prompt",
-        ".portfolio/task.json",
-        ".github/workflows/portfolio-task.yml"
+        "integrations/hope-you-rise/hyr-animation-handoff.v1.json"
       ],
-      "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
+      "evidence": "Artifact commit 2cf0d7064967236e4451eb7ccd0871f1b3065fb9790a4d615132eb11f0804223 and local task-record commit a5268e822b26a86436157f5e7df58ddd5fb4bd5831b50e5ea50c99ff5167b066 are on main; no media render is claimed.",
       "status": "implemented",
-      "task_id": "2027-01-01-all-repositories-zero-na-rollout"
+      "task_id": "2027-01-01-hyr-engine-consolidation"
     },
     {
       "repository": "Ivan-VHS/Noi",
       "role": "Offline-first media playback, visual review, look-development, lens and motion workstation.",
-      "contribution": "Adopt and enforce the portfolio execution standard in the context and workflow of Noi; establish a role-specific participation lens and require a verifiable per-task deliverable.",
+      "contribution": "Establish a raw-pixel conformance and visual-review workflow for HYR CPU reference frames, separating exact renderer evidence from optional creative look-development transforms.",
       "deliverables": [
-        "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
-        "SYSTEM_CONTEXT.prompt",
-        ".portfolio/task.json",
-        ".github/workflows/portfolio-task.yml"
+        "docs/HYR_CPU_REFERENCE_FRAME_REVIEW_V1.md"
       ],
-      "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
+      "evidence": "Artifact commit 64e75a1b93f396dab56557ad693de2ee6f1e8108c920ba77cb180d4721ce5540 and local task-record commit bc097a9db6721167cadcd35b9691390a9690a1adb5c93eb46bc63270db9825ca are on main; visual comparison has not been run.",
       "status": "implemented",
-      "task_id": "2027-01-01-all-repositories-zero-na-rollout"
+      "task_id": "2027-01-01-hyr-engine-consolidation"
     },
     {
       "repository": "Ivan-VHS/Builder-UPT",
       "role": "Local build planning, toolchain discovery, guarded execution, receipts and release packaging.",
-      "contribution": "Adopt and enforce the portfolio execution standard in the context and workflow of Builder-UPT; establish a role-specific participation lens and require a verifiable per-task deliverable.",
+      "contribution": "Provide a schema-valid declarative CMake/CTest build plan for the standalone HYR C17 target, including explicit configure/build/test dependencies and conservative partial maturity.",
       "deliverables": [
-        "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
-        "SYSTEM_CONTEXT.prompt",
-        ".portfolio/task.json",
-        ".github/workflows/portfolio-task.yml"
+        "examples/hope-you-rise-engine.json"
       ],
-      "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
+      "evidence": "Artifact commit 41f6fde3520787bfb94ed13659339169edae5144e17de8515ec4932d6d669a81 and local task-record commit f1f6bab53771e81a56be111bcb77741f35d38fa171d6c6099cd59a47d4db7573 are on main; Builder-UPT plan execution and schema validation remain pending.",
       "status": "implemented",
-      "task_id": "2027-01-01-all-repositories-zero-na-rollout"
+      "task_id": "2027-01-01-hyr-engine-consolidation"
     },
     {
       "repository": "Ivan-VHS/HopeYouRise",
       "role": "Reusable game-engine project: standalone bounded C17 HYR runtime, deterministic simulation, CPU reference rendering and staged 2D/2.5D/3D foundations.",
-      "contribution": "Translate each portfolio task into an engine-owned runtime primitive, deterministic simulation or replay contract, bounded resource/asset fixture, renderer descriptor, native C17 test or explicit host-integration boundary; keep game-domain rules with consuming games and audio outside HYR.",
+      "contribution": "Consolidate the standalone bounded HYR C17 runtime, native tests, Reaper policy snapshots, staged 2D/2.5D/3D roadmap and explicit Duck/Potreby/VentuSample integration boundaries in the canonical engine repository.",
       "deliverables": [
-        "README.md",
-        "SYSTEM_CONTEXT.prompt",
-        "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
-        "docs/PORTFOLIO_TASK_INTEGRATION.md",
-        ".portfolio/task.json",
-        ".github/workflows/portfolio-task.yml"
+        "docs/HYR_ENGINE_PORTFOLIO_DELIVERY_V1.md",
+        "engine/hyr/CMakeLists.txt",
+        "engine/hyr/tests/test_hyr.c",
+        ".github/workflows/ci.yml"
       ],
-      "evidence": "GitHub repository content write/read verification; local task manifest and pull-request gate are installed.",
+      "evidence": "Engine import commit 03c6272700604a5b6b06b0f892b606058dfab088b1d45f67c53d027d862afb7f, artifact commit b7f4a9b05bd5633b8a30c21e0b08555badfe7a62a25bcc91fd35abe87e716244 and local task-record commit eb781352df08f017b4c7ba146f323f9ea5fdc3fce5fe82097cc76113ec000cb1 are on main; CTest/CI are pending.",
       "status": "implemented",
-      "task_id": "2027-01-01-all-repositories-zero-na-rollout"
+      "task_id": "2027-01-01-hyr-engine-consolidation"
     }
   ],
   "completion_rule": "Do not mark a future task complete until all 13 local records and deliverables are verified and this matrix passes the portfolio gate."
