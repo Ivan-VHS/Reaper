@@ -26,12 +26,12 @@ echo "=== Gate 1: Seed Gate ==="
   echo "HEAD=$(git rev-parse HEAD 2>/dev/null || echo unknown)"
   sha256sum \
     CMakeLists.txt \
-    include/reaper/stdlib_host.h \
+    src/include/reaper/stdlib_host.h \
     src/stdlib_host.c \
     tests/test_stdlib_host.c \
-    selfhost/compiler.rpr \
-    selfhost/compiler_pipeline.rpr \
-    examples/native/program.rpr \
+    src/selfhost/compiler.rpr \
+    src/selfhost/compiler_pipeline.rpr \
+    config/examples/native/program.rpr \
     tests/fixtures/dabi64_lir_smoke.rpr
 } | tee "${GATES_DIR}/01-seed.sha256"
 
@@ -56,14 +56,14 @@ for stage in stage1 stage2 stage3; do
     -DCMAKE_DISABLE_FIND_PACKAGE_Python3=TRUE
   cmake --build "${BUILD_ROOT}/${stage}" --parallel 2
   "${BUILD_ROOT}/${stage}/reaper-c" --version > "${GATES_DIR}/${stage}.version"
-  "${BUILD_ROOT}/${stage}/reaper-c" --tokens examples/native/program.rpr > "${GATES_DIR}/${stage}.tokens"
-  "${BUILD_ROOT}/${stage}/reaper-c" --emit-asm --target dak-dabi64-v1 examples/native/program.rpr -o "${GATES_DIR}/${stage}.s"
+  "${BUILD_ROOT}/${stage}/reaper-c" --tokens config/examples/native/program.rpr > "${GATES_DIR}/${stage}.tokens"
+  "${BUILD_ROOT}/${stage}/reaper-c" --emit-asm --target dak-dabi64-v1 config/examples/native/program.rpr -o "${GATES_DIR}/${stage}.s"
   cmp -s "${GATES_DIR}/${prev_stage}.s" "${GATES_DIR}/${stage}.s" 2>/dev/null || true
   prev_stage="${stage}"
 done
 "${BUILD_ROOT}/stage0/reaper-c" --version > "${GATES_DIR}/stage0.version"
-"${BUILD_ROOT}/stage0/reaper-c" --tokens examples/native/program.rpr > "${GATES_DIR}/stage0.tokens"
-"${BUILD_ROOT}/stage0/reaper-c" --emit-asm --target dak-dabi64-v1 examples/native/program.rpr -o "${GATES_DIR}/stage0.s"
+"${BUILD_ROOT}/stage0/reaper-c" --tokens config/examples/native/program.rpr > "${GATES_DIR}/stage0.tokens"
+"${BUILD_ROOT}/stage0/reaper-c" --emit-asm --target dak-dabi64-v1 config/examples/native/program.rpr -o "${GATES_DIR}/stage0.s"
 echo "PASS stage0->stage1->stage2->stage3" > "${GATES_DIR}/03-stage-chain.status"
 
 echo "=== Gate 4: Reproducibility Gate (byte-for-byte Stage2 vs Stage3) ==="
@@ -81,10 +81,10 @@ cmp -s "${GATES_DIR}/stage2.s" "${GATES_DIR}/stage3.s"
 echo "=== Gate 5: Conformance Gate (using Stage3 compiler) ==="
 cmake -P scripts/bootstrap_check.cmake \
   -DREAPER_COMPILER="${BUILD_ROOT}/stage3/reaper-c" \
-  -DREAPER_SOURCE=examples/native/program.rpr
+  -DREAPER_SOURCE=config/examples/native/program.rpr
 ctest --test-dir "${BUILD_ROOT}/stage3" --output-on-failure
 "${BUILD_ROOT}/stage3/reaper-stdlib-host-tests"
-"${BUILD_ROOT}/stage3/reaper-c" --check-program examples/native/program.rpr
+"${BUILD_ROOT}/stage3/reaper-c" --check-program config/examples/native/program.rpr
 "${BUILD_ROOT}/stage3/reaper-c" --run-dabi64-program tests/fixtures/dabi64_lir_smoke.rpr > "${GATES_DIR}/stage3-dabi64-lir.out"
 test -s "${GATES_DIR}/stage3-dabi64-lir.out"
 echo "PASS conformance-gate" > "${GATES_DIR}/05-conformance.status"
