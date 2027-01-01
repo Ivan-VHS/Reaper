@@ -1,8 +1,6 @@
 # Reaper cross-repository language unification v1
 
-> **Migration policy update (11 December 2026):** Reaper is now the only target source language for repository-owned executable behavior across all nine repositories. This document continues to describe domain ownership and adapter boundaries; it no longer authorizes permanent foreign-language application/system implementations. See the [Reaper-only source migration standard](REAPER_ONLY_SOURCE_MIGRATION_V1.md).
-
-**Status:** domain-adapter contract; the source-language target is superseded by [Reaper-only source migration v1](REAPER_ONLY_SOURCE_MIGRATION_V1.md)  
+**Status:** normative integration contract for the initial repository inventory; adapter implementations are tracked separately  
 **Snapshot:** 11 December 2026  
 **Machine-readable map:** `language/ecosystem-domain-map.v1.json`  
 **Schema:** `schemas/ecosystem-domain-map.v1.schema.json`
@@ -55,7 +53,7 @@ The authoritative first-pass inventory is in `language/ecosystem-domain-map.v1.j
 | Kaskad | `std.math.k3`, `std.math.exact` | Contract only | Exact finite K3 arithmetic and mathematical evidence |
 | Ynifed | `std.repository`, `std.decision`, `std.contract` | Contract only | Typed repository graph, decision archive and bounded contract checks |
 | MEMENTO | `std.records.rift`, `std.workspace` | Contract only | Typed local task/memo/alert records and workspace lifecycle |
-| SAM | `std.merge_queue`, `std.neuro` | Partial | Merge admission policy and bounded neural contracts |
+| SAM | `std.neuro` | Contract only | Bounded neural events and memory-record contracts |
 
 The namespace identifiers are proposed public names. Reaper's current module loader resolves source paths; this registry does not add a built-in `std.*` resolver or claim these paths can already be imported.
 

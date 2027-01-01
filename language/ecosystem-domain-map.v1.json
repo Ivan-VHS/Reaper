@@ -520,52 +520,51 @@
     },
     {
       "repository": "Ivan-VHS/SAM",
-      "role": "merge-queue mediation, CI admission policy and cross-language neural orchestration",
+      "role": "neural-system catalog, cognitive operations, memory ledger, orchestration and evidence contracts",
       "source_languages": [
-        "Reaper",
         "Go",
         "Python",
-        "C",
-        "C#",
-        "Erlang",
-        "Haskell",
-        "Kotlin",
-        "Malbolge",
-        "PHP",
-        "Rust",
-        "Swift",
-        "SQL",
-        "Lua"
+        "C11",
+        "Lua",
+        "Reaper"
       ],
       "namespaces": [
-        "std.merge_queue",
         "std.neuro"
       ],
-      "adapter_maturity": "partial",
+      "adapter_maturity": "contract-only",
       "source_anchors": [
         "README.md",
-        "policy/",
-        "cmd/mq-orchestrator/",
-        "neuro/",
         "src/",
-        "sql/"
+        "cmd/",
+        "neuro/",
+        "contracts/",
+        "tests/"
       ],
       "capabilities": [
         {
-          "id": "merge_queue.admission",
-          "maturity": "partial",
+          "id": "sam.neural_events",
+          "maturity": "contract-only",
           "effects": [
             "pure"
           ],
-          "contract": "Reaper domain contract validates CI state, human approvals, review-thread resolution, blocking labels, draft state, auto-merge intent and merge-method eligibility; GitHub mutations remain in the SAM controller"
+          "contract": "bounded neural event envelopes and deterministic metadata validation"
         },
         {
-          "id": "neuro.reference_contracts",
-          "maturity": "partial",
+          "id": "sam.memory_records",
+          "maturity": "contract-only",
+          "effects": [
+            "pure",
+            "database.local"
+          ],
+          "contract": "typed, bounded memory-entry records; persistence remains owned by the SAM implementation"
+        },
+        {
+          "id": "sam.cognitive_runtime",
+          "maturity": "planned",
           "effects": [
             "pure"
           ],
-          "contract": "bounded deterministic neural model contracts remain separate from provider execution, device access and host orchestration"
+          "contract": "the Reaper adapter does not claim to execute the SAM Go/Python cognitive engines"
         }
       ]
     }
