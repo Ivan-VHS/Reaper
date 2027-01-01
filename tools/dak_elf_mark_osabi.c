@@ -5,6 +5,7 @@
 #include <string.h>
 
 #define DAK_ELF_OSABI 0xd5u
+#define DAK_DABI64_NOTE_TYPE UINT32_C(0x44414249)
 #define ELF_HEADER_SIZE 64u
 #define ELF_PROGRAM_HEADER_SIZE 56u
 #define ELF_SECTION_HEADER_SIZE 64u
