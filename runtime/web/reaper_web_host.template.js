@@ -6,7 +6,7 @@
   const EVENT_NAMES = Object.freeze({
     click: "click", input: "input", change: "change", submit: "submit",
     focus: "focus", blur: "blur", key_down: "keydown", key_up: "keyup",
-    pointer_down: "pointerdown", pointer_up: "pointerup"
+    pointer_down: "pointerdown", pointer_up: "pointerup", pointer_move: "pointermove"
   });
   const TAGS = Object.freeze({
     screen: "section", stack: "div", row: "div", grid: "div",
