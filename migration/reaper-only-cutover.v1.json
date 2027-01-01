@@ -1,0 +1,84 @@
+{
+  "schema": "reaper.only-cutover.v1",
+  "status": "MIGRATION_REQUIRED",
+  "canonical_implementation_language": "Reaper",
+  "canonical_source_extension": ".rpr",
+  "policy": {
+    "runtime": "Reaper",
+    "compiler": "Reaper",
+    "standard_library": "Reaper",
+    "developer_tooling": "Reaper",
+    "tests_and_conformance": "Reaper",
+    "native_codegen_and_object_writers": "Reaper direct binary emission",
+    "build_package_install_release": "Reaper",
+    "platform_boundary": "OS ABI, CPU ISA, binary formats and firmware/device contracts only"
+  },
+  "forbidden_implementation_families": [
+    "Python: .py, .pyi, Python runtime, package metadata, workflow steps and test harnesses",
+    "C/C++: .c, .h, .cc, .cpp, .cxx, .hh, .hpp, .hxx and native runtime ownership",
+    "CMake: CMakeLists.txt, .cmake and CMake-driven build/test/release",
+    "External assembler/linker and foreign application-language runtime",
+    "Foreign-language automation, validation, generators and packaging scripts"
+  ],
+  "translated_reaper_markers": [
+    "# py-import:",
+    "# py-stmt:",
+    "# py-ann:",
+    "# py-assign:"
+  ],
+  "initial_inventory": {
+    "snapshot": "main branch Git tree inspected 2027-01-01",
+    "tracked_blobs": 6568,
+    "reaper_sources": 3164,
+    "c_sources": 528,
+    "c_headers": 247,
+    "additional_cpp_family_files": 4,
+    "cmake_build_definitions": 23,
+    "python_sources": 0,
+    "caveat": "Zero .py/.pyi files does not prove Python independence. Python metadata, workflow commands and Python translation markers remain."
+  },
+  "changed_authority": {
+    "file": "selfhost/compiler_authority.rpr",
+    "output": "reaper.verified-ir-artifact.v1",
+    "backend_language": "Reaper",
+    "status": "PARTIAL",
+    "note": "The public authority facade now returns canonical Reaper IR and no longer exposes compile_c17. The older C17 emitter inside compiler.rpr is still a retirement blocker."
+  },
+  "executable_gate": {
+    "source": "selfhost/reaper_only_cutover.rpr",
+    "tests": "selfhost/reaper_only_cutover_tests.rpr",
+    "report_schema": "reaper.only-cutover-report.v1",
+    "pass_conditions": [
+      "foreign_implementation_count == 0",
+      "host_translation_debt_count == 0"
+    ],
+    "limitation": "The gate classifies supplied tracked-file records; the Reaper-native Git inventory provider and clean-room invocation must still be completed."
+  },
+  "cutover_phases": [
+    {
+      "id": "R0_INVENTORY",
+      "goal": "Freeze source/build inventory and identify translation debt."
+    },
+    {
+      "id": "R1_CANONICAL_RUNTIME",
+      "goal": "Consolidate semantic authority, runtime, VM and standard library in idiomatic Reaper."
+    },
+    {
+      "id": "R2_NATIVE_TOOLCHAIN",
+      "goal": "Implement target codegen, object writing, linking, loading and runtime services in Reaper."
+    },
+    {
+      "id": "R3_DEVELOPER_DELIVERY",
+      "goal": "Replace CLI, Studio, LSP/DAP, build, tests, packages, installers and release with Reaper."
+    },
+    {
+      "id": "R4_VERIFIED_BOOTSTRAP",
+      "goal": "Prove signed stage-0 provenance and deterministic stage-1/stage-2 self-hosting without foreign toolchains."
+    },
+    {
+      "id": "R5_RETIREMENT",
+      "goal": "Delete foreign implementations and build systems only after parity and clean-room evidence."
+    }
+  ],
+  "retirement_rule": "No C/C++ or Python source, runtime, toolchain, CMake build dependency, or external assembler may remain in the final Reaper implementation. Platform ABIs and binary format specifications are contracts, not implementation languages."
+}
