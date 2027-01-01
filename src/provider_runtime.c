@@ -331,6 +331,37 @@ ReaperTypedStatus reaper_provider_runtime_invoke(
         &runtime->saturation, binding, arguments, argument_count, result);
 }
 
+static ReaperSaturationStatus provider_client_bind(
+    void *context, const char *contract_id, const char *provider_repository,
+    const char *consumer_repository, uint16_t abi_major, uint16_t minimum_abi_minor,
+    uint64_t allowed_effects, uint64_t granted_effects,
+    uint64_t granted_capabilities, ReaperSaturationBinding *binding
+) {
+    return reaper_provider_runtime_bind((const ReaperProviderRuntime *)context,
+        contract_id, provider_repository, consumer_repository, abi_major,
+        minimum_abi_minor, allowed_effects, granted_effects, granted_capabilities, binding);
+}
+static ReaperTypedStatus provider_client_invoke(
+    void *context, const ReaperSaturationBinding *binding,
+    const ReaperTypedValue *arguments, size_t argument_count, ReaperTypedValue *result
+) {
+    return reaper_provider_runtime_invoke((const ReaperProviderRuntime *)context,
+        binding, arguments, argument_count, result);
+}
+ReaperSaturationStatus reaper_provider_runtime_get_client(
+    ReaperProviderRuntime *runtime, ReaperProviderClientV1 *client
+) {
+    if (runtime == NULL || client == NULL || runtime->initialized == 0U ||
+        runtime->abi_version != REAPER_PROVIDER_RUNTIME_ABI_VERSION)
+        return REAPER_SATURATION_INVALID_ARGUMENT;
+    client->struct_size = (uint32_t)sizeof(*client);
+    client->abi_version = REAPER_PROVIDER_CLIENT_ABI_VERSION;
+    client->context = runtime;
+    client->bind = provider_client_bind;
+    client->invoke = provider_client_invoke;
+    return REAPER_SATURATION_OK;
+}
+
 void reaper_provider_runtime_destroy(ReaperProviderRuntime *runtime) {
     if (runtime == NULL || runtime->initialized == 0U) return;
     for (size_t index = runtime->module_count; index > 0U; --index) {
