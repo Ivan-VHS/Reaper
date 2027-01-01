@@ -62,9 +62,9 @@ class HopeYouRiseProductContractTests(unittest.TestCase):
     def test_gameplay_audio_policy_binds_to_the_single_provider(self) -> None:
         self.assertIn('HYR_AUDIO_PROVIDER_SCHEMA := "ventusample.game-audio/v1"', self.audio_policy)
         self.assertIn("hyr_audio_contract_valid", self.audio_policy)
-        self.assertRegex(self.audio_policy, r"HYR_AUDIO_MAX_VOICES\\s*:=\\s*64")
-        self.assertRegex(self.audio_policy, r"HYR_AUDIO_MAX_COMMANDS\\s*:=\\s*256")
-        self.assertRegex(self.audio_policy, r"HYR_AUDIO_MAX_BLOCK_FRAMES\\s*:=\\s*2048")
+        self.assertRegex(self.audio_policy, r"HYR_AUDIO_MAX_VOICES\s*:=\s*64")
+        self.assertRegex(self.audio_policy, r"HYR_AUDIO_MAX_COMMANDS\s*:=\s*256")
+        self.assertRegex(self.audio_policy, r"HYR_AUDIO_MAX_BLOCK_FRAMES\s*:=\s*2048")
 
         provider = self.manifest["audio"]
         self.assertEqual(provider["repository"], "Ivan-VHS/VentuSample")
@@ -96,7 +96,7 @@ class HopeYouRiseProductContractTests(unittest.TestCase):
 
     def test_standalone_build_contains_the_complete_non_audio_engine(self) -> None:
         targets = re.findall(
-            r"^\\s*add_(?:library|executable)\\s*\\(\\s*([^\\s)]+)",
+            r"^\s*add_(?:library|executable)\s*\\(\s*([^\s)]+)",
             self.cmake,
             re.MULTILINE,
         )
