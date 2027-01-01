@@ -99,6 +99,8 @@ Reaper `.rpr` is the canonical language and semantic source. The native C17 back
 
 The native C17 backend and self-host bootstrap are not yet feature-complete. The broad compatibility host is transitional; no native/self-hosting claim is made until the Python-absent acceptance gates pass.
 
+- [Portfolio-wide Reaper migration — 13 repositories](docs/REAPER_ECOSYSTEM_MIGRATION_V1.md)
+
 ## Reaper-first architecture
 
 Reaper (`.rpr`) is the canonical language for this repository's application logic, domain rules, workflow orchestration, validation, tests and developer tools. Native components are retained only for the documented platform, ABI, hardware, rendering, media or real-time boundaries. Python is not an accepted target dependency for shipped runtime or first-party tooling; remaining legacy paths are migration work and must be replaced behavior-first with parity evidence. See [Reaper-first architecture](docs/REAPER_FIRST_ARCHITECTURE_V1.md).
