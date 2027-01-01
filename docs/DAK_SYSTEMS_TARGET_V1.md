@@ -34,6 +34,13 @@ endianness, ET_REL, x86-64 machine, `.note.dak.abi`, then marks `EI_OSABI=0xD5`.
 This is an assembler bridge, not yet a freestanding compiler-owned object
 writer for the full Reaper language.
 
+The DAK kernel artifact pipeline now accepts DAK-marked ET_REL objects carrying
+a versioned `.note.dak.abi`, links the bounded static image through Reaper's
+ELF64 linker, adds a DAK `PT_NOTE`, and verifies the resulting ET_EXEC with the
+ELF loader's load-plan checks (including entry coverage and W^X). This proves
+object-to-image packaging for the accepted subset only; it does not create a
+Limine handoff entry, compile the complete kernel, or boot DAK.
+
 ## DAK systems ABI bridge
 
 The DAK-side `native/reaper/include/dak/reaper/systems_v1.h` contract provides
