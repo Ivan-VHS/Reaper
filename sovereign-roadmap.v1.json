@@ -218,7 +218,8 @@
         "BUPT-001",
         "BUPT-002",
         "BUPT-003",
-        "BUPT-004"
+        "BUPT-004",
+        "BUPT-005"
       ]
     },
     {
@@ -232,7 +233,8 @@
         "HYR-002",
         "HYR-003",
         "HYR-004",
-        "HYR-005"
+        "HYR-005",
+        "HYR-006"
       ]
     }
   ],
@@ -1360,6 +1362,43 @@
         "artifact_or_test_evidence"
       ],
       "risk": "high"
+    },
+    {
+      "id": "HYR-006",
+      "owner": "hope-you-rise",
+      "phase": "S5",
+      "title": "Stabilize HopeYouRise Studio editor-to-engine ABI and project contract",
+      "dependencies": [
+        "HYR-001",
+        "HYR-004"
+      ],
+      "acceptance": "editor/engine public ABI, version negotiation, native bridge ownership/lifecycle, project serialization and compatibility policy are documented and covered by native plus editor consumer fixtures; editor is not represented as GPU-capable without provider evidence",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "BUPT-005",
+      "owner": "builder-upt",
+      "phase": "S6",
+      "title": "Orchestrate reproducible HopeYouRise Studio editor and Zig toolchain release profiles",
+      "dependencies": [
+        "BUPT-001",
+        "BUPT-003",
+        "HYR-006"
+      ],
+      "acceptance": "C17 configure/build/full CTest, .NET 10 restore/build/publish, native bridge ABI match and clean-runner load, pinned Zig fmt/test, per-target status, tool versions, workflow IDs and SHA-256 artifact manifest are recorded on one tested commit; unsupported Windows/macOS targets are marked unconfigured, not passed",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
     }
   ]
 }
