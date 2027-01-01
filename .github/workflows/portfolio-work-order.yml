@@ -1,8 +1,16 @@
 name: Portfolio work-order gate
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".portfolio/task.json"
+      - "portfolio-work-order.json"
+      - "tools/portfolio_work_order_gate.py"
+      - ".github/workflows/portfolio-work-order.yml"
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -11,10 +19,17 @@ jobs:
   portfolio-contract:
     name: Validate all 13 repository contributions
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Set up Python for the Reaper portfolio verifier
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Validate local task, full matrix and remote repository records
         run: python3 tools/portfolio_work_order_gate.py
