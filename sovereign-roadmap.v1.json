@@ -69,7 +69,13 @@
         "RPR-004",
         "RPR-005",
         "RPR-006",
-        "RPR-007"
+        "RPR-007",
+        "RPR-008",
+        "RPR-009",
+        "RPR-010",
+        "RPR-011",
+        "RPR-012",
+        "RPR-013"
       ]
     },
     {
@@ -1545,6 +1551,116 @@
         "VS-011"
       ],
       "acceptance": "clean Windows/Linux release builds and CTest on named environments; Qt/optional branches and package manifests validate; UI smoke, keyboard/focus/reduced-motion evidence exists; artifact provenance is reproducible; architecture inventory matches source/tests; audio-production ownership stays exclusive to VentuSample",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "RPR-008",
+      "owner": "reaper",
+      "phase": "S1",
+      "title": "Verify the 66 × 5 framework programme as importable, tested Reaper modules",
+      "dependencies": [
+        "RPR-001",
+        "RPR-003"
+      ],
+      "acceptance": "each registered module resolves to an existing source path and stable API; imports run under resource limits; positive/negative fixtures, deterministic catalogue and exact source/CI evidence agree; the target of 330 modules is not met by empty files, names or generated filler",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "RPR-009",
+      "owner": "reaper",
+      "phase": "S1",
+      "title": "Close Reaper language edition 0.3–1.0 conformance slices",
+      "dependencies": [
+        "RPR-001",
+        "RPR-003"
+      ],
+      "acceptance": "type/data model, packages/modules, iteration, effects/concurrency and native stability are split into small versioned features; every feature has syntax, semantic, runtime/VM, backend, negative and migration tests; unsupported features remain explicitly unavailable",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "RPR-010",
+      "owner": "reaper",
+      "phase": "S1",
+      "title": "Qualify Semantic Core, typed IR, VM and backend parity",
+      "dependencies": [
+        "RPR-001",
+        "RPR-002",
+        "RPR-003"
+      ],
+      "acceptance": "shared source-mapped typed IR invariants are checked; interpreter/VM/native consumers agree for each declared feature; dominance, effects, ABI, object emission and target profile gaps are explicit; self-hosting builds are reproducible before bootstrap hosts are retired",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "RPR-011",
+      "owner": "reaper",
+      "phase": "S2",
+      "title": "Convert the 48-point engineering quality catalogue into executable acceptance gates",
+      "dependencies": [
+        "RPR-001",
+        "RPR-003",
+        "RPR-004"
+      ],
+      "acceptance": "all retained engineering requirements map to a real source boundary, test/check ID, evidence or an explicit unresolved gap; no roadmap row is called implemented from its name or design alone; safe execution, diagnostics, resources, FFI, packages and reproducibility are validated",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "RPR-012",
+      "owner": "reaper",
+      "phase": "S5",
+      "title": "Deliver the six Reaper-native application specifications through real contracts and tested capabilities",
+      "dependencies": [
+        "RPR-004",
+        "RPR-005"
+      ],
+      "acceptance": "Omni, Pomni, LoLo, PePe, Hyper-kinetic Charge and Judo have separate product/ownership boundaries, API contracts, user workflows and acceptance suites; no arbitrary source-line quota, placeholder or repeated scaffolding is counted as completion; privileged actions remain approval-gated",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "RPR-013",
+      "owner": "reaper",
+      "phase": "S3",
+      "title": "Qualify the Reaper Integration Layer low-level ABI and object/toolchain contracts",
+      "dependencies": [
+        "RPR-001",
+        "PYT-003"
+      ],
+      "acceptance": "RIL typed integer/pointer, memory, control flow, calling convention, LLVM IR, object/executable output and host bridge are tested against explicit targets; source maps, signedness/overflow, diagnostics and Reaper integration have deterministic fixtures; it does not become a second OS kernel or game engine",
       "status": "planned",
       "required_receipts": [
         "source_commit",
