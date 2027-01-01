@@ -1,0 +1,53 @@
+name: Reaper cross-repository provider mesh
+
+on:
+  pull_request:
+    paths:
+      - "tests/cross_repo_production_task_v1.rpr"
+      - ".github/workflows/provider-mesh.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  production-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout Reaper
+        uses: actions/checkout@v4
+      - name: Checkout DIND provider branch
+        uses: actions/checkout@v4
+        with:
+          repository: Ivan-VHS/DIND
+          ref: feature/reaper-provider-adapter-v1
+          path: .provider-workspace/DIND
+          persist-credentials: false
+      - name: Checkout VentuSample provider branch
+        uses: actions/checkout@v4
+        with:
+          repository: Ivan-VHS/VentuSample
+          ref: feature/reaper-provider-adapter-v1
+          path: .provider-workspace/VentuSample
+          persist-credentials: false
+      - name: Checkout Pytyliki provider branch
+        uses: actions/checkout@v4
+        with:
+          repository: Ivan-VHS/Pytyliki
+          ref: feature/reaper-provider-adapter-v1
+          path: .provider-workspace/Pytyliki
+          persist-credentials: false
+      - name: Checkout SAM provider branch
+        uses: actions/checkout@v4
+        with:
+          repository: Ivan-VHS/SAM
+          ref: feature/reaper-provider-adapter-v1
+          path: .provider-workspace/SAM
+          persist-credentials: false
+      - name: Install Reaper reference runtime
+        run: python -m pip install --no-deps -e .
+      - name: Check integrated Reaper program
+        run: python -m src.reaper --check tests/cross_repo_production_task_v1.rpr
+      - name: Execute cross-repository production plan
+        run: python -m src.reaper tests/cross_repo_production_task_v1.rpr

@@ -55,6 +55,19 @@ add_library(reaper_repo_fabric STATIC src/repo_fabric.c)
 target_include_directories(reaper_repo_fabric PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(reaper_repo_fabric PUBLIC reaper_sha256)
 
+# Versioned, bounded request/result framing for trusted local provider hosts.
+add_library(reaper_provider_transport STATIC src/provider_transport.c)
+target_include_directories(reaper_provider_transport PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(MSVC)
+    target_compile_options(reaper_provider_transport PRIVATE /W4)
+else()
+    target_compile_options(reaper_provider_transport PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+endif()
+
+if(UNIX)
+    target_sources(reaper_provider_transport PRIVATE src/provider_transport_posix.c)
+endif()
+
 # Runtime-sized automatic arrays make stack consumption input-dependent.
 # Reject them in every GNU/Clang-family C target to keep native memory bounds explicit.
 if(CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
@@ -2032,6 +2045,23 @@ if(REAPER_BUILD_TESTS)
     add_test(NAME native-ventusample-delivery-assurance-v1 COMMAND reaper-ventu-delivery-tests)
 endif()
 
+if(REAPER_BUILD_TESTS)
+    add_executable(reaper-provider-transport-tests tests/test_provider_transport.c)
+    target_link_libraries(reaper-provider-transport-tests PRIVATE reaper_provider_transport)
+    reaper_enable_native_test_assertions(reaper-provider-transport-tests)
+    add_test(NAME native-reaper-local-provider-transport-v1 COMMAND reaper-provider-transport-tests)
+endif()
+
+if(REAPER_BUILD_TESTS AND UNIX)
+    find_package(Threads REQUIRED)
+    add_executable(reaper-provider-posix-tests tests/test_provider_transport_posix.c)
+    target_link_libraries(reaper-provider-posix-tests PRIVATE reaper_provider_transport Threads::Threads)
+    reaper_enable_native_test_assertions(reaper-provider-posix-tests)
+    add_test(NAME native-reaper-local-provider-posix-stream-v1 COMMAND reaper-provider-posix-tests)
+endif()
+
+install(TARGETS reaper_provider_transport ARCHIVE DESTINATION lib)
+install(FILES include/reaper/provider_transport.h DESTINATION include/reaper)
 install(TARGETS reaper_ventu_delivery ARCHIVE DESTINATION lib)
 install(FILES include/reaper/ventu_delivery.h DESTINATION include/reaper)
 install(TARGETS reaper_fundamental_atoms ARCHIVE DESTINATION lib)
