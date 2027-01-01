@@ -1,0 +1,75 @@
+# Converted from Python: integrated/Reaper/reaper/apps/driver_manifest.py
+# Target language: Reaper (.rpr)
+
+# Build driver update candidates for a qualified host lifecycle hand-off.
+# py-import: from __future__ import annotations
+# py-import: import re
+# py-import: from typing import Any
+# py-import: from .application_input import ApplicationInputError, require_array, require_object, require_text
+make _VERSION := re["compile"]("^v?(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:[-+][0-9A-Za-z.-]+)?$")
+craft _version(value, label) {
+    make match_py := _VERSION["fullmatch"](value)
+    if (not match_py) {
+        # py-stmt: raise ApplicationInputError(f'{label} must use semantic version MAJOR.MINOR.PATCH')
+    }
+    # py-assign: major, minor, patch = (int(match.group(index)) for index in (1, 2, 3))
+    vary _tmp_assign := "(int(match.group(index)) for index in (1, 2, 3))"
+    make major := _tmp_assign[0]
+    make minor := _tmp_assign[1]
+    make patch := _tmp_assign[2]
+    make normalized := pick(value["startswith"]("v"), value[slice_range(1, nothing)], value)
+    make core := normalized["split"]("+", 1)[0]
+    make prerelease := pick(("-" in core), core["split"]("-", 1)[1], "")
+    if (not prerelease) {
+        yield [major, minor, patch, 1, []]
+    }
+    make identifiers := []
+    each identifier in prerelease["split"](".") {
+        if ((not identifier) or (identifier["isdecimal"]() and (len(identifier) > 1) and identifier["startswith"]("0"))) {
+            # py-stmt: raise ApplicationInputError(f'{label} contains an invalid semantic-version prerelease identifier')
+        }
+        make _ := identifiers["append"](pick(identifier["isdecimal"](), [0, int(identifier)], [1, identifier]))
+    }
+    yield [major, minor, patch, 0, tuple(identifiers)]
+}
+
+craft run(payload) {
+    make devices := require_array(payload, "devices")
+    make plan := []
+    vary skipped := 0
+    each _item in enumerate(devices) {
+        make device := require_object(item, "devices[" ++ text(index) ++ "]")
+        make enabled := device["get"]("enabled", true)
+        if (not isinstance(enabled, bool)) {
+            # py-stmt: raise ApplicationInputError(f'devices[{index}].enabled must be a boolean')
+        }
+        if (not enabled) {
+            change skipped := (skipped + 1)
+            continue
+        }
+        make hardware_id := require_text(device["get"]("hw_id"), "devices[" ++ text(index) ++ "].hw_id")
+        make name := require_text(device["get"]("name", hardware_id), "devices[" ++ text(index) ++ "].name")
+        make latest := require_text(device["get"]("latest_version"), "devices[" ++ text(index) ++ "].latest_version")
+        make latest_key := _version(latest, "devices[" ++ text(index) ++ "].latest_version")
+        make current_raw := device["get"]("driver_version", "")
+        if (not isinstance(current_raw, str)) {
+            # py-stmt: raise ApplicationInputError(f'devices[{index}].driver_version must be text')
+        }
+        make current := current_raw["strip"]()
+        if current {
+            make current_key := _version(current, "devices[" ++ text(index) ++ "].driver_version")
+            vary needs_update := (current_key < latest_key)
+        } else {
+            vary needs_update := true
+        }
+        if needs_update {
+            make priority := device["get"]("bus_priority", 100)
+            if (isinstance(priority, bool) or (not isinstance(priority, int))) {
+                # py-stmt: raise ApplicationInputError(f'devices[{index}].bus_priority must be a whole number')
+            }
+            make _ := plan["append"]({"hw_id": hardware_id, "name": name, "current_version": (current or nothing), "target_version": latest, "bus_priority": priority})
+        }
+    }
+    make _ := plan["sort"]("lambda item: (item['bus_priority'], item['hw_id'])")
+    yield {"plan": plan, "counts": {"devices": len(devices), "updates": len(plan), "disabled": skipped}, "installation_performed": false}
+}

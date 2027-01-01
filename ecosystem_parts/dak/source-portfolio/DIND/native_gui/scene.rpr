@@ -1,0 +1,123 @@
+import "actions.rpr" as actions
+
+# Bounded native scene tree, using names from Reaper's native RGUI catalogue.
+# Node: [id, parent_id, component, layout, columns, gap, width, height,
+#        min_width, min_height, caption, action_id, accessible_name,
+#        visible, enabled, focusable].
+#
+# Parent nodes precede children. The Reaper RGUI native core resolves layout and
+# draw order. A trusted platform host owns the OS window, event loop and pixels.
+export craft component_catalog() {
+    yield [
+        "application_window", "window_titlebar", "label", "command_bar",
+        "toolbar", "button", "icon_button", "panel", "split_view",
+        "navigation_rail", "video_player", "image_viewer", "table_view",
+        "tree_view", "tabs", "search_field", "text_field", "waveform_viewer",
+        "status_bar", "progress_bar", "slider", "rich_text", "group_box",
+        "scroll_view", "list_view"
+    ]
+}
+
+export craft layout_name_valid(layout) {
+    yield layout == "absolute" or layout == "horizontal" or layout == "vertical" or layout == "grid" or layout == "dock" or layout == "flow"
+}
+
+export craft component_name_valid(component) {
+    each known in component_catalog() {
+        when component == known { yield true }
+    }
+    yield false
+}
+
+export craft component_interactive(component) {
+    yield component == "button" or component == "icon_button" or component == "tabs" or component == "tree_view" or component == "table_view" or component == "search_field" or component == "text_field" or component == "list_view"
+}
+
+export craft native_scene_nodes() {
+    yield [
+        [1, 0, "application_window", "dock", 1, 8, 1680, 1050, 1280, 800, "DIND Studio", "", "DIND Studio main application window", true, true, false],
+        [2, 1, "window_titlebar", "horizontal", 0, 8, 1680, 44, 1280, 40, "DIND  /  STUDIO", "", "Window title bar", true, true, false],
+        [3, 2, "label", "absolute", 0, 0, 360, 32, 120, 24, "DIND", "", "DIND brand title", true, true, false],
+        [4, 1, "command_bar", "horizontal", 0, 8, 1680, 48, 1280, 40, "Production command bar", "", "Project and global actions", true, true, false],
+        [5, 4, "label", "absolute", 0, 0, 320, 36, 120, 24, "Untitled Production", "", "Current project title", true, true, false],
+        [6, 4, "button", "absolute", 0, 8, 104, 36, 88, 32, "New project", "project.new", "Create new project", true, true, true],
+        [7, 4, "icon_button", "absolute", 0, 4, 40, 36, 36, 32, "Undo", "edit.undo", "Undo last edit", true, true, true],
+        [8, 4, "icon_button", "absolute", 0, 4, 40, 36, 36, 32, "Redo", "edit.redo", "Redo last edit", true, true, true],
+        [9, 4, "button", "absolute", 0, 8, 112, 36, 96, 32, "Render", "render.enqueue", "Open render and delivery", true, true, true],
+        [10, 1, "split_view", "vertical", 0, 8, 1680, 900, 1280, 700, "Main workspace", "", "Main DIND workspace", true, true, false],
+        [11, 10, "navigation_rail", "vertical", 0, 8, 72, 820, 64, 480, "Workspaces", "", "Primary workspace navigation", true, true, false],
+        [12, 11, "icon_button", "absolute", 0, 4, 56, 48, 48, 44, "Edit", "workspace.edit", "Switch to Edit workspace", true, true, true],
+        [13, 11, "icon_button", "absolute", 0, 4, 56, 48, 48, 44, "Animate", "workspace.animate", "Switch to Animate workspace", true, true, true],
+        [14, 11, "icon_button", "absolute", 0, 4, 56, 48, 48, 44, "Generate", "workspace.generate", "Switch to Generate workspace", true, true, true],
+        [15, 11, "icon_button", "absolute", 0, 4, 56, 48, 48, 44, "Composite", "workspace.composite", "Switch to Composite workspace", true, true, true],
+        [16, 11, "icon_button", "absolute", 0, 4, 56, 48, 48, 44, "Deliver", "workspace.deliver", "Switch to Deliver workspace", true, true, true],
+        [17, 10, "split_view", "horizontal", 0, 8, 1588, 820, 1120, 600, "Editor region", "", "Media, viewer, timeline and inspector region", true, true, false],
+        [18, 17, "panel", "vertical", 0, 8, 220, 820, 180, 300, "MEDIA", "", "Media browser panel", true, true, false],
+        [19, 18, "search_field", "absolute", 0, 4, 204, 36, 160, 32, "Search media", "media.search", "Search imported media", true, true, true],
+        [20, 18, "tree_view", "absolute", 0, 4, 204, 720, 160, 240, "Project / Footage / Images / Audio", "media.select", "Project media tree", true, true, true],
+        [21, 17, "split_view", "vertical", 0, 8, 1020, 820, 620, 500, "Viewer and timeline", "", "Central image and timeline workspace", true, true, false],
+        [22, 21, "panel", "vertical", 0, 6, 1004, 520, 560, 320, "PROGRAM VIEWER", "", "Program viewer surface", true, true, false],
+        [23, 22, "video_player", "absolute", 0, 4, 980, 452, 560, 300, "16:9 Frame Viewer", "", "Frame accurate program viewer", true, true, false],
+        [24, 22, "command_bar", "horizontal", 0, 4, 980, 40, 420, 32, "Playback / timecode / zoom", "", "Viewer controls", true, true, false],
+        [25, 24, "button", "absolute", 0, 2, 72, 32, 64, 28, "Play", "timeline.play", "Play or pause timeline", true, true, true],
+        [26, 24, "label", "absolute", 0, 2, 180, 32, 100, 24, "00:00:00:00  |  24 FPS", "", "Current frame timecode and frame rate", true, true, false],
+        [27, 21, "panel", "vertical", 0, 6, 1004, 276, 560, 220, "TIMELINE", "", "Multi-lane timeline panel", true, true, false],
+        [28, 27, "tabs", "horizontal", 0, 4, 984, 36, 400, 30, "Video / Animation / Audio / Effects", "timeline.switch_lanes", "Timeline lane modes", true, true, true],
+        [29, 27, "table_view", "absolute", 0, 2, 984, 174, 400, 120, "V1  V2  A1  FX  |  Shot and clip rows", "timeline.split", "Timeline tracks and clips", true, true, true],
+        [30, 27, "waveform_viewer", "absolute", 0, 2, 984, 48, 400, 32, "Dialogue / music waveforms", "", "Audio lane waveform viewer", true, true, false],
+        [31, 17, "panel", "vertical", 0, 8, 300, 820, 260, 420, "INSPECTOR", "", "Context inspector panel", true, true, false],
+        [32, 31, "tabs", "horizontal", 0, 4, 280, 36, 240, 30, "Transform / Motion / Color / AI", "inspector.switch_section", "Inspector sections", true, true, true],
+        [33, 31, "table_view", "vertical", 0, 4, 280, 520, 240, 280, "Position / Scale / Rotation / Opacity", "inspector.transform", "Selected object properties", true, true, true],
+        [34, 31, "button", "absolute", 0, 6, 280, 36, 220, 32, "Generate shot", "generation.focus_prompt", "Open shot generation controls", true, true, true],
+        [35, 1, "status_bar", "horizontal", 0, 8, 1680, 28, 1280, 24, "DIND status", "", "Application status bar", true, true, false],
+        [36, 35, "label", "absolute", 0, 4, 220, 24, 120, 20, "HOST NOT CONNECTED", "", "Native host connection status", true, true, false],
+        [37, 35, "label", "absolute", 0, 4, 260, 24, 140, 20, "24 FPS  /  1920 × 1080", "", "Project frame rate and resolution", true, true, false],
+        [38, 35, "progress_bar", "absolute", 0, 4, 180, 12, 120, 8, "Render progress", "", "Render progress, shown only when active", true, true, false],
+        [39, 2, "button", "absolute", 0, 2, 36, 32, 32, 28, "Close", "native.window.close", "Close DIND Studio window", true, true, true]
+    ]
+}
+
+export craft node_valid(node) {
+    when kind(node) != "list" or size(node) != 16 { yield false }
+    when kind(node[0]) != "number" or kind(node[1]) != "number" { yield false }
+    when node[0] < 1 or node[1] < 0 or node[0] == node[1] { yield false }
+    when not component_name_valid(node[2]) or not layout_name_valid(node[3]) { yield false }
+    when kind(node[4]) != "number" or kind(node[5]) != "number" { yield false }
+    when node[4] < 0 or node[4] > 128 or node[5] < 0 or node[5] > 256 { yield false }
+    when kind(node[6]) != "number" or kind(node[7]) != "number" { yield false }
+    when kind(node[8]) != "number" or kind(node[9]) != "number" { yield false }
+    when node[6] < 0 or node[7] < 0 or node[8] < 0 or node[9] < 0 { yield false }
+    when kind(node[10]) != "text" or kind(node[11]) != "text" or kind(node[12]) != "text" { yield false }
+    when kind(node[13]) != "boolean" or kind(node[14]) != "boolean" or kind(node[15]) != "boolean" { yield false }
+    when node[11] != "" and (not component_interactive(node[2]) or not actions.native_action_known(node[11])) { yield false }
+    when node[15] and size(trim(node[12])) == 0 { yield false }
+    yield true
+}
+
+export craft scene_valid(nodes) {
+    when kind(nodes) != "list" or len(nodes) < 1 or len(nodes) > 128 { yield false }
+    when not node_valid(nodes[0]) or nodes[0][0] != 1 or nodes[0][1] != 0 or nodes[0][2] != "application_window" { yield false }
+    each index in range(0, len(nodes)) {
+        make candidate := nodes[index]
+        when not node_valid(candidate) { yield false }
+        when index > 0 {
+            vary parent_found := false
+            each prior_index in range(0, index) {
+                when nodes[prior_index][0] == candidate[1] { change parent_found := true }
+            }
+            when not parent_found { yield false }
+        }
+        each other_index in range(index + 1, len(nodes)) {
+            when candidate[0] == nodes[other_index][0] { yield false }
+        }
+    }
+    yield true
+}
+
+export craft scene_contract() {
+    yield ["dind.native-scene.v1", "reaper.rgui.native-host.v1", 1, 39, "parent-first", "CINEMATIC NOIR"]
+}
+
+export craft scene_contract_valid() {
+    yield scene_valid(native_scene_nodes()) and size(scene_contract()) == 6
+}

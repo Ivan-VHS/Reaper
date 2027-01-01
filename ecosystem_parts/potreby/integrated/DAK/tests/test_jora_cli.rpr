@@ -1,0 +1,46 @@
+# Converted from Python: integrated/DAK/tests/test_jora_cli.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: from duckos.cli import main
+# class JoraCliTests(unittest.TestCase)
+craft JoraCliTests__test_jora_build_accepts_an_explicit_reaper_checkout(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make request := (root / "request.json")
+    make _ := request["write_text"]("{}", "utf-8")
+    make output := (root / "new-app")
+    make reaper_root := (root / "reaper")
+    make _ := reaper_root["mkdir"]()
+    # py-with: patch('duckos.desktop.reaper.ReaperWorkbench')
+    # py-assign: workbench.return_value.jora_build.return_value = {'ok': True}
+    vary _tmp_assign := {"ok": true}
+    make exit_code := main(["jora", "--root", str(reaper_root), "build", str(request), str(output)])
+    make _ := self["assertEqual"](exit_code, 0)
+    make _ := workbench["assert_called_once_with"](reaper_root)
+    make _ := workbench["return_value"]["jora_build"]["assert_called_once_with"](request, output)
+}
+
+craft JoraCliTests__test_jora_build_command_dispatches_to_reaper_workbench(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make request := (root / "request.json")
+    make _ := request["write_text"]("{}", "utf-8")
+    make output := (root / "new-app")
+    make expected := {"ok": true, "result": {"installable": false}}
+    # py-with: patch('duckos.desktop.reaper.ReaperWorkbench')
+    # py-assign: workbench.return_value.jora_build.return_value = expected
+    vary _tmp_assign := expected
+    make exit_code := main(["jora", "build", str(request), str(output)])
+    make _ := self["assertEqual"](exit_code, 0)
+    make _ := workbench["assert_called_once_with"](nothing)
+    make _ := workbench["return_value"]["jora_build"]["assert_called_once_with"](request, output)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

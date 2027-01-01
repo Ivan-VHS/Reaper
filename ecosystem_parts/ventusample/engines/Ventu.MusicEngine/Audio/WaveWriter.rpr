@@ -1,0 +1,101 @@
+# Converted from C#: engines/Ventu.MusicEngine/Audio/WaveWriter.cs
+# Target language: Reaper (.rpr)
+
+# cs: using Ventu.MusicEngine.Core;
+
+# cs: namespace Ventu.MusicEngine.Audio;
+
+# cs: public static class WaveWriter
+# cs: {
+    # cs: public static void WritePcm16(string path, ReadOnlySpan<float> samples,
+        # cs: int channels, int sampleRate, int seed)
+    # cs: {
+        # cs: if (channels is not (1 or 2))
+            # cs: throw new ArgumentOutOfRangeException(nameof(channels));
+        # cs: if (sampleRate is not (44100 or 48000 or 96000))
+            # cs: throw new ArgumentOutOfRangeException(nameof(sampleRate));
+        # cs: if (samples.IsEmpty || samples.Length % channels != 0)
+            # cs: throw new ArgumentException("Audio must contain complete, non-empty frames.", nameof(samples));
+        vary dataBytes := checked(samples.Length * 2)
+        # cs: if (dataBytes > int.MaxValue - 44)
+            # cs: throw new ArgumentOutOfRangeException(nameof(samples), "WAV payload exceeds RIFF size limit.");
+
+        # cs: Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        # cs: using var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
+        # cs: using var writer = new BinaryWriter(stream);
+        # cs: writer.Write("RIFF"u8);
+        # cs: writer.Write(36 + dataBytes);
+        # cs: writer.Write("WAVE"u8);
+        # cs: writer.Write("fmt "u8);
+        # cs: writer.Write(16);
+        # cs: writer.Write((short)1);
+        # cs: writer.Write((short)channels);
+        # cs: writer.Write(sampleRate);
+        # cs: writer.Write(sampleRate * channels * 2);
+        # cs: writer.Write((short)(channels * 2));
+        # cs: writer.Write((short)16);
+        # cs: writer.Write("data"u8);
+        # cs: writer.Write(dataBytes);
+
+        vary random := new SeededRandom(seed)
+        # cs: foreach (var input in samples)
+        # cs: {
+            # cs: if (!float.IsFinite(input))
+                # cs: throw new InvalidDataException("Audio contains a non-finite sample.");
+            vary dither := random.NextDouble() - random.NextDouble()
+            vary quantized := (int)Math.Round(Math.Clamp((double)input, -1.0, 0.99996948) *
+                                            # cs: 32768.0 + dither,
+                                            # cs: MidpointRounding.ToEven);
+            # cs: writer.Write((short)Math.Clamp(quantized, -32768, 32767));
+        }
+        # cs: writer.Flush();
+    }
+
+    # cs: public static void WritePcm24(string path, ReadOnlySpan<float> samples,
+        # cs: int channels, int sampleRate, int seed)
+    # cs: {
+        # cs: if (channels is not (1 or 2))
+            # cs: throw new ArgumentOutOfRangeException(nameof(channels));
+        # cs: if (sampleRate is not (44100 or 48000 or 96000))
+            # cs: throw new ArgumentOutOfRangeException(nameof(sampleRate));
+        # cs: if (samples.IsEmpty || samples.Length % channels != 0)
+            # cs: throw new ArgumentException("Audio must contain complete, non-empty frames.", nameof(samples));
+        vary dataBytes := checked(samples.Length * 3)
+        # cs: if (dataBytes > int.MaxValue - 44)
+            # cs: throw new ArgumentOutOfRangeException(nameof(samples), "WAV payload exceeds RIFF size limit.");
+
+        # cs: Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        # cs: using var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
+        # cs: using var writer = new BinaryWriter(stream);
+        # cs: writer.Write("RIFF"u8);
+        # cs: writer.Write(36 + dataBytes);
+        # cs: writer.Write("WAVE"u8);
+        # cs: writer.Write("fmt "u8);
+        # cs: writer.Write(16);
+        # cs: writer.Write((short)1);
+        # cs: writer.Write((short)channels);
+        # cs: writer.Write(sampleRate);
+        # cs: writer.Write(sampleRate * channels * 3);
+        # cs: writer.Write((short)(channels * 3));
+        # cs: writer.Write((short)24);
+        # cs: writer.Write("data"u8);
+        # cs: writer.Write(dataBytes);
+
+        vary random := new SeededRandom(seed)
+        # cs: foreach (var input in samples)
+        # cs: {
+            # cs: if (!float.IsFinite(input))
+                # cs: throw new InvalidDataException("Audio contains a non-finite sample.");
+            # TPDF dither at one least-significant-bit peak-to-peak.
+            vary dither := (random.NextDouble() - random.NextDouble())
+            vary quantized := (int)Math.Round(Math.Clamp((double)input, -1.0, 0.99999988) *
+                                            # cs: 8388608.0 + dither,
+                                            # cs: MidpointRounding.ToEven);
+            # cs: quantized = Math.Clamp(quantized, -8388608, 8388607);
+            # cs: writer.Write((byte)(quantized & 0xFF));
+            # cs: writer.Write((byte)((quantized >> 8) & 0xFF));
+            # cs: writer.Write((byte)((quantized >> 16) & 0xFF));
+        }
+        # cs: writer.Flush();
+    }
+}

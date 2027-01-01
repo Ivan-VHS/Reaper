@@ -1,0 +1,28 @@
+# Converted from Python: integrated/DAK/tests/test_rights_schemas.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from jsonschema import Draft202012Validator
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SCHEMA_DIR := (ROOT / "schemas")
+# class ContentRightsSchemaTests(unittest.TestCase)
+craft ContentRightsSchemaTests__test_rights_schemas_are_valid_draft_2020_12_documents(self) {
+    make expected := ["entitlement.v1.schema.json", "content-manifest.v1.schema.json", "rights-transfer.v1.schema.json", "user-content-record.v1.schema.json"]
+    make found := "{path.name for path in SCHEMA_DIR.glob('*rights*.schema.json')}"
+    make _ := found["update"]("(path.name for path in SCHEMA_DIR.glob('*entitlement*.schema.json'))")
+    make _ := found["update"]("(path.name for path in SCHEMA_DIR.glob('*content-manifest*.schema.json'))")
+    make _ := found["update"]("(path.name for path in SCHEMA_DIR.glob('*user-content-record*.schema.json'))")
+    make _ := self["assertTrue"](expected["issubset"](found))
+    each name in sorted(expected) {
+        # py-with: self.subTest(schema=name)
+        make schema := json["loads"]((SCHEMA_DIR / name)["read_text"]("utf-8"))
+        make _ := Draft202012Validator["check_schema"](schema)
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

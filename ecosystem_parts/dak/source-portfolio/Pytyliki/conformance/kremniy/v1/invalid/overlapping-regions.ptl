@@ -1,0 +1,11 @@
+module invalid.regions
+target x86_64 {
+  isa x86_64;
+  abi sysv64;
+  model LP64;
+  endian little;
+  mode freestanding;
+  no_alloc;
+}
+region first: phys<u8> at 0x1000 size 4096 align 4096 rw;
+region second: phys<u8> at 0x1800 size 1024 align 4 rw;

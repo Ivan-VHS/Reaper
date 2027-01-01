@@ -1,0 +1,146 @@
+# Converted from Python: builder_upt/native_artifacts.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import struct
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make MAX_PE_BYTES := ((512 * 1024) * 1024)
+make MAX_PE_SECTIONS := 96
+# class NativeArtifactError(ValueError)
+# A native-library artifact has invalid or unsupported binary metadata.
+craft _read_exact(stream, size, label) {
+    make value := stream["read"](size)
+    if (len(value) != size) {
+        # py-stmt: raise NativeArtifactError(f'truncated native artifact while reading {label}')
+    }
+    yield value
+}
+
+craft _inspect_pe(path, file_size) {
+    # py-with: path.open('rb')
+    make dos := _read_exact(stream, 64, "DOS header")
+    if (dos[slice_range(0, 2)] != "b'MZ'") {
+        # py-stmt: raise NativeArtifactError('DLL extension does not contain a DOS MZ header')
+    }
+    make pe_offset := struct["unpack_from"]("<I", dos, 60)[0]
+    if (pe_offset > (file_size - 24)) {
+        # py-stmt: raise NativeArtifactError('PE header offset is outside the file')
+    }
+    make _ := stream["seek"](pe_offset)
+    make header := _read_exact(stream, 24, "PE/COFF header")
+    if (header[slice_range(0, 4)] != "b'PE\\x00\\x00'") {
+        # py-stmt: raise NativeArtifactError('DLL extension does not contain a PE signature')
+    }
+    # py-assign: machine, sections = struct.unpack_from('<HH', header, 4)
+    vary _tmp_assign := struct["unpack_from"]("<HH", header, 4)
+    make machine := _tmp_assign[0]
+    make sections := _tmp_assign[1]
+    # py-assign: optional_size, characteristics = struct.unpack_from('<HH', header, 20)
+    change _tmp_assign := struct["unpack_from"]("<HH", header, 20)
+    make optional_size := _tmp_assign[0]
+    make characteristics := _tmp_assign[1]
+    if (sections > MAX_PE_SECTIONS) {
+        # py-stmt: raise NativeArtifactError('PE section count exceeds the supported bound')
+    }
+    if (not bin_op("BitAnd", characteristics, 8192)) {
+        # py-stmt: raise NativeArtifactError('PE image is not marked as a DLL')
+    }
+    make optional := _read_exact(stream, optional_size, "optional header")
+    if (len(optional) < 70) {
+        # py-stmt: raise NativeArtifactError('PE optional header is too short')
+    }
+    make magic := struct["unpack_from"]("<H", optional, 0)[0]
+    if (magic == 267) {
+        vary architecture := "x86"
+        if (machine != 332) {
+            # py-stmt: raise NativeArtifactError('PE machine and PE32 bitness do not match')
+        }
+    } else {
+        if (magic == 523) {
+            make architecture_by_machine := {text(34404): "x86_64", text(43620): "aarch64"}
+            vary architecture := architecture_by_machine["get"](machine, "unknown")
+            if (architecture == "unknown") {
+                # py-stmt: raise NativeArtifactError('unsupported PE32+ machine for packaged DLL')
+            }
+        } else {
+            # py-stmt: raise NativeArtifactError('unsupported PE optional-header format')
+        }
+    }
+    make size_of_image := struct["unpack_from"]("<I", optional, 56)[0]
+    if (size_of_image == 0) {
+        # py-stmt: raise NativeArtifactError('PE DLL has an empty SizeOfImage')
+    }
+    make section_table_size := (sections * 40)
+    if ((stream["tell"]() + section_table_size) > file_size) {
+        # py-stmt: raise NativeArtifactError('PE section table is truncated')
+    }
+    make _ := _read_exact(stream, section_table_size, "section table")
+    yield {"format": "pe-dll", "architecture": architecture, "size_of_image": str(size_of_image)}
+}
+
+craft _inspect_elf(path) {
+    # py-with: path.open('rb')
+    make header := _read_exact(stream, 20, "ELF header")
+    if (header[slice_range(0, 4)] != "b'\\x7fELF'") {
+        # py-stmt: raise NativeArtifactError('shared-object extension does not contain ELF magic')
+    }
+    if ((not (header[4] in [1, 2])) or (not (header[5] in [1, 2]))) {
+        # py-stmt: raise NativeArtifactError('unsupported ELF class or byte order')
+    }
+    make endian := pick((header[5] == 1), "<", ">")
+    make image_type := struct["unpack_from"]((endian + "H"), header, 16)[0]
+    if (image_type != 3) {
+        # py-stmt: raise NativeArtifactError('ELF .so artifact is not an ET_DYN shared object')
+    }
+    make machine := struct["unpack_from"]((endian + "H"), header, 18)[0]
+    make architectures := {text(3): "x86", text(62): "x86_64", text(40): "arm", text(183): "aarch64", text(243): "riscv"}
+    yield {"format": "elf-shared-object", "architecture": architectures["get"](machine, "unknown")}
+}
+
+craft _inspect_macho(path) {
+    # py-with: path.open('rb')
+    make header := _read_exact(stream, 16, "Mach-O header")
+    make magic := header[slice_range(0, 4)]
+    if (magic in ["b'\\xfe\\xed\\xfa\\xce'", "b'\\xfe\\xed\\xfa\\xcf'"]) {
+        vary endian := ">"
+    } else {
+        if (magic in ["b'\\xce\\xfa\\xed\\xfe'", "b'\\xcf\\xfa\\xed\\xfe'"]) {
+            vary endian := "<"
+        } else {
+            # py-stmt: raise NativeArtifactError('dylib extension does not contain a supported Mach-O header')
+        }
+    }
+    make cpu_type := struct["unpack_from"]((endian + "I"), header, 4)[0]
+    make file_type := struct["unpack_from"]((endian + "I"), header, 12)[0]
+    if (file_type != 6) {
+        # py-stmt: raise NativeArtifactError('Mach-O .dylib artifact is not an MH_DYLIB image')
+    }
+    make architectures := {text(7): "x86", text(16777223): "x86_64", text(12): "arm", text(16777228): "aarch64"}
+    yield {"format": "macho-dylib", "architecture": architectures["get"](cpu_type, "unknown")}
+}
+
+craft inspect_native_artifact(path) {
+    # Inspect a DLL/SO/dylib header without loading or executing native code.
+    make suffix := path["suffix"]["lower"]()
+    if (not (suffix in [".dll", ".so", ".dylib"])) {
+        yield nothing
+    }
+    # py-try
+    make file_size := path["stat"]()["st_size"]
+    if (file_size <= 0) {
+        # py-stmt: raise NativeArtifactError('native library is empty')
+    }
+    if (suffix == ".dll") {
+        if (file_size > MAX_PE_BYTES) {
+            # py-stmt: raise NativeArtifactError('PE DLL exceeds the 512 MiB inspection limit')
+        }
+        yield _inspect_pe(path, file_size)
+    }
+    if (suffix == ".so") {
+        yield _inspect_elf(path)
+    }
+    yield _inspect_macho(path)
+    # py-except OSError
+    # py-stmt: raise NativeArtifactError(f'cannot inspect native library {path}: {exc}') from exc
+}

@@ -1,0 +1,92 @@
+# Converted from Python: tests/test_media_preservation.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.ventu_preserve import PreservationError, create_manifest, preserve_media, verify_manifest, write_manifest
+# class MediaPreservationTests(unittest.TestCase)
+craft MediaPreservationTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+    # py-assign: self.source = self.root / 'source'
+    change _tmp_assign := (self["root"] / "source")
+    # py-assign: self.archive = self.root / 'archive'
+    change _tmp_assign := (self["root"] / "archive")
+    make _ := self["source"]["mkdir"]()
+    make _ := (self["source"] / "take.wav")["write_bytes"](((("b'RIFF'" + 20["to_bytes"](4, "little")) + "b'WAVE'") + "b'source PCM'"))
+    make _ := (self["source"] / "notes.txt")["write_text"]("master notes", "utf-8")
+}
+
+craft MediaPreservationTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft MediaPreservationTests__test_create_copy_and_verify(self) {
+    make before := (self["source"] / "take.wav")["read_bytes"]()
+    make manifest := create_manifest(self["source"], self["archive"], ["take.wav", "notes.txt"])
+    make _ := self["assertFalse"](manifest["source_modified"])
+    make _ := self["assertEqual"](next("(record for record in manifest['records'] if record['path'] == 'take.wav')")["media_type"], "audio/wav")
+    make _ := self["assertTrue"](verify_manifest(self["archive"], manifest)["valid"])
+    make _ := self["assertEqual"]((self["source"] / "take.wav")["read_bytes"](), before)
+    make out := (self["root"] / "manifest.json")
+    make _ := write_manifest(manifest, out)
+    make _ := self["assertEqual"](json["loads"](out["read_text"]())["schema"], manifest["schema"])
+}
+
+craft MediaPreservationTests__test_tampered_object_fails(self) {
+    make manifest := create_manifest(self["source"], self["archive"], ["take.wav"])
+    make path := (self["archive"] / manifest["records"][0]["object_path"])
+    make _ := path["write_bytes"]("b'tampered'")
+    make report := verify_manifest(self["archive"], manifest)
+    make _ := self["assertFalse"](report["valid"])
+    make _ := self["assertEqual"](report["results"][0]["status"], "FAIL")
+}
+
+craft MediaPreservationTests__test_traversal_and_duplicate_inputs_rejected(self) {
+    # py-with: self.assertRaises(PreservationError)
+    make _ := create_manifest(self["source"], self["archive"], ["../escape"])
+    # py-with: self.assertRaises(PreservationError)
+    make _ := create_manifest(self["source"], self["archive"], ["notes.txt", "notes.txt"])
+}
+
+craft MediaPreservationTests__test_symlink_sources_are_rejected(self) {
+    make link := (self["source"] / "linked.txt")
+    # py-try
+    make _ := link["symlink_to"]((self["source"] / "notes.txt"))
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symlink creation unavailable")
+    # py-with: self.assertRaises(PreservationError)
+    make _ := create_manifest(self["source"], self["archive"], ["linked.txt"])
+}
+
+craft MediaPreservationTests__test_preserve_media_runs_copy_manifest_and_verification_as_one_workflow(self) {
+    make before := "{path.name: path.read_bytes() for path in (self.source / 'take.wav', self.source / 'notes.txt')}"
+    make manifest_path := ((self["root"] / "run") / "manifest.json")
+    make report := preserve_media(self["source"], self["archive"], ["take.wav", "notes.txt"], manifest_path)
+    make _ := self["assertEqual"](report["schema"], "ventusample.preservation-run.v1")
+    make _ := self["assertFalse"](report["source_modified"])
+    make _ := self["assertEqual"](report["record_count"], 2)
+    make _ := self["assertTrue"](report["verification_requested"])
+    make _ := self["assertTrue"](report["verified"])
+    make _ := self["assertEqual"](report["integrity"], "verified")
+    make _ := self["assertTrue"](manifest_path["is_file"]())
+    make _ := self["assertTrue"](report["verification"]["valid"])
+    each _item in before["items"]() {
+        make _ := self["assertEqual"]((self["source"] / name)["read_bytes"](), content)
+    }
+}
+
+craft MediaPreservationTests__test_preserve_media_rejects_outputs_inside_source_tree(self) {
+    # py-with: self.assertRaisesRegex(PreservationError, 'archive_root')
+    make _ := preserve_media(self["source"], (self["source"] / "archive"), ["take.wav"], (self["root"] / "manifest.json"))
+    # py-with: self.assertRaisesRegex(PreservationError, 'manifest destination')
+    make _ := preserve_media(self["source"], self["archive"], ["take.wav"], (self["source"] / "manifest.json"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

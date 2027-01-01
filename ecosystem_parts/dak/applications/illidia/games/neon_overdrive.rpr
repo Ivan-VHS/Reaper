@@ -1,0 +1,125 @@
+# NEON OVERDRIVE — endless three-lane velocity racer.
+# The vehicle accelerates automatically. One tap moves one lane clockwise.
+# Traffic waves, near misses, speed ramp and durability are fixed-tick rules.
+
+import "arcade_common.rpr" as arcade
+
+export make NEON_SCHEMA := "illidia.neon-overdrive.state.v1"
+export make NEON_TICK_HZ := 60
+export make NEON_OBSTACLE_PERIOD := 90
+export make NEON_MAX_SPEED := 24
+
+# State: [schema, tick, score, lane(0..2), speed, streak, lives,
+#         button_was_down, distance, nitro_charge, nitro_ticks, drift_ticks]
+export craft neon_new_game() {
+    yield [NEON_SCHEMA, 0, 0, 1, 8, 0, 3, false, 0, 0, 0, 0]
+}
+
+export craft neon_state_valid(state) {
+    when kind(state) != "list" or size(state) != 12 or state[0] != NEON_SCHEMA { yield false }
+    yield arcade["arcade_integer_between"](state[1], 0, 9007199254740991) and
+        arcade["arcade_integer_between"](state[2], 0, 9007199254740991) and
+        arcade["arcade_integer_between"](state[3], 0, 2) and
+        arcade["arcade_integer_between"](state[4], 1, NEON_MAX_SPEED) and
+        arcade["arcade_integer_between"](state[5], 0, 1000000) and
+        arcade["arcade_integer_between"](state[6], 0, 3) and
+        kind(state[7]) == "boolean" and
+        arcade["arcade_integer_between"](state[8], 0, 9007199254740991) and
+        arcade["arcade_integer_between"](state[9], 0, 100) and
+        arcade["arcade_integer_between"](state[10], 0, 90) and
+        arcade["arcade_integer_between"](state[11], 0, 18)
+}
+
+export craft neon_hazard_lane(segment) {
+    yield (segment * 2 + 1) % 3
+}
+
+export craft neon_tick(state, button_down) {
+    when not neon_state_valid(state) or kind(button_down) != "boolean" { yield [] }
+
+    make next_tick := state[1] + 1
+    make edge := arcade["arcade_button_edge"](button_down, state[7])
+    vary lane := state[3]
+    vary speed := state[4]
+    vary streak := state[5]
+    vary lives := state[6]
+    vary nitro := state[9]
+    vary nitro_ticks := state[10]
+    vary drift_ticks := state[11]
+
+    when edge and lives > 0 {
+        change lane := (lane + 1) % 3
+        change drift_ticks := 18
+    }
+    when drift_ticks > 0 { change drift_ticks := drift_ticks - 1 }
+    when next_tick % 300 == 0 and speed < NEON_MAX_SPEED { change speed := speed + 1 }
+
+    when nitro_ticks > 0 { change nitro_ticks := nitro_ticks - 1 }
+    when nitro_ticks == 0 and nitro >= 100 {
+        change nitro := nitro - 100
+        change nitro_ticks := 90
+    }
+
+    vary actual_speed := speed
+    when nitro_ticks > 0 { change actual_speed := speed + 4 }
+    vary distance := state[8] + actual_speed
+    vary score := state[2] + actual_speed
+
+    when next_tick % NEON_OBSTACLE_PERIOD == 0 and lives > 0 {
+        make segment := next_tick // NEON_OBSTACLE_PERIOD
+        make hazard := neon_hazard_lane(segment)
+        when lane == hazard {
+            change lives := lives - 1
+            change streak := 0
+        } otherwise {
+            change streak := streak + 1
+            change score := score + 80 + streak * 12
+            change nitro := arcade["arcade_clamp"](nitro + 12, 0, 100)
+            when arcade["arcade_abs"](lane - hazard) == 1 {
+                change score := score + 35
+                when drift_ticks > 0 {
+                    change score := score + 40
+                    change nitro := arcade["arcade_clamp"](nitro + 8, 0, 100)
+                }
+            }
+        }
+    }
+
+    yield [NEON_SCHEMA, next_tick, score, lane, speed, streak, lives, button_down, distance, nitro, nitro_ticks, drift_ticks]
+}
+
+export craft neon_status(state) {
+    when not neon_state_valid(state) { yield "INVALID" }
+    when state[6] == 0 { yield "RACE OVER" }
+    yield "VELOCITY LOCKED"
+}
+
+export craft neon_scene(state) {
+    when not neon_state_valid(state) { yield ["ERR", "NEON-OVERDRIVE invalid state"] }
+
+    make bg := arcade["arcade_round_rect"]("neon.bg", "Midnight city", 0, 0, 1600, 900, "page", "border", 1, 24)
+    make glass := arcade["arcade_round_rect"]("neon.hud", "Glass telemetry", 54, 42, 1492, 104, "glass", "brand", 1, 22)
+    make track := arcade["arcade_round_rect"]("neon.track", "Three-lane highway", 420, 150, 760, 650, "elevated", "text", 2, 34)
+    make shoulder_l := arcade["arcade_line"]("neon.edge.left", "Left track edge", 500, 170, 300, 795, "brand", 3)
+    make shoulder_r := arcade["arcade_line"]("neon.edge.right", "Right track edge", 1100, 170, 1300, 795, "brand", 3)
+    make lane_l := arcade["arcade_line"]("neon.lane.left", "Left lane marker", 675, 175, 560, 795, "muted", 2)
+    make lane_r := arcade["arcade_line"]("neon.lane.right", "Right lane marker", 925, 175, 1040, 795, "muted", 2)
+    make horizon := arcade["arcade_line"]("neon.horizon", "City horizon", 430, 300, 1170, 300, "brand", 1)
+    make car_x := 495 + state[3] * 250
+    make hazard := neon_hazard_lane((state[1] // NEON_OBSTACLE_PERIOD) + 1)
+    make hazard_x := 510 + hazard * 250
+    make next_hazard := neon_hazard_lane((state[1] // NEON_OBSTACLE_PERIOD) + 2)
+    make next_hazard_x := 510 + next_hazard * 250
+    make car_shadow := arcade["arcade_round_rect"]("neon.car.shadow", "Vehicle light pool", car_x - 35, 650, 180, 90, "glass", "brand", 2, 34)
+    make car := arcade["arcade_round_rect"]("neon.car", "Player vehicle", car_x, 675, 110, 62, "brand", "text", 2, 20)
+    make obstacle_a := arcade["arcade_round_rect"]("neon.obstacle.a", "Incoming traffic obstacle", hazard_x, 360, 88, 48, "surface", "brand", 2, 14)
+    make obstacle_b := arcade["arcade_round_rect"]("neon.obstacle.b", "Next traffic obstacle", next_hazard_x, 235, 88, 48, "surface", "text", 2, 14)
+    make title := arcade["arcade_text"]("neon.title", "Game title", 88, 62, 420, 36, "NEON OVERDRIVE", "text")
+    make subtitle := arcade["arcade_text"]("neon.subtitle", "Game subtitle", 90, 103, 440, 24, "ENDLESS HIGHWAY // NIGHT RUN", "secondary")
+    make score := arcade["arcade_text"]("neon.score", "Score", 1120, 62, 360, 34, "DISTANCE  " ++ text(state[8]), "text")
+    make telemetry := arcade["arcade_text"]("neon.telemetry", "Speed, hull and nitro", 1120, 104, 360, 24, "SPEED " ++ text(state[4]) ++ "   //   HULL " ++ text(state[6]) ++ "   //   NITRO " ++ text(state[9]), "brand")
+    make meter := arcade["arcade_progress"]("neon.nitro", "Nitro charge", 600, 790, 400, 10, state[9], 100)
+    make button := arcade["arcade_button"]("neon.shift", "SHIFT LANE — TAP", 610, 820, 380, 58, state[6] > 0, "brand")
+
+    yield arcade["arcade_base_scene"]("neon.scene", "NEON OVERDRIVE — 2027 arcade scene", [bg[1], track[1], glass[1], shoulder_l[1], shoulder_r[1], lane_l[1], lane_r[1], horizon[1], car_shadow[1], car[1], obstacle_a[1], obstacle_b[1], title[1], subtitle[1], score[1], telemetry[1], meter[1], button[1]])
+}

@@ -1,0 +1,329 @@
+# Converted from Python: integrated/DAK/tools/compat/duckos/compat/bridge.py
+# Target language: Reaper (.rpr)
+
+# Runtime discovery and dry-run orchestration for Dak compatibility tools.
+#
+# DakBridge reuses the bounded PE parser in dakos.compat.pe. It can inspect
+# ELF headers and prepare argument-vector launch plans, but it never executes
+# an inspected program or starts a compatibility runtime.
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: import platform
+# py-import: import shlex
+# py-import: import shutil
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Iterable
+# py-import: from .pe import PEFormatError, inspect_pe_file
+# py-import: from .runtime import host_architecture
+make SCHEMA_PLAN := "dakos.dakbridge-plan.v1"
+make SCHEMA_RUNTIMES := "dakos.dakbridge-runtimes.v1"
+make MAX_ELF_HEADER_BYTES := 4096
+make _ELF_MACHINES := {text(3): "x86", text(8): "mips", text(20): "ppc", text(21): "ppc64", text(22): "s390x", text(40): "arm", text(62): "x86_64", text(183): "aarch64", text(243): "riscv64"}
+make _QEMU_COMMANDS := {"x86": "qemu-i386", "x86_64": "qemu-x86_64", "arm": "qemu-arm", "aarch64": "qemu-aarch64", "riscv64": "qemu-riscv64", "ppc": "qemu-ppc", "ppc64": "qemu-ppc64", "s390x": "qemu-s390x"}
+# class DakBridgeError(ValueError)
+# Raised when an inspection or launch-plan request is invalid.
+craft _find_program(name, search_path) {
+    make value := shutil["which"](name, search_path)
+    if (value == nothing) {
+        yield nothing
+    }
+    make candidate := Path(value)
+    if ((not candidate["is_file"]()) or (not os["access"](candidate, os["X_OK"]))) {
+        yield nothing
+    }
+    yield str(candidate["resolve"]())
+}
+
+craft _is_executable(path) {
+    yield (path["is_file"]() and os["access"](path, os["X_OK"]))
+}
+
+craft _steam_roots(home) {
+    yield [((home / ".steam") / "steam"), ((home / ".steam") / "root"), (((home / ".local") / "share") / "Steam"), ((((((home / ".var") / "app") / "com.valvesoftware.Steam") / ".local") / "share") / "Steam")]
+}
+
+craft _find_proton(home, search_path) {
+    make direct := _find_program("proton", search_path)
+    if direct {
+        yield direct
+    }
+    make candidates := set()
+    each root in _steam_roots(home) {
+        make common := ((root / "steamapps") / "common")
+        make tools := (root / "compatibilitytools.d")
+        if common["is_dir"]() {
+            make _ := candidates["update"](common["glob"]("Proton*/proton"))
+        }
+        if tools["is_dir"]() {
+            make _ := candidates["update"](tools["glob"]("GE-Proton*/proton"))
+        }
+    }
+    make usable := "[path for path in candidates if _is_executable(path)]"
+    if (not usable) {
+        yield nothing
+    }
+    make newest := max(usable, "lambda path: path.stat().st_mtime")
+    yield str(newest["resolve"]())
+}
+
+craft _find_crossover(home) {
+    make candidates := [(((home / "cxoffice") / "bin") / "wine"), Path("/opt/cxoffice/bin/wine"), Path("/opt/cxoffice/bin/wine64")]
+    each candidate in candidates {
+        if _is_executable(candidate) {
+            yield str(candidate["resolve"]())
+        }
+    }
+    yield nothing
+}
+
+craft _find_bottles(home, search_path) {
+    make direct := _find_program("bottles-cli", search_path)
+    if direct {
+        yield [direct]
+    }
+    make flatpak := _find_program("flatpak", search_path)
+    if (flatpak == nothing) {
+        yield nothing
+    }
+    make app_roots := [(((((home / ".local") / "share") / "flatpak") / "app") / "com.usebottles.bottles"), Path("/var/lib/flatpak/app/com.usebottles.bottles")]
+    if any("(root.is_dir() for root in app_roots)") {
+        yield [flatpak, "run", "--command=bottles-cli", "com.usebottles.bottles"]
+    }
+    yield nothing
+}
+
+craft _runtime(runtime_id, label, command, formats, note) {
+    yield {"id": runtime_id, "label": label, "available": (command != nothing), "command": command, "formats": list(formats), "note": note}
+}
+
+craft detect_runtimes() {
+    # Find installed entry points without invoking them or accessing the network.
+    make home_path := pick((home != nothing), Path(home)["expanduser"](), Path["home"]())
+    make path_value := pick((search_path == nothing), os["environ"]["get"]("PATH", ""), search_path)
+    make host := host_architecture((host_machine or platform["machine"]()))
+    make wine := (_find_program("wine", path_value) or _find_program("wine64", path_value))
+    make proton := _find_proton(home_path, path_value)
+    make crossover := _find_crossover(home_path)
+    make bottles := _find_bottles(home_path, path_value)
+    make box64 := _find_program("box64", path_value)
+    make runtimes := [_runtime("wine", "Wine", pick(wine, [wine], nothing), ["pe"], "Windows compatibility runtime; installed components, architecture and prefixes determine coverage."), _runtime("proton", "Proton", pick(proton, [proton], nothing), ["pe"], "Steam-oriented Wine distribution; requires a caller-selected compatibility-data directory."), _runtime("crossover", "CrossOver", pick(crossover, [crossover], nothing), ["pe"], "Commercial Wine-based runtime; requires the name of an existing CrossOver bottle."), _runtime("bottles", "Bottles", bottles, ["pe"], "Bottle manager; requires the name of an existing bottle. Flatpak discovery does not start Flatpak."), _runtime("box64", "Box64", pick(box64, [box64], nothing), ["elf-x86_64"], "Can translate x86-64 Linux applications on supported ARM64 hosts.")]
+    each _item in _QEMU_COMMANDS["items"]() {
+        make executable := _find_program(name, path_value)
+        make _ := runtimes["append"](_runtime("qemu-" ++ text(architecture), "QEMU user mode (" ++ text(architecture) ++ ")", pick(executable, [executable], nothing), ["elf-" ++ text(architecture)], "CPU/ABI translation only; the target libraries and sysroot must be supplied separately."))
+    }
+    yield {"schema": SCHEMA_RUNTIMES, "host_architecture": host, "runtimes": runtimes, "discovery_performed_network_access": false, "runtime_processes_started": false}
+}
+
+craft _inspect_elf_file(path) {
+    if (path["is_symlink"]() or (not path["is_file"]())) {
+        # py-stmt: raise DakBridgeError('ELF input must be a regular file, not a symbolic link')
+    }
+    # py-try
+    make size := path["stat"]()["st_size"]
+    # py-with: path.open('rb')
+    make data := stream["read"](MAX_ELF_HEADER_BYTES)
+    # py-except OSError
+    # py-stmt: raise DakBridgeError(f'cannot read {path}: {error}') from error
+    if ((len(data) < 20) or (data[slice_range(0, 4)] != "b'\\x7fELF'")) {
+        # py-stmt: raise DakBridgeError('ELF identification or machine header is missing or incomplete')
+    }
+    # py-assign: elf_class, encoding, version = (data[4], data[5], data[6])
+    vary _tmp_assign := [data[4], data[5], data[6]]
+    make elf_class := _tmp_assign[0]
+    make encoding := _tmp_assign[1]
+    make version := _tmp_assign[2]
+    if (not (elf_class in [1, 2])) {
+        # py-stmt: raise DakBridgeError('unsupported ELF class')
+    }
+    if (not (encoding in [1, 2])) {
+        # py-stmt: raise DakBridgeError('invalid ELF byte order')
+    }
+    if (version != 1) {
+        # py-stmt: raise DakBridgeError('unsupported ELF identification version')
+    }
+    make byte_order := pick((encoding == 1), "little", "big")
+    make file_type := int["from_bytes"](data[slice_range(16, 18)], byte_order)
+    make machine := int["from_bytes"](data[slice_range(18, 20)], byte_order)
+    make architecture := _ELF_MACHINES["get"](machine, "unknown")
+    if (not (file_type in [2, 3])) {
+        # py-stmt: raise DakBridgeError('ELF file type is not an executable or position-independent executable')
+    }
+    yield {"format": "ELF", "architecture": architecture, "bits": pick((elf_class == 1), 32, 64), "endianness": byte_order, "file_type": pick((file_type == 2), "ET_EXEC", "ET_DYN"), "machine": machine, "file_size_bytes": size}
+}
+
+craft inspect_binary(path) {
+    # Inspect a PE image via the shared parser or parse a bounded ELF header.
+    make target := Path(path)["expanduser"]()
+    # py-try
+    make resolved := target["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise DakBridgeError(f'cannot resolve {target}: {error}') from error
+    if ((not resolved["is_file"]()) or target["is_symlink"]()) {
+        # py-stmt: raise DakBridgeError('input must be a regular file, not a symbolic link')
+    }
+    # py-try
+    # py-with: resolved.open('rb')
+    make magic := stream["read"](4)
+    # py-except OSError
+    # py-stmt: raise DakBridgeError(f'cannot read {resolved}: {error}') from error
+    if (magic[slice_range(0, 2)] == "b'MZ'") {
+        # py-try
+        make pe := inspect_pe_file(resolved)
+        # py-except PEFormatError
+        # py-stmt: raise DakBridgeError(str(error)) from error
+        yield {"path": str(resolved), "format": pe["format"], "architecture": pe["architecture"], "bits": pick((pe["format"] == "PE32+"), 64, 32), "file_size_bytes": pe["file_size_bytes"], "sha256": pe["sha256"], "imports": pe["imports"], "pe_report": pe, "valid": true}
+    }
+    if (magic == "b'\\x7fELF'") {
+        make report := _inspect_elf_file(resolved)
+        yield {"path": str(resolved), "valid": true, "imports": []}
+    }
+    yield {"path": str(resolved), "format": "unknown", "architecture": "unknown", "bits": nothing, "file_size_bytes": resolved["stat"]()["st_size"], "valid": false, "reason": "file is neither a recognized PE nor ELF executable"}
+}
+
+craft _runtime_by_id(inventory, runtime_id) {
+    yield next("(item for item in inventory['runtimes'] if item['id'] == runtime_id)", {"id": runtime_id, "available": false, "command": nothing})
+}
+
+craft _base_plan(target, binary, host, purpose) {
+    yield {"schema": SCHEMA_PLAN, "status": "unsupported", "purpose": purpose, "target": str(target), "format": binary["format"], "architecture": binary["architecture"], "bits": binary["bits"], "host_architecture": host, "backend": nothing, "backend_available": false, "argv": [], "environment": {}, "required_configuration": [], "execution_started": false, "prefix_created": false, "warnings": [], "binary_sha256": binary["get"]("sha256"), "imports": binary["get"]("imports", [])}
+}
+
+craft _needs_configuration(plan, runtime, required, warning) {
+    make _ := plan["update"]({"status": "needs_configuration", "backend": runtime["id"], "backend_available": runtime["available"], "required_configuration": required, "warnings": [warning]})
+    yield plan
+}
+
+craft build_launch_plan(path) {
+    # Prepare a reviewable argv/env plan. Does not start a runtime or target.
+    if (not (purpose in ["application", "game"])) {
+        # py-stmt: raise DakBridgeError("purpose must be 'application' or 'game'")
+    }
+    if (not (backend in ["auto", "wine", "proton", "crossover", "bottles"])) {
+        # py-stmt: raise DakBridgeError('backend must be auto, wine, proton, crossover or bottles')
+    }
+    make extra_args := (arguments or [])
+    if any("(not isinstance(value, str) for value in extra_args)") {
+        # py-stmt: raise DakBridgeError('all target arguments must be strings')
+    }
+    make target := Path(path)["expanduser"]()
+    # py-try
+    make resolved := target["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise DakBridgeError(f'cannot resolve {target}: {error}') from error
+    if ((not resolved["is_file"]()) or target["is_symlink"]()) {
+        # py-stmt: raise DakBridgeError('target must be a regular file, not a symbolic link')
+    }
+    make binary := inspect_binary(resolved)
+    make host := host_architecture((host_machine or platform["machine"]()))
+    make plan := _base_plan(resolved, binary, host, purpose)
+    if (not binary["valid"]) {
+        # py-assign: plan['warnings'] = [binary.get('reason', 'binary format is not supported')]
+        vary _tmp_assign := [binary["get"]("reason", "binary format is not supported")]
+        yield plan
+    }
+    if (binary["architecture"] == "unknown") {
+        # py-assign: plan['warnings'] = ['binary header is valid, but its CPU architecture is not supported']
+        vary _tmp_assign := ["binary header is valid, but its CPU architecture is not supported"]
+        yield plan
+    }
+    make home_path := pick((home != nothing), Path(home)["expanduser"](), Path["home"]())
+    make inventory := detect_runtimes(search_path, home_path, host)
+    if (binary["format"] == "ELF") {
+        make architecture := binary["architecture"]
+        if (architecture == host) {
+            if (not os["access"](resolved, os["X_OK"])) {
+                # py-assign: plan['status'] = 'needs_configuration'
+                vary _tmp_assign := "needs_configuration"
+                # py-assign: plan['required_configuration'] = ['executable-permission']
+                vary _tmp_assign := ["executable-permission"]
+                # py-assign: plan['warnings'] = ['target file is not marked executable']
+                vary _tmp_assign := ["target file is not marked executable"]
+                yield plan
+            }
+            make _ := plan["update"]({"status": "ready", "backend": "native", "backend_available": true, "argv": [str(resolved), extra_args], "warnings": ["Plan only: DakBridge does not execute native ELF files."]})
+            yield plan
+        }
+        if ((host == "aarch64") and (architecture == "x86_64")) {
+            make box64 := _runtime_by_id(inventory, "box64")
+            if box64["available"] {
+                make _ := plan["update"]({"status": "ready", "backend": "box64", "backend_available": true, "argv": [box64["command"], str(resolved), extra_args], "warnings": [box64["note"]]})
+                yield plan
+            }
+        }
+        make qemu := _runtime_by_id(inventory, "qemu-" ++ text(architecture))
+        if qemu["available"] {
+            make _ := plan["update"]({"status": "ready", "backend": qemu["id"], "backend_available": true, "argv": [qemu["command"], str(resolved), extra_args], "warnings": [qemu["note"]]})
+            yield plan
+        }
+        # py-assign: plan['warnings'] = [f'no native or detected user-mode translator is available for {architecture} on {host}']
+        vary _tmp_assign := ["no native or detected user-mode translator is available for " ++ text(architecture) ++ " on " ++ text(host)]
+        yield plan
+    }
+    if (host != "x86_64") {
+        # py-assign: plan['warnings'] = ['PE runtime planning is currently scoped to x86-64 hosts; ARM64 requires a validated Wine/Box64 integration.']
+        vary _tmp_assign := ["PE runtime planning is currently scoped to x86-64 hosts; ARM64 requires a validated Wine/Box64 integration."]
+        yield plan
+    }
+    if (not (binary["architecture"] in ["x86", "x86_64"])) {
+        # py-assign: plan['warnings'] = ['The PE machine type is not supported by the current x86/x86-64 Wine backend profile.']
+        vary _tmp_assign := ["The PE machine type is not supported by the current x86/x86-64 Wine backend profile."]
+        yield plan
+    }
+    make order := pick((purpose == "game"), ["proton", "wine", "crossover", "bottles"], ["wine", "crossover", "bottles", "proton"])
+    if (backend == "auto") {
+        vary selected := next("(_runtime_by_id(inventory, runtime_id) for runtime_id in order if _runtime_by_id(inventory, runtime_id)['available'])", nothing)
+    } else {
+        vary selected := _runtime_by_id(inventory, backend)
+        if (not selected["available"]) {
+            vary selected := nothing
+        }
+    }
+    if (selected == nothing) {
+        # py-assign: plan['warnings'] = ['no requested or suitable PE compatibility runtime was detected']
+        vary _tmp_assign := ["no requested or suitable PE compatibility runtime was detected"]
+        yield plan
+    }
+    make runtime_id := selected["id"]
+    make command := (selected["command"] or [])
+    if (runtime_id == "proton") {
+        if (not compat_data) {
+            yield _needs_configuration(plan, selected, ["--compat-data"], "Proton requires a caller-selected compatibility-data directory.")
+        }
+        make compat_path := Path(compat_data)["expanduser"]()["resolve"]()
+        vary environment := {"STEAM_COMPAT_DATA_PATH": str(compat_path)}
+        make steam_root := next("(root.resolve() for root in _steam_roots(home_path) if root.is_dir())", nothing)
+        if steam_root {
+            # py-assign: environment['STEAM_COMPAT_CLIENT_INSTALL_PATH'] = str(steam_root)
+            vary _tmp_assign := str(steam_root)
+        }
+        vary argv := [command, "run", str(resolved), extra_args]
+    } else {
+        if (runtime_id == "crossover") {
+            if (not bottle) {
+                yield _needs_configuration(plan, selected, ["--bottle"], "CrossOver requires the name of an existing bottle.")
+            }
+            vary environment := {}
+            vary argv := [command, "--bottle", bottle, "--cx-app", str(resolved), extra_args]
+        } else {
+            if (runtime_id == "bottles") {
+                if (not bottle) {
+                    yield _needs_configuration(plan, selected, ["--bottle"], "Bottles CLI requires the name of an existing bottle.")
+                }
+                vary environment := {}
+                vary argv := [command, "run", "-b", bottle, "-e", str(resolved)]
+                if extra_args {
+                    make _ := argv["extend"](["-a", shlex["join"](extra_args)])
+                }
+            } else {
+                vary environment := {}
+                if ((runtime_id == "wine") and (wine_prefix != nothing)) {
+                    # py-assign: environment['WINEPREFIX'] = str(Path(wine_prefix).expanduser().resolve())
+                    vary _tmp_assign := str(Path(wine_prefix)["expanduser"]()["resolve"]())
+                }
+                vary argv := [command, str(resolved), extra_args]
+            }
+        }
+    }
+    make _ := plan["update"]({"status": "ready", "backend": runtime_id, "backend_available": true, "argv": argv, "environment": environment, "required_configuration": [], "warnings": ["Plan only: DakBridge does not execute the command or create a compatibility prefix.", "Runtime presence does not guarantee Win32 API, graphics, DRM or anti-cheat compatibility."]})
+    yield plan
+}

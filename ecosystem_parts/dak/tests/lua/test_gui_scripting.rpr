@@ -1,0 +1,59 @@
+# Converted from Lua: tests/lua/test_gui_scripting.lua
+# Target language: Reaper (.rpr)
+
+vary gui := dofile("lua/duck/gui.lua")
+
+vary invoked := {}
+vary notified := nothing
+vary host := {
+    # lua: invoke = function(operation, payload)
+        # lua: invoked[#invoked + 1] = { operation, payload }
+        yield true
+    # lua: end,
+    # lua: notify = function(message)
+        # lua: notified = message
+        yield true
+    # lua: end,
+}
+
+vary runtime := gui.new(host, {
+    # lua: ["ui.register"] = true,
+    # lua: ["ui.notify"] = true,
+    # lua: ["operation:settings.save"] = true,
+# lua: }, {
+    # lua: instruction_limit = 10000,
+    # lua: instruction_quantum = 100,
+# lua: })
+
+# lua: local loaded, result = gui.load(runtime, [[
+    # lua: ui.on("save", function(payload)
+        # lua: ui.invoke("settings.save", payload)
+        # lua: ui.notify("Saved")
+    # lua: end)
+# lua: ]])
+# lua: assert(loaded, tostring(result))
+# lua: local dispatched, dispatch_result = gui.dispatch(runtime, "save", { value = "Duck" })
+# lua: assert(dispatched, tostring(dispatch_result))
+# lua: assert(#invoked == 1 and invoked[1][1] == "settings.save")
+# lua: assert(notified == "Saved")
+
+# lua: local denied, denied_reason = gui.load(runtime, [[
+    # lua: ui.invoke("system.shutdown", {})
+# lua: ]])
+# lua: assert(not denied and denied_reason:find("capability%-denied"))
+
+# lua: local forbidden, forbidden_reason = gui.load(runtime, [[
+    yield os.execute("echo forbidden")
+# lua: ]])
+# lua: assert(not forbidden and forbidden_reason:find("global%-not%-available"))
+
+# lua: local runaway, runaway_reason = gui.load(runtime, [[
+    # lua: while true do end
+# lua: ]])
+# lua: assert(not runaway and runaway_reason:find("instruction%-budget%-exceeded"))
+
+# lua: assert(gui.close(runtime))
+# lua: local after_close, close_reason = gui.dispatch(runtime, "save", {})
+# lua: assert(not after_close and close_reason == "runtime-closed")
+
+emit "Duck Lua GUI scripting contracts: PASS"

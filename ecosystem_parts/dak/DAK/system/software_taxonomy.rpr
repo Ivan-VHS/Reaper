@@ -1,0 +1,40 @@
+# Canonical DAK software taxonomy bridge.
+# The JSON registry remains authoritative for names, boundaries and evidence.
+# This Reaper catalogue carries only the cross-language identity tuple.
+
+export craft taxonomy_catalogue() {
+    yield [
+        ["bootloader", "boot-hardware-virtualization", "partial"],
+        ["firmware", "boot-hardware-virtualization", "external"],
+        ["hypervisor", "boot-hardware-virtualization", "planned"],
+        ["runtime-vm", "boot-hardware-virtualization", "partial"],
+        ["operating-system", "kernel-and-system-services", "partial"],
+        ["kernel", "kernel-and-system-services", "partial"],
+        ["device-driver", "kernel-and-system-services", "specified"],
+        ["endpoint-security", "kernel-and-system-services", "specified"],
+        ["package-updater", "kernel-and-system-services", "specified"],
+        ["diagnostics-monitoring", "kernel-and-system-services", "partial"],
+        ["compiler", "toolchain-and-verification", "external"],
+        ["interpreter", "toolchain-and-verification", "partial"],
+        ["assembler-linker", "toolchain-and-verification", "external"],
+        ["build-system", "toolchain-and-verification", "implemented"],
+        ["debugger", "toolchain-and-verification", "external"],
+        ["profiler", "toolchain-and-verification", "planned"],
+        ["ide", "toolchain-and-verification", "external"],
+        ["version-control", "toolchain-and-verification", "implemented"],
+        ["shell", "shell-graphics-data-and-network", "prototype"],
+        ["window-manager-compositor", "shell-graphics-data-and-network", "planned"],
+        ["file-manager", "shell-graphics-data-and-network", "prototype"],
+        ["database-management-system", "shell-graphics-data-and-network", "external"],
+        ["web-application-server", "shell-graphics-data-and-network", "external"],
+        ["proxy-load-balancer", "shell-graphics-data-and-network", "external"],
+        ["network-monitor-analyzer", "shell-graphics-data-and-network", "planned"],
+        ["web-browser", "user-applications-and-games", "external"],
+        ["email-messenger", "user-applications-and-games", "out-of-scope"],
+        ["office-suite", "user-applications-and-games", "out-of-scope"],
+        ["graphics-3d-editor", "user-applications-and-games", "out-of-scope"],
+        ["audio-video-tools", "user-applications-and-games", "prototype"],
+        ["game-engine", "user-applications-and-games", "specified"],
+        ["video-game", "user-applications-and-games", "target-scenario"],
+    ]
+}

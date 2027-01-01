@@ -1,0 +1,12 @@
+import "../research/experience_view.rpr" as view
+import "../research/experience_shell.rpr" as research
+
+assert(view["view_model_valid"](), "Kaskad research view tree must validate")
+assert(view["navigation_valid"](), "each research page must map to an exact capability")
+assert(size(view["navigation_catalog"]()) == 12, "all twelve research pages are present")
+assert(view["action_decision"]("proofs", "inspect-proof", "kaskad.proof.inspect", "research_workspace", true) == "dispatch-research-service", "proof inspection is admitted")
+assert(view["action_decision"]("computational_evidence", "run-bounded-computation", "kaskad.computation.inspect", "research_workspace", false) == "deny-confirmation", "computation requires confirmation")
+assert(view["action_decision"]("proofs", "inspect-proof", "kaskad.computation.inspect", "research_workspace", true) == "deny-capability", "wrong capability is denied")
+assert(not research["page_valid"]("system_settings"), "Kaskad stays mathematics-first, not an OS settings panel")
+assert(research["claim_verdict"](false, true, false, false) == "computationally-supported-not-proven", "the view cannot conflate computation with proof")
+emit "KASKAD_RESEARCH_VIEW:PASS"

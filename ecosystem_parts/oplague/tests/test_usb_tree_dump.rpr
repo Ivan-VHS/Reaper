@@ -1,0 +1,50 @@
+# Converted from Python: tests/test_usb_tree_dump.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from tools.usb_tree_dump import build_usb_tree
+# class UsbTreeDumpTests(unittest.TestCase)
+craft UsbTreeDumpTests__test_builds_a_deterministic_parent_child_tree(self) {
+    make report := build_usb_tree([{"instance_id": "USB\\VID_1234&PID_ABCD\\SERIAL-SECRET", "parent_instance_id": "USB\\ROOT_HUB30\\1", "name": "Input device", "status": "OK"}, {"instance_id": "USB\\ROOT_HUB30\\1", "name": "USB root hub", "status": "OK"}])
+    make _ := self["assertEqual"](report["device_count"], 2)
+    make _ := self["assertEqual"](report["root_count"], 1)
+    make root := report["roots"][0]
+    make _ := self["assertEqual"](root["name"], "USB root hub")
+    make _ := self["assertEqual"](root["children"][0]["name"], "Input device")
+}
+
+craft UsbTreeDumpTests__test_raw_instance_ids_are_hidden_by_default(self) {
+    make report := build_usb_tree([{"instance_id": "USB\\VID_1234&PID_ABCD\\SERIAL-SECRET", "name": "Device"}])
+    make rendered := str(report)
+    make _ := self["assertNotIn"]("SERIAL-SECRET", rendered)
+    make _ := self["assertNotIn"]("instance_id", report["roots"][0])
+    make _ := self["assertFalse"](report["includes_instance_ids"])
+}
+
+craft UsbTreeDumpTests__test_instance_ids_require_explicit_opt_in(self) {
+    make report := build_usb_tree([{"instance_id": "USB\\VID_1234&PID_ABCD\\SERIAL-SECRET"}], true)
+    make _ := self["assertEqual"](report["roots"][0]["instance_id"], "USB\\VID_1234&PID_ABCD\\SERIAL-SECRET")
+}
+
+craft UsbTreeDumpTests__test_missing_parent_is_reported_as_orphan(self) {
+    make report := build_usb_tree([{"instance_id": "USB\\VID_1234&PID_ABCD\\DEVICE", "parent_instance_id": "USB\\ROOT_HUB30\\MISSING"}])
+    make _ := self["assertEqual"](report["orphan_count"], 1)
+    make _ := self["assertEqual"](report["root_count"], 1)
+}
+
+craft UsbTreeDumpTests__test_parent_cycles_are_rejected(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'cycle')
+    make _ := build_usb_tree([{"instance_id": "USB\\A", "parent_instance_id": "USB\\B"}, {"instance_id": "USB\\B", "parent_instance_id": "USB\\A"}])
+}
+
+craft UsbTreeDumpTests__test_non_usb_ids_and_duplicates_are_rejected(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := build_usb_tree([{"instance_id": "PCI\\VEN_1234&DEV_ABCD"}])
+    # py-with: self.assertRaisesRegex(ValueError, 'duplicate')
+    make _ := build_usb_tree([{"instance_id": "USB\\A"}, {"instance_id": "usb\\a"}])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

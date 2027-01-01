@@ -1,0 +1,31 @@
+# Purpose: validate a scene graph and move through explicit scene cursors.
+# Run: python -m reaper examples/advanced/scene_navigation.rpr
+# Expected marker: REAPER_SCENE_NAVIGATION:PASS
+
+import "../../stdlib/scene_flow.rpr" as scenes
+
+make intro := scenes["scene_make"]("scene_00", "Intro", ["scene_01"])
+make scene_one := scenes["scene_make"]("scene_01", "Main", ["scene_02"])
+make finale := scenes["scene_make"]("scene_02", "Finale", [])
+
+make graph := [intro[1], scene_one[1], finale[1]]
+make start := scenes["scene_cursor_make"](graph, "scene_00")
+assert(start[0] == "ok", "scene graph must have a valid entry point")
+
+make moved := scenes["scene_go_to"](start[1], "scene_01", graph)
+assert(moved[0] == "ok" and moved[1][1] == "scene_01",
+    "navigation must move to an explicitly connected scene")
+
+make advanced := scenes["scene_go_to"](moved[1], "scene_02", graph)
+assert(advanced[0] == "ok" and advanced[1][1] == "scene_02",
+    "the second graph edge must be traversable")
+
+make returned := scenes["scene_back"](advanced[1], graph)
+assert(returned[0] == "ok" and returned[1][1] == "scene_01",
+    "back navigation must restore the prior scene")
+
+make denied := scenes["scene_go_to"](start[1], "scene_02", graph)
+assert(denied[0] == "err",
+    "navigation must reject a destination that is not an outgoing edge")
+
+emit "REAPER_SCENE_NAVIGATION:PASS"

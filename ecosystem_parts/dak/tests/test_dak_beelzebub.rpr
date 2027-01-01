@@ -1,0 +1,125 @@
+# Converted from Python: tests/test_dak_beelzebub.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import contextlib
+# py-import: import io
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from dak.beelzebub import BeelzebubError, BeelzebubWorkbench
+# py-import: from dak.cli import main
+craft clean_report() {
+    yield {"schema": "beelzebub.scan-report.v1", "target": "/tmp/scan-root", "files_scanned": 3, "bytes_scanned": 4096, "skipped": 0, "failures": 0, "cancelled": false, "duration_ms": 12, "findings": []}
+}
+
+# class BeelzebubReportTests(unittest.TestCase)
+craft BeelzebubReportTests__test_accepts_actual_flat_java_report(self) {
+    make report := clean_report()
+    make _ := self["assertIs"](BeelzebubWorkbench["_validate_report"](report), report)
+}
+
+craft BeelzebubReportTests__test_accepts_optional_nested_metrics_for_compatible_emitter(self) {
+    make report := clean_report()
+    make metrics := "{key: report.pop(key) for key in ('files_scanned', 'bytes_scanned', 'skipped', 'failures', 'cancelled', 'duration_ms')}"
+    # py-assign: report['scan'] = metrics
+    vary _tmp_assign := metrics
+    make _ := self["assertIs"](BeelzebubWorkbench["_validate_report"](report), report)
+}
+
+craft BeelzebubReportTests__test_rejects_partial_or_cancelled_scan(self) {
+    each _item in [["skipped", 1], ["failures", 1], ["cancelled", true]] {
+        # py-with: self.subTest(field=field)
+        make report := clean_report()
+        # py-assign: report[field] = value
+        vary _tmp_assign := value
+        # py-with: self.assertRaises(BeelzebubError)
+        make _ := BeelzebubWorkbench["_validate_report"](report)
+    }
+}
+
+craft BeelzebubReportTests__test_rejects_invalid_rule_id_and_digest(self) {
+    make finding := {"path": "sample.exe", "sha256": ("a" * 64), "rule_id": "BAV-E-999", "name": "Test indicator", "severity": "HIGH", "reason": "test", "size": 10}
+    make report := clean_report()
+    # py-assign: report['findings'] = [finding]
+    vary _tmp_assign := [finding]
+    make _ := self["assertIs"](BeelzebubWorkbench["_validate_report"](report), report)
+    vary invalid := dict(report)
+    # py-assign: invalid['findings'] = [dict(finding, rule_id='BAD')]
+    change _tmp_assign := [dict(finding, "BAD")]
+    # py-with: self.assertRaises(BeelzebubError)
+    make _ := BeelzebubWorkbench["_validate_report"](invalid)
+    change invalid := dict(report)
+    # py-assign: invalid['findings'] = [dict(finding, sha256='x' * 64)]
+    change _tmp_assign := [dict(finding, ("x" * 64))]
+    # py-with: self.assertRaises(BeelzebubError)
+    make _ := BeelzebubWorkbench["_validate_report"](invalid)
+}
+
+craft BeelzebubReportTests__test_rejects_missing_metrics_and_unknown_schema(self) {
+    vary report := clean_report()
+    # py-stmt: del report['files_scanned']
+    # py-with: self.assertRaises(BeelzebubError)
+    make _ := BeelzebubWorkbench["_validate_report"](report)
+    change report := clean_report()
+    # py-assign: report['schema'] = 'beelzebub.scan-report.v2'
+    vary _tmp_assign := "beelzebub.scan-report.v2"
+    # py-with: self.assertRaises(BeelzebubError)
+    make _ := BeelzebubWorkbench["_validate_report"](report)
+}
+
+craft BeelzebubReportTests__test_report_is_written_atomically_and_readably(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make destination := (Path(temporary) / "report.json")
+    make report := clean_report()
+    make _ := BeelzebubWorkbench["_write_report"](destination, report)
+    make _ := self["assertEqual"](json["loads"](destination["read_text"]("utf-8")), report)
+    make _ := self["assertEqual"]("{path.name for path in Path(temporary).iterdir()}", ["report.json"])
+}
+
+craft BeelzebubReportTests__test_target_must_be_a_non_symlink_directory(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make link := (root / "alias")
+    # py-try
+    make _ := link["symlink_to"](root, true)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("directory symlinks are unavailable")
+    # py-with: self.assertRaises(BeelzebubError)
+    make _ := BeelzebubWorkbench["_validate_target"](link)
+}
+
+# class BeelzebubCliTests(unittest.TestCase)
+craft BeelzebubCliTests__test_status_uses_checked_in_source_and_does_not_build(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make source_dir := (root / "src/main/java/ai/duckos/beelzebub")
+    make _ := source_dir["mkdir"](true)
+    make _ := (source_dir / "Main.java")["write_text"]("package ai.duckos.beelzebub; public final class Main {}", "utf-8")
+    make cache := (root / "cache")
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make result := main(["beelzebub", "--app-dir", str(root), "--cache-dir", str(cache), "status"])
+    make _ := self["assertEqual"](result, 0)
+    make report := json["loads"](output["getvalue"]())
+    make _ := self["assertEqual"](report["schema"], "dak.beelzebub.status.v1")
+    make _ := self["assertEqual"](report["source_files"], 1)
+    make _ := self["assertFalse"](cache["exists"]())
+    make _ := self["assertFalse"](report["capabilities"]["kernel_enforcement"])
+}
+
+craft BeelzebubCliTests__test_build_rejects_bool_timeout_through_api(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make source_dir := (root / "src/main/java/ai/duckos/beelzebub")
+    make _ := source_dir["mkdir"](true)
+    make _ := (source_dir / "Main.java")["write_text"]("final class Main {}", "utf-8")
+    make workbench := BeelzebubWorkbench(root, (root / "cache"))
+    # py-with: self.assertRaises(BeelzebubError)
+    make _ := workbench["build"](true)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

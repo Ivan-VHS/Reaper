@@ -1,0 +1,72 @@
+# Pytyliki Core v1 — Duck system foundation.
+# This module is parsed and type/effect checked; it is not executed.
+module duck.system.foundation;
+target x86_64;
+
+fn checked_add(left: u64, right: u64) -> result_u64 effects(pure) {
+    return checked.add_u64(left, right);
+}
+
+fn checked_subtract(left: u64, right: u64) -> result_u64 effects(pure) {
+    return checked.sub_u64(left, right);
+}
+
+fn checked_multiply(left: u64, right: u64) -> result_u64 effects(pure) {
+    return checked.mul_u64(left, right);
+}
+
+fn checked_divide(left: u64, right: u64) -> result_u64 effects(pure) {
+    return checked.div_u64(left, right);
+}
+
+fn extract_status_bits(word: u64) -> result_u64 effects(pure) {
+    return bits.extract_u64(word, 0, 8);
+}
+
+fn insert_status_bits(word: u64, flags: u64) -> result_u64 effects(pure) {
+    return bits.insert_u64(word, flags, 0, 8);
+}
+
+fn rotate_status_bits(word: u64, count: u32) -> u64 effects(pure) {
+    return bits.rotate_left_u64(word, count);
+}
+
+fn copy_buffer(target: mut_bytes, source: bytes, count: usize) -> result_void effects(memory_read, memory_write) {
+    return memory.copy(target, source, count);
+}
+
+fn fill_buffer(target: mut_bytes, value: u8, count: usize) -> result_void effects(memory_write) {
+    return memory.fill(target, value, count);
+}
+
+fn validate_utf8(source: bytes) -> bool effects(memory_read) {
+    return string.validate_utf8(source);
+}
+
+fn text_byte_length(source: str) -> usize effects(pure) {
+    return string.byte_length(source);
+}
+
+fn compare_exchange_counter(counter: atomic_u32, expected: u32, desired: u32) -> bool effects(concurrency) {
+    return atomic.compare_exchange_u32(counter, expected, desired, acq_rel, acquire);
+}
+
+fn publish_counter(counter: atomic_u32, value: u32) -> unit effects(concurrency) {
+    atomic.store_u32(counter, value, release);
+    concurrency.fence(seq_cst);
+    return;
+}
+
+fn read_capability_stream(reader: io_reader, target: mut_bytes) -> result_usize effects(io_read, memory_write) {
+    return io.read(reader, target);
+}
+
+fn write_capability_stream(writer: io_writer, source: bytes) -> result_usize effects(io_write, memory_read) {
+    return io.write(writer, source);
+}
+
+fn record_system_sample(sink: telemetry_sink, value: u64) -> unit effects(telemetry) {
+    telemetry.counter(sink, "system.samples", value);
+    telemetry.event(sink, "system.sample.recorded", value);
+    return;
+}

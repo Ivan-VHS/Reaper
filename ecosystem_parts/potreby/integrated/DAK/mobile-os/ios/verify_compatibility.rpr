@@ -1,0 +1,165 @@
+# Converted from Python: integrated/DAK/mobile-os/ios/verify_compatibility.py
+# Target language: Reaper (.rpr)
+
+# Read-only structural verifier and SoC classifier for DAK ANTHEM iPhone targets.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make REGISTRY_PATH := Path(__file__)["with_name"]("compatibility.v1.json")
+make ALLOWED_RESEARCH_STATES := ["bootrom-research-only", "limited-third-party-reference", "tethered-research-only", "no-publicly-validated-dak-boot-path"]
+# class RegistryError(ValueError)
+# Raised when the compatibility registry violates safety invariants.
+craft load_registry(path) {
+    # py-try
+    # py-with: path.open('r', encoding='utf-8')
+    make value := json["load"](source)
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise RegistryError(f'cannot read compatibility registry: {exc}') from exc
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise RegistryError('registry root must be a JSON object')
+    }
+    yield value
+}
+
+craft validate_registry(registry) {
+    make required_top := ["schema", "version", "reviewed_on", "policy", "evidence", "boot_methods", "profiles", "installer_contract"]
+    make missing := (required_top - registry["keys"]())
+    if missing {
+        # py-stmt: raise RegistryError(f"missing top-level fields: {', '.join(sorted(missing))}")
+    }
+    if ((registry["schema"] != "dak.ios-device-compatibility.v1") or (registry["version"] != 1)) {
+        # py-stmt: raise RegistryError('unsupported compatibility registry schema')
+    }
+    make policy := registry["policy"]
+    make must_be_false := ["native_dual_boot_enabled", "persistent_boot_selector_verified", "dak_iphone_image_verified", "partition_mutation_enabled", "secure_boot_bypass_in_installer"]
+    if (policy["get"]("unknown_soc") != "deny") {
+        # py-stmt: raise RegistryError('unknown SoC policy must deny')
+    }
+    each name in must_be_false {
+        if (policy["get"](name) != false) {
+            # py-stmt: raise RegistryError(f'safety invariant must remain false: {name}')
+        }
+    }
+    make methods := registry["boot_methods"]
+    make profiles := registry["profiles"]
+    if ((not isinstance(methods, list)) or (not isinstance(profiles, list)) or (not profiles)) {
+        # py-stmt: raise RegistryError('boot_methods and profiles must be non-empty arrays')
+    }
+    make method_ids := "[item.get('id') for item in methods if isinstance(item, dict)]"
+    if ((len(method_ids) != len(methods)) or (len(set(method_ids)) != len(method_ids))) {
+        # py-stmt: raise RegistryError('boot method IDs must be present and unique')
+    }
+    make method_by_id := "{item['id']: item for item in methods}"
+    make profile_ids := set()
+    make socs := set()
+    make model_names := set()
+    each profile in profiles {
+        if (not isinstance(profile, dict)) {
+            # py-stmt: raise RegistryError('each profile must be an object')
+        }
+        make profile_id := profile["get"]("id")
+        if ((not isinstance(profile_id, str)) or (not profile_id) or (profile_id in profile_ids)) {
+            # py-stmt: raise RegistryError('profile IDs must be present and unique')
+        }
+        make _ := profile_ids["add"](profile_id)
+        make soc_families := profile["get"]("soc_families")
+        make models := profile["get"]("model_families")
+        if ((not isinstance(soc_families, list)) or (not soc_families)) {
+            # py-stmt: raise RegistryError(f'{profile_id}: soc_families must be a non-empty array')
+        }
+        if ((not isinstance(models, list)) or (not models)) {
+            # py-stmt: raise RegistryError(f'{profile_id}: model_families must be a non-empty array')
+        }
+        each soc in soc_families {
+            if ((not isinstance(soc, str)) or (not soc) or (soc in socs)) {
+                # py-stmt: raise RegistryError(f'duplicate or invalid SoC family: {soc!r}')
+            }
+            make _ := socs["add"](soc)
+        }
+        each model in models {
+            if ((not isinstance(model, str)) or (not model) or (model in model_names)) {
+                # py-stmt: raise RegistryError(f'duplicate or invalid model family: {model!r}')
+            }
+            make _ := model_names["add"](model)
+        }
+        make method_id := profile["get"]("boot_method")
+        if (not (method_id in method_by_id)) {
+            # py-stmt: raise RegistryError(f'{profile_id}: unknown boot method {method_id!r}')
+        }
+        if (not (profile["get"]("research_status") in ALLOWED_RESEARCH_STATES)) {
+            # py-stmt: raise RegistryError(f'{profile_id}: unknown research status')
+        }
+    }
+    each method in methods {
+        each soc in method["get"]("soc_scope", []) {
+            if (not (soc in socs)) {
+                # py-stmt: raise RegistryError(f"boot method {method['id']}: SoC {soc!r} has no profile")
+            }
+        }
+        if (method["get"]("persistent_alternate_os_selection") != false) {
+            # py-stmt: raise RegistryError(f"boot method {method['id']}: persistent selection must not be claimed")
+        }
+        if (method["get"]("dak_boot_verified") != false) {
+            # py-stmt: raise RegistryError(f"boot method {method['id']}: DAK image must remain unverified")
+        }
+    }
+    if (registry["installer_contract"]["get"]("probe_mode") != "read-only") {
+        # py-stmt: raise RegistryError('the v1 target probe must remain read-only')
+    }
+    if (registry["installer_contract"]["get"]("prohibited_persisted_fields") != ["ECID", "serial_number", "account_identifier"]) {
+        # py-stmt: raise RegistryError('private device identifiers must be excluded from persistent reports')
+    }
+}
+
+craft classify_soc(registry, soc) {
+    make normalized := re["sub"]("\\s+", " ", soc["strip"]())["upper"]()
+    each profile in registry["profiles"] {
+        make matches := "{str(item).upper() for item in profile['soc_families']}"
+        if (normalized in matches) {
+            make research := (profile["research_status"] != "no-publicly-validated-dak-boot-path")
+            yield {"soc": soc["strip"](), "profile": profile["id"], "research_status": profile["research_status"], "boot_method": profile["boot_method"], "dual_boot_eligible": false, "installer_decision": pick(research, "research-information-only", "companion-only")}
+        }
+    }
+    yield {"soc": soc["strip"](), "profile": "unknown", "research_status": "unknown-target-denied", "boot_method": "none", "dual_boot_eligible": false, "installer_decision": "unsupported"}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--soc", "Classify an SoC family, for example A10 or A19 Pro.")
+    make _ := parser["add_argument"]("--json", "store_true", "Print JSON output.")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make registry := load_registry()
+    make _ := validate_registry(registry)
+    # py-except RegistryError
+    emit "registry error: " ++ text(exc)
+    yield 2
+    if args["soc"] {
+        vary result := classify_soc(registry, args["soc"])
+    } else {
+        vary result := {"schema": registry["schema"], "reviewed_on": registry["reviewed_on"], "profiles": "[{'id': profile['id'], 'soc_families': profile['soc_families'], 'research_status': profile['research_status'], 'dual_boot_eligible': False} for profile in registry['profiles']]", "default_unknown_target_policy": registry["policy"]["unknown_soc"]}
+    }
+    if args["json"] {
+        emit json["dumps"](result, false, 2)
+    } else {
+        emit "DAK ANTHEM iPhone compatibility / reviewed " ++ text(registry["reviewed_on"])
+        if args["soc"] {
+            emit json["dumps"](result, false, 2)
+        } else {
+            each item in result["profiles"] {
+                make soc_label := ", "["join"](item["soc_families"])
+                emit "- " ++ text(soc_label) ++ ": " ++ text(item["research_status"]) ++ " (dual boot: not qualified)"
+            }
+            emit "Unknown SoC: DENY"
+        }
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,28 @@
+# Converted from Java: integrated/DAK/apps/beelzebub-av/src/test/java/ai/duckos/beelzebub/PeInspectorSelfTest.java
+# Target language: Reaper (.rpr)
+
+# java: package ai.duckos.beelzebub;
+
+# java: import java.nio.file.Files;
+# java: import java.nio.file.Path;
+# java: import java.util.Comparator;
+
+# /** Standalone regression entry point for bounded PE inspection. */
+# java: public final class PeInspectorSelfTest {
+    # java: private PeInspectorSelfTest() { }
+
+    craft main(args) {
+        # java: Path temporary = Files.createTempDirectory("bav-pe-self-test-");
+        # java: try {
+            # java: PeInspector.selfTest(temporary);
+            emit "BAV PE inspection self-test: PASS (non-PE, malformed header, high-entropy section)"
+        # java: } finally {
+            # java: try (var paths = Files.walk(temporary)) {
+                # java: paths.sorted(Comparator.reverseOrder()).forEach(path -> {
+                    # java: try { Files.deleteIfExists(path); }
+                    # java: catch (Exception ignored) { }
+                # java: });
+            }
+        }
+    }
+}

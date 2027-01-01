@@ -1,0 +1,122 @@
+# Converted from Python: integrated/DAK/tests/test_service_profiles.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import contextlib
+# py-import: import io
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from duckos.service_profiles import PLAN_SCHEMA, SCHEMA, ServicePlanLimits, ServiceProfileError, plan_service_startup, validate_service_profile
+# py-import: from duckos.cli import main as duckos_main
+craft profile(service_id, dependencies) {
+    yield {"schema": SCHEMA, "id": service_id, "version": "1.2.3", "runtime": "python", "execution": {"model": "worker-pool", "max_concurrency": 4, "queue_capacity": 32, "timeout_ms": 5000, "max_input_bytes": (1024 * 1024), "max_output_bytes": ((2 * 1024) * 1024), "max_memory_bytes": ((64 * 1024) * 1024)}, "health": {"liveness_enabled": true, "readiness_enabled": true, "startup_grace_ms": 1000, "probe_timeout_ms": 1000}, "restart": {"max_retries": 4, "base_delay_ms": 100, "max_delay_ms": 1000, "multiplier": 2.0}, "resilience": {"circuit_breaker_enabled": true, "failure_threshold": 5, "open_state_ms": 30000, "half_open_max_calls": 2}, "dependencies": (dependencies or []), "capabilities": ["storage.read", "metrics.publish"]}
+}
+
+# class ServiceProfileTests(unittest.TestCase)
+craft ServiceProfileTests__test_validates_and_normalizes_profile(self) {
+    make item := validate_service_profile(profile("telemetry"))
+    make _ := self["assertEqual"](item["id"], "telemetry")
+    make _ := self["assertEqual"](item["capabilities"], ["metrics.publish", "storage.read"])
+    make _ := self["assertTrue"](item["health"]["readiness_enabled"])
+}
+
+craft ServiceProfileTests__test_plan_is_deterministic_and_dependency_first(self) {
+    make services := [profile("telemetry", ["storage"]), profile("ui", ["telemetry"]), profile("storage")]
+    make first := plan_service_startup(services)
+    make second := plan_service_startup(list(reversed(services)))
+    make _ := self["assertEqual"](first, second)
+    make _ := self["assertEqual"](first["schema"], PLAN_SCHEMA)
+    make _ := self["assertEqual"](first["startup_order"], ["storage", "telemetry", "ui"])
+    make _ := self["assertFalse"](first["services_started"])
+    make _ := self["assertFalse"](first["processes_spawned"])
+    make _ := self["assertEqual"](first["services"][0]["retry_schedule_ms"], [100, 200, 400, 800])
+}
+
+craft ServiceProfileTests__test_rejects_duplicate_missing_and_cyclic_services(self) {
+    # py-with: self.assertRaisesRegex(ServiceProfileError, 'duplicate service')
+    make _ := plan_service_startup([profile("storage"), profile("storage")])
+    # py-with: self.assertRaisesRegex(ServiceProfileError, 'missing dependencies')
+    make _ := plan_service_startup([profile("telemetry", ["storage"])])
+    # py-with: self.assertRaisesRegex(ServiceProfileError, 'cycle')
+    make _ := plan_service_startup([profile("alpha", ["beta"]), profile("beta", ["alpha"])])
+}
+
+craft ServiceProfileTests__test_rejects_invalid_execution_and_health_bounds(self) {
+    vary item := profile("bad")
+    # py-assign: item['execution']['max_concurrency'] = True
+    vary _tmp_assign := true
+    # py-with: self.assertRaises(ServiceProfileError)
+    make _ := validate_service_profile(item)
+    change item := profile("bad")
+    # py-assign: item['health']['readiness_enabled'] = False
+    change _tmp_assign := false
+    # py-with: self.assertRaisesRegex(ServiceProfileError, 'readiness')
+    make _ := validate_service_profile(item)
+    change item := profile("bad")
+    # py-assign: item['health']['probe_timeout_ms'] = 6000
+    change _tmp_assign := 6000
+    # py-with: self.assertRaisesRegex(ServiceProfileError, 'must not exceed')
+    make _ := validate_service_profile(item)
+}
+
+craft ServiceProfileTests__test_rejects_invalid_circuit_breaker_and_retry_configuration(self) {
+    vary item := profile("bad")
+    # py-assign: item['resilience']['open_state_ms'] = 0
+    vary _tmp_assign := 0
+    # py-with: self.assertRaisesRegex(ServiceProfileError, 'open_state_ms')
+    make _ := validate_service_profile(item)
+    change item := profile("bad")
+    # py-assign: item['restart']['max_delay_ms'] = 99
+    change _tmp_assign := 99
+    # py-with: self.assertRaisesRegex(ServiceProfileError, 'at least')
+    make _ := validate_service_profile(item)
+}
+
+craft ServiceProfileTests__test_aggregate_resource_limits_are_enforced(self) {
+    make services := [profile("one"), profile("two")]
+    # py-with: self.assertRaisesRegex(ServiceProfileError, 'concurrency')
+    make _ := plan_service_startup(services, ServicePlanLimits(4))
+    # py-with: self.assertRaisesRegex(ServiceProfileError, 'memory')
+    make _ := plan_service_startup(services, ServicePlanLimits(100))
+}
+
+craft ServiceProfileTests__test_rejects_unknown_fields_and_unbounded_collections(self) {
+    make item := profile("extra")
+    # py-assign: item['spring_magic'] = True
+    vary _tmp_assign := true
+    # py-with: self.assertRaisesRegex(ServiceProfileError, 'exactly')
+    make _ := validate_service_profile(item)
+    # py-with: self.assertRaises(ServiceProfileError)
+    make _ := plan_service_startup(([profile("one")] * 1025))
+}
+
+craft ServiceProfileTests__test_serialized_profile_size_is_bounded(self) {
+    vary item := profile("bounded")
+    # py-with: self.assertRaisesRegex(ServiceProfileError, 'byte limit')
+    make _ := plan_service_startup([item], ServicePlanLimits(64))
+    change item := profile("invalid-json")
+    # py-assign: item['runtime'] = object()
+    vary _tmp_assign := object()
+    # py-with: self.assertRaisesRegex(ServiceProfileError, 'finite JSON')
+    make _ := validate_service_profile(item)
+}
+
+craft ServiceProfileTests__test_cli_emits_plan_without_starting_services(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "services.json")
+    make _ := path["write_text"](json["dumps"]({"services": [profile("telemetry")]}), "utf-8")
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make status := duckos_main(["service-plan", str(path)])
+    make _ := self["assertEqual"](status, 0)
+    make result := json["loads"](output["getvalue"]())
+    make _ := self["assertEqual"](result["schema"], PLAN_SCHEMA)
+    make _ := self["assertFalse"](result["services_started"])
+    make _ := self["assertFalse"](result["processes_spawned"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

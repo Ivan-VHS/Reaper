@@ -1,0 +1,61 @@
+# Converted from Python: tests/test_illidia_contracts.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from dak import illidia_engine as engine
+# py-try
+# py-import: import jsonschema
+# py-except ImportError
+make jsonschema := nothing
+# class IllidiaContractTests(unittest.TestCase)
+craft IllidiaContractTests__setUp(self) {
+    # py-assign: self.schema_root = Path(__file__).resolve().parents[1] / 'schemas'
+    vary _tmp_assign := (Path(__file__)["resolve"]()["parents"][1] / "schemas")
+}
+
+craft IllidiaContractTests__load_schema(self, name) {
+    yield json["loads"]((self["schema_root"] / name)["read_text"]("utf-8"))
+}
+
+# @unittest.skipIf(jsonschema is None, 'jsonschema is part of the optional test extra')
+craft IllidiaContractTests__test_new_illidia_schemas_are_valid_draft_2020_12(self) {
+    make names := ["illidia-gameweave-plan.v1.schema.json", "illidia-compat-dna.v1.schema.json", "illidia-compatibility-ledger.v1.schema.json", "illidia-runtime-lock.v1.schema.json", "illidia-game-entry.v2.schema.json", "illidia-library.v1.schema.json", "illidia-launch.v1.schema.json"]
+    each name in names {
+        # py-with: self.subTest(schema=name)
+        make _ := jsonschema["Draft202012Validator"]["check_schema"](self["load_schema"](name))
+    }
+}
+
+# @unittest.skipIf(jsonschema is None, 'jsonschema is part of the optional test extra')
+craft IllidiaContractTests__test_generated_plan_dna_and_ledger_match_versioned_contracts(self) {
+    make binary := {"path": "/games/sample.exe", "format": "PE32+", "architecture": "x86_64", "machine": "0x8664", "sha256": ("a" * 64)}
+    make host := {"host_os": "linux", "host_architecture": "x86_64", "logical_cpu_count": 8, "memory_total_bytes": (((8 * 1024) * 1024) * 1024), "cpu_features": ["sse2"], "gpu_devices": [], "drm_render_nodes": [], "vulkan_loader_found": true}
+    make runtimes := {"runtimes": [{"id": "wine", "available": true, "command": ["/missing/wine"], "formats": ["pe"]}]}
+    make bridge := {"status": "ready", "backend": "wine", "argv": ["/missing/wine", "/games/sample.exe"], "environment": {"WINEPREFIX": "/data/compatdata/sample-game"}, "required_configuration": [], "warnings": []}
+    make dna := engine["build_compat_dna"](binary, runtimes, host, bridge)
+    make plan := engine["build_gameweave_plan"]("sample-game", binary, runtimes, host, bridge)
+    make ledger := engine["build_compatibility_ledger"]("sample-game", dna, plan)
+    # py-assign: plan['compat_dna'] = dna
+    vary _tmp_assign := dna
+    # py-assign: plan['compatibility_ledger'] = ledger
+    change _tmp_assign := ledger
+    make _ := jsonschema["validate"](plan, self["load_schema"]("illidia-gameweave-plan.v1.schema.json"))
+    make _ := jsonschema["validate"](dna, self["load_schema"]("illidia-compat-dna.v1.schema.json"))
+    make _ := jsonschema["validate"](ledger, self["load_schema"]("illidia-compatibility-ledger.v1.schema.json"))
+}
+
+# @unittest.skipIf(jsonschema is None, 'jsonschema is part of the optional test extra')
+craft IllidiaContractTests__test_v2_game_entry_defaults_are_described_without_changing_potreby_v1(self) {
+    make schema := self["load_schema"]("illidia-game-entry.v2.schema.json")
+    make entry := {"schema": "dak.illidia-game-entry.v2", "id": "native-sample", "name": "Native Sample", "execution_preferences": {"cpu_translation": "native", "windows_abi": "auto", "graphics": "auto", "isolation": "auto"}, "runtime": {"preferred": "auto", "runtime_id": nothing, "sysroot_id": nothing, "version_locked": false}, "graphics_profile": {"direct3d9_11": "auto", "direct3d12": "auto", "vulkan": "auto", "shader_cache": true}, "capsule": {"enabled": true, "snapshot_before_changes": true}, "performance": {"profile": "balanced", "framepulse": true}}
+    make _ := jsonschema["validate"](entry, schema)
+    make legacy := json["loads"]((self["schema_root"] / "illidia-entry.v1.schema.json")["read_text"]("utf-8"))
+    make _ := self["assertEqual"](legacy["properties"]["schema"]["const"], "dak.illidia-game-entry.v1")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

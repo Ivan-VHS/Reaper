@@ -1,0 +1,88 @@
+# Converted from Python: integrated/DAK/native/services/duckos_services/po.py
+# Target language: Reaper (.rpr)
+
+# Po: a searchable, permission-aware command registry.
+#
+# Po never evaluates strings as shell commands. Every executable action must be
+# registered by a trusted DuckOS service and destructive actions require a
+# separate confirmation at the call site.
+# py-import: from __future__ import annotations
+# py-import: import re
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any, Callable
+# py-import: from .common import ServiceError
+make _COMMAND_ID := re["compile"]("^[a-z][a-z0-9_.-]{1,95}$")
+make CommandHandler := Callable[[[dict[[str, Any]]], Any]]
+# class Command
+# py-ann: identifier: str
+# py-ann: title: str
+# py-ann: description: str
+# py-ann: handler: CommandHandler
+make destructive := false
+# class CommandRegistry
+craft CommandRegistry____init__(self) {
+    # py-ann: self._commands: dict[str, Command] = {}
+}
+
+craft CommandRegistry__register(self, identifier, title, description, handler) {
+    if ((not isinstance(identifier, str)) or (not _COMMAND_ID["fullmatch"](identifier))) {
+        # py-stmt: raise ServiceError(f'invalid command id: {identifier!r}')
+    }
+    if (identifier in self["_commands"]) {
+        # py-stmt: raise ServiceError(f'command is already registered: {identifier}')
+    }
+    if (not callable(handler)) {
+        # py-stmt: raise ServiceError('command handler must be callable')
+    }
+    if ((not title["strip"]()) or (not description["strip"]())) {
+        # py-stmt: raise ServiceError('command title and description are required')
+    }
+    # py-assign: self._commands[identifier] = Command(identifier=identifier, title=title.strip(), description=description.strip(), handler=handler, destructive=destructive)
+    vary _tmp_assign := Command(identifier, title["strip"](), description["strip"](), handler, destructive)
+}
+
+craft CommandRegistry__search(self, query, limit) {
+    if ((limit < 1) or (limit > 100)) {
+        # py-stmt: raise ServiceError('search limit must be between 1 and 100')
+    }
+    make terms := query["casefold"]()["split"]()
+    make ranked := []
+    each command in self["_commands"]["values"]() {
+        make haystack := text(command["identifier"]) ++ " " ++ text(command["title"]) ++ " " ++ text(command["description"])["casefold"]()
+        if (not all("(term in haystack for term in terms)")) {
+            continue
+        }
+        vary score := 0
+        if command["identifier"]["casefold"]()["startswith"](query["casefold"]()) {
+            change score := (score + 4)
+        }
+        if command["title"]["casefold"]()["startswith"](query["casefold"]()) {
+            change score := (score + 3)
+        }
+        if (query and (query["casefold"]() in command["title"]["casefold"]())) {
+            change score := (score + 2)
+        }
+        make _ := ranked["append"]([score, command])
+    }
+    make _ := ranked["sort"]("lambda item: (-item[0], item[1].title.casefold())")
+    yield "[{'id': command.identifier, 'title': command.title, 'description': command.description, 'requires_confirmation': str(command.destructive).lower()} for _, command in ranked[:limit]]"
+}
+
+craft CommandRegistry__execute(self, identifier, arguments) {
+    # py-try
+    make command := self["_commands"][identifier]
+    # py-except KeyError
+    # py-stmt: raise ServiceError(f'unknown command: {identifier}') from error
+    if (command["destructive"] and (not confirmed)) {
+        yield {"status": "confirmation-required", "command": command["identifier"], "message": "Confirm action: " ++ text(command["title"])}
+    }
+    make payload := (arguments or {})
+    if (not isinstance(payload, dict)) {
+        # py-stmt: raise ServiceError('command arguments must be an object')
+    }
+    yield command["handler"](payload)
+}
+
+craft CommandRegistry__describe(self) {
+    yield self["search"]("")
+}

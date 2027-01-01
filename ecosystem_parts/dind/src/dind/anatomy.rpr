@@ -1,0 +1,30 @@
+# Numeric rig guardrails. This validates authored joint data, not image pixels.
+export craft dind_joint_new(identifier, joint_kind, minimum_angle, maximum_angle, pose_angle) {
+    yield [identifier, joint_kind, minimum_angle, maximum_angle, pose_angle]
+}
+export craft dind_joint_valid(joint) {
+    when kind(joint) != "list" or size(joint) != 5 { yield false }
+    when kind(joint[0]) != "text" or size(joint[0]) == 0 { yield false }
+    when not contains(["hinge", "ball", "fixed"], joint[1]) { yield false }
+    when kind(joint[2]) != "number" or kind(joint[3]) != "number" or kind(joint[4]) != "number" { yield false }
+    when joint[2] < -360 or joint[3] > 360 or joint[2] > joint[3] { yield false }
+    yield joint[4] >= joint[2] and joint[4] <= joint[3]
+}
+export craft dind_rig_new(identifier, finger_count, joints) {
+    yield ["dind.rig.v1", identifier, finger_count, joints]
+}
+export craft dind_rig_valid(rig) {
+    when kind(rig) != "list" or size(rig) != 4 or rig[0] != "dind.rig.v1" { yield false }
+    when kind(rig[1]) != "text" or size(rig[1]) == 0 or rig[2] != 5 { yield false }
+    when kind(rig[3]) != "list" { yield false }
+    vary joint_ids := []
+    each joint in rig[3] {
+        when not dind_joint_valid(joint) { yield false }
+        change joint_ids := push(joint_ids, joint[0])
+    }
+    yield size(unique(joint_ids)) == size(joint_ids)
+}
+export craft dind_pose_guardrail_result(rig) {
+    when dind_rig_valid(rig) { yield ["OK", "DIND-RIG-OK"] }
+    yield ["ERR", "DIND-E-RIG-CONSTRAINT"]
+}

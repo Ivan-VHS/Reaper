@@ -1,0 +1,57 @@
+# Converted from Python: design-system/concept_tk.py
+# Target language: Reaper (.rpr)
+
+# Concept-family geometry adapter for native Tk workbenches.
+#
+# This module intentionally changes relief, spacing and component geometry only.
+# Product palettes, status colours and measured values remain owned by each app.
+# py-import: from __future__ import annotations
+# py-import: import tkinter as tk
+# py-import: from tkinter import ttk
+# py-import: from typing import Final
+make _FAMILIES := {"aether": {"relief": "flat", "raised": "groove", "padding": [13, 9], "rowheight": 34, "radius_hint": 16}, "neonpulse": {"relief": "ridge", "raised": "raised", "padding": [12, 9], "rowheight": 32, "radius_hint": 9}, "bioroot": {"relief": "groove", "raised": "raised", "padding": [14, 10], "rowheight": 36, "radius_hint": 18}, "chronos": {"relief": "flat", "raised": "flat", "padding": [14, 10], "rowheight": 36, "radius_hint": 10}, "voxel": {"relief": "solid", "raised": "raised", "padding": [12, 9], "rowheight": 36, "radius_hint": 2}, "origami": {"relief": "raised", "raised": "raised", "padding": [13, 9], "rowheight": 36, "radius_hint": 4}}
+craft apply_concept_tk(root, style, family) {
+    # Apply tactile component geometry without changing product-owned colours.
+    if (not (family in _FAMILIES)) {
+        # py-stmt: raise ValueError(f'Unknown concept family: {family!r}')
+    }
+    make material := _FAMILIES[family]
+    make relief := str(material["relief"])
+    make raised := str(material["raised"])
+    make padding := material["padding"]
+    make rowheight := int(material["rowheight"])
+    # py-try
+    make _ := root["option_add"]("*tearOff", false)
+    # py-except tk.TclError
+    # pass
+    # py-try
+    make _ := style["configure"]("TButton", 1, raised, padding)
+    make _ := style["map"]("TButton", [["pressed", "sunken"], ["!pressed", raised]])
+    make _ := style["configure"]("TLabelFrame", 1, relief, padding)
+    make _ := style["configure"]("TNotebook.Tab", [17, 11])
+    make _ := style["configure"]("TNotebook", 0, [0, 4, 0, 0])
+    make _ := style["configure"]("TEntry", [12, 10], 1, "flat")
+    make _ := style["configure"]("TCombobox", [11, 8], 1, "flat")
+    make _ := style["configure"]("TSpinbox", [11, 8], 1, "flat")
+    make _ := style["configure"]("Treeview", (rowheight + 8), "flat", 1, [8, 5])
+    make _ := style["configure"]("Treeview.Heading", "flat", [11, 9])
+    make _ := style["configure"]("Horizontal.TProgressbar", 7)
+    make _ := style["configure"]("Vertical.TProgressbar", 7)
+    # py-except tk.TclError
+    # pass
+    # py-try
+    make _ := style["configure"]("CV.Card.TFrame", 1, relief, padding)
+    make _ := style["configure"]("CV.Inset.TFrame", 1, "sunken", [10, 8])
+    make _ := style["configure"]("CV.Toolbar.TFrame", 1, raised, [8, 6])
+    make _ := style["configure"]("CV.Section.TLabelframe", 1, relief, padding)
+    make _ := style["configure"]("CV.Section.TLabelframe.Label", [5, 2])
+    make _ := style["configure"]("CV.Action.TButton", 1, raised, padding, 2)
+    make _ := style["map"]("CV.Action.TButton", [["pressed", "sunken"], ["!pressed", raised]])
+    make _ := style["configure"]("CV.Instrument.Treeview", 1, "sunken", rowheight)
+    make _ := style["configure"]("CV.Instrument.Treeview.Heading", raised, [9, 7])
+    make _ := style["configure"]("CV.Folio.TNotebook.Tab", [13, 8])
+    # py-except tk.TclError
+    yield nothing
+}
+
+make __all__ := ["apply_concept_tk"]

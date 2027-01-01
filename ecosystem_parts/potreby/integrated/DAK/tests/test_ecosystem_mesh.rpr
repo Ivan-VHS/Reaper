@@ -1,0 +1,100 @@
+# Converted from Python: integrated/DAK/tests/test_ecosystem_mesh.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.validate_ecosystem_mesh import MESH_PATH, ROOT, validate_mesh, validate_repository
+# class EcosystemMeshTests(unittest.TestCase)
+# @classmethod
+craft EcosystemMeshTests__setUpClass(cls) {
+    # py-assign: cls.mesh = json.loads((ROOT / MESH_PATH).read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"]((ROOT / MESH_PATH)["read_text"]("utf-8"))
+}
+
+craft EcosystemMeshTests__test_checked_in_mesh_is_valid(self) {
+    make _ := self["assertEqual"](validate_repository(), [])
+}
+
+craft EcosystemMeshTests__test_all_eight_repositories_are_registered_once(self) {
+    make ids := "[item['id'] for item in self.mesh['repositories']]"
+    make _ := self["assertEqual"](len(ids), 8)
+    make _ := self["assertEqual"](len(set(ids)), 8)
+    make _ := self["assertEqual"](set(ids), ["dak", "reaper", "pytyliki", "oplague", "ventusample", "kaskad", "ynifed", "memento"])
+}
+
+craft EcosystemMeshTests__test_external_research_and_context_peers_are_not_vendored(self) {
+    make peers := "{item['id']: item for item in self.mesh['repositories']}"
+    each identifier in ["kaskad", "ynifed", "memento"] {
+        make _ := self["assertEqual"](peers[identifier]["source"]["kind"], "external-reference")
+        make _ := self["assertFalse"](peers[identifier]["automatic_peer_build"])
+        make _ := self["assertFalse"](peers[identifier]["automatic_peer_execution"])
+    }
+}
+
+craft EcosystemMeshTests__test_peer_code_cannot_become_a_kernel_runtime_dependency(self) {
+    vary altered := copy["deepcopy"](self["mesh"])
+    # py-assign: altered['policy']['kernel_loads_peer_code'] = True
+    vary _tmp_assign := true
+    make _ := self["assertTrue"](any("('kernel_loads_peer_code' in error for error in validate_mesh(altered))"))
+    change altered := copy["deepcopy"](self["mesh"])
+    # py-assign: altered['links'][0]['runtime_dependency'] = True
+    change _tmp_assign := true
+    make _ := self["assertTrue"](any("('runtime dependency is forbidden' in error for error in validate_mesh(altered))"))
+}
+
+craft EcosystemMeshTests__test_ventusample_pack_maturity_cannot_be_overstated(self) {
+    make altered := copy["deepcopy"](self["mesh"])
+    make edge := next("(item for item in altered['links'] if item['id'] == 'ventusample.reaper.pack.v1')")
+    # py-assign: edge['status'] = 'implemented_interoperability'
+    vary _tmp_assign := "implemented_interoperability"
+    make _ := self["assertTrue"](any("('maturity must remain specified_only' in error for error in validate_mesh(altered))"))
+}
+
+craft EcosystemMeshTests__test_gpu_telemetry_remains_policy_adapter_only(self) {
+    make altered := copy["deepcopy"](self["mesh"])
+    make edge := next("(item for item in altered['links'] if item['id'] == 'oplague.dak.gpu-telemetry.v1')")
+    # py-assign: edge['status'] = 'implemented_interoperability'
+    vary _tmp_assign := "implemented_interoperability"
+    make _ := self["assertTrue"](any("('maturity must remain policy_adapter_only' in error for error in validate_mesh(altered))"))
+}
+
+craft EcosystemMeshTests__test_unknown_peer_and_unknown_link_are_rejected(self) {
+    vary altered := copy["deepcopy"](self["mesh"])
+    # py-assign: altered['repositories'][0]['id'] = 'mystery'
+    vary _tmp_assign := "mystery"
+    make _ := self["assertTrue"](any("('unknown repository id' in error for error in validate_mesh(altered))"))
+    change altered := copy["deepcopy"](self["mesh"])
+    # py-assign: altered['links'][0]['id'] = 'invented.edge.v1'
+    change _tmp_assign := "invented.edge.v1"
+    make _ := self["assertTrue"](any("('unknown link id' in error for error in validate_mesh(altered))"))
+}
+
+craft EcosystemMeshTests__test_local_evidence_cannot_escape_the_repository(self) {
+    make altered := copy["deepcopy"](self["mesh"])
+    # py-assign: altered['links'][0]['evidence'] = [{'kind': 'local', 'path': '../outside.txt'}]
+    vary _tmp_assign := [{"kind": "local", "path": "../outside.txt"}]
+    make errors := validate_mesh(altered)
+    make _ := self["assertTrue"](any("('unapproved local evidence path' in error or 'unsafe local evidence path' in error for error in errors)"))
+}
+
+craft EcosystemMeshTests__test_remote_peer_profiles_must_remain_on_ivan_vhs_github(self) {
+    make altered := copy["deepcopy"](self["mesh"])
+    make repo := next("(item for item in altered['repositories'] if item['id'] == 'ynifed')")
+    # py-assign: repo['source']['profile_url'] = 'https://example.invalid/peer.md'
+    vary _tmp_assign := "https://example.invalid/peer.md"
+    make _ := self["assertTrue"](any("('external peer profile URL mismatch' in error or 'must be an Ivan-VHS GitHub' in error for error in validate_mesh(altered))"))
+}
+
+craft EcosystemMeshTests__test_all_link_endpoints_must_exist_and_be_distinct(self) {
+    make altered := copy["deepcopy"](self["mesh"])
+    # py-assign: altered['links'][0]['to'] = 'missing'
+    vary _tmp_assign := "missing"
+    make _ := self["assertTrue"](any("('link endpoints mismatch' in error or 'endpoint is not registered' in error for error in validate_mesh(altered))"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

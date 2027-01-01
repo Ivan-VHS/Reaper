@@ -1,0 +1,157 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_embedded.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.embedded import EmbeddedError, PROFILES, RegisterBank, SimRegister, TelemetryDecoder, encode_telemetry_frame, get_profile, init_project, inspect_project, linker_script, load_svd, memory_budget, parse_diagnostics, parse_map_file, parse_size_output, profile_from_dict
+# class EmbeddedProfileTests(unittest.TestCase)
+craft EmbeddedProfileTests__test_reference_profiles_are_explicit_and_well_formed(self) {
+    make _ := self["assertEqual"](set(PROFILES), ["cortex-m4-reference", "riscv32imc-reference", "avr-atmega328p"])
+    each profile in PROFILES["values"]() {
+        make _ := self["assertGreater"](profile["flash"]["size"], 0)
+        make _ := self["assertGreater"](profile["sram"]["size"], 0)
+        make _ := self["assertLessEqual"](profile["stack_bytes"], profile["sram"]["size"])
+        make _ := self["assertTrue"](profile["compiler"])
+    }
+}
+
+craft EmbeddedProfileTests__test_overlapping_memory_regions_are_rejected(self) {
+    make raw := get_profile("cortex-m4-reference")["to_dict"]()
+    # py-assign: raw['sram']['base'] = raw['flash']['base'] + 64
+    vary _tmp_assign := (raw["flash"]["base"] + 64)
+    # py-with: self.assertRaisesRegex(EmbeddedError, 'overlap')
+    make _ := profile_from_dict(raw)
+}
+
+craft EmbeddedProfileTests__test_invalid_address_range_is_rejected(self) {
+    make raw := get_profile("cortex-m4-reference")["to_dict"]()
+    # py-assign: raw['flash']['base'] = 4294967280
+    vary _tmp_assign := 4294967280
+    # py-with: self.assertRaises(EmbeddedError)
+    make _ := profile_from_dict(raw)
+}
+
+craft EmbeddedProfileTests__test_linker_script_contains_declared_regions(self) {
+    make script := linker_script(get_profile("cortex-m4-reference"))
+    make _ := self["assertIn"]("ENTRY(main)", script)
+    make _ := self["assertIn"]("ORIGIN = 0x08000000", script)
+    make _ := self["assertIn"]("LENGTH = 131072", script)
+}
+
+# class EmbeddedProjectTests(unittest.TestCase)
+craft EmbeddedProjectTests__test_init_and_inspect_project(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make project := init_project((Path(temporary) / "board"))
+    make _ := self["assertTrue"]((project / "embedded.json")["is_file"]())
+    make _ := self["assertTrue"]((project / "linker.ld")["is_file"]())
+    make _ := self["assertTrue"](((project / "src") / "main.c")["is_file"]())
+    make report := inspect_project(project)
+    make _ := self["assertEqual"](report["profile"]["id"], "cortex-m4-reference")
+    make _ := self["assertEqual"](report["sources"], ["src/main.c"])
+}
+
+craft EmbeddedProjectTests__test_init_refuses_to_overwrite_without_force(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make project := init_project((Path(temporary) / "board"))
+    # py-with: self.assertRaisesRegex(EmbeddedError, 'refusing to overwrite')
+    make _ := init_project(project)
+}
+
+craft EmbeddedProjectTests__test_custom_profile_round_trip(self) {
+    make raw := get_profile("riscv32imc-reference")["to_dict"]()
+    make restored := profile_from_dict(json["loads"](json["dumps"](raw)))
+    make _ := self["assertEqual"](restored["id"], "riscv32imc-reference")
+    make _ := self["assertEqual"](restored["flags"], ["-march=rv32imc", "-mabi=ilp32"])
+}
+
+# class MemoryBudgetTests(unittest.TestCase)
+craft MemoryBudgetTests__test_flash_and_sram_budgets_include_data_and_stack(self) {
+    make profile := get_profile("cortex-m4-reference")
+    make report := memory_budget(profile, {".text": 1000, ".rodata": 200, ".data": 100, ".bss": 300, ".noinit": 50})
+    make _ := self["assertEqual"](report["flash_used"], 1300)
+    make _ := self["assertEqual"](report["sram_static_used"], 450)
+    make _ := self["assertEqual"](report["sram_used_with_stack"], (450 + profile["stack_bytes"]))
+    make _ := self["assertTrue"](report["flash_ok"])
+    make _ := self["assertTrue"](report["sram_ok"])
+}
+
+craft MemoryBudgetTests__test_overflow_is_reported_without_wrapping(self) {
+    make profile := get_profile("avr-atmega328p")
+    make report := memory_budget(profile, {".text": (profile["flash"]["size"] + 1)})
+    make _ := self["assertFalse"](report["flash_ok"])
+    make _ := self["assertTrue"]((report["flash_percent"] > 100))
+}
+
+# class ToolchainDiagnosticsTests(unittest.TestCase)
+craft ToolchainDiagnosticsTests__test_gcc_diagnostics_are_clickable_records(self) {
+    make diagnostics := parse_diagnostics("src/main.c:17:4: error: expected ';' before token\nsrc/startup.S:9: warning: unused label\n")
+    make _ := self["assertEqual"](diagnostics[0]["line"], 17)
+    make _ := self["assertEqual"](diagnostics[0]["column"], 4)
+    make _ := self["assertEqual"](diagnostics[0]["severity"], "error")
+    make _ := self["assertIsNone"](diagnostics[1]["column"])
+}
+
+craft ToolchainDiagnosticsTests__test_size_output_sections(self) {
+    make sections := parse_size_output("section size addr\n.text 100 0x8000000\n.data 12 0x20000000\n")
+    make _ := self["assertEqual"](sections, {".text": 100, ".data": 12})
+}
+
+craft ToolchainDiagnosticsTests__test_linker_map_sections(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(temporary) / "firmware.map")
+    make _ := path["write_text"](".text 0x0000000008000000 0x00000120\n.bss 0x0000000020000000 0x00000030\n", "utf-8")
+    make _ := self["assertEqual"](parse_map_file(path), {".text": 288, ".bss": 48})
+}
+
+# class SimulatedHardwareTests(unittest.TestCase)
+craft SimulatedHardwareTests__test_register_writes_respect_access_and_masks(self) {
+    make bank := RegisterBank()
+    make _ := bank["add"](SimRegister("GPIOA.ODR", 1073872916, 0, 65535, "read-write"))
+    make _ := bank["add"](SimRegister("GPIOA.IDR", 1073872912, 3, 0, "read-only"))
+    make _ := self["assertEqual"](bank["write"]("GPIOA.ODR", 5), 5)
+    make _ := self["assertEqual"](bank["read"]("GPIOA.IDR"), 3)
+    # py-with: self.assertRaisesRegex(EmbeddedError, 'reserved')
+    make _ := bank["write"]("GPIOA.ODR", 65536)
+    # py-with: self.assertRaisesRegex(EmbeddedError, 'read-only')
+    make _ := bank["write"]("GPIOA.IDR", 1)
+}
+
+craft SimulatedHardwareTests__test_svd_import_reads_peripheral_registers(self) {
+    make xml := "<device><peripherals><peripheral><name>GPIOA</name>\n        <baseAddress>0x40020000</baseAddress><registers>\n        <register><name>ODR</name><addressOffset>0x14</addressOffset>\n        <resetValue>0x0</resetValue><access>read-write</access></register>\n        <register><name>IDR</name><addressOffset>0x10</addressOffset>\n        <resetValue>0x2</resetValue><access>read-only</access></register>\n        </registers></peripheral></peripherals></device>"
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(temporary) / "device.svd")
+    make _ := path["write_text"](xml, "utf-8")
+    make bank := load_svd(path)
+    make _ := self["assertEqual"](bank["read"]("GPIOA.IDR"), 2)
+    make _ := self["assertEqual"](bank["snapshot"]()["GPIOA.ODR"]["address"], 1073872916)
+}
+
+# class TelemetryTests(unittest.TestCase)
+craft TelemetryTests__test_incremental_frame_decode(self) {
+    make frame := encode_telemetry_frame(7, "b'hello'")
+    make decoder := TelemetryDecoder()
+    make _ := self["assertEqual"](decoder["feed"](frame[slice_range(0, 3)]), [])
+    make _ := self["assertEqual"](decoder["feed"](frame[slice_range(3, nothing)]), [[7, "b'hello'"]])
+}
+
+craft TelemetryTests__test_bad_crc_is_discarded_and_next_frame_recovers(self) {
+    make bad := bytearray(encode_telemetry_frame(1, "b'x'"))
+    # py-aug: bad[-1] ^= 255
+    make good := encode_telemetry_frame(2, "b'ok'")
+    make decoder := TelemetryDecoder()
+    make _ := self["assertEqual"](decoder["feed"]((bytes(bad) + good)), [[2, "b'ok'"]])
+}
+
+craft TelemetryTests__test_frame_payload_limit(self) {
+    # py-with: self.assertRaises(EmbeddedError)
+    make _ := encode_telemetry_frame(1, ("b'x'" * 4097))
+    # py-with: self.assertRaises(EmbeddedError)
+    make _ := TelemetryDecoder(4097)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

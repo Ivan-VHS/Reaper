@@ -1,0 +1,40 @@
+# Converted from Python: tests/test_duck_syskit_catalog.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str((ROOT / "tools")))
+# py-import: from validate_duck_syskit_catalog import validate
+# class DuckSyskitCatalogTests(unittest.TestCase)
+craft DuckSyskitCatalogTests__test_current_catalogue_is_valid(self) {
+    make result := validate(ROOT)
+    make _ := self["assertEqual"](len(result["tools"]), 45)
+}
+
+craft DuckSyskitCatalogTests__test_catalogue_has_three_fifteen_function_modules(self) {
+    make result := json["loads"]((ROOT / "catalogs/duck-native-system-tools.v1.json")["read_text"]("utf-8"))
+    make _ := self["assertEqual"]("[item['function_count'] for item in result['source']['modules']]", [15, 15, 15])
+}
+
+craft DuckSyskitCatalogTests__test_tool_ids_are_unique(self) {
+    make result := json["loads"]((ROOT / "catalogs/duck-native-system-tools.v1.json")["read_text"]("utf-8"))
+    make ids := "[item['id'] for item in result['tools']]"
+    make _ := self["assertEqual"](len(ids), len(set(ids)))
+}
+
+craft DuckSyskitCatalogTests__test_dangerous_operations_remain_plan_only(self) {
+    make result := json["loads"]((ROOT / "catalogs/duck-native-system-tools.v1.json")["read_text"]("utf-8"))
+    make by_id := "{item['id']: item for item in result['tools']}"
+    each tool_id in ["tmp-reaper", "cpu-affinity-pin", "pagecache-dropper", "bin-patcher", "xattr-sync", "zombie-reaper-init"] {
+        make _ := self["assertEqual"](by_id[tool_id]["mode"], "dry_run_plan_only")
+        make _ := self["assertFalse"](by_id[tool_id]["destructive_effects"])
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,72 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_inspection_batch.py
+# Target language: Reaper (.rpr)
+
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from tools.inspection_batch import BatchInspectionBudget, inspect_batch
+# class BoundedBatchInspectionTests(unittest.TestCase)
+craft BoundedBatchInspectionTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+    # py-assign: self.first = self.root / 'first.inf'
+    change _tmp_assign := (self["root"] / "first.inf")
+    # py-assign: self.second = self.root / 'second.zip'
+    change _tmp_assign := (self["root"] / "second.zip")
+    make _ := self["first"]["write_bytes"]("b'first'")
+    make _ := self["second"]["write_bytes"]("b'second'")
+}
+
+craft BoundedBatchInspectionTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft BoundedBatchInspectionTests__test_preflights_all_sources_before_inspecting(self) {
+    make called := []
+    make outside := (self["root"] / "too-large.inf")
+    make _ := outside["write_bytes"]("b'123456'")
+    make budget := BatchInspectionBudget(4, 10, 10)
+    # py-with: self.assertRaisesRegex(ValueError, 'aggregate batch byte budget')
+    make _ := inspect_batch([self["first"], self["second"], outside], "lambda path: called.append(path)", budget)
+    make _ := self["assertEqual"](called, [])
+}
+
+craft BoundedBatchInspectionTests__test_preserves_order_and_uses_one_inspector_call_per_source(self) {
+    make observed := []
+    make reports := inspect_batch([self["second"], self["first"]], "lambda path: observed.append(Path(path).name) or {'name': Path(path).name}")
+    make _ := self["assertEqual"](observed, ["second.zip", "first.inf"])
+    make _ := self["assertEqual"]("[report['name'] for report in reports]", observed)
+}
+
+craft BoundedBatchInspectionTests__test_package_count_limit(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'more than 1 packages')
+    make _ := inspect_batch([self["first"], self["second"]], "lambda path: {}", BatchInspectionBudget(1))
+}
+
+craft BoundedBatchInspectionTests__test_symlinks_are_rejected(self) {
+    make link := (self["root"] / "linked.inf")
+    # py-try
+    make _ := link["symlink_to"](self["first"])
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symlinks are unavailable on this platform")
+    # py-with: self.assertRaisesRegex(ValueError, 'symbolic-link')
+    make _ := inspect_batch([link], "lambda path: {}")
+}
+
+craft BoundedBatchInspectionTests__test_non_package_extension_is_rejected(self) {
+    make unknown := (self["root"] / "payload.bin")
+    make _ := unknown["write_bytes"]("b'bytes'")
+    # py-with: self.assertRaisesRegex(ValueError, 'unsupported package extension')
+    make _ := inspect_batch([unknown], "lambda path: {}")
+}
+
+craft BoundedBatchInspectionTests__test_missing_file_is_rejected(self) {
+    # py-with: self.assertRaises(FileNotFoundError)
+    make _ := inspect_batch([(self["root"] / "missing.inf")], "lambda path: {}")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

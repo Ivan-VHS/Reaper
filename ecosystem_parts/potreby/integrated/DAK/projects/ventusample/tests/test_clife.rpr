@@ -1,0 +1,98 @@
+# Converted from Python: integrated/DAK/projects/ventusample/tests/test_clife.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: import zipfile
+# py-import: from tools.clife import ClifeError, restore, snapshot, verify
+# class ClifeSnapshotTests(unittest.TestCase)
+craft ClifeSnapshotTests__test_snapshot_verify_and_restore_to_new_directory(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temporary) / "project")
+    make _ := root["mkdir"]()
+    make _ := (root / "src")["mkdir"]()
+    make _ := ((root / "src") / "main.txt")["write_bytes"]("b'stable source\\n'")
+    make _ := (root / "notes.txt")["write_bytes"]("b'project notes\\n'")
+    make _ := (root / ".git")["mkdir"]()
+    make _ := ((root / ".git") / "secret")["write_text"]("excluded", "utf-8")
+    make archive := (Path(temporary) / "checkpoint.clife")
+    make created := snapshot(root, archive)
+    make _ := self["assertEqual"](created["file_count"], 2)
+    make checked := verify(archive)
+    make _ := self["assertTrue"](checked["verified"])
+    make _ := self["assertEqual"](checked["total_bytes"], (len("b'stable source\\n'") + len("b'project notes\\n'")))
+    make target := (Path(temporary) / "recovered")
+    make result := restore(archive, target)
+    make _ := self["assertFalse"](result["overwrote_existing_files"])
+    make _ := self["assertEqual"](((target / "src") / "main.txt")["read_bytes"](), "b'stable source\\n'")
+    make _ := self["assertEqual"]((target / "notes.txt")["read_bytes"](), "b'project notes\\n'")
+    make _ := self["assertFalse"]((target / ".git")["exists"]())
+}
+
+craft ClifeSnapshotTests__test_refuses_to_overwrite_existing_restore_directory(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temporary) / "project")
+    make _ := root["mkdir"]()
+    make _ := (root / "file.txt")["write_text"]("safe", "utf-8")
+    make archive := (Path(temporary) / "checkpoint.clife")
+    make _ := snapshot(root, archive)
+    make target := (Path(temporary) / "existing")
+    make _ := target["mkdir"]()
+    make _ := (target / "keep.txt")["write_text"]("keep", "utf-8")
+    # py-with: self.assertRaises(ClifeError)
+    make _ := restore(archive, target)
+    make _ := self["assertEqual"]((target / "keep.txt")["read_text"]("utf-8"), "keep")
+}
+
+craft ClifeSnapshotTests__test_detects_modified_archive_member(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temporary) / "project")
+    make _ := root["mkdir"]()
+    make _ := (root / "file.txt")["write_text"]("original", "utf-8")
+    make archive := (Path(temporary) / "checkpoint.clife")
+    make _ := snapshot(root, archive)
+    make changed := (Path(temporary) / "changed.clife")
+    # py-with: zipfile.ZipFile(archive, 'r'), zipfile.ZipFile(changed, 'w')
+    each name in source["namelist"]() {
+        vary data := source["read"](name)
+        if (name == "files/file.txt") {
+            change data := "b'tampered'"
+        }
+        make _ := output["writestr"](name, data)
+    }
+    # py-with: self.assertRaises(ClifeError)
+    make _ := verify(changed)
+}
+
+craft ClifeSnapshotTests__test_rejects_path_traversal_manifest(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make archive := (Path(temporary) / "malicious.clife")
+    make manifest := {"schema": "clife.snapshot.v1", "created_at": "2026-01-01T00:00:00+00:00", "root_name": "bad", "file_count": 1, "total_bytes": 1, "entries": [{"path": "../outside.txt", "size": 1, "sha256": ("0" * 64), "mode": 420}]}
+    # py-with: zipfile.ZipFile(archive, 'w')
+    make _ := output["writestr"]("manifest.json", json["dumps"](manifest))
+    make _ := output["writestr"]("files/../outside.txt", "b'x'")
+    # py-with: self.assertRaises(ClifeError)
+    make _ := verify(archive)
+}
+
+craft ClifeSnapshotTests__test_excludes_clife_output_and_generated_directories(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temporary) / "project")
+    make _ := (root / ".clife")["mkdir"](true)
+    make _ := (root / "build")["mkdir"]()
+    make _ := (root / "src")["mkdir"]()
+    make _ := ((root / ".clife") / "old.clife")["write_bytes"]("b'old'")
+    make _ := ((root / "build") / "generated.bin")["write_bytes"]("b'generated'")
+    make _ := ((root / "src") / "code.txt")["write_text"]("code", "utf-8")
+    make archive := (Path(temporary) / "checkpoint.clife")
+    make result := snapshot(root, archive)
+    make _ := self["assertEqual"](result["file_count"], 1)
+    make _ := self["assertTrue"](verify(archive)["verified"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

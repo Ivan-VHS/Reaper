@@ -1,0 +1,22 @@
+# Production stages are explicit, reviewable gates.
+export craft production_stages() {
+    yield [
+        ["development", "Project / story / storyboard", "contract"],
+        ["layout", "Scene / shot / camera layout", "contract"],
+        ["animation", "Exposure / drawing / rig / keyframes", "contract"],
+        ["generation", "AI frame and shot requests", "provider-required"],
+        ["compositing", "Layer graph / masks / color", "backend-required"],
+        ["render", "Frame evaluation / encode", "backend-required"],
+        ["review", "QC / continuity / approvals", "contract"],
+        ["delivery", "Package / manifest / checksums", "backend-required"]
+    ]
+}
+
+export craft stage_order_valid(stages) {
+    when kind(stages) != "list" or len(stages) != 8 { yield false }
+    make expected := production_stages()
+    each stage in range(0, 8) {
+        when stages[stage][0] != expected[stage][0] { yield false }
+    }
+    yield true
+}

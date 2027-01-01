@@ -1,0 +1,17 @@
+# Pytyliki / numerics / accumulator_bits
+# Pure Reaper reference contract for read-only processor profiling and bounded measurement contracts.
+# Accepted integer range: 16..128. Host adapters must supply verified values.
+export craft validate_accumulator_bits(value) {
+    when kind(value) != "number" { yield "REJECT_TYPE" }
+    when value % 1 != 0 { yield "REJECT_INTEGER" }
+    when value < 16 or value > 128 { yield "REJECT_RANGE" }
+    yield "ACCEPT"
+}
+
+assert(validate_accumulator_bits(16) == "ACCEPT", "lower boundary must be accepted")
+assert(validate_accumulator_bits(128) == "ACCEPT", "upper boundary must be accepted")
+assert(validate_accumulator_bits(15) == "REJECT_RANGE", "below-range value must be rejected")
+assert(validate_accumulator_bits(129) == "REJECT_RANGE", "above-range value must be rejected")
+assert(validate_accumulator_bits("invalid") == "REJECT_TYPE", "non-numeric value must be rejected")
+assert(validate_accumulator_bits(16.5) == "REJECT_INTEGER", "fractional value must be rejected")
+emit "PYTYLIKI_NUMERICS_ACCUMULATOR_BITS:PASS"

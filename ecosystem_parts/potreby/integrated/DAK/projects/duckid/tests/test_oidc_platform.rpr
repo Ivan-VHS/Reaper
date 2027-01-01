@@ -1,0 +1,316 @@
+# Converted from Python: integrated/DAK/projects/duckid/tests/test_oidc_platform.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import http.client
+# py-import: import json
+# py-import: import re
+# py-import: import threading
+# py-import: import urllib.error
+# py-import: import urllib.parse
+# py-import: import urllib.request
+# py-import: import pytest
+# py-import: from duckid.errors import DuckIDError
+# py-import: from duckid.identity_store import IdentityStore
+# py-import: from duckid.oidc_issuer import OIDCIssuer
+# py-import: from duckid.oidc_server import DuckIDOIDCServer
+# py-import: from duckid.vault import CredentialVault
+# class MemoryKeyring
+# class Backend
+make priority := 1
+# class Errors
+# class PasswordDeleteError(Exception)
+# pass
+make errors := Errors()
+craft MemoryKeyring____init__(self) {
+    # py-assign: self.values = {}
+    vary _tmp_assign := {}
+}
+
+craft MemoryKeyring__get_keyring(self) {
+    yield self["Backend"]()
+}
+
+craft MemoryKeyring__get_password(self, service, username) {
+    yield self["values"]["get"]([service, username])
+}
+
+craft MemoryKeyring__set_password(self, service, username, value) {
+    # py-assign: self.values[service, username] = value
+    vary _tmp_assign := value
+}
+
+craft MemoryKeyring__delete_password(self, service, username) {
+    make key := [service, username]
+    if (not (key in self["values"])) {
+        # py-stmt: raise self.errors.PasswordDeleteError()
+    }
+    # py-stmt: del self.values[key]
+}
+
+# @pytest.fixture()
+craft store() {
+    make vault := CredentialVault(MemoryKeyring())
+    make identity := IdentityStore(vault)
+    make _ := identity["initialize"]("Test Duck")
+    yield identity
+}
+
+craft _form(url, data) {
+    make parsed := urllib["parse"]["urlsplit"](url)
+    make connection := http["client"]["HTTPConnection"](parsed["hostname"], parsed["port"], 5)
+    make body := urllib["parse"]["urlencode"](data)
+    make _ := connection["request"]("POST", parsed["path"], body, {"Content-Type": "application/x-www-form-urlencoded", "Host": text(parsed["hostname"]) ++ ":" ++ text(parsed["port"])})
+    make response := connection["getresponse"]()
+    make payload := response["read"]()
+    make result := [response["status"], dict(response["getheaders"]()), payload]
+    make _ := connection["close"]()
+    yield result
+}
+
+craft test_native_client_redirects_are_loopback_only(store) {
+    # py-with: pytest.raises(DuckIDError)
+    make _ := store["register_client"]("Remote App", "https://evil.example/callback")
+    # py-with: pytest.raises(DuckIDError)
+    make _ := store["register_client"]("Remote App", "http://127.0.0.1/callback")
+    # py-with: pytest.raises(DuckIDError)
+    make _ := store["register_client"]("Remote App", "http://127.0.0.1:43123/callback?next=https://evil.example")
+}
+
+craft test_local_identity_is_stable_and_app_revocation_is_persistent(store) {
+    # py-import: import hashlib
+    make before := store["profile"]()["sub"]
+    make app := store["register_client"]("Mora", "http://127.0.0.1:43123/callback")
+    # py-stmt: assert store.profile()['sub'] == before
+    # py-stmt: assert store.get_client(app['client_id'])['client_name'] == 'Mora'
+    make session_key := ("oidcs-" + hashlib["sha256"](app["client_id"]["encode"]("utf-8"))["hexdigest"]()[slice_range(0, 24)])
+    make _ := store["vault"]["put"](session_key, {"access_token": "local-access", "refresh_token": "local-refresh"})
+    make _ := store["save_refresh_tokens"]({"items": {"refresh-hash": {"client_id": app["client_id"], "sub": before, "scope": ["openid", "offline_access"], "expires_at": 9999999999}}})
+    # py-stmt: assert store.revoke_client(app['client_id'])
+    # py-stmt: assert store.get_client(app['client_id']) is None
+    # py-stmt: assert store.vault.get(session_key) is None
+    # py-stmt: assert store.get_refresh_tokens()['items'] == {}
+}
+
+craft test_jwks_exposes_only_public_ed25519_key(store) {
+    make issuer := OIDCIssuer(store, 8768)
+    make jwks := issuer["jwks"]()
+    make key := jwks["keys"][0]
+    # py-stmt: assert key['kty'] == 'OKP'
+    # py-stmt: assert key['crv'] == 'Ed25519'
+    # py-stmt: assert 'd' not in key
+    # py-stmt: assert issuer.metadata()['code_challenge_methods_supported'] == ['S256']
+}
+
+craft test_authorization_requires_registered_redirect(store) {
+    make server := DuckIDOIDCServer(store, 0)
+    make thread := threading["Thread"](server["httpd"]["serve_forever"], true)
+    make _ := thread["start"]()
+    # py-try
+    make app := store["register_client"]("Mora", "http://127.0.0.1:43123/callback")
+    make query := urllib["parse"]["urlencode"]({"client_id": app["client_id"], "redirect_uri": "http://127.0.0.1:9999/callback", "response_type": "code", "scope": "openid profile", "state": "state", "nonce": "nonce", "code_challenge": ("A" * 43), "code_challenge_method": "S256"})
+    make request := urllib["request"]["Request"](((server["issuer"]["issuer"] + "/authorize?") + query), {"Host": "127.0.0.1:" ++ text(server["port"])})
+    # py-with: pytest.raises(urllib.error.HTTPError)
+    make _ := urllib["request"]["urlopen"](request)
+    # py-stmt: assert error.value.code == 400
+    # py-stmt: assert 'Unknown application' in error.value.read().decode()
+    # py-finally
+    make _ := server["httpd"]["shutdown"]()
+    make _ := server["httpd"]["server_close"]()
+    make _ := thread["join"](2)
+}
+
+craft test_pkce_code_is_one_time_and_refresh_token_rotates(store) {
+    make app := store["register_client"]("Mora", "http://127.0.0.1:43123/callback", ["openid", "profile", "offline_access"])
+    make server := DuckIDOIDCServer(store, 0)
+    make thread := threading["Thread"](server["httpd"]["serve_forever"], true)
+    make _ := thread["start"]()
+    # py-try
+    # py-import: import base64
+    # py-import: import hashlib
+    make verifier := ("v" * 43)
+    make challenge := base64["urlsafe_b64encode"](hashlib["sha256"](verifier["encode"]())["digest"]())["rstrip"]("b'='")["decode"]()
+    make query := urllib["parse"]["urlencode"]({"client_id": app["client_id"], "redirect_uri": app["redirect_uri"], "response_type": "code", "scope": "openid profile offline_access", "state": "state-1", "nonce": "nonce-1", "code_challenge": challenge, "code_challenge_method": "S256"})
+    make request := urllib["request"]["Request"](((server["issuer"]["issuer"] + "/authorize?") + query), {"Host": "127.0.0.1:" ++ text(server["port"])})
+    # py-with: urllib.request.urlopen(request)
+    make approval := response["read"]()["decode"]()
+    make challenge_id := re["search"]("name='challenge_id' value='([^']+)'", approval)["group"](1)
+    # py-assign: status, headers, _ = _form(server.issuer.issuer + '/approve', {'challenge_id': challenge_id, 'decision': 'approve'})
+    vary _tmp_assign := _form((server["issuer"]["issuer"] + "/approve"), {"challenge_id": challenge_id, "decision": "approve"})
+    make status := _tmp_assign[0]
+    make headers := _tmp_assign[1]
+    make _ := _tmp_assign[2]
+    # py-stmt: assert status == 302
+    make callback := urllib["parse"]["urlsplit"](headers["Location"])
+    make code := urllib["parse"]["parse_qs"](callback["query"])["code"][0]
+    # py-assign: status, _, payload = _form(server.issuer.issuer + '/token', {'grant_type': 'authorization_code', 'client_id': app['client_id'], 'redirect_uri': app['redirect_uri'], 'code': code, 'code_verifier': verifier})
+    change _tmp_assign := _form((server["issuer"]["issuer"] + "/token"), {"grant_type": "authorization_code", "client_id": app["client_id"], "redirect_uri": app["redirect_uri"], "code": code, "code_verifier": verifier})
+    change status := _tmp_assign[0]
+    change _ := _tmp_assign[1]
+    make payload := _tmp_assign[2]
+    # py-stmt: assert status == 200
+    make tokens := json["loads"](payload)
+    # py-stmt: assert tokens['token_type'] == 'Bearer'
+    # py-stmt: assert tokens['refresh_token']
+    # py-stmt: assert tokens['id_token']
+    # py-assign: status, _, _ = _form(server.issuer.issuer + '/token', {'grant_type': 'authorization_code', 'client_id': app['client_id'], 'redirect_uri': app['redirect_uri'], 'code': code, 'code_verifier': verifier})
+    change _tmp_assign := _form((server["issuer"]["issuer"] + "/token"), {"grant_type": "authorization_code", "client_id": app["client_id"], "redirect_uri": app["redirect_uri"], "code": code, "code_verifier": verifier})
+    change status := _tmp_assign[0]
+    change _ := _tmp_assign[1]
+    change _ := _tmp_assign[2]
+    # py-stmt: assert status == 400
+    make old_refresh := tokens["refresh_token"]
+    # py-assign: status, _, payload = _form(server.issuer.issuer + '/token', {'grant_type': 'refresh_token', 'client_id': app['client_id'], 'refresh_token': old_refresh})
+    change _tmp_assign := _form((server["issuer"]["issuer"] + "/token"), {"grant_type": "refresh_token", "client_id": app["client_id"], "refresh_token": old_refresh})
+    change status := _tmp_assign[0]
+    change _ := _tmp_assign[1]
+    change payload := _tmp_assign[2]
+    # py-stmt: assert status == 200
+    make rotated := json["loads"](payload)
+    # py-stmt: assert rotated['refresh_token'] != old_refresh
+    # py-assign: status, _, _ = _form(server.issuer.issuer + '/token', {'grant_type': 'refresh_token', 'client_id': app['client_id'], 'refresh_token': old_refresh})
+    change _tmp_assign := _form((server["issuer"]["issuer"] + "/token"), {"grant_type": "refresh_token", "client_id": app["client_id"], "refresh_token": old_refresh})
+    change status := _tmp_assign[0]
+    change _ := _tmp_assign[1]
+    change _ := _tmp_assign[2]
+    # py-stmt: assert status == 400
+    # py-finally
+    make _ := server["httpd"]["shutdown"]()
+    make _ := server["httpd"]["server_close"]()
+    make _ := thread["join"](2)
+}
+
+craft test_userinfo_accepts_valid_token_then_rejects_after_app_revocation(store) {
+    make app := store["register_client"]("Mora", "http://127.0.0.1:43123/callback")
+    make server := DuckIDOIDCServer(store, 0)
+    make thread := threading["Thread"](server["httpd"]["serve_forever"], true)
+    make _ := thread["start"]()
+    # py-try
+    make tokens := server["issuer"]["issue_pair"](app, store["profile"](), ["openid", "profile"], "nonce")
+    make request := urllib["request"]["Request"]((server["issuer"]["issuer"] + "/userinfo"), {"Host": "127.0.0.1:" ++ text(server["port"]), "Authorization": ("Bearer " + tokens["access_token"])})
+    # py-with: urllib.request.urlopen(request)
+    make userinfo := json["loads"](response["read"]())
+    # py-stmt: assert userinfo['sub'] == store.profile()['sub']
+    # py-stmt: assert userinfo['name'] == 'Test Duck'
+    make _ := store["revoke_client"](app["client_id"])
+    # py-with: pytest.raises(urllib.error.HTTPError)
+    make _ := urllib["request"]["urlopen"](request)
+    # py-stmt: assert error.value.code == 401
+    # py-finally
+    make _ := server["httpd"]["shutdown"]()
+    make _ := server["httpd"]["server_close"]()
+    make _ := thread["join"](2)
+}
+
+craft test_issuer_metadata_has_discovery_and_revocation_endpoints(store) {
+    make issuer := OIDCIssuer(store, 8768)
+    make metadata := issuer["metadata"]()
+    # py-stmt: assert metadata['issuer'] == 'http://127.0.0.1:8768'
+    # py-stmt: assert metadata['authorization_endpoint'].endswith('/authorize')
+    # py-stmt: assert metadata['token_endpoint'].endswith('/token')
+    # py-stmt: assert metadata['userinfo_endpoint'].endswith('/userinfo')
+    # py-stmt: assert metadata['revocation_endpoint'].endswith('/revoke')
+    # py-stmt: assert metadata['grant_types_supported'] == ['authorization_code', 'refresh_token']
+}
+
+craft test_oidc_provider_catalog_keeps_client_secret_in_secure_vault(store, monkeypatch) {
+    # py-import: from duckid import provider_catalog
+    make metadata := {"issuer": "https://login.example.test", "authorization_endpoint": "https://login.example.test/authorize", "token_endpoint": "https://login.example.test/token", "jwks_uri": "https://login.example.test/jwks", "response_types_supported": ["code"], "code_challenge_methods_supported": ["S256"]}
+    make _ := monkeypatch["setattr"](provider_catalog, "discover", "lambda _issuer: metadata")
+    make catalog := provider_catalog["ProviderCatalog"](store["vault"])
+    make configured := catalog["configure"]("example-idp", "https://login.example.test", "public-client", "http://127.0.0.1:8769/callback", "private-client-secret")
+    # py-stmt: assert configured['name'] == 'example-idp'
+    # py-stmt: assert catalog.list()[0]['name'] == 'example-idp'
+    # py-stmt: assert catalog.get('example-idp')['client_secret'] == 'private-client-secret'
+    # py-stmt: assert 'client_secret' not in catalog.list()[0]
+    # py-stmt: assert catalog.revoke('example-idp')
+    # py-stmt: assert catalog.get('example-idp') is None
+}
+
+craft test_oidc_provider_catalog_rejects_pkce_downgrade(store, monkeypatch) {
+    # py-import: from duckid import provider_catalog
+    make metadata := {"issuer": "https://login.example.test", "authorization_endpoint": "https://login.example.test/authorize", "token_endpoint": "https://login.example.test/token", "jwks_uri": "https://login.example.test/jwks", "response_types_supported": ["code"], "code_challenge_methods_supported": ["plain"]}
+    # class Response
+    craft Response____enter__(self) {
+        yield self
+    }
+
+    craft Response____exit__(self) {
+        yield false
+    }
+
+    craft Response__read(self) {
+        yield json["dumps"](metadata)["encode"]()
+    }
+
+    craft Response__geturl(self) {
+        yield "https://login.example.test/.well-known/openid-configuration"
+    }
+
+    make _ := monkeypatch["setattr"](provider_catalog["urllib"]["request"], "urlopen", "lambda *_args, **_kwargs: Response()")
+    # py-with: pytest.raises(DuckIDError, match='PKCE S256')
+    make _ := provider_catalog["ProviderCatalog"](store["vault"])["configure"]("example-idp", "https://login.example.test", "public-client", "http://127.0.0.1:8769/callback")
+}
+
+craft test_short_session_without_offline_access_does_not_issue_refresh_token(store) {
+    make app := store["register_client"]("One-shot App", "http://127.0.0.1:43123/callback", ["openid", "profile"])
+    make server := DuckIDOIDCServer(store, 0)
+    make thread := threading["Thread"](server["httpd"]["serve_forever"], true)
+    make _ := thread["start"]()
+    # py-try
+    # py-import: import base64
+    # py-import: import hashlib
+    make verifier := ("v" * 43)
+    make challenge := base64["urlsafe_b64encode"](hashlib["sha256"](verifier["encode"]())["digest"]())["rstrip"]("b'='")["decode"]()
+    make query := urllib["parse"]["urlencode"]({"client_id": app["client_id"], "redirect_uri": app["redirect_uri"], "response_type": "code", "scope": "openid profile", "state": "state-short", "nonce": "nonce-short", "code_challenge": challenge, "code_challenge_method": "S256"})
+    make request := urllib["request"]["Request"](((server["issuer"]["issuer"] + "/authorize?") + query), {"Host": "127.0.0.1:" ++ text(server["port"])})
+    # py-with: urllib.request.urlopen(request)
+    make approval := response["read"]()["decode"]()
+    make challenge_id := re["search"]("name='challenge_id' value='([^']+)'", approval)["group"](1)
+    # py-assign: status, headers, _ = _form(server.issuer.issuer + '/approve', {'challenge_id': challenge_id, 'decision': 'approve'})
+    vary _tmp_assign := _form((server["issuer"]["issuer"] + "/approve"), {"challenge_id": challenge_id, "decision": "approve"})
+    make status := _tmp_assign[0]
+    make headers := _tmp_assign[1]
+    make _ := _tmp_assign[2]
+    # py-stmt: assert status == 302
+    make code := urllib["parse"]["parse_qs"](urllib["parse"]["urlsplit"](headers["Location"])["query"])["code"][0]
+    # py-assign: status, _, payload = _form(server.issuer.issuer + '/token', {'grant_type': 'authorization_code', 'client_id': app['client_id'], 'redirect_uri': app['redirect_uri'], 'code': code, 'code_verifier': verifier})
+    change _tmp_assign := _form((server["issuer"]["issuer"] + "/token"), {"grant_type": "authorization_code", "client_id": app["client_id"], "redirect_uri": app["redirect_uri"], "code": code, "code_verifier": verifier})
+    change status := _tmp_assign[0]
+    change _ := _tmp_assign[1]
+    make payload := _tmp_assign[2]
+    # py-stmt: assert status == 200
+    make tokens := json["loads"](payload)
+    # py-stmt: assert tokens['access_token']
+    # py-stmt: assert 'refresh_token' not in tokens
+    # py-finally
+    make _ := server["httpd"]["shutdown"]()
+    make _ := server["httpd"]["server_close"]()
+    make _ := thread["join"](2)
+}
+
+craft test_access_token_revocation_is_loaded_after_issuer_restart(store) {
+    make app := store["register_client"]("Restart Test App", "http://127.0.0.1:43123/callback")
+    make server := DuckIDOIDCServer(store, 0)
+    make thread := threading["Thread"](server["httpd"]["serve_forever"], true)
+    make _ := thread["start"]()
+    # py-try
+    make tokens := server["issuer"]["issue_pair"](app, store["profile"](), ["openid", "profile"])
+    make claims := server["issuer"]["decode_access_token"](tokens["access_token"])
+    # py-assign: status, _, _ = _form(server.issuer.issuer + '/revoke', {'token': tokens['access_token']})
+    vary _tmp_assign := _form((server["issuer"]["issuer"] + "/revoke"), {"token": tokens["access_token"]})
+    make status := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    change _ := _tmp_assign[2]
+    # py-stmt: assert status == 200
+    # py-stmt: assert claims['jti'] in server._revoked_jtis
+    # py-finally
+    make _ := server["httpd"]["shutdown"]()
+    make _ := server["httpd"]["server_close"]()
+    make _ := thread["join"](2)
+    make restarted := DuckIDOIDCServer(store, 0)
+    # py-try
+    # py-stmt: assert claims['jti'] in restarted._revoked_jtis
+    # py-finally
+    make _ := restarted["httpd"]["server_close"]()
+}

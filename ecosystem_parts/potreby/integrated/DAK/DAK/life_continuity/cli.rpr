@@ -1,0 +1,50 @@
+# Converted from Python: integrated/DAK/DAK/life_continuity/cli.py
+# Target language: Reaper (.rpr)
+
+# Command-line interface for LCO and Crystalline Pact research records.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: from .service import LifeContinuityService
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("dak-lco")
+    make _ := parser["add_argument"]("--root", true, Path, "local LCO database directory")
+    make commands := parser["add_subparsers"]("command", true)
+    make _ := commands["add_parser"]("init")
+    make _ := commands["add_parser"]("summary")
+    make _ := commands["add_parser"]("verify-chain")
+    make ingest := commands["add_parser"]("ingest-observation")
+    make _ := ingest["add_argument"]("input", Path)
+    make assess := commands["add_parser"]("assess-sasv")
+    make _ := assess["add_argument"]("input", Path, "JSON object of explicit assay criteria and measurements")
+    make args := parser["parse_args"](argv)
+    make service := LifeContinuityService(args["root"])
+    if (args["command"] == "init") {
+        vary result := {"initialized": true, "schema": "lco-observation.v1", "root": str(service["root"])}
+    } else {
+        if (args["command"] == "summary") {
+            vary result := service["dashboard_summary"]()
+        } else {
+            if (args["command"] == "verify-chain") {
+                vary result := service["verify_audit_chain"]()
+            } else {
+                if (args["command"] == "ingest-observation") {
+                    vary result := service["record_observation"](json["loads"](args["input"]["read_text"]("utf-8")))
+                } else {
+                    make payload := json["loads"](args["input"]["read_text"]("utf-8"))
+                    if (not isinstance(payload, dict)) {
+                        make _ := parser["error"]("SASV input must be a JSON object")
+                    }
+                    vary result := service["assess_sasv"]()
+                }
+            }
+        }
+    }
+    emit json["dumps"](result, false, true)
+    yield pick(result["get"]("valid", true), 0, 2)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

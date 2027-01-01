@@ -1,0 +1,169 @@
+# Converted from C#: host/resource-orchestrator/HostAdapter.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Collections.Frozen;
+# cs: using System.Runtime.CompilerServices;
+
+# cs: namespace Dak.ResourceOrchestrator;
+
+# cs: public sealed class CapabilitySandbox
+# cs: {
+    # cs: private readonly FrozenSet<HostCapability> _grants;
+
+    # cs: public CapabilitySandbox(string storageRoot, IEnumerable<HostCapability> grants)
+    # cs: {
+        # cs: ArgumentException.ThrowIfNullOrWhiteSpace(storageRoot);
+        # cs: ArgumentNullException.ThrowIfNull(grants);
+        # cs: StorageRoot = Path.GetFullPath(storageRoot);
+        # cs: _grants = grants.ToFrozenSet();
+    }
+
+    # cs: public string StorageRoot { get; }
+    # cs: public bool NetworkAccessAllowed => false;
+    # cs: public bool ProcessLaunchAllowed => false;
+
+    craft Demand(capability) {
+    # cs: {
+        # cs: if (!_grants.Contains(capability))
+            # cs: throw new UnauthorizedAccessException($"DAK resource-orchestrator capability denied: {capability}.");
+    }
+
+    # cs: public IReadOnlySet<HostCapability> GrantedCapabilities => _grants;
+}
+
+# cs: public sealed record HostDiagnostic(
+    # cs: string Schema, string AdapterId, string Operation, string Code, string Severity,
+    # cs: string SourceLanguage, string SourcePath, int SourceLine, string Message);
+
+# cs: public static class DiagnosticBridge
+# cs: {
+    # cs: public const string AdapterId = "org.ivanvhs.dak.resource-orchestrator";
+
+    # cs: public static HostDiagnostic FromException(Exception exception, string operation, string repositoryRoot,
+        # cs: [CallerFilePath] string sourceFile = "", [CallerLineNumber] int sourceLine = 0)
+    # cs: {
+        # cs: ArgumentNullException.ThrowIfNull(exception);
+        # cs: ArgumentException.ThrowIfNullOrWhiteSpace(operation);
+        # cs: ArgumentException.ThrowIfNullOrWhiteSpace(repositoryRoot);
+        vary code := exception switch
+        # cs: {
+            # cs: UnauthorizedAccessException => "DAK-RO-E0002",
+            # cs: InvalidDataException => "DAK-RO-E0003",
+            # cs: ArgumentException => "DAK-RO-E0001",
+            # cs: OperationCanceledException => "DAK-RO-I0001",
+            # cs: _ => "DAK-RO-E0099"
+        }
+        vary root := Path.GetFullPath(repositoryRoot)
+        vary fullSource := Path.GetFullPath(sourceFile)
+        vary relative := Path.GetRelativePath(root, fullSource).Replace(Path.DirectorySeparatorChar, '/')
+        # cs: if (relative == ".." || relative.StartsWith("../", StringComparison.Ordinal))
+            # cs: relative = Path.GetFileName(fullSource);
+
+        yield new HostDiagnostic("dak.host-diagnostic.v1", AdapterId, operation, code,
+            # cs: exception is OperationCanceledException ? "info" : "error", "csharp", relative,
+            # cs: Math.Max(0, sourceLine), exception.Message);
+    }
+}
+
+# cs: public sealed class ResourceOrchestratorHost : IDisposable
+# cs: {
+    # cs: private readonly IStorageBackend _storage;
+    # cs: private readonly CapabilitySandbox _sandbox;
+    # cs: private readonly RamRevolver _cache;
+    # cs: private readonly MemoryWaveController _memoryWaves;
+    # cs: private readonly SubsystemSnapshotArchivist _archivist;
+    # cs: private readonly FileRegenerator _fileRegenerator;
+    # cs: private readonly StreamRegenerator _streamRegenerator;
+
+    # cs: public ResourceOrchestratorHost(string storageRoot, long maximumCacheBytes,
+        # cs: IEnumerable<HostCapability> grants, StorageProfile? storageProfile = null)
+    # cs: {
+        # cs: _sandbox = new CapabilitySandbox(storageRoot, grants);
+        # cs: _storage = new FileSystemStorageBackend(_sandbox.StorageRoot,
+            # cs: storageProfile ?? new StorageProfile(StorageMedium.Unknown, QueueDepth: 1));
+        # cs: _cache = new RamRevolver(maximumCacheBytes);
+        # cs: _memoryWaves = new MemoryWaveController(maximumCacheBytes);
+        # cs: _archivist = new SubsystemSnapshotArchivist(_storage);
+        # cs: _fileRegenerator = new FileRegenerator(_archivist, _storage);
+        # cs: _streamRegenerator = new StreamRegenerator(_archivist);
+    }
+
+    # cs: public StorageProfile StorageProfile => _storage.Profile;
+    # cs: public StorageTransferPlan StoragePlan => StoragePlanner.Create(_storage.Profile);
+    # cs: public long CachedBytes => _cache.UsedBytes;
+    # cs: public IReadOnlySet<HostCapability> GrantedCapabilities => _sandbox.GrantedCapabilities;
+
+    craft PlanTask(request) {
+    # cs: {
+        # cs: _sandbox.Demand(HostCapability.TaskPlanning);
+        yield TaskConcretizer.Concretize(request)
+    }
+
+    craft PrepareChoices(candidates, budget) {
+    # cs: {
+        # cs: _sandbox.Demand(HostCapability.TaskPlanning);
+        yield LadderChoicePreprocessor.Prepare(candidates, budget)
+    }
+
+    craft UnifyMoves(intents) {
+    # cs: {
+        # cs: _sandbox.Demand(HostCapability.TaskPlanning);
+        yield MoveUnifier.Unify(intents)
+    }
+
+    craft ChooseWorker(workers) {
+    # cs: {
+        # cs: _sandbox.Demand(HostCapability.TaskPlanning);
+        yield EnhancedWorkBalancer.Choose(workers)
+    }
+
+    craft ObserveMemory(sample) {
+    # cs: {
+        # cs: _sandbox.Demand(HostCapability.MemoryTelemetry);
+        vary decision := _memoryWaves.Evaluate(sample)
+        # cs: _cache.SetCapacity(decision.CacheBudgetBytes);
+        yield decision
+    }
+
+    craft CacheSubstate(key, state) {
+    # cs: {
+        # cs: _sandbox.Demand(HostCapability.MemoryCache);
+        yield _cache.Store(key, state)
+    }
+
+    craft TryReadCachedSubstate(key, ReadOnlyMemory_byte_) {
+    # cs: {
+        # cs: _sandbox.Demand(HostCapability.MemoryCache);
+        yield _cache.TryRead(key, out state)
+    }
+
+    # cs: public async ValueTask<SnapshotReceipt> ArchiveSubstateAsync(string subsystem, string snapshotId,
+        # cs: ReadOnlyMemory<byte> state, CancellationToken cancellationToken = default)
+    # cs: {
+        # cs: _sandbox.Demand(HostCapability.SnapshotArchive);
+        yield await _archivist.ArchiveAsync(subsystem, snapshotId, state, cancellationToken).ConfigureAwait(false)
+    }
+
+    craft RestoreSubstateAsync(receipt, cancellationToken) {
+    # cs: {
+        # cs: _sandbox.Demand(HostCapability.StorageRead);
+        yield await _archivist.RestoreAsync(receipt, cancellationToken).ConfigureAwait(false)
+    }
+
+    # cs: public async ValueTask RegenerateFileAsync(SnapshotReceipt receipt, string destinationRelativePath,
+        # cs: CancellationToken cancellationToken = default)
+    # cs: {
+        # cs: _sandbox.Demand(HostCapability.FileRegeneration);
+        # cs: await _fileRegenerator.RegenerateAsync(receipt, destinationRelativePath, cancellationToken).ConfigureAwait(false);
+    }
+
+    # cs: public IAsyncEnumerable<ReadOnlyMemory<byte>> ReplayStreamAsync(SnapshotReceipt receipt, int chunkBytes,
+        # cs: CancellationToken cancellationToken = default)
+    # cs: {
+        # cs: _sandbox.Demand(HostCapability.StreamReplay);
+        yield _streamRegenerator.ReplayAsync(receipt, chunkBytes, cancellationToken)
+    }
+
+    craft Dispose() {
+}
+}}}}}}}}}}

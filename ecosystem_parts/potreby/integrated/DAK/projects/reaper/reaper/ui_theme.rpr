@@ -1,0 +1,252 @@
+# Converted from Python: integrated/DAK/projects/reaper/reaper/ui_theme.py
+# Target language: Reaper (.rpr)
+
+# Anatidae white-blue-red theme primitives for Reaper Studio.
+# py-import: from __future__ import annotations
+# py-import: import ctypes
+# py-import: import json
+# py-import: import os
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: import tkinter as tk
+# py-import: from tkinter import ttk
+# py-import: from typing import Iterator
+make THEME_ENV := "REAPER_UI_THEME"
+make PALETTES := {"light": {"bg": "#F4F8FD", "surface": "#FFFFFF", "elevated": "#EAF1FA", "fg": "#122C45", "secondary": "#314B66", "muted": "#4D6177", "heading": "#004E98", "blue": "#004E98", "blue_hover": "#1A5FDB", "on_blue": "#FFFFFF", "red": "#B5122D", "red_hover": "#9C1026", "on_red": "#FFFFFF", "border": "#CAD8E8", "focus": "#1A5FDB", "selection": "#D9E8FF", "selection_fg": "#122C45", "disabled": "#6B7C90"}, "dark": {"bg": "#071A2D", "surface": "#0F2A45", "elevated": "#173A5E", "fg": "#E8EDF2", "secondary": "#D0DCE8", "muted": "#B3C4D6", "heading": "#FFFFFF", "blue": "#70A5FF", "blue_hover": "#8AB6FF", "on_blue": "#071A2D", "red": "#FF7B86", "red_hover": "#FF9AA2", "on_red": "#071A2D", "border": "#31516F", "focus": "#8AB6FF", "selection": "#244F82", "selection_fg": "#FFFFFF", "disabled": "#9BAFC4"}, "mora": {"bg": "#211913", "surface": "#33261D", "elevated": "#493326", "fg": "#FFF3E2", "secondary": "#E7D2B8", "muted": "#C4A98A", "heading": "#FFD9A1", "blue": "#D58B3D", "blue_hover": "#EAA653", "on_blue": "#211913", "red": "#B64A40", "red_hover": "#C85C50", "on_red": "#FFF3E2", "border": "#75543A", "focus": "#F3C16B", "selection": "#60442E", "selection_fg": "#FFF3E2", "disabled": "#B09A83"}}
+make _ := PALETTES["update"]({"dawn": {"bg": "#F3F6FA", "surface": "#FFFFFF", "elevated": "#EAF0F8", "fg": "#10243A", "secondary": "#365A83", "muted": "#526A82", "heading": "#0039A6", "blue": "#0039A6", "blue_hover": "#0A1E46", "on_blue": "#FFFFFF", "red": "#B51A10", "red_hover": "#D52B1E", "on_red": "#FFFFFF", "border": "#CBD6E4", "focus": "#D52B1E", "selection": "#0039A6", "selection_fg": "#FFFFFF", "disabled": "#74849A"}, "sunset": {"bg": "#F5EFE8", "surface": "#FFF9F2", "elevated": "#EDE2D5", "fg": "#322B2A", "secondary": "#68564F", "muted": "#78685F", "heading": "#0039A6", "blue": "#0039A6", "blue_hover": "#0A1E46", "on_blue": "#FFFFFF", "red": "#B51A10", "red_hover": "#D52B1E", "on_red": "#FFFFFF", "border": "#D8C5B5", "focus": "#D52B1E", "selection": "#0039A6", "selection_fg": "#FFFFFF", "disabled": "#887D74"}, "night": {"bg": "#081522", "surface": "#10263B", "elevated": "#17344D", "fg": "#EDF4FA", "secondary": "#C4D5E4", "muted": "#A9C0D4", "heading": "#EAF3FF", "blue": "#73B7FF", "blue_hover": "#9ACBFF", "on_blue": "#081522", "red": "#FF7D78", "red_hover": "#FFA39B", "on_red": "#190B0B", "border": "#31536B", "focus": "#FF8E86", "selection": "#174C7D", "selection_fg": "#FFFFFF", "disabled": "#71899B"}})
+craft contrast_ratio(foreground, background) {
+    # Return WCAG contrast ratio for two #RRGGBB colors.
+    craft luminance(value) {
+        make raw := value["lstrip"]("#")
+        if (len(raw) != 6) {
+            # py-stmt: raise ValueError(f'Expected #RRGGBB color, got {value!r}')
+        }
+        make channels := "[int(raw[i:i + 2], 16) / 255 for i in (0, 2, 4)]"
+        make linear := "[channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4 for channel in channels]"
+        yield (((0.2126 * linear[0]) + (0.7152 * linear[1])) + (0.0722 * linear[2]))
+    }
+
+    # py-assign: first, second = sorted((luminance(foreground), luminance(background)), reverse=True)
+    vary _tmp_assign := sorted([luminance(foreground), luminance(background)], true)
+    make first := _tmp_assign[0]
+    make second := _tmp_assign[1]
+    yield ((first + 0.05) / (second + 0.05))
+}
+
+craft _install_semantic_status_tokens() {
+    # Add high-contrast status roles without changing the product's blue/red identity.
+    each _item in PALETTES["items"]() {
+        if (theme_name == "mora") {
+            make _ := palette["update"]({"success": "#9EC39A", "warning": "#F0BE73", "error": "#EF8E7C", "info": "#E8C99F", "brand": "#D58B3D", "brand_hover": "#EAA653", "on_brand": "#211913", "brand_secondary": "#526347", "on_brand_secondary": "#FFF3E2"})
+            continue
+        }
+        make dark := (theme_name in ["dark", "night"])
+        make _ := palette["update"]({"success": pick(dark, "#73B7FF", "#0039A6"), "warning": pick(dark, "#FF7D78", "#B51A10"), "error": pick(dark, "#FF7D78", "#B51A10"), "info": pick(dark, "#FFFFFF", "#0A1E46")})
+        make _ := palette["update"]({"brand": pick(dark, "#A78BFA", "#5B43B5"), "brand_hover": pick(dark, "#C1AEFF", "#49359D"), "on_brand": pick(dark, "#1D1730", "#FFFFFF"), "brand_secondary": pick(dark, "#38D4B7", "#006F68"), "on_brand_secondary": pick(dark, "#09231F", "#FFFFFF")})
+    }
+}
+
+craft palette_contrast_issues(palette) {
+    # Return WCAG AA text-pair violations for a semantic desktop palette.
+    make required_pairs := [["fg", "bg"], ["fg", "surface"], ["muted", "bg"], ["heading", "bg"], ["on_blue", "blue"], ["on_red", "red"], ["selection_fg", "selection"], ["success", "bg"], ["warning", "bg"], ["error", "bg"], ["info", "bg"], ["on_brand", "brand"], ["on_brand_secondary", "brand_secondary"]]
+    make issues := []
+    each _item in required_pairs {
+        if ((not (foreground in palette)) or (not (background in palette))) {
+            make _ := issues["append"]("missing token: " ++ text(foreground) ++ "/" ++ text(background))
+        } else {
+            if (contrast_ratio(palette[foreground], palette[background]) < 4.5) {
+                make _ := issues["append"](text(foreground) ++ "/" ++ text(background) ++ " contrast is below 4.5:1")
+            }
+        }
+    }
+    yield issues
+}
+
+make _ := _install_semantic_status_tokens()
+craft set_dpi_awareness() {
+    # Request per-monitor DPI awareness on Windows before creating Tk.
+    if (os["name"] != "nt") {
+        yield nothing
+    }
+    # py-try
+    make user32 := ctypes["windll"]["user32"]
+    make setter := getattr(user32, "SetProcessDpiAwarenessContext", nothing)
+    if (setter != nothing) {
+        make _ := setter(ctypes["c_void_p"]((-4)))
+    } else {
+        make _ := user32["SetProcessDPIAware"]()
+    }
+    # py-except (AttributeError, OSError)
+    yield nothing
+}
+
+craft _settings_path(app_key) {
+    make base := os["environ"]["get"]("APPDATA")
+    if base {
+        yield ((Path(base) / app_key) / "ui-settings.json")
+    }
+    make config_home := Path(os["environ"]["get"]("XDG_CONFIG_HOME", (Path["home"]() / ".config")))
+    yield ((config_home / app_key) / "ui-settings.json")
+}
+
+craft _load_theme(app_key) {
+    # py-try
+    make payload := json["loads"](_settings_path(app_key)["read_text"]("utf-8"))
+    make theme := pick(isinstance(payload, dict), payload["get"]("theme"), nothing)
+    yield pick((theme in PALETTES), theme, "mora")
+    # py-except (OSError, ValueError, TypeError)
+    yield "mora"
+}
+
+craft _save_theme(app_key, theme) {
+    make path := _settings_path(app_key)
+    # py-try
+    make _ := path["parent"]["mkdir"](true, true)
+    make _ := path["write_text"]((json["dumps"]({"version": 1, "theme": theme}, false, 2) + "\n"), "utf-8")
+    # py-except OSError
+    yield nothing
+}
+
+craft _system_dark() {
+    if (sys["platform"] == "win32") {
+        # py-try
+        # py-import: import winreg
+        # py-with: winreg.OpenKey(winreg.HKEY_CURRENT_USER, 'Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize')
+        # py-assign: value, _ = winreg.QueryValueEx(key, 'AppsUseLightTheme')
+        vary _tmp_assign := winreg["QueryValueEx"](key, "AppsUseLightTheme")
+        make value := _tmp_assign[0]
+        make _ := _tmp_assign[1]
+        yield (int(value) == 0)
+        # py-except (OSError, ImportError, ValueError)
+        yield false
+    }
+    if (sys["platform"] == "darwin") {
+        # py-try
+        make result := subprocess["run"](["defaults", "read", "-g", "AppleInterfaceStyle"], true, true, 1, false)
+        yield (result["stdout"]["strip"]()["casefold"]() == "dark")
+        # py-except (OSError, subprocess.SubprocessError)
+        yield false
+    }
+    make gtk_theme := os["environ"]["get"]("GTK_THEME", "")["casefold"]()
+    yield (gtk_theme["endswith"](":dark") or ("-dark" in gtk_theme))
+}
+
+craft palette_for(mode) {
+    # Compatibility adapter for the previous Reaper theme API.
+    vary requested := str((mode or "system"))["casefold"]()
+    make override := os["environ"]["get"](THEME_ENV, "")["casefold"]()
+    if ((requested == "system") and (override in PALETTES)) {
+        change requested := override
+    }
+    if (requested == "system") {
+        change requested := pick(pick((system_dark == nothing), _system_dark(), system_dark), "dark", "light")
+    }
+    if (not (requested in PALETTES)) {
+        # py-stmt: raise ValueError("Theme must be 'system', 'light', 'dark', 'mora', 'dawn', 'sunset' or 'night'")
+    }
+    make result := dict(PALETTES[requested])
+    make issues := palette_contrast_issues(result)
+    if issues {
+        # py-stmt: raise ValueError('Theme palette fails UI/UX 40026 contrast contract: ' + '; '.join(issues))
+    }
+    make _ := result["update"]({"mode": requested, "page": result["bg"], "surface_alt": result["elevated"], "text": result["fg"], "accent": result["brand"], "accent_hover": result["brand_hover"], "danger": result["red"], "editor": result["surface"], "editor_text": result["fg"], "log": result["surface"], "log_text": result["fg"]})
+    yield result
+}
+
+craft _walk(widget) {
+    each child in widget["winfo_children"]() {
+        make _ := "(yield child)"
+        make _ := "(yield from _walk(child))"
+    }
+}
+
+craft _paint_native_widgets(root, palette) {
+    each widget in _walk(root) {
+        # py-try
+        make widget_class := widget["winfo_class"]()
+        if (widget_class in ["Text", "Listbox", "Entry"]) {
+            make _ := widget["configure"](palette["surface"], palette["fg"], palette["fg"], palette["selection"], palette["selection_fg"], palette["border"], palette["focus"], 1, "flat", 1)
+        } else {
+            if (widget_class == "Menu") {
+                make _ := widget["configure"](palette["surface"], palette["fg"], palette["selection"], palette["selection_fg"], palette["blue"], "flat", 0)
+            }
+        }
+        # py-except tk.TclError
+        continue
+    }
+}
+
+craft apply_theme(root, app_key, theme) {
+    # Apply and persist light/dark semantic tokens across all Studio surfaces.
+    make selected := pick((theme in PALETTES), theme, (getattr(root, "_anatidae_theme", nothing) or _load_theme(app_key)))
+    make palette := PALETTES[selected]
+    # py-assign: root._anatidae_theme = selected
+    vary _tmp_assign := selected
+    # py-assign: root._anatidae_palette = dict(palette)
+    change _tmp_assign := dict(palette)
+    # py-try
+    make _ := root["configure"](palette["bg"])
+    make _ := root["option_add"]("*Font", ["Segoe UI", 10])
+    each _item in {"*Text.background": palette["surface"], "*Text.foreground": palette["fg"], "*Text.insertBackground": palette["fg"], "*Text.selectBackground": palette["selection"], "*Text.selectForeground": palette["selection_fg"], "*Text.highlightBackground": palette["border"], "*Text.highlightColor": palette["focus"], "*Listbox.background": palette["surface"], "*Listbox.foreground": palette["fg"], "*Listbox.selectBackground": palette["selection"], "*Listbox.selectForeground": palette["selection_fg"]}["items"]() {
+        make _ := root["option_add"](key, value)
+    }
+    # py-except tk.TclError
+    # pass
+    make style := ttk["Style"](root)
+    # py-try
+    if ("clam" in style["theme_names"]()) {
+        make _ := style["theme_use"]("clam")
+    }
+    # py-except tk.TclError
+    # pass
+    make _ := style["configure"](".", ["Segoe UI", 10], palette["bg"], palette["fg"])
+    make _ := style["configure"]("TFrame", palette["bg"])
+    make _ := style["configure"]("Pane.TFrame", palette["surface"])
+    make _ := style["configure"]("TLabel", palette["bg"], palette["fg"])
+    make _ := style["configure"]("Title.TLabel", palette["bg"], palette["heading"], ["Georgia", 18, "bold"])
+    make _ := style["configure"]("Section.TLabel", palette["bg"], palette["heading"], ["Georgia", 11, "bold"], [4, 5])
+    make _ := style["configure"]("Muted.TLabel", palette["bg"], palette["muted"])
+    each status_name in ["Success", "Warning", "Error", "Info"] {
+        make token := status_name["lower"]()
+        make _ := style["configure"]("Status." ++ text(status_name) ++ ".TLabel", palette["bg"], palette[token], [6, 3])
+    }
+    make _ := style["configure"]("TButton", palette["surface"], palette["fg"], palette["border"], palette["surface"], palette["border"], 1, "flat", 2, palette["focus"], [14, 13])
+    make _ := style["map"]("TButton", [["disabled", palette["elevated"]], ["pressed", palette["selection"]], ["active", palette["elevated"]]], [["disabled", palette["disabled"]], ["pressed", palette["selection_fg"]], ["active", palette["fg"]]])
+    make _ := style["configure"]("Primary.TButton", palette["brand"], palette["on_brand"], palette["brand"], palette["brand"], palette["brand"], [15, 13])
+    make _ := style["map"]("Primary.TButton", [["disabled", palette["elevated"]], ["pressed", palette["brand"]], ["active", palette["brand_hover"]]], [["disabled", palette["disabled"]], ["!disabled", palette["on_brand"]]])
+    make _ := style["configure"]("Danger.TButton", palette["surface"], palette["fg"], palette["red"], palette["surface"], palette["red"], [14, 13])
+    make _ := style["map"]("Danger.TButton", [["disabled", palette["elevated"]], ["pressed", palette["selection"]], ["active", palette["surface"]]], [["disabled", palette["disabled"]], ["!disabled", palette["fg"]]])
+    make _ := style["configure"]("TEntry", palette["surface"], palette["fg"], palette["border"], [8, 7])
+    make _ := style["map"]("TEntry", [["focus", palette["surface"]]], [["focus", palette["focus"]]])
+    make _ := style["configure"]("TNotebook", palette["bg"], 0, [0, 3, 0, 0])
+    make _ := style["configure"]("TNotebook.Tab", palette["elevated"], palette["secondary"], [16, 13])
+    make _ := style["map"]("TNotebook.Tab", [["selected", palette["surface"]], ["active", palette["selection"]]], [["selected", palette["fg"]], ["active", palette["fg"]]])
+    make _ := style["configure"]("Treeview", palette["surface"], palette["surface"], palette["fg"], 42, palette["border"], "flat")
+    make _ := style["configure"]("Treeview.Heading", palette["elevated"], palette["fg"], ["Georgia", 10, "bold"], [9, 9])
+    make _ := style["map"]("Treeview", [["selected", palette["selection"]]], [["selected", palette["selection_fg"]]])
+    make _ := style["configure"]("TLabelFrame", palette["bg"], palette["fg"], palette["border"])
+    make _ := style["configure"]("TLabelFrame.Label", palette["bg"], palette["heading"], ["Georgia", 10, "bold"])
+    make _ := style["configure"]("TSeparator", palette["border"])
+    make _ := style["configure"]("Horizontal.TProgressbar", palette["brand"], palette["elevated"])
+    make _ := _paint_native_widgets(root, palette)
+    make _ := _save_theme(app_key, selected)
+    yield selected
+}
+
+craft toggle_theme(root, app_key) {
+    vary current := getattr(root, "_anatidae_theme", _load_theme(app_key))
+    make order := ["mora", "dawn", "sunset", "night"]
+    if (current in ["light", "dark"]) {
+        change current := pick((current == "dark"), "night", "dawn")
+    }
+    make next_mode := pick((current in order), order[((order["index"](current) + 1) % len(order))], order[0])
+    yield apply_theme(root, app_key, next_mode)
+}
+
+craft apply_ui_theme(root, mode) {
+    # Legacy API retained for callers that explicitly choose a theme mode.
+    make colors := palette_for(mode)
+    make _ := apply_theme(root, "reaper-studio", colors["mode"])
+    yield colors
+}

@@ -1,0 +1,96 @@
+# Kungen handbook corpus integrity.
+# Content/source/asset validation only; no claim of federation certification or official authority.
+
+craft contains(values, wanted) {
+    each value in values {
+        when value == wanted { yield true }
+    }
+    yield false
+}
+
+export craft audit_handbook(entries, sources, assets) {
+    vary missing_sources := []
+    vary missing_assets := []
+    vary unsupported_authority_claims := []
+    vary duplicate_ids := []
+    vary seen := []
+
+    each entry in entries {
+        when contains(seen, entry[0]) {
+            change duplicate_ids := push(duplicate_ids, entry[0])
+        } otherwise {
+            change seen := push(seen, entry[0])
+        }
+        when entry[2] == "official_certification" {
+            change unsupported_authority_claims := push(unsupported_authority_claims, entry[0])
+        }
+        when entry[2] == "sourced" and size(entry[3]) == 0 {
+            change missing_sources := push(missing_sources, [entry[0], "sourced_entry_without_source"])
+        }
+        each source_id in entry[3] {
+            when not contains(sources, source_id) {
+                change missing_sources := push(missing_sources, [entry[0], source_id])
+            }
+        }
+        each asset_id in entry[4] {
+            when not contains(assets, asset_id) {
+                change missing_assets := push(missing_assets, [entry[0], asset_id])
+            }
+        }
+    }
+    yield {
+        "schema": "kungen.handbook-audit.v1",
+        "entry_count": size(entries),
+        "duplicate_entry_ids": duplicate_ids,
+        "missing_source_references": missing_sources,
+        "missing_asset_references": missing_assets,
+        "unsupported_authority_claims": unsupported_authority_claims,
+        "status": (size(duplicate_ids) == 0 and size(missing_sources) == 0 and size(missing_assets) == 0 and size(unsupported_authority_claims) == 0)
+    }
+}
+
+export craft validate_curriculum(nodes) {
+    vary identifiers := []
+    vary duplicates := []
+    vary missing_prerequisites := []
+    each node in nodes {
+        when contains(identifiers, node[0]) {
+            change duplicates := push(duplicates, node[0])
+        } otherwise {
+            change identifiers := push(identifiers, node[0])
+        }
+    }
+    each node in nodes {
+        each prerequisite in node[1] {
+            when not contains(identifiers, prerequisite) {
+                change missing_prerequisites := push(missing_prerequisites, [node[0], prerequisite])
+            }
+        }
+    }
+    yield {
+        "schema": "kungen.curriculum-graph.v1",
+        "duplicate_ids": duplicates,
+        "missing_prerequisites": missing_prerequisites,
+        "references_valid": size(duplicates) == 0 and size(missing_prerequisites) == 0
+    }
+}
+
+export craft plan_offline_edition(locale, entries, source_ids, asset_ids) {
+    when locale == "" { yield ["error", "KUN-EDITION-001 locale is required"] }
+    make report := audit_handbook(entries, source_ids, asset_ids)
+    when size(report["missing_asset_references"]) > 0 or size(report["missing_source_references"]) > 0 {
+        yield ["blocked", "source or asset registry incomplete", report]
+    }
+    vary entry_ids := []
+    each entry in entries {
+        change entry_ids := push(entry_ids, entry[0])
+    }
+    yield {
+        "schema": "kungen.offline-edition-plan.v1",
+        "locale": locale,
+        "entry_ids": entry_ids,
+        "asset_ids": asset_ids,
+        "publication": "offline_package_plan",
+        "output_written": false
+    }
+}

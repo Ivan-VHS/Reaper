@@ -1,0 +1,50 @@
+# Installer frontend and installation safety policy contracts.
+
+import "../dak/system/installer.rpr" as installer
+
+assert(installer["frontend_supported"]("text"))
+assert(installer["frontend_supported"]("graphics"))
+assert(not installer["frontend_supported"]("unknown"))
+
+assert(installer["frontend_boot_admission"]("uefi", "x86_64", false) ==
+    "preview-only-no-storage-backend")
+assert(installer["frontend_boot_admission"]("uefi", "x86_64", true) ==
+    "eligible-for-installer-runtime")
+assert(installer["frontend_boot_admission"]("bios", "arm64", true) ==
+    "deny-unqualified-architecture")
+assert(installer["frontend_boot_admission"]("unknown", "x86_64", true) ==
+    "deny-unknown-firmware")
+
+assert(installer["frontend_destructive_admission"](
+    "nvme-eui.0011223344556677", "wrong-id", true, true, true, true
+) == "deny-target-confirmation-mismatch")
+assert(installer["frontend_destructive_admission"](
+    "nvme-eui.0011223344556677", "nvme-eui.0011223344556677",
+    false, true, true, true
+) == "deny-consent")
+assert(installer["frontend_destructive_admission"](
+    "nvme-eui.0011223344556677", "nvme-eui.0011223344556677",
+    true, false, true, true
+) == "deny-untrusted-image")
+assert(installer["frontend_destructive_admission"](
+    "nvme-eui.0011223344556677", "nvme-eui.0011223344556677",
+    true, true, false, true
+) == "deny-backup")
+assert(installer["frontend_destructive_admission"](
+    "nvme-eui.0011223344556677", "nvme-eui.0011223344556677",
+    true, true, true, false
+) == "deny-recovery")
+assert(installer["frontend_destructive_admission"](
+    "nvme-eui.0011223344556677", "nvme-eui.0011223344556677",
+    true, true, true, true
+) == "eligible-for-native-backend-preflight")
+
+assert(installer["frontend_transaction_transition"]("planned", "preflight"))
+assert(installer["frontend_transaction_transition"]("preflight", "source_verified"))
+assert(installer["frontend_transaction_transition"]("source_verified", "backup_verified"))
+assert(installer["frontend_transaction_transition"]("backup_verified", "writing_layout"))
+assert(installer["frontend_transaction_transition"]("copying", "rolling_back"))
+assert(installer["frontend_transaction_transition"]("rolling_back", "rolled_back"))
+assert(not installer["frontend_transaction_transition"]("planned", "committed"))
+
+emit "DAK installer frontend Reaper contracts passed."

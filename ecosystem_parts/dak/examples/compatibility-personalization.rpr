@@ -1,0 +1,205 @@
+# Duck application compatibility and Mora personalization conformance.
+# Every result is policy-only: no executable, installer, font or wallpaper is applied.
+
+import "DAK/compat/application_compatibility.rpr" as compatibility
+import "DAK/ui/personalization.rpr" as personalization
+
+make digest_a := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+make digest_b := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+make adapters := compatibility["adapter_catalog"]()
+
+make native_app := [
+    "duck.application-compatibility.v1", "com.duck.viewer", 1,
+    "native", "elf64-static", "x86_64", "DABI64-v1", "native",
+    "duck-dabi64-static-elf64", "apps", ["viewer"], ["."], ["--safe"],
+    digest_a, "duck-release-key", ["app.launch", "process.exec"],
+    "user", "installed", false
+]
+make native_attestation := [
+    "duck.application-attestation.v1", "com.duck.viewer", 1,
+    digest_a, "duck-release-key", true, true, "clear", "trusted"
+]
+make native_grants := ["app.launch", "process.exec"]
+
+assert(compatibility["adapter_table_valid"](adapters), "compatibility adapter catalogue is bounded and unique")
+assert(compatibility["application_manifest_valid"](native_app), "native app manifest is valid")
+assert(compatibility["application_attestation_valid"](native_app, native_attestation), "attestation binds signer, generation and digest")
+assert(
+    compatibility["compatibility_decision"](native_app, adapters, native_attestation, native_grants, "x86_64", true, true)[0] == "dispatch-native-adapter-required",
+    "native ELF launch becomes a DABI64 request, never a claim that a process has started"
+)
+assert(
+    compatibility["compatibility_decision"](native_app, adapters, native_attestation, ["app.launch"], "x86_64", true, true)[0] == "deny",
+    "missing process execution capability denies launch"
+)
+
+make pe_app := [
+    "duck.application-compatibility.v1", "com.legacy.viewer", 3,
+    "exe", "pe32+", "x86_64", "Win64", "inspect-only",
+    "pe64-inspector", "apps", ["legacy", "viewer.exe"], ["."], [],
+    digest_b, "legacy-publisher", ["binary.inspect"],
+    "user", "installed", false
+]
+make pe_attestation := [
+    "duck.application-attestation.v1", "com.legacy.viewer", 3,
+    digest_b, "legacy-publisher", true, true, "clear", "trusted"
+]
+make wine_attestation := [
+    "duck.application-attestation.v1", "com.legacy.game", 1,
+    digest_b, "legacy-publisher", true, true, "clear", "trusted"
+]
+assert(compatibility["application_manifest_valid"](pe_app), "PE32+ metadata manifest is valid")
+assert(
+    compatibility["compatibility_decision"](pe_app, adapters, pe_attestation, ["binary.inspect"], "x86_64", true, false)[0] == "inspect-only",
+    "PE inspector is metadata-only and does not require a process sandbox"
+)
+
+make wine_app := [
+    "duck.application-compatibility.v1", "com.legacy.game", 1,
+    "exe", "pe32+", "x86_64", "Win64", "wine",
+    "wine-x86_64", "apps", ["legacy", "game.exe"], ["."], [],
+    digest_b, "legacy-publisher", ["compat.runtime", "process.exec"],
+    "user", "installed", false
+]
+assert(
+    compatibility["compatibility_decision"](wine_app, adapters, wine_attestation, ["app.launch", "process.exec", "compat.runtime"], "x86_64", true, true)[0] == "deny",
+    "Wine stays denied until its native compatibility adapter exists"
+)
+assert(
+    compatibility["compatibility_decision"](wine_app, adapters, pe_attestation, ["app.launch", "process.exec", "compat.runtime"], "x86_64", true, true)[1] == "compatibility-adapter-unavailable",
+    "unavailable translation layers are reported explicitly"
+)
+
+make unsafe_path_app := [
+    "duck.application-compatibility.v1", "com.bad.path", 1,
+    "exe", "pe32+", "x86_64", "Win64", "inspect-only",
+    "pe64-inspector", "apps", ["..", "outside.exe"], ["."], [],
+    digest_b, "legacy-publisher", ["binary.inspect"],
+    "user", "installed", false
+]
+assert(not compatibility["application_manifest_valid"](unsafe_path_app), "path traversal is rejected")
+
+make auto_app := [
+    "duck.application-compatibility.v1", "com.auto.launch", 1,
+    "native", "elf64-static", "x86_64", "DABI64-v1", "native",
+    "duck-dabi64-static-elf64", "apps", ["autostart"], ["."], [],
+    digest_a, "duck-release-key", ["app.launch", "process.exec"],
+    "user", "installed", true
+]
+assert(
+    compatibility["compatibility_decision"](auto_app, adapters, native_attestation, native_grants, "x86_64", true, true)[1] == "automatic-execution-disabled",
+    "manifest cannot silently enable automatic execution"
+)
+
+make dirty_attestation := [
+    "duck.application-attestation.v1", "com.legacy.viewer", 3,
+    digest_b, "legacy-publisher", true, true, "review", "trusted"
+]
+assert(
+    not compatibility["application_attestation_valid"](pe_app, dirty_attestation),
+    "review or malicious scanner outcomes cannot be treated as clean"
+)
+
+make installer := [
+    "duck.application-compatibility.v1", "com.example.setup", 1,
+    "msi", "installer", "x86_64", "Win64", "inspect-only",
+    "package-inspector", "packages/staging", ["setup.msi"], ["."], ["/quiet"],
+    digest_b, "publisher-1", ["package.install", "fs.write"],
+    "user", "staged", false
+]
+make installer_attestation := [
+    "duck.application-attestation.v1", "com.example.setup", 1,
+    digest_b, "publisher-1", true, true, "clear", "trusted"
+]
+assert(compatibility["application_manifest_valid"](installer), "staged MSI descriptor is valid")
+assert(
+    compatibility["installer_decision"](installer, installer_attestation, ["package.install", "fs.write"], true, false)[1] == "unattended-installation-not-authorized",
+    "silent or unattended installer switches are rejected"
+)
+make interactive_installer := [
+    "duck.application-compatibility.v1", "com.example.setup", 1,
+    "msi", "installer", "x86_64", "Win64", "inspect-only",
+    "package-inspector", "packages/staging", ["setup.msi"], ["."], [],
+    digest_b, "publisher-1", ["package.install", "fs.write"],
+    "user", "staged", false
+]
+assert(
+    compatibility["installer_decision"](interactive_installer, installer_attestation, ["package.install", "fs.write"], true, false)[1] == "installer-service-unavailable",
+    "package installation waits for a native package service"
+)
+assert(
+    compatibility["installer_decision"](interactive_installer, installer_attestation, ["package.install", "fs.write"], true, true)[0] == "dispatch-package-adapter-required",
+    "available package service receives a bounded adapter request"
+)
+
+make theme_profile := [
+    "duck.personalization.theme.v1", "mora-noir", "dark", "duck-noir-yellow",
+    "standard", "acrylic", 12, 150, "reduced", "bottom", true,
+    "duck-icons", "duck-cursor", "duck-sounds"
+]
+assert(personalization["theme_profile_valid"](theme_profile), "Mora dark theme profile is valid")
+assert(personalization["theme_color_token"]("dark", "accent") == "#FFD700", "dark theme keeps the yellow accent")
+assert(personalization["theme_color_token"]("light", "text-primary") == "#050505", "light theme uses readable dark text")
+assert(personalization["theme_color_token"]("light", "canvas") == "#FFFFFF", "light theme uses a white canvas")
+assert(
+    personalization["theme_commit_decision"](theme_profile, ["settings.write"], true, false, false)[1] == "settings-service-unavailable",
+    "theme persistence is not claimed before a native settings service is connected"
+)
+make invalid_theme := [
+    "duck.personalization.theme.v1", "mora-blue", "dark", "blue",
+    "standard", "none", 8, 125, "normal", "bottom", true,
+    "duck-icons", "duck-cursor", "duck-sounds"
+]
+assert(not personalization["theme_profile_valid"](invalid_theme), "custom palette cannot silently replace the canonical Duck palette")
+
+make font_profile := [
+    "duck.personalization.font.v1", "Inter", "ttf", 400, 15, 0.0,
+    "slight", "grayscale", ["Noto Sans", "Noto Sans CJK"],
+    ["latin", "cyrillic", "cjk"], "user-fonts", digest_a
+]
+assert(personalization["font_profile_valid"](font_profile), "font profile covers family, weight and Unicode fallbacks")
+assert(
+    personalization["font_install_decision"](font_profile, true, true, false, ["font.install.user"])[1] == "font-service-unavailable",
+    "font installation waits for a native font service"
+)
+make web_font := [
+    "duck.personalization.font.v1", "Duck Web", "woff2", 500, 16, 0.0,
+    "default", "grayscale", ["sans-serif"],
+    ["latin", "cyrillic"], "web-assets", digest_a
+]
+assert(
+    personalization["font_install_decision"](web_font, true, true, true, ["font.install.user"])[0] == "web-font-only",
+    "WOFF2 remains a web asset and is not installed as a system font"
+)
+
+make wallpaper_profile := [
+    "duck.personalization.wallpaper.v1", "noir-static", "static",
+    "user-wallpapers", ["noir", "wallpaper.webp"], "webp", "fill",
+    "per-monitor", "none", "off", 0, digest_b
+]
+assert(personalization["wallpaper_profile_valid"](wallpaper_profile), "static wallpaper profile is valid")
+assert(
+    personalization["wallpaper_apply_decision"](wallpaper_profile, true, true, false, false)[1] == "wallpaper-service-unavailable",
+    "wallpaper application waits for a native display service"
+)
+make unsafe_wallpaper := [
+    "duck.personalization.wallpaper.v1", "unsafe", "static",
+    "user-wallpapers", ["..", "outside.webp"], "webp", "fill",
+    "per-monitor", "none", "off", 0, digest_b
+]
+assert(not personalization["wallpaper_profile_valid"](unsafe_wallpaper), "wallpaper path traversal is rejected")
+
+make animated_wallpaper := [
+    "duck.personalization.wallpaper.v1", "night-motion", "animated",
+    "user-wallpapers", ["motion", "night.mp4"], "mp4", "fill",
+    "per-monitor", "none", "full", 30, digest_b
+]
+assert(personalization["wallpaper_profile_valid"](animated_wallpaper), "animated wallpaper metadata is valid")
+assert(
+    personalization["wallpaper_apply_decision"](animated_wallpaper, true, true, false, true)[1] == "degraded-static",
+    "reduced-motion policy downgrades animated wallpaper to a static frame"
+)
+assert(
+    personalization["personalization_bundle_valid"](theme_profile, font_profile, wallpaper_profile),
+    "theme, typography and wallpaper compose into one valid user profile"
+)

@@ -1,0 +1,23 @@
+# Converted from Python: tests/test_validate_documentation.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from tools.validate_documentation import safe_relative_path
+# class DocumentationPathTests(unittest.TestCase)
+craft DocumentationPathTests__test_accepts_canonical_repository_paths(self) {
+    make _ := self["assertEqual"](safe_relative_path("docs/index.md"), "docs/index.md")
+    make _ := self["assertEqual"](safe_relative_path(".github/workflows/ci.yml"), ".github/workflows/ci.yml")
+}
+
+craft DocumentationPathTests__test_rejects_noncanonical_or_cross_platform_paths(self) {
+    each value in ["", " docs/index.md ", "../outside.md", "./docs/index.md", "docs//index.md", "/etc/passwd", "C:/Windows/system.ini", "docs\\\\index.md", "docs/CON.txt", "docs/name.", "docs/bad?.md"] {
+        # py-with: self.subTest(path=value)
+        # py-with: self.assertRaises(ValueError)
+        make _ := safe_relative_path(value)
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

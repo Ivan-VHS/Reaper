@@ -1,0 +1,69 @@
+# Kaskad Chinese scientific reporting profile v1.
+# Presentation may be localized; mathematics, source claims and epistemic status remain unchanged.
+export craft kaskad_cn_profile() { yield {"locale":"zh-CN","timezone":"Asia/Shanghai","encoding":"UTF-8","units":"SI","decimal":".","calendar":"gregorian","report_language":"zh-CN"} }
+export craft kaskad_cn_locale_valid(locale) { yield locale == "zh-CN" or locale == "zh-Hans" or locale == "en-US" }
+export craft kaskad_cn_timezone_valid(zone) { yield zone == "Asia/Shanghai" }
+export craft kaskad_cn_number_profile() { yield {"decimal":".","group":",","significant_digits":"explicit","storage":"exact-source-value"} }
+export craft kaskad_cn_unit_system(units) { yield units == "SI" or units == "explicit-domain-unit" }
+export craft kaskad_cn_quantity_valid(value_present, unit_present, precision_present, uncertainty_present) {
+    yield value_present == true and unit_present == true and precision_present == true and uncertainty_present == true
+}
+export craft kaskad_cn_epistemic_status(status) {
+    yield status == "proved" or status == "finite-verified" or status == "computational-observation" or status == "numerical-approximation" or status == "conjecture"
+}
+export craft kaskad_cn_claim_promotion_allowed(current_status, new_status, proof_reviewed, citation_validated) {
+    yield current_status == "conjecture" and new_status == "proved" and proof_reviewed == true and citation_validated == true
+}
+export craft kaskad_cn_computation_is_proof(status) { yield status == "proved" }
+export craft kaskad_cn_exact_integer_policy(exact_arithmetic, overflow_checked, result_range_checked) {
+    yield exact_arithmetic == true and overflow_checked == true and result_range_checked == true
+}
+export craft kaskad_cn_decimal_policy(value_as_text, rounding_mode_present, precision_present) {
+    yield kind(value_as_text) == "text" and rounding_mode_present == true and precision_present == true
+}
+export craft kaskad_cn_source_text_policy(utf8_valid, original_preserved, translation_separate) {
+    yield utf8_valid == true and original_preserved == true and translation_separate == true
+}
+export craft kaskad_cn_citation_valid(source_id, locator_present, provenance_present) {
+    yield kind(source_id) == "text" and size(trim(source_id)) > 0 and locator_present == true and provenance_present == true
+}
+export craft kaskad_cn_doi_preserved(original_doi, displayed_doi, unchanged) {
+    yield kind(original_doi) == "text" and kind(displayed_doi) == "text" and unchanged == true
+}
+export craft kaskad_cn_dataset_reproducible(revision_pinned, checksum_valid, license_known, source_cited) {
+    yield revision_pinned == true and checksum_valid == true and license_known == true and source_cited == true
+}
+export craft kaskad_cn_experiment_reproducible(algorithm_version, seed_pinned, parameters_pinned, environment_pinned) {
+    yield kind(algorithm_version) == "text" and size(algorithm_version) > 0 and seed_pinned == true and parameters_pinned == true and environment_pinned == true
+}
+export craft kaskad_cn_numeric_report_valid(value_present, units_present, rounding_present, error_bound_present) {
+    yield value_present == true and units_present == true and rounding_present == true and error_bound_present == true
+}
+export craft kaskad_cn_matrix_dimensions_valid(rows, columns, maximum_cells) {
+    yield rows > 0 and columns > 0 and maximum_cells > 0 and rows * columns <= maximum_cells
+}
+export craft kaskad_cn_report_localization(translation_reviewed, formulas_unchanged, identifiers_unchanged) {
+    yield translation_reviewed == true and formulas_unchanged == true and identifiers_unchanged == true
+}
+export craft kaskad_cn_equation_identifier_valid(identifier, stable, unique) {
+    yield kind(identifier) == "text" and size(identifier) > 0 and stable == true and unique == true
+}
+export craft kaskad_cn_export_policy(user_requested, sources_included, statuses_included, deterministic) {
+    yield user_requested == true and sources_included == true and statuses_included == true and deterministic == true
+}
+export craft kaskad_cn_markdown_encoding(encoding, line_endings, final_newline) {
+    yield encoding == "UTF-8" and line_endings == "LF" and final_newline == true
+}
+export craft kaskad_cn_search_valid(query, minimum_length, maximum_length) {
+    yield kind(query) == "text" and size(trim(query)) >= minimum_length and size(query) <= maximum_length
+}
+export craft kaskad_cn_storage_privacy(local_only, personal_data_excluded, explicit_consent) {
+    yield local_only == true and personal_data_excluded == true and explicit_consent == true
+}
+export craft kaskad_cn_research_gate(citations_checked, proofs_unchanged, tests_passed, reviewer_approved) {
+    yield citations_checked == true and proofs_unchanged == true and tests_passed == true and reviewer_approved == true
+}
+export craft kaskad_cn_release_status(status) {
+    when status == "draft" or status == "reviewed" or status == "released" { yield status }
+    yield "unknown"
+}

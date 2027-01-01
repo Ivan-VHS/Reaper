@@ -1,0 +1,102 @@
+# Converted from Python: tests/test_early_math_pack.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.validate_early_math_pack import MAX_PACK_BYTES, load_pack, validate_early_math_pack
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make EXAMPLE := ((ROOT / "examples") / "early_math_pack.v1.json")
+# class EarlyMathPackValidationTests(unittest.TestCase)
+craft EarlyMathPackValidationTests__setUp(self) {
+    # py-assign: self.pack = load_pack(EXAMPLE)
+    vary _tmp_assign := load_pack(EXAMPLE)
+}
+
+craft EarlyMathPackValidationTests__test_repository_example_obeys_the_static_content_contract(self) {
+    make _ := self["assertEqual"](validate_early_math_pack(self["pack"]), [])
+}
+
+craft EarlyMathPackValidationTests__test_unknown_personal_data_fields_are_rejected(self) {
+    make payload := copy["deepcopy"](self["pack"])
+    # py-assign: payload['child_id'] = 'sample-child'
+    vary _tmp_assign := "sample-child"
+    make errors := validate_early_math_pack(payload)
+    make _ := self["assertTrue"](any("('unsupported fields' in item for item in errors)"))
+}
+
+craft EarlyMathPackValidationTests__test_timers_scoring_and_remote_collection_are_prohibited(self) {
+    each _item in [["timed", true], ["scored", true], ["personal_data_collection", true], ["network_required", true]] {
+        # py-with: self.subTest(key=key)
+        make payload := copy["deepcopy"](self["pack"])
+        # py-assign: payload['session_policy'][key] = value
+        vary _tmp_assign := value
+        make _ := self["assertTrue"](validate_early_math_pack(payload))
+    }
+}
+
+craft EarlyMathPackValidationTests__test_external_links_and_executable_markup_are_rejected(self) {
+    make payload := copy["deepcopy"](self["pack"])
+    # py-assign: payload['stages'][0]['activities'][0]['adult_prompt'] = 'Open https://example.org'
+    vary _tmp_assign := "Open https://example.org"
+    make _ := self["assertTrue"](validate_early_math_pack(payload))
+    # py-assign: payload['stages'][0]['activities'][0]['adult_prompt'] = '<script>alert(1)</script>'
+    change _tmp_assign := "<script>alert(1)</script>"
+    make _ := self["assertTrue"](validate_early_math_pack(payload))
+}
+
+craft EarlyMathPackValidationTests__test_age_bands_must_fit_the_pack_and_remain_ordered(self) {
+    make payload := copy["deepcopy"](self["pack"])
+    # py-assign: payload['stages'][1]['age_months'] = {'min': 24, 'max': 36}
+    vary _tmp_assign := {"min": 24, "max": 36}
+    make errors := validate_early_math_pack(payload)
+    make _ := self["assertTrue"](any("('must not overlap' in item for item in errors)"))
+}
+
+craft EarlyMathPackValidationTests__test_stage_ids_and_activity_ids_must_be_unique(self) {
+    vary payload := copy["deepcopy"](self["pack"])
+    # py-assign: payload['stages'][1]['id'] = payload['stages'][0]['id']
+    vary _tmp_assign := payload["stages"][0]["id"]
+    make _ := self["assertTrue"](validate_early_math_pack(payload))
+    change payload := copy["deepcopy"](self["pack"])
+    # py-assign: payload['stages'][1]['activities'][0]['id'] = payload['stages'][0]['activities'][0]['id']
+    change _tmp_assign := payload["stages"][0]["activities"][0]["id"]
+    make _ := self["assertTrue"](validate_early_math_pack(payload))
+}
+
+craft EarlyMathPackValidationTests__test_duplicate_json_keys_are_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "duplicate.json")
+    make _ := path["write_text"]("{\"schema\":\"first\",\"schema\":\"second\"}", "utf-8")
+    # py-with: self.assertRaisesRegex(ValueError, 'duplicate JSON object key')
+    make _ := load_pack(path)
+}
+
+craft EarlyMathPackValidationTests__test_oversized_files_are_rejected_before_json_parsing(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "too-large.json")
+    make _ := path["write_bytes"](("b' '" * (MAX_PACK_BYTES + 1)))
+    # py-with: self.assertRaisesRegex(ValueError, 'exceeds')
+    make _ := load_pack(path)
+}
+
+craft EarlyMathPackValidationTests__test_symbolic_link_input_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make target := (root / "pack.json")
+    make _ := target["write_text"](EXAMPLE["read_text"]("utf-8"), "utf-8")
+    make link := (root / "pack-link.json")
+    # py-try
+    make _ := link["symlink_to"](target)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symbolic links are unavailable on this platform")
+    # py-with: self.assertRaisesRegex(ValueError, 'symbolic link')
+    make _ := load_pack(link)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

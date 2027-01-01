@@ -1,0 +1,10 @@
+module invalid.port
+target x86_64 {
+  isa x86_64;
+  abi sysv64;
+  model LP64;
+  endian little;
+  mode freestanding;
+  no_alloc;
+}
+region ports: port<u8> at 0xffff size 2 align 1 device_rw;

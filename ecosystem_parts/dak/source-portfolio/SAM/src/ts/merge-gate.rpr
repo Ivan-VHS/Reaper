@@ -1,0 +1,62 @@
+# Converted from TypeScript: source-portfolio/SAM/src/ts/merge-gate.ts
+# Target language: Reaper (.rpr)
+
+# ts: export interface PullRequestContext {
+  # ts: open: boolean;
+  # ts: draft: boolean;
+  # ts: title: string;
+  # ts: checksPresent: boolean;
+  # ts: ciGreen: boolean;
+  # ts: approvals: number;
+  # ts: requiredApprovals: number;
+  # ts: threadsResolved: boolean;
+  # ts: autoMergeIntent: boolean;
+  # ts: labels: readonly string[];
+}
+
+# ts: export interface GateDecision {
+  # ts: allowed: boolean;
+  # ts: reason: string;
+}
+
+make blockingLabels := new Set([
+  # ts: "do-not-merge",
+  # ts: "wip",
+  # ts: "hold",
+  # ts: "security-review-pending",
+# ts: ]);
+
+make conventionalKinds := new Set([
+  # ts: "feat", "fix", "chore", "perf", "refactor", "test", "docs", "ci", "revert",
+# ts: ]);
+
+craft isConventionalTitle(title) {
+  # ts: if (!title || title.trim() !== title) return false;
+  make colon := title.indexOf(":")
+  # ts: if (colon < 1 || !title.slice(colon + 1).trim()) return false;
+  vary header := title.slice(0, colon)
+  # ts: if (header.endsWith("!")) header = header.slice(0, -1);
+  make open := header.indexOf("(")
+  # ts: if (open >= 0) {
+    # ts: if (!header.endsWith(")") || open === 0 || open === header.length - 2) return false;
+    # ts: header = header.slice(0, open);
+  }
+  yield conventionalKinds.has(header)
+}
+
+craft evaluateCanQueue(pr) {
+  # ts: if (!pr.open) return { allowed: false, reason: "not_open" };
+  # ts: if (pr.draft) return { allowed: false, reason: "draft" };
+  # ts: if (!pr.checksPresent) return { allowed: false, reason: "missing_checks" };
+  # ts: if (!pr.ciGreen) return { allowed: false, reason: "checks_not_green" };
+  # ts: if (!pr.threadsResolved) return { allowed: false, reason: "threads_unresolved" };
+  # ts: if (pr.approvals < Math.max(1, pr.requiredApprovals)) {
+    yield { allowed: false, reason: "approval_required" }
+  }
+  # ts: if (!pr.autoMergeIntent) return { allowed: false, reason: "missing_intent" };
+  # ts: if (pr.labels.some(label => blockingLabels.has(label.toLowerCase()))) {
+    yield { allowed: false, reason: "blocking_label" }
+  }
+  # ts: if (!isConventionalTitle(pr.title)) return { allowed: false, reason: "invalid_title" };
+  yield { allowed: true, reason: "eligible" }
+}

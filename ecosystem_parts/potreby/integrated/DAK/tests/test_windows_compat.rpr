@@ -1,0 +1,207 @@
+# Converted from Python: integrated/DAK/tests/test_windows_compat.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import contextlib
+# py-import: import io
+# py-import: import os
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from dakos.cli import main
+# py-import: from dakos.compat import PEFormatError, PrefixError, compatibility_status, create_prefix, diagnose_binary, inspect_pe_bytes, plan_launch, read_prefix
+craft minimal_pe64_with_overlapping_sections() {
+    make data := bytearray(minimal_pe64())
+    make coff := 132
+    # py-assign: data[coff + 2:coff + 4] = 2 .to_bytes(2, 'little')
+    vary _tmp_assign := 2["to_bytes"](2, "little")
+    make optional_size := 240
+    make second := (((coff + 20) + optional_size) + 40)
+    # py-assign: data[second:second + 8] = b'.data\\0\\0'
+    change _tmp_assign := "b'.data\\\\0\\\\0'"
+    # py-assign: data[second + 8:second + 12] = 512 .to_bytes(4, 'little')
+    change _tmp_assign := 512["to_bytes"](4, "little")
+    # py-assign: data[second + 12:second + 16] = 8192 .to_bytes(4, 'little')
+    change _tmp_assign := 8192["to_bytes"](4, "little")
+    # py-assign: data[second + 16:second + 20] = 512 .to_bytes(4, 'little')
+    change _tmp_assign := 512["to_bytes"](4, "little")
+    # py-assign: data[second + 20:second + 24] = 512 .to_bytes(4, 'little')
+    change _tmp_assign := 512["to_bytes"](4, "little")
+    # py-assign: data[second + 36:second + 40] = 1073741888 .to_bytes(4, 'little')
+    change _tmp_assign := 1073741888["to_bytes"](4, "little")
+    yield bytes(data)
+}
+
+craft minimal_pe64() {
+    make data := bytearray(1024)
+    # py-assign: data[:2] = b'MZ'
+    vary _tmp_assign := "b'MZ'"
+    # py-assign: data[60:64] = 128 .to_bytes(4, 'little')
+    change _tmp_assign := 128["to_bytes"](4, "little")
+    # py-assign: data[128:132] = b'PE\x00\x00'
+    change _tmp_assign := "b'PE\\x00\\x00'"
+    make coff := 132
+    # py-assign: data[coff:coff + 2] = 34404 .to_bytes(2, 'little')
+    change _tmp_assign := 34404["to_bytes"](2, "little")
+    # py-assign: data[coff + 2:coff + 4] = 1 .to_bytes(2, 'little')
+    change _tmp_assign := 1["to_bytes"](2, "little")
+    # py-assign: data[coff + 16:coff + 18] = 240 .to_bytes(2, 'little')
+    change _tmp_assign := 240["to_bytes"](2, "little")
+    # py-assign: data[coff + 18:coff + 20] = 2 .to_bytes(2, 'little')
+    change _tmp_assign := 2["to_bytes"](2, "little")
+    make opt := (coff + 20)
+    # py-assign: data[opt:opt + 2] = 523 .to_bytes(2, 'little')
+    change _tmp_assign := 523["to_bytes"](2, "little")
+    # py-assign: data[opt + 16:opt + 20] = 4096 .to_bytes(4, 'little')
+    change _tmp_assign := 4096["to_bytes"](4, "little")
+    # py-assign: data[opt + 24:opt + 32] = 5368709120 .to_bytes(8, 'little')
+    change _tmp_assign := 5368709120["to_bytes"](8, "little")
+    # py-assign: data[opt + 56:opt + 60] = 8192 .to_bytes(4, 'little')
+    change _tmp_assign := 8192["to_bytes"](4, "little")
+    # py-assign: data[opt + 60:opt + 64] = 512 .to_bytes(4, 'little')
+    change _tmp_assign := 512["to_bytes"](4, "little")
+    # py-assign: data[opt + 68:opt + 70] = 3 .to_bytes(2, 'little')
+    change _tmp_assign := 3["to_bytes"](2, "little")
+    # py-assign: data[opt + 108:opt + 112] = 16 .to_bytes(4, 'little')
+    change _tmp_assign := 16["to_bytes"](4, "little")
+    # py-assign: data[opt + 120:opt + 128] = 4096 .to_bytes(4, 'little') + 40 .to_bytes(4, 'little')
+    change _tmp_assign := (4096["to_bytes"](4, "little") + 40["to_bytes"](4, "little"))
+    make section := (opt + 240)
+    # py-assign: data[section:section + 8] = b'.rdata\x00\x00'
+    change _tmp_assign := "b'.rdata\\x00\\x00'"
+    # py-assign: data[section + 8:section + 12] = 512 .to_bytes(4, 'little')
+    change _tmp_assign := 512["to_bytes"](4, "little")
+    # py-assign: data[section + 12:section + 16] = 4096 .to_bytes(4, 'little')
+    change _tmp_assign := 4096["to_bytes"](4, "little")
+    # py-assign: data[section + 16:section + 20] = 512 .to_bytes(4, 'little')
+    change _tmp_assign := 512["to_bytes"](4, "little")
+    # py-assign: data[section + 20:section + 24] = 512 .to_bytes(4, 'little')
+    change _tmp_assign := 512["to_bytes"](4, "little")
+    # py-assign: data[section + 36:section + 40] = 1073741888 .to_bytes(4, 'little')
+    change _tmp_assign := 1073741888["to_bytes"](4, "little")
+    # py-assign: data[512:516] = 4224 .to_bytes(4, 'little')
+    change _tmp_assign := 4224["to_bytes"](4, "little")
+    # py-assign: data[524:528] = 4160 .to_bytes(4, 'little')
+    change _tmp_assign := 4160["to_bytes"](4, "little")
+    # py-assign: data[528:532] = 4224 .to_bytes(4, 'little')
+    change _tmp_assign := 4224["to_bytes"](4, "little")
+    # py-assign: data[576:589] = b'KERNEL32.dll\x00'
+    change _tmp_assign := "b'KERNEL32.dll\\x00'"
+    yield bytes(data)
+}
+
+# class WindowsCompatibilityTests(unittest.TestCase)
+craft WindowsCompatibilityTests__test_inspects_pe64_and_import_table_without_execution(self) {
+    make report := inspect_pe_bytes(minimal_pe64(), "sample.exe")
+    make _ := self["assertEqual"](report["format"], "PE32+")
+    make _ := self["assertEqual"](report["architecture"], "x86_64")
+    make _ := self["assertEqual"](report["subsystem"], "windows_console")
+    make _ := self["assertEqual"](report["imports"], ["KERNEL32.dll"])
+    make _ := self["assertTrue"](report["inspection_only"])
+    make _ := self["assertFalse"](report["execution_performed"])
+}
+
+craft WindowsCompatibilityTests__test_rejects_overlapping_raw_section_ranges(self) {
+    # py-with: self.assertRaisesRegex(PEFormatError, 'overlapping raw data')
+    make _ := inspect_pe_bytes(minimal_pe64_with_overlapping_sections())
+}
+
+craft WindowsCompatibilityTests__test_rejects_truncated_and_invalid_images(self) {
+    # py-with: self.assertRaises(PEFormatError)
+    make _ := inspect_pe_bytes(("b'MZ'" + bytes(40)))
+    make broken := bytearray(minimal_pe64())
+    # py-assign: broken[60:64] = 1073741823 .to_bytes(4, 'little')
+    vary _tmp_assign := 1073741823["to_bytes"](4, "little")
+    # py-with: self.assertRaises(PEFormatError)
+    make _ := inspect_pe_bytes(bytes(broken))
+}
+
+craft WindowsCompatibilityTests__test_pe_file_reader_rejects_symlink_and_special_files(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make source := (root / "source.exe")
+    make _ := source["write_bytes"](minimal_pe64())
+    make linked := (root / "linked.exe")
+    # py-try
+    make _ := linked["symlink_to"](source)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symlinks are not available on this host")
+    # py-with: self.assertRaisesRegex(PEFormatError, 'symbolic link')
+    # py-import: from dakos.compat.pe import inspect_pe_file
+    make _ := inspect_pe_file(linked)
+    if hasattr(os, "mkfifo") {
+        make fifo := (root / "named-pipe.exe")
+        make _ := os["mkfifo"](fifo)
+        # py-with: self.assertRaisesRegex(PEFormatError, 'regular file')
+        make _ := inspect_pe_file(fifo)
+    }
+}
+
+craft WindowsCompatibilityTests__test_pe_file_reader_enforces_limit_during_read(self) {
+    # py-import: from dakos.compat import pe as pe_module
+    # py-import: from dakos.compat.pe import inspect_pe_file
+    # py-with: tempfile.TemporaryDirectory()
+    make candidate := (Path(temporary) / "oversized.exe")
+    make _ := candidate["write_bytes"](("b'MZ'" + bytes(128)))
+    make previous_limit := pe_module["MAX_FILE_BYTES"]
+    # py-assign: pe_module.MAX_FILE_BYTES = 64
+    vary _tmp_assign := 64
+    # py-try
+    # py-with: self.assertRaisesRegex(PEFormatError, '64-byte inspection limit')
+    make _ := inspect_pe_file(candidate)
+    # py-finally
+    # py-assign: pe_module.MAX_FILE_BYTES = previous_limit
+    change _tmp_assign := previous_limit
+}
+
+craft WindowsCompatibilityTests__test_pe_file_reader_rejects_directory(self) {
+    # py-import: from dakos.compat.pe import inspect_pe_file
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: self.assertRaisesRegex(PEFormatError, 'regular file')
+    make _ := inspect_pe_file(Path(temporary))
+}
+
+craft WindowsCompatibilityTests__test_creates_isolated_prefix_and_validates_manifest(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make manifest := create_prefix(temporary, "sample-game", "x86_64")
+    make root := Path(manifest["path"])
+    make _ := self["assertTrue"]((root / "drive_c/windows/system32")["is_dir"]())
+    make _ := self["assertTrue"]((root / "drive_c/users/user/Saved Games")["is_dir"]())
+    make _ := self["assertFalse"](manifest["execution_enabled"])
+    make _ := self["assertEqual"](read_prefix(root)["architecture"], "x86_64")
+    # py-with: self.assertRaises(PrefixError)
+    make _ := create_prefix(temporary, "sample-game")
+    # py-with: self.assertRaises(PrefixError)
+    make _ := create_prefix(temporary, "../escape")
+}
+
+craft WindowsCompatibilityTests__test_diagnostics_and_launch_plan_are_explicitly_non_executing(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make base := Path(temporary)
+    make binary := (base / "sample.exe")
+    make _ := binary["write_bytes"](minimal_pe64())
+    make prefix := create_prefix((base / "prefixes"), "game")
+    make report := diagnose_binary(binary, prefix["path"])
+    make _ := self["assertIn"]("KERNEL32.dll", report["imports"]["missing_from_search_paths"])
+    make plan := plan_launch(binary, prefix["path"])
+    make _ := self["assertEqual"](plan["status"], "blocked_native_runtime_unavailable")
+    make _ := self["assertFalse"](plan["execution_performed"])
+    make _ := self["assertTrue"](any("('native' in item.lower() for item in plan['blockers'])"))
+}
+
+craft WindowsCompatibilityTests__test_status_does_not_claim_a_runtime(self) {
+    make status := compatibility_status()
+    make _ := self["assertFalse"](status["launch_enabled"])
+    make _ := self["assertIn"]("nt-process-manager", status["not_implemented"])
+}
+
+craft WindowsCompatibilityTests__test_cli_exposes_compatibility_commands(self) {
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make _ := self["assertEqual"](main(["compat-status"]), 0)
+    make _ := self["assertIn"]("\"launch_enabled\": false", output["getvalue"]())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

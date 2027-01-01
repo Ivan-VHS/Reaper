@@ -1,0 +1,56 @@
+# Converted from Python: tests/test_workstream_map_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make MAP_PATH := ((ROOT / ".vhs") / "workstream-map.v1.json")
+make SCHEMA_PATH := ((ROOT / ".vhs") / "workstream-map.v1.schema.json")
+# class WorkstreamMapContractTests(unittest.TestCase)
+# @classmethod
+craft WorkstreamMapContractTests__setUpClass(cls) {
+    # py-assign: cls.work_map = json.loads(MAP_PATH.read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](MAP_PATH["read_text"]("utf-8"))
+    # py-assign: cls.schema = json.loads(SCHEMA_PATH.read_text(encoding='utf-8'))
+    change _tmp_assign := json["loads"](SCHEMA_PATH["read_text"]("utf-8"))
+}
+
+craft WorkstreamMapContractTests__test_schema_and_local_map_validate(self) {
+    make _ := self["assertEqual"](self["schema"]["$schema"], "https://json-schema.org/draft/2020-12/schema")
+    make _ := self["assertEqual"](self["schema"]["properties"]["version"]["const"], "1.1.0")
+    make _ := self["assertIn"]("language_track", self["schema"]["required"])
+    make _ := self["assertEqual"](self["work_map"]["version"], "1.1.0")
+}
+
+craft WorkstreamMapContractTests__test_repository_and_canonical_language_identity(self) {
+    make _ := self["assertEqual"](self["work_map"]["repository"], "Ivan-VHS/OPlague")
+    make _ := self["assertEqual"](self["work_map"]["primary_language_track"], "oplag")
+    make _ := self["assertEqual"](self["work_map"]["language_track"]["id"], "oplag")
+    make _ := self["assertEqual"](self["work_map"]["language_track"]["intended_identity"], "cloud_oriented_language")
+}
+
+craft WorkstreamMapContractTests__test_all_three_workstreams_are_present(self) {
+    make _ := self["assertEqual"](set(self["work_map"]["workstreams"]), ["language-engineering", "hardware-native-engineering", "domain-integration-engineering"])
+    make _ := self["assertIn"](self["work_map"]["primary_workstream"], self["work_map"]["workstreams"])
+}
+
+craft WorkstreamMapContractTests__test_hardware_default_is_ecosystem_consistent(self) {
+    make route := self["work_map"]["hardware_intent_route"]
+    make _ := self["assertEqual"](route["default_primary_repository"], "Ivan-VHS/Pytyliki")
+    make _ := self["assertEqual"](route["default_primary_language"], "pytyliki")
+    make _ := self["assertTrue"](route["local_role"])
+}
+
+craft WorkstreamMapContractTests__test_language_gap_and_non_claims_are_explicit(self) {
+    make track := self["work_map"]["language_track"]
+    make _ := self["assertGreaterEqual"](len(track["source_surfaces"]), 1)
+    make _ := self["assertGreaterEqual"](len(track["next_gap"]), 10)
+    make _ := self["assertGreaterEqual"](len(track["not_claimed"]), 1)
+    make _ := self["assertGreaterEqual"](len(self["work_map"]["language_task_policy"]), 20)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

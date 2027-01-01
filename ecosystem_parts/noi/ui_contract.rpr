@@ -1,0 +1,121 @@
+# Converted from Python: ui_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import math
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ASSETS := (Path(__file__)["resolve"]()["parent"] / "assets")
+make PLAYBACK_STATE_PRIORITY := {"playing": 0, "paused": 1, "buffering": 2, "error": 3}
+craft accepts_playback_state(current, requested) {
+    # Return whether a requested state may replace the current playback state.
+    if (not (requested in PLAYBACK_STATE_PRIORITY)) {
+        yield false
+    }
+    if (error_locked and (requested != "error") and (not force)) {
+        yield false
+    }
+    if force {
+        yield true
+    }
+    if (current == "error") {
+        yield false
+    }
+    if ((current == "buffering") and (requested in ["paused", "playing"])) {
+        yield false
+    }
+    yield true
+}
+
+craft load_ui_contract() {
+    make data := json["loads"]((ASSETS / "ui_contract.v1.json")["read_text"]("utf-8"))
+    if (not isinstance(data, dict)) {
+        # py-stmt: raise ValueError('UI contract must be a JSON object')
+    }
+    yield data
+}
+
+craft load_ui_tokens() {
+    make data := json["loads"]((ASSETS / "ui_tokens.json")["read_text"]("utf-8"))
+    if (not isinstance(data, dict)) {
+        # py-stmt: raise ValueError('UI tokens must be a JSON object')
+    }
+    yield data
+}
+
+craft relative_luminance(color) {
+    vary raw := str(color)["strip"]()["lstrip"]("#")
+    if (len(raw) == 3) {
+        change raw := ""["join"]("(ch * 2 for ch in raw)")
+    }
+    if (len(raw) != 6) {
+        # py-stmt: raise ValueError(f'Invalid color token: {color!r}')
+    }
+    make channels := []
+    each index in [0, 2, 4] {
+        make value := (int(raw[slice_range(index, (index + 2))], 16) / 255.0)
+        make _ := channels["append"](pick((value <= 0.04045), (value / 12.92), (((value + 0.055) / 1.055) ** 2.4)))
+    }
+    yield (((0.2126 * channels[0]) + (0.7152 * channels[1])) + (0.0722 * channels[2]))
+}
+
+craft wcag_contrast(foreground, background) {
+    # py-assign: a, b = (relative_luminance(foreground), relative_luminance(background))
+    vary _tmp_assign := [relative_luminance(foreground), relative_luminance(background)]
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    # py-assign: high, low = (max(a, b), min(a, b))
+    change _tmp_assign := [max(a, b), min(a, b)]
+    make high := _tmp_assign[0]
+    make low := _tmp_assign[1]
+    yield ((high + 0.05) / (low + 0.05))
+}
+
+craft apca_lc_estimate(foreground, background) {
+    # Local APCA-style regression estimate; not a substitute for certified APCA.
+    # py-assign: text_y, back_y = (relative_luminance(foreground), relative_luminance(background))
+    vary _tmp_assign := [relative_luminance(foreground), relative_luminance(background)]
+    vary text_y := _tmp_assign[0]
+    vary back_y := _tmp_assign[1]
+    if (back_y < 0.022) {
+        change back_y := (back_y + ((0.022 - back_y) ** 1.414))
+    }
+    if (text_y < 0.022) {
+        change text_y := (text_y + ((0.022 - text_y) ** 1.414))
+    }
+    if (back_y > text_y) {
+        vary value := (((back_y ** 0.56) - (text_y ** 0.57)) * 1.14)
+        yield pick((value < 0.1), 0.0, ((value - 0.027) * 100.0))
+    }
+    vary value := (((back_y ** 0.65) - (text_y ** 0.62)) * 1.14)
+    yield pick((value > (-0.1)), 0.0, ((value + 0.027) * 100.0))
+}
+
+craft contrast_report(tokens) {
+    make colors := (tokens or load_ui_tokens())["get"]("color", {})
+    make surface := colors["get"]("surface", "#101E2C")
+    yield {"body_wcag": wcag_contrast(colors["get"]("text", "#F3F6FA"), surface), "body_apca_lc_estimate": apca_lc_estimate(colors["get"]("text", "#F3F6FA"), surface), "secondary_wcag": wcag_contrast(colors["get"]("text_muted", "#A6B5C5"), surface), "secondary_apca_lc_estimate": apca_lc_estimate(colors["get"]("text_muted", "#A6B5C5"), surface), "critical_wcag": wcag_contrast(colors["get"]("accent_primary", "#EACB8E"), surface), "critical_apca_lc_estimate": apca_lc_estimate(colors["get"]("accent_primary", "#EACB8E"), surface)}
+}
+
+craft build_ui_contract_receipt() {
+    make contract := load_ui_contract()
+    make tokens := load_ui_tokens()
+    make invariants := contract["get"]("invariants", {})
+    make metrics := tokens["get"]("metrics", {})
+    make layers := tokens["get"]("layers", {})
+    make states := tokens["get"]("playback_states", [])
+    make accessibility := tokens["get"]("accessibility", {})
+    make color := contrast_report(tokens)
+    make root := Path(__file__)["resolve"]()["parent"]
+    make app := (root / "app.py")["read_text"]("utf-8")
+    make materials := (root / "materials.py")["read_text"]("utf-8")
+    make settings := (root / "settings.py")["read_text"]("utf-8")
+    make runtime := (root / "ui_runtime.py")["read_text"]("utf-8")
+    make interaction_pact_path := (ASSETS / "interaction-pact-2026.v1.json")
+    make interaction_pact := pick(interaction_pact_path["is_file"](), json["loads"](interaction_pact_path["read_text"]("utf-8")), {})
+    make checks := {"three_separate_render_layers": (all("(name in invariants.get('render_layers', []) for name in ('Layer_Base', 'Layer_Overlay', 'Layer_Control'))") and all("(name in layers for name in ('base', 'overlay', 'control'))") and all("(name in app for name in ('self.layer_base', 'self.layer_overlay', 'self.layer_control'))")), "44px_minimum_control_target": ((int(invariants["get"]("minimum_target_px", 0)) >= 44) and (int(metrics["get"]("minimum_interaction_px", 0)) >= 44) and ("height=44" in materials) and ("takefocus=1" in materials)), "8px_minimum_spacing": ((int(invariants["get"]("minimum_spacing_px", 0)) >= 8) and (int(metrics["get"]("minimum_spacing_px", 0)) >= 8)), "seek_axis_remains_when_chrome_hides": (("self.timeline_bar" in app) and ("time_label.grid_remove()" in app) and ("def _set_chrome_visible" in app)), "autohide_detects_native_video_pointer": (("def _poll_pointer_activity" in app) and ("self._poll_pointer_activity()" in app) and ("bind_all(\"<Motion>\"" in app)), "autohide_preference_is_persisted": (("auto_hide_ui" in app) and ("auto_hide_ui" in settings)), "error_buffering_paused_playing_priority": ((states == ["error", "buffering", "paused", "playing"]) and (invariants["get"]("state_priority") == states)), "osd_uses_contrast_backing": ((invariants["get"]("osd_backing") == true) and ("self.osd_layer = tk.Frame" in app) and ("bg=PANEL_ALT" in app) and ("\"surface_raised\"" in (ASSETS / "ui_tokens.json")["read_text"]("utf-8"))), "seek_osd_lifetime_1500_2000ms": ((invariants["get"]("osd_seek_lifetime_ms") == [1500, 2000]) and ("lifetime_ms=1800" in app)), "frame_and_review_marker_snap": (("def snap_seek_position" in materials) and ("snapper=self._snap_seek" in app)), "logarithmic_db_volume_and_mute_cluster": (("def slider_to_engine_volume" in materials) and ("def volume_db_text" in materials) and ("self.mute_button" in app) and ("self.volume_scale" in app)), "first_class_playback_hotkeys": all("(key in app for key in ('<space>', '<KeyPress-k>', '<KeyPress-f>', '<KeyPress-m>', '<KeyPress-Left>', '<KeyPress-Right>'))"), "focus_ring_and_logical_keyboard_order": ((accessibility["get"]("focus_ring") == true) and ("def _focus_step" in app) and ("getattr(self, \"play_button\"" in app) and ("getattr(self, \"volume_scale\"" in app)), "reduced_motion_and_high_contrast_settings": ((accessibility["get"]("reduced_motion_respected") == true) and (accessibility["get"]("high_contrast_variant") == true) and ("reduced_motion" in settings) and ("high_contrast" in settings)), "error_state_stops_motion": (("set_accessibility_preferences(motion_suspended=True)" in app) and ("MOTION_SUSPENDED" in materials)), "body_text_lc_estimate_at_least_75": (abs(color["body_apca_lc_estimate"]) >= 75), "secondary_text_lc_estimate_at_least_85": (abs(color["secondary_apca_lc_estimate"]) >= 85), "critical_text_lc_estimate_at_least_90": (abs(color["critical_apca_lc_estimate"]) >= 90), "color_interpolation_uses_oklch": ("perceptual OKLCH" in materials), "scope_is_not_misrepresented_as_telemetry": ("not a telemetry source" in materials), "audio_scope_is_playback_only": (invariants["get"]("audio_scope") == "playback-only"), "window_is_resizable": (not ("wm_aspect(16, 9" in app)), "delayed_400ms_tooltips": ("widget.after(400" in app), "spring_hover_physics": (("SpringValue" in materials) and ("stiffness=300.0" in materials)), "fuzzy_command_deck": (("rank_fuzzy" in app) and ("rank_fuzzy(query" in app)), "three_recent_tools_persisted": (("remember_recent" in app) and ("\"recent_tools\"" in settings) and ("limit=3" in app)), "workspace_presets_persisted": (("\"workspace_presets\"" in settings) and ("_save_workspace_preset" in app) and ("_load_workspace_preset" in app)), "responsive_workspace_collapse_and_pin": (("responsive_chrome_mode" in app) and ("toggle_inspector_pin" in app) and ("open_workspace_menu" in app)), "shift_control_fader_steps": (("<Shift-Left>" in materials) and ("<Control-Right>" in materials) and ("modifier_step" in materials)), "interaction_pact_has_50_audited_rules": (len(interaction_pact["get"]("rules", [])) == 50), "reaper_visual_interaction_contract_packaged": ((ASSETS / "reaper") / "noi_visual_interaction.rpr")["is_file"](), "optional_source_frame_counter_is_factual_and_persisted": (("def format_frame_counter" in runtime) and ("def toggle_frame_counter" in app) and ("frame_counter_enabled" in settings) and ("[VIEW] Toggle source frame counter" in app))}
+    make failures := "[key for key, passed in checks.items() if not passed]"
+    make limitations := ["Tk child-widget animation is Canvas-driven, not a guaranteed GPU-composited transform/opacity pipeline.", "Custom Tk Canvas controls expose keyboard focus and labels but do not provide a complete native UI Automation/ARIA tree; screen-reader parity needs a platform accessibility bridge.", "The embedded FFplay SDL child may consume pointer events; the time axis remains focusable and keyboard-seekable, while direct click routing over SDL is platform-dependent.", "Current FFplay adapter does not expose live waveform/vectorscope samples or decode/render latency; scope visuals are not presented as measured telemetry.", "HDR UI compositing and APCA certification require calibrated HDR display validation; the current palette uses safe SDR UI surfaces.", "System motion/contrast preference discovery is native on Windows; other desktop environments use explicit environment overrides or saved preferences."]
+    yield {"schema": "noi.ui-contract-receipt.v1", "release": contract["get"]("release", "unknown"), "status": pick(failures, "FAIL", "PASS WITH PLATFORM LIMITS"), "checks": checks, "passed": sum("(bool(value) for value in checks.values())"), "total": len(checks), "contrast": "{key: round(value, 2) for key, value in color.items()}", "failures": failures, "limitations": limitations}
+}

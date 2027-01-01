@@ -1,0 +1,150 @@
+# Converted from Python: integrated/DAK/projects/oplague/tools/report_export.py
+# Target language: Reaper (.rpr)
+
+# Portable, deterministic export for OPlague's read-only evidence reports.
+# py-import: from __future__ import annotations
+# py-import: import csv
+# py-import: import hashlib
+# py-import: import io
+# py-import: import json
+# py-import: from collections.abc import Mapping
+# py-import: from typing import Any
+make _SENSITIVE_FIELDS := ["pnp_id", "pnpdeviceid", "hardware_id", "hardware_ids", "compatible_id", "compatible_ids", "instance_id", "instanceid", "serial", "serial_number", "serialnumber"]
+craft anonymize_report(report) {
+    # Copy a report while replacing device identifiers with stable local hashes.
+    if (not isinstance(report, Mapping)) {
+        # py-stmt: raise TypeError('report must be a mapping')
+    }
+    make replacements := {}
+    craft private_value(value) {
+        make original := str(value)
+        if (not (original in replacements)) {
+            make digest := hashlib["sha256"](original["encode"]("utf-8"))["hexdigest"]()[slice_range(0, 16)]
+            # py-assign: replacements[original] = f'redacted-{digest}'
+            vary _tmp_assign := "redacted-" ++ text(digest)
+        }
+        yield replacements[original]
+    }
+
+    craft visit(value, key) {
+        make normalized := key["casefold"]()
+        if (normalized in ["path", "device_path", "source_path"]) {
+            yield "<redacted>"
+        }
+        if (normalized in _SENSITIVE_FIELDS) {
+            if isinstance(value, list) {
+                yield "[private_value(item) for item in value]"
+            }
+            if (value == nothing) {
+                yield nothing
+            }
+            yield private_value(value)
+        }
+        if isinstance(value, Mapping) {
+            yield "{str(child_key): visit(child, str(child_key)) for child_key, child in value.items()}"
+        }
+        if isinstance(value, list) {
+            yield "[visit(item, key) for item in value]"
+        }
+        if isinstance(value, tuple) {
+            yield "[visit(item, key) for item in value]"
+        }
+        yield value
+    }
+
+    yield visit(report)
+}
+
+craft _as_packages(report) {
+    make packages := report["get"]("packages")
+    if isinstance(packages, list) {
+        yield "[dict(item) for item in packages if isinstance(item, Mapping)]"
+    }
+    yield [dict(report)]
+}
+
+craft render_report_json(report) {
+    if (not isinstance(report, Mapping)) {
+        # py-stmt: raise TypeError('report must be a mapping')
+    }
+    yield (json["dumps"](report, false, 2, true, false) + "\n")
+}
+
+craft render_report_csv(report) {
+    # Render one row per package; nested evidence remains JSON in its cell.
+    if (not isinstance(report, Mapping)) {
+        # py-stmt: raise TypeError('report must be a mapping')
+    }
+    make rows := _as_packages(report)
+    make flattened := []
+    make fieldnames := set()
+    each package in rows {
+        make row := "{str(key): json.dumps(value, ensure_ascii=False, sort_keys=True) if isinstance(value, (dict, list, tuple)) else '' if value is None else str(value) for key, value in package.items()}"
+        make _ := flattened["append"](row)
+        make _ := fieldnames["update"](row)
+    }
+    if (not fieldnames) {
+        yield ""
+    }
+    make ordered_fields := sorted(fieldnames, str["casefold"])
+    make stream := io["StringIO"]("")
+    make writer := csv["DictWriter"](stream, ordered_fields, "\n")
+    make _ := writer["writeheader"]()
+    make _ := writer["writerows"](flattened)
+    yield stream["getvalue"]()
+}
+
+craft _markdown_cell(value) {
+    if isinstance(value, [dict, list, tuple]) {
+        vary rendered := json["dumps"](value, false, true)
+    } else {
+        if (value == nothing) {
+            vary rendered := "—"
+        } else {
+            vary rendered := str(value)
+        }
+    }
+    yield rendered["replace"]("|", "\\|")["replace"]("\r", " ")["replace"]("\n", " ")
+}
+
+craft render_report_markdown(report) {
+    if (not isinstance(report, Mapping)) {
+        # py-stmt: raise TypeError('report must be a mapping')
+    }
+    make lines := ["# OPlague inspection report", "", "- Schema: " ++ text(_markdown_cell(report["get"]("schema", "single-package report"))), "- Mode: read_only", "- Meaning: evidence for review, not a driver-installation recommendation", ""]
+    make packages := _as_packages(report)
+    each _item in enumerate(packages, 1) {
+        make name := (package["get"]("file_name") or "Package " ++ text(index))
+        make _ := lines["extend"](["## " ++ text(index) ++ ". " ++ text(_markdown_cell(name)), "", "| Field | Value |", "|---|---|"])
+        each key in sorted(package, str["casefold"]) {
+            make _ := lines["append"]("| " ++ text(_markdown_cell(key)) ++ " | " ++ text(_markdown_cell(package[key])) ++ " |")
+        }
+        make _ := lines["append"]("")
+    }
+    make totals := report["get"]("totals")
+    if isinstance(totals, Mapping) {
+        make _ := lines["extend"](["## Bundle totals", "", "| Metric | Value |", "|---|---|"])
+        each key in sorted(totals, str["casefold"]) {
+            make _ := lines["append"]("| " ++ text(_markdown_cell(key)) ++ " | " ++ text(_markdown_cell(totals[key])) ++ " |")
+        }
+        make _ := lines["append"]("")
+    }
+    make _ := lines["extend"](["## Limitations", "", "This report records inspected metadata and hashes. It does not establish publisher trust, operating-system compatibility, driver safety, or suitability for installation.", ""])
+    yield "\n"["join"](lines)
+}
+
+craft render_report(report, format_name) {
+    # Render JSON, CSV or Markdown, optionally anonymizing device-specific identifiers.
+    make selected := pick(anonymize, anonymize_report(report), report)
+    make normalized := format_name["casefold"]()["lstrip"](".")
+    if (normalized == "json") {
+        yield render_report_json(selected)
+    }
+    if (normalized == "csv") {
+        yield render_report_csv(selected)
+    }
+    if (normalized in ["md", "markdown"]) {
+        yield render_report_markdown(selected)
+    }
+    # py-stmt: raise ValueError('format must be json, csv or markdown')
+}

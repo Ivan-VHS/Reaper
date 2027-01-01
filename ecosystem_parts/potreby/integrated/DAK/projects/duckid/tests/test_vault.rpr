@@ -1,0 +1,77 @@
+# Converted from Python: integrated/DAK/projects/duckid/tests/test_vault.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: from duckid.vault import CredentialVault
+# class FakeKeyring
+# class Backend
+make priority := 1
+# class Errors
+# class PasswordDeleteError(Exception)
+# pass
+make errors := Errors()
+craft FakeKeyring____init__(self) {
+    # py-assign: self.values = {}
+    vary _tmp_assign := {}
+}
+
+craft FakeKeyring__get_keyring(self) {
+    yield self["Backend"]()
+}
+
+craft FakeKeyring__get_password(self, service, username) {
+    yield self["values"]["get"]([service, username])
+}
+
+craft FakeKeyring__set_password(self, service, username, value) {
+    # py-assign: self.values[service, username] = value
+    vary _tmp_assign := value
+}
+
+craft FakeKeyring__delete_password(self, service, username) {
+    make key := [service, username]
+    if (not (key in self["values"])) {
+        # py-stmt: raise self.errors.PasswordDeleteError()
+    }
+    # py-stmt: del self.values[key]
+}
+
+craft test_vault_preflight_accepts_a_secure_backend() {
+    make vault := CredentialVault(FakeKeyring())
+    make _ := vault["check_available"]()
+}
+
+craft test_vault_round_trips_credentials_without_file_storage() {
+    make backend := FakeKeyring()
+    make vault := CredentialVault(backend)
+    make credential := {"access_token": "secret", "refresh_token": "refresh"}
+    make _ := vault["put"]("github", credential)
+    # py-stmt: assert json.loads(backend.values['DuckID', 'github']) == credential
+    # py-stmt: assert vault.get('github') == credential
+    # py-stmt: assert vault.delete('github') is True
+    # py-stmt: assert vault.get('github') is None
+}
+
+craft test_vault_can_store_app_configuration_without_a_user_token() {
+    make backend := FakeKeyring()
+    make vault := CredentialVault(backend)
+    make config := {"app_id": "123", "installation_id": "456", "private_key": "test-private-key"}
+    make _ := vault["put"]("github-app", config)
+    # py-stmt: assert vault.get('github-app') == config
+}
+
+craft test_delete_missing_credential_is_idempotent() {
+    make vault := CredentialVault(FakeKeyring())
+    # py-stmt: assert vault.delete('github') is False
+}
+
+craft test_vault_accepts_native_os_keyrings_and_rejects_file_backends() {
+    # class WindowsCredentialManager
+    make __module__ := "keyring.backends.Windows"
+    make priority := 1
+    # class FileCredentialStore
+    make __module__ := "keyring.backends.file"
+    make priority := 1
+    # py-stmt: assert CredentialVault._is_native_secure_backend(WindowsCredentialManager())
+    # py-stmt: assert not CredentialVault._is_native_secure_backend(FileCredentialStore())
+}

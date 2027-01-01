@@ -1,0 +1,57 @@
+# Duck / Mora typography selection policy.
+# Policy only: font discovery, installation and rendering belong to user space.
+export craft supported_style_ids() {
+    yield [
+        "ubuntu-neo-humanist", "volna-fluid", "kirov-tech", "strela-condensed", "svarog-chiseled",
+        "duna-rounded", "nordic-slab", "aura-thin", "veles-mono", "ritm-display",
+        "pixel-humanist", "taiga-woods", "cyber-nexus", "raduga-script", "steel-heavy",
+        "ubuntu-evo", "volna-soft-slab", "taiga-ultra-black", "siberia-light-compressed", "kinetic-script",
+        "polis-geo-stencil", "chrono-monospace", "veles-round-deco", "krystal-inline", "drevo-branched",
+        "metro-brutal", "aura-ultra-light", "raduga-cartoon", "sputnik-reverse-contrast", "cyber-spliced"
+    ]
+}
+export craft style_id_valid(style_id) {
+    when kind(style_id) != "text" or style_id == "" {
+        yield false
+    }
+    vary found := false
+    each candidate in supported_style_ids() {
+        when candidate == style_id {
+            change found := true
+        }
+    }
+    yield found
+}
+export craft default_style_id() {
+    yield "ubuntu-evo"
+}
+# The caller supplies IDs discovered from a verified font catalogue.
+export craft selection_decision(requested_id, installed_ids) {
+    when not style_id_valid(requested_id) {
+        yield "deny-unknown-style"
+    }
+    when kind(installed_ids) != "list" or size(installed_ids) > 128 {
+        yield "deny-invalid-font-inventory"
+    }
+    each installed_id in installed_ids {
+        when kind(installed_id) != "text" {
+            yield "deny-invalid-font-inventory"
+        }
+        when installed_id == requested_id {
+            yield "select-requested-style"
+        }
+    }
+    yield "fallback-default-style"
+}
+export craft interface_scale_valid(scale_percent) {
+    when kind(scale_percent) != "number" {
+        yield false
+    }
+    yield scale_percent >= 100 and scale_percent <= 160
+}
+export craft text_size_valid(size_px) {
+    when kind(size_px) != "number" {
+        yield false
+    }
+    yield size_px >= 12 and size_px <= 96
+}

@@ -1,0 +1,13 @@
+# Reaper is the only application-logic plane for this DIND production.
+import "../src/dind_main.rpr" as dind
+import "../src/dind_short_anime.rpr" as anime
+
+make request := anime["short_anime_request"]()
+make validation := dind["validate_video_request"](request)
+assert(validation[0], validation[1] ++ ": " ++ validation[2])
+
+make compiled := dind["compile_prompt_to_video"](request)
+assert(compiled[0], compiled[1] ++ ": " ++ compiled[2])
+
+make dispatch := dind["make_dispatch_manifest"](compiled[2])
+emit json_encode(dispatch)

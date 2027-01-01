@@ -1,0 +1,14 @@
+# Converted from Swift: integrated/DAK/native/embedded/Tests/RepoBridgeTests/RepoBridgeTests.swift
+# Target language: Reaper (.rpr)
+
+# swift: import XCTest
+# swift: @testable import DuckKernelBridge
+
+# swift: final class RepoBridgeTests: XCTestCase {
+    craft testMemoryAndBootMetadataBounds() {
+        # swift: XCTAssertTrue(DuckKernelBridge.isValidMemoryRange(base: 0x2000, length: 0x1000, limit: 0x10000, pageSize: 0x1000))
+        # swift: XCTAssertFalse(DuckKernelBridge.isValidMemoryRange(base: 0x2001, length: 0x1000, limit: 0x10000, pageSize: 0x1000))
+        # swift: XCTAssertTrue(DuckKernelBridge.isValidBootArgument("root=UUID-abc,quiet"))
+        # swift: XCTAssertFalse(DuckKernelBridge.isValidBootArgument("root=/tmp"))
+    }
+}

@@ -1,0 +1,132 @@
+# Converted from Python: integrated/Reaper/reaper/diagnostic_contract.py
+# Target language: Reaper (.rpr)
+
+# Validation helpers for Reaper's existing namespaced diagnostic families.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any, Iterable, Mapping
+# py-import: import re
+make _CODE := re["compile"]("^RPR-(?=[A-Z0-9-]*[0-9])[A-Z0-9]+(?:-[A-Z0-9]+)*$")
+make _SEVERITIES := frozenset(["error", "warning", "information", "hint", "block"])
+# class DiagnosticContractError(ValueError)
+# Diagnostic or catalogue entry violates the shared Reaper contract.
+# class DiagnosticRecord
+# py-ann: code: str
+# py-ann: severity: str
+# py-ann: message: str
+# py-ann: stage: str
+make span := nothing
+craft _mapping(value) {
+    if isinstance(value, Mapping) {
+        yield value
+    }
+    make to_dict := getattr(value, "to_dict", nothing)
+    if callable(to_dict) {
+        make converted := to_dict()
+        if isinstance(converted, Mapping) {
+            yield converted
+        }
+    }
+    # py-stmt: raise DiagnosticContractError('diagnostic must be a mapping or expose to_dict()')
+}
+
+craft _validate_span(span) {
+    if (span == nothing) {
+        yield nothing
+    }
+    if (not isinstance(span, Mapping)) {
+        # py-stmt: raise DiagnosticContractError('diagnostic span must be an object')
+    }
+    if (("start" in span) or ("end" in span)) {
+        # py-assign: start, end = (span.get('start'), span.get('end'))
+        vary _tmp_assign := [span["get"]("start"), span["get"]("end")]
+        make start := _tmp_assign[0]
+        make end := _tmp_assign[1]
+        if ((type(start) != int) or (type(end) != int)) {
+            # py-stmt: raise DiagnosticContractError('diagnostic span offsets require an integer start/end pair')
+        }
+        if ((start < 0) or (end < start)) {
+            # py-stmt: raise DiagnosticContractError('diagnostic span offsets are invalid')
+        }
+    }
+    if ("range" in span) {
+        make area := span["range"]
+        if ((not isinstance(area, Mapping)) or (not isinstance(area["get"]("start"), Mapping)) or (not isinstance(area["get"]("end"), Mapping))) {
+            # py-stmt: raise DiagnosticContractError('diagnostic editor range is malformed')
+        }
+        each edge in [area["start"], area["end"]] {
+            # py-assign: line, column = (edge.get('line'), edge.get('character'))
+            vary _tmp_assign := [edge["get"]("line"), edge["get"]("character")]
+            make line := _tmp_assign[0]
+            make column := _tmp_assign[1]
+            if ((type(line) != int) or (type(column) != int) or (line < 0) or (column < 0)) {
+                # py-stmt: raise DiagnosticContractError('diagnostic editor range coordinates are invalid')
+            }
+        }
+        if ([area["end"]["line"], area["end"]["character"]] < [area["start"]["line"], area["start"]["character"]]) {
+            # py-stmt: raise DiagnosticContractError('diagnostic editor range end precedes start')
+        }
+    }
+}
+
+craft validate_diagnostic(value) {
+    make item := _mapping(value)
+    # py-assign: code, severity = (item.get('code'), item.get('severity'))
+    vary _tmp_assign := [item["get"]("code"), item["get"]("severity")]
+    make code := _tmp_assign[0]
+    make severity := _tmp_assign[1]
+    # py-assign: message, stage = (item.get('message', item.get('title')), item.get('stage', 'catalogue'))
+    change _tmp_assign := [item["get"]("message", item["get"]("title")), item["get"]("stage", "catalogue")]
+    make message := _tmp_assign[0]
+    make stage := _tmp_assign[1]
+    if ((not isinstance(code, str)) or (not _CODE["fullmatch"](code))) {
+        # py-stmt: raise DiagnosticContractError(f'invalid stable diagnostic code: {code!r}')
+    }
+    if (not (severity in _SEVERITIES)) {
+        # py-stmt: raise DiagnosticContractError(f'invalid diagnostic severity: {severity!r}')
+    }
+    if ((not isinstance(message, str)) or (not message["strip"]())) {
+        # py-stmt: raise DiagnosticContractError('diagnostic message must be non-empty text')
+    }
+    if ((not isinstance(stage, str)) or (not stage["strip"]())) {
+        # py-stmt: raise DiagnosticContractError('diagnostic stage must be non-empty text')
+    }
+    make span := item["get"]("span")
+    make _ := _validate_span(span)
+    yield DiagnosticRecord(code, severity, message, stage, span)
+}
+
+craft validate_catalogue(entries, retired_codes) {
+    # py-assign: records, seen, retired = ([], set(), set(retired_codes))
+    vary _tmp_assign := [[], set(), set(retired_codes)]
+    make records := _tmp_assign[0]
+    make seen := _tmp_assign[1]
+    make retired := _tmp_assign[2]
+    each raw in entries {
+        make record := validate_diagnostic(raw)
+        if (record["code"] in seen) {
+            # py-stmt: raise DiagnosticContractError(f'duplicate diagnostic code: {record.code}')
+        }
+        if (record["code"] in retired) {
+            # py-stmt: raise DiagnosticContractError(f'retired diagnostic code cannot be reused: {record.code}')
+        }
+        make _ := seen["add"](record["code"])
+        make _ := records["append"](record)
+    }
+    yield tuple(records)
+}
+
+craft audit_registered_diagnostics(locale) {
+    # Validate the active diagnostic catalogue without renumbering existing IDs.
+    # py-import: from .diagnostic_catalog import diagnostic_definitions
+    make normalized := []
+    each definition in diagnostic_definitions(locale) {
+        make item := dict(definition)
+        # py-assign: item['message'] = item.get('title', item.get('summary', 'catalogue diagnostic'))
+        vary _tmp_assign := item["get"]("title", item["get"]("summary", "catalogue diagnostic"))
+        # py-assign: item['stage'] = item.get('stage', 'catalogue')
+        change _tmp_assign := item["get"]("stage", "catalogue")
+        make _ := normalized["append"](item)
+    }
+    yield validate_catalogue(normalized)
+}

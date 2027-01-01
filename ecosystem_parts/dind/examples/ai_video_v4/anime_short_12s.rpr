@@ -1,0 +1,28 @@
+# Run from the DIND repository root with the canonical Reaper runtime:
+#   python -m reaper examples/ai_video_v4/anime_short_12s.rpr
+
+import "../../generation/anime_short_12s.rpr" as production
+
+make plan := production.anime_short_generation_plan()
+make master := production.anime_short_pipeline_manifest()
+make summary := production.anime_short_summary()
+
+assert(plan[0] == "PLAN_READY", "the 12-second anime production plan must validate")
+assert(plan[1]["execution_status"] == "NOT_SUBMITTED_HOST_ADAPTER_REQUIRED", "planning must not claim inference has started")
+assert(len(plan[1]["shots"]) == 3, "the anime short must contain three shots")
+assert(plan[1]["workflow_validation"]["graph_present"] == false, "an empty provider graph must remain blocked until a real API workflow is installed")
+assert(plan[1]["shots"][0]["generation"]["host_actions"][0]["execution_status"] == "BLOCKED_WORKFLOW_TEMPLATE_REQUIRED", "provider submission must remain blocked until the graph is validated")
+assert(master["delivery"]["expected_video_frames"] == 288, "the master delivery must target exactly 288 picture frames")
+assert(master["delivery"]["container"] == "mp4", "the final delivery container must be MP4")
+assert(master["delivery"]["codec"] == "h264", "the final delivery codec must be H.264")
+assert(master["audio_handoff"]["generator"] == "VentuSample CINEFORGE", "audio DSP must stay with VentuSample")
+assert(master["peer_mesh"]["application_logic"]["language"] == "Reaper", "Reaper must remain the only application logic language")
+
+emit "DIND anime short: " ++ summary["project_id"]
+emit "Frames: " ++ text(summary["frame_count"]) ++ " @ " ++ text(summary["fps"]) ++ " fps"
+emit "Resolution: " ++ text(summary["resolution"][0]) ++ "x" ++ text(summary["resolution"][1])
+emit "Shots: " ++ text(summary["shot_count"]) ++ " | provider chunks: " ++ text(summary["provider_chunk_count"])
+emit "Delivery: " ++ master["delivery"]["container"] ++ " / " ++ master["delivery"]["codec"]
+emit "Inference: BLOCKED_WORKFLOW_TEMPLATE_REQUIRED"
+emit "Host submission: NOT SUBMITTED"
+emit "An MP4 is not claimed until provider, render, audio and decode evidence is returned."

@@ -1,0 +1,24 @@
+import "../common.rpr" as common
+# Pytyliki provides bounded host inspection/measurement. These values are advisory.
+export make DIND_OBSERVATION_SCHEMA := "dind.host-observation/v1"
+
+export craft host_observation_valid(observation) {
+    when kind(observation) != "list" or size(observation) != 7 or observation[0] != DIND_OBSERVATION_SCHEMA { yield false }
+    when not common["integer_between"](observation[1], 1, 4096) or not common["integer_between"](observation[2], 256, 16777216) { yield false }
+    when not common["integer_between"](observation[3], 0, observation[2]) or not common["integer_between"](observation[4], 0, 1000000) { yield false }
+    when not common["integer_between"](observation[5], 0, 1073741824) or kind(observation[6]) != "boolean" { yield false }
+    yield true
+}
+
+export craft memory_budget_state(observation, required_mib) {
+    when not host_observation_valid(observation) or not common["integer_between"](required_mib, 1, 1073741824) { yield "unknown" }
+    when observation[6] != true { yield "unverified-observation" }
+    when observation[3] >= required_mib { yield "within-observed-memory-budget" }
+    yield "proxy-or-tile-render-recommended"
+}
+
+export craft frame_budget_state(frame_time_us, target_fps) {
+    when not common["integer_between"](frame_time_us, 0, 10000000) or not common["integer_between"](target_fps, 1, 240) { yield "invalid" }
+    when frame_time_us <= (1000000 + target_fps - 1) // target_fps { yield "within-frame-budget" }
+    yield "over-frame-budget"
+}

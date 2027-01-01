@@ -1,0 +1,130 @@
+# Converted from Python: integrated/DAK/projects/pytyliki/tools/sensor_snapshot.py
+# Target language: Reaper (.rpr)
+
+# Read-only Linux host sensor snapshot with explicit source provenance.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import platform
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SCHEMA := "pytyliki.sensor-snapshot.v1"
+make MAX_SENSOR_FILES := 256
+make MAX_TEXT_BYTES := 4096
+craft _read_text(path) {
+    # py-try
+    if (path["is_symlink"]() or (not path["is_file"]()) or (path["stat"]()["st_size"] > MAX_TEXT_BYTES)) {
+        yield nothing
+    }
+    yield path["read_text"]("utf-8", "replace")["strip"]()
+    # py-except OSError
+    yield nothing
+}
+
+craft _integer(path) {
+    make value := _read_text(path)
+    if (value == nothing) {
+        yield nothing
+    }
+    # py-try
+    make parsed := int(value, 10)
+    # py-except ValueError
+    yield nothing
+    yield pick((parsed >= 0), parsed, nothing)
+}
+
+craft _metric(name, value, unit, source, quality) {
+    yield {"name": name, "value": value, "unit": unit, "source": source, "quality": quality}
+}
+
+craft collect_snapshot(sys_root, proc_root) {
+    # Collect available Linux sysfs/procfs facts; missing sensors remain absent.
+    make system_name := (system or platform["system"]())
+    make metrics := []
+    if (system_name != "Linux") {
+        yield {"schema": SCHEMA, "platform": system_name, "status": "unsupported", "metrics": [], "notes": ["This adapter reads Linux sysfs and procfs only."]}
+    }
+    change sys_root := Path(sys_root)
+    change proc_root := Path(proc_root)
+    make cpuinfo := _read_text((proc_root / "cpuinfo"))
+    if cpuinfo {
+        make model := next("(line.split(':', 1)[1].strip() for line in cpuinfo.splitlines() if line.lower().startswith(('model name', 'hardware', 'processor')) and ':' in line)", nothing)
+        if model {
+            make _ := metrics["append"](_metric("cpu.model", model, "text", "/proc/cpuinfo"))
+        }
+    }
+    make frequency_values := []
+    make cpu_root := (sys_root / "devices/system/cpu")
+    # py-try
+    vary cpu_dirs := sorted("(item for item in cpu_root.glob('cpu[0-9]*') if item.is_dir() and (not item.is_symlink()))", "lambda item: item.name")[slice_range(0, 128)]
+    # py-except OSError
+    change cpu_dirs := []
+    each cpu_dir in cpu_dirs {
+        make freq_path := (cpu_dir / "cpufreq/scaling_cur_freq")
+        make freq_khz := _integer(freq_path)
+        if (freq_khz != nothing) {
+            make _ := frequency_values["append"]((freq_khz / 1000.0))
+            make _ := metrics["append"](_metric(text(cpu_dir["name"]) ++ ".frequency", round((freq_khz / 1000.0), 3), "MHz", str(freq_path["relative_to"](sys_root))))
+        }
+        make governor := _read_text((cpu_dir / "cpufreq/scaling_governor"))
+        if governor {
+            make _ := metrics["append"](_metric(text(cpu_dir["name"]) ++ ".governor", governor, "text", str((cpu_dir / "cpufreq/scaling_governor")["relative_to"](sys_root))))
+        }
+    }
+    make thermal_root := (sys_root / "class/thermal")
+    # py-try
+    vary zones := sorted("(item for item in thermal_root.glob('thermal_zone*') if item.is_dir() and (not item.is_symlink()))", "lambda item: item.name")[slice_range(0, 64)]
+    # py-except OSError
+    change zones := []
+    each zone in zones {
+        make temperature := _integer((zone / "temp"))
+        if (temperature == nothing) {
+            continue
+        }
+        make label := (_read_text((zone / "type")) or zone["name"])
+        make _ := metrics["append"](_metric("thermal." ++ text(label), round((temperature / 1000.0), 3), "°C", str((zone / "temp")["relative_to"](sys_root))))
+    }
+    make powercap_root := (sys_root / "class/powercap")
+    # py-try
+    vary energy_files := sorted("(item for item in powercap_root.glob('**/energy_uj') if item.is_file() and (not item.is_symlink()))", "lambda item: str(item)")[slice_range(0, 64)]
+    # py-except OSError
+    change energy_files := []
+    each path in energy_files {
+        make energy := _integer(path)
+        if (energy != nothing) {
+            make _ := metrics["append"](_metric("energy." ++ text(path["parent"]["name"]), energy, "µJ", str(path["relative_to"](sys_root))))
+        }
+    }
+    make status := pick(metrics, "available", "no-sensors")
+    make notes := []
+    if (not frequency_values) {
+        make _ := notes["append"]("CPU frequency counters were not exposed by this kernel or host policy.")
+    }
+    if (not zones) {
+        make _ := notes["append"]("No readable thermal zones were exposed.")
+    }
+    if (not energy_files) {
+        make _ := notes["append"]("No readable powercap energy counters were exposed.")
+    }
+    yield {"schema": SCHEMA, "platform": "Linux", "status": status, "metrics": metrics, "notes": notes}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Capture read-only Linux sensor data.")
+    make _ := parser["add_argument"]("--sys-root", Path, Path("/sys"))
+    make _ := parser["add_argument"]("--proc-root", Path, Path("/proc"))
+    make _ := parser["add_argument"]("--output", Path)
+    make args := parser["parse_args"](argv)
+    make report := collect_snapshot(args["sys_root"], args["proc_root"])
+    make content := (json["dumps"](report, false, 2, false) + "\n")
+    if args["output"] {
+        make _ := args["output"]["write_text"](content, "utf-8", "\n")
+    } else {
+        emit content
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

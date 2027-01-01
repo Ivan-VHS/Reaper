@@ -1,0 +1,167 @@
+# Duck Polyglot Systems v1
+# Reaper owns source policy, semantic admission and OS integration contracts.
+# Native intake is a separate bounded C11 ABI; no foreign source is executed here.
+
+export craft source_profile(format) {
+  when format == "html" {
+    yield ["OK", {
+      id: "html",
+      frontend: "duck-html-static-intake-v1",
+      adapter_status: "restricted-intake-partial",
+      semantic_bridge: "html-dom-to-declarative-ui-scene",
+      ir_schema: "vhs.ir.v2",
+      ir_domain: "duck.ui.document.v1",
+      target: "Mora scene service",
+      capabilities: ["ui.render"],
+      effects: ["ui.render"],
+      source_execution: false,
+      remote_assets: false,
+      native_emission: false
+    }]
+  }
+  when format == "sql" {
+    yield ["OK", {
+      id: "sql",
+      frontend: "duck-sql-read-intake-v1",
+      adapter_status: "lexical-intake-only",
+      semantic_bridge: "dialect-aware-sql-to-relational-plan",
+      ir_schema: "vhs.ir.v2",
+      ir_domain: "duck.data.read-query.v1",
+      target: "Duck user-space data service",
+      capabilities: ["database.read"],
+      effects: ["database.read"],
+      source_execution: false,
+      transaction_mode: "read-only-required",
+      dialect: "unbound",
+      native_emission: false
+    }]
+  }
+  when format == "json" {
+    yield ["OK", {
+      id: "json",
+      frontend: "duck-json-rfc8259-intake-v1",
+      adapter_status: "syntax-intake-partial",
+      semantic_bridge: "json-value-to-typed-config-records",
+      ir_schema: "vhs.ir.v2",
+      ir_domain: "duck.data.value-tree.v1",
+      target: "Duck configuration and contract services",
+      capabilities: ["config.read"],
+      effects: ["data.read"],
+      source_execution: false,
+      duplicate_key_policy: "schema-layer-required",
+      native_emission: false
+    }]
+  }
+  when format == "malbolge" {
+    yield ["OK", {
+      id: "malbolge",
+      frontend: "duck-malbolge-archive-intake-v1",
+      adapter_status: "alphabet-inspection-only",
+      semantic_bridge: "strict-decoder-and-bounded-vm-pending",
+      ir_schema: "vhs.ir.v2",
+      ir_domain: "duck.esoteric.machine-state.v1",
+      target: "isolated reference VM (future gate)",
+      capabilities: ["archive.read"],
+      effects: [],
+      source_execution: false,
+      inspect_only: true,
+      native_emission: false
+    }]
+  }
+  yield ["ERR", "unsupported_polyglot_source_profile"]
+}
+
+export craft admission_plan(format, mode, source_bytes, intake_validated, semantic_contract_verified) {
+  when source_bytes <= 0 or source_bytes > 1048576 {
+    yield ["ERR", "source_size_out_of_bounds"]
+  }
+
+  make selected := source_profile(format)
+  when selected[0] != "OK" {
+    yield selected
+  }
+  make profile := selected[1]
+  make requested_mode := mode
+
+  when requested_mode == "execute" {
+    yield ["DENY", {
+      stage: "execution_denied",
+      reason: "foreign-source adapters never grant runtime or system authority",
+      source: format,
+      source_execution: false
+    }]
+  }
+
+  when requested_mode == "inspect" {
+    yield ["OK", {
+      stage: "intake_inspection",
+      profile: profile,
+      source_bytes: source_bytes,
+      executable: false
+    }]
+  }
+
+  when requested_mode == "compile" {
+    yield ["BLOCKED", {
+      stage: "backend_pending",
+      reason: "Duck VHS-IR v2 producer, verifier and DABI64 emission are not connected for this frontend",
+      profile: profile,
+      executable: false
+    }]
+  }
+
+  when requested_mode != "plan-ir" {
+    yield ["ERR", "unsupported_polyglot_mode"]
+  }
+
+  when format == "malbolge" {
+    yield ["BLOCKED", {
+      stage: "inspect_only",
+      reason: "Malbolge remains an archive profile until its strict decoder, bounded VM and conformance suite exist",
+      profile: profile,
+      executable: false
+    }]
+  }
+
+  when intake_validated != true {
+    yield ["BLOCKED", {
+      stage: "intake_required",
+      reason: "native source intake has not validated this exact source buffer",
+      profile: profile,
+      executable: false
+    }]
+  }
+
+  when semantic_contract_verified != true {
+    yield ["BLOCKED", {
+      stage: "semantic_adapter_pending",
+      reason: "source semantics, source maps and typed lowering are not yet verified",
+      profile: profile,
+      executable: false
+    }]
+  }
+
+  yield ["OK", {
+    stage: "typed_ir_candidate",
+    ir_schema: "vhs.ir.v2",
+    ir_domain: profile["ir_domain"],
+    profile: profile,
+    executable: false,
+    verifier_required: true,
+    target_backend_required: true,
+    capabilities_are_requests_only: true
+  }]
+}
+
+export craft subsystem_graph() {
+  yield [
+    ["source-intake", "Duck C11", "host-native-partial", "bounded syntax intake; no source execution"],
+    ["source-policy", "Reaper", "policy-contract", "format profiles, effects, capabilities and admission"],
+    ["semantic-adapters", "Reaper + specialist frontends", "planned-or-partial", "language-specific semantics and source maps"],
+    ["canonical-ir", "VHS-IR v2", "contract-existing-producer-pending", "shared typed representation; not emitted by these intake adapters yet"],
+    ["ir-verifier", "Reaper", "required-gate", "types, CFG, effects, ownership, limits and target verification"],
+    ["native-backend", "Duck DABI64", "existing-partial-not-connected", "ELF64 and DABI64 emission only after backend conformance"],
+    ["service-integration", "Duck Service Yard", "planned", "Mora, data, configuration and archive services"],
+    ["authority", "Duck Capability Ledger", "existing-contract-partial", "independent runtime authorization; catalogues never grant authority"]
+  ]
+}

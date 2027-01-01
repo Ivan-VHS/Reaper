@@ -1,0 +1,169 @@
+# Converted from Python: polyglot/tools/validate_language_surfaces.py
+# Target language: Reaper (.rpr)
+
+# Validate Duck language ownership against the Polyglot ABI and Reaper policy.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SCHEMA := "vhs.duck-language-surfaces.v2"
+make TABLE_LANGUAGES := ["c11", "cpp17", "rust", "reaper", "pytyliki", "x86_64-asm", "python", "csharp", "typescript", "qml", "lua", "zig", "odin", "dart", "glsl"]
+make EXPERIMENTAL_ABI_IDS := ["ada", "spark"]
+make EXPECTED_GROUP_COUNTS := {"os_platform": 19, "mora_graphics_desktop": 25}
+craft audit(root) {
+    make errors := []
+    make matrix := json["loads"]((root / "language-surfaces.v2.json")["read_text"]("utf-8"))
+    make profile := json["loads"]((root / "profile.v1.json")["read_text"]("utf-8"))
+    make c_source := ((root / "src") / "vhs_polyglot_v2.c")["read_text"]("utf-8")
+    make c_header := ((root / "include") / "vhs_polyglot_v2.h")["read_text"]("utf-8")
+    make policy := ((((root["parent"] / "policy") / "specs") / "runtime") / "language_stack_v2.rpr")["read_text"]("utf-8")
+    if (matrix["get"]("schema") != SCHEMA) {
+        make _ := errors["append"]("schema must be " ++ text(SCHEMA))
+    }
+    make language_items := matrix["get"]("languages", [])
+    make language_ids := "[x.get('id') for x in language_items if isinstance(x, dict)]"
+    if ((len(language_ids) != len(set(language_ids))) or (set(language_ids) != TABLE_LANGUAGES)) {
+        make _ := errors["append"]("the matrix must declare the 15 requested table language IDs exactly once")
+    }
+    make extras := matrix["get"]("experimental_identifiers", [])
+    make extra_ids := "{x.get('id') for x in extras if isinstance(x, dict)}"
+    if (extra_ids != EXPERIMENTAL_ABI_IDS) {
+        make _ := errors["append"]("experimental identifiers must preserve Ada and SPARK separately from the 44 table rows")
+    }
+    make groups := matrix["get"]("groups", [])
+    make group_ids := "[x.get('id') for x in groups if isinstance(x, dict)]"
+    if ((len(group_ids) != len(set(group_ids))) or (set(group_ids) != set(EXPECTED_GROUP_COUNTS))) {
+        make _ := errors["append"]("the two matrix groups must be os_platform and mora_graphics_desktop exactly once")
+    }
+    make surfaces := set()
+    make counts := {}
+    each group in groups {
+        if (not isinstance(group, dict)) {
+            make _ := errors["append"]("each matrix group must be an object")
+            continue
+        }
+        make group_id := group["get"]("id")
+        make rows := group["get"]("surfaces", [])
+        if (not isinstance(rows, list)) {
+            make _ := errors["append"](text(group_id) ++ ": surfaces must be an array")
+            continue
+        }
+        # py-assign: counts[str(group_id)] = len(rows)
+        vary _tmp_assign := len(rows)
+        if ((group["get"]("surface_count") != len(rows)) or (len(rows) != EXPECTED_GROUP_COUNTS["get"](group_id))) {
+            make _ := errors["append"](text(group_id) ++ ": declared/actual row count mismatch")
+        }
+        each row in rows {
+            if (not isinstance(row, dict)) {
+                make _ := errors["append"](text(group_id) ++ ": every surface must be an object")
+                continue
+            }
+            make sid := row["get"]("id")
+            if ((not isinstance(sid, str)) or (not sid) or (sid in surfaces)) {
+                make _ := errors["append"](text(group_id) ++ ": surface ID missing or duplicated: " ++ text(sid))
+            } else {
+                make _ := surfaces["add"](sid)
+            }
+            # py-assign: primary, additional = (row.get('primary_languages'), row.get('additional_languages'))
+            change _tmp_assign := [row["get"]("primary_languages"), row["get"]("additional_languages")]
+            make primary := _tmp_assign[0]
+            make additional := _tmp_assign[1]
+            if ((not isinstance(primary, list)) or (not primary)) {
+                make _ := errors["append"](text(sid) ++ ": primary_languages must be non-empty")
+                change primary := []
+            }
+            if (not isinstance(additional, list)) {
+                make _ := errors["append"](text(sid) ++ ": additional_languages must be an array")
+                change additional := []
+            }
+            if ((len(primary) != len(set(primary))) or (len(additional) != len(set(additional)))) {
+                make _ := errors["append"](text(sid) ++ ": duplicate language in language list")
+            }
+            if bin_op("BitAnd", set(primary), set(additional)) {
+                make _ := errors["append"](text(sid) ++ ": primary and additional languages overlap")
+            }
+            each lang in (primary + additional) {
+                if (not (lang in TABLE_LANGUAGES)) {
+                    make _ := errors["append"](text(sid) ++ ": unknown table language " ++ text(lang))
+                }
+            }
+            each field in ["name", "execution_boundary", "qualification_gate"] {
+                if ((not isinstance(row["get"](field), str)) or (not row[field])) {
+                    make _ := errors["append"](text(sid) ++ ": " ++ text(field) ++ " is required")
+                }
+            }
+        }
+    }
+    make expected_abi_ids := bin_op("BitOr", TABLE_LANGUAGES, EXPERIMENTAL_ABI_IDS)
+    make v2 := profile["get"]("abi_versions", {})["get"]("v2", {})
+    if (set(v2["get"]("supported_languages", [])) != expected_abi_ids) {
+        make _ := errors["append"]("profile ABI language IDs must match the 15 table IDs plus Ada/SPARK")
+    }
+    if (not expected_abi_ids["issubset"](set(profile["get"]("language_ownership", {})))) {
+        make _ := errors["append"]("profile language ownership is incomplete")
+    }
+    if (profile["get"]("authority", {})["get"]("language_identity_grants_privilege") != false) {
+        make _ := errors["append"]("language identity must never grant privilege")
+    }
+    each language in expected_abi_ids {
+        if (not ("\"" ++ text(language) ++ "\"" in c_source)) {
+            make _ := errors["append"]("C ABI identifier registry is missing " ++ text(language))
+        }
+        if (not ("language == \"" ++ text(language) ++ "\"" in policy)) {
+            make _ := errors["append"]("Reaper language routing is missing " ++ text(language))
+        }
+    }
+    if ((not ("vhs_polyglot_v2_language_supported" in c_source)) or (not ("vhs_polyglot_v2_language_supported" in c_header))) {
+        make _ := errors["append"]("public C language membership probe is missing")
+    }
+    if (len(surfaces) != 44) {
+        make _ := errors["append"]("the matrix must contain 44 unique subsystem rows")
+    }
+    if (not ("never grants kernel privilege" in matrix["get"]("semantics", {})["get"]("privilege", ""))) {
+        make _ := errors["append"]("matrix must explicitly forbid language-derived kernel privilege")
+    }
+    make _ := counts["update"]({"languages": len(language_ids), "abi_ids": len(expected_abi_ids), "surfaces": len(surfaces)})
+    yield [errors, counts]
+}
+
+craft self_test() {
+    # py-stmt: assert len(TABLE_LANGUAGES) == 15
+    # py-stmt: assert len(EXPERIMENTAL_ABI_IDS) == 2
+    # py-stmt: assert sum(EXPECTED_GROUP_COUNTS.values()) == 44
+    # py-stmt: assert 'glsl' in TABLE_LANGUAGES and 'spark' in EXPERIMENTAL_ABI_IDS
+    emit "self-test: PASS (15 table languages, 2 experimental ABI IDs, 44 subsystem rows)"
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make mode := parser["add_mutually_exclusive_group"]()
+    make _ := mode["add_argument"]("--check", "store_true")
+    make _ := mode["add_argument"]("--self-test", "store_true")
+    make args := parser["parse_args"]()
+    if args["self_test"] {
+        make _ := self_test()
+        yield 0
+    }
+    # py-try
+    # py-assign: errors, counts = audit(Path(__file__).resolve().parent)
+    vary _tmp_assign := audit(Path(__file__)["resolve"]()["parent"])
+    make errors := _tmp_assign[0]
+    make counts := _tmp_assign[1]
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    emit "ERROR: cannot read matrix inputs: " ++ text(exc)
+    yield 1
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    emit "DUCK_LANGUAGE_SURFACES_V2: PASS | " ++ text(counts["surfaces"]) ++ " surfaces | " ++ text(counts["languages"]) ++ " table languages | " ++ text(counts["abi_ids"]) ++ " ABI identifiers | os_platform=" ++ text(counts["os_platform"]) ++ " | mora_graphics_desktop=" ++ text(counts["mora_graphics_desktop"])
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

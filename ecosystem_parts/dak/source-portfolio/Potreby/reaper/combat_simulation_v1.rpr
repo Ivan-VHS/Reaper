@@ -1,0 +1,323 @@
+# Potreby deterministic combat simulation — Reaper port of the C++20 core.
+# Coordinates are abstract arena units; logical simulation rate is 60 Hz.
+# Rendering, physical input and audio belong to separate host adapters.
+
+export make POTREBY_SIMULATION_RATE := 60
+export make POTREBY_ARENA_WIDTH := 1000
+export make POTREBY_MOVE_SPEED_PER_FRAME := 12
+export make POTREBY_MAX_I32 := 2147483647
+export make POTREBY_MIN_I32 := -2147483648
+export make POTREBY_MAX_FRAME := 4294967295
+export make POTREBY_FIGHTER_STATES := [
+    "Neutral", "Guarding", "Startup", "Active",
+    "Recovery", "Hitstun", "Blockstun", "KnockedOut"
+]
+
+# Fighter: [name, health, max_health, position, facing,
+#           state, state_frame, has_hit_this_attack]
+# Move: [startup, active, recovery, damage, hitstun, blockstun, range, pushback]
+# Input: [move_left, move_right, attack, block]
+# World: [player_one, player_two, current_frame, move_spec]
+
+export craft potreby_clamp_position(value) {
+    when value < 0 { yield 0 }
+    when value > POTREBY_ARENA_WIDTH { yield POTREBY_ARENA_WIDTH }
+    yield value
+}
+
+export craft potreby_fighter_config_valid(config) {
+    when kind(config) != "list" or size(config) != 3 { yield false }
+    when kind(config[0]) != "text" or kind(config[1]) != "number" or
+         kind(config[2]) != "number" { yield false }
+    when config[1] % 1 != 0 or config[1] < POTREBY_MIN_I32 or
+         config[1] > POTREBY_MAX_I32 { yield false }
+    when config[2] % 1 != 0 or config[2] <= 0 or
+         config[2] > POTREBY_MAX_I32 { yield false }
+    yield true
+}
+
+export craft potreby_move_spec_valid(move) {
+    when kind(move) != "list" or size(move) != 8 { yield false }
+    each index in [0, 1, 2, 3, 4, 5, 6, 7] {
+        when kind(move[index]) != "number" or move[index] % 1 != 0 {
+            yield false
+        }
+    }
+    when move[0] <= 0 or move[1] <= 0 { yield false }
+    when move[2] < 0 or move[3] < 0 or move[3] > POTREBY_MAX_I32 {
+        yield false
+    }
+    when move[4] < 0 or move[5] < 0 or
+         move[4] > POTREBY_MAX_FRAME or move[5] > POTREBY_MAX_FRAME {
+        yield false
+    }
+    when move[0] > POTREBY_MAX_FRAME or move[1] > POTREBY_MAX_FRAME or
+         move[2] > POTREBY_MAX_FRAME { yield false }
+    when move[6] < 0 or move[6] > POTREBY_MAX_I32 or
+         move[7] < 0 or move[7] > POTREBY_MAX_I32 { yield false }
+    yield true
+}
+
+export craft potreby_input_valid(input) {
+    when kind(input) != "list" or size(input) != 4 { yield false }
+    each value in input {
+        when kind(value) != "boolean" { yield false }
+    }
+    yield true
+}
+
+export craft potreby_fighter_valid(fighter) {
+    when kind(fighter) != "list" or size(fighter) != 8 { yield false }
+    when kind(fighter[0]) != "text" or kind(fighter[1]) != "number" or
+         kind(fighter[2]) != "number" or kind(fighter[3]) != "number" or
+         kind(fighter[4]) != "number" or kind(fighter[5]) != "text" or
+         kind(fighter[6]) != "number" or kind(fighter[7]) != "boolean" {
+        yield false
+    }
+    when fighter[1] % 1 != 0 or fighter[2] % 1 != 0 or
+         fighter[3] % 1 != 0 or fighter[4] % 1 != 0 { yield false }
+    when fighter[2] <= 0 or fighter[2] > POTREBY_MAX_I32 or
+         fighter[1] < 0 or fighter[1] > fighter[2] { yield false }
+    when fighter[3] < 0 or fighter[3] > POTREBY_ARENA_WIDTH or
+         (fighter[4] != -1 and fighter[4] != 1) { yield false }
+    when fighter[5] != "Neutral" and fighter[5] != "Guarding" and
+         fighter[5] != "Startup" and fighter[5] != "Active" and
+         fighter[5] != "Recovery" and fighter[5] != "Hitstun" and
+         fighter[5] != "Blockstun" and fighter[5] != "KnockedOut" {
+        yield false
+    }
+    when fighter[6] < 0 or fighter[6] > POTREBY_MAX_FRAME or
+         fighter[6] % 1 != 0 { yield false }
+    yield true
+}
+
+export craft potreby_world_valid(world) {
+    when kind(world) != "list" or size(world) != 4 { yield false }
+    when not potreby_fighter_valid(world[0]) or
+         not potreby_fighter_valid(world[1]) { yield false }
+    when kind(world[2]) != "number" or world[2] < 0 or
+         world[2] > POTREBY_MAX_FRAME or world[2] % 1 != 0 { yield false }
+    yield potreby_move_spec_valid(world[3])
+}
+
+export craft potreby_set_fighter(
+    fighter, health, position, facing, state, state_frame, has_hit
+) {
+    yield [
+        fighter[0], health, fighter[2], position, facing,
+        state, state_frame, has_hit
+    ]
+}
+
+export craft potreby_make_fighter(config) {
+    assert(potreby_fighter_config_valid(config),
+        "POTREBY-E001: invalid fighter configuration")
+    yield [
+        config[0], config[2], config[2],
+        potreby_clamp_position(config[1]), 1,
+        "Neutral", 0, false
+    ]
+}
+
+export craft potreby_make_world(player_one_config, player_two_config, move) {
+    assert(potreby_fighter_config_valid(player_one_config),
+        "POTREBY-E001: invalid player one configuration")
+    assert(potreby_fighter_config_valid(player_two_config),
+        "POTREBY-E002: invalid player two configuration")
+    assert(potreby_move_spec_valid(move),
+        "POTREBY-E003: invalid move specification")
+
+    vary player_one := potreby_make_fighter(player_one_config)
+    vary player_two := potreby_make_fighter(player_two_config)
+    when player_one[3] < player_two[3] {
+        change player_one := potreby_set_fighter(
+            player_one, player_one[1], player_one[3], 1,
+            player_one[5], player_one[6], player_one[7])
+        change player_two := potreby_set_fighter(
+            player_two, player_two[1], player_two[3], -1,
+            player_two[5], player_two[6], player_two[7])
+    }
+    when player_one[3] > player_two[3] {
+        change player_one := potreby_set_fighter(
+            player_one, player_one[1], player_one[3], -1,
+            player_one[5], player_one[6], player_one[7])
+        change player_two := potreby_set_fighter(
+            player_two, player_two[1], player_two[3], 1,
+            player_two[5], player_two[6], player_two[7])
+    }
+    yield [player_one, player_two, 0, move]
+}
+
+export craft potreby_process_input(fighter, input) {
+    when fighter[5] != "Neutral" and fighter[5] != "Guarding" {
+        yield fighter
+    }
+    when input[3] {
+        yield potreby_set_fighter(
+            fighter, fighter[1], fighter[3], fighter[4],
+            "Guarding", 0, fighter[7])
+    }
+    when input[2] {
+        yield potreby_set_fighter(
+            fighter, fighter[1], fighter[3], fighter[4],
+            "Startup", 0, false)
+    }
+
+    vary horizontal := 0
+    when input[1] { change horizontal := horizontal + 1 }
+    when input[0] { change horizontal := horizontal - 1 }
+    make next_position := potreby_clamp_position(
+        fighter[3] + horizontal * POTREBY_MOVE_SPEED_PER_FRAME)
+    yield potreby_set_fighter(
+        fighter, fighter[1], next_position, fighter[4],
+        "Neutral", 0, fighter[7])
+}
+
+export craft potreby_advance_state(fighter, move) {
+    make original_state := fighter[5]
+    vary state := fighter[5]
+    vary state_frame := fighter[6]
+
+    when original_state == "Startup" {
+        change state_frame := state_frame + 1
+        when state_frame >= move[0] {
+            change state := "Active"
+            change state_frame := 0
+        }
+    }
+    when original_state == "Active" {
+        change state_frame := state_frame + 1
+        when state_frame >= move[1] {
+            change state := "Recovery"
+            change state_frame := 0
+        }
+    }
+    when original_state == "Recovery" {
+        change state_frame := state_frame + 1
+        when state_frame >= move[2] {
+            change state := "Neutral"
+            change state_frame := 0
+        }
+    }
+    when original_state == "Hitstun" {
+        change state_frame := state_frame + 1
+        when state_frame >= move[4] {
+            change state := "Neutral"
+            change state_frame := 0
+        }
+    }
+    when original_state == "Blockstun" {
+        change state_frame := state_frame + 1
+        when state_frame >= move[5] {
+            change state := "Neutral"
+            change state_frame := 0
+        }
+    }
+    yield potreby_set_fighter(
+        fighter, fighter[1], fighter[3], fighter[4],
+        state, state_frame, fighter[7])
+}
+
+export craft potreby_update_facing(player_one, player_two) {
+    when player_one[3] < player_two[3] {
+        yield [
+            potreby_set_fighter(player_one, player_one[1], player_one[3], 1,
+                player_one[5], player_one[6], player_one[7]),
+            potreby_set_fighter(player_two, player_two[1], player_two[3], -1,
+                player_two[5], player_two[6], player_two[7])
+        ]
+    }
+    when player_one[3] > player_two[3] {
+        yield [
+            potreby_set_fighter(player_one, player_one[1], player_one[3], -1,
+                player_one[5], player_one[6], player_one[7]),
+            potreby_set_fighter(player_two, player_two[1], player_two[3], 1,
+                player_two[5], player_two[6], player_two[7])
+        ]
+    }
+    yield [player_one, player_two]
+}
+
+export craft potreby_in_front_and_in_range(attacker, defender, move) {
+    make delta := (defender[3] - attacker[3]) * attacker[4]
+    yield delta >= 0 and delta <= move[6]
+}
+
+export craft potreby_contact_ready(attacker, defender, move) {
+    yield attacker[5] == "Active" and attacker[7] == false and
+        potreby_in_front_and_in_range(attacker, defender, move)
+}
+
+export craft potreby_apply_contact(attacker, defender, move) {
+    vary health := defender[1]
+    vary state := "Hitstun"
+    when defender[5] == "Guarding" {
+        change state := "Blockstun"
+    } otherwise {
+        change health := health - move[3]
+        when health < 0 { change health := 0 }
+        when health == 0 { change state := "KnockedOut" }
+    }
+    make next_position := potreby_clamp_position(
+        defender[3] + attacker[4] * move[7])
+    yield potreby_set_fighter(
+        defender, health, next_position, defender[4],
+        state, 0, defender[7])
+}
+
+export craft potreby_resolve_attacks(player_one, player_two, move) {
+    # Both contacts are collected before either impact is applied. This
+    # intentionally permits simultaneous trades in the same logical frame.
+    make one_hits_two := potreby_contact_ready(player_one, player_two, move)
+    make two_hits_one := potreby_contact_ready(player_two, player_one, move)
+
+    vary result_one := player_one
+    vary result_two := player_two
+    when one_hits_two {
+        change result_one := potreby_set_fighter(
+            result_one, result_one[1], result_one[3], result_one[4],
+            result_one[5], result_one[6], true)
+    }
+    when two_hits_one {
+        change result_two := potreby_set_fighter(
+            result_two, result_two[1], result_two[3], result_two[4],
+            result_two[5], result_two[6], true)
+    }
+    when one_hits_two {
+        change result_two := potreby_apply_contact(result_one, result_two, move)
+    }
+    when two_hits_one {
+        change result_one := potreby_apply_contact(result_two, result_one, move)
+    }
+    yield [result_one, result_two]
+}
+
+export craft potreby_round_over(world) {
+    yield world[0][1] == 0 or world[1][1] == 0
+}
+
+export craft potreby_player_view(fighter) {
+    yield [
+        fighter[0], fighter[1], fighter[2],
+        fighter[3], fighter[4], fighter[5]
+    ]
+}
+
+export craft potreby_step(world, player_one_input, player_two_input) {
+    assert(potreby_world_valid(world),
+        "POTREBY-E004: invalid combat world")
+    assert(potreby_input_valid(player_one_input) and
+           potreby_input_valid(player_two_input),
+        "POTREBY-E005: each input frame must contain four booleans")
+
+    when potreby_round_over(world) { yield world }
+
+    vary player_one := potreby_process_input(world[0], player_one_input)
+    vary player_two := potreby_process_input(world[1], player_two_input)
+    make faced := potreby_update_facing(player_one, player_two)
+    change player_one := potreby_advance_state(faced[0], world[3])
+    change player_two := potreby_advance_state(faced[1], world[3])
+    make resolved := potreby_resolve_attacks(player_one, player_two, world[3])
+    make next_frame := remainder(world[2] + 1, POTREBY_MAX_FRAME + 1)
+    yield [resolved[0], resolved[1], next_frame, world[3]]
+}

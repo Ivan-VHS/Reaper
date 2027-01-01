@@ -1,0 +1,42 @@
+# Converted from Python: integrated/Reaper/reaper/apps/log_sieve.py
+# Target language: Reaper (.rpr)
+
+# Parse delimited service logs and aggregate HTTP 5xx responses.
+# py-import: from __future__ import annotations
+# py-import: from collections import Counter
+# py-import: from typing import Any
+# py-import: from .application_input import require_array, require_text
+craft run(payload) {
+    make lines := require_array(payload, "lines")
+    make separator := require_text(payload["get"]("separator", " | "), "separator")
+    make parsed := []
+    make malformed := []
+    each _item in enumerate(lines) {
+        # py-try
+        make line := require_text(raw, "lines[" ++ text(index) ++ "]", true)
+        make fields := "[part.strip() for part in line.split(separator)]"
+        if (len(fields) != 4) {
+            # py-stmt: raise ValueError('malformed_log_line')
+        }
+        # py-assign: timestamp, service, raw_code, message = fields
+        vary _tmp_assign := fields
+        make timestamp := _tmp_assign[0]
+        make service := _tmp_assign[1]
+        make raw_code := _tmp_assign[2]
+        make message := _tmp_assign[3]
+        if ((not service) or (not timestamp) or (not raw_code["isdecimal"]())) {
+            # py-stmt: raise ValueError('malformed_log_line')
+        }
+        make code := int(raw_code)
+        if (not ((100 <= code) and (code <= 599))) {
+            # py-stmt: raise ValueError('status_code_out_of_range')
+        }
+        make _ := parsed["append"]({"timestamp": timestamp, "service": service, "code": code, "message": message})
+        # py-except (TypeError, ValueError)
+        make _ := malformed["append"]({"index": index, "reason": str(error)})
+    }
+    make counts := Counter("(item['service'] for item in parsed if item['code'] >= 500)")
+    make groups := "[{'service': service, 'count': count} for service, count in sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))]"
+    make errors := "[item for item in parsed if item['code'] >= 500]"
+    yield {"parsed": parsed, "server_errors": errors, "by_service": groups, "malformed": malformed, "counts": {"received": len(lines), "parsed": len(parsed), "server_errors": len(errors), "malformed": len(malformed)}}
+}

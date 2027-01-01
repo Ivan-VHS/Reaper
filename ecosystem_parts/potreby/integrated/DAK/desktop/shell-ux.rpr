@@ -1,0 +1,166 @@
+# Converted from JavaScript: integrated/DAK/desktop/shell-ux.js
+# Target language: Reaper (.rpr)
+
+# js: (() => {
+  # js: "use strict";
+  make shell := document.getElementById("shell"), dialog=document.getElementById("appDialog"), toast=document.getElementById("toast")
+  make KEY := "dak.desktop.shell-ux.v1", contract=window.DAKExperienceContract
+  # js: if(!contract)throw new Error("DAK experience preference contract was not loaded");
+  make _ := q=>(document.querySelector(q)), $$=q=>Array.from(document.querySelectorAll(q))
+  # js: let state;try{const v=JSON.parse(localStorage.getItem(KEY)||"null");state=v&&v.version===1?Object.assign({},defaults,v):Object.assign({},defaults);}catch(_){state=Object.assign({},defaults);}
+  vary lastApp := nothing,previousApp=nothing,lastClosed=nothing,toastTimer=0,focusTimer=0,sheetRestoreFocus=nothing,activeSheet=nothing,sheetSequence=0
+  make save := ()=>{try{localStorage.setItem(KEY,JSON.stringify(state));}catch(_){}}
+  make el := (tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==nothing)n.textContent=text;return n;}
+  craft notify(text, undo) {
+  craft apply() {
+    # js: shell.dataset.theme=contract.themeFor(state,new Date());
+    # js: shell.dataset.themeMode=state.theme;
+    # js: shell.dataset.layout=state.layout;
+    # js: shell.dataset.density=state.density;
+    # js: shell.dataset.reducedMotion=String(state.reducedMotion);
+    # js: shell.dataset.highContrast=String(state.highContrast);
+    # js: shell.dataset.autoHideDock=String(state.dockAutoHide);
+    # js: shell.dataset.focusMode=String(state.focusUntil>Date.now());
+    # js: shell.style.setProperty("--ux-shell-zoom",String(state.zoom));
+    # js: $$('[data-toggle="dark"]').forEach(button=>{
+      make enabled := shell.dataset.theme==="dark"
+      # js: button.classList.toggle("selected",enabled);
+      # js: button.setAttribute("aria-pressed",String(enabled));
+      make note := button.querySelector("small")
+      # js: if(note)note.textContent=enabled?"Тёмная тема":"Светлая тема";
+    # js: });
+    # js: $$('[data-toggle="motion"]').forEach(button=>{
+      # js: button.classList.toggle("selected",state.reducedMotion);
+      # js: button.setAttribute("aria-pressed",String(state.reducedMotion));
+    # js: });
+    # js: clearTimeout(focusTimer);
+    # js: if(state.focusUntil>Date.now()){
+      # js: focusTimer=setTimeout(()=>{
+        # js: state.focusUntil=0;
+        # js: apply();
+        # js: renderTools();
+        # js: notify("Режим фокуса завершён");
+      # js: },Math.min(state.focusUntil-Date.now(),2147483000));
+    # js: } else {
+      # js: state.focusUntil=0;
+    }
+    # js: save();
+  }
+  craft button(label, run, cls) {
+  craft sheet(title, body) {
+    # js: closeSheet();
+    # js: sheetRestoreFocus=document.activeElement;
+    make overlay := el("div","ux-overlay"),panel=el("section","ux-sheet"),head=el("header","ux-sheet-head"),wrap=el("div")
+    make titleNode := el("h2","",title)
+    # js: titleNode.id="ux-sheet-title-"+(++sheetSequence);
+    # js: wrap.append(el("small","","DAK / MORA SHELL"),titleNode);
+    make close := button("×",closeSheet,"ux-close")
+    # js: close.setAttribute("aria-label","Закрыть панель");
+    # js: close.setAttribute("title","Закрыть");
+    # js: head.append(wrap,close);
+    make content := el("div","ux-sheet-body")
+    # js: content.append(body);
+    # js: panel.setAttribute("role","dialog");
+    # js: panel.setAttribute("aria-modal","true");
+    # js: panel.setAttribute("aria-labelledby",titleNode.id);
+    # js: panel.setAttribute("tabindex","-1");
+    # js: overlay.setAttribute("role","presentation");
+    # js: panel.append(head,content);
+    # js: overlay.append(panel);
+    # js: overlay.addEventListener("keydown",e=>{
+      # js: if(e.key==="Escape"){e.preventDefault();closeSheet();return;}
+      # js: window.DAKShellUXA11y?.trapTab(e,panel,document.activeElement);
+    # js: });
+    # js: overlay.addEventListener("click",e=>{if(e.target===overlay)closeSheet();});
+    # js: document.body.append(overlay);
+    # js: activeSheet=overlay;
+    make first := window.DAKShellUXA11y?.focusableElements(panel)[0]
+    # js: (first||panel).focus();
+  }
+  craft closeSheet() {
+    # js: if(!activeSheet)return;
+    make overlay := activeSheet
+    # js: activeSheet=null;
+    # js: overlay.remove();
+    make target := sheetRestoreFocus
+    # js: sheetRestoreFocus=null;
+    # js: if(target&&target.isConnected!==false&&typeof target.focus==="function")target.focus();
+  }
+  craft setPref(key, value) {
+  craft focus(minutes) {
+  make appNames := ()=>$$("[data-app]").map(n=>({name:n.dataset.app,description:n.dataset.description||"",run:()=>n.click()})).filter((v,i,a)=>v.name&&a.findIndex(x=>x.name===v.name)===i)
+  make actions := [["Обзор","home workspace",()=>$$("[data-app='Обзор']")[0]?.click()],["Настройки","settings preferences",()=>$$("[data-app='Настройки']")[0]?.click()],["Светлая / тёмная тема","appearance theme",()=>setPref("theme",state.theme==="dark"?"light":"dark")],["Уменьшить анимацию","accessibility motion",()=>setPref("reducedMotion",!state.reducedMotion)],["Высокая контрастность","contrast visibility",()=>setPref("highContrast",!state.highContrast)],["Автоскрытие дока","dock hide",()=>setPref("dockAutoHide",!state.dockAutoHide)],["Фокус на 30 минут","quiet dnd",()=>focus(30)],["Экспорт настроек","backup profile",exportSettings],["Импорт настроек","restore backup",importSettings]]
+  craft palette() {
+    make body := el("div"),input=el("input","ux-search")
+    # js: input.type="search";
+    # js: input.placeholder="Приложение, команда, настройка или синоним";
+    # js: input.setAttribute("aria-label","Командная палитра");
+    # js: input.setAttribute("aria-controls","ux-command-results");
+    make results := el("div","ux-results")
+    # js: results.id="ux-command-results";
+    # js: results.setAttribute("role","group");
+    # js: results.setAttribute("aria-label","Результаты командной палитры");
+    # js: results.setAttribute("aria-live","polite");
+    vary rows := []
+    craft run(index) {
+      make item := rows[index]
+      # js: if(!item)return;
+      # js: closeSheet();
+      # js: item[2]();
+    }
+    craft focusResult(index) {
+      make target := results.querySelector('[data-command-index="'+index+'"]')
+      # js: if(target)target.focus();
+    }
+    craft draw() {
+      # js: results.replaceChildren();
+      make q := input.value.toLowerCase().trim()
+      # js: rows=actions.filter(x=>(x[0]+" "+x[1]).toLowerCase().includes(q));
+      # js: appNames().forEach(a=>{
+        # js: if((a.name+" "+a.description).toLowerCase().includes(q))rows.push(["Открыть "+a.name,"app",a.run]);
+      # js: });
+      # js: rows=rows.slice(0,20);
+      # js: rows.forEach((x,index)=>{
+        make item := button(x[0],()=>run(index))
+        # js: item.dataset.commandIndex=String(index);
+        # js: item.setAttribute("aria-keyshortcuts","Enter");
+        # js: results.append(item);
+      # js: });
+      # js: if(!rows.length)results.append(el("p","ux-empty","Нет совпадений. Попробуйте синоним или название приложения."));
+    }
+    # js: input.oninput=draw;
+    # js: input.onkeydown=e=>{
+      # js: if(e.key==="ArrowDown"&&rows.length){e.preventDefault();focusResult(0);}
+      # js: if(e.key==="Enter"&&rows.length){e.preventDefault();run(0);}
+    }
+    # js: results.addEventListener("keydown",e=>{
+      make item := e.target.closest("[data-command-index]")
+      # js: if(!item)return;
+      make index := Number(item.dataset.commandIndex)
+      # js: if(e.key==="ArrowDown"){e.preventDefault();focusResult(Math.min(index+1,rows.length-1));}
+      # js: else if(e.key==="ArrowUp"){e.preventDefault();if(index===0)input.focus();else focusResult(index-1);}
+      # js: else if(e.key==="Home"){e.preventDefault();focusResult(0);}
+      # js: else if(e.key==="End"){e.preventDefault();focusResult(rows.length-1);}
+      # js: else if(e.key==="Escape"){e.preventDefault();e.stopPropagation();input.focus();}
+    # js: });
+    # js: draw();
+    # js: body.append(input,results);
+    # js: sheet("Командная палитра",body);
+    # js: input.focus();
+  }
+  craft exportSettings() {
+  craft importSettings() {
+  craft context(target) {
+  craft renderTools() {
+  craft profilePicker() {
+  craft layoutPicker() {
+  craft densityPicker() {
+  craft themePicker() {
+  craft settingsSheet() {
+
+  craft installUndo() {
+  craft install() {
+  # js: window.DAKShellUX=Object.freeze({openPalette:palette});
+  # js: install();
+# js: })();
+}}}}}}}}}}}}}}}

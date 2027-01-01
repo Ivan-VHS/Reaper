@@ -1,0 +1,50 @@
+# DIND delegates media byte-processing to the permissioned DuckMedia host adapter.
+# This contract plans work; it does not claim that a file has been decoded or encoded.
+
+export craft media_host_contract() {
+    yield {
+        "schema": "dind.duckmedia_host.v1",
+        "engine_abi": 1,
+        "minimum_engine_version": media_minimum_engine_version(),
+        "engine_owner": "Duck",
+        "runtime": "DuckMedia",
+        "execution": "permissioned_host_adapter",
+        "path_scope": "selected_project_root",
+        "untrusted_media": "sandboxed_probe_and_decode",
+        "plugin_loading": "explicit_allowlist",
+        "completion": "artifact_and_checksum_required",
+        "container_validation": "strict",
+        "clock_updates": "monotonic",
+        "codec_plugins": "registered_allowlist_only",
+        "required_validation_evidence": ["strict_container_validation", "monotonic_clock_epoch"]
+    }
+}
+
+export craft media_minimum_engine_version() {
+    yield "0.1.1"
+}
+
+export craft media_operations() {
+    yield ["probe", "demux", "decode", "encode", "mux", "transcode", "playback-preview"]
+}
+
+export craft media_request_valid(request) {
+    when kind(request) != "map" { yield false }
+    when request["engine_abi"] != 1 { yield false }
+    when kind(request["operation"]) != "text" { yield false }
+    when kind(request["input_uri"]) != "text" or size(trim(request["input_uri"])) == 0 { yield false }
+    when request["operation"] != "probe" and request["operation"] != "demux" and request["operation"] != "decode" and request["operation"] != "encode" and request["operation"] != "mux" and request["operation"] != "transcode" and request["operation"] != "playback-preview" {
+        yield false
+    }
+    yield true
+}
+
+export craft media_completion_valid(response, expected_job_id) {
+    when kind(response) != "map" { yield false }
+    when response["job_id"] != expected_job_id { yield false }
+    when response["state"] != "completed" { yield false }
+    when kind(response["engine_version"]) != "text" or size(response["engine_version"]) == 0 { yield false }
+    when kind(response["output_assets"]) != "list" or size(response["output_assets"]) == 0 { yield false }
+    when kind(response["sha256"]) != "text" or size(response["sha256"]) != 64 { yield false }
+    yield true
+}

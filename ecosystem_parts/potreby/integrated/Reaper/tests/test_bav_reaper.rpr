@@ -1,0 +1,53 @@
+# Converted from Python: integrated/Reaper/tests/test_bav_reaper.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.bav import BAVError, evaluate_reaper_policy
+craft make_report() {
+    make findings := (findings or [])
+    yield {"schema": "bav.security.report.v1", "scanner": {"name": "BAV", "version": "1.1.0"}, "repository": "fixture", "verdict": pick(("blocked" in [beelzebul, java_guard]), "blocked", pick((("review" in [beelzebul, java_guard]) or findings), "review", "clear")), "risk_score": max(beelzebul_risk, java_guard_risk), "findings_count": len(findings), "findings": findings, "components": {"beelzebul": {"verdict": beelzebul, "risk_score": beelzebul_risk, "findings_count": 0, "rules_total": 66}, "java_guard": {"verdict": java_guard, "risk_score": java_guard_risk, "findings_count": 0, "rules_total": 8}}, "policy": {"canonical": "security/beelzebul.v1.json", "beelzebul_rules": 66, "java_guard_rules": 8, "secret_values_in_reports": false}, "scan": {"root": "fixture", "tracked_paths": 0, "text_files_scanned": 0, "bytes_scanned": 0, "read_only": true, "project_code_executed": false}}
+}
+
+# class ReaperBAVPolicyTests(unittest.TestCase)
+craft ReaperBAVPolicyTests__test_clear_requires_all_engines_clear(self) {
+    make _ := self["assertEqual"](evaluate_reaper_policy(make_report()), ["clear", 0, 0])
+}
+
+craft ReaperBAVPolicyTests__test_blocked_has_precedence_over_review(self) {
+    make report := make_report("review", 12, "blocked", 25)
+    make _ := self["assertEqual"](evaluate_reaper_policy(report), ["blocked", 25, 0])
+}
+
+craft ReaperBAVPolicyTests__test_findings_cannot_be_hidden_by_clear_component_verdicts(self) {
+    make finding := {"rule_id": "BAV-J-002", "severity": "high", "enforcement": "review", "path": "src/Runner.java", "line": 7, "message": "process execution requires review", "remediation": "review the process boundary", "component": "java_guard"}
+    make report := make_report([finding])
+    make _ := self["assertEqual"](evaluate_reaper_policy(report), ["review", 0, 1])
+}
+
+craft ReaperBAVPolicyTests__test_missing_required_engine_fails_closed(self) {
+    make report := make_report()
+    # py-stmt: del report['components']['java_guard']
+    # py-with: self.assertRaises(BAVError)
+    make _ := evaluate_reaper_policy(report)
+}
+
+craft ReaperBAVPolicyTests__test_aggregate_risk_mismatch_fails_closed(self) {
+    make report := make_report("review", 12)
+    # py-assign: report['risk_score'] = 0
+    vary _tmp_assign := 0
+    # py-with: self.assertRaises(BAVError)
+    make _ := evaluate_reaper_policy(report)
+}
+
+craft ReaperBAVPolicyTests__test_finding_count_mismatch_fails_closed(self) {
+    make report := make_report()
+    # py-assign: report['findings_count'] = 1
+    vary _tmp_assign := 1
+    # py-with: self.assertRaises(BAVError)
+    make _ := evaluate_reaper_policy(report)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,241 @@
+# Converted from Python: integrated/DAK/projects/duckid/src/duckid/oidc_external.py
+# Target language: Reaper (.rpr)
+
+# Generic OpenID Connect authorization-code + PKCE client for external providers.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import secrets
+# py-import: import threading
+# py-import: import time
+# py-import: import urllib.error
+# py-import: import urllib.parse
+# py-import: import urllib.request
+# py-import: import webbrowser
+# py-import: from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+# py-import: from typing import Any
+# py-import: from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
+# py-import: from duckid.errors import DuckIDError
+# py-import: from duckid.identity_store import validate_loopback_redirect
+# py-import: from duckid.oidc_issuer import b64url
+# py-import: from duckid.provider_catalog import ProviderCatalog, provider_token_key
+craft _http_json(url, headers) {
+    make request := urllib["request"]["Request"](url, {"Accept": "application/json", "User-Agent": "DuckID/0.3"})
+    # py-try
+    # py-with: urllib.request.urlopen(request, timeout=15)
+    make value := json["loads"](response["read"]()["decode"]("utf-8"))
+    # py-except (urllib.error.URLError, TimeoutError, OSError, UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise DuckIDError('Could not reach the configured identity provider.') from exc
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise DuckIDError('Identity provider returned an invalid JSON document.')
+    }
+    yield value
+}
+
+craft _post_form(url, form) {
+    make request := urllib["request"]["Request"](url, urllib["parse"]["urlencode"](form)["encode"]("utf-8"), {"Accept": "application/json", "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "DuckID/0.3"}, "POST")
+    # py-try
+    # py-with: urllib.request.urlopen(request, timeout=20)
+    make payload := json["loads"](response["read"]()["decode"]("utf-8"))
+    # py-except urllib.error.HTTPError
+    # py-stmt: raise DuckIDError(f'Identity provider token exchange failed (HTTP {exc.code}).') from exc
+    # py-except (urllib.error.URLError, TimeoutError, OSError, UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise DuckIDError('Could not complete the identity provider token exchange.') from exc
+    if ((not isinstance(payload, dict)) or payload["get"]("error")) {
+        # py-stmt: raise DuckIDError('Identity provider rejected the token exchange.')
+    }
+    yield payload
+}
+
+craft _verify_id_token(record, token, nonce) {
+    # py-try
+    # py-import: import jwt
+    make header := jwt["get_unverified_header"](token)
+    make allowed := record["metadata"]["get"]("id_token_signing_alg_values_supported", ["RS256"])
+    make algorithm := header["get"]("alg")
+    if ((not (algorithm in allowed)) or (not (algorithm in ["RS256", "RS384", "RS512", "ES256", "ES384", "EdDSA"]))) {
+        # py-stmt: raise ValueError('Unsupported ID token algorithm')
+    }
+    make jwks := _http_json(record["metadata"]["jwks_uri"])
+    make jwk := next("(item for item in jwks.get('keys', []) if item.get('kid') == header.get('kid'))")
+    make signing_key := jwt["PyJWK"]["from_dict"](jwk, algorithm)["key"]
+    make claims := jwt["decode"](token, signing_key, [algorithm], record["issuer"], record["client_id"], 10)
+    # py-except Exception
+    # py-stmt: raise DuckIDError('Identity provider returned an invalid or unverifiable ID token.') from exc
+    make subject := claims["get"]("sub")
+    if ((not isinstance(subject, str)) or (not subject)) {
+        # py-stmt: raise DuckIDError('Identity provider ID token has no valid subject.')
+    }
+    make audiences := claims["get"]("aud")
+    if (isinstance(audiences, list) and (len(audiences) > 1) and (claims["get"]("azp") != record["client_id"])) {
+        # py-stmt: raise DuckIDError('Identity provider ID token has multiple audiences without a matching authorized party.')
+    }
+    make authorized_party := claims["get"]("azp")
+    if ((authorized_party != nothing) and (authorized_party != record["client_id"])) {
+        # py-stmt: raise DuckIDError('Identity provider ID token authorized party does not match this client.')
+    }
+    if ((nonce != nothing) and (claims["get"]("nonce") != nonce)) {
+        # py-stmt: raise DuckIDError('Identity provider ID token nonce does not match this login.')
+    }
+    yield claims
+}
+
+# class ExternalOIDCProvider
+craft ExternalOIDCProvider____init__(self, name, catalog) {
+    # py-assign: self.name = name
+    vary _tmp_assign := name
+    # py-assign: self.catalog = catalog or ProviderCatalog()
+    change _tmp_assign := (catalog or ProviderCatalog())
+    # py-assign: self.record = self.catalog.get(name)
+    change _tmp_assign := self["catalog"]["get"](name)
+    if (self["record"] == nothing) {
+        # py-stmt: raise DuckIDError(f"OIDC provider '{name}' is not configured.")
+    }
+    make _ := validate_loopback_redirect(self["record"]["redirect_uri"])
+}
+
+craft ExternalOIDCProvider__login(self, open_browser, timeout) {
+    make record := self["record"]
+    make redirect := urlsplit(record["redirect_uri"])
+    make expected_state := secrets["token_urlsafe"](32)
+    make nonce := secrets["token_urlsafe"](24)
+    make verifier := b64url(secrets["token_bytes"](48))
+    make challenge := b64url(hashlib["sha256"](verifier["encode"]("ascii"))["digest"]())
+    make received := {}
+    make event := threading["Event"]()
+    # class CallbackHandler(BaseHTTPRequestHandler)
+    craft CallbackHandler__log_message(self, _format) {
+        yield nothing
+    }
+
+    craft CallbackHandler__log_request(self) {
+        yield nothing
+    }
+
+    craft CallbackHandler__do_GET(self) {
+        make parsed := urlsplit(self["path"])
+        make query := "{key: values[0] for key, values in parse_qs(parsed.query).items() if values}"
+        if ((parsed["path"] != redirect["path"]) or (query["get"]("state") != expected_state)) {
+            make _ := self["send_error"](400)
+            yield nothing
+        }
+        make _ := received["update"](query)
+        make body := "b'Identity provider sign-in finished. Return to DuckID.'"
+        make _ := self["send_response"](200)
+        make _ := self["send_header"]("Content-Type", "text/plain; charset=utf-8")
+        make _ := self["send_header"]("Cache-Control", "no-store")
+        make _ := self["send_header"]("Content-Length", str(len(body)))
+        make _ := self["end_headers"]()
+        make _ := self["wfile"]["write"](body)
+        make _ := event["set"]()
+    }
+
+    make server := ThreadingHTTPServer(["127.0.0.1", redirect["port"]], CallbackHandler)
+    # py-assign: server.daemon_threads = True
+    vary _tmp_assign := true
+    make worker := threading["Thread"](server["serve_forever"], {"poll_interval": 0.1}, true)
+    make _ := worker["start"]()
+    make metadata := record["metadata"]
+    make query := {"client_id": record["client_id"], "redirect_uri": record["redirect_uri"], "response_type": "code", "scope": " "["join"](record["scopes"]), "state": expected_state, "nonce": nonce, "code_challenge": challenge, "code_challenge_method": "S256"}
+    make parsed_authorization := urlsplit(metadata["authorization_endpoint"])
+    make merged_query := dict(parse_qs(parsed_authorization["query"]))
+    make _ := merged_query["update"]("{key: [value] for key, value in query.items()}")
+    make auth_url := urlunsplit([parsed_authorization["scheme"], parsed_authorization["netloc"], parsed_authorization["path"], urlencode("{key: value[0] for key, value in merged_query.items()}"), ""])
+    # py-try
+    # py-try
+    vary opened := open_browser(auth_url)
+    # py-except Exception
+    change opened := false
+    if (not opened) {
+        emit "Open this identity provider URL: " ++ text(auth_url)
+    }
+    if (not event["wait"](timeout)) {
+        # py-stmt: raise DuckIDError('External identity provider sign-in timed out.')
+    }
+    # py-finally
+    make _ := server["shutdown"]()
+    make _ := server["server_close"]()
+    make _ := worker["join"](2)
+    if received["get"]("error") {
+        # py-stmt: raise DuckIDError('External identity provider sign-in was denied.')
+    }
+    make code := received["get"]("code")
+    if (not code) {
+        # py-stmt: raise DuckIDError('Identity provider callback did not contain an authorization code.')
+    }
+    make form := {"grant_type": "authorization_code", "client_id": record["client_id"], "redirect_uri": record["redirect_uri"], "code": code, "code_verifier": verifier}
+    if record["get"]("client_secret") {
+        # py-assign: form['client_secret'] = record['client_secret']
+        change _tmp_assign := record["client_secret"]
+    }
+    make tokens := _post_form(metadata["token_endpoint"], form)
+    make id_token := tokens["get"]("id_token")
+    if (not isinstance(id_token, str)) {
+        # py-stmt: raise DuckIDError('Provider did not return an OIDC ID token.')
+    }
+    make claims := _verify_id_token(record, id_token, nonce)
+    make expires_at := (time["time"]() + int(tokens["get"]("expires_in", 3600)))
+    make credential := {"access_token": tokens["get"]("access_token"), "refresh_token": tokens["get"]("refresh_token"), "id_token": id_token, "expires_at": expires_at, "token_type": tokens["get"]("token_type", "Bearer"), "scope": tokens["get"]("scope", " "["join"](record["scopes"])), "subject": claims["get"]("sub"), "profile": "{key: claims[key] for key in ('name', 'preferred_username', 'email', 'picture') if key in claims}"}
+    if ((not isinstance(credential["access_token"], str)) or (not credential["access_token"])) {
+        # py-stmt: raise DuckIDError('Provider returned an empty access token.')
+    }
+    make _ := self["catalog"]["vault"]["put"](provider_token_key(self["name"]), credential)
+    yield {"provider": self["name"], "subject": credential["subject"], "profile": credential["profile"], "expires_at": expires_at}
+}
+
+craft ExternalOIDCProvider__access_token(self) {
+    make key := provider_token_key(self["name"])
+    make credential := self["catalog"]["vault"]["get"](key)
+    if (credential == nothing) {
+        # py-stmt: raise DuckIDError(f"Provider '{self.name}' is not connected. Run 'duckid login {self.name}'.")
+    }
+    if (float(credential["get"]("expires_at", 0)) > (time["time"]() + 60)) {
+        yield str(credential["access_token"])
+    }
+    make refresh_token := credential["get"]("refresh_token")
+    if (not refresh_token) {
+        # py-stmt: raise DuckIDError(f"Provider '{self.name}' session expired. Run 'duckid login {self.name}'.")
+    }
+    make form := {"grant_type": "refresh_token", "client_id": self["record"]["client_id"], "refresh_token": str(refresh_token)}
+    if self["record"]["get"]("client_secret") {
+        # py-assign: form['client_secret'] = self.record['client_secret']
+        vary _tmp_assign := self["record"]["client_secret"]
+    }
+    make tokens := _post_form(self["record"]["metadata"]["token_endpoint"], form)
+    make updated := dict(credential)
+    make _ := updated["update"]({"access_token": tokens["get"]("access_token"), "refresh_token": tokens["get"]("refresh_token", refresh_token), "expires_at": (time["time"]() + int(tokens["get"]("expires_in", 3600))), "token_type": tokens["get"]("token_type", "Bearer"), "scope": tokens["get"]("scope", credential["get"]("scope", ""))})
+    if ((not isinstance(updated["access_token"], str)) or (not updated["access_token"])) {
+        # py-stmt: raise DuckIDError('Provider refresh returned an empty access token.')
+    }
+    make _ := self["catalog"]["vault"]["put"](key, updated)
+    yield updated["access_token"]
+}
+
+craft ExternalOIDCProvider__whoami(self) {
+    make credential := self["catalog"]["vault"]["get"](provider_token_key(self["name"]))
+    if (not credential) {
+        # py-stmt: raise DuckIDError(f"Provider '{self.name}' is not connected.")
+    }
+    yield {"provider": self["name"], "subject": credential["get"]("subject")}
+}
+
+craft ExternalOIDCProvider__logout(self) {
+    make credential := self["catalog"]["vault"]["get"](provider_token_key(self["name"]))
+    if (not credential) {
+        yield false
+    }
+    make revoke_endpoint := self["record"]["metadata"]["get"]("revocation_endpoint")
+    make refresh_token := credential["get"]("refresh_token")
+    if (isinstance(revoke_endpoint, str) and refresh_token) {
+        make form := {"token": str(refresh_token), "client_id": self["record"]["client_id"]}
+        if self["record"]["get"]("client_secret") {
+            # py-assign: form['client_secret'] = self.record['client_secret']
+            vary _tmp_assign := self["record"]["client_secret"]
+        }
+        # py-try
+        make _ := _post_form(revoke_endpoint, form)
+        # py-except DuckIDError
+        # pass
+    }
+    yield self["catalog"]["vault"]["delete"](provider_token_key(self["name"]))
+}

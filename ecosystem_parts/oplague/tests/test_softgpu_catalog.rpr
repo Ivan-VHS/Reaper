@@ -1,0 +1,61 @@
+# Converted from Python: tests/test_softgpu_catalog.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from tools.softgpu_catalog import CatalogError, load_catalog, selectable_profiles, select_model, select_profile, validate_catalog
+# class SoftwareGpuCatalogTests(unittest.TestCase)
+craft SoftwareGpuCatalogTests__test_nvidia_head_and_two_predecessors(self) {
+    make _ := self["assertEqual"]("[p['generation'] for p in selectable_profiles('nvidia', load_catalog())]", [5, 4, 3])
+}
+
+craft SoftwareGpuCatalogTests__test_amd_head_and_two_predecessors(self) {
+    make _ := self["assertEqual"]("[p['generation'] for p in selectable_profiles('amd', load_catalog())]", [4, 3, 2])
+}
+
+craft SoftwareGpuCatalogTests__test_rejects_unknown_or_too_old_profile(self) {
+    # py-with: self.assertRaises(CatalogError)
+    make _ := select_profile("nvidia", "nvidia-geforce-rtx-20-turing", load_catalog())
+}
+
+craft SoftwareGpuCatalogTests__test_catalog_exposes_selectable_card_models(self) {
+    make profiles := selectable_profiles("nvidia", load_catalog())
+    make rtx30 := next("(item for item in profiles if item['generation'] == 3)")
+    make _ := self["assertIn"]("GeForce RTX 3090", rtx30["models"])
+    make amd := selectable_profiles("amd", load_catalog())
+    make rdna3 := next("(item for item in amd if item['generation'] == 3)")
+    make _ := self["assertIn"]("Radeon RX 7900 XTX", rdna3["models"])
+}
+
+craft SoftwareGpuCatalogTests__test_selects_exact_model_from_eligible_profile(self) {
+    make selected := select_model("nvidia", "nvidia-geforce-rtx-30-ampere", "GeForce RTX 3090", load_catalog())
+    make _ := self["assertEqual"](selected["selected_model"], "GeForce RTX 3090")
+    make _ := self["assertEqual"](selected["selection_kind"], "compatibility_target_only")
+}
+
+craft SoftwareGpuCatalogTests__test_rejects_model_outside_selected_profile(self) {
+    # py-with: self.assertRaises(CatalogError)
+    make _ := select_model("nvidia", "nvidia-geforce-rtx-30-ampere", "GeForce RTX 4090", load_catalog())
+}
+
+craft SoftwareGpuCatalogTests__test_rejects_boolean_generation(self) {
+    make catalog := load_catalog()
+    make invalid := {"profiles": [dict(catalog["profiles"][0])]}
+    # py-assign: invalid['profiles'][0]['generation'] = True
+    vary _tmp_assign := true
+    # py-with: self.assertRaises(CatalogError)
+    make _ := validate_catalog(invalid)
+}
+
+craft SoftwareGpuCatalogTests__test_rejects_inconsistent_vendor_heads(self) {
+    make catalog := load_catalog()
+    make invalid := {"profiles": "[dict(p) for p in catalog['profiles']]"}
+    # py-assign: invalid['profiles'][1]['catalog_head_generation'] = 6
+    vary _tmp_assign := 6
+    # py-with: self.assertRaises(CatalogError)
+    make _ := validate_catalog(invalid)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

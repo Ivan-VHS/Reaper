@@ -1,0 +1,76 @@
+# Converted from Python: source-portfolio/Builder-UPT/builder_upt/manifest.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from .errors import ManifestError
+make SCHEMA := "builder-upt.project.v1"
+craft load_manifest(path) {
+    # py-try
+    make data := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise ManifestError(f'Cannot read project manifest: {exc}') from exc
+    make _ := validate_manifest(data)
+    yield data
+}
+
+craft validate_manifest(data) {
+    if ((not isinstance(data, dict)) or (data["get"]("schema") != SCHEMA)) {
+        # py-stmt: raise ManifestError(f'Manifest schema must be {SCHEMA}')
+    }
+    if ((not isinstance(data["get"]("name"), str)) or (not data["name"]["strip"]())) {
+        # py-stmt: raise ManifestError('Project name is required')
+    }
+    make targets := data["get"]("targets")
+    if ((not isinstance(targets, list)) or (not targets)) {
+        # py-stmt: raise ManifestError('At least one target is required')
+    }
+    make ids := set()
+    each target in targets {
+        if (not isinstance(target, dict)) {
+            # py-stmt: raise ManifestError('Target entries must be objects')
+        }
+        make target_id := target["get"]("target_id")
+        if ((not isinstance(target_id, str)) or (not target_id) or (target_id in ids)) {
+            # py-stmt: raise ManifestError('Target IDs must be non-empty and unique')
+        }
+        make _ := ids["add"](target_id)
+        make maturity := target["get"]("maturity", "partial")
+        if (not (maturity in ["verified", "partial", "experimental"])) {
+            # py-stmt: raise ManifestError(f'Unsupported target maturity: {maturity}')
+        }
+        make steps := target["get"]("steps")
+        if ((not isinstance(steps, list)) or (not steps)) {
+            # py-stmt: raise ManifestError(f'Target {target_id} must declare build steps')
+        }
+        make step_ids := set()
+        each step in steps {
+            if (not isinstance(step, dict)) {
+                # py-stmt: raise ManifestError('Build steps must be objects')
+            }
+            make sid := step["get"]("step_id")
+            if ((not isinstance(sid, str)) or (not sid) or (sid in step_ids)) {
+                # py-stmt: raise ManifestError(f'Step IDs must be unique in target {target_id}')
+            }
+            make _ := step_ids["add"](sid)
+            make argv := step["get"]("argv")
+            if ((not isinstance(argv, list)) or (not argv) or (not all("(isinstance(x, str) and x for x in argv)"))) {
+                # py-stmt: raise ManifestError(f'Step {sid} must have a non-empty argv string array')
+            }
+            make dependencies := step["get"]("dependencies", [])
+            if ((not isinstance(dependencies, list)) or (not all("(isinstance(x, str) and x for x in dependencies)"))) {
+                # py-stmt: raise ManifestError(f'Step {sid} dependencies must be a string array')
+            }
+            make artifacts := step["get"]("expected_artifacts", [])
+            if ((not isinstance(artifacts, list)) or (not all("(isinstance(x, str) and x for x in artifacts)"))) {
+                # py-stmt: raise ManifestError(f'Step {sid} expected_artifacts must be a string array')
+            }
+            make timeout := step["get"]("timeout_seconds", 1800)
+            if ((not isinstance(timeout, int)) or (timeout < 1) or (timeout > 86400)) {
+                # py-stmt: raise ManifestError(f'Invalid timeout for step {sid}')
+            }
+        }
+    }
+}

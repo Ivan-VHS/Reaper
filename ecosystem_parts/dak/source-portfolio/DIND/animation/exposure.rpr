@@ -1,0 +1,21 @@
+# Exposure cell: [drawing_id, start_frame, end_frame, layer_id].
+export craft exposure_valid(cell) {
+    when kind(cell) != "list" or size(cell) != 4 { yield false }
+    when kind(cell[0]) != "text" or kind(cell[3]) != "text" { yield false }
+    when kind(cell[1]) != "number" or kind(cell[2]) != "number" { yield false }
+    when cell[1] < 0 or cell[2] <= cell[1] { yield false }
+    when cell[1] % 1 != 0 or cell[2] % 1 != 0 { yield false }
+    yield true
+}
+
+export craft exposure_duration(cell) {
+    when not exposure_valid(cell) { yield -1 }
+    yield cell[2] - cell[1]
+}
+
+export craft exposure_sequence_valid(cells) {
+    each cell in cells {
+        when not exposure_valid(cell) { yield false }
+    }
+    yield true
+}

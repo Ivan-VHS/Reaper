@@ -1,0 +1,115 @@
+# DIND bounded compositor graph, effect inventory and dependency validation.
+import "core.rpr" as core
+
+export craft dind_composite_node_supported(node_type) {
+    yield contains([
+        "footage", "image", "vector", "render_3d", "npr",
+        "transform", "blend", "mask", "chroma_key", "color_grade",
+        "blur", "glow", "motion_blur", "depth_of_field", "lens_effects",
+        "particle_sim", "fluid_sim", "cloth_sim", "destruction_sim",
+        "grain", "vignette", "text", "shadow", "volume", "normal_map", "output"
+    ], node_type)
+}
+
+export craft dind_composite_node(node_id, node_type, inputs) {
+    when not core["dind_text_valid"](node_id, 1, 96) or
+         not dind_composite_node_supported(node_type) or
+         kind(inputs) != "list" or len(inputs) > 16 {
+        yield [false, "compositor node identity, type or inputs are invalid"]
+    }
+    when not core["dind_unique_text_list"](inputs, 16, 96) {
+        yield [false, "compositor inputs must be unique text node identifiers"]
+    }
+    vary node := map_new()
+    change node := map_alter(node, "id", node_id)
+    change node := map_alter(node, "type", node_type)
+    change node := map_alter(node, "inputs", inputs)
+    change node := map_alter(node, "enabled", true)
+    yield [true, node]
+}
+
+export craft dind_composite_graph_validate(nodes) {
+    when kind(nodes) != "list" or len(nodes) < 1 or len(nodes) > 128 {
+        yield [false, "compositor graph must contain 1..128 nodes"]
+    }
+
+    vary ids := []
+    each node in nodes {
+        when kind(node) != "map" or
+             not core["dind_text_valid"](get(node, "id", nothing), 1, 96) or
+             not dind_composite_node_supported(get(node, "type", "")) or
+             kind(get(node, "inputs", nothing)) != "list" or
+             len(get(node, "inputs", [])) > 16 {
+            yield [false, "graph contains a malformed node"]
+        }
+        when contains(ids, get(node, "id", "")) {
+            yield [false, "graph contains duplicate node identifiers"]
+        }
+        change ids := push(ids, get(node, "id", ""))
+    }
+
+    each node in nodes {
+        each source_id in get(node, "inputs", []) {
+            when not contains(ids, source_id) or source_id == get(node, "id", "") {
+                yield [false, "graph input refers to an unknown node or itself"]
+            }
+        }
+    }
+
+    vary resolved := []
+    vary progress := true
+    loop while len(resolved) < len(nodes) and progress == true {
+        change progress := false
+        each node in nodes {
+            make node_id := get(node, "id", "")
+            when not contains(resolved, node_id) {
+                vary ready := true
+                each source_id in get(node, "inputs", []) {
+                    when not contains(resolved, source_id) {
+                        change ready := false
+                    }
+                }
+                when ready == true {
+                    change resolved := push(resolved, node_id)
+                    change progress := true
+                }
+            }
+        }
+    }
+    when len(resolved) != len(nodes) {
+        yield [false, "compositor graph contains a dependency cycle"]
+    }
+    yield [true, resolved]
+}
+
+export craft dind_effect_requirements(node_type) {
+    when node_type == "render_3d" {
+        yield ["frame_renderer", "gpu_render"]
+    }
+    when node_type == "particle_sim" or node_type == "fluid_sim" or
+         node_type == "cloth_sim" or node_type == "destruction_sim" {
+        yield ["simulation_backend", "frame_renderer"]
+    }
+    when node_type == "depth_of_field" or node_type == "motion_blur" or
+         node_type == "lens_effects" or node_type == "glow" or
+         node_type == "blur" or node_type == "color_grade" {
+        yield ["compositor_backend"]
+    }
+    yield []
+}
+
+export craft dind_graph_requirements(nodes) {
+    make validation := dind_composite_graph_validate(nodes)
+    when validation[0] != true {
+        yield [false, validation[1]]
+    }
+    vary required := []
+    each node in nodes {
+        each requirement in dind_effect_requirements(get(node, "type", "")) {
+            when not contains(required, requirement) {
+                change required := push(required, requirement)
+            }
+        }
+    }
+    yield [true, required]
+}

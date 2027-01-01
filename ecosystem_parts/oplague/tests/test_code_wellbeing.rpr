@@ -1,0 +1,80 @@
+# Converted from Python: tests/test_code_wellbeing.py
+# Target language: Reaper (.rpr)
+
+# OPlague tests for Code Mental Health / Codebase Wellbeing.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.code_wellbeing import CodeWellbeingError, load_charter, scan_project
+# class CodebaseWellbeingTests(unittest.TestCase)
+craft CodebaseWellbeingTests__test_charter_is_an_engineering_metaphor_not_a_clinical_model(self) {
+    make concept := load_charter()["concept"]
+    make _ := self["assertTrue"](concept["is_engineering_metaphor"])
+    make _ := self["assertFalse"](concept["clinical_equivalence"])
+}
+
+craft CodebaseWellbeingTests__test_detects_source_tests_docs_and_ci(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "src")["mkdir"]()
+    make _ := (root / "tests")["mkdir"]()
+    make _ := ((root / ".github") / "workflows")["mkdir"](true)
+    make _ := (root / "README.md")["write_text"]("# Demo", "utf-8")
+    make _ := ((root / "src") / "main.py")["write_text"]("# TODO: review\nprint('ok')\n", "utf-8")
+    make _ := ((root / "tests") / "test_main.py")["write_text"]("def test_ok(): pass\n", "utf-8")
+    make _ := (((root / ".github") / "workflows") / "ci.yml")["write_text"]("name: CI\n", "utf-8")
+    make report := scan_project(root)
+    make _ := self["assertEqual"](report["inventory"]["source_files"], 2)
+    make _ := self["assertEqual"](report["inventory"]["test_files"], 1)
+    make _ := self["assertEqual"](report["inventory"]["readme_files"], 1)
+    make _ := self["assertEqual"](report["inventory"]["ci_workflow_files"], 1)
+    make _ := self["assertEqual"](report["inventory"]["maintenance_markers"]["TODO"], 1)
+}
+
+craft CodebaseWellbeingTests__test_build_vendor_and_git_are_ignored(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    each name in [".git", "build", "vendor", "node_modules"] {
+        make _ := (root / name)["mkdir"]()
+        make _ := ((root / name) / "generated.py")["write_text"]("pass\n", "utf-8")
+    }
+    make _ := self["assertEqual"](scan_project(root)["inventory"]["total_files"], 0)
+}
+
+craft CodebaseWellbeingTests__test_markers_are_review_prompts_not_failure_labels(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "main.py")["write_text"]("# FIXME: context needed\n", "utf-8")
+    make report := scan_project(root)
+    make signal := next("(x for x in report['signals'] if x['id'] == 'maintainability-review-cues')")
+    make _ := self["assertIn"]("not automatic defects", signal["note"])
+}
+
+craft CodebaseWellbeingTests__test_invalid_root_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: self.assertRaises(CodeWellbeingError)
+    make _ := scan_project((Path(directory) / "absent"))
+}
+
+craft CodebaseWellbeingTests__test_large_source_file_is_reported_as_partial_scan(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "large.py")["write_text"](("x" * ((1024 * 1024) + 16)), "utf-8")
+    make report := scan_project(root)
+    make _ := self["assertTrue"](report["scan"]["source_text_scan_truncated"])
+    make _ := self["assertLessEqual"](report["inventory"]["source_bytes_scanned"], ((32 * 1024) * 1024))
+}
+
+craft CodebaseWellbeingTests__test_no_aggregate_score_is_created(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make report := scan_project(directory)
+    make _ := self["assertNotIn"]("score", report)
+    make _ := self["assertTrue"](report["scan"]["read_only"])
+    make _ := json["dumps"](report)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

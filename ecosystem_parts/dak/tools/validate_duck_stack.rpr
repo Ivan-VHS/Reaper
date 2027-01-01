@@ -1,0 +1,295 @@
+# Converted from Python: tools/validate_duck_stack.py
+# Target language: Reaper (.rpr)
+
+# Validate Duck target-stack coverage, dependencies and evidence paths.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import copy
+# py-import: import json
+# py-import: import sys
+# py-import: from collections import Counter
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from typing import Any
+make SCHEMA := "ivan-vhs.duck-target-stack.v1"
+make EXPECTED := {"system_stack": 19, "gui_stack": 25}
+make STATUSES := ["stage1_partial", "native_host_partial", "contract_only", "host_surface", "planned"]
+make REQUIRED := ["id", "name", "primary_languages", "additional_languages", "maturity", "source_evidence", "verification_evidence", "planning_evidence", "execution_boundary", "limitations", "next_gate", "depends_on"]
+# class ProfileError(ValueError)
+# pass
+craft evidence_file(root, raw) {
+    if ((not isinstance(raw, str)) or (not raw["strip"]())) {
+        # py-stmt: raise ProfileError('evidence path must be a non-empty string')
+    }
+    make rel := PurePosixPath(raw)
+    if (rel["is_absolute"]() or (".." in rel["parts"]) or (not rel["parts"])) {
+        # py-stmt: raise ProfileError(f'unsafe path: {raw!r}')
+    }
+    make base := root["resolve"]()
+    make candidate := (base / Path())["resolve"]()
+    # py-try
+    make _ := candidate["relative_to"](base)
+    # py-except ValueError
+    # py-stmt: raise ProfileError(f'path escapes repository: {raw!r}') from exc
+    if (not candidate["is_file"]()) {
+        # py-stmt: raise ProfileError(f'evidence file does not exist: {raw}')
+    }
+    yield candidate
+}
+
+craft validate(profile, root) {
+    make errors := []
+    if (not isinstance(profile, dict)) {
+        yield [["profile must be an object"], {}]
+    }
+    if ((profile["get"]("schema") != SCHEMA) or (profile["get"]("version") != 1)) {
+        make _ := errors["append"]("unsupported schema or version")
+    }
+    if ((profile["get"]("project") != "Duck") or (profile["get"]("repository") != "Ivan-VHS/DAK")) {
+        make _ := errors["append"]("project/repository identity mismatch")
+    }
+    make scope := profile["get"]("target_scope")
+    if ((not isinstance(scope, dict)) or (scope["get"]("primary_architecture") != "x86_64")) {
+        make _ := errors["append"]("primary target must be x86_64")
+    }
+    make ids := {}
+    make records := []
+    make counts := {}
+    make maturity := Counter()
+    make languages := Counter()
+    vary evidence_count := 0
+    each _item in EXPECTED["items"]() {
+        make entries := profile["get"](section)
+        if (not isinstance(entries, list)) {
+            make _ := errors["append"](text(section) ++ " must be an array")
+            continue
+        }
+        # py-assign: counts[section] = len(entries)
+        vary _tmp_assign := len(entries)
+        if (len(entries) != wanted) {
+            make _ := errors["append"](text(section) ++ " requires " ++ text(wanted) ++ " entries, found " ++ text(len(entries)))
+        }
+        each _item in enumerate(entries) {
+            make label := text(section) ++ "[" ++ text(index) ++ "]"
+            if (not isinstance(item, dict)) {
+                make _ := errors["append"](text(label) ++ " must be an object")
+                continue
+            }
+            make absent := (REQUIRED - set(item))
+            if absent {
+                make _ := errors["append"](text(label) ++ " missing fields: " ++ text(sorted(absent)))
+                continue
+            }
+            make cid := item["get"]("id")
+            if ((not isinstance(cid, str)) or (not cid["strip"]())) {
+                make _ := errors["append"](text(label) ++ ".id must be non-empty")
+            } else {
+                if (cid in ids) {
+                    make _ := errors["append"]("duplicate component id: " ++ text(cid))
+                } else {
+                    # py-assign: ids[cid] = section
+                    change _tmp_assign := section
+                }
+            }
+            make _ := records["append"](item)
+            if ((not isinstance(item["get"]("name"), str)) or (not item["name"]["strip"]())) {
+                make _ := errors["append"](text(label) ++ ".name must be non-empty")
+            }
+            each field in ["primary_languages", "additional_languages"] {
+                make values := item["get"](field)
+                if ((not isinstance(values, list)) or (not values)) {
+                    make _ := errors["append"](text(label) ++ "." ++ text(field) ++ " must be a non-empty array")
+                } else {
+                    if any("(not isinstance(v, str) or not v.strip() for v in values)") {
+                        make _ := errors["append"](text(label) ++ "." ++ text(field) ++ " has invalid language")
+                    } else {
+                        if (len(values) != len(set(values))) {
+                            make _ := errors["append"](text(label) ++ "." ++ text(field) ++ " has duplicate language")
+                        } else {
+                            make _ := languages["update"](values)
+                        }
+                    }
+                }
+            }
+            make state := item["get"]("maturity")
+            if (not (state in STATUSES)) {
+                make _ := errors["append"](text(label) ++ ".maturity is invalid")
+            } else {
+                # py-aug: maturity[state] += 1
+            }
+            each field in ["source_evidence", "verification_evidence", "planning_evidence", "limitations", "depends_on"] {
+                make value := item["get"](field)
+                if (not isinstance(value, list)) {
+                    make _ := errors["append"](text(label) ++ "." ++ text(field) ++ " must be an array")
+                }
+            }
+            each field in ["execution_boundary", "next_gate"] {
+                if ((not isinstance(item["get"](field), str)) or (not item[field]["strip"]())) {
+                    make _ := errors["append"](text(label) ++ "." ++ text(field) ++ " must be non-empty")
+                }
+            }
+            make source := item["get"]("source_evidence", [])
+            make tests := item["get"]("verification_evidence", [])
+            make plans := item["get"]("planning_evidence", [])
+            if (state == "planned") {
+                if (source or tests) {
+                    make _ := errors["append"](text(label) ++ ": planned component must not claim implementation/test evidence")
+                }
+                if (not plans) {
+                    make _ := errors["append"](text(label) ++ ": planned component needs planning_evidence")
+                }
+            } else {
+                if (state in STATUSES) {
+                    if (not source) {
+                        make _ := errors["append"](text(label) ++ ": " ++ text(state) ++ " requires source_evidence")
+                    }
+                    if (not tests) {
+                        make _ := errors["append"](text(label) ++ ": " ++ text(state) ++ " requires verification_evidence")
+                    }
+                }
+            }
+            each field in ["source_evidence", "verification_evidence", "planning_evidence"] {
+                each raw in pick(isinstance(item["get"](field), list), item["get"](field, []), []) {
+                    # py-try
+                    make _ := evidence_file(root, raw)
+                    change evidence_count := (evidence_count + 1)
+                    # py-except ProfileError
+                    make _ := errors["append"](text(label) ++ "." ++ text(field) ++ ": " ++ text(exc))
+                }
+            }
+        }
+    }
+    each item in records {
+        each dep in item["get"]("depends_on", []) {
+            if (not (dep in ids)) {
+                make _ := errors["append"](text(item["get"]("id")) ++ ": unknown dependency " ++ text(dep))
+            }
+        }
+    }
+    make graph := "{x['id']: x.get('depends_on', []) for x in records if isinstance(x.get('id'), str)}"
+    make visiting := set()
+    make visited := set()
+    craft visit(node) {
+        if (node in visiting) {
+            make _ := errors["append"]("dependency cycle at " ++ text(node))
+            yield nothing
+        }
+        if ((node in visited) or (not (node in graph))) {
+            yield nothing
+        }
+        make _ := visiting["add"](node)
+        each child in graph[node] {
+            if (child in graph) {
+                make _ := visit(child)
+            }
+        }
+        make _ := visiting["remove"](node)
+        make _ := visited["add"](node)
+    }
+
+    each node in graph {
+        make _ := visit(node)
+    }
+    yield [errors, {"system": counts["get"]("system_stack", 0), "gui": counts["get"]("gui_stack", 0), "total": sum(counts["values"]()), "evidence_paths": evidence_count, "maturity": dict(sorted(maturity["items"]())), "languages": dict(sorted(languages["items"]()))}]
+}
+
+craft load(path) {
+    # py-with: path.open('r', encoding='utf-8')
+    yield json["load"](stream)
+}
+
+craft self_test(profile, root) {
+    # py-assign: errors, _ = validate(profile, root)
+    vary _tmp_assign := validate(profile, root)
+    make errors := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    if errors {
+        # py-stmt: raise AssertionError('baseline profile failed: ' + '; '.join(errors[:4]))
+    }
+    make cases := []
+    vary bad := copy["deepcopy"](profile)
+    make _ := bad["system_stack"]["pop"]()
+    make _ := cases["append"](["missing row", bad])
+    change bad := copy["deepcopy"](profile)
+    # py-assign: bad['gui_stack'][0]['id'] = bad['system_stack'][0]['id']
+    change _tmp_assign := bad["system_stack"][0]["id"]
+    make _ := cases["append"](["duplicate id", bad])
+    change bad := copy["deepcopy"](profile)
+    # py-assign: bad['system_stack'][0]['maturity'] = 'universal'
+    change _tmp_assign := "universal"
+    make _ := cases["append"](["unknown status", bad])
+    change bad := copy["deepcopy"](profile)
+    # py-assign: bad['system_stack'][0]['source_evidence'] = ['../escape.c']
+    change _tmp_assign := ["../escape.c"]
+    make _ := cases["append"](["path traversal", bad])
+    change bad := copy["deepcopy"](profile)
+    # py-assign: bad['system_stack'][0]['source_evidence'] = ['does/not/exist.c']
+    change _tmp_assign := ["does/not/exist.c"]
+    make _ := cases["append"](["missing file", bad])
+    change bad := copy["deepcopy"](profile)
+    # py-assign: bad['system_stack'][0]['verification_evidence'] = []
+    change _tmp_assign := []
+    make _ := cases["append"](["missing test evidence", bad])
+    change bad := copy["deepcopy"](profile)
+    # py-assign: bad['system_stack'][0]['depends_on'] = [bad['system_stack'][1]['id']]
+    change _tmp_assign := [bad["system_stack"][1]["id"]]
+    # py-assign: bad['system_stack'][1]['depends_on'] = [bad['system_stack'][0]['id']]
+    change _tmp_assign := [bad["system_stack"][0]["id"]]
+    make _ := cases["append"](["dependency cycle", bad])
+    change bad := copy["deepcopy"](profile)
+    # py-assign: bad['gui_stack'][0]['primary_languages'] = []
+    change _tmp_assign := []
+    make _ := cases["append"](["missing language", bad])
+    each _item in cases {
+        # py-assign: found, _ = validate(candidate, root)
+        change _tmp_assign := validate(candidate, root)
+        make found := _tmp_assign[0]
+        change _ := _tmp_assign[1]
+        if (not found) {
+            # py-stmt: raise AssertionError(f'negative test accepted {name}')
+        }
+    }
+    emit "self-test: PASS (" ++ text(len(cases)) ++ " negative cases)"
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--root", Path, Path(__file__)["resolve"]()["parents"][1])
+    make _ := parser["add_argument"]("--profile", Path)
+    make _ := parser["add_argument"]("--self-test", "store_true")
+    make args := parser["parse_args"]()
+    make root := args["root"]["resolve"]()
+    make path := (args["profile"] or ((root / ".architecture") / "duck-target-stack.v1.json"))
+    # py-try
+    make profile := load(path)
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    emit "ERROR: cannot load " ++ text(path) ++ ": " ++ text(exc)
+    yield 2
+    # py-assign: errors, summary = validate(profile, root)
+    vary _tmp_assign := validate(profile, root)
+    make errors := _tmp_assign[0]
+    make summary := _tmp_assign[1]
+    if errors {
+        each issue in errors {
+            emit "ERROR: " ++ text(issue)
+        }
+        yield 1
+    }
+    if args["self_test"] {
+        # py-try
+        make _ := self_test(profile, root)
+        # py-except AssertionError
+        emit "ERROR: " ++ text(exc)
+        yield 1
+    }
+    emit "DUCK TARGET STACK PASS"
+    emit "system=" ++ text(summary["system"]) ++ " GUI=" ++ text(summary["gui"]) ++ " total=" ++ text(summary["total"])
+    emit "repository-local evidence paths checked=" ++ text(summary["evidence_paths"])
+    emit ("maturity: " + ", "["join"]("(f'{k}={v}' for k, v in summary['maturity'].items())"))
+    emit ("languages: " + ", "["join"]("(f'{k}={v}' for k, v in summary['languages'].items())"))
+    emit "This validates source/evidence integrity, not a kernel boot or physical hardware."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

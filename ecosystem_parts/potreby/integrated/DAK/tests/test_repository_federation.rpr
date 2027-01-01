@@ -1,0 +1,97 @@
+# Converted from Python: integrated/DAK/tests/test_repository_federation.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import json
+# py-import: import subprocess
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.federate_repositories import FederationError, parse_gitmodules, validate_manifest
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class RepositoryFederationTests(unittest.TestCase)
+# @classmethod
+craft RepositoryFederationTests__setUpClass(cls) {
+    # py-assign: cls.manifest = json.loads((ROOT / 'federation' / 'repositories.v1.json').read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](((ROOT / "federation") / "repositories.v1.json")["read_text"]("utf-8"))
+}
+
+craft RepositoryFederationTests__test_checked_in_registry_is_valid_and_contains_all_four_sources(self) {
+    make _ := self["assertEqual"](validate_manifest(self["manifest"]), [])
+    make _ := self["assertEqual"]("{item['repository'] for item in self.manifest['repositories']}", ["Ivan-VHS/Pytyliki", "Ivan-VHS/Reaper", "Ivan-VHS/OPlague", "Ivan-VHS/VentuSample"])
+}
+
+craft RepositoryFederationTests__test_duplicate_repository_path_is_rejected(self) {
+    make altered := copy["deepcopy"](self["manifest"])
+    # py-assign: altered['repositories'][1]['path'] = 'projects/pytyliki'
+    vary _tmp_assign := "projects/pytyliki"
+    make _ := self["assertTrue"](any("('path' in error or 'duplicate' in error for error in validate_manifest(altered))"))
+}
+
+craft RepositoryFederationTests__test_wrong_commit_pin_is_rejected(self) {
+    make altered := copy["deepcopy"](self["manifest"])
+    # py-assign: altered['repositories'][0]['pinned_commit'] = 'main'
+    vary _tmp_assign := "main"
+    make _ := self["assertTrue"](any("('pinned_commit' in error for error in validate_manifest(altered))"))
+}
+
+craft RepositoryFederationTests__test_auto_build_and_execute_are_forbidden(self) {
+    make altered := copy["deepcopy"](self["manifest"])
+    # py-assign: altered['repositories'][2]['auto_execute'] = True
+    vary _tmp_assign := true
+    make _ := self["assertTrue"](any("('automatic build and execution' in error for error in validate_manifest(altered))"))
+}
+
+craft RepositoryFederationTests__test_unknown_dependency_is_rejected(self) {
+    make altered := copy["deepcopy"](self["manifest"])
+    # py-assign: altered['repositories'][0]['depends_on'] = ['missing-project']
+    vary _tmp_assign := ["missing-project"]
+    make _ := self["assertTrue"](any("('unknown dependency' in error for error in validate_manifest(altered))"))
+}
+
+craft RepositoryFederationTests__test_dependency_cycle_is_rejected(self) {
+    make altered := copy["deepcopy"](self["manifest"])
+    # py-assign: altered['repositories'][0]['depends_on'] = ['reaper']
+    vary _tmp_assign := ["reaper"]
+    # py-assign: altered['repositories'][1]['depends_on'] = ['pytyliki']
+    change _tmp_assign := ["pytyliki"]
+    make _ := self["assertTrue"](any("('dependency cycle' in error for error in validate_manifest(altered))"))
+}
+
+craft RepositoryFederationTests__test_gitlink_commit_pins_match_the_federation_registry(self) {
+    each item in self["manifest"]["repositories"] {
+        make result := subprocess["run"](["git", "ls-tree", "HEAD", item["path"]], ROOT, true, true, true)
+        make fields := result["stdout"]["split"]()
+        make _ := self["assertEqual"](fields[slice_range(0, 2)], ["160000", "commit"], item["id"])
+        make _ := self["assertEqual"](fields[2], item["pinned_commit"], item["id"])
+    }
+}
+
+craft RepositoryFederationTests__test_gitmodules_is_one_to_one_with_the_registry(self) {
+    make config := parse_gitmodules((ROOT / ".gitmodules")["read_text"]("utf-8"))
+    make expected := "{item['path']: item['url'] for item in self.manifest['repositories']}"
+    make _ := self["assertEqual"]("{key: item['url'] for key, item in config.items()}", expected)
+}
+
+craft RepositoryFederationTests__test_gitmodules_rejects_unexpected_section(self) {
+    # py-with: self.assertRaises(FederationError)
+    make _ := parse_gitmodules("[remote \"origin\"]\n\turl = https://example.invalid\n")
+}
+
+craft RepositoryFederationTests__test_reaper_is_registered_as_a_native_user_space_workbench(self) {
+    make reaper := next("(x for x in self.manifest['repositories'] if x['id'] == 'reaper')")
+    make _ := self["assertEqual"](reaper["integration_status"], "native-workbench")
+    make _ := self["assertIn"]("native DAK Desktop workbench", reaper["integration_mode"])
+    make _ := self["assertFalse"](reaper["auto_build"])
+    make _ := self["assertFalse"](reaper["auto_execute"])
+}
+
+craft RepositoryFederationTests__test_ventusample_declares_only_an_optional_reaper_dependency(self) {
+    make ventu := next("(x for x in self.manifest['repositories'] if x['id'] == 'ventusample')")
+    make _ := self["assertEqual"](ventu["optional_dependencies"], ["reaper"])
+    make _ := self["assertEqual"](ventu["depends_on"], [])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

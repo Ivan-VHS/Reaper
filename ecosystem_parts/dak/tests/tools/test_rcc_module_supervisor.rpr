@@ -1,0 +1,165 @@
+# Converted from Python: tests/tools/test_rcc_module_supervisor.py
+# Target language: Reaper (.rpr)
+
+# py-import: import hashlib
+# py-import: import json
+# py-import: import pathlib
+# py-import: import platform
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import unittest
+make RCC_TOOLS := ((pathlib["Path"](__file__)["resolve"]()["parents"][2] / "tools") / "rcc")
+make _ := sys["path"]["insert"](0, str(RCC_TOOLS))
+# py-import: from rcc_module_supervisor import ModuleSupervisorError, RccModuleSupervisor, build_worker_command
+# class FakeWorker
+make next_pid := 100
+craft FakeWorker____init__(self) {
+    # py-assign: self.kwargs = kwargs
+    vary _tmp_assign := kwargs
+    # py-assign: self.pid = FakeWorker.next_pid
+    change _tmp_assign := FakeWorker["next_pid"]
+    # py-aug: FakeWorker.next_pid += 1
+    # py-assign: self.closed = False
+    change _tmp_assign := false
+}
+
+craft FakeWorker__request(self, payload, timeout) {
+    # py-stmt: del timeout
+    if self["closed"] {
+        # py-stmt: raise ModuleSupervisorError('closed')
+    }
+    yield "b'{\"status\":\"ok\"}'"
+}
+
+craft FakeWorker__close(self) {
+    # py-assign: self.closed = True
+    vary _tmp_assign := true
+}
+
+craft receipt(feature_id, module_id, generation, digest) {
+    yield {"feature_id": feature_id, "module_id": module_id, "generation": generation, "artifact_sha256": digest, "sandbox_profile": "bubblewrap.user-namespace.network-isolated.v1", "userland_only": true, "contract_verified": true, "provenance_verified": true, "sandbox_verified": true, "network_disabled": true, "tests_passed": true, "capability_grants_verified": true, "user_approved": true, "rollback_ready": true, "capabilities": ["audio.endpoint.inspect"]}
+}
+
+# class RccModuleSupervisorTests(unittest.TestCase)
+craft RccModuleSupervisorTests__setUp(self) {
+    # py-assign: self.temporary = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = pathlib.Path(self.temporary.name)
+    change _tmp_assign := pathlib["Path"](self["temporary"]["name"])
+    # py-assign: self.workspace = self.root / 'workspace'
+    change _tmp_assign := (self["root"] / "workspace")
+    make _ := self["workspace"]["mkdir"]()
+    # py-assign: self.artifact = self.workspace / 'module.so'
+    change _tmp_assign := (self["workspace"] / "module.so")
+    make _ := self["artifact"]["write_bytes"]("b'\\x7fELFtest-module'")
+    # py-assign: self.digest = hashlib.sha256(self.artifact.read_bytes()).hexdigest()
+    change _tmp_assign := hashlib["sha256"](self["artifact"]["read_bytes"]())["hexdigest"]()
+    # py-assign: self.feature = 'settings.audio.headphones.advanced'
+    change _tmp_assign := "settings.audio.headphones.advanced"
+    # py-assign: self.modules = []
+    change _tmp_assign := []
+    craft factory() {
+        make worker := FakeWorker()
+        make _ := self["modules"]["append"](worker)
+        yield worker
+    }
+
+    # py-assign: self.supervisor = RccModuleSupervisor(str(self.root / 'state'), receipt_verifier=lambda item: item.get('trusted_signature') is True, worker_factory=factory)
+    change _tmp_assign := RccModuleSupervisor(str((self["root"] / "state")), "lambda item: item.get('trusted_signature') is True", factory)
+}
+
+craft RccModuleSupervisorTests__tearDown(self) {
+    make _ := self["supervisor"]["shutdown"]()
+    make _ := self["temporary"]["cleanup"]()
+}
+
+craft RccModuleSupervisorTests___activate(self, generation, module_id) {
+    make proof := receipt(self["feature"], module_id, generation, self["digest"])
+    # py-assign: proof['trusted_signature'] = True
+    vary _tmp_assign := true
+    yield self["supervisor"]["activate"](self["feature"], module_id, generation, str(self["workspace"]), "module.so", self["digest"], "/usr/bin/duck-rcc-module-worker", proof)
+}
+
+craft RccModuleSupervisorTests__test_generation_switch_and_atomic_manifest(self) {
+    make first := self["_activate"](1, "headphones-v1")
+    make second := self["_activate"](2, "headphones-v2")
+    make _ := self["assertEqual"](first["status"], "active")
+    make _ := self["assertEqual"](second["generation"], 2)
+    make _ := self["assertTrue"](second["previous_generation_retained"])
+    make manifest_files := list((self["root"] / "state")["glob"]("*.active.json"))
+    make _ := self["assertEqual"](len(manifest_files), 1)
+    make manifest := json["loads"](manifest_files[0]["read_text"]("utf-8"))
+    make _ := self["assertEqual"](manifest["generation"], 2)
+    make _ := self["assertFalse"](manifest["reload_after_reboot"])
+}
+
+craft RccModuleSupervisorTests__test_rollback_restores_previous_generation(self) {
+    make _ := self["_activate"](1, "headphones-v1")
+    make _ := self["_activate"](2, "headphones-v2")
+    make result := self["supervisor"]["rollback"](self["feature"])
+    make _ := self["assertEqual"](result["status"], "rolled-back")
+    make _ := self["assertEqual"](result["active_generation"], 1)
+    make _ := self["assertEqual"](result["failed_generation"], 2)
+    make manifest_file := next((self["root"] / "state")["glob"]("*.active.json"))
+    make manifest := json["loads"](manifest_file["read_text"]("utf-8"))
+    make _ := self["assertEqual"](manifest["generation"], 1)
+}
+
+craft RccModuleSupervisorTests__test_previous_generation_is_not_retired_while_leased(self) {
+    make _ := self["_activate"](1, "headphones-v1")
+    make _ := self["_activate"](2, "headphones-v2")
+    make previous := self["supervisor"]["_previous"][self["feature"]]
+    # py-assign: previous.leases = 1
+    vary _tmp_assign := 1
+    # py-with: self.assertRaisesRegex(ModuleSupervisorError, 'still-in-use')
+    make _ := self["supervisor"]["retire_previous"](self["feature"])
+    # py-assign: previous.leases = 0
+    change _tmp_assign := 0
+    make pid := self["supervisor"]["retire_previous"](self["feature"])
+    make _ := self["assertGreater"](pid, 0)
+    make _ := self["assertTrue"](previous["worker"]["closed"])
+}
+
+craft RccModuleSupervisorTests__test_receipt_is_required_and_bound_to_artifact(self) {
+    make _ := self["_activate"](1, "headphones-v1")
+    make bad := receipt(self["feature"], "headphones-v2", 2, ("0" * 64))
+    # py-assign: bad['trusted_signature'] = True
+    vary _tmp_assign := true
+    # py-with: self.assertRaisesRegex(ModuleSupervisorError, 'receipt-binding-invalid')
+    make _ := self["supervisor"]["activate"](self["feature"], "headphones-v2", 2, str(self["workspace"]), "module.so", self["digest"], "/usr/bin/duck-rcc-module-worker", bad)
+}
+
+craft RccModuleSupervisorTests__test_missing_privilege_or_test_gate_is_rejected(self) {
+    make proof := receipt(self["feature"], "headphones-v1", 1, self["digest"])
+    # py-assign: proof['trusted_signature'] = True
+    vary _tmp_assign := true
+    # py-assign: proof['userland_only'] = False
+    change _tmp_assign := false
+    # py-with: self.assertRaisesRegex(ModuleSupervisorError, 'gate-missing')
+    make _ := self["supervisor"]["activate"](self["feature"], "headphones-v1", 1, str(self["workspace"]), "module.so", self["digest"], "/usr/bin/duck-rcc-module-worker", proof)
+    make _ := self["assertEqual"](self["modules"], [])
+}
+
+craft RccModuleSupervisorTests__test_non_monotonic_generation_is_rejected(self) {
+    make _ := self["_activate"](3, "headphones-v3")
+    # py-with: self.assertRaisesRegex(ModuleSupervisorError, 'not-monotonic')
+    make _ := self["_activate"](2, "headphones-v2")
+}
+
+# @unittest.skipUnless(platform.system() == 'Linux', 'bubblewrap worker backend is Linux-only')
+craft RccModuleSupervisorTests__test_worker_command_hides_host_paths_and_disables_network(self) {
+    make command := build_worker_command("/usr/bin/bwrap", pathlib["Path"]("/usr/bin/duck-rcc-module-worker"), self["artifact"], self["feature"], 4)
+    make _ := self["assertIn"]("--unshare-all", command)
+    make _ := self["assertIn"]("--clearenv", command)
+    make _ := self["assertIn"]("--die-with-parent", command)
+    make _ := self["assertIn"]("--ro-bind", command)
+    make _ := self["assertIn"]("/module.so", command)
+    make _ := self["assertIn"]("/rcc-worker", command)
+    make _ := self["assertIn"]("--", command)
+    make _ := self["assertFalse"](any("('/home/' in value for value in command)"))
+    make _ := self["assertFalse"](any("('/run/' in value for value in command)"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

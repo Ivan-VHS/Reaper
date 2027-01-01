@@ -1,0 +1,26 @@
+# Converted from Python: source-portfolio/OPlague/tests/test_pnp_inventory.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from tools.pnp_inventory import normalize_pnp_devices
+# class PnpInventoryTests(unittest.TestCase)
+craft PnpInventoryTests__test_normalizes_scalar_and_array_ids(self) {
+    make rows := normalize_pnp_devices({"name": "Adapter", "instance_id": "PCI\\VEN_1234&DEV_5678", "hardware_ids": "PCI\\VEN_1234&DEV_5678", "compatible_ids": ["PCI\\VEN_1234", nothing], "problem_code": "28", "present": false})
+    make _ := self["assertEqual"](rows[0]["hardware_ids"], ["PCI\\VEN_1234&DEV_5678"])
+    make _ := self["assertEqual"](rows[0]["compatible_ids"], ["PCI\\VEN_1234"])
+    make _ := self["assertEqual"](rows[0]["problem_code"], 28)
+    make _ := self["assertFalse"](rows[0]["present"])
+    make _ := self["assertEqual"](rows[0]["pnp_id"], rows[0]["instance_id"])
+}
+
+craft PnpInventoryTests__test_rejects_duplicate_instance_ids_and_bad_shapes(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'duplicate')
+    make _ := normalize_pnp_devices([{"instance_id": "PCI\\A"}, {"instance_id": "pci\\a"}])
+    # py-with: self.assertRaisesRegex(ValueError, 'object or array')
+    make _ := normalize_pnp_devices("bad")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,54 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_sbom_inventory.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from tools.sbom_inventory import SBOMError, build_sbom, write_sbom
+# class SBOMInventoryTests(unittest.TestCase)
+craft SBOMInventoryTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    make _ := self["addCleanup"](self["temp"]["cleanup"])
+    # py-assign: self.root = Path(self.temp.name) / 'project'
+    change _tmp_assign := (Path(self["temp"]["name"]) / "project")
+    make _ := self["root"]["mkdir"]()
+    make _ := (self["root"] / "README.md")["write_text"]("project\n", "utf-8")
+    make _ := (self["root"] / "main.c")["write_bytes"]("b'int main(void) { return 0; }'")
+    make hidden := (self["root"] / ".git")
+    make _ := hidden["mkdir"]()
+    make _ := (hidden / "secret")["write_text"]("not inventoried", "utf-8")
+}
+
+craft SBOMInventoryTests__test_creates_repeatable_spdx_file_inventory_without_license_claims(self) {
+    make first := build_sbom(self["root"], "2026-01-01T00:00:00Z")
+    make second := build_sbom(self["root"], "2026-01-01T00:00:00Z")
+    make _ := self["assertEqual"](first, second)
+    make _ := self["assertEqual"](first["spdxVersion"], "SPDX-2.3")
+    make _ := self["assertEqual"](len(first["files"]), 2)
+    make _ := self["assertEqual"](first["files"][0]["licenseConcluded"], "NOASSERTION")
+    make _ := self["assertFalse"](first["packages"])
+}
+
+craft SBOMInventoryTests__test_refuses_invalid_or_symlink_roots_and_file_overwrite(self) {
+    # py-with: self.assertRaises(SBOMError)
+    make _ := build_sbom((self["root"] / "missing"))
+    # py-with: tempfile.TemporaryDirectory()
+    make output := (Path(folder) / "report.json")
+    make report := build_sbom(self["root"])
+    make _ := write_sbom(report, output)
+    # py-with: self.assertRaises(SBOMError)
+    make _ := write_sbom(report, output)
+    make _ := self["assertEqual"](json["loads"](output["read_text"]("utf-8"))["spdxVersion"], "SPDX-2.3")
+}
+
+craft SBOMInventoryTests__test_created_timestamp_requires_timezone(self) {
+    # py-with: self.assertRaises(SBOMError)
+    make _ := build_sbom(self["root"], "2026-01-01T00:00:00")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

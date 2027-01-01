@@ -1,0 +1,28 @@
+# Viewer surface contract: a clean image-first canvas with precise overlays.
+export craft viewer_profiles() {
+    yield [
+        ["fit", "Fit frame to available viewer space", true],
+        ["100-percent", "Pixel-accurate inspection", true],
+        ["safe-area", "Title-safe and action-safe guides", false],
+        ["onion-skin", "Previous and next drawing ghosts", false],
+        ["difference", "Reference comparison", false],
+        ["checkerboard", "Transparency inspection", false],
+        ["pixel-grid", "Magnified pixel inspection", false]
+    ]
+}
+
+export craft viewer_overlay_valid(overlay) {
+    when kind(overlay) != "list" or size(overlay) != 3 { yield false }
+    when kind(overlay[0]) != "text" or kind(overlay[1]) != "text" or kind(overlay[2]) != "boolean" { yield false }
+    yield true
+}
+
+export craft viewer_canvas_policy() {
+    yield [
+        ["primary", "16:9 image-first canvas"],
+        ["background", "neutral near-black with subtle checkerboard only for alpha"],
+        ["guides", "thin signal-yellow lines; never obscure active image"],
+        ["metadata", "frame, zoom, playback and color-space in quiet footer"],
+        ["interaction", "space playback; wheel zoom; middle-drag pan"]
+    ]
+}

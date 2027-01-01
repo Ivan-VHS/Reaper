@@ -1,0 +1,170 @@
+# Converted from Python: integrated/DAK/projects/oplague/tools/sbom_inventory.py
+# Target language: Reaper (.rpr)
+
+# Deterministic file-inventory SBOM export for local OPlague evidence.
+#
+# This is an SPDX 2.3 file inventory, not a dependency resolver or license verdict.
+# Unknown license information is emitted as NOASSERTION, never guessed.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: from datetime import datetime, timezone
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: from typing import Any
+make SCHEMA := "oplague.spdx-inventory.v1"
+make MAX_FILES := 10000
+make MAX_FILE_BYTES := ((512 * 1024) * 1024)
+make MAX_TOTAL_BYTES := (((2 * 1024) * 1024) * 1024)
+make IGNORED_DIRECTORIES := [".git", ".venv", "__pycache__", "build", "dist", "node_modules"]
+# class SBOMError(ValueError)
+# Raised when an inventory cannot be produced within its safety limits.
+craft _created_time(created) {
+    if (created == nothing) {
+        make epoch := os["environ"]["get"]("SOURCE_DATE_EPOCH", "0")
+        # py-try
+        change created := datetime["fromtimestamp"](int(epoch), timezone["utc"])["isoformat"]("seconds")["replace"]("+00:00", "Z")
+        # py-except (ValueError, OverflowError, OSError)
+        # py-stmt: raise SBOMError('SOURCE_DATE_EPOCH must be a valid non-negative Unix timestamp') from error
+    }
+    if (not isinstance(created, str)) {
+        # py-stmt: raise SBOMError('created must be ISO-8601 text')
+    }
+    # py-try
+    make value := datetime["fromisoformat"](created["replace"]("Z", "+00:00"))
+    # py-except ValueError
+    # py-stmt: raise SBOMError('created must be an ISO-8601 timestamp') from error
+    if (value["tzinfo"] == nothing) {
+        # py-stmt: raise SBOMError('created timestamp must include a timezone')
+    }
+    yield value["astimezone"](timezone["utc"])["isoformat"]("seconds")["replace"]("+00:00", "Z")
+}
+
+craft _files(root, max_files) {
+    if (root["is_symlink"]() or (not root["is_dir"]())) {
+        # py-stmt: raise SBOMError('source root must be a regular directory, not a symlink')
+    }
+    make collected := []
+    craft raise_walk_error(error) {
+        # py-stmt: raise SBOMError(f'cannot enumerate source tree: {error}') from error
+    }
+
+    each _item in os["walk"](root, true, false, raise_walk_error) {
+        make current := Path(folder)
+        # py-assign: dirs[:] = sorted((name for name in dirs if name not in IGNORED_DIRECTORIES and (not (current / name).is_symlink())))
+        vary _tmp_assign := sorted("(name for name in dirs if name not in IGNORED_DIRECTORIES and (not (current / name).is_symlink()))")
+        each name in sorted(names) {
+            make path := (current / name)
+            if (path["is_symlink"]() or (not path["is_file"]())) {
+                continue
+            }
+            make _ := collected["append"](path)
+            if (len(collected) > max_files) {
+                # py-stmt: raise SBOMError(f'directory contains more than {max_files} files')
+            }
+        }
+    }
+    yield sorted(collected, "lambda item: item.relative_to(root).as_posix()")
+}
+
+craft _file_record(path, root) {
+    # py-try
+    make size := path["stat"]()["st_size"]
+    if (size > MAX_FILE_BYTES) {
+        # py-stmt: raise SBOMError(f'{path.name} exceeds the 512 MiB per-file limit')
+    }
+    make digest := hashlib["sha256"]()
+    vary read_size := 0
+    # py-with: path.open('rb')
+    each chunk in iter("lambda: stream.read(1024 * 1024)", "b''") {
+        change read_size := (read_size + len(chunk))
+        if (read_size > MAX_FILE_BYTES) {
+            # py-stmt: raise SBOMError(f'{path.name} changed while being read')
+        }
+        make _ := digest["update"](chunk)
+    }
+    # py-except OSError
+    # py-stmt: raise SBOMError(f'cannot read {path}: {error}') from error
+    make relative := path["relative_to"](root)["as_posix"]()
+    make file_id := ("SPDXRef-File-" + hashlib["sha256"](relative["encode"]("utf-8"))["hexdigest"]()[slice_range(0, 20)])
+    make record := {"fileName": ("./" + relative), "SPDXID": file_id, "checksums": [{"algorithm": "SHA256", "checksumValue": digest["hexdigest"]()}], "licenseConcluded": "NOASSERTION", "licenseInfoInFiles": ["NOASSERTION"], "copyrightText": "NOASSERTION"}
+    yield [record, read_size]
+}
+
+craft build_sbom(root) {
+    if (isinstance(max_files, bool) or (not isinstance(max_files, int)) or (not ((1 <= max_files) and (max_files <= MAX_FILES)))) {
+        # py-stmt: raise SBOMError(f'max_files must be between 1 and {MAX_FILES}')
+    }
+    make supplied_root := Path(root)["expanduser"]()
+    if supplied_root["is_symlink"]() {
+        # py-stmt: raise SBOMError('source root must not be a symlink')
+    }
+    # py-try
+    make source := supplied_root["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise SBOMError(f'cannot open source root: {error}') from error
+    make created_at := _created_time(created)
+    make paths := _files(source, max_files)
+    make files := []
+    vary total := 0
+    each path in paths {
+        # py-assign: record, size = _file_record(path, source)
+        vary _tmp_assign := _file_record(path, source)
+        make record := _tmp_assign[0]
+        make size := _tmp_assign[1]
+        change total := (total + size)
+        if (total > MAX_TOTAL_BYTES) {
+            # py-stmt: raise SBOMError('source tree exceeds the 2 GiB aggregate limit')
+        }
+        make _ := files["append"](record)
+    }
+    make inventory_identity := "\n"["join"]("(item['fileName'] + ':' + item['checksums'][0]['checksumValue'] for item in files)")
+    make inventory_hash := hashlib["sha256"](inventory_identity["encode"]("utf-8"))["hexdigest"]()
+    make namespace := "https://spdx.org/spdxdocs/oplague-inventory-" ++ text(inventory_hash)
+    yield {"spdxVersion": "SPDX-2.3", "dataLicense": "CC0-1.0", "SPDXID": "SPDXRef-DOCUMENT", "name": (source["name"] or "OPlague file inventory"), "documentNamespace": namespace, "creationInfo": {"creators": ["Tool: OPlague-SBOM/0.1.0"], "created": created_at, "comment": "Local file inventory only; no dependency graph or license conclusions are inferred."}, "packages": [], "files": files, "relationships": "[{'spdxElementId': 'SPDXRef-DOCUMENT', 'relationshipType': 'DESCRIBES', 'relatedSpdxElement': item['SPDXID']} for item in files]", "annotations": []}
+}
+
+craft write_sbom(report, destination) {
+    make path := Path(destination)["expanduser"]()
+    make _ := path["parent"]["mkdir"](true, true)
+    make content := (json["dumps"](report, false, true, 2) + "\n")
+    vary temporary := nothing
+    # py-try
+    # py-with: tempfile.NamedTemporaryFile('w', encoding='utf-8', newline='\n', dir=path.parent, prefix=f'.{path.name}.', delete=False)
+    change temporary := Path(stream["name"])
+    make _ := stream["write"](content)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    if path["exists"]() {
+        # py-stmt: raise SBOMError(f'refusing to overwrite existing report: {path}')
+    }
+    make _ := os["link"](temporary, path)
+    make _ := temporary["unlink"]()
+    # py-except OSError
+    # py-stmt: raise SBOMError(f'cannot write SBOM: {error}') from error
+    # py-finally
+    if (temporary != nothing) {
+        make _ := temporary["unlink"](true)
+    }
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Create a deterministic SPDX file inventory.")
+    make _ := parser["add_argument"]("directory", Path)
+    make _ := parser["add_argument"]("--output", Path, true)
+    make _ := parser["add_argument"]("--created", "Explicit ISO-8601 timestamp; defaults to SOURCE_DATE_EPOCH or Unix epoch.")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make report := build_sbom(args["directory"], args["created"])
+    make _ := write_sbom(report, args["output"])
+    emit "SPDX inventory written: " ++ text(args["output"]) ++ " (" ++ text(len(report["files"])) ++ " files)"
+    yield 0
+    # py-except (OSError, SBOMError)
+    make _ := parser["exit"](2, "SBOM export failed: " ++ text(error) ++ "\n")
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

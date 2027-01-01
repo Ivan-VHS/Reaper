@@ -1,0 +1,24 @@
+# Safe user extension contract. Packages are data-only; no scripts, DLLs or network code.
+
+export craft allowed_operations() {
+    yield ["eq", "unsharp", "hqdn3d", "deband", "vignette", "gblur", "chromashift", "lenscorrection", "noise", "colorbalance"]
+}
+
+export craft resolve_mod(mod_id) {
+    when len(mod_id) == 0 {
+        yield {"id": "", "enabled": false, "operations": [], "safety": "no-op"}
+    }
+    yield {"id": mod_id, "enabled": true, "operations": allowed_operations(), "safety": "data-only-bounded-filter-recipe"}
+}
+
+export craft validate_mod_request(request) {
+    when len(request["stages"]) > 12 {
+        yield ["REJECT", "NOI-MOD-001: stage limit exceeded"]
+    }
+    each stage in request["stages"] {
+        when not contains(allowed_operations(), stage["type"]) {
+            yield ["REJECT", "NOI-MOD-002: unsupported operation"]
+        }
+    }
+    yield ["PASS", "noi.mod.v1"]
+}

@@ -1,0 +1,8 @@
+# Converted from Windows Batch: apps/duckcut/launch-duckcut.cmd
+# Target language: Reaper (.rpr)
+
+# cmd: @echo off
+# cmd: setlocal
+# cmd: set "APP_DIR=%~dp0"
+# cmd: python "%APP_DIR%app.py" %*
+# cmd: exit /b %ERRORLEVEL%

@@ -1,0 +1,141 @@
+# Converted from Python: integrated/DAK/tools/check_prose_quality.py
+# Target language: Reaper (.rpr)
+
+# Conservative, dependency-free checks for obvious Markdown prose defects.
+#
+# This is a review aid, not a grammar checker. It never rewrites repository files.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+make SKIP_DIRS := [".git", ".venv", "venv", "build", "dist", "node_modules", "vendor"]
+make MARKDOWN_SUFFIXES := [".md", ".markdown"]
+make FENCE_RE := re["compile"]("^\\s*(`{3,}|~{3,})")
+make INLINE_CODE_RE := re["compile"]("(`+)(.*?)\\1")
+make LINK_RE := re["compile"]("!?(\\[[^\\]]*\\])\\([^)]*\\)")
+make URL_RE := re["compile"]("https?://\\S+")
+make HTML_TAG_RE := re["compile"]("<[^>]+>")
+make DUPLICATE_WORD_RE := re["compile"]("\\b([\\w’'-]{2,})\\s+\\1\\b", re["IGNORECASE"])
+make SPACE_BEFORE_PUNCTUATION_RE := re["compile"]("[ \\t]+([,.;:!?])")
+make REPEATED_PUNCTUATION_RE := re["compile"]("([,;!?])\\1+")
+craft visible_markdown_lines(source) {
+    # Return prose lines while blanking fenced/inline code and link targets.
+    make result := []
+    make fence_char := nothing
+    make fence_size := 0
+    each line in source["splitlines"]() {
+        make fence := FENCE_RE["match"](line)
+        if fence {
+            make marker := fence["group"](1)
+            if (fence_char == nothing) {
+                # py-assign: fence_char, fence_size = (marker[0], len(marker))
+                vary _tmp_assign := [marker[0], len(marker)]
+                change fence_char := _tmp_assign[0]
+                change fence_size := _tmp_assign[1]
+            } else {
+                if ((marker[0] == fence_char) and (len(marker) >= fence_size)) {
+                    # py-assign: fence_char, fence_size = (None, 0)
+                    vary _tmp_assign := [nothing, 0]
+                    change fence_char := _tmp_assign[0]
+                    change fence_size := _tmp_assign[1]
+                }
+            }
+            make _ := result["append"]("")
+            continue
+        }
+        if (fence_char != nothing) {
+            make _ := result["append"]("")
+            continue
+        }
+        vary text := INLINE_CODE_RE["sub"](" ", line)
+        change text := LINK_RE["sub"]("\\1", text)
+        change text := URL_RE["sub"](" ", text)
+        change text := HTML_TAG_RE["sub"](" ", text)
+        make _ := result["append"](text)
+    }
+    yield result
+}
+
+craft inspect_file(path) {
+    # py-try
+    make source := path["read_text"]("utf-8")
+    # py-except (OSError, UnicodeError)
+    yield [[1, "error", "cannot read UTF-8 Markdown: " ++ text(error)]]
+    make findings := []
+    each _item in enumerate(visible_markdown_lines(source), 1) {
+        if (not line["strip"]()) {
+            continue
+        }
+        each match_py in SPACE_BEFORE_PUNCTUATION_RE["finditer"](line) {
+            make _ := findings["append"]([line_number, "error", "remove whitespace before '" ++ text(match_py["group"](1)) ++ "'"])
+        }
+        each match_py in DUPLICATE_WORD_RE["finditer"](line) {
+            make word := match_py["group"](1)
+            make _ := findings["append"]([line_number, "review", "check whether '" ++ text(word) ++ " " ++ text(word) ++ "' is an accidental repetition"])
+        }
+        each match_py in REPEATED_PUNCTUATION_RE["finditer"](line) {
+            make _ := findings["append"]([line_number, "review", "check repeated punctuation '" ++ text(match_py["group"](0)) ++ "'"])
+        }
+    }
+    yield findings
+}
+
+craft markdown_files(root) {
+    make files := []
+    each path in root["rglob"]("*") {
+        if ((not path["is_file"]()) or (not (path["suffix"]["lower"]() in MARKDOWN_SUFFIXES))) {
+            continue
+        }
+        if any("(part in SKIP_DIRS for part in path.relative_to(root).parts)") {
+            continue
+        }
+        make _ := files["append"](path)
+    }
+    yield sorted(files)
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("paths", "*", Path, "Markdown files or directories; default: repository root")
+    make _ := parser["add_argument"]("--strict", "store_true", "return failure for review findings as well as errors")
+    make args := parser["parse_args"]()
+    make root := Path["cwd"]()
+    make targets := (args["paths"] or [root])
+    vary files := []
+    each target in targets {
+        change target := pick(target["is_absolute"](), target, (root / target))
+        if target["is_dir"]() {
+            make _ := files["extend"](markdown_files(target))
+        } else {
+            if (target["is_file"]() and (target["suffix"]["lower"]() in MARKDOWN_SUFFIXES)) {
+                make _ := files["append"](target)
+            } else {
+                emit "warning: skipped missing or non-Markdown path: " ++ text(target)
+            }
+        }
+    }
+    change files := sorted(set("(path.resolve() for path in files)"))
+    vary errors := 0
+    vary reviews := 0
+    each path in files {
+        # py-try
+        vary display_path := path["relative_to"](root["resolve"]())
+        # py-except ValueError
+        change display_path := path
+        each _item in inspect_file(path) {
+            emit text(display_path) ++ ":" ++ text(line_number) ++ ": " ++ text(severity) ++ ": " ++ text(message)
+            if (severity == "error") {
+                change errors := (errors + 1)
+            } else {
+                change reviews := (reviews + 1)
+            }
+        }
+    }
+    emit "Checked " ++ text(len(files)) ++ " Markdown file(s): " ++ text(errors) ++ " error(s), " ++ text(reviews) ++ " item(s) for editorial review."
+    yield pick((args["strict"] and (errors or reviews)), 1, 0)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

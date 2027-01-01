@@ -1,0 +1,126 @@
+# Potreby project-data policy conformance fixtures.
+import "../tools/validate_project_data.rpr" as validation
+
+make available := [
+    "data/fighters.v1.json",
+    "data/arenas.v1.json",
+    "reaper/source/potreby.rpr",
+    "assets/fighters/fighters_atlas.png"
+]
+make project := {
+    "schema": "potreby.project.v1",
+    "roster": ["ivan", "mora"],
+    "stage_count": 2,
+    "canonical_runtime": {"simulation_rate_hz": 60},
+    "content_policy": {
+        "allow_audio_production_modules": false,
+        "online_pvp_claimed": false
+    },
+    "source_of_truth": {
+        "fighters": "data/fighters.v1.json",
+        "arenas": "data/arenas.v1.json",
+        "public_api": "reaper/source/potreby.rpr"
+    }
+}
+make fighters := {
+    "schema": "potreby.fighters.v1",
+    "fighters": [
+        {
+            "id": "ivan",
+            "fighter_id": 1,
+            "portrait": {
+                "atlas": "assets/fighters/fighters_atlas.png",
+                "index": 0,
+                "cell": 64
+            }
+        },
+        {
+            "id": "mora",
+            "fighter_id": 2,
+            "portrait": {
+                "atlas": "assets/fighters/fighters_atlas.png",
+                "index": 1,
+                "cell": 64
+            }
+        }
+    ]
+}
+make arenas := {
+    "schema": "potreby.arenas.v1",
+    "count": 2,
+    "arenas": [{"id": 1}, {"id": 2}]
+}
+
+make valid := validation["potreby_validate_project_data"](
+    project, fighters, arenas, available
+)
+assert(valid[0], "complete versioned project data should validate")
+
+assert(not validation["potreby_data_path_canonical"]("../outside.json"),
+    "parent traversal must be rejected")
+assert(not validation["potreby_data_path_canonical"]("/absolute/file.json"),
+    "absolute paths must be rejected")
+assert(not validation["potreby_data_path_canonical"]("data//file.json"),
+    "empty path segments must be rejected")
+assert(not validation["potreby_data_path_canonical"]("data\\outside.json"),
+    "backslash paths must be rejected")
+assert(not validation["potreby_data_path_available"](
+    "missing.json", available
+), "a canonical but unavailable file must be rejected")
+
+make duplicate_fighter := {
+    "schema": "potreby.fighters.v1",
+    "fighters": [
+        fighters["fighters"][0],
+        fighters["fighters"][0]
+    ]
+}
+assert(not validation["potreby_validate_project_data"](
+    project, duplicate_fighter, arenas, available
+)[0], "duplicate fighter IDs must be rejected")
+
+make wrong_order := {
+    "schema": "potreby.fighters.v1",
+    "fighters": [
+        fighters["fighters"][1],
+        fighters["fighters"][0]
+    ]
+}
+assert(not validation["potreby_validate_project_data"](
+    project, wrong_order, arenas, available
+)[0], "fighter order must match the canonical roster")
+
+make unsafe_source := {
+    "schema": "potreby.project.v1",
+    "roster": ["ivan", "mora"],
+    "stage_count": 2,
+    "canonical_runtime": {"simulation_rate_hz": 60},
+    "content_policy": {
+        "allow_audio_production_modules": false,
+        "online_pvp_claimed": false
+    },
+    "source_of_truth": {"escape": "../outside.json"}
+}
+assert(not validation["potreby_validate_project_data"](
+    unsafe_source, fighters, arenas, available
+)[0], "source-of-truth traversal must be rejected")
+
+make wrong_rate := {
+    "schema": "potreby.project.v1",
+    "roster": ["ivan", "mora"],
+    "stage_count": 2,
+    "canonical_runtime": {"simulation_rate_hz": 30},
+    "content_policy": {
+        "allow_audio_production_modules": false,
+        "online_pvp_claimed": false
+    },
+    "source_of_truth": {
+        "fighters": "data/fighters.v1.json",
+        "arenas": "data/arenas.v1.json"
+    }
+}
+assert(not validation["potreby_validate_project_data"](
+    wrong_rate, fighters, arenas, available
+)[0], "simulation rate drift must be rejected")
+
+emit "POTREBY_REAPER_PROJECT_DATA_V1:PASS"

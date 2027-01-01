@@ -1,0 +1,800 @@
+# Converted from Python: integrated/DAK/tools/compat/duckos/terminal/service.py
+# Target language: Reaper (.rpr)
+
+# Interactive, non-shell terminal for trusted Dak commands.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from datetime import datetime, timezone
+# py-import: from importlib.metadata import PackageNotFoundError, version as package_version
+# py-import: import json
+# py-import: import math
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: import platform
+# py-import: import re
+# py-import: import shlex
+# py-import: import stat
+# py-import: import tempfile
+# py-import: from typing import Any, Callable, Iterable
+# py-import: from ..compat import compatibility_status, diagnose_binary, inspect_pe_file, plan_launch
+# py-import: from ..compat.bridge import build_launch_plan, detect_runtimes, inspect_binary
+# py-import: from ..desktop import DesktopService, audit_desktop
+# py-import: from ..hardware_inventory import collect_host_inventory
+# py-import: from ..module_abi import resolve_load_order
+make CONFIG_SCHEMA := "dakos.terminal-config.v1"
+make RESULT_SCHEMA := "dakos.terminal-result.v1"
+make MAX_COMMAND_LENGTH := 4096
+make MAX_ARGUMENTS := 64
+make MAX_CONFIG_BYTES := (64 * 1024)
+make MAX_HISTORY_BYTES := ((2 * 1024) * 1024)
+make MAX_HISTORY_ENTRIES := 10000
+make MAX_INPUT_JSON_BYTES := ((4 * 1024) * 1024)
+make MAX_JSON_INTEGER_DIGITS := 1024
+make MAX_JSON_NESTING_DEPTH := 128
+make _ALIAS_NAME := re["compile"]("^[a-z][a-z0-9_-]{0,31}$")
+make _SECRET_OPTIONS := ["--token", "--password", "--secret", "--api-key", "--authorization"]
+# class TerminalInputError(ValueError)
+# Raised when terminal input or its local configuration is invalid.
+craft _unique_json_object(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise TerminalInputError('JSON contains a duplicate object key: ' + key)
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft _reject_json_constant(value) {
+    # py-stmt: raise TerminalInputError('JSON contains a non-standard numeric constant: ' + value)
+}
+
+craft _parse_json_float(value) {
+    make parsed := float(value)
+    if (not math["isfinite"](parsed)) {
+        # py-stmt: raise TerminalInputError('JSON contains a non-finite floating-point value')
+    }
+    yield parsed
+}
+
+craft _parse_json_integer(value) {
+    make digits := pick(value["startswith"]("-"), value[slice_range(1, nothing)], value)
+    if (len(digits) > MAX_JSON_INTEGER_DIGITS) {
+        # py-stmt: raise TerminalInputError('JSON integer exceeds the ' + str(MAX_JSON_INTEGER_DIGITS) + '-digit limit')
+    }
+    yield int(value)
+}
+
+craft _validate_json_depth(raw, source_name) {
+    vary depth := 0
+    vary in_string := false
+    vary escaped := false
+    each character in raw {
+        if in_string {
+            if escaped {
+                change escaped := false
+            } else {
+                if (character == "\\") {
+                    change escaped := true
+                } else {
+                    if (character == "\"") {
+                        change in_string := false
+                    }
+                }
+            }
+            continue
+        }
+        if (character == "\"") {
+            change in_string := true
+        } else {
+            if (character in "[{") {
+                change depth := (depth + 1)
+                if (depth > MAX_JSON_NESTING_DEPTH) {
+                    # py-stmt: raise TerminalInputError(source_name + ' JSON nesting exceeds the ' + str(MAX_JSON_NESTING_DEPTH) + '-level limit')
+                }
+            } else {
+                if (character in "]}") {
+                    change depth := (depth - 1)
+                }
+            }
+        }
+    }
+}
+
+# class CommandSpec
+# One trusted command exposed through the Dak terminal registry.
+# py-ann: path: tuple[str, ...]
+# py-ann: summary: str
+# py-ann: usage: str
+# py-ann: handler: Callable[[list[str]], Any]
+# class CommandRegistry
+# Longest-prefix command registry with explicit, duplicate-safe registration.
+craft CommandRegistry____init__(self) {
+    # py-ann: self._commands: dict[tuple[str, ...], CommandSpec] = {}
+}
+
+craft CommandRegistry__register(self, command) {
+    if ((not command["path"]) or (len(command["path"]) > 3)) {
+        # py-stmt: raise ValueError('command paths must contain between one and three words')
+    }
+    if any("(not re.fullmatch('[a-z][a-z0-9-]*', part) for part in command.path)") {
+        # py-stmt: raise ValueError('command names must use lowercase ASCII letters, digits and hyphens')
+    }
+    if (command["path"] in self["_commands"]) {
+        # py-stmt: raise ValueError('command is already registered: ' + ' '.join(command.path))
+    }
+    # py-assign: self._commands[command.path] = command
+    vary _tmp_assign := command
+}
+
+craft CommandRegistry__resolve(self, tokens) {
+    each size in range(min(3, len(tokens)), 0, (-1)) {
+        make spec := self["_commands"]["get"](tuple(tokens[slice_range(0, size)]))
+        if (spec != nothing) {
+            yield [spec, tokens[slice_range(size, nothing)]]
+        }
+    }
+    yield nothing
+}
+
+craft CommandRegistry__commands(self) {
+    yield sorted(self["_commands"]["values"](), "lambda item: item.path")
+}
+
+craft CommandRegistry__roots(self) {
+    yield "{path[0] for path in self._commands}"
+}
+
+craft _tokenize(line) {
+    if (not isinstance(line, str)) {
+        # py-stmt: raise TerminalInputError('command must be text')
+    }
+    if (len(line) > MAX_COMMAND_LENGTH) {
+        # py-stmt: raise TerminalInputError('command exceeds the 4096-character limit')
+    }
+    if (any("(ord(char) < 32 and char not in '\\t' for char in line)") or ("" in line)) {
+        # py-stmt: raise TerminalInputError('command contains unsupported control characters')
+    }
+    make lexer := shlex["shlex"](line, true)
+    # py-assign: lexer.whitespace_split = True
+    vary _tmp_assign := true
+    # py-assign: lexer.commenters = ''
+    change _tmp_assign := ""
+    # py-assign: lexer.escape = ''
+    change _tmp_assign := ""
+    # py-try
+    make tokens := list(lexer)
+    # py-except ValueError
+    # py-stmt: raise TerminalInputError('invalid quoting: ' + str(error)) from error
+    if (len(tokens) > MAX_ARGUMENTS) {
+        # py-stmt: raise TerminalInputError('command exceeds the 64-token limit')
+    }
+    yield tokens
+}
+
+craft _redact_history(tokens) {
+    make safe := []
+    vary hide_next := false
+    each token in tokens {
+        if hide_next {
+            make _ := safe["append"]("[redacted]")
+            change hide_next := false
+            continue
+        }
+        make lower := token["casefold"]()
+        if (lower in _SECRET_OPTIONS) {
+            make _ := safe["append"](token)
+            change hide_next := true
+        } else {
+            if any("(lower.startswith(option + '=') for option in _SECRET_OPTIONS)") {
+                make _ := safe["append"]((token["split"]("=", 1)[0] + "=[redacted]"))
+            } else {
+                make _ := safe["append"](token)
+            }
+        }
+    }
+    yield " "["join"]("(shlex.quote(token) for token in safe)")
+}
+
+# class TerminalService
+# Dispatch allowlisted commands without invoking a host shell.
+craft TerminalService____init__(self, state_dir, extra_commands) {
+    # py-assign: self.state_dir = Path(state_dir) if state_dir is not None else Path.home() / '.config' / 'dakos' / 'terminal'
+    vary _tmp_assign := pick((state_dir != nothing), Path(state_dir), (((Path["home"]() / ".config") / "dakos") / "terminal"))
+    # py-assign: self.config_path = self.state_dir / 'config.json'
+    change _tmp_assign := (self["state_dir"] / "config.json")
+    # py-assign: self.history_path = self.state_dir / 'history.json'
+    change _tmp_assign := (self["state_dir"] / "history.json")
+    # py-assign: self.config = self._load_config()
+    change _tmp_assign := self["_load_config"]()
+    # py-assign: self.registry = CommandRegistry()
+    change _tmp_assign := CommandRegistry()
+    make _ := self["_register_builtin_commands"]()
+    each command in extra_commands {
+        make _ := self["registry"]["register"](command)
+    }
+    # py-assign: self._reserved_aliases = self.registry.roots() | {'alias', 'unalias', 'history', 'config', 'doctor', 'exit', 'quit'}
+    change _tmp_assign := bin_op("BitOr", self["registry"]["roots"](), ["alias", "unalias", "history", "config", "doctor", "exit", "quit"])
+    each name in self["config"]["aliases"] {
+        if (name in self["_reserved_aliases"]) {
+            # py-stmt: raise TerminalInputError('terminal config contains a reserved alias: ' + name)
+        }
+        make expanded := self["_expand_alias"]([name])
+        if (self["registry"]["resolve"](expanded) == nothing) {
+            # py-stmt: raise TerminalInputError('terminal alias does not resolve to a registered command: ' + name)
+        }
+    }
+}
+
+# @property
+craft TerminalService__prompt(self) {
+    yield str(self["config"]["prompt"])
+}
+
+craft TerminalService__register_command(self, command) {
+    # Register a command from a trusted in-process Dak extension.
+    make _ := self["registry"]["register"](command)
+    make _ := self["_reserved_aliases"]["add"](command["path"][0])
+}
+
+craft TerminalService___ensure_state_dir(self) {
+    if self["state_dir"]["is_symlink"]() {
+        # py-stmt: raise TerminalInputError('terminal state directory must not be a symlink')
+    }
+    make _ := self["state_dir"]["mkdir"](448, true, true)
+    if (self["state_dir"]["is_symlink"]() or (not self["state_dir"]["is_dir"]())) {
+        # py-stmt: raise TerminalInputError('terminal state path is not a regular directory')
+    }
+    if (os["name"] == "posix") {
+        # py-try
+        make _ := self["state_dir"]["chmod"](448)
+        # py-except OSError
+        # pass
+    }
+}
+
+craft TerminalService___read_json(self, path, max_bytes, default) {
+    if self["state_dir"]["is_symlink"]() {
+        # py-stmt: raise TerminalInputError('terminal state directory must not be a symlink')
+    }
+    if path["is_symlink"]() {
+        # py-stmt: raise TerminalInputError('terminal state files must not be symlinks: ' + path.name)
+    }
+    vary descriptor := nothing
+    # py-try
+    vary flags := bin_op("BitOr", os["O_RDONLY"], getattr(os, "O_BINARY", 0))
+    # py-aug: flags |= getattr(os, 'O_NONBLOCK', 0)
+    # py-aug: flags |= getattr(os, 'O_NOFOLLOW', 0)
+    change descriptor := os["open"](path, flags)
+    make metadata := os["fstat"](descriptor)
+    if (not stat["S_ISREG"](metadata["st_mode"])) {
+        # py-stmt: raise TerminalInputError(path.name + ' must be a regular file')
+    }
+    if (metadata["st_size"] > max_bytes) {
+        # py-stmt: raise TerminalInputError(path.name + ' exceeds its size limit')
+    }
+    # py-with: os.fdopen(descriptor, 'rb')
+    change descriptor := nothing
+    make raw := stream["read"]((max_bytes + 1))
+    if (len(raw) > max_bytes) {
+        # py-stmt: raise TerminalInputError(path.name + ' exceeds its size limit')
+    }
+    # py-try
+    make text := raw["decode"]("utf-8")
+    # py-except UnicodeDecodeError
+    # py-stmt: raise TerminalInputError('invalid UTF-8 in ' + path.name) from error
+    # py-try
+    yield json["loads"](text)
+    # py-except json.JSONDecodeError
+    # py-stmt: raise TerminalInputError('invalid JSON in ' + path.name + ': ' + str(error)) from error
+    # py-except FileNotFoundError
+    yield default
+    # py-except OSError
+    # py-stmt: raise TerminalInputError('cannot read ' + path.name + ': ' + str(error)) from error
+    # py-finally
+    if (descriptor != nothing) {
+        make _ := os["close"](descriptor)
+    }
+}
+
+craft TerminalService___atomic_write(self, path, payload) {
+    make _ := self["_ensure_state_dir"]()
+    if path["is_symlink"]() {
+        # py-stmt: raise TerminalInputError('refusing to replace a symlink: ' + path.name)
+    }
+    vary temporary_path := nothing
+    # py-try
+    # py-with: tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', newline='\n', prefix='.' + path.name + '.', suffix='.tmp', dir=self.state_dir, delete=False)
+    change temporary_path := Path(handle["name"])
+    make _ := handle["write"](payload)
+    make _ := handle["flush"]()
+    make _ := os["fsync"](handle["fileno"]())
+    if (os["name"] == "posix") {
+        make _ := temporary_path["chmod"](384)
+    }
+    make _ := os["replace"](temporary_path, path)
+    # py-except OSError
+    if (temporary_path != nothing) {
+        make _ := temporary_path["unlink"](true)
+    }
+    # py-stmt: raise TerminalInputError('cannot update ' + path.name + ': ' + str(error)) from error
+}
+
+craft TerminalService___load_config(self) {
+    make default := {"schema": CONFIG_SCHEMA, "prompt": "dakos", "history_limit": 500, "aliases": {}}
+    make payload := self["_read_json"](self["config_path"], MAX_CONFIG_BYTES, default)
+    if ((not isinstance(payload, dict)) or (payload["get"]("schema") != CONFIG_SCHEMA)) {
+        # py-stmt: raise TerminalInputError('terminal config has an unsupported schema')
+    }
+    if (set(payload) != set(default)) {
+        # py-stmt: raise TerminalInputError('terminal config contains missing or unknown fields')
+    }
+    make prompt := payload["get"]("prompt")
+    make limit := payload["get"]("history_limit")
+    make aliases := payload["get"]("aliases")
+    if ((not isinstance(prompt, str)) or (not prompt) or (len(prompt) > 40) or any("(ord(char) < 32 or ord(char) == 127 for char in prompt)")) {
+        # py-stmt: raise TerminalInputError('terminal prompt must be 1-40 printable characters')
+    }
+    if (isinstance(limit, bool) or (not isinstance(limit, int)) or (not ((0 <= limit) and (limit <= MAX_HISTORY_ENTRIES)))) {
+        # py-stmt: raise TerminalInputError('history_limit must be between 0 and 10000')
+    }
+    if ((not isinstance(aliases, dict)) or (len(aliases) > 128)) {
+        # py-stmt: raise TerminalInputError('aliases must be an object with at most 128 entries')
+    }
+    each _item in aliases["items"]() {
+        if ((not isinstance(name, str)) or (not _ALIAS_NAME["fullmatch"](name))) {
+            # py-stmt: raise TerminalInputError('terminal config contains an invalid alias name')
+        }
+        if (name in ["help", "version", "status", "hardware", "desktop", "bridge", "compat", "module", "alias", "unalias", "history", "config", "doctor", "exit", "quit"]) {
+            # py-stmt: raise TerminalInputError('terminal config contains a reserved alias')
+        }
+        if ((not isinstance(target, list)) or (not target) or (len(target) > MAX_ARGUMENTS) or any("(not isinstance(item, str) or not item or len(item) > 1024 or any((ord(char) < 32 or ord(char) == 127 for char in item)) for item in target)") or any("(item.casefold() in _SECRET_OPTIONS or any((item.casefold().startswith(flag + '=') for flag in _SECRET_OPTIONS)) for item in target)")) {
+            # py-stmt: raise TerminalInputError('terminal config contains an invalid alias target')
+        }
+    }
+    yield {"schema": CONFIG_SCHEMA, "prompt": prompt, "history_limit": limit, "aliases": aliases}
+}
+
+craft TerminalService___save_config(self) {
+    make encoded := (json["dumps"](self["config"], false, 2, false) + "\n")
+    if (len(encoded["encode"]("utf-8")) > MAX_CONFIG_BYTES) {
+        # py-stmt: raise TerminalInputError('terminal config exceeds its size limit')
+    }
+    make _ := self["_atomic_write"](self["config_path"], encoded)
+}
+
+craft TerminalService___read_history(self) {
+    make payload := self["_read_json"](self["history_path"], MAX_HISTORY_BYTES, [])
+    if (not isinstance(payload, list)) {
+        # py-stmt: raise TerminalInputError('terminal history must be a JSON array')
+    }
+    make entries := []
+    each item in payload[slice_range((-MAX_HISTORY_ENTRIES), nothing)] {
+        if (isinstance(item, dict) and isinstance(item["get"]("timestamp"), str) and isinstance(item["get"]("command"), str) and isinstance(item["get"]("result"), str)) {
+            make _ := entries["append"](item)
+        }
+    }
+    yield pick(self["config"]["history_limit"], entries[slice_range((-self["config"]["history_limit"]), nothing)], [])
+}
+
+craft TerminalService___write_history(self, entries) {
+    if (not self["config"]["history_limit"]) {
+        yield nothing
+    }
+    make bounded := entries[slice_range((-self["config"]["history_limit"]), nothing)]
+    vary encoded := (json["dumps"](bounded, false, 2, false) + "\n")
+    while (bounded and (len(encoded["encode"]("utf-8")) > MAX_HISTORY_BYTES)) {
+        make _ := bounded["pop"](0)
+        change encoded := (json["dumps"](bounded, false, 2, false) + "\n")
+    }
+    make _ := self["_atomic_write"](self["history_path"], encoded)
+}
+
+craft TerminalService___record_history(self, tokens, result) {
+    if (not self["config"]["history_limit"]) {
+        yield nothing
+    }
+    make entries := self["_read_history"]()
+    make _ := entries["append"]({"timestamp": datetime["now"](timezone["utc"])["replace"](0)["isoformat"](), "command": _redact_history(tokens), "result": result})
+    make _ := self["_write_history"](entries)
+}
+
+craft TerminalService___expand_alias(self, tokens) {
+    vary expanded := list(tokens)
+    make seen := set()
+    each _ in range(8) {
+        if ((not expanded) or (not (expanded[0] in self["config"]["aliases"]))) {
+            yield expanded
+        }
+        make name := expanded[0]
+        if (name in seen) {
+            # py-stmt: raise TerminalInputError('alias cycle detected at ' + name)
+        }
+        make _ := seen["add"](name)
+        change expanded := (list(self["config"]["aliases"][name]) + expanded[slice_range(1, nothing)])
+        if (len(expanded) > MAX_ARGUMENTS) {
+            # py-stmt: raise TerminalInputError('alias expansion exceeds the 64-token limit')
+        }
+    }
+    if (expanded and (expanded[0] in self["config"]["aliases"])) {
+        # py-stmt: raise TerminalInputError('alias expansion exceeds eight levels')
+    }
+    yield expanded
+}
+
+craft TerminalService__completion_candidates(self, prefix, current_word) {
+    # Return safe next-word suggestions for a readline-style completer.
+    # py-try
+    make parent := _tokenize(prefix)
+    # py-except TerminalInputError
+    yield []
+    make candidates := set()
+    if (not parent) {
+        make _ := candidates["update"](self["registry"]["roots"]())
+        make _ := candidates["update"](["alias", "unalias", "history", "config", "doctor", "exit", "quit"])
+        make _ := candidates["update"](self["config"]["aliases"])
+    } else {
+        make parent_path := tuple(parent)
+        each command in self["registry"]["commands"]() {
+            if ((len(command["path"]) > len(parent_path)) and (command["path"][slice_range(0, len(parent_path))] == parent_path)) {
+                make _ := candidates["add"](command["path"][len(parent_path)])
+            }
+        }
+        if (parent_path == ["history"]) {
+            make _ := candidates["update"](["show", "clear"])
+        } else {
+            if (parent_path == ["config"]) {
+                make _ := candidates["update"](["show", "set"])
+            } else {
+                if (parent_path == ["config", "set"]) {
+                    make _ := candidates["update"](["prompt", "history_limit"])
+                } else {
+                    if (parent_path == ["alias"]) {
+                        make _ := candidates["update"](self["config"]["aliases"])
+                    } else {
+                        if (parent_path == ["unalias"]) {
+                            make _ := candidates["update"](self["config"]["aliases"])
+                        }
+                    }
+                }
+            }
+        }
+    }
+    yield sorted("(item for item in candidates if item.startswith(current_word))")
+}
+
+craft TerminalService___register_builtin_commands(self) {
+    make register := self["registry"]["register"]
+    make _ := register(CommandSpec(["help"], "List commands or explain one command.", "help [command]", self["_help"]))
+    make _ := register(CommandSpec(["version"], "Show the installed Dak tools version.", "version", self["_version"]))
+    make _ := register(CommandSpec(["status"], "Show the terminal runtime and execution policy.", "status", self["_status"]))
+    make _ := register(CommandSpec(["hardware", "inventory"], "Collect a read-only host device inventory.", "hardware inventory [SYSFS_ROOT]", self["_hardware_inventory"]))
+    make _ := register(CommandSpec(["desktop", "audit"], "Audit the current user's desktop without changing files.", "desktop audit [ITEM_LIMIT]", self["_desktop_audit"]))
+    make _ := register(CommandSpec(["desktop", "startup", "list"], "List current-user startup entries.", "desktop startup list", self["_startup_list"]))
+    make _ := register(CommandSpec(["bridge", "runtimes"], "Discover installed compatibility runtimes.", "bridge runtimes", self["_bridge_runtimes"]))
+    make _ := register(CommandSpec(["bridge", "inspect"], "Inspect a PE or ELF file without executing it.", "bridge inspect FILE", self["_bridge_inspect"]))
+    make _ := register(CommandSpec(["bridge", "plan"], "Prepare a non-executing compatibility launch plan.", "bridge plan FILE", self["_bridge_plan"]))
+    make _ := register(CommandSpec(["compat", "status"], "Show implemented and pending compatibility components.", "compat status", self["_compat_status"]))
+    make _ := register(CommandSpec(["compat", "inspect"], "Inspect a PE32/PE32+ file without executing it.", "compat inspect FILE", self["_compat_inspect"]))
+    make _ := register(CommandSpec(["compat", "diagnose"], "Inspect binary imports and an optional prefix.", "compat diagnose FILE [PREFIX]", self["_compat_diagnose"]))
+    make _ := register(CommandSpec(["compat", "plan"], "Show launch blockers without starting a process.", "compat plan FILE [PREFIX]", self["_compat_plan"]))
+    make _ := register(CommandSpec(["module", "order"], "Resolve module dependencies from a JSON file.", "module order FILE", self["_module_order"]))
+}
+
+craft TerminalService___help(self, arguments) {
+    make commands := self["registry"]["commands"]()
+    if arguments {
+        make requested := tuple(arguments)
+        make match_py := next("(item for item in commands if item.path == requested)", nothing)
+        if (match_py == nothing) {
+            # py-stmt: raise TerminalInputError('unknown command: ' + ' '.join(arguments))
+        }
+        yield {"usage": match_py["usage"], "description": match_py["summary"]}
+    }
+    yield {"commands": "[{'usage': item.usage, 'description': item.summary} for item in commands]", "local_commands": ["alias [NAME [COMMAND...]]", "unalias NAME", "history [show|clear]", "config show", "config set prompt VALUE", "config set history_limit VALUE", "doctor", "exit"], "execution_model": "allowlisted in-process commands; no host shell"}
+}
+
+craft TerminalService___version(self, arguments) {
+    make _ := self["_require_no_arguments"]("version", arguments)
+    # py-try
+    vary installed := package_version("dakos-build-tools")
+    # py-except PackageNotFoundError
+    change installed := "source-checkout"
+    yield {"project": "Dak", "tools_package": "dakos-build-tools", "version": installed}
+}
+
+craft TerminalService___status(self, arguments) {
+    make _ := self["_require_no_arguments"]("status", arguments)
+    yield {"schema": "dakos.terminal-status.v1", "runtime_state": "ready", "maturity_status": "partial", "command_count": len(self["registry"]["commands"]()), "execution_policy": {"host_shell": false, "arbitrary_process_launch": false, "shell_expansion": false, "external_plugin_autoload": false, "read_only_system_commands": true, "local_preferences_write": true, "history_secrets_redacted": true}}
+}
+
+# @staticmethod
+craft TerminalService___require_no_arguments(command, arguments) {
+    if arguments {
+        # py-stmt: raise TerminalInputError(command + ' does not accept arguments')
+    }
+}
+
+# @staticmethod
+craft TerminalService___require_path(command, arguments, max_args) {
+    if (not ((1 <= len(arguments)) and (len(arguments) <= max_args))) {
+        # py-stmt: raise TerminalInputError('usage: ' + command)
+    }
+    yield Path(arguments[0])
+}
+
+craft TerminalService___hardware_inventory(self, arguments) {
+    if (len(arguments) > 1) {
+        # py-stmt: raise TerminalInputError('usage: hardware inventory [SYSFS_ROOT]')
+    }
+    yield collect_host_inventory(pick(arguments, Path(arguments[0]), nothing))
+}
+
+craft TerminalService___desktop_audit(self, arguments) {
+    if (len(arguments) > 1) {
+        # py-stmt: raise TerminalInputError('usage: desktop audit [ITEM_LIMIT]')
+    }
+    # py-try
+    make limit := pick(arguments, int(arguments[0]), 10)
+    # py-except ValueError
+    # py-stmt: raise TerminalInputError('ITEM_LIMIT must be an integer') from error
+    if (not ((1 <= limit) and (limit <= 100))) {
+        # py-stmt: raise TerminalInputError('ITEM_LIMIT must be between 1 and 100')
+    }
+    yield audit_desktop(limit)
+}
+
+craft TerminalService___startup_list(self, arguments) {
+    make _ := self["_require_no_arguments"]("desktop startup list", arguments)
+    yield {"schema": "dakos.startup-list.v1", "scope": "current_user", "entries": DesktopService()["startup"]["list_entries"](), "machine_wide_entries_included": false}
+}
+
+craft TerminalService___bridge_runtimes(self, arguments) {
+    make _ := self["_require_no_arguments"]("bridge runtimes", arguments)
+    yield detect_runtimes()
+}
+
+craft TerminalService___bridge_inspect(self, arguments) {
+    make file_path := self["_require_path"]("bridge inspect FILE", arguments)
+    yield inspect_binary(file_path)
+}
+
+craft TerminalService___bridge_plan(self, arguments) {
+    make file_path := self["_require_path"]("bridge plan FILE", arguments)
+    yield build_launch_plan(file_path, "application", "auto")
+}
+
+craft TerminalService___compat_status(self, arguments) {
+    make _ := self["_require_no_arguments"]("compat status", arguments)
+    yield compatibility_status()
+}
+
+craft TerminalService___compat_inspect(self, arguments) {
+    make file_path := self["_require_path"]("compat inspect FILE", arguments)
+    yield inspect_pe_file(file_path)
+}
+
+craft TerminalService___compat_diagnose(self, arguments) {
+    if (not ((1 <= len(arguments)) and (len(arguments) <= 2))) {
+        # py-stmt: raise TerminalInputError('usage: compat diagnose FILE [PREFIX]')
+    }
+    yield diagnose_binary(Path(arguments[0]), pick((len(arguments) == 2), Path(arguments[1]), nothing))
+}
+
+craft TerminalService___compat_plan(self, arguments) {
+    if (not ((1 <= len(arguments)) and (len(arguments) <= 2))) {
+        # py-stmt: raise TerminalInputError('usage: compat plan FILE [PREFIX]')
+    }
+    yield plan_launch(Path(arguments[0]), pick((len(arguments) == 2), Path(arguments[1]), nothing))
+}
+
+craft TerminalService___module_order(self, arguments) {
+    make file_path := self["_require_path"]("module order FILE", arguments)
+    make missing := object()
+    make payload := self["_read_json"](file_path, MAX_INPUT_JSON_BYTES, missing)
+    if (payload == missing) {
+        # py-stmt: raise TerminalInputError('module input does not exist: ' + str(file_path))
+    }
+    make items := pick(isinstance(payload, dict), payload["get"]("modules"), payload)
+    if (not isinstance(items, list)) {
+        # py-stmt: raise TerminalInputError('module input must be a list or an object with a modules list')
+    }
+    yield {"schema": "dakos.module-order.v1", "load_order": resolve_load_order(items), "modules_loaded": false}
+}
+
+craft TerminalService___doctor(self, arguments) {
+    make _ := self["_require_no_arguments"]("doctor", arguments)
+    yield {"schema": "dakos.terminal-doctor.v1", "python": platform["python_version"](), "platform": platform["system"]()["lower"](), "state_directory": pick(self["state_dir"]["exists"](), "available", "not_created"), "history_enabled": (self["config"]["history_limit"] > 0), "registered_commands": len(self["registry"]["commands"]()), "host_shell_enabled": false}
+}
+
+craft TerminalService___local_command(self, tokens) {
+    make command := tokens[0]
+    make arguments := tokens[slice_range(1, nothing)]
+    if (command in ["exit", "quit"]) {
+        make _ := self["_require_no_arguments"](command, arguments)
+        yield {"exit": true, "message": "Dak Extended Terminal closed."}
+    }
+    if (command == "doctor") {
+        yield self["_doctor"](arguments)
+    }
+    if (command == "history") {
+        if ((not arguments) or (arguments == ["show"])) {
+            yield {"entries": self["_read_history"]()}
+        }
+        if (arguments == ["clear"]) {
+            make _ := self["_write_history"]([])
+            yield {"cleared": true}
+        }
+        # py-stmt: raise TerminalInputError('usage: history [show|clear]')
+    }
+    if (command == "alias") {
+        if (not arguments) {
+            yield {"aliases": self["config"]["aliases"]}
+        }
+        vary name := arguments[0]
+        if (not _ALIAS_NAME["fullmatch"](name)) {
+            # py-stmt: raise TerminalInputError('alias name must match ' + _ALIAS_NAME.pattern)
+        }
+        if (name in self["_reserved_aliases"]) {
+            # py-stmt: raise TerminalInputError('alias name is reserved: ' + name)
+        }
+        if (len(arguments) == 1) {
+            vary target := self["config"]["aliases"]["get"](name)
+            if (target == nothing) {
+                # py-stmt: raise TerminalInputError('unknown alias: ' + name)
+            }
+            yield {"name": name, "command": target}
+        }
+        vary target := arguments[slice_range(1, nothing)]
+        if any("(token in _SECRET_OPTIONS or any((token.casefold().startswith(flag + '=') for flag in _SECRET_OPTIONS)) for token in target)") {
+            # py-stmt: raise TerminalInputError('aliases cannot store secret-bearing options')
+        }
+        make previous := self["config"]["aliases"]["get"](name)
+        # py-assign: self.config['aliases'][name] = target
+        vary _tmp_assign := target
+        # py-try
+        make expanded := self["_expand_alias"]([name])
+        if (self["registry"]["resolve"](expanded) == nothing) {
+            # py-stmt: raise TerminalInputError('alias target must resolve to a registered Dak command')
+        }
+        # py-except Exception
+        if (previous == nothing) {
+            make _ := self["config"]["aliases"]["pop"](name, nothing)
+        } else {
+            # py-assign: self.config['aliases'][name] = previous
+            vary _tmp_assign := previous
+        }
+        # py-stmt: raise
+        make _ := self["_save_config"]()
+        yield {"name": name, "command": target, "saved": true}
+    }
+    if (command == "unalias") {
+        if (len(arguments) != 1) {
+            # py-stmt: raise TerminalInputError('usage: unalias NAME')
+        }
+        vary name := arguments[0]
+        if (not (name in self["config"]["aliases"])) {
+            # py-stmt: raise TerminalInputError('unknown alias: ' + name)
+        }
+        # py-stmt: del self.config['aliases'][name]
+        make _ := self["_save_config"]()
+        yield {"name": name, "removed": true}
+    }
+    if (command == "config") {
+        if ((arguments == ["show"]) or (not arguments)) {
+            yield {"schema": self["config"]["schema"], "prompt": self["config"]["prompt"], "history_limit": self["config"]["history_limit"], "aliases": len(self["config"]["aliases"])}
+        }
+        if ((len(arguments) != 3) or (arguments[0] != "set")) {
+            # py-stmt: raise TerminalInputError('usage: config set prompt VALUE | config set history_limit VALUE')
+        }
+        # py-assign: key, value = (arguments[1], arguments[2])
+        vary _tmp_assign := [arguments[1], arguments[2]]
+        make key := _tmp_assign[0]
+        make value := _tmp_assign[1]
+        if (key == "prompt") {
+            if ((not ((1 <= len(value)) and (len(value) <= 40))) or any("(ord(char) < 32 or ord(char) == 127 for char in value)")) {
+                # py-stmt: raise TerminalInputError('prompt must be 1-40 printable characters')
+            }
+            # py-assign: self.config['prompt'] = value
+            vary _tmp_assign := value
+        } else {
+            if (key == "history_limit") {
+                # py-try
+                make limit := int(value)
+                # py-except ValueError
+                # py-stmt: raise TerminalInputError('history_limit must be an integer') from error
+                if (not ((0 <= limit) and (limit <= MAX_HISTORY_ENTRIES))) {
+                    # py-stmt: raise TerminalInputError('history_limit must be between 0 and 10000')
+                }
+                # py-assign: self.config['history_limit'] = limit
+                vary _tmp_assign := limit
+            } else {
+                # py-stmt: raise TerminalInputError('unknown config key: ' + key)
+            }
+        }
+        make _ := self["_save_config"]()
+        yield {"updated": key, "value": self["config"][key]}
+    }
+    yield nothing
+}
+
+craft TerminalService__execute(self, line) {
+    make original_tokens := _tokenize(line)
+    if (not original_tokens) {
+        yield {"schema": RESULT_SCHEMA, "empty": true}
+    }
+    make tokens := self["_expand_alias"](original_tokens)
+    # py-try
+    make local_result := self["_local_command"](tokens)
+    if (local_result != nothing) {
+        vary result := local_result
+        vary command_path := [tokens[0]]
+    } else {
+        make resolved := self["registry"]["resolve"](tokens)
+        if (resolved == nothing) {
+            # py-stmt: raise TerminalInputError('unknown command: ' + tokens[0] + '. Run help to list supported commands.')
+        }
+        # py-assign: command, arguments = resolved
+        vary _tmp_assign := resolved
+        make command := _tmp_assign[0]
+        make arguments := _tmp_assign[1]
+        vary command_path := list(command["path"])
+        vary result := command["handler"](arguments)
+    }
+    # py-except Exception
+    if record_history {
+        make _ := self["_record_history"](original_tokens, "failed")
+    }
+    # py-stmt: raise
+    if (record_history and (tokens != ["history", "clear"])) {
+        make _ := self["_record_history"](original_tokens, "completed")
+    }
+    yield {"schema": RESULT_SCHEMA, "command": command_path, "result": result}
+}
+
+craft run_interactive(service) {
+    # Run the line-oriented terminal until exit, EOF or an interrupt.
+    make terminal := (service or TerminalService())
+    # py-try
+    # py-import: import readline
+    craft complete(text, state) {
+        make line := readline["get_line_buffer"]()
+        make start := readline["get_begidx"]()
+        make matches := terminal["completion_candidates"](line[slice_range(0, start)], text)
+        yield pick((state < len(matches)), matches[state], nothing)
+    }
+
+    make _ := readline["set_completer"](complete)
+    make _ := readline["parse_and_bind"]("tab: complete")
+    # py-except (ImportError, AttributeError)
+    # pass
+    emit "Dak Extended Terminal — trusted commands only. Run help for commands."
+    while true {
+        # py-try
+        make line := input((terminal["prompt"] + "> "))
+        # py-except EOFError
+        emit ""
+        yield 0
+        # py-except KeyboardInterrupt
+        emit ""
+        yield 130
+        if (not line["strip"]()) {
+            continue
+        }
+        # py-try
+        make response := terminal["execute"](line)
+        # py-except (OSError, RuntimeError, TypeError, ValueError, ImportError)
+        emit ("error: " + str(error))
+        continue
+        make payload := response["get"]("result")
+        if (isinstance(payload, dict) and (payload["get"]("exit") == true)) {
+            emit payload["get"]("message", "Goodbye.")
+            yield 0
+        }
+        if (payload != nothing) {
+            emit json["dumps"](payload, false, 2, false)
+        }
+    }
+}

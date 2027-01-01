@@ -1,0 +1,71 @@
+# VentuSample Studio semantic tree; sample editing and DSP remain owned by audio-domain services.
+import "audio_shell.rpr" as audio
+
+export make VENTUSAMPLE_VIEW_SCHEMA := "reaper.ventusample-studio-view.v1"
+
+export craft navigation_catalog() {
+    yield [
+        ["overview", "Session overview", "ventu.session.read"],
+        ["generator", "Generator", "ventu.generator.configure"],
+        ["samples", "Sample library", "ventu.sample.catalog.read"],
+        ["arrangement", "Arrangement", "ventu.arrangement.edit"],
+        ["plugin_rack", "Plugin rack", "ventu.plugin.inspect"],
+        ["audio_matrix", "Audio matrix", "ventu.routing.edit"],
+        ["spectrum", "Spectrum", "ventu.audio.telemetry.read"],
+        ["mastering", "Mastering", "ventu.mastering.configure"],
+        ["presets", "Presets", "ventu.preset.local.manage"],
+        ["render_queue", "Offline render queue", "ventu.render.offline"],
+        ["telemetry", "Audio telemetry", "ventu.audio.telemetry.read"],
+        ["settings", "Studio preferences", "ventu.preferences.write"]
+    ]
+}
+
+export craft view_nodes() {
+    yield [
+        ["vs.root", "", "audio_studio", "shell", "VentuSample Studio", "", "visible", 0],
+        ["vs.rail", "vs.root", "navigation_rail", "global_rail", "Audio workspaces", "", "visible", 1],
+        ["vs.header", "vs.root", "command_header", "command_header", "Session, tempo and transport context", "Ctrl+K", "visible", 2],
+        ["vs.command", "vs.header", "command_palette", "command_header", "Studio command palette", "Ctrl+K", "closed", 3],
+        ["vs.primary", "vs.root", "primary_surface", "section_primary", "Samples, generator and arrangement", "", "visible", 4],
+        ["vs.timeline", "vs.primary", "arrangement_timeline", "section_primary", "Arrangement timeline", "", "available", 5],
+        ["vs.samples", "vs.primary", "sample_browser", "section_primary", "Local sample browser", "", "available", 6],
+        ["vs.inspector", "vs.root", "context_inspector", "section_inspector", "Signal chain and selected region", "", "visible", 7],
+        ["vs.routing", "vs.root", "routing_matrix", "graph_mode", "Audio routing graph", "", "available", 8],
+        ["vs.render", "vs.root", "render_queue", "bottom_drawer", "Offline render queue", "Ctrl+J", "collapsed", 9],
+        ["vs.meters", "vs.root", "meter_panel", "section_inspector", "Measured audio levels", "", "available", 10],
+        ["vs.status", "vs.root", "status_bar", "status_bar", "Sample rate and render state", "", "visible", 0]
+    ]
+}
+
+export craft navigation_valid() {
+    each item in navigation_catalog() {
+        when not audio["page_valid"](item[0]) { yield false }
+        when audio["page_capability"](item[0]) != item[2] { yield false }
+    }
+    yield size(navigation_catalog()) == 12
+}
+
+export craft view_model_valid() {
+    make nodes := view_nodes()
+    when kind(nodes) != "list" or size(nodes) != 12 { yield false }
+    vary ids := []
+    vary focus := []
+    each node in nodes {
+        when kind(node) != "list" or size(node) != 8 { yield false }
+        when contains(ids, node[0]) { yield false }
+        when node[1] != "" and not contains(ids, node[1]) { yield false }
+        when size(trim(node[4])) == 0 { yield false }
+        when node[7] > 0 and contains(focus, node[7]) { yield false }
+        when node[7] > 0 { change focus := push(focus, node[7]) }
+        change ids := push(ids, node[0])
+    }
+    yield navigation_valid()
+}
+
+export craft action_decision(page, action, capability_granted, scope, confirmed) {
+    yield audio["action_decision"](page, action, capability_granted, scope, confirmed)
+}
+
+export craft callback_admission(callback_profile) {
+    yield audio["audio_callback_admission"](callback_profile)
+}

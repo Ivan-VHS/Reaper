@@ -1,0 +1,162 @@
+# K3-PAD, K3-RAW and coefficient-vector operations.
+# This file preserves the separate grammar boundaries of the Python K3 API.
+# Canonical K3 words, PAD imports and RAW structural operands are not mixed.
+
+import "k3_radix_arithmetic.rpr" as arithmetic
+
+export craft k3_dialect_drop_first(value) {
+    vary result := ""
+    vary index := 1
+    loop while index < size(value) {
+        change result := result ++ value[index]
+        change index := index + 1
+    }
+    yield result
+}
+
+export craft k3_dialect_drop_last(value) {
+    vary result := ""
+    vary index := 0
+    loop while index < size(value) - 1 {
+        change result := result ++ value[index]
+        change index := index + 1
+    }
+    yield result
+}
+
+export craft k3_pad_parse_group(group, index) {
+    assert(kind(group) == "text" and size(group) >= 1 and size(group) <= 3,
+        "K3-PAD-E001: each group must contain 1..3 decimal digits")
+    make digits := "0123456789"
+    vary offset := 0
+    loop while offset < size(group) {
+        assert(contains(digits, group[offset]),
+            "K3-PAD-E002: group contains a non-decimal digit")
+        change offset := offset + 1
+    }
+    make value := to_int(group)
+    when index == 0 {
+        assert(value != 0,
+            "K3-PAD-E003: most-significant group must be nonzero")
+    }
+    yield value
+}
+
+export craft k3_parse_pad(word) {
+    assert(kind(word) == "text",
+        "K3-PAD-E004: word must be text")
+    assert(word != "",
+        "K3-PAD-E005: empty text is not a K3-PAD word")
+
+    make negative := starts_with(word, "-")
+    vary body := word
+    when negative {
+        change body := k3_dialect_drop_first(body)
+    }
+    assert(body != "",
+        "K3-PAD-E006: sign must be followed by groups")
+    when body == "0" {
+        assert(not negative,
+            "K3-PAD-E007: negative zero is not canonical")
+        yield 0
+    }
+
+    make implicit_zero := ends_with(body, "k")
+    vary explicit := body
+    when implicit_zero {
+        change explicit := k3_dialect_drop_last(explicit)
+    }
+    make groups := split(explicit, "k")
+    vary total := 0
+    vary index := 0
+    vary final_group := 0
+    each group in groups {
+        make parsed := k3_pad_parse_group(group, index)
+        change final_group := parsed
+        change total := total * 1000 + parsed
+        change index := index + 1
+    }
+    assert(index > 0,
+        "K3-PAD-E008: at least one explicit group is required")
+    when not implicit_zero {
+        assert(final_group != 0,
+            "K3-PAD-E009: zero low group requires terminal k")
+    } otherwise {
+        change total := total * 1000
+    }
+    when negative { change total := 0 - total }
+    yield total
+}
+
+export craft k3_raw_group(group, index, count) {
+    assert(kind(group) == "text" and size(group) >= 1 and size(group) <= 3,
+        "K3-RAW-E001: raw group must contain 1..3 digits")
+    make digits := "0123456789"
+    vary offset := 0
+    loop while offset < size(group) {
+        assert(contains(digits, group[offset]),
+            "K3-RAW-E002: raw group contains a non-decimal digit")
+        change offset := offset + 1
+    }
+    assert(group == "0" or group[0] != "0",
+        "K3-RAW-E003: raw groups must use canonical decimal spelling")
+    make value := to_int(group)
+    when index == 0 and count > 1 {
+        assert(value != 0,
+            "K3-RAW-E004: most-significant raw group must be nonzero")
+    }
+    yield value
+}
+
+export craft k3_parse_raw(word) {
+    assert(kind(word) == "text",
+        "K3-RAW-E005: operand must be text")
+    assert(word != "" and not starts_with(word, "-") and
+           not ends_with(word, "k"),
+        "K3-RAW-E006: raw operand must be non-empty, unsigned and explicit")
+    make groups := split(word, "k")
+    vary result := []
+    vary index := 0
+    each group in groups {
+        make value := k3_raw_group(group, index, size(groups))
+        change result := push(result, value)
+        change index := index + 1
+    }
+    yield result
+}
+
+export craft k3_to_groups(value) {
+    make number := arithmetic["k3_integer"](value, "value")
+    when number == 0 { yield [0] }
+    vary magnitude := number
+    when magnitude < 0 {
+        change magnitude := 0 - magnitude
+    }
+    vary result := []
+    loop while magnitude > 0 {
+        make pair := divmod_euclidean(magnitude, 1000)
+        change magnitude := pair[0]
+        change result := push(result, pair[1])
+        assert(size(result) <= 1024,
+            "K3-E002: depth exceeds the supported Reaper group budget")
+    }
+    yield result
+}
+
+export craft k3_evaluate_coefficients(coefficients) {
+    assert(kind(coefficients) == "list",
+        "K3-E004: coefficients must be a list")
+    vary total := 0
+    vary place := 1
+    each coefficient in coefficients {
+        make value := arithmetic["k3_integer"](coefficient, "coefficient")
+        change total := total + value * place
+        change place := place * 1000
+    }
+    yield total
+}
+
+export craft k3_normalize(coefficients) {
+    make total := k3_evaluate_coefficients(coefficients)
+    yield arithmetic["k3_format"](total)
+}

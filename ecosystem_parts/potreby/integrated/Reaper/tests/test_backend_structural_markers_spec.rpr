@@ -1,0 +1,35 @@
+# Converted from Python: integrated/Reaper/tests/test_backend_structural_markers_spec.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class BackendStructuralMarkerContractTests(unittest.TestCase)
+craft BackendStructuralMarkerContractTests__test_machine_contract_declares_exact_marker_roles_as_specified(self) {
+    make contract := json["loads"](((ROOT / "language") / "language-canon.v1.json")["read_text"]("utf-8"))
+    make markers := contract["surface"]["structural_markers"]
+    make _ := self["assertEqual"](markers["status"], "specified")
+    make _ := self["assertEqual"]("{item['lexeme']: item['role'] for item in markers['markers']}", {"-": "backend-binding", ":": "aggregate-constructor", "--": "class-stack-prefix"})
+    make _ := self["assertTrue"](all("(item['status'] == 'specified' for item in markers['markers'])"))
+}
+
+craft BackendStructuralMarkerContractTests__test_feature_registry_keeps_markers_out_of_implemented_state(self) {
+    make registry := json["loads"](((ROOT / "language") / "features.json")["read_text"]("utf-8"))
+    make expected := ["REAPER-BSM-001", "REAPER-BSM-002", "REAPER-BSM-003"]
+    make features := "{item['id']: item for item in registry['features']}"
+    make _ := self["assertTrue"]((expected <= features["keys"]()))
+    make _ := self["assertTrue"](all("(features[item]['status'] == 'specified' for item in expected)"))
+}
+
+craft BackendStructuralMarkerContractTests__test_spec_has_a_clear_non_executable_boundary(self) {
+    make spec := ((ROOT / "docs") / "BACKEND_STRUCTURAL_MARKERS_V1.md")["read_text"]("utf-8")
+    make _ := self["assertIn"]("implemented grammar profile v1 does not accept", spec)
+    make _ := self["assertIn"]("No backend may receive a raw marker", spec)
+    make _ := self["assertIn"]("Promotion gates", spec)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

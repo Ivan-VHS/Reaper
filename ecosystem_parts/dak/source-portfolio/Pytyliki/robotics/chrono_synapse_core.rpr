@@ -1,0 +1,276 @@
+# CHRONO-SYNAPSE v1 — bounded, deterministic resonance math.
+# This module consumes already-authorized metadata only. It does not access
+# physical sensors, input devices, clocks, networks, storage or audio devices.
+export make CHRONO_SYNAPSE_SCHEMA := "chrono-synapse.resonance-node.v1"
+export make CHRONO_SYNAPSE_Q15_ONE := 32768
+export make CHRONO_SYNAPSE_HASH_MODULUS := 4294967296
+
+export craft chrono_integer(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and
+        value >= minimum and value <= maximum
+}
+
+# Packet: [timestamp_us, cadence_millihz, entropy_q15, device_mask].
+# Device mask: 1 = desktop, 2 = mobile. No key values or text are accepted.
+export craft chrono_validate_packet(packet) {
+    when kind(packet) != "list" or size(packet) != 4 {
+        yield "invalid_shape"
+    }
+    when not chrono_integer(packet[0], 1, 9223372036854775807) or
+         not chrono_integer(packet[1], 0, 240000) or
+         not chrono_integer(packet[2], 0, CHRONO_SYNAPSE_Q15_ONE) or
+         not chrono_integer(packet[3], 1, 2) {
+        yield "out_of_range"
+    }
+    yield "valid"
+}
+
+# Monotonic interval in microseconds. Values outside the declared operating
+# range are rejected; they are never silently clamped into valid evidence.
+export craft chrono_period_us(previous_timestamp_us, timestamp_us) {
+    when not chrono_integer(previous_timestamp_us, 1, 9223372036854775807) or
+         not chrono_integer(timestamp_us, 1, 9223372036854775807) or
+         timestamp_us <= previous_timestamp_us {
+        yield [1, 0]
+    }
+    make period := timestamp_us - previous_timestamp_us
+    when period < 1000 or period > 2000000 {
+        yield [2, period]
+    }
+    yield [0, period]
+}
+
+# Deterministic Q15 EMA. alpha_q15 is explicit and bounded.
+export craft chrono_ema_q15(previous_q15, sample_q15, alpha_q15) {
+    when not chrono_integer(previous_q15, 0, CHRONO_SYNAPSE_Q15_ONE) or
+         not chrono_integer(sample_q15, 0, CHRONO_SYNAPSE_Q15_ONE) or
+         not chrono_integer(alpha_q15, 1, CHRONO_SYNAPSE_Q15_ONE) {
+        yield [1, 0]
+    }
+    make delta := sample_q15 - previous_q15
+    make next := previous_q15 + ((delta * alpha_q15) // CHRONO_SYNAPSE_Q15_ONE)
+    yield [0, next]
+}
+
+# Inverted smoothstep maps low entropy drift to high resonance weight.
+export craft chrono_weight_q15(entropy_q15) {
+    when not chrono_integer(entropy_q15, 0, CHRONO_SYNAPSE_Q15_ONE) {
+        yield [1, 0]
+    }
+    make x := CHRONO_SYNAPSE_Q15_ONE - entropy_q15
+    make scaled_x := x * 100
+    when scaled_x <= (5 * CHRONO_SYNAPSE_Q15_ONE) {
+        yield [0, 0]
+    }
+    when scaled_x >= (95 * CHRONO_SYNAPSE_Q15_ONE) {
+        yield [0, CHRONO_SYNAPSE_Q15_ONE]
+    }
+    make t := (scaled_x - (5 * CHRONO_SYNAPSE_Q15_ONE)) // 90
+    make numerator := t * t * ((3 * CHRONO_SYNAPSE_Q15_ONE) - (2 * t))
+    make weight := numerator // (CHRONO_SYNAPSE_Q15_ONE * CHRONO_SYNAPSE_Q15_ONE)
+    yield [0, weight]
+}
+
+# Integer approximation of cadence * golden-ratio fraction, mapped to a
+# bounded 0..12500 us swing domain. This is a modulation offset, not timing
+# authority for an input or audio callback.
+export craft chrono_swing_offset_us(cadence_millihz) {
+    when not chrono_integer(cadence_millihz, 0, 240000) {
+        yield [1, 0]
+    }
+    make fraction_ppm := ((cadence_millihz * 618034) // 1000) % 1000000
+    yield [0, (fraction_ppm * 12500) // 1000000]
+}
+
+# Arithmetic-only 32-bit bitwise helpers keep this reference module inside
+# the supported Reaper source grammar; native C17 uses actual bitwise ops.
+export craft chrono_xor32(left, right) {
+    when not chrono_integer(left, 0, 4294967295) or
+         not chrono_integer(right, 0, 4294967295) {
+        yield [1, 0]
+    }
+    vary a := left
+    vary b := right
+    vary place := 1
+    vary result := 0
+    vary bit_index := 0
+    vary a_bit := 0
+    vary b_bit := 0
+    loop while bit_index < 32 {
+        change a_bit := a % 2
+        change b_bit := b % 2
+        when a_bit != b_bit {
+            change result := result + place
+        }
+        change a := a // 2
+        change b := b // 2
+        change place := place * 2
+        change bit_index := bit_index + 1
+    }
+    yield [0, result]
+}
+
+export craft chrono_or32(left, right) {
+    when not chrono_integer(left, 0, 4294967295) or
+         not chrono_integer(right, 0, 4294967295) {
+        yield [1, 0]
+    }
+    vary a := left
+    vary b := right
+    vary place := 1
+    vary result := 0
+    vary bit_index := 0
+    vary a_bit := 0
+    vary b_bit := 0
+    loop while bit_index < 32 {
+        change a_bit := a % 2
+        change b_bit := b % 2
+        when a_bit != 0 or b_bit != 0 {
+            change result := result + place
+        }
+        change a := a // 2
+        change b := b // 2
+        change place := place * 2
+        change bit_index := bit_index + 1
+    }
+    yield [0, result]
+}
+
+# FNV-1a is used only as a deterministic non-cryptographic grouping token.
+export craft chrono_fnv1a_byte(hash, byte_value) {
+    make folded := chrono_xor32(hash, byte_value)
+    when folded[0] != 0 {
+        yield [1, 0]
+    }
+    yield [0, (folded[1] * 16777619) % CHRONO_SYNAPSE_HASH_MODULUS]
+}
+
+export craft chrono_node_hash(period_us, device_mask) {
+    vary hash := 2166136261
+    vary remaining := period_us
+    vary byte_result := chrono_fnv1a_byte(hash, device_mask)
+    change hash := byte_result[1]
+    change byte_result := chrono_fnv1a_byte(hash, remaining % 256)
+    change hash := byte_result[1]
+    change remaining := remaining // 256
+    change byte_result := chrono_fnv1a_byte(hash, remaining % 256)
+    change hash := byte_result[1]
+    change remaining := remaining // 256
+    change byte_result := chrono_fnv1a_byte(hash, remaining % 256)
+    change hash := byte_result[1]
+    change remaining := remaining // 256
+    change byte_result := chrono_fnv1a_byte(hash, remaining % 256)
+    change hash := byte_result[1]
+    change remaining := remaining // 256
+    change byte_result := chrono_fnv1a_byte(hash, remaining % 256)
+    change hash := byte_result[1]
+    change remaining := remaining // 256
+    change byte_result := chrono_fnv1a_byte(hash, remaining % 256)
+    change hash := byte_result[1]
+    change remaining := remaining // 256
+    change byte_result := chrono_fnv1a_byte(hash, remaining % 256)
+    change hash := byte_result[1]
+    change remaining := remaining // 256
+    change byte_result := chrono_fnv1a_byte(hash, remaining % 256)
+    change hash := byte_result[1]
+    yield hash
+}
+
+export craft chrono_cluster_hash(period_us, device_mask) {
+    when not chrono_integer(period_us, 1000, 2000000) or
+         not chrono_integer(device_mask, 1, 2) {
+        yield [1, 0]
+    }
+    vary hash := 2166136261
+    vary remaining := period_us
+    vary byte_result := chrono_fnv1a_byte(hash, remaining % 256)
+    change hash := byte_result[1]
+    change remaining := remaining // 256
+    change byte_result := chrono_fnv1a_byte(hash, remaining % 256)
+    change hash := byte_result[1]
+    change remaining := remaining // 256
+    change byte_result := chrono_fnv1a_byte(hash, remaining % 256)
+    change hash := byte_result[1]
+    change remaining := remaining // 256
+    change byte_result := chrono_fnv1a_byte(hash, remaining % 256)
+    change hash := byte_result[1]
+    change remaining := remaining // 256
+    change byte_result := chrono_fnv1a_byte(hash, remaining % 256)
+    change hash := byte_result[1]
+    change remaining := remaining // 256
+    change byte_result := chrono_fnv1a_byte(hash, remaining % 256)
+    change hash := byte_result[1]
+    change remaining := remaining // 256
+    change byte_result := chrono_fnv1a_byte(hash, remaining % 256)
+    change hash := byte_result[1]
+    change remaining := remaining // 256
+    change byte_result := chrono_fnv1a_byte(hash, remaining % 256)
+    change hash := byte_result[1]
+    change byte_result := chrono_fnv1a_byte(hash, device_mask)
+    change hash := byte_result[1]
+    yield [0, hash]
+}
+
+# Node: [node_id, weight_q15, swing_offset_us, cluster_hash].
+export craft chrono_resonance_node(packet, previous_timestamp_us, previous_entropy_q15) {
+    make packet_state := chrono_validate_packet(packet)
+    when packet_state != "valid" {
+        yield [1, packet_state]
+    }
+    make period_result := chrono_period_us(previous_timestamp_us, packet[0])
+    when period_result[0] != 0 {
+        yield [period_result[0], "period_rejected"]
+    }
+    make entropy_result := chrono_ema_q15(
+        previous_entropy_q15, packet[2], 4588
+    )
+    when entropy_result[0] != 0 {
+        yield [1, "entropy_rejected"]
+    }
+    make weight_result := chrono_weight_q15(entropy_result[1])
+    make swing_result := chrono_swing_offset_us(packet[1])
+    make cluster_result := chrono_cluster_hash(period_result[1], packet[3])
+    when weight_result[0] != 0 or swing_result[0] != 0 or cluster_result[0] != 0 {
+        yield [1, "node_derivation_failed"]
+    }
+    make node_id := chrono_node_hash(period_result[1], packet[3])
+    yield [0, [node_id, weight_result[1], swing_result[1], cluster_result[1]]]
+}
+
+# Desktop/mobile weighted fusion: [node_id, weight_q15, swing_offset_us, cluster_hash].
+# Fusing is pure; pairing, transport, capability checks and freshness belong to
+# the DAK host and must be verified before calling this function.
+export craft chrono_fuse_nodes(desktop, mobile) {
+    when kind(desktop) != "list" or size(desktop) != 4 or
+         kind(mobile) != "list" or size(mobile) != 4 {
+        yield [1, "invalid_node_shape"]
+    }
+    when not chrono_integer(desktop[0], 0, 4294967295) or
+         not chrono_integer(mobile[0], 0, 4294967295) or
+         not chrono_integer(desktop[1], 0, CHRONO_SYNAPSE_Q15_ONE) or
+         not chrono_integer(mobile[1], 0, CHRONO_SYNAPSE_Q15_ONE) or
+         not chrono_integer(desktop[2], 0, 12500) or
+         not chrono_integer(mobile[2], 0, 12500) or
+         not chrono_integer(desktop[3], 0, 4294967295) or
+         not chrono_integer(mobile[3], 0, 4294967295) {
+        yield [1, "invalid_node_value"]
+    }
+    vary fused := ((desktop[1] * 21299) + (mobile[1] * 11469)) // CHRONO_SYNAPSE_Q15_ONE
+    make phase_delta := desktop[2] - mobile[2]
+    make phase_locked := phase_delta > -1800 and phase_delta < 1800
+    when phase_locked {
+        change fused := (fused * 5) // 4
+    }
+    when fused > CHRONO_SYNAPSE_Q15_ONE {
+        change fused := CHRONO_SYNAPSE_Q15_ONE
+    }
+    make node_id_result := chrono_xor32(desktop[0], mobile[0])
+    make cluster_result := chrono_or32(desktop[3], mobile[3])
+    when node_id_result[0] != 0 or cluster_result[0] != 0 {
+        yield [1, "node_fusion_failed"]
+    }
+    make node_id := node_id_result[1]
+    make swing := (desktop[2] + mobile[2]) // 2
+    make cluster := cluster_result[1]
+    yield [0, [node_id, fused, swing, cluster, phase_locked]]
+}

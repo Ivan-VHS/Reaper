@@ -1,0 +1,14 @@
+import "workstation_affect_profile.rpr" as affect
+
+make readable := ["readable", 65, 90, 55, 100]
+make terse := ["terse", 20, 35, 30, 100]
+assert(affect["diagnostic_profile_valid"](readable), "valid diagnostic profile")
+assert(affect["diagnostic_profile_valid"](terse), "valid terse profile")
+assert(not affect["diagnostic_profile_valid"](["bad", 101, 50, 50, 100]), "axis upper bound enforced")
+assert(affect["presentation_decision"](readable, true, "partial", "user_session") == "allow-read-only-presentation", "partial evidence may be explained with uncertainty visible")
+assert(affect["presentation_decision"](readable, false, "complete", "user_session") == "deny-implicit-profile-selection", "profile must be explicitly selected")
+assert(affect["presentation_decision"](["short", 20, 20, 20, 40], true, "unknown", "user_session") == "deny-hidden-uncertainty", "unknown evidence cannot be styled as certain")
+assert(affect["presentation_decision"](readable, true, "complete", "kernel") == "deny-scope", "presentation stays in user session")
+assert(affect["evidence_value_preserved"](4200, 4200), "display layer preserves measured value")
+assert(not affect["evidence_value_preserved"](4200, 4199), "display layer cannot rewrite measured value")
+emit "PYTYLIKI_AFFECT_PRESENTATION:PASS"

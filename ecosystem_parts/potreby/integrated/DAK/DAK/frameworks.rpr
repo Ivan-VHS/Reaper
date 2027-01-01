@@ -1,0 +1,96 @@
+# Converted from Python: integrated/DAK/DAK/frameworks.py
+# Target language: Reaper (.rpr)
+
+# Optional desktop-framework planner for DAK's Mora shell.
+#
+# The registry describes opt-in integrations. It never imports toolkits or installs
+# packages. The primary shell remains Qt Widgets; GPU tools remain process-isolated.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from collections.abc import Iterable
+# class DesktopFrameworkError(ValueError)
+# Raised when a desktop integration plan violates the shell contract.
+# class DesktopFramework
+# py-ann: framework_id: str
+# py-ann: package: str
+# py-ann: role: str
+make dependencies := []
+make process := "shell"
+make primary := false
+make forbidden := false
+# class DesktopPlan
+# py-ann: ordered_frameworks: tuple[str, ...]
+# py-ann: packages: tuple[str, ...]
+# py-ann: isolated_processes: tuple[str, ...]
+make DEFAULT_FRAMEWORKS := [DesktopFramework("native-ui", "PySide6", "primary-widget-toolkit", true), DesktopFramework("plots", "pyqtgraph", "optional-plotting", ["native-ui"]), DesktopFramework("gpu-tools", "dearpygui", "diagnostic-visualization", "separate-process"), DesktopFramework("terminal-ui", "textual", "recovery-terminal"), DesktopFramework("terminal-render", "rich", "terminal-rendering", ["terminal-ui"]), DesktopFramework("command-input", "prompt-toolkit", "terminal-input", ["terminal-ui"]), DesktopFramework("windows-native", "pywin32", "platform-adapter", "adapter-process"), DesktopFramework("native-ffi", "cffi", "reviewed-native-abi", "adapter-process"), DesktopFramework("macos-native", "pyobjc-framework-Cocoa", "platform-adapter", "adapter-process"), DesktopFramework("webview-shell", "webview", "browser-shell", true), DesktopFramework("electron-shell", "electron", "browser-shell", true)]
+craft plan_desktop_frameworks(selected) {
+    make items := tuple(catalog)
+    make by_id := {}
+    each item in items {
+        if ((not item["framework_id"]) or (item["framework_id"] in by_id)) {
+            # py-stmt: raise DesktopFrameworkError('framework ids must be unique and non-empty')
+        }
+        # py-assign: by_id[item.framework_id] = item
+        vary _tmp_assign := item
+    }
+    make requested := tuple(selected)
+    if (len(set(requested)) != len(requested)) {
+        # py-stmt: raise DesktopFrameworkError('duplicate framework selection')
+    }
+    make closure := set()
+    craft include(key) {
+        make item := by_id["get"](key)
+        if (item == nothing) {
+            # py-stmt: raise DesktopFrameworkError(f'unknown framework: {key}')
+        }
+        if item["forbidden"] {
+            # py-stmt: raise DesktopFrameworkError(f'{key} is forbidden in the Mora shell')
+        }
+        if (key in closure) {
+            yield nothing
+        }
+        make _ := closure["add"](key)
+        each dependency in item["dependencies"] {
+            make _ := include(dependency)
+        }
+    }
+
+    each key in requested {
+        make _ := include(key)
+    }
+    make primaries := "[item.framework_id for item in items if item.framework_id in closure and item.primary]"
+    if (len(primaries) > 1) {
+        # py-stmt: raise DesktopFrameworkError('a desktop session may select only one primary widget toolkit')
+    }
+    make ordered := []
+    make state := {}
+    craft visit(key) {
+        make status := state["get"](key, 0)
+        if (status == 1) {
+            # py-stmt: raise DesktopFrameworkError(f'dependency cycle at {key}')
+        }
+        if (status == 2) {
+            yield nothing
+        }
+        # py-assign: state[key] = 1
+        vary _tmp_assign := 1
+        each dependency in by_id[key]["dependencies"] {
+            make _ := visit(dependency)
+        }
+        # py-assign: state[key] = 2
+        change _tmp_assign := 2
+        make _ := ordered["append"](key)
+    }
+
+    each key in items {
+        if (key["framework_id"] in closure) {
+            make _ := visit(key["framework_id"])
+        }
+    }
+    make packages := tuple("(by_id[key].package for key in ordered)")
+    if (len(packages) > max_packages) {
+        # py-stmt: raise DesktopFrameworkError('desktop framework selection exceeds package budget')
+    }
+    make isolated := tuple("(key for key in ordered if by_id[key].process in {'separate-process', 'adapter-process'})")
+    yield DesktopPlan(tuple(ordered), packages, isolated)
+}

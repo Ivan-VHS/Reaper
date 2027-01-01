@@ -1,0 +1,9 @@
+make SCHEMA := "reaper.web-surface-manifest.v1"
+make SOURCES := [
+    ["control-center/index.html", "web-surfaces/control-center-index.rpr", "web.kungen.control-center-index", "2834a486b562d7801ca457bafc9a20718d8684eebc577f4f0fc30f359ae2d414", "Ivan-VHS · System Control Center"],
+    ["mini-apps/index.html", "web-surfaces/mini-apps-index.rpr", "web.kungen.mini-apps-index", "0734a3b74ba52a50a1cd0629532a6a37a8899e44c149ede0a3223cc83f650bb8", "KUNGEN Dojo Kit"]
+]
+export craft source_count() { yield size(SOURCES) }
+export craft sources() { yield SOURCES }
+export craft find(path) { each row in SOURCES { when row[0] == path { yield row } } yield nothing }
+export craft validate() { vary seen := [] each row in SOURCES { when contains(seen, row[0]) { yield false } change seen := push(seen, row[0]) } yield size(seen) == size(SOURCES) }

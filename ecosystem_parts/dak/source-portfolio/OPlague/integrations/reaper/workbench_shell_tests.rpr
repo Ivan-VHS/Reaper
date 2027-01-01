@@ -1,0 +1,58 @@
+import "workbench_shell.rpr" as shell
+
+assert(shell["screen_valid"]("drivers"), "driver inspection page")
+assert(shell["screen_valid"]("dll_inspector"), "DLL inspection page")
+assert(not shell["screen_valid"]("driver-installer"), "no installer page")
+assert(shell["action_decision"]("dll_inspector", "inspect-exports", true, "user_session") == "dispatch-static-inspector", "static PE inspection dispatch")
+assert(shell["action_decision"]("drivers", "inspect-udrv", true, "kernel") == "deny-scope", "OPlague UI cannot request kernel mutation")
+assert(shell["forbidden_operation"]("driver.install") == "deny-non-inspection-operation", "driver install denied")
+assert(shell["forbidden_operation"]("dll.load") == "deny-non-inspection-operation", "native DLL loading denied")
+assert(shell["forbidden_operation"]("archive.extract") == "deny-non-inspection-operation", "package extraction denied")
+assert(shell["forbidden_operation"]("network.fetch") == "deny-non-inspection-operation", "network access denied")
+make budget := [65536, 128, 129, 1048576, false]
+assert(shell["package_budget_valid"](budget), "bounded package descriptor")
+assert(shell["package_inspection_decision"](budget, false, false) == "dispatch-bounded-read-only-inspection", "read-only package inspection accepted")
+assert(shell["package_inspection_decision"](budget, true, false) == "deny-encrypted-entry", "encrypted package entry denied")
+assert(shell["package_inspection_decision"](budget, false, true) == "deny-extraction", "extraction denied")
+assert(shell["dll_inspection_decision"](false, 1048576, 128) == "dispatch-static-pe-inspector", "static PE inspection")
+assert(shell["dll_inspection_decision"](true, 1048576, 128) == "deny-native-load", "DLL load denied")
+assert(shell["driver_identity_valid"](["PCI\\VEN_1234", "x64", "signed", 4096, true]), "driver identity evidence")
+assert(not shell["driver_identity_valid"](["", "x64", "signed", 4096, true]), "empty driver identity denied")
+assert(shell["compatibility_verdict"](true, true, true, true) == "static-match-only", "compatibility remains a static verdict")
+assert(shell["compatibility_verdict"](true, true, false, true) == "incompatible", "hardware ID mismatch is incompatible")
+assert(shell["compatibility_verdict"](false, true, true, true) == "insufficient-evidence", "incomplete evidence cannot pass")
+assert(shell["snapshot_restore_decision"](true, true, true) == "restore-inspection-view-only", "snapshot restore only restores inspection view")
+assert(shell["snapshot_restore_decision"](true, false, true) == "deny-user-mismatch", "cross-user snapshot restore denied")
+assert(shell["evidence_export_decision"](true, true, true) == "dispatch-local-evidence-export", "local evidence export")
+assert(shell["evidence_export_decision"](true, false, true) == "deny-sensitive-data", "sensitive evidence cannot export")
+assert(shell["evidence_export_decision"](true, true, false) == "deny-external-transfer", "external evidence transfer denied")
+
+# Contextual OPlague UI never leaves read-only inspection.
+assert(shell["inspection_ephemeral_surface_valid"](["driver-context", "drivers", 3, 30, true]), "inspection context surface is bounded")
+assert(not shell["inspection_ephemeral_surface_valid"](["driver-context", "drivers", 9, 30, true]), "inspection context action limit is enforced")
+assert(shell["inspection_intent_decision"]("drivers", "inspect-inf", "oplag.driver.inspect", true, true, false) == "dispatch-bounded-static-inspector", "read-only agent preview dispatches to static inspector")
+assert(shell["inspection_intent_decision"]("drivers", "inspect-inf", "oplag.driver.inspect", false, true, true) == "deny-unreviewed-or-remote-plan", "remote plan is denied")
+assert(shell["inspection_intent_decision"]("evidence", "export-local", "oplag.evidence.export", true, true, false) == "deny-user-approval", "evidence export requires explicit approval")
+assert(shell["inspection_intent_decision"]("packages", "extract", "oplag.package.inspect", true, true, true) == "deny-unknown-inspection-action", "package extraction is not an inspection action")
+make inspection_snapshot := ["oplag.inspection.snapshot.v1", "owner-1", "workbench", 4, true, false, false]
+assert(shell["inspection_semantic_snapshot_valid"](inspection_snapshot), "inspection snapshot preserves references without payloads")
+assert(not shell["inspection_semantic_snapshot_valid"](["oplag.inspection.snapshot.v1", "owner-1", "workbench", 4, false, false, false]), "unverified evidence snapshot is rejected")
+assert(shell["inspection_snapshot_restore_decision"](inspection_snapshot, "owner-1", true, true) == "restore-inspection-view-only", "restore cannot install or mutate packages")
+assert(shell["inspection_snapshot_restore_decision"](inspection_snapshot, "owner-2", true, true) == "deny-owner-mismatch", "cross-owner inspection restore denied")
+assert(shell["inspection_privacy_flow"]("manifest", "remote-network", true, true, true) == "deny-external-transfer", "inspection metadata cannot be silently exported")
+assert(shell["inspection_privacy_flow"]("view-state", "local-history", true, true, true) == "allow-declared-local-inspection-flow", "declared local history is allowed")
+assert(shell["inspection_surface_data_classification"]("source-hash", false, false) == "allow-minimal-inspection-metadata", "hash metadata can be shown")
+assert(shell["inspection_surface_data_classification"]("driver-payload", false, true) == "deny-sensitive-or-binary-payload", "driver binary payload stays out of UI snapshots")
+
+emit "OPLAGUE_REAPER_WORKBENCH_SHELL:PASS"
+
+
+# SaaS Common v1 read-only inspection bridge.
+assert(shell["saas_inspection_request_valid"]({device_id:"pci-0001", kind:"driver"}, ["device_id", "kind"]), "inspection descriptor validated")
+assert(not shell["saas_inspection_request_valid"]({device_id:""}, ["device_id"]), "empty identity rejected")
+assert(shell["saas_inspection_display_text"]("<device>&metadata") == "&lt;device&gt;&amp;metadata", "display metadata is escaped")
+make inspection_page := shell["saas_inspection_page"]([{id:"a"}, {id:"b", archived:true}, {id:"c"}], 1, 1)
+assert(inspection_page.total == 2 and inspection_page.items[0].id == "a", "local inspection records are filtered and paginated")
+make public_evidence := shell["saas_inspection_public_record"]({device_id:"pci-1", model:"A", secret:"hidden"}, ["device_id", "model"])
+assert(has_key(public_evidence, "device_id") and not has_key(public_evidence, "secret"), "evidence projection is allowlist-only")
+emit "OPLAGUE_SAAS_COMMON_V1:PASS"

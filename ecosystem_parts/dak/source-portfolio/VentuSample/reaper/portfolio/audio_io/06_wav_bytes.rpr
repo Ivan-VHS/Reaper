@@ -1,0 +1,17 @@
+# VentuSample / audio_io / wav_bytes
+# Pure Reaper reference contract for deterministic offline audio generation and production.
+# Accepted integer range: 44..134217728. Host adapters must supply verified values.
+export craft validate_wav_bytes(value) {
+    when kind(value) != "number" { yield "REJECT_TYPE" }
+    when value % 1 != 0 { yield "REJECT_INTEGER" }
+    when value < 44 or value > 134217728 { yield "REJECT_RANGE" }
+    yield "ACCEPT"
+}
+
+assert(validate_wav_bytes(44) == "ACCEPT", "lower boundary must be accepted")
+assert(validate_wav_bytes(134217728) == "ACCEPT", "upper boundary must be accepted")
+assert(validate_wav_bytes(43) == "REJECT_RANGE", "below-range value must be rejected")
+assert(validate_wav_bytes(134217729) == "REJECT_RANGE", "above-range value must be rejected")
+assert(validate_wav_bytes("invalid") == "REJECT_TYPE", "non-numeric value must be rejected")
+assert(validate_wav_bytes(44.5) == "REJECT_INTEGER", "fractional value must be rejected")
+emit "VENTUSAMPLE_AUDIO_IO_WAV_BYTES:PASS"

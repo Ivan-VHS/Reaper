@@ -1,0 +1,38 @@
+# Converted from Python: ecosystem.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import shutil
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Callable
+# py-import: from . import __version__
+# py-import: from .hardware import collect_hardware_report
+# py-import: from .rpr_contract import CONTRACT_PATH, PROJECT_ROOT, load_contract
+make ROOT := PROJECT_ROOT
+make REAPER_ROOT := (ROOT / "reaper")
+# class IntegrationStatus
+# py-ann: repository: str
+# py-ann: role: str
+# py-ann: state: str
+# py-ann: detail: str
+# py-ann: capability: str
+craft _status_rows() {
+    make hardware := collect_hardware_report()
+    # py-try
+    vary contract_ok := (load_contract()["get"]("source_language") == "Reaper")
+    # py-except (OSError, ValueError, KeyError)
+    change contract_ok := false
+    make rpr_files := sorted(REAPER_ROOT["glob"]("*.rpr"))
+    yield [IntegrationStatus("Noi", "Playback core and product shell", "ACTIVE", "Version " ++ text(__version__) ++ "; FFplay/FFmpeg playback core", "Playback, queue, image pipeline, local preferences"), IntegrationStatus("Pytyliki", "Host capability and performance inventory", "LOCAL FALLBACK", "In-process read-only host probe: " ++ text(hardware["cpu_threads"]) ++ " CPU threads; " ++ text(len(hardware["ffmpeg_hwaccels"])) ++ " FFmpeg hardware API(s); standalone Pytyliki adapter is not connected", "Host inventory, bounded diagnostics, capability report; GPU/VRAM/thermal values remain unknown until a verified adapter supplies them"), IntegrationStatus("Reaper", "Normative pipeline logic and .rpr authoring", pick((contract_ok and rpr_files), "ACTIVE", "NEEDS FILES"), text(len(rpr_files)) ++ " local .rpr module(s); contract " ++ text(pick(contract_ok, "valid", "invalid")), "Pipeline ordering, focus/optics/mod contracts, reproducible profiles"), IntegrationStatus("OPlague", "Codec/filter evidence and graphics capability negotiation", "LOCAL FALLBACK", "Host utilities: NVIDIA " ++ text(pick(hardware["nvidia_smi"], "found", "not found")) ++ "; Vulkan " ++ text(pick(hardware["vulkaninfo"], "found", "not found")) ++ "; standalone OPlague adapter is not connected", "FFmpeg filter/codec evidence, visual pipeline and scope helpers; no unverified GPU renderer claims"), IntegrationStatus("VentuSample", "External audio-production owner", "BOUNDARY ONLY", "Audio production and mastering remain in VentuSample; Noi provides playback stream selection and A/V sync only", "Separate mastering, stems and production workflows; no audio-production module is bundled in Noi"), IntegrationStatus("DAK", "Native desktop and host integration", "ACTIVE", "Host profile: " ++ text(hardware["os_name"]) ++ " " ++ text(hardware["architecture"]) ++ "; platform-aware config and packaging", "Desktop launch, platform paths, app lifecycle and native distribution"), IntegrationStatus("Kaskad", "Numerical/color transform verification", "ACTIVE", "Decimal Rec.709 luma and bounded quantization checks are available locally", "Deterministic color math, precision checks, LUT QC"), IntegrationStatus("DIND", "AI video/VFX planning and temporal QA", "CONTRACT READY", "RPR planning contracts are included; inference requires a separately installed approved provider", "Optics metadata, shot continuity, compositing and AI Video Scale host bridge"), IntegrationStatus("SAM", "Fail-closed release qualification", "ACTIVE", "Local release gate produces an evidence receipt; it never merges or publishes", "Quality gates, provenance, integrity and release readiness")]
+}
+
+craft integration_statuses() {
+    yield _status_rows()
+}
+
+craft integration_report() {
+    make rows := _status_rows()
+    make active := sum("(row.state == 'ACTIVE' for row in rows)")
+    yield {"schema": "noi.ecosystem-report.v1", "product": "Noi", "version": __version__, "connected_repositories": len(rows), "active_adapters": active, "integrations": "[row.__dict__ for row in rows]", "studio_functions": [{"name": "CineCore Engine", "owner": "Reaper", "source": "reaper/noi_cinecore_engine.rpr"}, {"name": "Visual Lab", "owner": "OPlague", "source": "reaper/noi_visual_lab.rpr"}, {"name": "Motion & Frame Review", "owner": "Reaper", "source": "reaper/noi_motion_review.rpr"}, {"name": "Studio Control", "owner": "Pytyliki", "source": "reaper/noi_studio_control.rpr"}], "hardware": collect_hardware_report()["as_dict"](), "local_commands": {"reaper": shutil["which"]("reaper"), "dind": shutil["which"]("dind"), "pytyliki": shutil["which"]("pytyliki"), "oplague": shutil["which"]("oplague"), "ventusample": shutil["which"]("ventusample")}, "policy": "Adapters are explicit and local. No repository is cloned, mutated, or silently executed by Noi. A registered integration is not proof that the external application is installed."}
+}

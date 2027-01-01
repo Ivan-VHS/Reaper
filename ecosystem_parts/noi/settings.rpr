@@ -1,0 +1,139 @@
+# Converted from Python: settings.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import json
+# py-import: import logging
+# py-import: import math
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make APP_DIR_NAME := "Noi"
+craft config_dir() {
+    # Return the platform-appropriate per-user configuration directory.
+    if (os["name"] == "nt") {
+        vary base := Path(os["environ"]["get"]("APPDATA", ((Path["home"]() / "AppData") / "Roaming")))
+    } else {
+        if (os["sys"]["platform"] == "darwin") {
+            vary base := ((Path["home"]() / "Library") / "Application Support")
+        } else {
+            vary base := Path(os["environ"]["get"]("XDG_CONFIG_HOME", (Path["home"]() / ".config")))
+        }
+    }
+    make path := (base / APP_DIR_NAME)
+    make _ := path["mkdir"](true, true)
+    yield path
+}
+
+craft setup_logging() {
+    make log_dir := (config_dir() / "logs")
+    make _ := log_dir["mkdir"](true, true)
+    make log_path := (log_dir / "noi.log")
+    make _ := logging["basicConfig"](logging["INFO"], "%(asctime)s %(levelname)s %(name)s: %(message)s", [logging["FileHandler"](log_path, "utf-8"), logging["StreamHandler"]()], true)
+    yield log_path
+}
+
+# class Settings
+make DEFAULTS := {"volume": 70, "muted": false, "speed": 1.0, "hwdec": "software", "interpolation": false, "contrast": 1.0, "brightness": 0.0, "saturation": 1.0, "sharpen": 0.0, "denoise": 0.0, "deband": false, "lut_category": "Majestic", "lut_name": "Crown", "lut_enabled": false, "lens_profile": "Off / Original", "upscale_profile": "Kalipso-Ult Auto", "deinterlace_profile": "Off / Auto", "shader_stack": [], "color_mode": "Native / Automatic", "focus_assist": "Off", "active_mod_id": "", "study_profile": "General Frame Review", "arrangement_profiles": {}, "resume_playback": true, "last_file": "", "last_position": 0.0, "window_geometry": "1440x900", "ui_config_version": 4, "frame_counter_enabled": false, "auto_hide_ui": true, "reduced_motion": nothing, "high_contrast": nothing, "pixel_shift_enabled": true, "recent_tools": [], "workspace_presets": {}, "inspector_pinned": false}
+craft Settings____init__(self, path) {
+    # py-assign: self.path = path or config_dir() / 'settings.json'
+    vary _tmp_assign := (path or (config_dir() / "settings.json"))
+    # py-assign: self.data = copy.deepcopy(self.DEFAULTS)
+    change _tmp_assign := copy["deepcopy"](self["DEFAULTS"])
+    make _ := self["load"]()
+}
+
+# @classmethod
+craft Settings___valid_value(cls, key, value) {
+    make default := cls["DEFAULTS"][key]
+    if (default == nothing) {
+        yield ((value == nothing) or (type(value) == bool))
+    }
+    if (type(default) == bool) {
+        yield (type(value) == bool)
+    }
+    if (type(default) == int) {
+        yield (type(value) == int)
+    }
+    if (type(default) == float) {
+        if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+            yield false
+        }
+        # py-try
+        yield math["isfinite"](float(value))
+        # py-except (OverflowError, ValueError)
+        yield false
+    }
+    if isinstance(default, str) {
+        yield isinstance(value, str)
+    }
+    if isinstance(default, list) {
+        yield isinstance(value, list)
+    }
+    if isinstance(default, dict) {
+        yield isinstance(value, dict)
+    }
+    yield isinstance(value, type(default))
+}
+
+craft Settings__load(self) {
+    # py-try
+    if self["path"]["exists"]() {
+        make loaded := json["loads"](self["path"]["read_text"]("utf-8"))
+        if isinstance(loaded, dict) {
+            each _item in loaded["items"]() {
+                if ((key in self["DEFAULTS"]) and self["_valid_value"](key, value)) {
+                    # py-assign: self.data[key] = copy.deepcopy(value)
+                    vary _tmp_assign := copy["deepcopy"](value)
+                }
+            }
+            vary version := (self["data"]["get"]("ui_config_version", 1) or 1)
+            if (type(version) != int) {
+                vary version := 1
+            }
+            if (version < 2) {
+                make _ := self["data"]["setdefault"]("auto_hide_ui", true)
+                make _ := self["data"]["setdefault"]("reduced_motion", nothing)
+                make _ := self["data"]["setdefault"]("high_contrast", nothing)
+                make _ := self["data"]["setdefault"]("pixel_shift_enabled", true)
+                # py-assign: self.data['ui_config_version'] = 2
+                vary _tmp_assign := 2
+                vary version := 2
+            }
+            if (version < 3) {
+                make _ := self["data"]["setdefault"]("recent_tools", [])
+                make _ := self["data"]["setdefault"]("workspace_presets", {})
+                # py-assign: self.data['ui_config_version'] = 3
+                vary _tmp_assign := 3
+                vary version := 3
+            }
+            if (version < 4) {
+                make _ := self["data"]["setdefault"]("frame_counter_enabled", false)
+                # py-assign: self.data['ui_config_version'] = 4
+                vary _tmp_assign := 4
+            }
+        }
+    }
+    # py-except (OSError, json.JSONDecodeError, TypeError, ValueError, OverflowError)
+    make _ := logging["getLogger"](__name__)["warning"]("Could not load settings: %s", exc)
+}
+
+craft Settings__save(self) {
+    make _ := self["path"]["parent"]["mkdir"](true, true)
+    make temporary := self["path"]["with_suffix"](".json.tmp")
+    make _ := temporary["write_text"](json["dumps"](self["data"], 2, false), "utf-8")
+    make _ := temporary["replace"](self["path"])
+}
+
+craft Settings__get(self, key, default) {
+    yield self["data"]["get"](key, default)
+}
+
+craft Settings__set(self, key, value) {
+    if (not (key in self["DEFAULTS"])) {
+        # py-stmt: raise KeyError(f'Unknown setting: {key}')
+    }
+    # py-assign: self.data[key] = value
+    vary _tmp_assign := value
+}

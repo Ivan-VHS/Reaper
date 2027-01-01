@@ -1,0 +1,135 @@
+# BUA primitive values and validation helpers.
+# Result v1 is always [tag, payload]. Errors carry [stable_code, message].
+
+export make BUA_RESULT_SCHEMA := "reaper.bua.result.v1"
+
+export craft result_ok(value) {
+    yield ["ok", value]
+}
+
+export craft result_error(code, message) {
+    when kind(code) != "text" or kind(message) != "text" {
+        yield ["err", ["RPR-BUA-RESULT-0001", "error code and message must be text"]]
+    }
+    when size(trim(code)) == 0 or size(trim(message)) == 0 {
+        yield ["err", ["RPR-BUA-RESULT-0002", "error code and message must be non-empty"]]
+    }
+    yield ["err", [code, message]]
+}
+
+export craft result_valid(value) {
+    when kind(value) != "list" or size(value) != 2 {
+        yield false
+    }
+    when value[0] == "ok" {
+        yield true
+    }
+    when value[0] == "err" {
+        yield kind(value[1]) == "list" and size(value[1]) == 2 and kind(value[1][0]) == "text" and kind(value[1][1]) == "text" and size(trim(value[1][0])) > 0 and size(trim(value[1][1])) > 0
+    }
+    yield false
+}
+
+export craft result_is_ok(value) {
+    yield result_valid(value) and value[0] == "ok"
+}
+
+export craft result_is_error(value) {
+    yield result_valid(value) and value[0] == "err"
+}
+
+export craft result_unwrap_or(value, fallback) {
+    when not result_valid(value) {
+        yield fallback
+    }
+    when value[0] == "ok" {
+        yield value[1]
+    }
+    yield fallback
+}
+
+export craft result_error_code(value) {
+    when not result_valid(value) or value[0] != "err" {
+        yield ""
+    }
+    yield value[1][0]
+}
+
+export craft result_error_message(value) {
+    when not result_valid(value) or value[0] != "err" {
+        yield ""
+    }
+    yield value[1][1]
+}
+
+export craft text_nonempty(value) {
+    yield kind(value) == "text" and size(trim(value)) > 0
+}
+
+export craft integer_in_range(value, minimum, maximum) {
+    when kind(value) != "number" or kind(minimum) != "number" or kind(maximum) != "number" {
+        yield false
+    }
+    when minimum > maximum or value % 1 != 0 {
+        yield false
+    }
+    yield value >= minimum and value <= maximum
+}
+
+export craft unique_text_list(values, allow_empty) {
+    when kind(values) != "list" {
+        yield false
+    }
+    when not allow_empty and size(values) == 0 {
+        yield false
+    }
+    when size(unique(values)) != size(values) {
+        yield false
+    }
+    each value in values {
+        when not text_nonempty(value) {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft clamp_number(value, minimum, maximum) {
+    when kind(value) != "number" or kind(minimum) != "number" or kind(maximum) != "number" or minimum > maximum {
+        yield nothing
+    }
+    when value < minimum {
+        yield minimum
+    }
+    when value > maximum {
+        yield maximum
+    }
+    yield value
+}
+
+export craft compact_adjacent(values) {
+    when kind(values) != "list" {
+        yield []
+    }
+    vary result := []
+    each value in values {
+        when size(result) == 0 {
+            change result := push(result, value)
+        } otherwise {
+            when result[size(result) - 1] != value {
+                change result := push(result, value)
+            }
+        }
+    }
+    yield result
+}
+
+export craft list_at(values, index, fallback) {
+    when kind(values) != "list" or kind(index) != "number" {
+        yield fallback
+    }
+    when index % 1 != 0 or index < 0 or index >= size(values) {
+        yield fallback
+    }
+    yield values[index]
+}

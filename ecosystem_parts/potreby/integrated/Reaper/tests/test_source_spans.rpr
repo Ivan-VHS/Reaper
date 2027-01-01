@@ -1,0 +1,99 @@
+# Converted from Python: integrated/Reaper/tests/test_source_spans.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from reaper.ir import lower
+# py-import: from reaper.lexer import tokenize
+# py-import: from reaper.vm import assemble
+# py-import: from reaper.parser import parse
+# class SourceSpanTests(unittest.TestCase)
+craft SourceSpanTests__test_lexer_tracks_unicode_character_and_utf8_byte_ranges(self) {
+    make source := "emit \"ёж\"\n"
+    make tokens := tokenize(source)
+    make string_token := next("(token for token in tokens if token.kind == 'STRING')")
+    make span := string_token["span"]
+    make _ := self["assertIsNotNone"](span)
+    # py-stmt: assert span is not None
+    make _ := self["assertEqual"](source[slice_range(span["start"], span["end"])], "\"ёж\"")
+    make _ := self["assertEqual"](source["encode"]("utf-8")[slice_range(span["byte_start"], span["byte_end"])]["decode"]("utf-8"), "\"ёж\"")
+    make _ := self["assertEqual"]([span["line"], span["column"]], [1, 6])
+    make _ := self["assertEqual"]([span["end_line"], span["end_column"]], [1, 10])
+    make _ := self["assertEqual"]((span["byte_end"] - span["byte_start"]), len("\"ёж\""["encode"]("utf-8")))
+}
+
+craft SourceSpanTests__test_ast_exposes_the_originating_token_span(self) {
+    make source := "make total := 42\n"
+    make tree := parse(source, "boot.rpr")
+    make declaration := tree["children"][0]
+    make _ := self["assertEqual"](declaration["span"], declaration["token"]["span"])
+    make _ := self["assertEqual"](source[slice_range(declaration["span"]["start"], declaration["span"]["end"])], "make")
+}
+
+craft SourceSpanTests__test_lowering_preserves_spans_and_emits_deterministic_source_map(self) {
+    make source := "make total := 1 + 2\n"
+    make module := lower(parse(source, "kernel.rpr"), "kernel.rpr")
+    make _ := self["assertTrue"](module["code"])
+    make _ := self["assertTrue"](all("(item.span is not None for item in module.code)"))
+    make _ := self["assertTrue"](all("(item.origin_span == item.span for item in module.code)"))
+    make serialized := module["to_json"]()
+    make _ := self["assertEqual"](serialized, module["to_json"]())
+    make document := json["loads"](serialized)
+    make _ := self["assertEqual"](document["schema"], "reaper.canonical-ir/v1")
+    make _ := self["assertEqual"](document["source_name"], "kernel.rpr")
+    make _ := self["assertEqual"](len(document["source_map"]), len(module["code"]))
+    make _ := self["assertEqual"]("[entry['instruction'] for entry in document['source_map']]", list(range(len(module["code"]))))
+}
+
+craft SourceSpanTests__test_lowering_builds_typed_source_map_and_vm_carries_syntax_profile(self) {
+    make source := "@use mode=flow locale=uk\nemit 7\n"
+    make module := lower(parse(source, "profiled.rpr"), "profiled.rpr")
+    make _ := self["assertEqual"](module["syntax_mode"], "flow")
+    make _ := self["assertTrue"](module["source_map"])
+    make _ := self["assertTrue"](all("(entry.scope for entry in module.source_map)"))
+    make _ := self["assertTrue"](all("(entry.instruction_index >= 0 for entry in module.source_map)"))
+    make _ := self["assertEqual"](module["code"][0]["syntax_mode"], "flow")
+    make _ := self["assertEqual"](module["code"][0]["locale"], "uk")
+    make program := assemble(module)
+    make _ := self["assertEqual"](program["source_map"], module["source_map"])
+    make _ := self["assertEqual"](program["syntax_mode"], "flow")
+}
+
+craft SourceSpanTests__test_control_flow_patching_does_not_discard_source_spans(self) {
+    make source := "when true {\n    emit 1\n}\n"
+    make module := lower(parse(source))
+    make jump := next("(item for item in module.code if item.op == 'JUMP_IF_FALSE')")
+    make _ := self["assertIsNotNone"](jump["span"])
+    make _ := self["assertEqual"](jump["origin_span"], jump["span"])
+    make _ := self["assertGreaterEqual"](jump["argument"], 0)
+}
+
+craft SourceSpanTests__test_nested_function_ir_is_serializable_with_its_origin(self) {
+    make source := "craft identity(value) { yield value }\n"
+    make module := lower(parse(source))
+    make document := json["loads"](module["to_json"]())
+    make function := next("(item for item in document['code'] if item['op'] == 'MAKE_FUNCTION')")
+    make _ := self["assertEqual"](function["argument"]["kind"], "function")
+    make _ := self["assertEqual"](function["argument"]["name"], "identity")
+    make _ := self["assertIsNotNone"](function["argument"]["span"])
+    make _ := self["assertTrue"](function["argument"]["code"])
+}
+
+craft SourceSpanTests__test_ascii_identifier_and_numeric_continuations_are_enforced(self) {
+    # py-import: from reaper import LexError
+    # py-with: self.assertRaises(LexError)
+    make _ := tokenize("make valueé := 1")
+    # py-with: self.assertRaises(LexError)
+    make _ := tokenize("emit 1٢")
+}
+
+craft SourceSpanTests__test_legacy_tokens_without_spans_remain_supported(self) {
+    # py-import: from reaper.lexer import Token
+    make legacy := Token("IDENT", "answer", 1, 1)
+    make _ := self["assertIsNone"](legacy["span"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,58 @@
+# Converted from Python: integrated/DAK/tests/test_portfolio_monolith_audit.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import importlib.util
+# py-import: import unittest
+# py-import: from pathlib import Path
+make SCRIPT := ((Path(__file__)["resolve"]()["parents"][1] / "tools") / "portfolio_monolith_audit.py")
+make SPEC := importlib["util"]["spec_from_file_location"]("portfolio_monolith_audit", SCRIPT)
+# py-stmt: assert SPEC and SPEC.loader
+make AUDIT := importlib["util"]["module_from_spec"](SPEC)
+make _ := SPEC["loader"]["exec_module"](AUDIT)
+# class PortfolioMonolithAuditTests(unittest.TestCase)
+craft PortfolioMonolithAuditTests__test_extracts_python_function_symbols_with_lines(self) {
+    make source := "def transform(value):\n    return value\n\nasync def refresh():\n    return None\n"
+    make symbols := AUDIT["extract_symbols"](source, "python", "sample.py")
+    make _ := self["assertEqual"]("[item['name'] for item in symbols]", ["transform", "refresh"])
+    make _ := self["assertEqual"]("[item['line'] for item in symbols]", [1, 4])
+}
+
+craft PortfolioMonolithAuditTests__test_extracts_cpp_function_definition(self) {
+    make source := "int calculate_total(int left, int right) {\n    return left + right;\n}\n"
+    make symbols := AUDIT["extract_symbols"](source, "cpp", "src/math.cpp")
+    make _ := self["assertIn"]("calculate_total", "[item['name'] for item in symbols]")
+}
+
+craft PortfolioMonolithAuditTests__test_records_import_and_include_references(self) {
+    make source := "from app.core import run\nimport numpy as np\n#include \"local_api.h\"\n"
+    make refs := AUDIT["dependencies_for"](source, "src/bridge.py")
+    make targets := "{item['target'] for item in refs}"
+    make _ := self["assertIn"]("app.core", targets)
+    make _ := self["assertIn"]("numpy", targets)
+    make _ := self["assertIn"]("local_api.h", targets)
+}
+
+craft PortfolioMonolithAuditTests__test_finds_module_cycles(self) {
+    make graph := {"core": ["audio"], "audio": ["ui"], "ui": ["core"], "tools": set()}
+    make cycles := AUDIT["find_cycles"](graph)
+    make _ := self["assertTrue"](any("(cycle[0] == cycle[-1] for cycle in cycles)"))
+    make _ := self["assertTrue"](any("(set(cycle[:-1]) == {'core', 'audio', 'ui'} for cycle in cycles)"))
+}
+
+craft PortfolioMonolithAuditTests__test_classifies_repo_paths(self) {
+    make _ := self["assertEqual"](AUDIT["category"](".github/workflows/ci.yml"), "ci-and-governance")
+    make _ := self["assertEqual"](AUDIT["category"]("tests/test_core.py"), "tests-and-conformance")
+    make _ := self["assertEqual"](AUDIT["category"]("src/audio_engine.cpp"), "source")
+    make _ := self["assertEqual"](AUDIT["component"](".architecture/module.json"), ".architecture/module.json")
+}
+
+craft PortfolioMonolithAuditTests__test_extracts_npm_dependency_manifest(self) {
+    make manifest := "{\"dependencies\":{\"zod\":\"^3.0.0\"},\"devDependencies\":{\"vitest\":\"^1.0.0\"}}"
+    make deps := AUDIT["external_dependencies"]("package.json", manifest)
+    make _ := self["assertEqual"]("{item['name'] for item in deps}", ["zod", "vitest"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

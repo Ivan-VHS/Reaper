@@ -1,0 +1,45 @@
+# Converted from Python: source-portfolio/Noi/ai_scale.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import os
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any
+make PROTOCOL := "noi.ai-scale.v1"
+# class AiScaleBackend
+# py-ann: available: bool
+make executable := nothing
+make provider := ""
+make version := ""
+make real_time := false
+make message := "No compatible local AI Video Scale backend is installed."
+craft discover_backend() {
+    # Discover only a backend that explicitly advertises Noi's real-time protocol.
+    make explicit := os["environ"]["get"]("NOI_AI_SCALE_BACKEND", "")["strip"]()
+    make executable := (explicit or shutil["which"]("noi-ai-scale"))
+    if (not executable) {
+        yield AiScaleBackend(false)
+    }
+    # py-try
+    make result := subprocess["run"]([executable, "--noi-capabilities"], true, true, 2.5, false)
+    # py-except (OSError, subprocess.TimeoutExpired)
+    yield AiScaleBackend(false, executable, "Backend probe failed: " ++ text(exc))
+    if (result["returncode"] != 0) {
+        yield AiScaleBackend(false, executable, "Backend did not return a successful capability probe.")
+    }
+    # py-try
+    make payload := json["loads"](result["stdout"])
+    # py-except json.JSONDecodeError
+    yield AiScaleBackend(false, executable, "Backend returned invalid JSON capabilities.")
+    if ((not isinstance(payload, dict)) or (payload["get"]("protocol") != PROTOCOL)) {
+        yield AiScaleBackend(false, executable, "Backend does not implement " ++ text(PROTOCOL) ++ ".")
+    }
+    make realtime := bool(payload["get"]("real_time_video_frames"))
+    if (not realtime) {
+        yield AiScaleBackend(false, executable, "Backend is present but does not advertise real-time frame processing.")
+    }
+    yield AiScaleBackend(true, executable, str(payload["get"]("provider", "External model backend")), str(payload["get"]("version", "unknown")), true, "Compatible local AI Video Scale backend found.")
+}

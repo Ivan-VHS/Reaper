@@ -1,0 +1,208 @@
+# DIND Reaper-only anime MP4 production contract tests.
+# Run from repository root with: python -m reaper tests/test_reaper_only_mp4.rpr
+
+import "../src/ai_video_v4/dind_main.rpr" as studio
+import "../integrations/peer_fabric.rpr" as peers
+
+make project := {
+    "schema":"dind.project.v1",
+    "project_id":"anime-short-001",
+    "request_id":"anime-short-render-001",
+    "title":"The Last Signal",
+    "style_id":"anime-cel-cinema",
+    "fps_num":24,
+    "fps_den":1,
+    "width":1920,
+    "height":1080,
+    "duration_frames":288,
+    "audio_mode":"full",
+    "seed":20261225
+}
+assert(studio.project_valid(project), "1080p anime short project must pass")
+
+make prompt_request := studio.build_prompt_to_storyboard_action(
+    project,
+    "A lone courier crosses a storm-lit neo-Tokyo rooftop, discovers a blue signal in the clouds, then leaps into the night. Three cinematic shots, strong silhouette staging and consistent character identity.",
+    "Character redesign, costume drift, broken anatomy, duplicate limbs, flicker, unreadable typography, unstable camera axis.",
+    12,
+    3,
+    ["reference://lead-character-sheet","reference://city-palette"]
+)
+assert(prompt_request[0] == "ok", "prompt must compile into a storyboard work order")
+assert(prompt_request[1]["required_outputs"][1] == "revision-locked-character-bible", "request must lock the character bible")
+assert(prompt_request[1]["duration_frames"] == 288, "storyboard duration must use the project frame clock")
+assert(prompt_request[1]["plan_is_not_execution"], "work order must not claim inference")
+
+make character := {
+    "character_id":"courier-01",
+    "revision":"r1",
+    "canonical_prompt":"Short-haired courier, amber eyes, charcoal rain jacket and red scarf. Preserve face and costume silhouette.",
+    "signature_features":["amber eyes","red scarf","left cheek mark"],
+    "palette_id":"storm-amber-blue",
+    "reference_asset_ids":["reference://lead-character-sheet"]
+}
+make environment := {
+    "location_id":"neo-tokyo-rooftop",
+    "canonical_prompt":"Dense elevated city rooftops under a midnight storm.",
+    "palette_id":"storm-amber-blue",
+    "lighting_prompt":"Cool moonlit rain, warm window practicals and a blue atmospheric signal."
+}
+make scene := {
+    "scene_id":"scene-01",
+    "title":"The Signal",
+    "synopsis":"The courier crosses the rooftop and sees a signal in the clouds.",
+    "location_id":"neo-tokyo-rooftop",
+    "shot_ids":["shot-01","shot-02","shot-03"]
+}
+make shot_one := {
+    "shot_id":"shot-01","scene_id":"scene-01","start_frame":0,"end_frame":96,
+    "prompt":"Courier runs across a rain-soaked rooftop.",
+    "negative_prompt":"Identity drift, unstable face, malformed hands.",
+    "camera":"Low 35mm tracking shot with controlled lateral movement.",
+    "motion":"Three-quarter run cycle, scarf trails naturally in the wind.",
+    "continuity_id":"courier-01-r1","seed":20261225,
+    "keyframe_prompts":["Opening wide silhouette","Mid-run three-quarter pose","Exit frame pose"],
+    "character_ids":["courier-01"],"reference_ids":["reference://lead-character-sheet"]
+}
+make shot_two := {
+    "shot_id":"shot-02","scene_id":"scene-01","start_frame":96,"end_frame":192,
+    "prompt":"Courier stops and turns toward a blue light in the storm clouds.",
+    "negative_prompt":"Face redesign, costume drift, broken eye line.",
+    "camera":"Slow 50mm push-in at eye level.",
+    "motion":"Decelerate, head turn and restrained scarf movement.",
+    "continuity_id":"courier-01-r1","seed":20261226,
+    "keyframe_prompts":["Profile stop pose","Eye close-up","Blue signal reflected in eyes"],
+    "character_ids":["courier-01"],"reference_ids":["reference://lead-character-sheet","reference://city-palette"]
+}
+make shot_three := {
+    "shot_id":"shot-03","scene_id":"scene-01","start_frame":192,"end_frame":288,
+    "prompt":"Courier leaps from the rooftop toward the blue signal.",
+    "negative_prompt":"Extra limbs, impossible anatomy, inconsistent silhouette.",
+    "camera":"Wide 24mm crane-out with stable horizon.",
+    "motion":"Anticipation, leap, clean airborne silhouette and natural coat follow-through.",
+    "continuity_id":"courier-01-r1","seed":20261227,
+    "keyframe_prompts":["Takeoff anticipation","Airborne silhouette","Wide skyline end frame"],
+    "character_ids":["courier-01"],"reference_ids":["reference://lead-character-sheet","reference://city-palette"]
+}
+make shots := [shot_one,shot_two,shot_three]
+make storyboard := {
+    "schema":"dind.ai_storyboard_result.v1",
+    "project_id":"anime-short-001",
+    "duration_frames":288,
+    "character_bible":[character],
+    "environment_bible":[environment],
+    "scene_bible":[scene],
+    "shots":shots
+}
+make storyboard_check := studio.validate_storyboard_result(project, storyboard)
+assert(storyboard_check[0], "character, environment, scene and shot bibles must validate")
+
+make host_provider := {"provider_id":"dind-host-adapter","revision":"host-v1","state":"qualified","capabilities":["host.preflight","host.secure_secret_store","host.sandbox_decode","host.idempotent_jobs"]}
+make planner_provider := {"provider_id":"storyboard-planner","revision":"planner-v1","state":"qualified","capabilities":["storyboard.decompose_prompt","storyboard.character_bible"]}
+make video_provider := {"provider_id":"configured-video-provider","revision":"video-model-v1","state":"qualified","capabilities":["video.keyframe_generation","video.image_to_video","video.temporal_analysis","video.temporal_repair"]}
+make audio_provider := {"provider_id":"ventusample-adapter","revision":"audio-exchange-v1","state":"qualified","capabilities":["audio.generate_stems","audio.wav_export","audio.provenance_manifest"]}
+make renderer_provider := {"provider_id":"dak-qualified-media-host","revision":"dak-media-v1","state":"qualified","capabilities":["render.composite","render.aces_transform","render.timeline_assembly","video.encode_mp4","video.mp4_probe","video.decode_check","artifact.sha256"]}
+make provider_set := {"schema":"dind.production-provider-set.v1","host":host_provider,"planner":planner_provider,"video":video_provider,"audio":audio_provider,"renderer":renderer_provider}
+make storyboard_dispatch := studio.prepare_prompt_storyboard_dispatch(
+    project,
+    "A lone courier discovers a blue signal over a storm-lit city and leaps from a rooftop.",
+    "Identity drift, broken anatomy, unstable camera axis.",
+    12,
+    3,
+    ["reference://lead-character-sheet"],
+    provider_set
+)
+assert(storyboard_dispatch[0] == "ok", "prompt must compile into a host storyboard dispatch")
+assert(storyboard_dispatch[1]["schema"] == "dind.host_dispatch.v1", "storyboard request must use the normal host dispatch contract")
+assert(storyboard_dispatch[1]["job_count"] == 2, "storyboard dispatch must include host preflight and semantic planning")
+assert(storyboard_dispatch[1]["jobs"][1]["operation"] == "planning.decompose_prompt_to_storyboard", "semantic storyboard planning must be an explicit host job")
+assert(storyboard_dispatch[1]["plan_is_not_execution"], "storyboard dispatch is not itself a generated storyboard")
+
+make workflow := {
+    "schema":"dind.production-workflow.v1",
+    "audio_mode":"full",
+    "max_repair_passes":2,
+    "delivery_codec":"h264-aac-mp4",
+    "use_potreby_motion":true,
+    "collect_host_profile":true,
+    "collect_device_snapshot":true,
+    "sam_release_gate":false
+}
+
+make production := studio.prepare_video_from_storyboard_result(project, storyboard, provider_set, workflow)
+assert(production[0] == "ok", "complete short-anime production graph must compile")
+assert(production[1]["schema"] == "dind.production-plan.v1", "production plan schema must be versioned")
+assert(production[1]["source_language"] == "Reaper", "Reaper must remain the application logic language")
+assert(production[1]["plan_is_not_execution"], "a job graph is not a rendered film")
+assert(production[1]["job_count"] == 17, "production graph must contain all 17 planned production and evidence stages")
+assert(production[1]["jobs"][0]["operation"] == "host.validate_request", "host preflight must be first")
+assert(production[1]["jobs"][3]["operation"] == "image.generate_reference_and_keyframe_sheets", "keyframes must precede video generation")
+assert(production[1]["jobs"][5]["operation"] == "video.generate_reference_conditioned_shot_chunks", "shot video must be reference-conditioned")
+assert(production[1]["jobs"][8]["operation"] == "video.temporal_analysis_after_repair", "temporal QC must rerun after repair")
+assert(production[1]["jobs"][10]["operation"] == "render.aces_grade_to_delivery", "color management must precede final assembly")
+assert(production[1]["jobs"][11]["owner"] == "VentuSample", "VentuSample must own the audio engine")
+assert(production[1]["jobs"][14]["operation"] == "render.probe_decode_hash_and_validate_mp4", "MP4 must be probed, decoded and hashed")
+assert(production[1]["delivery"]["container"] == "mp4", "delivery must use MP4")
+assert(production[1]["delivery"]["video_codec"] == "h264", "delivery must use H.264")
+assert(production[1]["delivery"]["audio_codec"] == "aac", "full audio mode must use AAC")
+
+make dispatch := studio.make_advanced_dispatch_manifest(production[1])
+assert(dispatch[0] == "ok", "production plan must compile into a host dispatch manifest")
+assert(dispatch[1]["schema"] == "dind.host_dispatch.v1", "dispatch schema must be versioned")
+assert(dispatch[1]["dependency_policy"] == "do_not_run_before_dependencies_complete", "host must respect dependencies")
+assert(dispatch[1]["plan_is_not_execution"], "dispatch is not evidence of generated media")
+
+make expected_shot := {"shot_id":"shot-01","frame_count":96}
+make good_temporal := {
+    "schema":"dind.temporal-report.v1","shot_id":"shot-01",
+    "frames_expected":96,"frames_received":96,"missing_frames":0,"duplicate_frames":0,
+    "identity_consistency":0.992,"anatomy_integrity":0.984,"palette_consistency":0.991,
+    "temporal_flicker":0.012,"camera_axis_breaks":0
+}
+assert(studio.validate_temporal_output(expected_shot, good_temporal)[0], "clean temporal report must pass")
+make bad_temporal := {
+    "schema":"dind.temporal-report.v1","shot_id":"shot-01",
+    "frames_expected":96,"frames_received":95,"missing_frames":1,"duplicate_frames":0,
+    "identity_consistency":0.90,"anatomy_integrity":0.90,"palette_consistency":0.90,
+    "temporal_flicker":0.12,"camera_axis_breaks":1
+}
+assert(not studio.validate_temporal_output(expected_shot, bad_temporal)[0], "bad temporal output must fail")
+
+make expected_master := {"width":1920,"height":1080,"fps_num":24,"fps_den":1,"duration_frames":288,"audio_mode":"full"}
+make good_master := {
+    "schema":"dind.mp4-master-report.v1","container":"mp4","video_codec":"h264","audio_codec":"aac",
+    "width":1920,"height":1080,"fps_num":24,"fps_den":1,"frame_count":288,
+    "probe_pass":true,"decode_pass":true,"artifact_uri":"project://deliveries/anime-short-001.mp4",
+    "sha256":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","state":"completed"
+}
+assert(studio.validate_rendered_clip(expected_master, good_master)[0], "verified MP4 master must pass")
+make bad_master := {
+    "schema":"dind.mp4-master-report.v1","container":"mp4","video_codec":"h264","audio_codec":"aac",
+    "width":1280,"height":720,"fps_num":24,"fps_den":1,"frame_count":270,
+    "probe_pass":true,"decode_pass":false,"artifact_uri":"project://deliveries/broken.mp4",
+    "sha256":"short","state":"completed"
+}
+assert(not studio.validate_rendered_clip(expected_master, bad_master)[0], "unverified master must fail")
+
+make catalog := peers.production_peer_catalog()
+assert(len(catalog) == 10, "nine existing peer integrations plus Rvoid must be catalogued")
+make dak_status := peers.peer_maturity("DAK")
+assert(dak_status[1] == false, "declared GPU ABI is not a connected qualified backend")
+make ventu_status := peers.peer_maturity("VentuSample")
+assert(ventu_status[1] == false, "WAV exchange contract is not a connected audio engine")
+make good_receipt := {
+    "schema":"dind.peer-receipt.v1","repository":"VentuSample",
+    "contract":"dind.ventusample-audio-exchange.v1","state":"tested",
+    "source_revision":"example-revision",
+    "artifact_digest":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+}
+assert(peers.validate_peer_receipt(good_receipt, "VentuSample", "dind.ventusample-audio-exchange.v1")[0], "verified peer receipt must pass")
+make weak_receipt := {
+    "schema":"dind.peer-receipt.v1","repository":"VentuSample",
+    "contract":"dind.ventusample-audio-exchange.v1","state":"specified",
+    "source_revision":"example-revision",
+    "artifact_digest":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+}
+assert(not peers.validate_peer_receipt(weak_receipt, "VentuSample", "dind.ventusample-audio-exchange.v1")[0], "specified-only peer integration must fail production gate")
+
+emit "DIND_REAPER_ONLY_ANIME_MP4_CONTRACTS:PASS"

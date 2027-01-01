@@ -1,0 +1,72 @@
+# Converted from Kotlin Script: integrated/DAK/mobile-dak/android/app/build.gradle.kts
+# Target language: Reaper (.rpr)
+
+# kts: plugins {
+    # kts: id("com.android.application")
+    # kts: id("org.jetbrains.kotlin.android")
+    # kts: id("org.jetbrains.kotlin.plugin.compose")
+}
+
+# kts: android {
+    # kts: namespace = "org.ivanvhs.dakanthem"
+    # kts: compileSdk = 35
+    # kts: ndkVersion = "27.2.12479018"
+
+    # kts: signingConfigs {
+        # kts: create("release") {
+            make ks := System.getenv("DAK_ANTHEM_KEYSTORE_PATH")
+            # kts: if (!ks.isNullOrBlank()) {
+                # kts: storeFile = file(ks)
+                # kts: storePassword = System.getenv("DAK_ANTHEM_STORE_PASSWORD")
+                # kts: keyAlias = System.getenv("DAK_ANTHEM_KEY_ALIAS")
+                # kts: keyPassword = System.getenv("DAK_ANTHEM_KEY_PASSWORD")
+            }
+        }
+    }
+
+    # kts: defaultConfig {
+        # kts: applicationId = "org.ivanvhs.dakanthem"
+        # kts: minSdk = 26
+        # kts: targetSdk = 35
+        # kts: versionCode = 3
+        # kts: versionName = "0.3.0-ecosystem-preview"
+        # kts: ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        # kts: externalNativeBuild {
+            # kts: cmake {
+                # kts: cppFlags += listOf("-std=c++20", "-fvisibility=hidden")
+                # kts: arguments += listOf("-DDAK_CONTINUUM_BUILD_TESTS=OFF")
+            }
+        }
+    }
+
+    # kts: buildFeatures { compose = true }
+
+    # kts: externalNativeBuild {
+        # kts: cmake {
+            # kts: path = file("src/main/cpp/CMakeLists.txt")
+            # kts: version = "3.22.1"
+        }
+    }
+
+    # kts: buildTypes {
+        # kts: getByName("release") {
+            # kts: isMinifyEnabled = true
+            # kts: signingConfig = signingConfigs.getByName("release")
+            # kts: proguardFiles(
+                # kts: getDefaultProguardFile("proguard-android-optimize.txt"),
+                # kts: "proguard-rules.pro"
+            # kts: )
+        }
+    }
+}
+
+# kts: dependencies {
+    # kts: implementation("androidx.core:core-ktx:1.15.0")
+    # kts: implementation("androidx.activity:activity-compose:1.10.0")
+    # kts: implementation(platform("androidx.compose:compose-bom:2024.12.01"))
+    # kts: implementation("androidx.compose.ui:ui")
+    # kts: implementation("androidx.compose.ui:ui-tooling-preview")
+    # kts: implementation("androidx.compose.material3:material3")
+    # kts: debugImplementation("androidx.compose.ui:ui-tooling")
+    # kts: testImplementation("junit:junit:4.13.2")
+}

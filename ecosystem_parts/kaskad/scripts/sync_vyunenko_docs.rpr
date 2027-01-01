@@ -1,0 +1,6 @@
+# Converted from JavaScript Module: scripts/sync_vyunenko_docs.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: #!/usr/bin/env node
+# Compatibility entry point; use scripts/sync-vyunenko-docs.mjs.
+# mjs: import './sync-vyunenko-docs.mjs';

@@ -1,0 +1,73 @@
+import "../frameworks/native_ui_scene_v1.rpr" as ui
+
+export craft scene() {
+    yield [
+        "reaper.native-ui.scene.v1", "web.dak.ecosystem-desktop-demo-index", "DAK Desktop — Ivan-VHS", "desktop", 760, 560, "dak-noir-yellow", "document",
+        [
+            ["p.ecosystem.desktop.demo.index.root", "", "window", "root", "DAK Desktop — Ivan-VHS", "", "visible", 0, "p.ecosystem.desktop.demo.index.session"],
+            ["p.ecosystem.desktop.demo.index.header", "p.ecosystem.desktop.demo.index.root", "header", "topbar", "DAK Desktop — Ivan-VHS", "", "visible", 0, ""],
+            ["p.ecosystem.desktop.demo.index.main", "p.ecosystem.desktop.demo.index.root", "workspace_grid", "content", "Content area for DAK Desktop — Ivan-VHS", "", "visible", 0, ""],
+            ["p.ecosystem.desktop.demo.index.heading.1", "p.ecosystem.desktop.demo.index.main", "article", "primary", "Тихая система. Полный контроль.", "", "visible", 0, ""],
+            ["p.ecosystem.desktop.demo.index.heading.2", "p.ecosystem.desktop.demo.index.main", "article", "secondary", "Приложения", "", "visible", 0, ""],
+            ["p.ecosystem.desktop.demo.index.heading.3", "p.ecosystem.desktop.demo.index.main", "article", "secondary", "Рабочие области", "", "visible", 0, ""],
+            ["p.ecosystem.desktop.demo.index.control.1", "p.ecosystem.desktop.demo.index.main", "button", "toolbar", "⌂", "p.ecosystem.desktop.demo.index.action.1", "visible", 1, ""],
+            ["p.ecosystem.desktop.demo.index.control.2", "p.ecosystem.desktop.demo.index.main", "button", "toolbar", "▦", "p.ecosystem.desktop.demo.index.action.2", "visible", 2, ""],
+            ["p.ecosystem.desktop.demo.index.control.3", "p.ecosystem.desktop.demo.index.main", "button", "toolbar", "◫", "p.ecosystem.desktop.demo.index.action.3", "visible", 3, ""],
+            ["p.ecosystem.desktop.demo.index.control.4", "p.ecosystem.desktop.demo.index.main", "button", "toolbar", "⚙", "p.ecosystem.desktop.demo.index.action.4", "visible", 4, ""],
+            ["p.ecosystem.desktop.demo.index.control.5", "p.ecosystem.desktop.demo.index.main", "button", "toolbar", "▱ Abriganza Файлы и архивы · demo", "p.ecosystem.desktop.demo.index.action.5", "visible", 5, ""],
+            ["p.ecosystem.desktop.demo.index.control.6", "p.ecosystem.desktop.demo.index.main", "button", "toolbar", "▤ Poi Заметки · local", "p.ecosystem.desktop.demo.index.action.6", "visible", 6, ""],
+            ["p.ecosystem.desktop.demo.index.control.7", "p.ecosystem.desktop.demo.index.main", "button", "toolbar", "⌘ Reaper Язык и инструменты", "p.ecosystem.desktop.demo.index.action.7", "visible", 7, ""],
+            ["p.ecosystem.desktop.demo.index.control.8", "p.ecosystem.desktop.demo.index.main", "button", "toolbar", "∿ VentuSample Аудио и DSP · demo", "p.ecosystem.desktop.demo.index.action.8", "visible", 8, ""],
+            ["p.ecosystem.desktop.demo.index.control.9", "p.ecosystem.desktop.demo.index.main", "button", "toolbar", "Abriganza", "p.ecosystem.desktop.demo.index.action.9", "visible", 9, ""],
+            ["p.ecosystem.desktop.demo.index.control.10", "p.ecosystem.desktop.demo.index.main", "button", "toolbar", "Poi", "p.ecosystem.desktop.demo.index.action.10", "visible", 10, ""],
+            ["p.ecosystem.desktop.demo.index.control.11", "p.ecosystem.desktop.demo.index.main", "button", "toolbar", "Reaper", "p.ecosystem.desktop.demo.index.action.11", "visible", 11, ""],
+            ["p.ecosystem.desktop.demo.index.control.12", "p.ecosystem.desktop.demo.index.main", "button", "toolbar", "VentuSample", "p.ecosystem.desktop.demo.index.action.12", "visible", 12, ""],
+            ["p.ecosystem.desktop.demo.index.control.13", "p.ecosystem.desktop.demo.index.main", "button", "toolbar", "Engineering", "p.ecosystem.desktop.demo.index.action.13", "visible", 13, ""],
+            ["p.ecosystem.desktop.demo.index.control.14", "p.ecosystem.desktop.demo.index.main", "button", "toolbar", "Creative", "p.ecosystem.desktop.demo.index.action.14", "visible", 14, ""],
+            ["p.ecosystem.desktop.demo.index.control.15", "p.ecosystem.desktop.demo.index.main", "button", "toolbar", "Gaming", "p.ecosystem.desktop.demo.index.action.15", "visible", 15, ""],
+            ["p.ecosystem.desktop.demo.index.control.16", "p.ecosystem.desktop.demo.index.main", "button", "toolbar", "Balanced", "p.ecosystem.desktop.demo.index.action.16", "visible", 16, ""],
+            ["p.ecosystem.desktop.demo.index.control.17", "p.ecosystem.desktop.demo.index.main", "button", "toolbar", "▱", "p.ecosystem.desktop.demo.index.action.17", "visible", 17, ""],
+            ["p.ecosystem.desktop.demo.index.control.18", "p.ecosystem.desktop.demo.index.main", "button", "toolbar", "▤", "p.ecosystem.desktop.demo.index.action.18", "visible", 18, ""],
+            ["p.ecosystem.desktop.demo.index.control.19", "p.ecosystem.desktop.demo.index.main", "button", "toolbar", "⌘", "p.ecosystem.desktop.demo.index.action.19", "visible", 19, ""],
+            ["p.ecosystem.desktop.demo.index.control.20", "p.ecosystem.desktop.demo.index.main", "button", "toolbar", "∿", "p.ecosystem.desktop.demo.index.action.20", "visible", 20, ""],
+            ["p.ecosystem.desktop.demo.index.control.21", "p.ecosystem.desktop.demo.index.main", "textarea", "primary", "textarea", "p.ecosystem.desktop.demo.index.action.21", "visible", 21, ""],
+            ["p.ecosystem.desktop.demo.index.control.22", "p.ecosystem.desktop.demo.index.main", "button", "toolbar", "Сохранить локально", "p.ecosystem.desktop.demo.index.action.22", "visible", 22, ""],
+            ["p.ecosystem.desktop.demo.index.control.23", "p.ecosystem.desktop.demo.index.main", "button", "toolbar", "—", "p.ecosystem.desktop.demo.index.action.23", "visible", 23, ""],
+            ["p.ecosystem.desktop.demo.index.control.24", "p.ecosystem.desktop.demo.index.main", "button", "toolbar", "×", "p.ecosystem.desktop.demo.index.action.24", "visible", 24, ""]
+        ],
+        [
+            ["p.ecosystem.desktop.demo.index.action.1", "command", "ui.write", false, "", "p.ecosystem.desktop.demo.index.control.1"],
+            ["p.ecosystem.desktop.demo.index.action.2", "command", "ui.write", false, "", "p.ecosystem.desktop.demo.index.control.2"],
+            ["p.ecosystem.desktop.demo.index.action.3", "command", "ui.write", false, "", "p.ecosystem.desktop.demo.index.control.3"],
+            ["p.ecosystem.desktop.demo.index.action.4", "command", "ui.write", false, "", "p.ecosystem.desktop.demo.index.control.4"],
+            ["p.ecosystem.desktop.demo.index.action.5", "command", "ui.write", false, "", "p.ecosystem.desktop.demo.index.control.5"],
+            ["p.ecosystem.desktop.demo.index.action.6", "command", "ui.write", false, "", "p.ecosystem.desktop.demo.index.control.6"],
+            ["p.ecosystem.desktop.demo.index.action.7", "command", "ui.write", false, "", "p.ecosystem.desktop.demo.index.control.7"],
+            ["p.ecosystem.desktop.demo.index.action.8", "command", "ui.write", false, "", "p.ecosystem.desktop.demo.index.control.8"],
+            ["p.ecosystem.desktop.demo.index.action.9", "command", "ui.write", false, "", "p.ecosystem.desktop.demo.index.control.9"],
+            ["p.ecosystem.desktop.demo.index.action.10", "command", "ui.write", false, "", "p.ecosystem.desktop.demo.index.control.10"],
+            ["p.ecosystem.desktop.demo.index.action.11", "command", "ui.write", false, "", "p.ecosystem.desktop.demo.index.control.11"],
+            ["p.ecosystem.desktop.demo.index.action.12", "command", "ui.write", false, "", "p.ecosystem.desktop.demo.index.control.12"],
+            ["p.ecosystem.desktop.demo.index.action.13", "command", "ui.write", false, "", "p.ecosystem.desktop.demo.index.control.13"],
+            ["p.ecosystem.desktop.demo.index.action.14", "command", "ui.write", false, "", "p.ecosystem.desktop.demo.index.control.14"],
+            ["p.ecosystem.desktop.demo.index.action.15", "command", "ui.write", false, "", "p.ecosystem.desktop.demo.index.control.15"],
+            ["p.ecosystem.desktop.demo.index.action.16", "command", "ui.write", false, "", "p.ecosystem.desktop.demo.index.control.16"],
+            ["p.ecosystem.desktop.demo.index.action.17", "command", "ui.write", false, "", "p.ecosystem.desktop.demo.index.control.17"],
+            ["p.ecosystem.desktop.demo.index.action.18", "command", "ui.write", false, "", "p.ecosystem.desktop.demo.index.control.18"],
+            ["p.ecosystem.desktop.demo.index.action.19", "command", "ui.write", false, "", "p.ecosystem.desktop.demo.index.control.19"],
+            ["p.ecosystem.desktop.demo.index.action.20", "command", "ui.write", false, "", "p.ecosystem.desktop.demo.index.control.20"],
+            ["p.ecosystem.desktop.demo.index.action.21", "adjust", "ui.write", false, "", "p.ecosystem.desktop.demo.index.control.21"],
+            ["p.ecosystem.desktop.demo.index.action.22", "save", "filesystem.write", true, "", "p.ecosystem.desktop.demo.index.control.22"],
+            ["p.ecosystem.desktop.demo.index.action.23", "command", "ui.write", false, "", "p.ecosystem.desktop.demo.index.control.23"],
+            ["p.ecosystem.desktop.demo.index.action.24", "command", "ui.write", false, "", "p.ecosystem.desktop.demo.index.control.24"]
+        ]
+    ]
+}
+
+export craft provenance() {
+    yield ["reaper.web-source.v1", "Ivan-VHS/DAK", "ecosystem/desktop-demo/index.html", "1cc9bbfa53f6e5a3c284c428be05127fdbfd1f0a", "DAK Desktop — Ivan-VHS"]
+}
+
+export craft validate() { yield ui["ui_scene_valid"](scene()) }
+export craft component_count() { yield size(scene()[8]) }
+export craft action_count() { yield size(scene()[9]) }

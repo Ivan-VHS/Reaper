@@ -1,0 +1,157 @@
+# DIND offline inference — Reaper-owned local execution contract.
+# The host executor runs Reaper ImageForge directly; no HTTP endpoint is involved.
+
+export craft offline_runtime_policy() {
+    yield {
+        "schema": "dind.offline_policy.v1",
+        "network_access": false,
+        "outbound_tcp": false,
+        "dns": false,
+        "telemetry": false,
+        "cloud_providers": false,
+        "api_keys": false,
+        "captcha": false,
+        "remote_model_downloads": false,
+        "remote_code": false,
+        "model_weights": "local_files_only",
+        "model_integrity": "sha256_lock_required",
+        "seed_policy": "explicit_unsigned_64_bit_per_frame",
+        "execution": "direct_local_reaper_imageforge"
+    }
+}
+
+export craft offline_backend_catalog() {
+    yield [
+        {
+            "backend_id": "reaper.imageforge.diffusers.safetensors",
+            "engine": "PyTorch + Diffusers",
+            "weight_format": "Diffusers directory with Safetensors weights",
+            "tasks": ["text2img", "img2img", "inpaint", "outpaint", "upscale", "controlnet"],
+            "devices": ["auto", "cuda", "mps", "cpu"],
+            "precision_policy": "runtime-selected fp32/fp16/bf16",
+            "vram_policy": "single-resident-pipeline; optional CUDA CPU offload",
+            "network_access": false,
+            "telemetry": false,
+            "status": "implemented"
+        }
+    ]
+}
+
+export craft validate_offline_model(model) {
+    when kind(model) != "map" { yield ["ERR", "DIND-OFF-0001", "Model descriptor must be an object."] }
+    when kind(model["model_id"]) != "text" or size(trim(model["model_id"])) == 0 { yield ["ERR", "DIND-OFF-0002", "A local model ID is required."] }
+    when model["backend"] != "reaper.imageforge.diffusers.safetensors" { yield ["ERR", "DIND-OFF-0003", "Only the installed Reaper ImageForge Diffusers/Safetensors backend is supported."] }
+    when model["format"] != "diffusers-safetensors" { yield ["ERR", "DIND-OFF-0004", "Model must be a local Diffusers Safetensors directory."] }
+    when kind(model["model_store"]) != "text" or size(trim(model["model_store"])) == 0 { yield ["ERR", "DIND-OFF-0005", "Local model store path is required."] }
+    yield ["OK", "Local model descriptor accepted; host must verify the SHA-256 model lock."]
+}
+
+export craft validate_offline_profile(profile) {
+    when kind(profile) != "map" { yield ["ERR", "DIND-OFF-0010", "Offline profile must be an object."] }
+    when profile["device"] != "auto" and profile["device"] != "cuda" and profile["device"] != "mps" and profile["device"] != "cpu" {
+        yield ["ERR", "DIND-OFF-0011", "Device must be auto, cuda, mps or cpu."]
+    }
+    when kind(profile["low_vram"]) != "boolean" { yield ["ERR", "DIND-OFF-0012", "low_vram must be boolean."] }
+    when kind(profile["base_seed"]) != "number" or profile["base_seed"] < 0 or profile["base_seed"] > 18446744073709551615 or profile["base_seed"] % 1 != 0 {
+        yield ["ERR", "DIND-OFF-0013", "base_seed must be an unsigned 64-bit integer."]
+    }
+    when kind(profile["seed_stride"]) != "number" or profile["seed_stride"] < 1 or profile["seed_stride"] % 1 != 0 {
+        yield ["ERR", "DIND-OFF-0014", "seed_stride must be a positive integer."]
+    }
+    when kind(profile["width"]) != "number" or kind(profile["height"]) != "number" or profile["width"] < 64 or profile["height"] < 64 or profile["width"] > 4096 or profile["height"] > 4096 {
+        yield ["ERR", "DIND-OFF-0015", "Frame dimensions must be in the 64..4096 range."]
+    }
+    when profile["width"] % 8 != 0 or profile["height"] % 8 != 0 {
+        yield ["ERR", "DIND-OFF-0016", "Frame dimensions must be multiples of eight."]
+    }
+    when kind(profile["steps"]) != "number" or profile["steps"] < 1 or profile["steps"] > 150 or profile["steps"] % 1 != 0 {
+        yield ["ERR", "DIND-OFF-0017", "Diffusion steps must be an integer in 1..150."]
+    }
+    when kind(profile["guidance_scale"]) != "number" or profile["guidance_scale"] < 0 or profile["guidance_scale"] > 30 {
+        yield ["ERR", "DIND-OFF-0018", "guidance_scale must be in 0..30."]
+    }
+    when profile["scheduler"] != "default" and profile["scheduler"] != "dpmpp" and profile["scheduler"] != "euler" and profile["scheduler"] != "ddim" and profile["scheduler"] != "unipc" {
+        yield ["ERR", "DIND-OFF-0019", "Unsupported local ImageForge scheduler."]
+    }
+    when kind(profile["strength"]) != "number" or profile["strength"] <= 0 or profile["strength"] > 1 {
+        yield ["ERR", "DIND-OFF-0033", "strength must be in (0, 1]."]
+    }
+    yield ["OK", "Offline execution profile is valid."]
+}
+
+export craft compile_offline_inference(project, model, frames, profile, approval_id) {
+    make model_check := validate_offline_model(model)
+    when model_check[0] != "OK" { yield model_check }
+    make profile_check := validate_offline_profile(profile)
+    when profile_check[0] != "OK" { yield profile_check }
+    when kind(project) != "map" or kind(project["project_id"]) != "text" or size(trim(project["project_id"])) == 0 {
+        yield ["ERR", "DIND-OFF-0020", "Project ID is required."]
+    }
+    when kind(project["project_root"]) != "text" or size(trim(project["project_root"])) == 0 {
+        yield ["ERR", "DIND-OFF-0021", "Project root must be an explicit local path."]
+    }
+    when kind(profile["output_dir"]) != "text" or size(trim(profile["output_dir"])) == 0 {
+        yield ["ERR", "DIND-OFF-0022", "Output directory must be a project-local path."]
+    }
+    when kind(approval_id) != "text" or size(trim(approval_id)) == 0 {
+        yield ["ERR", "DIND-OFF-0023", "Explicit offline execution approval reference is required."]
+    }
+    when kind(frames) != "list" or len(frames) == 0 or len(frames) > 10000 {
+        yield ["ERR", "DIND-OFF-0024", "Frame batch must contain 1..10000 frames."]
+    }
+
+    vary compiled_frames := []
+    vary previous_index := -1
+    each frame in frames {
+        when kind(frame) != "map" { yield ["ERR", "DIND-OFF-0025", "Each frame must be an object."] }
+        when kind(frame["frame_index"]) != "number" or frame["frame_index"] < 0 or frame["frame_index"] % 1 != 0 or frame["frame_index"] <= previous_index {
+            yield ["ERR", "DIND-OFF-0026", "Frame indices must be unique, increasing, non-negative integers."]
+        }
+        when kind(frame["frame_id"]) != "text" or size(trim(frame["frame_id"])) == 0 or kind(frame["prompt"]) != "text" or size(trim(frame["prompt"])) == 0 {
+            yield ["ERR", "DIND-OFF-0027", "Every frame requires a stable ID and non-empty prompt."]
+        }
+        make task := frame["task"]
+        when task != "text2img" and task != "img2img" and task != "inpaint" and task != "outpaint" and task != "upscale" and task != "controlnet" {
+            yield ["ERR", "DIND-OFF-0028", "Frame task is not supported by local ImageForge."]
+        }
+        when (task == "img2img" or task == "inpaint" or task == "outpaint" or task == "upscale") and (kind(frame["source_image"]) != "text" or size(trim(frame["source_image"])) == 0) {
+            yield ["ERR", "DIND-OFF-0029", "Image-conditioned frames require a local source_image or @previous."]
+        }
+        when task == "inpaint" and (kind(frame["mask"]) != "text" or size(trim(frame["mask"])) == 0) {
+            yield ["ERR", "DIND-OFF-0030", "Inpaint frame requires a local mask."]
+        }
+        when task == "controlnet" and (kind(frame["control_image"]) != "text" or size(trim(frame["control_image"])) == 0) {
+            yield ["ERR", "DIND-OFF-0031", "ControlNet frame requires a local control image."]
+        }
+        make frame_seed := profile["base_seed"] + frame["frame_index"] * profile["seed_stride"]
+        when frame_seed > 18446744073709551615 { yield ["ERR", "DIND-OFF-0032", "Derived frame seed exceeds unsigned 64-bit range."] }
+        change compiled_frames := push(compiled_frames, {
+            "frame_index": frame["frame_index"],
+            "frame_id": frame["frame_id"],
+            "task": task,
+            "prompt": frame["prompt"],
+            "negative_prompt": frame["negative_prompt"],
+            "source_image": frame["source_image"],
+            "mask": frame["mask"],
+            "control_image": frame["control_image"],
+            "seed": frame_seed,
+            "strength": frame["strength"],
+            "lora": frame["lora"]
+        })
+        change previous_index := frame["frame_index"]
+    }
+
+    yield ["PLAN_READY", {
+        "schema": "dind.offline_inference_request.v1",
+        "project_id": project["project_id"],
+        "project_root": project["project_root"],
+        "model": model,
+        "profile": profile,
+        "frames": compiled_frames,
+        "policy": offline_runtime_policy(),
+        "approval_ref": approval_id,
+        "execution_status": "READY_FOR_LOCAL_EXECUTION_NOT_EXECUTED",
+        "host_command": "python tools/dind_offline_inference.py run --manifest <manifest.json> --approve",
+        "completion_rule": "Every frame must be generated locally, decoded, dimension-checked, and SHA-256 recorded before completion."
+    }]
+}

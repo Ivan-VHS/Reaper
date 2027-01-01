@@ -1,0 +1,60 @@
+# OPlague Device Inventory Governor v1
+# Read-only discovery may retry transient failures. Driver/device mutations do not.
+# This module does not install, remove, enable, disable, or reconfigure devices.
+
+export device_status_pulse_interval_ms() {
+    yield 730
+}
+
+export craft device_retry_delay_ms(attempt) {
+    when kind(attempt) != "number" or attempt < 1 or attempt % 1 != 0 {
+        yield 0
+    }
+    vary delay := 500
+    vary index := 1
+    loop while index < attempt and delay < 30000 {
+        change delay := delay * 2
+        when delay > 30000 { change delay := 30000 }
+        change index := index + 1
+    }
+    yield delay
+}
+
+export craft device_inventory_retry_disposition(operation, status, attempt, max_attempts) {
+    when kind(operation) != "text" or kind(status) != "number" or
+         kind(attempt) != "number" or kind(max_attempts) != "number" or
+         attempt < 1 or max_attempts < 1 or attempt % 1 != 0 or
+         max_attempts % 1 != 0 {
+        yield "deny-invalid-descriptor"
+    }
+    when operation != "read-only-inventory" { yield "deny-mutation-retry" }
+    when attempt >= max_attempts { yield "stop-attempt-budget" }
+    when status == 408 or status == 429 or status == 503 or status == 504 {
+        yield "retry-read-only-query"
+    }
+    yield "stop-permanent-or-unknown-response"
+}
+
+# Unknown evidence is not a negative result and cannot be converted into approval.
+export craft device_evidence_disposition(identity_known, signature_known,
+                                         compatibility_known, recovery_known) {
+    when kind(identity_known) != "boolean" or kind(signature_known) != "boolean" or
+         kind(compatibility_known) != "boolean" or kind(recovery_known) != "boolean" {
+        yield "deny-invalid-evidence"
+    }
+    when not identity_known { yield "blocked-identity-unknown" }
+    when not signature_known { yield "blocked-signature-unknown" }
+    when not compatibility_known { yield "blocked-compatibility-unknown" }
+    when not recovery_known { yield "blocked-recovery-unknown" }
+    yield "evidence-complete-for-review"
+}
+
+assert(device_status_pulse_interval_ms() == 730, "local inventory status cadence")
+assert(device_retry_delay_ms(1) == 500, "initial backoff")
+assert(device_retry_delay_ms(8) == 30000, "backoff cap")
+assert(device_inventory_retry_disposition("driver-install", 503, 1, 4) == "deny-mutation-retry",
+       "mutations are never automatically retried")
+assert(device_inventory_retry_disposition("read-only-inventory", 503, 1, 4) == "retry-read-only-query",
+       "read-only inventory may retry transient failure")
+assert(device_evidence_disposition(true, true, false, true) == "blocked-compatibility-unknown",
+       "unknown compatibility remains blocked")

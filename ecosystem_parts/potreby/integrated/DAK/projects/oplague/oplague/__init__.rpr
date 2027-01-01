@@ -1,0 +1,7 @@
+# Converted from Python: integrated/DAK/projects/oplague/oplague/__init__.py
+# Target language: Reaper (.rpr)
+
+# OPlague's early functional modules.
+# py-import: from .impact import DIMENSIONS, PROFILES, get_profile, rank_profiles, search_profiles
+# py-import: from .plugins import PluginError, PluginManager, list_plugins
+make __all__ := ["DIMENSIONS", "PROFILES", "get_profile", "rank_profiles", "search_profiles", "PluginError", "PluginManager", "list_plugins"]

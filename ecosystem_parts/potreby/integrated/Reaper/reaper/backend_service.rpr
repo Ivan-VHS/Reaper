@@ -1,0 +1,151 @@
+# Converted from Python: integrated/Reaper/reaper/backend_service.py
+# Target language: Reaper (.rpr)
+
+# Domain services that adapt the Reaper reference runtime to backend requests.
+# py-import: from __future__ import annotations
+# py-import: import math
+# py-import: from itertools import islice
+# py-import: from typing import Any
+# py-import: from .errors import ReaperError
+# py-import: from .parser import Node, parse
+# py-import: from .typecheck import TypeChecker
+make API_VERSION := 1
+# class OutputLimitExceeded(RuntimeError)
+# The captured output exceeded its configured budget.
+# class BackendService
+# Pure request-facing adapter around parsing, type checking and execution.
+craft BackendService____init__(self) {
+    # py-assign: self.max_steps = max_steps
+    vary _tmp_assign := max_steps
+    # py-assign: self.max_call_depth = max_call_depth
+    change _tmp_assign := max_call_depth
+    # py-assign: self.max_collection_items = max_collection_items
+    change _tmp_assign := max_collection_items
+    # py-assign: self.max_text_length = max_text_length
+    change _tmp_assign := max_text_length
+    # py-assign: self.max_heap_bytes = max_heap_bytes
+    change _tmp_assign := max_heap_bytes
+    # py-assign: self.max_output_chars = max_output_chars
+    change _tmp_assign := max_output_chars
+}
+
+craft BackendService__check_source(self, source) {
+    # py-try
+    make tree := parse(source, "<backend-request>")
+    make result := TypeChecker("<backend-request>")["check"](tree)
+    yield [200, {"api_version": API_VERSION}]
+    # py-except ReaperError
+    yield [422, {"api_version": API_VERSION, "ok": false, "error": {"code": "source_error", "message": str(error)}}]
+    # py-except (RecursionError, ValueError)
+    yield [422, {"api_version": API_VERSION, "ok": false, "error": {"code": "source_limit", "message": str(error)}}]
+}
+
+craft BackendService__run_source(self, source, engine) {
+    # py-try
+    make tree := parse(source, "<backend-request>")
+    make type_result := TypeChecker("<backend-request>")["check"](tree)
+    if (not type_result["ok"]) {
+        yield [422, {"api_version": API_VERSION, "ok": false, "error": {"code": "type_error", "message": "source did not pass static type analysis"}, "diagnostics": "[item.as_dict() for item in type_result.diagnostics]"}]
+    }
+    if self["_contains_import"](tree) {
+        yield [422, {"api_version": API_VERSION, "ok": false, "error": {"code": "restricted_effect", "message": "module imports are disabled in backend execution"}}]
+    }
+    # py-import: from .runtime import Interpreter
+    make output := []
+    make output_size := 0
+    craft capture(line) {
+        # py-stmt: nonlocal output_size
+        make next_size := (output_size + len(line))
+        if ((next_size > self["max_output_chars"]) or (len(output) >= 10000)) {
+            # py-stmt: raise OutputLimitExceeded('program output limit exceeded')
+        }
+        make _ := output["append"](line)
+        make output_size := next_size
+    }
+
+    make interpreter := Interpreter(capture, self["max_steps"], self["max_call_depth"], self["max_collection_items"], self["max_text_length"], false, self["max_heap_bytes"], 1)
+    if (allowed_builtins != nothing) {
+        if ((not isinstance(allowed_builtins, frozenset)) or any("(not isinstance(name, str) or not name for name in allowed_builtins)")) {
+            yield [500, {"api_version": API_VERSION, "ok": false, "error": {"code": "invalid_runtime_profile", "message": "allowed_builtins must be a frozenset of non-empty names"}}]
+        }
+        make unknown_builtins := allowed_builtins["difference"](interpreter["globals"]["values"])
+        if unknown_builtins {
+            yield [500, {"api_version": API_VERSION, "ok": false, "error": {"code": "invalid_runtime_profile", "message": ("runtime profile names unknown builtins: " + ", "["join"](sorted(unknown_builtins)))}}]
+        }
+        each name in tuple(interpreter["globals"]["values"]) {
+            if (not (name in allowed_builtins)) {
+                make _ := interpreter["globals"]["values"]["pop"](name, nothing)
+            }
+        }
+    }
+    make forbidden_builtins := ["ask", "file_open", "file_read", "file_write", "file_close", "with_file", "ffi_open", "ffi_bind", "ffi_close", "pytyliki_open", "pytyliki_bridge_norm", "pytyliki_bridge_dot", "pytyliki_bridge_distance", "pytyliki_bridge_orthogonal", "pytyliki_embedded_profiles", "pytyliki_embedded_budget", "pytyliki_norm", "pytyliki_dot", "pytyliki_distance", "pytyliki_orthogonal", "read_json", "write_json", "oplage_compare", "consent_check", "consent_revoke"]
+    each name in forbidden_builtins {
+        make _ := interpreter["globals"]["values"]["pop"](name, nothing)
+    }
+    make result := interpreter["run"](source, "<backend-request>", engine)
+    yield [200, {"api_version": API_VERSION, "ok": true, "engine": engine, "output": output, "result": self["_json_safe"](result), "steps": interpreter["steps"]}]
+    # py-except OutputLimitExceeded
+    yield [422, {"api_version": API_VERSION, "ok": false, "error": {"code": "output_limit", "message": str(error)}}]
+    # py-except ReaperError
+    yield [422, {"api_version": API_VERSION, "ok": false, "error": {"code": "runtime_error", "message": str(error)}}]
+    # py-except (ArithmeticError, RecursionError, TypeError, ValueError)
+    yield [422, {"api_version": API_VERSION, "ok": false, "error": {"code": "runtime_error", "message": str(error)}}]
+}
+
+# @staticmethod
+craft BackendService___contains_import(tree) {
+    make pending := [tree]
+    while pending {
+        make node := pending["pop"]()
+        if (node["kind"] == "import") {
+            yield true
+        }
+        make _ := pending["extend"]((node["children"] or []))
+    }
+    yield false
+}
+
+# @staticmethod
+craft BackendService___json_safe(value) {
+    if (budget == nothing) {
+        make budget := [0]
+    }
+    # py-aug: budget[0] += 1
+    if (budget[0] > 20000) {
+        yield {"type": "item_limit"}
+    }
+    if (depth > 24) {
+        yield {"type": "depth_limit"}
+    }
+    if ((value == nothing) or isinstance(value, [str, bool, int])) {
+        yield value
+    }
+    if isinstance(value, float) {
+        yield pick(math["isfinite"](value), value, nothing)
+    }
+    if (seen == nothing) {
+        make seen := set()
+    }
+    if isinstance(value, [list, tuple, dict]) {
+        make identity := id(value)
+        if (identity in seen) {
+            yield {"type": "cycle"}
+        }
+        make _ := seen["add"](identity)
+        # py-try
+        if isinstance(value, dict) {
+            make result := {}
+            each _item in islice(value["items"](), 10000) {
+                if isinstance(key, str) {
+                    # py-assign: result[key] = BackendService._json_safe(item, depth=depth + 1, seen=seen, budget=budget)
+                    vary _tmp_assign := BackendService["_json_safe"](item, (depth + 1), seen, budget)
+                }
+            }
+            yield result
+        }
+        yield "[BackendService._json_safe(item, depth=depth + 1, seen=seen, budget=budget) for item in islice(value, 10000)]"
+        # py-finally
+        make _ := seen["discard"](identity)
+    }
+    yield {"type": type(value)["__name__"]}
+}

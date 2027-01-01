@@ -1,0 +1,44 @@
+# Converted from Python: tools/native_surface_gate.py
+# Target language: Reaper (.rpr)
+
+# Fail when browser presentation/runtime files are tracked in the native app repository.
+#
+# JavaScript modules used only by CI, tests or build tooling are not application
+# runtime files and remain outside this gate.
+# py-import: from __future__ import annotations
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from pathlib import PurePosixPath
+make FORBIDDEN_SUFFIXES := [".html", ".htm", ".xhtml", ".css", ".js", ".jsx", ".tsx"]
+make FORBIDDEN_PACKAGE_FILES := ["package.json", "package-lock.json"]
+craft main() {
+    # py-try
+    make result := subprocess["run"](["git", "ls-files", "-z"], true, true)
+    # py-except (OSError, subprocess.CalledProcessError)
+    emit "Native surface gate cannot list tracked files: " ++ text(exc)
+    yield 2
+    make paths := "[item.decode('utf-8', errors='surrogateescape') for item in result.stdout.split(b'\\x00') if item]"
+    make violations := []
+    each raw_path in paths {
+        make path := PurePosixPath(raw_path)
+        if (path["suffix"]["lower"]() in FORBIDDEN_SUFFIXES) {
+            make _ := violations["append"]("browser presentation file: " ++ text(raw_path))
+        }
+        if (path["name"]["lower"]() in FORBIDDEN_PACKAGE_FILES) {
+            make _ := violations["append"]("browser runtime package manifest: " ++ text(raw_path))
+        }
+    }
+    if violations {
+        emit "Native-only surface gate failed:"
+        each item in violations {
+            emit "- " ++ text(item)
+        }
+        yield 1
+    }
+    emit "Native-only surface gate passed: " ++ text(len(paths)) ++ " tracked files; no HTML/CSS/JavaScript application files or Node package manifests."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

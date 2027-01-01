@@ -1,0 +1,81 @@
+# Converted from Python: integrated/DAK/tests/test_component_fabric.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from dak.component_fabric import ComponentFabric, ComponentFabricError, load_registry, validate_registry
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class ComponentFabricTests(unittest.TestCase)
+# @classmethod
+craft ComponentFabricTests__setUpClass(cls) {
+    # py-assign: cls.registry = load_registry(ROOT / 'catalogs' / 'dak-component-fabric.v1.json')
+    vary _tmp_assign := load_registry(((ROOT / "catalogs") / "dak-component-fabric.v1.json"))
+}
+
+craft ComponentFabricTests__test_checked_in_registry_is_valid(self) {
+    make _ := self["assertEqual"](validate_registry(self["registry"], ROOT), [])
+}
+
+craft ComponentFabricTests__test_local_source_paths_exist(self) {
+    make _ := self["assertEqual"](validate_registry(self["registry"], ROOT, true), [])
+}
+
+craft ComponentFabricTests__test_target_plan_includes_dependencies_before_consumer(self) {
+    make fabric := ComponentFabric(self["registry"], ROOT)
+    make plan := fabric["plan"](["desktop-framework"])
+    make ids := "[component['id'] for component in plan]"
+    make _ := self["assertEqual"](ids[(-1)], "desktop-framework")
+    make _ := self["assertIn"]("system-policy", ids)
+    make _ := self["assertIn"]("contract-hub", ids)
+    make _ := self["assertLess"](ids["index"]("contract-hub"), ids["index"]("system-policy"))
+    make _ := self["assertLess"](ids["index"]("system-policy"), ids["index"]("desktop-framework"))
+}
+
+craft ComponentFabricTests__test_full_plan_is_stable_and_has_no_duplicates(self) {
+    make fabric := ComponentFabric(self["registry"], ROOT)
+    make first := "[item['id'] for item in fabric.plan()]"
+    make second := "[item['id'] for item in fabric.plan()]"
+    make _ := self["assertEqual"](first, second)
+    make _ := self["assertEqual"](len(first), len(set(first)))
+    make _ := self["assertEqual"](len(first), len(self["registry"]["components"]))
+}
+
+craft ComponentFabricTests__test_kind_and_layer_filters_are_composable(self) {
+    make fabric := ComponentFabric(self["registry"], ROOT)
+    make items := fabric["list_components"]("external-project", "integration")
+    make _ := self["assertEqual"]("{item['id'] for item in items}", ["reaper-toolchain", "pytyliki-mechanisms", "oplague-inspection", "ventusample-audio"])
+}
+
+craft ComponentFabricTests__test_unknown_target_is_rejected(self) {
+    make fabric := ComponentFabric(self["registry"], ROOT)
+    # py-with: self.assertRaises(ComponentFabricError)
+    make _ := fabric["plan"](["missing-component"])
+}
+
+craft ComponentFabricTests__test_dependency_cycle_is_rejected(self) {
+    make changed := copy["deepcopy"](self["registry"])
+    make component := next("(item for item in changed['components'] if item['id'] == 'contract-hub')")
+    # py-assign: component['depends_on'] = ['component-fabric']
+    vary _tmp_assign := ["component-fabric"]
+    make _ := self["assertTrue"](any("('dependency cycle' in error for error in validate_registry(changed, root=ROOT))"))
+}
+
+craft ComponentFabricTests__test_path_traversal_is_rejected(self) {
+    make changed := copy["deepcopy"](self["registry"])
+    # py-assign: changed['components'][0]['paths'] = ['../outside']
+    vary _tmp_assign := ["../outside"]
+    make _ := self["assertTrue"](any("('unsafe repository path' in error for error in validate_registry(changed, root=ROOT))"))
+}
+
+craft ComponentFabricTests__test_automatic_execution_is_rejected(self) {
+    make changed := copy["deepcopy"](self["registry"])
+    # py-assign: changed['components'][0]['auto_execute'] = True
+    vary _tmp_assign := true
+    make _ := self["assertTrue"](any("('auto_execute must be false' in error for error in validate_registry(changed, root=ROOT))"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

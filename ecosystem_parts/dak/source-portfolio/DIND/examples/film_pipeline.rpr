@@ -1,0 +1,17 @@
+# DIND film-production flow example.
+import "../src/dind/studio.rpr" as dind
+
+make project := dind["new_project"](
+    "film-demo",
+    "DIND Feature Film",
+    24000,
+    1001,
+    3840,
+    2160,
+    24000
+)
+
+make summary := dind["summarize_project"](project)
+emit "DIND project contract:"
+emit summary
+emit "Add media assets and tracks, then validate the edit before render planning."

@@ -1,0 +1,40 @@
+# Canonical logical-address contract for DAK.
+# Hardware page-table depth remains an architecture-backend concern.
+
+export craft address_fabric_levels() {
+    yield 128
+}
+
+export craft address_fabric_index_bits() {
+    yield 9
+}
+
+export craft address_fabric_fanout() {
+    yield 512
+}
+
+export craft address_fabric_page_size() {
+    yield 4096
+}
+
+export craft address_fabric_offset_bits() {
+    yield 12
+}
+
+export craft address_fabric_path_bits() {
+    yield address_fabric_levels() * address_fabric_index_bits()
+}
+
+export craft address_fabric_logical_address_bits() {
+    yield address_fabric_path_bits() + address_fabric_offset_bits()
+}
+
+export craft address_fabric_component_valid(component) {
+    yield kind(component) == "number" and component >= 0 and
+        component < address_fabric_fanout()
+}
+
+export craft address_fabric_offset_valid(offset) {
+    yield kind(offset) == "number" and offset >= 0 and
+        offset < address_fabric_page_size()
+}

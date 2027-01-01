@@ -1,0 +1,66 @@
+# Noi Application Kernel v2 — Reaper composition root.
+# Native adapters execute synchronization, media I/O and device operations.
+
+import "noi_kernel_state.rpr" as state
+import "noi_kernel_media.rpr" as media_kernel
+import "noi_kernel_frame.rpr" as frame_kernel
+import "noi_kernel_render.rpr" as render_kernel
+import "noi_kernel_audio.rpr" as audio_kernel
+import "noi_kernel_scheduler.rpr" as scheduler_kernel
+
+export craft kernel_manifest() {
+    yield {
+        "schema": "noi.application-kernel.v2",
+        "owner": "Noi",
+        "policy_language": "Reaper",
+        "native_core": "C++20",
+        "state_module": "reaper/noi_kernel_state.rpr",
+        "media_module": "reaper/noi_kernel_media.rpr",
+        "frame_module": "reaper/noi_kernel_frame.rpr",
+        "render_module": "reaper/noi_kernel_render.rpr",
+        "audio_module": "reaper/noi_kernel_audio.rpr",
+        "scheduler_module": "reaper/noi_kernel_scheduler.rpr",
+        "host_boundary": "capability-negotiated-adapter",
+        "decoder_boundary": "FFmpeg/FFplay-until-a-native-decoder-is-qualified",
+        "gpu_boundary": "host-verified-Vulkan-or-current-FFplay-SDL-path",
+        "unsupported_capabilities_fail_closed": true
+    }
+}
+
+export craft build_kernel_plan(media, preferences, host) {
+    make validation := media_kernel["validate_media_descriptor"](media)
+    when validation["status"] != "READY" {
+        yield ["BLOCKED", validation]
+    }
+
+    make state_check := state["validate_transition"]("probing", "ready", 1)
+    when state_check[0] != "ALLOWED" {
+        yield ["BLOCKED", state_check]
+    }
+
+    make render_result := render_kernel["resolve_render_plan"](media, preferences, host)
+    when render_result[0] != "READY" {
+        yield ["BLOCKED", render_result]
+    }
+
+    make audio_result := audio_kernel["resolve_audio_plan"](media, preferences, host)
+    make scheduler_result := scheduler_kernel["resolve_scheduler_plan"](media, host)
+    when scheduler_result[0] == "BLOCKED" {
+        yield ["BLOCKED", scheduler_result]
+    }
+
+    yield ["READY", {
+        "schema": "noi.kernel-plan.v2",
+        "status": "READY",
+        "media": validation,
+        "state": state["kernel_state_contract"](),
+        "frame_ownership": frame_kernel["frame_lease_contract"](),
+        "render": render_result[1],
+        "audio": audio_result,
+        "scheduler": scheduler_result,
+        "generation_policy": "increment-on-successful-open-and-close",
+        "stale_result_policy": "discard",
+        "allocation_policy": "preallocate-bounded-hot-path-pools",
+        "source_mutation": "forbidden"
+    }]
+}

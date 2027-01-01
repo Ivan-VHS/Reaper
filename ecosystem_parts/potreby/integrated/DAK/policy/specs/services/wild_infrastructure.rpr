@@ -1,0 +1,90 @@
+# DAK Wild Infrastructure service policy v1.
+# This is user-service admission metadata; it does not start processes, grant
+# kernel capabilities, access MMIO, or execute actuator commands.
+
+export make WILD_SERVICE_ID := "wild_infrastructure"
+export make WILD_SERVICE_SCOPE := "user_service"
+export make WILD_SERVICE_MODE := "local_read_only"
+
+export make WILD_READ_OPERATIONS := [
+    "material.observe",
+    "site.observe",
+    "structure.inspect",
+    "environment.read",
+    "archive.verify"
+]
+
+export craft wild_integer_valid(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and
+        value >= minimum and value <= maximum
+}
+
+# Descriptor: [service_id, scope, mode, max_events, max_payload_bytes, enabled]
+export craft wild_service_descriptor_valid(descriptor) {
+    when kind(descriptor) != "list" or size(descriptor) != 6 { yield false }
+    when descriptor[0] != WILD_SERVICE_ID or
+         descriptor[1] != WILD_SERVICE_SCOPE or
+         descriptor[2] != WILD_SERVICE_MODE {
+        yield false
+    }
+    when not wild_integer_valid(descriptor[3], 1, 4096) or
+         not wild_integer_valid(descriptor[4], 1, 65536) or
+         kind(descriptor[5]) != "boolean" {
+        yield false
+    }
+    yield true
+}
+
+# Policy labels are distinct from kernel capability tokens.
+# Native enforcement must be performed by the DAK capability broker.
+export craft wild_access_decision(operation, policy_capability, scope, source_trusted) {
+    when scope != "user_service" { yield "deny-scope" }
+    when not source_trusted { yield "deny-untrusted-source" }
+    when operation == "material.observe" and policy_capability == "wild.material.read" {
+        yield "admit-read-only"
+    }
+    when operation == "site.observe" and policy_capability == "wild.site.read" {
+        yield "admit-read-only"
+    }
+    when operation == "structure.inspect" and policy_capability == "wild.structure.read" {
+        yield "admit-read-only"
+    }
+    when operation == "environment.read" and policy_capability == "wild.environment.read" {
+        yield "admit-read-only"
+    }
+    when operation == "archive.verify" and policy_capability == "wild.archive.verify" {
+        yield "admit-read-only"
+    }
+    yield "deny-unknown-or-mutating-operation"
+}
+
+# Event: [event_id, event_type, payload_bytes, sequence].
+export craft wild_event_queue_admission(event, queue_length, capacity, payload_limit) {
+    when kind(event) != "list" or size(event) != 4 { yield "reject-malformed-event" }
+    when kind(event[0]) != "text" or size(event[0]) == 0 or size(event[0]) > 128 {
+        yield "reject-invalid-event-id"
+    }
+    when kind(event[1]) != "text" or size(event[1]) == 0 or size(event[1]) > 96 {
+        yield "reject-invalid-event-type"
+    }
+    when not wild_integer_valid(event[2], 0, payload_limit) {
+        yield "reject-payload-limit"
+    }
+    when not wild_integer_valid(event[3], 1, 9223372036854775807) {
+        yield "reject-invalid-sequence"
+    }
+    when not wild_integer_valid(capacity, 1, 4096) or
+         not wild_integer_valid(queue_length, 0, capacity) {
+        yield "reject-invalid-queue-budget"
+    }
+    when queue_length >= capacity { yield "backpressure" }
+    yield "admit-bounded-metadata"
+}
+
+export craft wild_service_start_decision(descriptor, dependencies_ready, user_requested) {
+    when not wild_service_descriptor_valid(descriptor) { yield "deny-invalid-descriptor" }
+    when not descriptor[5] { yield "deny-disabled" }
+    when not user_requested { yield "deny-user-request-required" }
+    when not dependencies_ready { yield "defer-dependencies" }
+    yield "admit-supervised-user-space-start-request"
+}

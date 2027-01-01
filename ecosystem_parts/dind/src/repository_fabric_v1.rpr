@@ -1,0 +1,81 @@
+# DIND Production Pipeline Repository Fabric v1
+# Reaper-side inventory adapter. Size and signatures are intentionally unmeasured.
+# Domain execution remains owned by DIND.
+import "stdlib/repository_fabric.rpr" as fabric
+
+export craft dind_repository_fabric_profile() {
+    make components := [
+    {
+        "id": "dind-studio",
+        "path": "dind_studio.rpr",
+        "domain": "animation",
+        "owner": "DIND",
+        "language": "Reaper",
+        "kind": "source",
+        "state": "active",
+        "entrypoint": false,
+        "protected": false,
+        "size_bytes": 0,
+        "signature": "",
+        "depends_on": [],
+        "effects": [],
+        "targets": [],
+        "description": "Stable Reaper production-planning entrypoint.",
+        "docs_ref": "README.md"
+    },
+    {
+        "id": "dind-studio",
+        "path": "src/dind_studio.rpr",
+        "domain": "animation",
+        "owner": "DIND",
+        "language": "Reaper",
+        "kind": "source",
+        "state": "active",
+        "entrypoint": false,
+        "protected": false,
+        "size_bytes": 0,
+        "signature": "",
+        "depends_on": [],
+        "effects": [],
+        "targets": [],
+        "description": "Production orchestration and work-order plan source.",
+        "docs_ref": "README.md"
+    },
+    {
+        "id": "test-dind-studio",
+        "path": "tests/test_dind_studio.rpr",
+        "domain": "animation",
+        "owner": "DIND",
+        "language": "Reaper",
+        "kind": "test",
+        "state": "active",
+        "entrypoint": false,
+        "protected": false,
+        "size_bytes": 0,
+        "signature": "",
+        "depends_on": [],
+        "effects": [],
+        "targets": [],
+        "description": "Acceptance fixture for the DIND production plan.",
+        "docs_ref": "README.md"
+    }
+    ]
+    make summary := fabric["registry_summary"](components)
+    when summary[0] != "ok" { yield summary }
+    make nodes := fabric["node_profile"](components)
+    when nodes[0] != "ok" { yield nodes }
+    make bundles := fabric["bundle_plan"](components)
+    when bundles[0] != "ok" { yield bundles }
+    yield ["ok", {
+        "schema": "reaper.domain-fabric-profile.v1",
+        "repository": "DIND",
+        "domain": "animation",
+        "scope": "Reaper production-plan inventory only; provider generation and media rendering remain host-adapter operations.",
+        "registry": summary[1],
+        "node_profile": nodes[1],
+        "bundle_plan": bundles[1],
+        "source_measurements": "host_adapter_required",
+        "native_implementation_moved": false,
+        "source_mutation_performed": false
+    }]
+}

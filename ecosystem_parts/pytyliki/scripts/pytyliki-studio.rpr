@@ -1,0 +1,15 @@
+# Converted from Windows Batch: scripts/pytyliki-studio.cmd
+# Target language: Reaper (.rpr)
+
+# cmd: @echo off
+# cmd: setlocal
+# cmd: set "PYTYLIKI_CLI=%~dp0pytyliki-workbench-cli.exe"
+# cmd: set "PYTYLIKI_DESKTOP=%~dp0..\share\pytyliki\desktop\pytyliki_desktop.py"
+
+# cmd: if not exist "%PYTYLIKI_DESKTOP%" (
+    emit Pytyliki Studio is not installed completely: "%PYTYLIKI_DESKTOP%" is missing. 1>&2
+    # cmd: exit /b 1
+# cmd: )
+
+# cmd: python "%PYTYLIKI_DESKTOP%" %*
+# cmd: exit /b %ERRORLEVEL%

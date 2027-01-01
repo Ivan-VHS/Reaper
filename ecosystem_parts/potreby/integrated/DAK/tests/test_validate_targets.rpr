@@ -1,0 +1,85 @@
+# Converted from Python: integrated/DAK/tests/test_validate_targets.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import importlib.util
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+make SCRIPT := ((Path(__file__)["resolve"]()["parents"][1] / "scripts") / "validate_targets.py")
+make SPEC := importlib["util"]["spec_from_file_location"]("validate_targets", SCRIPT)
+# py-stmt: assert SPEC is not None and SPEC.loader is not None
+make validate_targets := importlib["util"]["module_from_spec"](SPEC)
+make _ := SPEC["loader"]["exec_module"](validate_targets)
+# class ValidateTargetsTests(unittest.TestCase)
+craft ValidateTargetsTests__test_committed_matrix_is_valid_and_has_no_enabled_phone(self) {
+    make root := SCRIPT["parents"][1]
+    make matrix := validate_targets["load_json_compatible_yaml"](((root / "devices") / "matrix.yaml"))
+    make schema := validate_targets["load_schema"](((root / "devices") / "matrix.schema.json"))
+    # py-assign: errors, _warnings = validate_targets.validate_matrix(matrix, schema, root)
+    vary _tmp_assign := validate_targets["validate_matrix"](matrix, schema, root)
+    make errors := _tmp_assign[0]
+    make _warnings := _tmp_assign[1]
+    make _ := self["assertEqual"](errors, [])
+    make _ := self["assertEqual"](validate_targets["enabled_matrix"](matrix), {"include": []})
+}
+
+craft ValidateTargetsTests__test_partition_overlap_is_rejected(self) {
+    make layout := {"total_size_bytes": 16384, "alignment_bytes": 4096, "entries": [{"name": "boot", "offset_bytes": 0, "size_bytes": 8192}, {"name": "system", "offset_bytes": 4096, "size_bytes": 8192}]}
+    make errors := validate_targets["validate_partition_layout"](layout, "fixture")
+    make _ := self["assertTrue"](any("('overlap' in error for error in errors)"))
+}
+
+craft ValidateTargetsTests__test_partition_out_of_bounds_is_rejected(self) {
+    make layout := {"total_size_bytes": 8192, "alignment_bytes": 4096, "entries": [{"name": "system", "offset_bytes": 4096, "size_bytes": 8192}]}
+    make errors := validate_targets["validate_partition_layout"](layout, "fixture")
+    make _ := self["assertTrue"](any("('exceeds device boundary' in error for error in errors)"))
+}
+
+craft ValidateTargetsTests__test_blob_checksum_mismatch_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := (root / "blob.bin")["write_bytes"]("b'actual-device-firmware'")
+    make entry := {"path": "blob.bin", "sha256": hashlib["sha256"]("b'different'")["hexdigest"](), "required": true, "purpose": "firmware"}
+    make errors := validate_targets["validate_checksum_entry"](entry, root, "fixture", true, [])
+    make _ := self["assertTrue"](any("('SHA-256 mismatch' in error for error in errors)"))
+}
+
+craft ValidateTargetsTests__test_malformed_json_manifest_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := (root / "manifest.json")["write_text"]("{broken", "utf-8")
+    make entry := {"path": "manifest.json", "format": "json"}
+    make errors := validate_targets["validate_manifest"](entry, root, "fixture")
+    make _ := self["assertTrue"](any("('malformed json manifest' in error for error in errors)"))
+}
+
+craft ValidateTargetsTests__test_malformed_xml_manifest_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := (root / "manifest.xml")["write_text"]("<manifest>", "utf-8")
+    make entry := {"path": "manifest.xml", "format": "xml"}
+    make errors := validate_targets["validate_manifest"](entry, root, "fixture")
+    make _ := self["assertTrue"](any("('malformed xml manifest' in error for error in errors)"))
+}
+
+craft ValidateTargetsTests__test_xml_entity_declarations_are_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := (root / "manifest.xml")["write_text"]("<!DOCTYPE manifest [<!ENTITY x 'a'>]><manifest>&x;</manifest>", "utf-8")
+    make entry := {"path": "manifest.xml", "format": "xml"}
+    make errors := validate_targets["validate_manifest"](entry, root, "fixture")
+    make _ := self["assertTrue"](any("('DTD/entity' in error for error in errors)"))
+}
+
+craft ValidateTargetsTests__test_path_traversal_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: self.assertRaises(validate_targets.ValidationFailure)
+    make _ := validate_targets["safe_repo_path"](Path(temporary), "../outside.bin")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

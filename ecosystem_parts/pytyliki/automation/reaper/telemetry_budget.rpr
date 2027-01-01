@@ -1,0 +1,46 @@
+# Pytyliki native telemetry budgets v1.
+# Pure analysis of caller-supplied counters. Hardware discovery stays read-only.
+
+export craft loss_basis_points(lost_samples, observed_samples) {
+    when observed_samples <= 0 or lost_samples < 0 or lost_samples > observed_samples {
+        yield -1
+    }
+    yield (lost_samples * 10000 + observed_samples // 2) // observed_samples
+}
+
+export craft queue_pressure_basis_points(queue_depth, queue_capacity) {
+    when queue_capacity <= 0 or queue_depth < 0 {
+        yield -1
+    }
+    when queue_depth >= queue_capacity {
+        yield 10000
+    }
+    yield (queue_depth * 10000 + queue_capacity // 2) // queue_capacity
+}
+
+export craft buffer_pressure_basis_points(buffer_used_bytes, buffer_limit_bytes) {
+    yield queue_pressure_basis_points(buffer_used_bytes, buffer_limit_bytes)
+}
+
+export craft native_diagnostic_permitted(consent_granted, purpose_declared, redacted, aggregate_only, opted_out, retention_days, maximum_retention_days) {
+    yield consent_granted == true and purpose_declared == true and
+        redacted == true and aggregate_only == true and opted_out == false and
+        retention_days > 0 and maximum_retention_days > 0 and
+        retention_days <= maximum_retention_days
+}
+
+export craft bounded_sample_permitted(sample_bytes, maximum_sample_bytes, count, maximum_count) {
+    yield sample_bytes > 0 and maximum_sample_bytes > 0 and
+        sample_bytes <= maximum_sample_bytes and count > 0 and
+        maximum_count > 0 and count <= maximum_count
+}
+
+export craft native_health_gate(loss_bp, maximum_loss_bp, pressure_bp, maximum_pressure_bp, diagnostics_valid) {
+    yield maximum_loss_bp >= 0 and maximum_loss_bp <= 10000 and
+        maximum_pressure_bp >= 0 and maximum_pressure_bp <= 10000 and
+        loss_bp >= 0 and loss_bp <= maximum_loss_bp and
+        pressure_bp >= 0 and pressure_bp <= maximum_pressure_bp and
+        diagnostics_valid == true
+}
+
+emit "PYTYLIKI_TELEMETRY_BUDGET_V1:READY"

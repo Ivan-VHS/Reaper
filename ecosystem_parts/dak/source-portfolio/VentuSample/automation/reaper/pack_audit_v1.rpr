@@ -1,0 +1,53 @@
+# VentuSample pack v1 — complete Reaper-facing validation and report entrypoint.
+# Reaper's versioned ventusample_metrics/ventusample_compare host contracts
+# perform strict v1/v2 metadata validation and canonical SHA-256 report sealing.
+# This module provides the product-level API, file workflow and CLI contract.
+
+export craft ventusample_audit_v1(reference, candidate) {
+    make metrics := ventusample_metrics(reference)
+    make report := ventusample_compare(reference, candidate)
+    assert(kind(metrics) == "map" and size(metrics) == 22,
+        "VENTU-V1-E001: metrics contract did not return 22 normalized dimensions")
+    assert(report.schema == "reaper.ventusample-comparison.v1",
+        "VENTU-V1-E002: unsupported comparison schema")
+    assert(report.mode == "read_only",
+        "VENTU-V1-E003: pack comparison must remain read-only")
+    assert(kind(report.report_sha256) == "text" and size(report.report_sha256) == 64,
+        "VENTU-V1-E004: comparison report must carry a SHA-256 digest")
+    yield {
+        "schema": "ventusample.audit-envelope.v1",
+        "mode": "read_only",
+        "metrics": metrics,
+        "report": report,
+        "report_sha256": report.report_sha256
+    }
+}
+
+export craft ventusample_audit_v1_cli(arguments) {
+    assert(kind(arguments) == "list" and size(arguments) == 3,
+        "usage: reaper pack_audit_v1.rpr --program-args-json '[\"reference.json\",\"candidate.json\",\"report.json\"]'")
+    make reference_result := try_call(read_json, arguments[0])
+    when is_err(reference_result) {
+        say("ventusample audit: " ++ text(result_error(reference_result)))
+        yield 2
+    }
+    make candidate_result := try_call(read_json, arguments[1])
+    when is_err(candidate_result) {
+        say("ventusample audit: " ++ text(result_error(candidate_result)))
+        yield 2
+    }
+    make audit_result := try_call(ventusample_audit_v1,
+        result_value(reference_result), result_value(candidate_result))
+    when is_err(audit_result) {
+        say("ventusample audit: " ++ text(result_error(audit_result)))
+        yield 2
+    }
+    make saved := try_call(write_json, arguments[2], result_value(audit_result))
+    when is_err(saved) {
+        say("ventusample audit: " ++ text(result_error(saved)))
+        yield 2
+    }
+    say("VENTUSAMPLE_PACK_V1_AUDIT:PASS")
+    say("Report SHA-256: " ++ result_value(audit_result).report_sha256)
+    yield 0
+}

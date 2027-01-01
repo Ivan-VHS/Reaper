@@ -1,0 +1,49 @@
+# Converted from Python: integrated/Reaper/tests/test_atlas.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from contextlib import redirect_stdout
+# py-import: from io import StringIO
+# py-import: from reaper.atlas import ARCHITECTURES, LANGUAGES, format_atlas, search_atlas, validate_atlas
+# py-import: from reaper.cli import main
+# class SystemsAtlasTests(unittest.TestCase)
+craft SystemsAtlasTests__test_registry_contains_66_unique_languages_and_architectures(self) {
+    make _ := validate_atlas()
+    make _ := self["assertEqual"](len(LANGUAGES), 66)
+    make _ := self["assertEqual"](len("{item.name.casefold() for item in LANGUAGES}"), 66)
+    make _ := self["assertGreaterEqual"](len(ARCHITECTURES), 12)
+}
+
+craft SystemsAtlasTests__test_search_finds_memory_and_verification_models(self) {
+    make _ := self["assertEqual"]("[item.name for item in search_atlas('Vale', 'languages')]", ["Vale"])
+    make _ := self["assertIn"]("SPARK", "[item.name for item in search_atlas('formal contracts', 'languages')]")
+    make _ := self["assertIn"]("riscv64", "[item.name for item in search_atlas('RISC-V', 'architectures')]")
+}
+
+craft SystemsAtlasTests__test_search_validates_queries_and_kinds(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'non-empty')
+    make _ := search_atlas("  ")
+    # py-with: self.assertRaisesRegex(ValueError, 'kind')
+    make _ := search_atlas("Odin", "drivers")
+}
+
+craft SystemsAtlasTests__test_format_contains_all_profiles_and_caveat(self) {
+    make output := format_atlas("all")
+    make _ := self["assertIn"]("66 language profiles", output)
+    make _ := self["assertIn"]("14 architecture profiles", output)
+    make _ := self["assertIn"]("do not imply an installed compiler", output)
+}
+
+craft SystemsAtlasTests__test_cli_can_list_architectures_without_source_file(self) {
+    make output := StringIO()
+    # py-with: redirect_stdout(output)
+    make result := main(["--atlas", "--atlas-kind", "architectures"])
+    make _ := self["assertEqual"](result, 0)
+    make _ := self["assertIn"]("Reaper systems atlas", output["getvalue"]())
+    make _ := self["assertIn"]("riscv64", output["getvalue"]())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

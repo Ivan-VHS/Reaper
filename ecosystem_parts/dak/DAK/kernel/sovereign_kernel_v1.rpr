@@ -1,0 +1,128 @@
+# DAK Sovereign Kernel v1 — Reaper policy integration root.
+#
+# This file composes the Reaper contracts for the existing DAK kernel.
+# Reaper validates admission, resource ownership and service sequencing.
+# The Limine/BootInfo bootstrap and every Ring-0 operation remain in the
+# qualified DAK native backend; this manifest does not claim native execution.
+
+import "boot.rpr" as boot
+import "boot_info.rpr" as boot_info
+import "arch/x86_64.rpr" as x86_64
+import "physical.rpr" as physical
+import "vm.rpr" as vm
+import "process.rpr" as process
+import "scheduler.rpr" as scheduler
+import "ipc.rpr" as ipc
+import "syscall.rpr" as syscall
+import "userland.rpr" as userland
+import "../drivers/nvme.rpr" as nvme
+import "../storage/dakfs.rpr" as dakfs
+import "../system/build.rpr" as build
+
+export craft contract_version() {
+    yield "dak.sovereign-kernel.reaper.v1"
+}
+
+export craft source_domains() {
+    yield [
+        "limine-bootinfo",
+        "x86_64-architecture-policy",
+        "physical-frame-ownership",
+        "virtual-memory-admission",
+        "process-and-scheduling",
+        "bounded-ipc",
+        "capability-gated-syscalls",
+        "dabi64-userland",
+        "nvme-driver-admission",
+        "dakfs-transaction-policy",
+        "reproducible-build-contract"
+    ]
+}
+
+export craft native_boundary() {
+    yield [
+        "boot-entry",
+        "physical-page-allocation",
+        "page-table-mutation-and-tlb-shootdown",
+        "interrupt-and-context-switch",
+        "ring0-syscall-entry",
+        "dma-iommu-and-mmio",
+        "nvme-queue-execution",
+        "block-device-flush-and-filesystem-replay"
+    ]
+}
+
+export craft boot_admission(info, regions, phases, cpu_profile) {
+    when boot_info["validation_status"](info, regions) != "ok" {
+        yield "deny-bootinfo-contract"
+    }
+    when not boot["sequence_valid"](phases) {
+        yield "deny-boot-phase-order"
+    }
+    when not x86_64["boot_requirements_met"](cpu_profile) {
+        yield "deny-x86-64-cpu-requirements"
+    }
+    yield "admit-native-bootstrap-to-next-gate"
+}
+
+export craft component_contracts_valid() {
+    yield kind(source_domains()) == "list" and
+          size(source_domains()) == 11 and
+          size(native_boundary()) == 8
+}
+
+export craft build_target_admission(target) {
+    when not build["target_valid"](target) {
+        yield "deny-build-target"
+    }
+    when target[0] != "x86_64" or target[5] != "kernel" {
+        yield "deny-unsupported-kernel-target"
+    }
+    yield "admit-build-contract-only"
+}
+
+export craft dispatch_admission(task, selected_task, old_address_space,
+                                new_address_space) {
+    yield scheduler["dispatch_decision"](
+        task, selected_task, old_address_space, new_address_space
+    )
+}
+
+export craft driver_admission(descriptor, granted, controller) {
+    yield nvme["driver_admission"](descriptor, granted, controller)
+}
+
+export craft filesystem_mount_admission(superblock, mount_id, read_only,
+                                        grants) {
+    yield dakfs["mount_decision"](superblock, mount_id, read_only, grants)
+}
+
+export craft user_image_admission(image) {
+    yield userland["image_valid"](image)
+}
+
+export craft vm_mapping_admission(virtual_base, physical_base, bytes, permissions) {
+    yield vm["mapping_valid"](virtual_base, physical_base, bytes, permissions)
+}
+
+export craft process_spawn_admission(parent, child) {
+    yield process["spawn_policy"](parent, child)
+}
+
+export craft ipc_admission(message, queue_items, queue_bytes,
+                           item_limit, byte_limit) {
+    yield ipc["message_admission"](
+        message, queue_items, queue_bytes, item_limit, byte_limit
+    )
+}
+
+export craft syscall_table_admission(table) {
+    yield syscall["table_valid"](table)
+}
+
+export craft physical_frame_admission(regions, reservations, base,
+                                      page_bytes, owner_pid) {
+    yield physical["allocation_decision"](
+        regions, reservations, base, page_bytes, owner_pid
+    )
+}

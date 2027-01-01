@@ -1,0 +1,67 @@
+# Converted from Python: integrated/Reaper/security/beelzebul/federation.py
+# Target language: Reaper (.rpr)
+
+# Read-only parity audit for shared Beelzebul core artifacts.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import sys
+# py-import: import urllib.error
+# py-import: import urllib.request
+# py-import: from pathlib import Path
+make OWNER := "Ivan-VHS"
+make PEERS := ["Pytyliki", "Reaper", "OPlague", "VentuSample"]
+make FILES := [".beelzebul/policy.v1.json", ".beelzebul/exceptions.v1.json", "security/beelzebul.v1.json", "schemas/beelzebul.security.v1.schema.json", "security/beelzebul/scanner.py", "security/beelzebul/test_scanner.py", "security/beelzebul/federation.py"]
+make ADAPTER_FILES := ["docs/BEELZEBUL.md", ".github/workflows/beelzebul.yml"]
+craft digest(data) {
+    yield hashlib["sha256"](data)["hexdigest"]()
+}
+
+craft fetch(repo, ref, path) {
+    make url := "https://raw.githubusercontent.com/" ++ text(OWNER) ++ "/" ++ text(repo) ++ "/" ++ text(ref) ++ "/" ++ text(path)
+    make request := urllib["request"]["Request"](url, {"User-Agent": "Beelzebul-Federation-Audit/1.1"})
+    # py-with: urllib.request.urlopen(request, timeout=12)
+    make data := response["read"]((((4 * 1024) * 1024) + 1))
+    if (len(data) > ((4 * 1024) * 1024)) {
+        # py-stmt: raise ValueError('peer file exceeds 4 MiB safety limit')
+    }
+    yield data
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"]("Compare shared Beelzebul source/policy; leave repo-specific workflow/docs local.")
+    make _ := parser["add_argument"]("--root", Path, Path["cwd"]())
+    make _ := parser["add_argument"]("--ref", "main")
+    make _ := parser["add_argument"]("--strict", "store_true")
+    make args := parser["parse_args"]()
+    make root := args["root"]["resolve"]()
+    make mismatches := []
+    vary checked := 0
+    each peer in PEERS {
+        each path in FILES {
+            make local := (root / path)
+            if (not local["is_file"]()) {
+                make _ := mismatches["append"](text(peer) ++ ": local file missing: " ++ text(path))
+                continue
+            }
+            # py-try
+            make remote := fetch(peer, args["ref"], path)
+            if (digest(local["read_bytes"]()) != digest(remote)) {
+                make _ := mismatches["append"](text(peer) ++ ": drift in " ++ text(path))
+            }
+            change checked := (checked + 1)
+            # py-except (OSError, urllib.error.URLError, ValueError)
+            make _ := mismatches["append"](text(peer) ++ ": could not verify " ++ text(path) ++ ": " ++ text(type(exc)["__name__"]))
+        }
+    }
+    emit "Beelzebul federation: " ++ text(checked) ++ " shared-core peer-file checks, " ++ text(len(mismatches)) ++ " mismatches, ref=" ++ text(args["ref"])
+    emit ("Repository-local adapters are not compared: " + ", "["join"](ADAPTER_FILES))
+    each item in mismatches {
+        emit ("WARN " + item)
+    }
+    yield pick((mismatches and args["strict"]), 1, 0)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

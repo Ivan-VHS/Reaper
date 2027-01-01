@@ -1,0 +1,141 @@
+# Converted from Python: source-portfolio/Reaper/reaper/imageforge/installer.py
+# Target language: Reaper (.rpr)
+
+# Explicit, local-only-after-download model installer for ImageForge.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import os
+# py-import: import shutil
+# py-import: import tempfile
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from .hardware import GIB, inspect_hardware
+make MODEL_CATALOG := {"sdxl-base": {"repo_id": "stabilityai/stable-diffusion-xl-base-1.0", "name": "Stable Diffusion XL Base 1.0", "license": "CreativeML Open RAIL++-M", "tasks": ["text2img", "img2img"], "pipelines": {"text2img": "StableDiffusionXLPipeline", "img2img": "StableDiffusionXLImg2ImgPipeline"}, "variant": "fp16", "weight_patterns": ["*.fp16.safetensors", "**/*.fp16.safetensors"]}, "animagine-xl-4": {"repo_id": "cagliostrolab/animagine-xl-4.0", "name": "Animagine XL 4.0", "license": "CreativeML Open RAIL++-M", "tasks": ["text2img"], "pipelines": {"text2img": "StableDiffusionXLPipeline"}, "variant": nothing, "weight_patterns": ["*.safetensors", "**/*.safetensors"]}}
+make COMMON_PATTERNS := ["model_index.json", "*.json", "**/*.json", "*.txt", "**/*.txt", "*.model", "**/*.model", "*.vocab", "**/*.vocab", "*.merges", "**/*.merges", "*.tiktoken", "**/*.tiktoken", "LICENSE*", "**/LICENSE*", "README.md", "**/README.md"]
+make PRESETS := {"anime": ["animagine-xl-4"], "cinematic": ["sdxl-base"], "full": ["sdxl-base", "animagine-xl-4"], "recommended": ["sdxl-base", "animagine-xl-4"]}
+# class ModelInstallError(RuntimeError)
+# A user-correctable model installation error.
+craft _validate_resources(models_dir, model_ids) {
+    make report := inspect_hardware(models_dir)
+    if (not report["torch_available"]) {
+        # py-stmt: raise ModelInstallError("PyTorch is missing. Install the wheel matching your OS/GPU from https://pytorch.org/get-started/locally/, then rerun 'reaper-imageforge doctor'.")
+    }
+    if (report["accelerator"] in ["CUDA", "ROCm"]) {
+        if (((report["vram_total_bytes"] or 0) < (8 * GIB)) or (report["ram_bytes"] < (24 * GIB))) {
+            # py-stmt: raise ModelInstallError('The selected SDXL models need at least 8 GiB GPU memory and 24 GiB system RAM as a practical minimum. The installer stopped before downloading any weights.')
+        }
+        if ((report["vram_free_bytes"] != nothing) and (report["vram_free_bytes"] < (5 * GIB))) {
+            # py-stmt: raise ModelInstallError('Less than 5 GiB GPU memory is currently free. Close GPU-heavy applications and rerun the install preflight; no weights were downloaded.')
+        }
+    } else {
+        if (report["accelerator"] == "Apple MPS") {
+            if (report["ram_bytes"] < (32 * GIB)) {
+                # py-stmt: raise ModelInstallError('For this SDXL bundle on Apple MPS, at least 32 GiB unified memory is recommended. The installer stopped before downloading any weights.')
+            }
+        } else {
+            # py-stmt: raise ModelInstallError('No supported CUDA, ROCm or Apple MPS accelerator was detected. CPU-only SDXL installation is disabled by default because inference can be impractically slow and memory intensive.')
+        }
+    }
+    make free := report["disk_free_bytes"]
+    make required := (((8 * GIB) * len(model_ids)) + (2 * GIB))
+    if (free < required) {
+        # py-stmt: raise ModelInstallError(f'Not enough free space in {models_dir}: about {required / GIB:.0f} GiB is required, but only {free / GIB:.1f} GiB is available.')
+    }
+}
+
+craft install_models(models_dir, preset, replace) {
+    # Download vetted Diffusers/Safetensors repos into a local registry.
+    #
+    #     Model files are never committed to Git. A staged download is validated before
+    #     being atomically moved into the local model store.
+    #
+    if (not (preset in PRESETS)) {
+        # py-stmt: raise ModelInstallError(f"Unknown preset {preset!r}; choose one of: {', '.join(PRESETS)}")
+    }
+    make model_ids := PRESETS[preset]
+    make requested_root := Path(models_dir)["expanduser"]()
+    if requested_root["is_symlink"]() {
+        # py-stmt: raise ModelInstallError(f'Model store must not be a symlink: {requested_root}')
+    }
+    make root := requested_root["resolve"]()
+    make _ := root["mkdir"](true, true)
+    if (not root["is_dir"]()) {
+        # py-stmt: raise ModelInstallError(f'Model store must be a real directory: {root}')
+    }
+    make _ := _validate_resources(root, model_ids)
+    # py-try
+    # py-import: from huggingface_hub import HfApi, snapshot_download
+    # py-except ImportError
+    # py-stmt: raise ModelInstallError("huggingface_hub is missing. Reinstall ImageForge with: pip install -e '.[imageforge]'") from exc
+    make api := HfApi()
+    make installed := []
+    each model_id in model_ids {
+        make definition := MODEL_CATALOG[model_id]
+        make target := (root / model_id)
+        if target["is_symlink"]() {
+            # py-stmt: raise ModelInstallError(f'Refusing to write through a model symlink: {target}')
+        }
+        if (target["exists"]() and (not replace)) {
+            # py-try
+            vary existing := json["loads"]((target / "imageforge.json")["read_text"]("utf-8"))
+            # py-except (OSError, json.JSONDecodeError)
+            change existing := {}
+            if ((existing["get"]("source") == definition["repo_id"]) and (target / "model_index.json")["is_file"]()) {
+                make _ := installed["append"]({"id": model_id, "status": "already-installed", "path": str(target)})
+                continue
+            }
+            # py-stmt: raise ModelInstallError(f'{target} already exists and is not the same validated model. Use --replace to replace it.')
+        }
+        make info := api["model_info"](definition["repo_id"])
+        if (not getattr(info, "sha", nothing)) {
+            # py-stmt: raise ModelInstallError(f"Hugging Face did not return an immutable revision for {definition['repo_id']}")
+        }
+        make revision := str(info["sha"])
+        make staging := Path(tempfile["mkdtemp"]("." ++ text(model_id) ++ ".install-", root))
+        make backup := (root / "." ++ text(model_id) ++ ".backup")
+        # py-try
+        make patterns := (list(COMMON_PATTERNS) + list(definition["weight_patterns"]))
+        make _ := snapshot_download(definition["repo_id"], "model", revision, str(staging), patterns)
+        if (not (staging / "model_index.json")["is_file"]()) {
+            # py-stmt: raise ModelInstallError(f"{definition['repo_id']} did not provide model_index.json; it is not a supported Diffusers directory.")
+        }
+        make weights := list(staging["rglob"]("*.safetensors"))
+        if (not weights) {
+            # py-stmt: raise ModelInstallError(f"No Safetensors weights were downloaded for {definition['repo_id']}")
+        }
+        if ((model_id == "sdxl-base") and (not any("(path.name.endswith('.fp16.safetensors') for path in weights)"))) {
+            # py-stmt: raise ModelInstallError('The SDXL Base repository did not expose the expected FP16 Safetensors variant.')
+        }
+        make manifest := {"id": model_id, "name": definition["name"], "description": "Downloaded by the Reaper ImageForge model installer.", "family": "diffusers", "license": definition["license"], "source": definition["repo_id"], "revision": revision, "tasks": definition["tasks"], "pipelines": definition["pipelines"]}
+        if definition["variant"] {
+            # py-assign: manifest['variant'] = definition['variant']
+            vary _tmp_assign := definition["variant"]
+        }
+        make manifest_path := (staging / "imageforge.json")
+        make temporary_manifest := (staging / "imageforge.json.tmp")
+        make _ := temporary_manifest["write_text"]((json["dumps"](manifest, false, 2) + "\n"), "utf-8")
+        make _ := os["replace"](temporary_manifest, manifest_path)
+        if target["exists"]() {
+            if backup["exists"]() {
+                # py-stmt: raise ModelInstallError(f'Backup path already exists; refusing to overwrite it: {backup}')
+            }
+            make _ := os["replace"](target, backup)
+        }
+        # py-try
+        make _ := os["replace"](staging, target)
+        # py-except OSError
+        if (backup["exists"]() and (not target["exists"]())) {
+            make _ := os["replace"](backup, target)
+        }
+        # py-stmt: raise
+        if backup["exists"]() {
+            make _ := shutil["rmtree"](backup)
+        }
+        make _ := installed["append"]({"id": model_id, "status": "installed", "source": definition["repo_id"], "revision": revision, "license": definition["license"], "path": str(target), "weight_files": len(weights)})
+        # py-finally
+        if staging["exists"]() {
+            make _ := shutil["rmtree"](staging, true)
+        }
+    }
+    yield installed
+}

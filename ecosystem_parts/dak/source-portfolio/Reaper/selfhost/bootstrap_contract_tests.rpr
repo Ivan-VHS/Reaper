@@ -1,0 +1,115 @@
+import "bootstrap_contract.rpr" as bootstrap
+
+make components := bootstrap.bootstrap_required_components()
+make stages := [
+    ["stage0-reaper-seed", true],
+    ["stage1-self-compile", true],
+    ["stage2-reproducible-rebuild", true],
+    ["stage3-no-foreign-toolchains", true],
+    ["stage4-native-reaper-tests", true],
+    ["stage5-release-from-reaper", true]
+]
+make complete := bootstrap.bootstrap_contract_make(
+    "x86_64-unknown-linux-gnu", "x86_64", "reaper-platform-abi-v1",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    components, true, true, [], [], stages
+)
+make accepted := bootstrap.bootstrap_contract_validate(complete)
+assert(accepted[0], "complete Reaper-only bootstrap contract must validate")
+make ready := bootstrap.bootstrap_contract_evaluate(complete)
+assert(ready[0] == "SELF_CONTAINED", "complete Reaper-only bootstrap must reach self-contained state")
+
+make with_python := bootstrap.bootstrap_contract_make(
+    "x86_64-unknown-linux-gnu", "x86_64", "reaper-platform-abi-v1",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    components, true, true, ["Python"], [], stages
+)
+make python_result := bootstrap.bootstrap_contract_evaluate(with_python)
+assert(python_result[0] == "BLOCKED" and python_result[1] == "RPR-BOOT-0007",
+    "a Python build dependency must block the final build graph")
+
+make with_cc := bootstrap.bootstrap_contract_make(
+    "x86_64-unknown-linux-gnu", "x86_64", "reaper-platform-abi-v1",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    components, true, true, [], ["cc"], stages
+)
+make cc_result := bootstrap.bootstrap_contract_evaluate(with_cc)
+assert(cc_result[0] == "BLOCKED" and cc_result[1] == "RPR-BOOT-0008",
+    "a foreign C compiler must block the final build graph")
+
+make skipped_stage := bootstrap.bootstrap_contract_make(
+    "x86_64-unknown-linux-gnu", "x86_64", "reaper-platform-abi-v1",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    components, true, true, [], [],
+    [
+        ["stage0-reaper-seed", false],
+        ["stage1-self-compile", true],
+        ["stage2-reproducible-rebuild", false],
+        ["stage3-no-foreign-toolchains", false],
+        ["stage4-native-reaper-tests", false],
+        ["stage5-release-from-reaper", false]
+    ]
+)
+make skipped_result := bootstrap.bootstrap_contract_validate(skipped_stage)
+assert(not skipped_result[0] and skipped_result[1] == "RPR-BOOT-0009",
+    "a later bootstrap stage cannot pass before stage zero")
+
+make missing_component := bootstrap.bootstrap_contract_make(
+    "x86_64-unknown-linux-gnu", "x86_64", "reaper-platform-abi-v1",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    ["lexer", "parser"], true, true, [], [], stages
+)
+make missing_status := bootstrap.bootstrap_contract_evaluate(missing_component)
+assert(missing_status[0] == "PARTIAL" and size(missing_status[1]) > 0,
+    "a compiler with missing native components must not be declared self-contained")
+
+make bad_digest := bootstrap.bootstrap_contract_make(
+    "x86_64-unknown-linux-gnu", "x86_64", "reaper-platform-abi-v1",
+    "not-a-digest",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    components, true, true, [], [], stages
+)
+make bad_digest_result := bootstrap.bootstrap_contract_validate(bad_digest)
+assert(not bad_digest_result[0] and bad_digest_result[1] == "RPR-BOOT-0004",
+    "an unverified stage-0 compiler artifact must be rejected")
+
+make missing_seed := bootstrap.bootstrap_contract_make(
+    "x86_64-unknown-linux-gnu", "x86_64", "reaper-platform-abi-v1",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    false, false, components, [], [], stages
+)
+make missing_seed_result := bootstrap.bootstrap_contract_evaluate(missing_seed)
+assert(missing_seed_result[0] == "PARTIAL",
+    "a complete build graph without a stage-0 Reaper binary must remain partial")
+assert(size(missing_seed_result[1]) == 2 and
+       missing_seed_result[1][0] == "stage0-reaper-binary-not-available" and
+       missing_seed_result[1][1] == "stage0-signature-not-verified",
+    "missing stage-0 binary and signature evidence must both be reported")
+
+make unsigned_seed := bootstrap.bootstrap_contract_make(
+    "x86_64-unknown-linux-gnu", "x86_64", "reaper-platform-abi-v1",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    true, false, components, [], [], stages
+)
+make unsigned_seed_result := bootstrap.bootstrap_contract_evaluate(unsigned_seed)
+assert(unsigned_seed_result[0] == "PARTIAL",
+    "an unsigned or unverified stage-0 binary must remain partial")
+
+make forged_seed := bootstrap.bootstrap_contract_make(
+    "x86_64-unknown-linux-gnu", "x86_64", "reaper-platform-abi-v1",
+    "0000000000000000000000000000000000000000000000000000000000000000",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    true, true, components, [], [], stages
+)
+make forged_seed_result := bootstrap.bootstrap_contract_validate(forged_seed)
+assert(not forged_seed_result[0] and forged_seed_result[1] == "RPR-BOOT-0012",
+    "an all-zero placeholder digest must not be admitted as a stage-0 binary")
+
+emit "SELFHOST_BOOTSTRAP_CONTRACT_OK"

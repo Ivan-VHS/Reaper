@@ -1,0 +1,88 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_transactions.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import asyncio
+# py-import: import unittest
+# py-import: from reaper.transactions import RuntimeTransaction, TransactionConflict, TransactionError, TransactionLimitError
+# class RuntimeTransactionTests(unittest.TestCase)
+craft RuntimeTransactionTests__test_patch_remap_rebind_and_commit(self) {
+    make events := []
+    make tx := RuntimeTransaction({"sensor": {"lambda": 1.0}, "mode": "safe"}, "lambda n, g: events.append((n, g))")
+    make _ := tx["patch"](["sensor", "lambda"], 0.98)["rebind"]("binding", "bank1")
+    make _ := tx["remap"]({"mode": "profile"})
+    make snapshot := tx["flash"](0)
+    make _ := self["assertEqual"](snapshot["generation"], 1)
+    make _ := self["assertEqual"](snapshot["payload"]["sensor"]["lambda"], 0.98)
+    make _ := self["assertEqual"](snapshot["payload"]["profile"], "safe")
+    make _ := self["assertEqual"](snapshot["payload"]["binding"], "bank1")
+    make _ := self["assertTrue"](tx["validate"]())
+    make _ := self["assertIn"](["FLASH_COMMITTED", 1], events)
+}
+
+craft RuntimeTransactionTests__test_stale_commit_conflicts_and_rollback_restores(self) {
+    make tx := RuntimeTransaction({"version": 1})
+    make _ := tx["patch"](["version"], 2)
+    make _ := tx["flash"](0)
+    make _ := tx["patch"](["version"], 3)
+    # py-with: self.assertRaises(TransactionConflict)
+    make _ := tx["flash"](0)
+    make restored := tx["rollback"]()
+    make _ := self["assertEqual"](restored["payload"], {"version": 2})
+}
+
+craft RuntimeTransactionTests__test_hot_swap_and_monotonic_migration(self) {
+    make tx := RuntimeTransaction({"schema": 1, "items": [1, 2]})
+    make _ := tx["hot_swap"]({"schema": 1, "items": [3, 4]})
+    make _ := tx["migrate"](2, "lambda state: {**state, 'schema': 2, 'checksum_ready': True}")
+    make result := tx["reflash"]()
+    make _ := self["assertEqual"](result["schema_version"], 2)
+    make _ := self["assertTrue"](result["payload"]["checksum_ready"])
+    # py-with: self.assertRaises(TransactionError)
+    make _ := tx["migrate"](2, "lambda state: state")
+}
+
+craft RuntimeTransactionTests__test_bounds_and_invalid_remap_are_rejected(self) {
+    make tx := RuntimeTransaction({"a": "abc"}, 32)
+    # py-with: self.assertRaises(TransactionLimitError)
+    make _ := tx["hot_swap"]({"a": ("x" * 100)})
+    # py-with: self.assertRaises(TransactionError)
+    make _ := tx["remap"]({"missing": "new"})
+    # py-with: self.assertRaises(TransactionError)
+    make _ := tx["patch"](["a", 9], "bad")
+}
+
+craft RuntimeTransactionTests__test_control_flow_helpers_and_guarded_panic(self) {
+    make _ := self["assertEqual"](RuntimeTransaction["return_value"](7), 7)
+    vary tx := RuntimeTransaction({"checkpoint": 1})
+    make _ := self["assertEqual"](tx["yield_value"]("safe"), "safe")
+    # py-assign: _, error = RuntimeTransaction.catch(RuntimeTransaction.throw, 'recoverable')
+    vary _tmp_assign := RuntimeTransaction["catch"](RuntimeTransaction["throw"], "recoverable")
+    make _ := _tmp_assign[0]
+    make error := _tmp_assign[1]
+    make _ := self["assertEqual"](error, "recoverable")
+    # py-with: self.assertRaises(TransactionError)
+    make _ := RuntimeTransaction["assert_condition"](false, "limit exceeded")
+    change tx := RuntimeTransaction({"safe": true})
+    # py-with: self.assertRaisesRegex(TransactionError, 'panic')
+    make _ := tx["panic"]("guarded failure")
+    make _ := tx["rollback"]()
+}
+
+craft RuntimeTransactionTests__test_async_await_and_sync(self) {
+    # async function
+    craft run() {
+        make tx := RuntimeTransaction({"ready": false})
+        make _ := tx["patch"](["ready"], true)
+        make result := RuntimeTransaction["await_result"](asyncio["create_task"](tx["async_flash"](0)))
+        make _ := self["assertTrue"](result["payload"]["ready"])
+        make _ := tx["patch"](["ready"], false)
+        make _ := self["assertFalse"](tx["sync"]()["payload"]["ready"])
+    }
+
+    make _ := asyncio["run"](run())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

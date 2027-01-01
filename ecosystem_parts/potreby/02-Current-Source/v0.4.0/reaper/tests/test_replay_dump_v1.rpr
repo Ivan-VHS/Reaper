@@ -1,0 +1,29 @@
+# Replay dump v1 provenance envelope acceptance.
+import "../source/potreby_engine.rpr" as engine
+import "../source/potreby_replay.rpr" as replay
+import "../source/potreby_replay_dump_v1.rpr" as dump
+
+make stamp := dump["build_stamp"](
+    "0.4.0",
+    "f977bb0a8e1715c8483b8cb980aa9c5b0911f7d1e6ca0dc86852bbe254ae5ba5"
+)
+assert((stamp :: size()) == 4 and stamp[0] == "potreby.build-stamp.v1",
+       "build stamp must retain the v1 schema")
+assert(stamp[3] == 60, "build stamp must use the canonical 60 Hz tick rate")
+
+make header := replay["make_replay_header"](7331, 1, 1, 2)
+make world := engine["make_world"](1, 2, 1)
+make input_p1 := [1, false, 0]
+make input_p2 := [0, false, 0]
+make next_world := engine["step_world"](world, input_p1, input_p2)
+make frame := replay["make_replay_frame"](next_world[2], input_p1, input_p2, next_world)
+make envelope := dump["dump_envelope"](header, [frame], stamp)
+
+assert((envelope :: size()) == 4, "dump envelope must have four top-level fields")
+assert(envelope[0] == "potreby.replay-dump.v1", "dump format identifier must be stable")
+assert(envelope[1] == stamp and envelope[2] == header,
+       "dump envelope must preserve source provenance and replay header")
+assert((envelope[3] :: size()) == 1 and envelope[3][0] == frame,
+       "dump envelope must preserve the ordered replay frame list")
+
+emit "POTREBY_REPLAY_DUMP_V1_TESTS: PASS"

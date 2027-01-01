@@ -1,0 +1,265 @@
+# Kaskad K3 claim dependency view model, Reaper v1.
+# Canonical input is the registry-derived graph. This module never upgrades evidence.
+# A native UI host consumes the scene and data bindings; this source does not draw pixels.
+
+export make KASKAD_CLAIM_GRAPH_VIEW_SCHEMA := "kaskad.claim-graph-view.v1"
+export make KASKAD_CLAIM_GRAPH_MAX_NODES := 512
+export make KASKAD_CLAIM_GRAPH_MAX_EDGES := 1024
+export make KASKAD_CLAIM_GRAPH_MAX_NEIGHBORS := 32
+
+export craft claim_graph_view_node_valid(node) {
+    when kind(node) != "list" or size(node) != 5 { yield false }
+    each field in node {
+        when kind(field) != "text" or size(field) == 0 { yield false }
+    }
+    yield true
+}
+
+export craft claim_graph_view_node_ids(nodes) {
+    when kind(nodes) != "list" or size(nodes) > KASKAD_CLAIM_GRAPH_MAX_NODES { yield [] }
+    vary ids := []
+    each node in nodes {
+        when claim_graph_view_node_valid(node) { change ids := push(ids, node[0]) }
+    }
+    yield ids
+}
+
+export craft claim_graph_view_edge_valid(edge, node_ids) {
+    when kind(edge) != "list" or size(edge) != 3 or kind(node_ids) != "list" { yield false }
+    each field in edge {
+        when kind(field) != "text" or size(field) == 0 { yield false }
+    }
+    when edge[2] != "registry_dependency_reference" { yield false }
+    when not contains(node_ids, edge[0]) or not contains(node_ids, edge[1]) { yield false }
+    yield true
+}
+
+export craft claim_graph_view_topology_valid(nodes, edges, order) {
+    when kind(nodes) != "list" or kind(edges) != "list" or kind(order) != "list" { yield false }
+    when size(nodes) == 0 or size(nodes) > KASKAD_CLAIM_GRAPH_MAX_NODES { yield false }
+    when size(edges) > KASKAD_CLAIM_GRAPH_MAX_EDGES or size(order) != size(nodes) { yield false }
+
+    vary node_ids := []
+    each node in nodes {
+        when not claim_graph_view_node_valid(node) or contains(node_ids, node[0]) { yield false }
+        change node_ids := push(node_ids, node[0])
+    }
+
+    vary ordered_ids := []
+    each claim_id in order {
+        when kind(claim_id) != "text" or not contains(node_ids, claim_id) or contains(ordered_ids, claim_id) { yield false }
+        change ordered_ids := push(ordered_ids, claim_id)
+    }
+
+    each edge in edges {
+        when not claim_graph_view_edge_valid(edge, node_ids) { yield false }
+        vary from_rank := -1
+        vary to_rank := -1
+        vary rank := 0
+        each claim_id in order {
+            when claim_id == edge[0] { change from_rank := rank }
+            when claim_id == edge[1] { change to_rank := rank }
+            change rank := rank + 1
+        }
+        when from_rank < 0 or to_rank < 0 or from_rank >= to_rank { yield false }
+    }
+    yield true
+}
+
+export craft claim_graph_view_model_valid(nodes, edges, order) {
+    yield claim_graph_view_topology_valid(nodes, edges, order)
+}
+
+export craft claim_graph_view_status_catalog() {
+    yield [
+        "definition",
+        "proof_written_pending_independent_review",
+        "classical_specialization_pending_independent_review",
+        "catalogue_integrity_pending_ci",
+        "open_hypothesis",
+        "application_model_not_theorem",
+        "counterexample"
+    ]
+}
+
+export craft claim_graph_view_status_counts(nodes) {
+    when kind(nodes) != "list" or size(nodes) > KASKAD_CLAIM_GRAPH_MAX_NODES { yield [] }
+    vary counts := []
+    each status in claim_graph_view_status_catalog() {
+        vary amount := 0
+        each node in nodes {
+            when claim_graph_view_node_valid(node) and node[2] == status {
+                change amount := amount + 1
+            }
+        }
+        change counts := push(counts, [status, amount])
+    }
+    yield counts
+}
+
+export craft claim_graph_view_source_paths(nodes) {
+    when kind(nodes) != "list" or size(nodes) > KASKAD_CLAIM_GRAPH_MAX_NODES { yield [] }
+    vary sources := []
+    each node in nodes {
+        when claim_graph_view_node_valid(node) and not contains(sources, node[3]) {
+            change sources := push(sources, node[3])
+        }
+    }
+    yield sources
+}
+
+export craft claim_graph_view_search(nodes, query, kind_filter, status_filter, limit) {
+    when kind(nodes) != "list" or kind(query) != "text" or kind(kind_filter) != "text" or kind(status_filter) != "text" { yield [] }
+    when limit < 1 or limit > 100 or size(nodes) > KASKAD_CLAIM_GRAPH_MAX_NODES { yield [] }
+    vary matches := []
+    each node in nodes {
+        when claim_graph_view_node_valid(node) {
+            when (query == "" or contains(node[0], query) or contains(node[1], query) or contains(node[2], query) or contains(node[3], query) or contains(node[4], query)) and
+                 (kind_filter == "" or node[1] == kind_filter) and
+                 (status_filter == "" or node[2] == status_filter) {
+                when size(matches) < limit { change matches := push(matches, node) }
+            }
+        }
+    }
+    yield matches
+}
+
+export craft claim_graph_view_find_node(nodes, claim_id) {
+    when kind(nodes) != "list" or kind(claim_id) != "text" { yield [] }
+    each node in nodes {
+        when claim_graph_view_node_valid(node) and node[0] == claim_id { yield node }
+    }
+    yield []
+}
+
+export craft claim_graph_view_neighbor_ids(claim_id, nodes, edges, direction, limit) {
+    when kind(claim_id) != "text" or kind(nodes) != "list" or kind(edges) != "list" { yield [] }
+    when direction != "dependencies" and direction != "dependents" { yield [] }
+    when limit < 1 or limit > KASKAD_CLAIM_GRAPH_MAX_NEIGHBORS { yield [] }
+    when size(nodes) > KASKAD_CLAIM_GRAPH_MAX_NODES or size(edges) > KASKAD_CLAIM_GRAPH_MAX_EDGES { yield [] }
+    when size(claim_graph_view_find_node(nodes, claim_id)) == 0 { yield [] }
+
+    make node_ids := claim_graph_view_node_ids(nodes)
+    vary neighbors := []
+    each edge in edges {
+        when claim_graph_view_edge_valid(edge, node_ids) {
+            when direction == "dependencies" and edge[1] == claim_id and not contains(neighbors, edge[0]) {
+                when size(neighbors) < limit { change neighbors := push(neighbors, edge[0]) }
+            }
+            when direction == "dependents" and edge[0] == claim_id and not contains(neighbors, edge[1]) {
+                when size(neighbors) < limit { change neighbors := push(neighbors, edge[1]) }
+            }
+        }
+    }
+    yield neighbors
+}
+
+export craft claim_graph_view_inspector(claim_id, nodes, edges, order) {
+    when not claim_graph_view_model_valid(nodes, edges, order) { yield ["ERR", "invalid-claim-graph"] }
+    make selected := claim_graph_view_find_node(nodes, claim_id)
+    when size(selected) == 0 { yield ["ERR", "claim-not-found"] }
+
+    vary dependencies := 0
+    vary dependents := 0
+    each edge in edges {
+        when edge[1] == claim_id { change dependencies := dependencies + 1 }
+        when edge[0] == claim_id { change dependents := dependents + 1 }
+    }
+
+    vary topological_position := 0
+    each index in range(0, size(order)) {
+        when order[index] == claim_id { change topological_position := index + 1 }
+    }
+
+    yield ["kaskad.claim-inspector.v1", selected[0], selected[1], selected[2],
+        selected[3], selected[4], dependencies, dependents, topological_position,
+        size(nodes)]
+}
+
+export craft claim_graph_view_edge_label(relation) {
+    when relation == "registry_dependency_reference" { yield "Registry dependency reference" }
+    yield "Unknown relation"
+}
+
+export craft claim_graph_view_edge_legend() {
+    yield [
+        ["registry_dependency_reference", "from is dependency; to is dependent"],
+        ["incoming", "Claims this record explicitly depends on"],
+        ["outgoing", "Claims that explicitly reference this record"]
+    ]
+}
+
+export craft claim_graph_view_summary(nodes, edges, order) {
+    when not claim_graph_view_model_valid(nodes, edges, order) { yield ["ERR", "invalid-claim-graph"] }
+    yield ["kaskad.claim-graph-summary.v1", size(nodes), size(edges),
+        size(claim_graph_view_source_paths(nodes)), claim_graph_view_status_counts(nodes),
+        "registry_dependency_reference", true]
+}
+
+export craft claim_graph_view_integrity_report(nodes, edges, order) {
+    when kind(nodes) != "list" or kind(edges) != "list" or kind(order) != "list" { yield ["ERR", "invalid-input-types"] }
+    when not claim_graph_view_topology_valid(nodes, edges, order) {
+        yield ["REJECTED", "duplicate-id-or-missing-endpoint-or-invalid-order-or-cycle"]
+    }
+    yield ["STRUCTURE_VALID", size(nodes), size(edges), size(order),
+        "This is graph-structure validation, not proof verification."]
+}
+
+export craft claim_graph_view_theme_tokens() {
+    yield [
+        ["page", "#F4F6F7"],
+        ["header", "#11161A"],
+        ["sidebar", "#171D22"],
+        ["canvas", "#FAFBFC"],
+        ["panel", "#FFFFFF"],
+        ["panel_raised", "#F5F6F7"],
+        ["text", "#1C252B"],
+        ["text_muted", "#64717A"],
+        ["border", "#D8DEE2"],
+        ["accent", "#FFE600"],
+        ["valid", "#377B58"],
+        ["warning", "#A84B48"]
+    ]
+}
+
+export craft claim_graph_view_proof_promotion_allowed() { yield false }
+export craft claim_graph_view_source_mutation_allowed() { yield false }
+
+export craft claim_graph_view_source_descriptor() {
+    yield [
+        "kaskad.claim-graph-source.v1",
+        "docs/K3_CLAIM_DEPENDENCY_GRAPH.v1.json",
+        ["schema_version", "theory_version", "source_registry_blob_sha",
+            "node_count", "edge_count", "nodes", "edges", "topological_order", "validation"],
+        ["id", "kind", "evidence_status", "source", "proof_reference"],
+        ["from", "to", "relation"],
+        "registry_dependency_reference",
+        "read_only",
+        "native_host_json_adapter_required"
+    ]
+}
+
+export craft claim_graph_view_projection(nodes, edges, order, selected_id,
+    query, kind_filter, status_filter, result_limit) {
+    when not claim_graph_view_model_valid(nodes, edges, order) {
+        yield ["ERR", "invalid-claim-graph"]
+    }
+    when kind(selected_id) != "text" or
+        kind(query) != "text" or kind(kind_filter) != "text" or
+        kind(status_filter) != "text" {
+        yield ["ERR", "invalid-view-state"]
+    }
+    when result_limit < 1 or result_limit > 100 { yield ["ERR", "invalid-result-limit"] }
+    make inspector := claim_graph_view_inspector(selected_id, nodes, edges, order)
+    yield [
+        "kaskad.claim-graph-projection.v1",
+        claim_graph_view_summary(nodes, edges, order),
+        claim_graph_view_search(nodes, query, kind_filter, status_filter, result_limit),
+        inspector,
+        claim_graph_view_neighbor_ids(selected_id, nodes, edges, "dependencies", 16),
+        claim_graph_view_neighbor_ids(selected_id, nodes, edges, "dependents", 16),
+        claim_graph_view_integrity_report(nodes, edges, order),
+        claim_graph_view_source_paths(nodes),
+        claim_graph_view_edge_legend()
+    ]
+}

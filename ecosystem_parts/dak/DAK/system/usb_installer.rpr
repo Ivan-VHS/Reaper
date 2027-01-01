@@ -1,0 +1,154 @@
+# DAK USB installation admission v1.
+# xHCI discovery and USB descriptor parsing exist in the native driver framework;
+# host-controller start, BOT/UAS transport and a qualified USB block writer remain
+# separate native prerequisites. Reaper never writes to USB or selects devices.
+import "disk_writer.rpr" as writer
+
+export make USB_INSTALLER_SCHEMA := "dak.usb-installer.v1"
+
+# USB Mass Storage interface:
+# [stable_id, vendor_id, product_id, class, subclass, protocol,
+#  bulk_in_endpoint_address, bulk_out_endpoint_address, controller_id, removable].
+export craft mass_storage_interface_valid(interface) {
+    when kind(interface) != "list" or size(interface) != 10 { yield false }
+    when kind(interface[0]) != "text" or interface[0] == "" or
+         kind(interface[8]) != "text" or interface[8] == "" { yield false }
+    when not writer["integer_valid"](interface[1], 1, 65535) or
+         not writer["integer_valid"](interface[2], 1, 65535) { yield false }
+    when interface[3] != 8 or
+         (interface[4] != 5 and interface[4] != 6) { yield false }
+    # Bulk-Only Transport (0x50) and USB Attached SCSI (0x62).
+    when interface[5] != 80 and interface[5] != 98 { yield false }
+    when not writer["integer_valid"](interface[6], 129, 143) or
+         not writer["integer_valid"](interface[7], 1, 15) { yield false }
+    when kind(interface[9]) != "boolean" or not interface[9] { yield false }
+    yield true
+}
+
+# xHCI: [controller_id, interface_version, ports, slots, context_64,
+#        dma_isolated, controller_attested, running].
+export craft controller_valid(controller) {
+    when kind(controller) != "list" or size(controller) != 8 { yield false }
+    when kind(controller[0]) != "text" or controller[0] == "" { yield false }
+    when not writer["integer_valid"](controller[1], 256, 1023) or
+         not writer["integer_valid"](controller[2], 1, 255) or
+         not writer["integer_valid"](controller[3], 1, 255) { yield false }
+    each flag in [controller[4], controller[5], controller[6], controller[7]] {
+        when kind(flag) != "boolean" { yield false }
+    }
+    yield true
+}
+
+# Host stack: [enumeration, descriptor_validation, storage_driver_running,
+#              transport_ready, scsi_ready, block_bridge_ready,
+#              removal_guard_ready].
+export craft host_stack_valid(host) {
+    when kind(host) != "list" or size(host) != 7 { yield false }
+    each flag in host {
+        when kind(flag) != "boolean" { yield false }
+    }
+    yield true
+}
+
+# Source media: [stable_id, capacity_bytes, sha256, digest_verified,
+#               publisher_verified, read_only, media_present, generation].
+export craft source_media_valid(source) {
+    when kind(source) != "list" or size(source) != 8 { yield false }
+    when kind(source[0]) != "text" or source[0] == "" or
+         not writer["integer_valid"](source[1], 1048576, 9007199254740991) or
+         not writer["sha256_valid"](source[2]) { yield false }
+    each index in range(3, 7) {
+        when kind(source[index]) != "boolean" { yield false }
+    }
+    when not source[3] or not source[4] or not source[5] or not source[6] {
+        yield false
+    }
+    when not writer["integer_valid"](source[7], 0, 9007199254740991) {
+        yield false
+    }
+    yield true
+}
+
+export craft source_matches_interface(source, interface) {
+    yield source_media_valid(source) and
+        mass_storage_interface_valid(interface) and
+        source[0] == interface[0]
+}
+
+# Installer readiness requires real controller, USB storage, source trust and
+# the same transactional writer gate used by non-USB installation.
+export craft installer_admission(controller, interface, source, host,
+    selected_target, current_target, request, writer_backend) {
+    when not controller_valid(controller) { yield "deny-invalid-xhci-descriptor" }
+    when not controller[5] or not controller[6] or not controller[7] {
+        yield "deny-xhci-not-running-or-not-isolated"
+    }
+    when not source_matches_interface(source, interface) {
+        yield "deny-invalid-usb-source"
+    }
+    when interface[8] != controller[0] { yield "deny-controller-mismatch" }
+    when not host_stack_valid(host) { yield "deny-invalid-usb-host-stack" }
+    each capability in host {
+        when not capability { yield "deny-usb-host-stack-incomplete" }
+    }
+    when not writer["device_valid"](selected_target) or
+         not writer["device_valid"](current_target) {
+        yield "deny-invalid-install-target"
+    }
+    when selected_target[0] == source[0] or selected_target[6] {
+        yield "deny-source-target-alias"
+    }
+    when selected_target[5] { yield "deny-running-boot-device" }
+    when not writer["snapshot_matches"](selected_target, current_target) {
+        yield "deny-target-changed-after-selection"
+    }
+    when writer["write_admission"](selected_target, current_target, source[0],
+        request, writer_backend) != "eligible-for-native-transaction-preflight" {
+        yield "deny-native-disk-writer-preflight"
+    }
+    yield "eligible-for-usb-installer-native-qualification"
+}
+
+export craft transfer_admission(offset_bytes, chunk_bytes, device_bytes,
+    sector_bytes, retry_count, cancellation_checked) {
+    when not writer["chunk_valid"](offset_bytes, chunk_bytes, device_bytes, sector_bytes) {
+        yield "deny-invalid-transfer-range"
+    }
+    when not writer["integer_valid"](retry_count, 0, 8) {
+        yield "deny-retry-budget"
+    }
+    when kind(cancellation_checked) != "boolean" or not cancellation_checked {
+        yield "deny-missing-cancellation-check"
+    }
+    yield "eligible-for-bounded-usb-transfer"
+}
+
+export craft removal_decision(state, transfer_quiesced, journal_durable) {
+    when state == "complete" or state == "aborted" or state == "rolled_back" {
+        yield "safe-after-target-revalidation"
+    }
+    when transfer_quiesced and journal_durable {
+        yield "enter-recovery-before-removal"
+    }
+    yield "deny-removal-during-active-transaction"
+}
+
+export craft transition_valid(current, next) {
+    when current == "discovered" and next == "controller_ready" { yield true }
+    when current == "controller_ready" and next == "enumerated" { yield true }
+    when current == "enumerated" and next == "configured" { yield true }
+    when current == "configured" and next == "mass_storage_ready" { yield true }
+    when current == "mass_storage_ready" and next == "source_verified" { yield true }
+    when current == "source_verified" and next == "target_locked" { yield true }
+    when current == "target_locked" and next == "backup_verified" { yield true }
+    when current == "backup_verified" and next == "installing" { yield true }
+    when current == "installing" and next == "readback_verified" { yield true }
+    when current == "readback_verified" and next == "first_boot_verified" { yield true }
+    when current == "first_boot_verified" and next == "complete" { yield true }
+    when (current == "target_locked" or current == "backup_verified" or
+          current == "installing" or current == "readback_verified") and
+          next == "rolling_back" { yield true }
+    when current == "rolling_back" and next == "rolled_back" { yield true }
+    when current == "discovered" and next == "aborted" { yield true }
+    yield false
+}

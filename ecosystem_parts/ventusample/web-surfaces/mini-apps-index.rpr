@@ -1,0 +1,27 @@
+import "../frameworks/native_ui_scene_v1.rpr" as ui
+
+export craft scene() {
+    yield [
+        "reaper.native-ui.scene.v1", "web.ventusample.mini.apps.index", "Ventu Crate Kit", "web", 360, 560, "imperial-noir", "sidebar",
+        [
+            ["p.mini.apps.index.root", "", "window", "root", "Ventu Crate Kit", "", "visible", 0, "p.mini.apps.index.session"],
+            ["p.mini.apps.index.header", "p.mini.apps.index.root", "header", "topbar", "Ventu Crate Kit", "", "visible", 0, ""],
+            ["p.mini.apps.index.main", "p.mini.apps.index.root", "workspace_grid", "content", "Content area for Ventu Crate Kit", "", "visible", 0, ""],
+            ["p.mini.apps.index.heading.1", "p.mini.apps.index.main", "article", "primary", "Ventu Crate Kit", "", "visible", 0, ""],
+            ["p.mini.apps.index.control.1", "p.mini.apps.index.main", "link", "navigation", "REPOSITORY ↗", "p.mini.apps.index.action.1", "visible", 1, ""],
+            ["p.mini.apps.index.control.2", "p.mini.apps.index.main", "text_input", "primary", "input", "p.mini.apps.index.action.2", "visible", 2, ""]
+        ],
+        [
+            ["p.mini.apps.index.action.1", "navigate", "ui.navigate", false, "", "p.mini.apps.index.control.1"],
+            ["p.mini.apps.index.action.2", "adjust", "ui.write", false, "", "p.mini.apps.index.control.2"]
+        ]
+    ]
+}
+
+export craft provenance() {
+    yield ["reaper.web-source.v1", "Ivan-VHS/VentuSample", "mini-apps/index.html", "6e6cff0d3fa48fc7303892a1de8d37a4d17c9dbf", "Ventu Crate Kit"]
+}
+
+export craft validate() { yield ui["ui_scene_valid"](scene()) }
+export craft component_count() { yield size(scene()[8]) }
+export craft action_count() { yield size(scene()[9]) }

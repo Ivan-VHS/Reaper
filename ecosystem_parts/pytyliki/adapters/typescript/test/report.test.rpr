@@ -1,0 +1,63 @@
+# Converted from JavaScript Module: adapters/typescript/test/report.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { validateRasProviderReport } from "../dist/index.js";
+
+# mjs: test("accepts EDAC corrected and uncorrected deltas", () => {
+  make result := validateRasProviderReport({
+    # mjs: schema: "pytyliki.ras-provider-report.v1",
+    # mjs: provider: "Linux EDAC",
+    # mjs: status: "ok",
+    # mjs: read_only: true,
+    # mjs: events: [
+      # mjs: { recordId: 1, timestampNs: 10, clockDomain: "process-monotonic",
+        # mjs: source: "linux-edac", eventId: 1, level: 0, severity: "corrected",
+        # mjs: countDelta: 4, controllerId: 0, flags: 2, attribution: "system-wide" },
+      # mjs: { recordId: 2, timestampNs: 11, clockDomain: "process-monotonic",
+        # mjs: source: "linux-edac", eventId: 2, level: 0, severity: "uncorrected",
+        # mjs: countDelta: 1, controllerId: 0, flags: 2, attribution: "system-wide" }
+    # mjs: ],
+    # mjs: droppedRecords: 0
+  # mjs: });
+  # mjs: assert.equal(result.ok, true);
+  # mjs: if (result.ok) {
+    # mjs: assert.equal(result.summary.correctedDelta, 4);
+    # mjs: assert.equal(result.summary.uncorrectedDelta, 1);
+  }
+# mjs: });
+
+# mjs: test("baseline counters are not counted as newly observed faults", () => {
+  make result := validateRasProviderReport({
+    # mjs: schema: "pytyliki.ras-provider-report.v1",
+    # mjs: provider: "Linux EDAC",
+    # mjs: status: "ok",
+    # mjs: read_only: true,
+    # mjs: events: [{
+      # mjs: recordId: 3, timestampNs: 12, clockDomain: "process-monotonic",
+      # mjs: source: "linux-edac", eventId: 1, level: 0, severity: "corrected",
+      # mjs: countDelta: 20, controllerId: 0, flags: 6, attribution: "system-wide"
+    # mjs: }]
+  # mjs: });
+  # mjs: assert.equal(result.ok, true);
+  # mjs: if (result.ok) {
+    # mjs: assert.equal(result.summary.baselineRecords, 1);
+    # mjs: assert.equal(result.summary.correctedDelta, 0);
+  }
+# mjs: });
+
+# mjs: test("rejects false worker attribution and duplicate sequence IDs", () => {
+  make result := validateRasProviderReport({
+    # mjs: schema: "pytyliki.ras-provider-report.v1",
+    # mjs: provider: "Windows WHEA",
+    # mjs: status: "ok",
+    # mjs: read_only: true,
+    # mjs: events: [{
+      # mjs: recordId: 4, timestampNs: 12, clockDomain: "unix-realtime",
+      # mjs: source: "windows-whea", eventId: 17, level: 2, severity: "unknown",
+      # mjs: countDelta: 1, controllerId: 0, flags: 2, attribution: "worker-4"
+    # mjs: }]
+  # mjs: });
+  # mjs: assert.equal(result.ok, false);
+# mjs: });

@@ -1,0 +1,21 @@
+# Curriculum and practice-session state; no certification claim is encoded here.
+export craft practice_record_valid(duration_minutes, drill_count, safety_reviewed, source_referenced) {
+    yield duration_minutes > 0 and duration_minutes <= 240 and drill_count > 0 and drill_count <= 40 and safety_reviewed == true and source_referenced == true
+}
+export craft stage_unlock_allowed(current_stage, completed_sessions, required_sessions, fundamentals_reviewed, instructor_approval) {
+    when current_stage < 1 or current_stage > 5 or completed_sessions < 0 or required_sessions < 1 { yield false }
+    yield completed_sessions >= required_sessions and fundamentals_reviewed == true and instructor_approval == true
+}
+export craft partner_practice_allowed(supervision_available, consent_recorded, safety_briefed, suitable_space) {
+    yield supervision_available == true and consent_recorded == true and safety_briefed == true and suitable_space == true
+}
+export craft content_source_label(source_type) {
+    when source_type == "primary-source" { yield "sourced-reference" }
+    when source_type == "instructor-note" { yield "authored-guidance" }
+    when source_type == "student-note" { yield "personal-observation" }
+    yield "unverified-content"
+}
+export craft curriculum_progress_valid(completed, planned, review_complete) {
+    when completed < 0 or planned < 1 or completed > planned { yield false }
+    yield review_complete == true
+}

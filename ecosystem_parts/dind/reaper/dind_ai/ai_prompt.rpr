@@ -1,0 +1,93 @@
+# Prompt composition for character, style, environment and shot continuity.
+# Prompts are data; generated text is never treated as executable Reaper source.
+
+import "ai_policy.rpr" as policy
+
+export make DIND_AI_STYLE_BIBLE_SCHEMA := "dind.ai.style-bible.v1"
+export make DIND_AI_SHOT_PROMPT_SCHEMA := "dind.ai.shot-prompt.v1"
+
+craft _prompt_text(value, maximum, allow_empty) {
+    when kind(value) != "text" or size(value) > maximum { yield false }
+    when not allow_empty and size(trim(value)) == 0 { yield false }
+    yield true
+}
+
+export craft validate_style_bible(bible) {
+    when kind(bible) != "list" or size(bible) != 10 { yield [false, "DIND-AI-PROMPT-0001: style bible must contain 10 fields"] }
+    when bible[0] != DIND_AI_STYLE_BIBLE_SCHEMA { yield [false, "DIND-AI-PROMPT-0002: style bible schema is unsupported"] }
+    when not _prompt_text(bible[1], 128, false) or not _prompt_text(bible[2], 2000, false) or not _prompt_text(bible[3], 1000, true) {
+        yield [false, "DIND-AI-PROMPT-0003: style identity, visual language or palette is invalid"]
+    }
+    when not _prompt_text(bible[4], 1000, true) or not _prompt_text(bible[5], 1000, true) or not _prompt_text(bible[6], 2000, true) or not _prompt_text(bible[7], 2000, true) {
+        yield [false, "DIND-AI-PROMPT-0004: camera, lighting, character or world lock is invalid"]
+    }
+    when not _prompt_text(bible[8], 4000, true) or not _prompt_text(bible[9], 128, true) {
+        yield [false, "DIND-AI-PROMPT-0005: common negative prompt or style reference is invalid"]
+    }
+    yield [true, "DIND-AI-STYLE-BIBLE-OK"]
+}
+
+export craft build_shot_prompt(bible, shot, reference_ids, continuity_key) {
+    make bible_check := validate_style_bible(bible)
+    when not bible_check[0] { yield ["ERR", bible_check[1]] }
+    when kind(shot) != "list" or size(shot) != 11 { yield ["ERR", "DIND-AI-PROMPT-0010: shot descriptor must contain 11 fields"] }
+    each value in shot {
+        when kind(value) != "text" { yield ["ERR", "DIND-AI-PROMPT-0011: all shot description fields must be text"] }
+    }
+    when not _prompt_text(shot[0], 128, false) or not _prompt_text(shot[1], 1000, false) or not _prompt_text(shot[2], 2000, false) {
+        yield ["ERR", "DIND-AI-PROMPT-0012: shot identity, location or action is missing"]
+    }
+    when kind(reference_ids) != "list" or size(reference_ids) > policy["DIND_AI_MAX_REFERENCES"] or size(unique(reference_ids)) != size(reference_ids) {
+        yield ["ERR", "DIND-AI-PROMPT-0013: reference list is invalid or duplicated"]
+    }
+    when not _prompt_text(continuity_key, 128, true) { yield ["ERR", "DIND-AI-PROMPT-0014: continuity key is invalid"] }
+    vary positive := "DIND CINEMATIC SHOT\n"
+    change positive := positive ++ "STYLE: " ++ bible[1] ++ ". " ++ bible[2] ++ "\n"
+    when bible[3] != "" { change positive := positive ++ "PALETTE: " ++ bible[3] ++ "\n" }
+    when bible[4] != "" { change positive := positive ++ "CAMERA LANGUAGE: " ++ bible[4] ++ "\n" }
+    when bible[5] != "" { change positive := positive ++ "LIGHTING: " ++ bible[5] ++ "\n" }
+    when bible[6] != "" { change positive := positive ++ "CHARACTER IDENTITY LOCK: " ++ bible[6] ++ "\n" }
+    when bible[7] != "" { change positive := positive ++ "WORLD AND SET LOCK: " ++ bible[7] ++ "\n" }
+    change positive := positive ++ "SHOT ID: " ++ shot[0] ++ "\nLOCATION: " ++ shot[1] ++ "\nACTION: " ++ shot[2] ++ "\n"
+    when shot[3] != "" { change positive := positive ++ "CAMERA: " ++ shot[3] ++ "\n" }
+    when shot[4] != "" { change positive := positive ++ "LENS: " ++ shot[4] ++ "\n" }
+    when shot[5] != "" { change positive := positive ++ "LIGHT: " ++ shot[5] ++ "\n" }
+    when shot[6] != "" { change positive := positive ++ "MOTION: " ++ shot[6] ++ "\n" }
+    when shot[7] != "" { change positive := positive ++ "PERFORMANCE: " ++ shot[7] ++ "\n" }
+    when shot[8] != "" { change positive := positive ++ "DIALOGUE CONTEXT: " ++ shot[8] ++ "\n" }
+    when shot[9] != "" { change positive := positive ++ "CONTINUITY NOTE: " ++ shot[9] ++ "\n" }
+    when shot[10] != "" { change positive := positive ++ "SHOT FINISH: " ++ shot[10] ++ "\n" }
+    when continuity_key != "" { change positive := positive ++ "CONTINUITY KEY: " ++ continuity_key ++ "\n" }
+    vary negative := bible[8]
+    when negative == "" { change negative := "identity drift, inconsistent costume, malformed anatomy, extra limbs, flicker, temporal instability, unintended text, watermark, compression artifacts" }
+    yield ["OK", [DIND_AI_SHOT_PROMPT_SCHEMA, positive, negative, reference_ids, continuity_key, shot[0]]]
+}
+
+export craft build_prompt_request(request_id, project_id, sequence_id, shot_id, prompt_bundle, width, height, fps, frame_count, seed, guidance, steps, output_format, audio_policy, priority, budget_seconds) {
+    when kind(prompt_bundle) != "list" or size(prompt_bundle) != 6 or prompt_bundle[0] != DIND_AI_SHOT_PROMPT_SCHEMA {
+        yield ["ERR", "DIND-AI-PROMPT-0020", "Shot prompt bundle is invalid."]
+    }
+    vary task := "image_to_video"
+    vary requested_fps := fps
+    vary requested_audio_policy := audio_policy
+    when frame_count == 1 {
+        change task := "keyframe_generation"
+        change requested_fps := 0
+        change requested_audio_policy := "none"
+    }
+    when size(prompt_bundle[3]) == 0 and task == "image_to_video" { change task := "text_to_video" }
+    yield policy["build_request"](request_id, task, prompt_bundle[1], prompt_bundle[2], prompt_bundle[3], project_id, sequence_id, shot_id, width, height, requested_fps, frame_count, seed, guidance, steps, output_format, prompt_bundle[4], requested_audio_policy, priority, budget_seconds)
+}
+
+export craft continuity_prompt_extension(character_lock, costume_lock, environment_lock, camera_lock, temporal_note) {
+    when not _prompt_text(character_lock, 1000, true) or not _prompt_text(costume_lock, 1000, true) or not _prompt_text(environment_lock, 1000, true) or not _prompt_text(camera_lock, 1000, true) or not _prompt_text(temporal_note, 1000, true) {
+        yield ["ERR", "DIND-AI-PROMPT-0021", "Continuity prompt field is outside its bounds."]
+    }
+    vary result := "CONTINUITY CONSTRAINTS\n"
+    when character_lock != "" { change result := result ++ "CHARACTER: " ++ character_lock ++ "\n" }
+    when costume_lock != "" { change result := result ++ "COSTUME: " ++ costume_lock ++ "\n" }
+    when environment_lock != "" { change result := result ++ "ENVIRONMENT: " ++ environment_lock ++ "\n" }
+    when camera_lock != "" { change result := result ++ "CAMERA: " ++ camera_lock ++ "\n" }
+    when temporal_note != "" { change result := result ++ "TEMPORAL: " ++ temporal_note ++ "\n" }
+    yield ["OK", result]
+}

@@ -1,0 +1,36 @@
+# Converted from Python: tests/test_filters.py
+# Target language: Reaper (.rpr)
+
+# py-import: from noi.filters import PictureSettings, build_video_filters, preset
+craft test_defaults_do_not_modify_source() {
+    # py-stmt: assert build_video_filters(PictureSettings()) == []
+}
+
+craft test_picture_controls_build_real_lavfi_stages() {
+    make filters := build_video_filters(PictureSettings(1.2, 0.4, 0.2, true))
+    # py-stmt: assert any(('eq=' in item for item in filters))
+    # py-stmt: assert any(('unsharp=' in item for item in filters))
+    # py-stmt: assert any(('hqdn3d=' in item for item in filters))
+    # py-stmt: assert any(('deband=' in item for item in filters))
+}
+
+craft test_filter_values_are_clamped() {
+    make filters := build_video_filters(PictureSettings(99, 99, (-5), 99, 99))
+    # py-stmt: assert filters
+    # py-stmt: assert 'contrast=1.8' in filters[0]
+    # py-stmt: assert 'brightness=0.2' in filters[0]
+}
+
+craft test_cinema_and_anime_presets_are_distinct() {
+    # py-stmt: assert preset('Cinema') != preset('Anime')
+}
+
+craft test_focus_assist_builds_real_ffmpeg_edge_peaking_filter() {
+    # py-import: from noi.filters import make_focus_filter
+    # py-stmt: assert make_focus_filter('Off') == []
+    make low := make_focus_filter("Low")[0]
+    make strong := make_focus_filter("Strong")[0]
+    # py-stmt: assert low.startswith('edgedetect=mode=colormix:')
+    # py-stmt: assert 'planes=y' in strong
+    # py-stmt: assert 'high=0.120' in strong
+}

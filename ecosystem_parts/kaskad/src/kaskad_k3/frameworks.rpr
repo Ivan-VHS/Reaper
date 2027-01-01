@@ -1,0 +1,148 @@
+# Converted from Python: src/kaskad_k3/frameworks.py
+# Target language: Reaper (.rpr)
+
+# Finite typed Frame–Work composition for Kaskad's framework model.
+#
+# This module implements only finite, explicit software graphs. It does not alter
+# K3 axioms, radix semantics, or the epistemic status of mathematical claims.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from collections import deque
+# py-import: from typing import Iterable
+# class FrameworkCompositionError(ValueError)
+# A finite framework graph is ill-typed, cyclic, or over budget.
+# class Port
+# py-ann: name: str
+# py-ann: value_type: str
+# py-ann: direction: str
+# class Frame
+# py-ann: frame_id: str
+# py-ann: ports: tuple[Port, ...]
+# class Work
+# py-ann: work_id: str
+# py-ann: frame_id: str
+make dependencies := []
+make estimated_ms := 0
+make memory_bytes := 0
+# class Binding
+# py-ann: source_work: str
+# py-ann: source_port: str
+# py-ann: target_work: str
+# py-ann: target_port: str
+# class FrameworkPlan
+# py-ann: ordered_work: tuple[str, ...]
+# py-ann: edges: tuple[tuple[str, str], ...]
+# py-ann: total_estimated_ms: int
+# py-ann: total_memory_bytes: int
+craft compose_framework(frames, work_items, bindings) {
+    make frame_list := tuple(frames)
+    make work_list := tuple(work_items)
+    make binding_list := tuple(bindings)
+    if ((not frame_list) or (not work_list)) {
+        # py-stmt: raise FrameworkCompositionError('at least one frame and one work item are required')
+    }
+    if ((max_estimated_ms < 0) or (max_memory_bytes < 0)) {
+        # py-stmt: raise FrameworkCompositionError('resource budgets must be non-negative')
+    }
+    make frame_map := {}
+    each frame in frame_list {
+        if ((not frame["frame_id"]) or (frame["frame_id"] in frame_map)) {
+            # py-stmt: raise FrameworkCompositionError('frame ids must be non-empty and unique')
+        }
+        make names := set()
+        each port in frame["ports"] {
+            if ((not port["name"]) or (port["name"] in names) or (not port["value_type"])) {
+                # py-stmt: raise FrameworkCompositionError(f'{frame.frame_id}: invalid or duplicate port')
+            }
+            if (not (port["direction"] in ["input", "output"])) {
+                # py-stmt: raise FrameworkCompositionError(f'{frame.frame_id}: invalid port direction')
+            }
+            make _ := names["add"](port["name"])
+        }
+        # py-assign: frame_map[frame.frame_id] = frame
+        vary _tmp_assign := frame
+    }
+    make work_map := {}
+    each item in work_list {
+        if ((not item["work_id"]) or (item["work_id"] in work_map)) {
+            # py-stmt: raise FrameworkCompositionError('work ids must be non-empty and unique')
+        }
+        if (not (item["frame_id"] in frame_map)) {
+            # py-stmt: raise FrameworkCompositionError(f'{item.work_id}: unknown frame {item.frame_id}')
+        }
+        if ((item["estimated_ms"] < 0) or (item["memory_bytes"] < 0)) {
+            # py-stmt: raise FrameworkCompositionError(f'{item.work_id}: negative resource estimate')
+        }
+        if (len(set(item["dependencies"])) != len(item["dependencies"])) {
+            # py-stmt: raise FrameworkCompositionError(f'{item.work_id}: duplicate dependency')
+        }
+        # py-assign: work_map[item.work_id] = item
+        vary _tmp_assign := item
+    }
+    make edges := set()
+    each item in work_list {
+        each dependency in item["dependencies"] {
+            if ((not (dependency in work_map)) or (dependency == item["work_id"])) {
+                # py-stmt: raise FrameworkCompositionError(f'{item.work_id}: invalid dependency {dependency}')
+            }
+            make _ := edges["add"]([dependency, item["work_id"]])
+        }
+    }
+    make occupied_inputs := set()
+    each binding in binding_list {
+        if ((not (binding["source_work"] in work_map)) or (not (binding["target_work"] in work_map))) {
+            # py-stmt: raise FrameworkCompositionError('binding references unknown work')
+        }
+        make source_frame := frame_map[work_map[binding["source_work"]]["frame_id"]]
+        make target_frame := frame_map[work_map[binding["target_work"]]["frame_id"]]
+        make source := next("(p for p in source_frame.ports if p.name == binding.source_port)", nothing)
+        make target := next("(p for p in target_frame.ports if p.name == binding.target_port)", nothing)
+        if ((source == nothing) or (target == nothing)) {
+            # py-stmt: raise FrameworkCompositionError('binding references unknown port')
+        }
+        if ((source["direction"] != "output") or (target["direction"] != "input")) {
+            # py-stmt: raise FrameworkCompositionError('bindings must connect output ports to input ports')
+        }
+        if (source["value_type"] != target["value_type"]) {
+            # py-stmt: raise FrameworkCompositionError(f'incompatible port types: {source.value_type} -> {target.value_type}')
+        }
+        make target_key := [binding["target_work"], binding["target_port"]]
+        if (target_key in occupied_inputs) {
+            # py-stmt: raise FrameworkCompositionError('input port has more than one binding')
+        }
+        make _ := occupied_inputs["add"](target_key)
+        if (binding["source_work"] != binding["target_work"]) {
+            make _ := edges["add"]([binding["source_work"], binding["target_work"]])
+        }
+    }
+    make indegree := "{work_id: 0 for work_id in work_map}"
+    make successors := "{work_id: [] for work_id in work_map}"
+    each _item in edges {
+        # py-aug: indegree[target] += 1
+        make _ := successors[source]["append"](target)
+    }
+    make ready := deque("(item.work_id for item in work_list if indegree[item.work_id] == 0)")
+    make order := []
+    while ready {
+        make current := ready["popleft"]()
+        make _ := order["append"](current)
+        each target in sorted(successors[current]) {
+            # py-aug: indegree[target] -= 1
+            if (indegree[target] == 0) {
+                make _ := ready["append"](target)
+            }
+        }
+    }
+    if (len(order) != len(work_map)) {
+        # py-stmt: raise FrameworkCompositionError('work graph contains a dependency cycle')
+    }
+    make total_ms := sum("(item.estimated_ms for item in work_list)")
+    make total_memory := sum("(item.memory_bytes for item in work_list)")
+    if (total_ms > max_estimated_ms) {
+        # py-stmt: raise FrameworkCompositionError('estimated execution time exceeds the framework budget')
+    }
+    if (total_memory > max_memory_bytes) {
+        # py-stmt: raise FrameworkCompositionError('memory estimate exceeds the framework budget')
+    }
+    yield FrameworkPlan(tuple(order), tuple(sorted(edges)), total_ms, total_memory)
+}

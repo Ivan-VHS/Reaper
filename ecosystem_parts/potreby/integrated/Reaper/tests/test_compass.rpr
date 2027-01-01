@@ -1,0 +1,126 @@
+# Converted from Python: integrated/Reaper/tests/test_compass.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: from pathlib import Path
+# py-import: import unittest
+# py-import: from reaper.compass import COMPASS_COMPONENTS, COMPASS_COMPONENT_COUNT, AdjustmentScrew, Backlight, CompassCard, CompassCover, CompassError, CompassSystem, CoordinateRuler, DampingFluid, DeclinationScale, DeviationMagnets, Inclinometer, Magnetometer, MapScale, RhumbGrid, Sight, BubbleLevel, bearing_from_components, normalize_degrees
+# py-import: from reaper.compass.electronics import Binnacle
+# py-import: from reaper.runtime import Interpreter
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class CompassRegistryTests(unittest.TestCase)
+craft CompassRegistryTests__test_all_45_physical_parts_have_a_concrete_component_type(self) {
+    make _ := self["assertEqual"](COMPASS_COMPONENT_COUNT, 45)
+    make _ := self["assertEqual"]("[item.number for item in COMPASS_COMPONENTS]", list(range(1, 46)))
+    make _ := self["assertEqual"]("[sum((item.group == group for item in COMPASS_COMPONENTS)) for group in ('housing', 'magnetic', 'scales', 'sighting', 'electronics')]", [10, 10, 10, 8, 7])
+    each item in COMPASS_COMPONENTS {
+        # py-with: self.subTest(component=item.name)
+        make _ := self["assertTrue"](item["implementation"]()["__class__"]["__name__"])
+    }
+}
+
+craft CompassRegistryTests__test_composed_system_contains_every_registered_component(self) {
+    make compass := CompassSystem()
+    make _ := self["assertEqual"](len(compass["components"]()), 45)
+    make _ := self["assertEqual"](set(compass["components"]()), "{item.name for item in COMPASS_COMPONENTS}")
+}
+
+# class CompassGeometryTests(unittest.TestCase)
+craft CompassGeometryTests__test_degrees_and_cardinal_geometry(self) {
+    make _ := self["assertEqual"](normalize_degrees((-10)), 350)
+    make _ := self["assertEqual"](normalize_degrees(360), 0)
+    make _ := self["assertAlmostEqual"](bearing_from_components(1, 0), 90)
+    # py-with: self.assertRaises(CompassError)
+    make _ := bearing_from_components(0, 0)
+    # py-with: self.assertRaises(CompassError)
+    make _ := normalize_degrees(float("nan"))
+}
+
+craft CompassGeometryTests__test_card_and_rhumb_grid_are_consistent(self) {
+    make card := CompassCard()
+    make _ := self["assertEqual"](card["direction_for"](0), "N")
+    make _ := self["assertEqual"](card["direction_for"](90), "E")
+    make _ := self["assertEqual"](RhumbGrid()["sector"](180), "S")
+}
+
+# class CompassNavigationTests(unittest.TestCase)
+craft CompassNavigationTests__test_corrections_and_true_north_are_composed(self) {
+    make compass := CompassSystem(DeviationMagnets(2.0), Binnacle((-1.0)), DeclinationScale(10.0), DampingFluid(0.01))
+    make reading := compass["measure"](0.0, 1.0, 1.0)
+    make _ := self["assertAlmostEqual"](reading["magnetic_bearing"], 0.0)
+    make _ := self["assertAlmostEqual"](reading["corrected_bearing"], 1.0)
+    make _ := self["assertAlmostEqual"](reading["true_bearing"], 11.0)
+    make _ := self["assertEqual"](reading["cardinal"], "N")
+}
+
+craft CompassNavigationTests__test_damping_uses_the_short_angular_path(self) {
+    make fluid := DampingFluid(0.1)
+    make smoothed := fluid["smooth"](359.0, 1.0, 0.1)
+    make _ := self["assertGreater"](smoothed, 0.0)
+    make _ := self["assertLess"](smoothed, 1.0)
+}
+
+craft CompassNavigationTests__test_locked_needle_holds_last_reading_until_release(self) {
+    make compass := CompassSystem(DampingFluid(0.001))
+    make first := compass["measure"](0.0, 1.0, 1.0)
+    make _ := compass["lock_needle"]()
+    make held := compass["measure"](1.0, 0.0, 1.0)
+    make _ := self["assertEqual"](held, first)
+    make _ := compass["release_needle"]()
+    make moved := compass["measure"](1.0, 0.0, 1.0)
+    make _ := self["assertAlmostEqual"](moved["true_bearing"], 90.0)
+}
+
+craft CompassNavigationTests__test_lock_before_first_measurement_fails_closed(self) {
+    make compass := CompassSystem()
+    make _ := compass["lock_needle"]()
+    # py-with: self.assertRaises(CompassError)
+    make _ := compass["measure"](0.0, 1.0)
+}
+
+craft CompassNavigationTests__test_map_scale_course_and_geographic_sighting(self) {
+    make _ := self["assertEqual"](MapScale(25000)["map_to_ground_meters"](2), 50)
+    make _ := self["assertEqual"](MapScale(25000)["ground_to_map_millimeters"](50), 2)
+    make _ := self["assertEqual"](CoordinateRuler(50000)["map_to_ground_meters"](1), 50)
+    make _ := self["assertAlmostEqual"](Sight()["bearing_between"](0, 0, 0, 1), 90, 6)
+    make compass := CompassSystem()
+    make _ := compass["set_course"](10)
+    make _ := self["assertAlmostEqual"](compass["course_error"](350), 20)
+}
+
+craft CompassNavigationTests__test_tilt_range_and_sensor_calibration_are_bounded(self) {
+    make _ := self["assertEqual"](Magnetometer()["calibrate"](1, 2, 3), [1.0, 2.0, 3.0])
+    make _ := self["assertEqual"](Inclinometer()["heading"](0, 1, 0, 0, 30), 0)
+    # py-with: self.assertRaises(CompassError)
+    make _ := Inclinometer(20)["heading"](0, 1, 0, 0, 21)
+    # py-with: self.assertRaises(CompassError)
+    make _ := Magnetometer()["calibrate"](float("inf"), 1, 0)
+}
+
+craft CompassNavigationTests__test_display_and_component_adjustments(self) {
+    make cover := CompassCover()
+    make _ := self["assertTrue"](cover["protects_face"])
+    make _ := cover["open"]()
+    make _ := self["assertFalse"](cover["protects_face"])
+    make screw := AdjustmentScrew()
+    make _ := self["assertEqual"](screw["turn"](2), 4)
+    # py-with: self.assertRaises(CompassError)
+    make _ := screw["turn"](100)
+    make backlight := Backlight()
+    make _ := backlight["set_level"](0.7)
+    make _ := self["assertEqual"](backlight["brightness_for"](1), 0.7)
+    make _ := self["assertEqual"](backlight["brightness_for"](100), 0.0)
+    make _ := self["assertTrue"](BubbleLevel()["is_level"](1, (-1)))
+}
+
+# class CompassLanguageConformanceTests(unittest.TestCase)
+craft CompassLanguageConformanceTests__test_reaper_source_contract_runs_on_reference_runtime(self) {
+    make path := (((ROOT / "domains") / "compass") / "conformance.rpr")
+    make output := []
+    make _ := Interpreter(output["append"])["run"](path["read_text"]("utf-8"), str(path))
+    make _ := self["assertEqual"](output, ["COMPASS_NAVIGATION_V1:PASS"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

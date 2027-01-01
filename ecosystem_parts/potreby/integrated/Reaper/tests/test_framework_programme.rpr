@@ -1,0 +1,108 @@
+# Converted from Python: integrated/Reaper/tests/test_framework_programme.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import unittest
+# py-import: from reaper import Interpreter
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make INDEX := (((ROOT / "reaper") / "frameworks") / "framework-index.v1.json")
+make RUNNER := ((ROOT / "tests") / "_framework_runner.rpr")
+make SKELETON_ROOT := (((ROOT / "reaper") / "frameworks") / "skeleton")
+craft run_framework(entry, args) {
+    make relative := Path(entry["path"])["relative_to"]("reaper")
+    make specifier := "../reaper/" ++ text(relative["as_posix"]())
+    make source := "import \"" ++ text(specifier) ++ "\" as framework\nemit framework[\"" ++ text(entry["api"]) ++ "\"]" ++ text(args) ++ "\n"
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, str(RUNNER))
+    yield output
+}
+
+# class FrameworkProgrammeTests(unittest.TestCase)
+# @classmethod
+craft FrameworkProgrammeTests__setUpClass(cls) {
+    # py-assign: cls.index = json.loads(INDEX.read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](INDEX["read_text"]("utf-8"))
+    # py-assign: cls.frameworks = cls.index['frameworks']
+    change _tmp_assign := cls["index"]["frameworks"]
+}
+
+craft FrameworkProgrammeTests__test_programme_counts_and_domain_slots_are_consistent(self) {
+    make _ := self["assertEqual"](self["index"]["schema"], "reaper.framework-index/v1")
+    make _ := self["assertEqual"](self["index"]["total_target_framework_count"], 330)
+    make _ := self["assertEqual"](self["index"]["remaining_target_framework_count"], 0)
+    make _ := self["assertEqual"](self["index"]["existing_batch_01_source_count"], 5)
+    make _ := self["assertEqual"](self["index"]["new_source_count"], 325)
+    make _ := self["assertEqual"](self["index"]["remaining_source_count"], 0)
+    make _ := self["assertEqual"](len(self["index"]["domains"]), 66)
+    make _ := self["assertEqual"](sum("(domain['framework_slots'] for domain in self.index['domains'])"), 330)
+    make _ := self["assertEqual"](len(self["frameworks"]), 325)
+    make _ := self["assertEqual"](len("{item['id'] for item in self.frameworks}"), 325)
+    make _ := self["assertEqual"](len("{item['path'] for item in self.frameworks}"), 325)
+    make _ := self["assertEqual"]("{item['domain_number'] for item in self.frameworks}", set(range(2, 67)))
+    each domain in self["index"]["domains"] {
+        # py-with: self.subTest(domain=domain['number'])
+        make _ := self["assertEqual"](domain["source_frameworks"], 5)
+    }
+}
+
+craft FrameworkProgrammeTests__test_every_framework_is_an_independent_reaper_module(self) {
+    make missing := "[item['path'] for item in self.frameworks if not (ROOT / item['path']).is_file()]"
+    make _ := self["assertEqual"](missing, [])
+}
+
+craft FrameworkProgrammeTests__test_first_batch_skeleton_modules_are_present(self) {
+    make expected := ["manifest.rpr", "layers.rpr", "lifecycle.rpr", "capabilities.rpr", "extensions.rpr"]
+    make actual := "{path.name for path in SKELETON_ROOT.glob('*.rpr')}"
+    make _ := self["assertTrue"](expected["issubset"](actual))
+}
+
+craft FrameworkProgrammeTests__test_each_framework_accepts_its_valid_contract(self) {
+    make failures := []
+    each entry in self["frameworks"] {
+        # py-with: self.subTest(framework=entry['id'])
+        # py-try
+        make output := run_framework(entry, entry["positive"]["args"])
+        # py-except Exception
+        make _ := failures["append"](text(entry["id"]) ++ ": " ++ text(type(error)["__name__"]) ++ ": " ++ text(error))
+        continue
+        if (output != [entry["positive"]["output"]]) {
+            make _ := failures["append"](text(entry["id"]) ++ ": expected " ++ text(entry["positive"]["output"]) ++ ", got " ++ text(output))
+        }
+    }
+    make _ := self["assertEqual"](failures, [])
+}
+
+craft FrameworkProgrammeTests__test_additional_edge_fixtures(self) {
+    each entry in self["frameworks"] {
+        each _item in entry["get"]("additional_positive", []) {
+            # py-with: self.subTest(framework=entry['id'], args=args)
+            make _ := self["assertEqual"](run_framework(entry, args), [expected])
+        }
+        each _item in entry["get"]("additional_negative", []) {
+            # py-with: self.subTest(framework=entry['id'], args=args)
+            make _ := self["assertEqual"](run_framework(entry, args), [expected])
+        }
+    }
+}
+
+craft FrameworkProgrammeTests__test_each_framework_rejects_its_invalid_contract(self) {
+    make failures := []
+    each entry in self["frameworks"] {
+        # py-with: self.subTest(framework=entry['id'])
+        # py-try
+        make output := run_framework(entry, entry["negative"]["args"])
+        # py-except Exception
+        make _ := failures["append"](text(entry["id"]) ++ ": " ++ text(type(error)["__name__"]) ++ ": " ++ text(error))
+        continue
+        if (output != [entry["negative"]["output"]]) {
+            make _ := failures["append"](text(entry["id"]) ++ ": expected " ++ text(entry["negative"]["output"]) ++ ", got " ++ text(output))
+        }
+    }
+    make _ := self["assertEqual"](failures, [])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

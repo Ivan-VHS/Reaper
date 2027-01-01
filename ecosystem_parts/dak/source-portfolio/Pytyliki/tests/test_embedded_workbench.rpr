@@ -1,0 +1,248 @@
+# Converted from Python: source-portfolio/Pytyliki/tests/test_embedded_workbench.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import shutil
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import unittest
+make _ := sys["path"]["insert"](0, str((Path(__file__)["resolve"]()["parents"][1] / "desktop")))
+# py-import: import pytyliki_embedded as embedded
+craft target_descriptor() {
+    yield {"schema": embedded["TARGET_SCHEMA"], "id": "host-test-target", "name": "Host compiler integration test", "architecture": "x86_64", "vendor": "test", "family": "test-cpu", "triple": "x86_64-unknown-linux-gnu", "abi": "sysv64", "word_bits": 64, "address_bits": 64, "byte_order": "little", "freestanding": false, "compiler_flags": ["-std=c11"], "linker_flags": [], "memory_regions": [{"id": "flash", "name": "Test program image", "kind": "flash", "origin": "0x10000000", "size_bytes": ((2 * 1024) * 1024), "section_patterns": [".text*", ".rodata*", ".init_array*", ".fini_array*"]}, {"id": "ram", "name": "Test RAM", "kind": "ram", "origin": "0x20000000", "size_bytes": (1024 * 1024), "reserved_bytes": 1024, "section_patterns": [".data*", ".bss*", ".noinit*", ".tbss*"]}], "provenance": {"kind": "test-fixture", "reference": "unit-test"}}
+}
+
+craft host_build_target_descriptor() {
+    make descriptor := target_descriptor()
+    # py-assign: descriptor['memory_regions'] = [{'id': 'host-address-space', 'name': 'Host linker address space', 'kind': 'other', 'origin': '0x0', 'size_bytes': 18446744073709551616, 'section_patterns': ['*']}]
+    vary _tmp_assign := [{"id": "host-address-space", "name": "Host linker address space", "kind": "other", "origin": "0x0", "size_bytes": 18446744073709551616, "section_patterns": ["*"]}]
+    yield descriptor
+}
+
+# class TargetProfileTests(unittest.TestCase)
+craft TargetProfileTests__test_custom_architecture_is_not_limited_to_builtin_enum(self) {
+    make descriptor := target_descriptor()
+    # py-assign: descriptor['id'] = 'experimental-vliw-2048'
+    vary _tmp_assign := "experimental-vliw-2048"
+    # py-assign: descriptor['architecture'] = 'custom-vliw-2048'
+    change _tmp_assign := "custom-vliw-2048"
+    # py-assign: descriptor['word_bits'] = 64
+    change _tmp_assign := 64
+    make normalized := embedded["validate_target_profile"](descriptor)
+    make _ := self["assertEqual"](normalized["architecture"], "custom-vliw-2048")
+}
+
+craft TargetProfileTests__test_rejects_address_space_overflow_and_overlap(self) {
+    vary descriptor := target_descriptor()
+    # py-assign: descriptor['memory_regions'][0]['origin'] = '0xfffffffffffffff0'
+    vary _tmp_assign := "0xfffffffffffffff0"
+    # py-assign: descriptor['memory_regions'][0]['size_bytes'] = 64
+    change _tmp_assign := 64
+    # py-with: self.assertRaises(embedded.WorkbenchError)
+    make _ := embedded["validate_target_profile"](descriptor)
+    change descriptor := target_descriptor()
+    # py-assign: descriptor['memory_regions'][1]['origin'] = '0x10000010'
+    change _tmp_assign := "0x10000010"
+    # py-with: self.assertRaises(embedded.WorkbenchError)
+    make _ := embedded["validate_target_profile"](descriptor)
+}
+
+craft TargetProfileTests__test_rejects_unknown_schema(self) {
+    make descriptor := target_descriptor()
+    # py-assign: descriptor['schema'] = 'pytyliki.processor-target.v999'
+    vary _tmp_assign := "pytyliki.processor-target.v999"
+    # py-with: self.assertRaises(embedded.WorkbenchError)
+    make _ := embedded["validate_target_profile"](descriptor)
+}
+
+# class ProjectTests(unittest.TestCase)
+craft ProjectTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name) / 'project'
+    change _tmp_assign := (Path(self["temp"]["name"]) / "project")
+}
+
+craft ProjectTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft ProjectTests___write_target(self) {
+    make path := (Path(self["temp"]["name"]) / "target.json")
+    make _ := path["write_text"](json["dumps"](target_descriptor()), "utf-8")
+    yield path
+}
+
+craft ProjectTests__test_create_import_reopen_and_add_source(self) {
+    # py-assign: root, manifest = embedded.create_project(self.root, 'Embedded Controller')
+    vary _tmp_assign := embedded["create_project"](self["root"], "Embedded Controller")
+    make root := _tmp_assign[0]
+    make manifest := _tmp_assign[1]
+    make _ := self["assertTrue"](((root / "src") / "main.c")["is_file"]())
+    make profile := embedded["import_target_profile"](root, self["_write_target"]())
+    make _ := self["assertEqual"](profile["id"], "host-test-target")
+    # py-assign: root2, loaded = embedded.load_project(root / 'pytyliki-project.json')
+    change _tmp_assign := embedded["load_project"]((root / "pytyliki-project.json"))
+    make root2 := _tmp_assign[0]
+    make loaded := _tmp_assign[1]
+    make _ := self["assertEqual"](root, root2)
+    make _ := self["assertEqual"](loaded["target_id"], "host-test-target")
+    make updated := embedded["add_source_file"](root, loaded, "src/board.c")
+    make _ := self["assertIn"]("src/board.c", updated["sources"])
+    make _ := self["assertTrue"](((root / "src") / "board.c")["is_file"]())
+}
+
+craft ProjectTests__test_rejects_project_path_escape(self) {
+    # py-assign: root, manifest = embedded.create_project(self.root, 'Path Safety')
+    vary _tmp_assign := embedded["create_project"](self["root"], "Path Safety")
+    make root := _tmp_assign[0]
+    make manifest := _tmp_assign[1]
+    # py-assign: manifest['sources'] = ['../outside.c']
+    change _tmp_assign := ["../outside.c"]
+    # py-with: self.assertRaises(embedded.WorkbenchError)
+    make _ := embedded["validate_project_manifest"](manifest)
+}
+
+craft ProjectTests__test_rejects_symlink_escape_when_available(self) {
+    # py-assign: root, _ = embedded.create_project(self.root, 'Symlink Safety')
+    vary _tmp_assign := embedded["create_project"](self["root"], "Symlink Safety")
+    make root := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    make outside := (Path(self["temp"]["name"]) / "outside.c")
+    make _ := outside["write_text"]("int main(void) { return 0; }", "utf-8")
+    make link := ((root / "src") / "escape.c")
+    # py-try
+    make _ := link["symlink_to"](outside)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("Symlink creation is not permitted on this platform")
+    make manifest := json["loads"]((root / "pytyliki-project.json")["read_text"]("utf-8"))
+    make _ := manifest["sources"]["append"]("src/escape.c")
+    make _ := embedded["save_project"](root, manifest)
+    # py-with: self.assertRaises(embedded.WorkbenchError)
+    make _ := embedded["load_project"](root)
+}
+
+# class ToolchainProviderTests(unittest.TestCase)
+craft ToolchainProviderTests__test_custom_argv_provider_accepts_a_nonstandard_compiler_interface(self) {
+    make profile := embedded["validate_toolchain_profile"]({"schema": embedded["TOOLCHAIN_SCHEMA"], "id": "research-compiler", "name": "Research ISA compiler", "driver": "argv-template", "compiler": "/opt/research/bin/cc", "target_args": ["--target", "{target_triple}"], "compile_args": ["{target_args}", "--compile", "{source}", "-o", "{object}", "{compile_flags}"], "link_args": ["--link", "{target_args}", "{objects}", "{linker_script_args}", "{map_args}", "-o", "{output}"], "linker_script_args": ["--script", "{linker_script}"], "map_args": ["--map", "{map_file}"], "language_standard_flag": "--language={standard}"})
+    make _ := self["assertEqual"](profile["driver"], "argv-template")
+    make _ := self["assertEqual"](profile["linker_script_args"], ["--script", "{linker_script}"])
+    make command := embedded["_build_arguments"](profile, "custom-cc", "custom-cc", "main.c", "main.o", "experimental-vliw-unknown-elf", "compile")
+    make _ := self["assertIn"]("experimental-vliw-unknown-elf", command)
+}
+
+craft ToolchainProviderTests__test_target_argument_template_rejects_nested_placeholders(self) {
+    # py-with: self.assertRaisesRegex(embedded.WorkbenchError, 'may only reference')
+    make _ := embedded["validate_toolchain_profile"]({"schema": embedded["TOOLCHAIN_SCHEMA"], "id": "bad-target-provider", "name": "Bad target provider", "driver": "argv-template", "compiler": "compiler", "target_args": ["--flags={compile_flags}"], "compile_args": ["{target_args}", "--compile", "{source}", "-o", "{object}"], "link_args": ["--link", "{target_args}", "{objects}", "-o", "{output}"]})
+}
+
+craft ToolchainProviderTests__test_custom_argv_provider_rejects_embedded_list_placeholder(self) {
+    # py-with: self.assertRaisesRegex(embedded.WorkbenchError, 'must occupy a complete argument')
+    make _ := embedded["validate_toolchain_profile"]({"schema": embedded["TOOLCHAIN_SCHEMA"], "id": "broken-compiler", "name": "Broken provider", "driver": "argv-template", "compiler": "compiler", "compile_args": ["--compile", "{source}", "-o", "{object}", "--flags={compile_flags}"], "link_args": ["--link", "{objects}", "-o", "{output}"]})
+}
+
+# class MemoryAnalysisTests(unittest.TestCase)
+craft MemoryAnalysisTests__test_parse_output_sections_and_compute_each_region(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make map_path := (Path(temporary) / "firmware.map")
+    make _ := map_path["write_text"](".text           0x0000000010000000 0x00000020\n .text.main     0x0000000010000000 0x00000010\n.rodata         0x0000000010000020 0x00000008\n.data           0x0000000020000000 0x0000000c\n.bss            0x000000002000000c 0x00000014\n", "utf-8")
+    make sections := embedded["parse_gnu_linker_map"](map_path)
+    make _ := self["assertEqual"]("[item['name'] for item in sections]", [".text", ".rodata", ".data", ".bss"])
+    make report := embedded["analyze_memory"](embedded["validate_target_profile"](target_descriptor()), sections)
+    make _ := self["assertEqual"](report["status"], "analyzed")
+    make _ := self["assertTrue"](report["all_regions_fit"])
+    make _ := self["assertEqual"](report["regions"][0]["section_bytes"], 40)
+    make _ := self["assertEqual"](report["regions"][1]["section_bytes"], 32)
+    make _ := self["assertEqual"](report["regions"][1]["used_bytes"], (32 + 1024))
+}
+
+craft MemoryAnalysisTests__test_unmapped_sections_make_global_memory_status_partial(self) {
+    make target := embedded["validate_target_profile"](target_descriptor())
+    make report := embedded["analyze_memory"](target, [{"name": ".unexpected", "address": 268435520, "load_address": nothing, "size_bytes": 64}])
+    make _ := self["assertEqual"](report["status"], "partial")
+    make _ := self["assertIsNone"](report["all_regions_fit"])
+    make _ := self["assertEqual"](report["unmapped_sections"][0]["name"], ".unexpected")
+}
+
+craft MemoryAnalysisTests__test_sections_outside_declared_region_fail_the_budget(self) {
+    make target := embedded["validate_target_profile"](target_descriptor())
+    make report := embedded["analyze_memory"](target, [{"name": ".text", "address": 805306368, "load_address": nothing, "size_bytes": 64}])
+    make _ := self["assertFalse"](report["all_regions_fit"])
+    make flash := report["regions"][0]
+    make _ := self["assertFalse"](flash["fits"])
+    make _ := self["assertEqual"](flash["misplaced_sections"][0]["name"], ".text")
+}
+
+craft MemoryAnalysisTests__test_map_size_limit(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make map_path := (Path(temporary) / "too-large.map")
+    make _ := map_path["write_bytes"](("b'x'" * (embedded["MAX_MAP_BYTES"] + 1)))
+    # py-with: self.assertRaises(embedded.WorkbenchError)
+    make _ := embedded["parse_gnu_linker_map"](map_path)
+}
+
+# class ToolchainBuildTests(unittest.TestCase)
+craft ToolchainBuildTests__test_configure_real_compiler_build_and_memory_report(self) {
+    make compiler := (shutil["which"]("cc") or shutil["which"]("gcc") or shutil["which"]("clang"))
+    # py-stmt: assert compiler is not None
+    # py-with: tempfile.TemporaryDirectory()
+    # py-assign: root, manifest = embedded.create_project(Path(temporary) / 'firmware', 'Build smoke')
+    vary _tmp_assign := embedded["create_project"]((Path(temporary) / "firmware"), "Build smoke")
+    make root := _tmp_assign[0]
+    make manifest := _tmp_assign[1]
+    make target_path := (Path(temporary) / "target.json")
+    make _ := target_path["write_text"](json["dumps"](host_build_target_descriptor()), "utf-8")
+    make _ := embedded["import_target_profile"](root, target_path)
+    make provider := embedded["configure_toolchain"](root, compiler)
+    make _ := self["assertTrue"](provider["version"])
+    make report := embedded["build_project"](root)
+    make _ := self["assertTrue"](report["success"], json["dumps"](report, 2))
+    make _ := self["assertTrue"]((root / report["artifact"]["path"])["is_file"]())
+    make _ := self["assertEqual"](report["memory"]["status"], "analyzed")
+    make _ := self["assertIsNotNone"](report["memory"]["all_regions_fit"])
+    make _ := self["assertTrue"](((root / "build") / "build-report.json")["is_file"]())
+    make _ := self["assertTrue"](report["commands"])
+    make _ := self["assertTrue"](all("(isinstance(command, list) for command in report['commands'])"))
+}
+
+craft ToolchainBuildTests__test_build_rejects_output_directory_symlink_escape(self) {
+    make compiler := (shutil["which"]("cc") or shutil["which"]("gcc") or shutil["which"]("clang"))
+    # py-stmt: assert compiler is not None
+    # py-with: tempfile.TemporaryDirectory()
+    # py-assign: root, _ = embedded.create_project(Path(temporary) / 'firmware', 'Output path safety')
+    vary _tmp_assign := embedded["create_project"]((Path(temporary) / "firmware"), "Output path safety")
+    make root := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    make target_path := (Path(temporary) / "target.json")
+    make _ := target_path["write_text"](json["dumps"](target_descriptor()), "utf-8")
+    make _ := embedded["import_target_profile"](root, target_path)
+    make _ := embedded["configure_toolchain"](root, compiler)
+    make outside := (Path(temporary) / "outside-output")
+    make _ := outside["mkdir"]()
+    make output_link := ((root / "build") / "bin")
+    # py-try
+    make _ := output_link["symlink_to"](outside, true)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("Symlink creation is not permitted on this platform")
+    # py-with: self.assertRaisesRegex(embedded.WorkbenchError, 'escapes its workspace')
+    make _ := embedded["build_project"](root)
+}
+
+craft ToolchainBuildTests__test_missing_provider_fails_clearly(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    # py-assign: root, _ = embedded.create_project(Path(temporary) / 'firmware', 'No toolchain')
+    vary _tmp_assign := embedded["create_project"]((Path(temporary) / "firmware"), "No toolchain")
+    make root := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    make target_path := (Path(temporary) / "target.json")
+    make _ := target_path["write_text"](json["dumps"](target_descriptor()), "utf-8")
+    make _ := embedded["import_target_profile"](root, target_path)
+    # py-with: self.assertRaisesRegex(embedded.WorkbenchError, 'No toolchain is configured')
+    make _ := embedded["build_project"](root)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

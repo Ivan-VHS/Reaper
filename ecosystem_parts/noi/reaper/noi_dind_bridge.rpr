@@ -1,0 +1,29 @@
+# DIND bridge: plans optional AI Video Scale / VFX jobs without claiming inference.
+
+export craft resolve_scale_plan(media, preferences, host) {
+    when host["ai_video_scale_v1"] == true and preferences["ai_scale_requested"] == true {
+        yield {
+            "mode": "external-ai-host",
+            "protocol": "noi.ai-scale.v1",
+            "source_resolution": media["resolution"],
+            "target_resolution": preferences["target_resolution"],
+            "temporal_consistency": true,
+            "approval_required": true
+        }
+    }
+    yield {
+        "mode": "gpu-reconstruction-fallback",
+        "scaler": preferences["safe_scaler"],
+        "source_resolution": media["resolution"],
+        "target_resolution": preferences["target_resolution"],
+        "ai_inference_executed": false
+    }
+}
+
+export craft temporal_quality_contract() {
+    yield {
+        "required": ["frame_count", "fps", "decode_integrity", "missing_frames", "temporal_flicker", "scene_cut_guard"],
+        "publish_policy": "hold-on-review-or-reject",
+        "provider_execution": "external-host-only"
+    }
+}

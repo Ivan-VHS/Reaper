@@ -1,0 +1,216 @@
+# Converted from Python: integrated/DAK/projects/oplague/tools/i18n.py
+# Target language: Reaper (.rpr)
+
+# Local BCP 47 message lookup for OPlague's desktop presentation layer.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: import locale as host_locale
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: import re
+# py-import: import json
+# py-import: from typing import Mapping
+make _LANGUAGE := re["compile"]("^[A-Za-z]{2,8}$")
+make _EXTLANG := re["compile"]("^[A-Za-z]{3}$")
+make _SCRIPT := re["compile"]("^[A-Za-z]{4}$")
+make _REGION := re["compile"]("^(?:[A-Za-z]{2}|[0-9]{3})$")
+make _VARIANT := re["compile"]("^(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3})$")
+make _EXTENSION_SINGLETON := re["compile"]("^[0-9A-WY-Za-wy-z]$")
+make _SUBTAG := re["compile"]("^[A-Za-z0-9]{1,8}$")
+make _RTL_SCRIPTS := ["Arab", "Hebr", "Thaa", "Nkoo", "Adlm", "Rohg", "Syrc"]
+make _RTL_LANGUAGES := ["ar", "arc", "ckb", "dv", "fa", "he", "khw", "ks", "ps", "sd", "ug", "ur", "yi"]
+make _GRANDFATHERED_TAGS := {"art-lojban": "art-lojban", "cel-gaulish": "cel-gaulish", "en-gb-oed": "en-GB-oed", "i-ami": "i-ami", "i-bnn": "i-bnn", "i-default": "i-default", "i-enochian": "i-enochian", "i-hak": "i-hak", "i-klingon": "i-klingon", "i-lux": "i-lux", "i-mingo": "i-mingo", "i-navajo": "i-navajo", "i-pwn": "i-pwn", "i-tao": "i-tao", "i-tay": "i-tay", "i-tsu": "i-tsu", "no-bok": "no-bok", "no-nyn": "no-nyn", "sgn-be-fr": "sgn-BE-FR", "sgn-be-nl": "sgn-BE-NL", "sgn-ch-de": "sgn-CH-DE", "zh-guoyu": "zh-guoyu", "zh-hakka": "zh-hakka", "zh-min": "zh-min", "zh-min-nan": "zh-min-nan", "zh-xiang": "zh-xiang"}
+craft _base_script(parts) {
+    # Return only the script subtag in the base tag, never an extension value.
+    if ((not parts) or (parts[0]["lower"]() == "x")) {
+        yield ""
+    }
+    vary index := 1
+    if (len(parts[0]) <= 3) {
+        vary extlang_count := 0
+        while ((index < len(parts)) and (extlang_count < 3) and _EXTLANG["fullmatch"](parts[index])) {
+            change index := (index + 1)
+            change extlang_count := (extlang_count + 1)
+        }
+    }
+    if ((index < len(parts)) and _SCRIPT["fullmatch"](parts[index])) {
+        yield parts[index]["title"]()
+    }
+    yield ""
+}
+
+craft canonical_locale_tag(value) {
+    # Validate and canonicalize a BCP 47 language tag.
+    if (not isinstance(value, str)) {
+        # py-stmt: raise ValueError('locale tag must be a string')
+    }
+    make tag := value["strip"]()["replace"]("_", "-")
+    if ((not tag) or (len(tag) > 255)) {
+        # py-stmt: raise ValueError('locale tag is empty or too long')
+    }
+    make grandfathered := _GRANDFATHERED_TAGS["get"](tag["casefold"]())
+    if (grandfathered != nothing) {
+        yield grandfathered
+    }
+    make parts := tag["split"]("-")
+    if any("(not part for part in parts)") {
+        # py-stmt: raise ValueError('locale tag contains an empty subtag')
+    }
+    if (parts[0]["lower"]() == "x") {
+        if ((len(parts) < 2) or any("(not _SUBTAG.fullmatch(item) for item in parts[1:])")) {
+            # py-stmt: raise ValueError('invalid BCP 47 private-use tag')
+        }
+        yield "-"["join"](["x", "(item.lower() for item in parts[1:])"])
+    }
+    if (not _LANGUAGE["fullmatch"](parts[0])) {
+        # py-stmt: raise ValueError('invalid BCP 47 language subtag')
+    }
+    make output := [parts[0]["lower"]()]
+    vary index := 1
+    if (len(parts[0]) <= 3) {
+        vary extlangs := 0
+        while ((index < len(parts)) and (extlangs < 3) and _EXTLANG["fullmatch"](parts[index])) {
+            make _ := output["append"](parts[index]["lower"]())
+            change index := (index + 1)
+            change extlangs := (extlangs + 1)
+        }
+    }
+    if ((index < len(parts)) and _SCRIPT["fullmatch"](parts[index])) {
+        make _ := output["append"](parts[index]["title"]())
+        change index := (index + 1)
+    }
+    if ((index < len(parts)) and _REGION["fullmatch"](parts[index])) {
+        make region := parts[index]
+        make _ := output["append"](pick(region["isalpha"](), region["upper"](), region))
+        change index := (index + 1)
+    }
+    make variants := set()
+    while ((index < len(parts)) and _VARIANT["fullmatch"](parts[index])) {
+        make variant := parts[index]["lower"]()
+        if (variant in variants) {
+            # py-stmt: raise ValueError('duplicate BCP 47 variant')
+        }
+        make _ := variants["add"](variant)
+        make _ := output["append"](variant)
+        change index := (index + 1)
+    }
+    make extensions := set()
+    while ((index < len(parts)) and _EXTENSION_SINGLETON["fullmatch"](parts[index])) {
+        make singleton := parts[index]["lower"]()
+        if (singleton in extensions) {
+            # py-stmt: raise ValueError('duplicate BCP 47 extension')
+        }
+        make _ := extensions["add"](singleton)
+        make _ := output["append"](singleton)
+        change index := (index + 1)
+        vary start := index
+        make extension_subtags := []
+        while ((index < len(parts)) and ((2 <= len(parts[index])) and (len(parts[index]) <= 8)) and _SUBTAG["fullmatch"](parts[index])) {
+            make _ := extension_subtags["append"](parts[index]["lower"]())
+            change index := (index + 1)
+        }
+        if (index == start) {
+            # py-stmt: raise ValueError('BCP 47 extension has no value')
+        }
+        if (singleton == "u") {
+            make attributes := set()
+            make keys := set()
+            vary active_key := false
+            each subtag in extension_subtags {
+                if (len(subtag) == 2) {
+                    if (subtag in keys) {
+                        # py-stmt: raise ValueError('duplicate Unicode locale extension key')
+                    }
+                    make _ := keys["add"](subtag)
+                    vary active_key := true
+                } else {
+                    if (not active_key) {
+                        if (subtag in attributes) {
+                            # py-stmt: raise ValueError('duplicate Unicode locale extension attribute')
+                        }
+                        make _ := attributes["add"](subtag)
+                    }
+                }
+            }
+        }
+        make _ := output["extend"](extension_subtags)
+    }
+    if ((index < len(parts)) and (parts[index]["lower"]() == "x")) {
+        make _ := output["append"]("x")
+        change index := (index + 1)
+        vary start := index
+        while ((index < len(parts)) and _SUBTAG["fullmatch"](parts[index])) {
+            make _ := output["append"](parts[index]["lower"]())
+            change index := (index + 1)
+        }
+        if (index == start) {
+            # py-stmt: raise ValueError('BCP 47 private-use extension has no value')
+        }
+    }
+    if (index != len(parts)) {
+        # py-stmt: raise ValueError('invalid BCP 47 subtag sequence')
+    }
+    yield "-"["join"](output)
+}
+
+# class LocaleContext
+# py-ann: requested_tag: str
+# py-ann: resolved_tag: str
+# py-ann: direction: str
+# py-ann: messages: Mapping[str, str]
+# py-ann: source_messages: Mapping[str, str]
+# @classmethod
+craft LocaleContext__load(cls, requested_tag, root) {
+    make base := (root or Path(__file__)["resolve"]()["parents"][1])
+    make manifest := json["loads"](((base / "i18n") / "manifest.v1.json")["read_text"]("utf-8"))
+    make catalog_set := json["loads"](((base / "i18n") / "catalogs.v1.json")["read_text"]("utf-8"))
+    make source_tag := manifest["sourceLocale"]
+    make source_messages := catalog_set["locales"][source_tag]["messages"]
+    vary candidate := requested_tag
+    if (not candidate) {
+        change candidate := os["environ"]["get"]("OPLAGUE_LOCALE")
+    }
+    if (not candidate) {
+        make system_tag := (host_locale["getlocale"]()[0] or "en")
+        change candidate := system_tag
+    }
+    # py-try
+    vary requested := canonical_locale_tag(candidate)
+    # py-except ValueError
+    change requested := source_tag
+    make parts := requested["split"]("-")
+    make language := parts[0]
+    make requested_script := _base_script(parts)
+    make candidates := [requested]
+    if requested_script {
+        make _ := candidates["append"](text(language) ++ "-" ++ text(requested_script))
+    }
+    make _ := candidates["append"](language)
+    make _ := candidates["append"](source_tag)
+    make locales := catalog_set["locales"]
+    make resolved_tag := next("(tag for tag in dict.fromkeys(candidates) if tag in locales)", source_tag)
+    make pack := locales[resolved_tag]
+    if requested_script {
+        vary direction := pick((requested_script in _RTL_SCRIPTS), "rtl", "ltr")
+    } else {
+        if (language["lower"]() in _RTL_LANGUAGES) {
+            vary direction := "rtl"
+        } else {
+            vary direction := pack["get"]("direction", "ltr")
+        }
+    }
+    if (not (direction in ["ltr", "rtl"])) {
+        vary direction := "ltr"
+    }
+    yield cls(requested, resolved_tag, direction, pack["messages"], source_messages)
+}
+
+craft LocaleContext__message(self, message_id) {
+    make template := (self["messages"]["get"](message_id) or self["source_messages"]["get"](message_id) or message_id)
+    # class SafeValues(dict)
+    craft SafeValues____missing__(self, key) {
+        yield (("{" + key) + "}")
+    }
+
+    yield template["format_map"](SafeValues("{key: str(value) for key, value in values.items()}"))
+}

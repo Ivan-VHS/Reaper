@@ -1,0 +1,49 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-i18n.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import {
+  # mjs: detectLocale,
+  # mjs: formatItemCount,
+  # mjs: translateText
+# mjs: } from "../mora/i18n.js";
+
+# mjs: test("saved locale takes precedence over browser preference", () => {
+  # mjs: assert.equal(detectLocale("en", "uk-UA"), "en");
+  # mjs: assert.equal(detectLocale(null, "uk-UA"), "uk");
+  # mjs: assert.equal(detectLocale(null, "en-US"), "en");
+  # mjs: assert.equal(detectLocale(null, "fr-FR"), "ru");
+# mjs: });
+
+# mjs: test("the same interface phrase can switch RU -> EN -> UK -> RU", () => {
+  make russian := "Рабочий стол"
+  make english := translateText(russian, "en")
+  make ukrainian := translateText(english, "uk")
+  make restored := translateText(ukrainian, "ru")
+  # mjs: assert.equal(english, "Desktop");
+  # mjs: assert.equal(ukrainian, "Робочий стіл");
+  # mjs: assert.equal(restored, russian);
+# mjs: });
+
+# mjs: test("item counts use locale-specific plural forms", () => {
+  # mjs: assert.equal(formatItemCount(1, "ru"), "1 элемент");
+  # mjs: assert.equal(formatItemCount(2, "ru"), "2 элемента");
+  # mjs: assert.equal(formatItemCount(5, "ru"), "5 элементов");
+  # mjs: assert.equal(formatItemCount(1, "uk"), "1 елемент");
+  # mjs: assert.equal(formatItemCount(3, "uk"), "3 елементи");
+  # mjs: assert.equal(formatItemCount(7, "uk"), "7 елементів");
+  # mjs: assert.equal(formatItemCount(1, "en"), "1 item");
+  # mjs: assert.equal(formatItemCount(2, "en"), "2 items");
+# mjs: });
+
+# mjs: test("unknown labels remain unchanged instead of being guessed", () => {
+  # mjs: assert.equal(translateText("Custom user file name.rpr", "en"), "Custom user file name.rpr");
+  # mjs: assert.equal(translateText("Custom user file name.rpr", "ru"), "Custom user file name.rpr");
+# mjs: });
+
+# mjs: test("text translation is a pure function and never mutates its input", () => {
+  make label := "Настройки"
+  # mjs: assert.equal(translateText(label, "en"), "Settings");
+  # mjs: assert.equal(label, "Настройки");
+# mjs: });

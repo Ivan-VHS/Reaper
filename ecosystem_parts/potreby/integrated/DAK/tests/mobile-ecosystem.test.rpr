@@ -1,0 +1,37 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mobile-ecosystem.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+
+make catalog := JSON.parse(await readFile(new URL("../mobile-dak/integrations.v1.json", import.meta.url), "utf8"))
+
+# mjs: test("DAK ANTHEM mobile catalogue declares its shared contract", () => {
+  # mjs: assert.equal(catalog.schema, "dak-anthem.ecosystem.v1");
+  # mjs: assert.equal(catalog.contract, "dak-anthem.mobile.v1");
+  # mjs: assert.equal(catalog.version, 1);
+  # mjs: assert.equal(catalog.primary_shell, "DAK ANTHEM");
+# mjs: });
+
+# mjs: test("every target profile is explicit and keeps native privileges outside the web shell", () => {
+  # mjs: for (const target of ["dak_anthem", "android", "ios", "linux_mobile"]) {
+    # mjs: assert.ok(catalog.platforms[target], `missing target profile: ${target}`);
+    # mjs: assert.equal(typeof catalog.platforms[target].delivery, "string");
+    # mjs: assert.equal(typeof catalog.platforms[target].status, "string");
+  }
+  # mjs: assert.match(catalog.platforms.dak_anthem.notes, /trusted native host/i);
+# mjs: });
+
+# mjs: test("project entries have unique IDs and traceable source adapters", () => {
+  make ids := catalog.apps.map((app) => app.id)
+  # mjs: assert.equal(new Set(ids).size, ids.length);
+  # mjs: assert.equal(catalog.apps.length, 9);
+  # mjs: for (const app of catalog.apps) {
+    # mjs: assert.ok(app.name);
+    # mjs: assert.ok(app.capability);
+    # mjs: assert.ok(["contract-defined", "reference-contract-existing"].includes(app.status));
+    # mjs: assert.match(app.repoUrl, /^https:\/\/github\.com\/Ivan-VHS\//);
+    # mjs: assert.match(app.adapterUrl, /^https:\/\/github\.com\/Ivan-VHS\/.+\/integrations\/dak-anthem\/adapter\.v1\.json$/);
+  }
+# mjs: });

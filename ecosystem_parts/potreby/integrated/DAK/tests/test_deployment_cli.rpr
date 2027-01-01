@@ -1,0 +1,68 @@
+# Converted from Python: integrated/DAK/tests/test_deployment_cli.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import contextlib
+# py-import: import hashlib
+# py-import: import io
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from dakos.cli import main
+# py-import: from dakos.manifest import SCHEMA
+# class DeploymentCliTests(unittest.TestCase)
+craft DeploymentCliTests__setUp(self) {
+    # py-assign: self.temporary = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    make _ := self["addCleanup"](self["temporary"]["cleanup"])
+    # py-assign: self.base = Path(self.temporary.name)
+    change _tmp_assign := Path(self["temporary"]["name"])
+    # py-assign: self.root = self.base / 'components'
+    change _tmp_assign := (self["base"] / "components")
+    make _ := self["root"]["mkdir"]()
+    make components := []
+    each name in ["bootloader", "kernel", "initramfs", "rootfs"] {
+        make payload := (name + "-cli-fixture")["encode"]("ascii")
+        make path := (self["root"] / text(name) ++ ".bin")
+        make _ := path["write_bytes"](payload)
+        make _ := components["append"]({"name": name, "path": path["name"], "size_bytes": len(payload), "sha256": hashlib["sha256"](payload)["hexdigest"]()})
+    }
+    # py-assign: self.manifest = {'schema': SCHEMA, 'name': 'Dak', 'version': '0.2.0-cli-test', 'architecture': 'x86_64', 'kernel_abi': 'dakos-reaper-abi-test', 'components': components}
+    change _tmp_assign := {"schema": SCHEMA, "name": "Dak", "version": "0.2.0-cli-test", "architecture": "x86_64", "kernel_abi": "dakos-reaper-abi-test", "components": components}
+    # py-assign: self.manifest_path = self.base / 'system-manifest.json'
+    change _tmp_assign := (self["base"] / "system-manifest.json")
+    make _ := self["manifest_path"]["write_text"](json["dumps"](self["manifest"]), "utf-8")
+}
+
+craft DeploymentCliTests__run_cli(self) {
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make status := main(list(arguments))
+    make _ := self["assertEqual"](status, 0)
+    yield output["getvalue"]()
+}
+
+craft DeploymentCliTests__test_build_and_verify_commands_are_wired(self) {
+    make archive := (self["base"] / "Dak-test.tar.gz")
+    make build_output := json["loads"](self["run_cli"]("build-release", str(self["manifest_path"]), str(self["root"]), str(archive)))
+    make _ := self["assertTrue"](build_output["valid"])
+    make verify_output := json["loads"](self["run_cli"]("verify-release", str(archive)))
+    make _ := self["assertTrue"](verify_output["valid"])
+    make _ := self["assertFalse"](verify_output["bootable_image_verified"])
+}
+
+craft DeploymentCliTests__test_deployment_plan_command_writes_a_dry_run_json_file(self) {
+    make plan_path := ((self["base"] / "plans") / "usb-plan.json")
+    make output := json["loads"](self["run_cli"]("deployment-plan", str(self["manifest_path"]), str(self["root"]), "--target", "usb", "--output", str(plan_path)))
+    make _ := self["assertFalse"](output["disk_written"])
+    make _ := self["assertTrue"](plan_path["is_file"]())
+    make _ := self["assertTrue"](plan_path["read_text"]("utf-8")["endswith"]("\n"))
+    make plan := json["loads"](plan_path["read_text"]("utf-8"))
+    make _ := self["assertEqual"](plan["target"], "usb")
+    make _ := self["assertFalse"](plan["execution"]["disk_written"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

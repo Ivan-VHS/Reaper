@@ -1,0 +1,33 @@
+# Converted from Python: tests/test_glassinecracks_alarm_contract.py
+# Target language: Reaper (.rpr)
+
+# Product contract checks for Glassinecracks alarm clock.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+craft test_glassinecracks_is_the_existing_dak_clock_application() {
+    make contract := json["loads"]((((ROOT / "apps") / "glassinecracks") / "application.contract.json")["read_text"]("utf-8"))
+    make catalog := json["loads"](((ROOT / "catalogs") / "duck-applications.v1.json")["read_text"]("utf-8"))
+    make clock := next("(app for app in catalog['applications'] if app['id'] == 'dak.clock')")
+    # py-stmt: assert contract['id'] == 'dak.clock'
+    # py-stmt: assert contract['display_name'] == 'Glassinecracks'
+    # py-stmt: assert clock['name'] == 'Glassinecracks'
+    # py-stmt: assert catalog['total_applications'] == 50
+}
+
+craft test_alarm_contract_does_not_request_browser_permissions() {
+    make contract := json["loads"]((((ROOT / "apps") / "glassinecracks") / "application.contract.json")["read_text"]("utf-8"))
+    make declared := set(contract["permissions"]["declared"])
+    # py-stmt: assert declared == {'clock.read', 'alarms.manage', 'notifications.schedule'}
+    # py-stmt: assert contract['permissions']['network'] == 'none'
+    # py-stmt: assert contract['permissions']['filesystem'] == 'application-data-only'
+}
+
+craft test_glassinecracks_is_not_a_second_browser_application() {
+    make catalog := json["loads"](((ROOT / "catalogs") / "duck-applications.v1.json")["read_text"]("utf-8"))
+    make browser := next("(app for app in catalog['applications'] if app['id'] == 'dak.browser')")
+    make glassinecracks_alias := next("(alias for alias in catalog['aliases'] if alias['alias'] == 'glassinecracks')")
+    # py-stmt: assert browser['name'] == 'Web Browser'
+    # py-stmt: assert glassinecracks_alias['target'] == 'dak.clock'
+}

@@ -1,0 +1,20 @@
+# Converted from JavaScript Module: integrated/DAK/mobile-dak/bridge/anthem-host.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+# mjs: import vm from "node:vm";
+make source := await readFile(new URL("./anthem-host.js", import.meta.url), "utf8")
+craft boot(extra) {
+craft host(capabilities, invoke, sessionEpoch) {
+# mjs: test("preview state is explicit and telemetry is not fabricated", () => { const c=boot(); assert.equal(c.DAKAnthemBridge.state().connected,false); assert.equal(c.DAKAnthemBridge.state().mode,"browser-preview"); });
+# mjs: test("unknown capability denied before host call", async () => { const c=boot(host(["*"],()=>{throw Error("must not run")})); await assert.rejects(c.DAKAnthemBridge.invoke("process.shell.exec",{}),/CAPABILITY_NOT_IN_CONTRACT/); });
+# mjs: test("capability requires explicit grant", async () => { const c=boot(host([],()=>({ok:true}))); await assert.rejects(c.DAKAnthemBridge.invoke("system.identity.read",{}),/CAPABILITY_NOT_GRANTED/); });
+# mjs: test("args must be bounded objects", async () => { const c=boot(host(["system.identity.read"],r=>({ok:true,requestId:r.requestId,sessionEpoch:r.sessionEpoch}))); await assert.rejects(c.DAKAnthemBridge.invoke("system.identity.read",[]),/ARGS_MUST_BE_OBJECT/); await assert.rejects(c.DAKAnthemBridge.invoke("system.identity.read",{v:"x".repeat(17000)}),/ARGS_TOO_LARGE/); });
+# mjs: test("malformed response rejected", async () => { const c=boot(host(["system.identity.read"],()=>"success")); await assert.rejects(c.DAKAnthemBridge.invoke("system.identity.read",{}),/INVALID_HOST_RESPONSE/); });
+# mjs: test("valid correlated response accepted", async () => { const c=boot(host(["system.identity.read"],r=>({ok:true,requestId:r.requestId,sessionEpoch:r.sessionEpoch,data:{value:42}}))); const out=await c.DAKAnthemBridge.invoke("system.identity.read",{}); assert.equal(out.data.value,42); });
+# mjs: test("mismatched request id rejected", async () => { const c=boot(host(["system.identity.read"],()=>({ok:true,requestId:"stale",sessionEpoch:7}))); await assert.rejects(c.DAKAnthemBridge.invoke("system.identity.read",{}),/HOST_RESPONSE_ID_MISMATCH/); });
+# mjs: test("stale session epoch rejected", async () => { const c=boot(host(["system.identity.read"],r=>({ok:true,requestId:r.requestId,sessionEpoch:r.sessionEpoch+1}))); await assert.rejects(c.DAKAnthemBridge.invoke("system.identity.read",{}),/HOST_SESSION_EPOCH_MISMATCH/); });
+# mjs: test("oversized host response rejected", async () => { const c=boot(host(["system.identity.read"],r=>({ok:true,requestId:r.requestId,sessionEpoch:r.sessionEpoch,data:"x".repeat(17000)}))); await assert.rejects(c.DAKAnthemBridge.invoke("system.identity.read",{}),/HOST_RESPONSE_TOO_LARGE/); });
+}}

@@ -1,0 +1,22 @@
+import "../../automation/reaper/windows_telemetry_projection.rpr" as telemetry
+
+make before := [100, 300, 200]
+make after := [160, 500, 300]
+make cpu_percent := telemetry.windows_cpu_usage_percent(before, after)
+assert(cpu_percent == 80, "Windows CPU utilization delta")
+assert(telemetry.windows_cpu_usage_percent([100, 300, 200], [100, 300, 200]) == nothing, "unchanged counters must stay unknown")
+assert(telemetry.windows_cpu_usage_percent([100, 300, 200], [90, 500, 300]) == nothing, "counter reset must stay unknown")
+assert(telemetry.windows_cpu_usage_percent([0, 0, 0], [0, 100, 0]) == 100, "fully busy sample")
+
+make snapshot := telemetry.telemetry_snapshot(17179869184, 4294967296, 21474836480, 8589934592,
+    86400, 16, 12.5, 536870912, 268435456)
+assert(telemetry.telemetry_projection_valid(snapshot), "normalized snapshot contract")
+assert(snapshot.physical_memory.used_percent == 75, "physical memory usage")
+assert(snapshot.commit.used_percent == 60, "commit usage")
+assert(snapshot.physical_memory.pressure == "elevated", "memory pressure band")
+assert(snapshot.access == "read-only", "read-only boundary")
+make history := telemetry.history_append_bounded([1, 2, 3, 4], 5, 4)
+assert(history == [2, 3, 4, 5], "bounded FIFO history")
+make first_history := telemetry.history_append_bounded([], "first", 3)
+assert(first_history == ["first"], "empty bounded history")
+emit "PYTYLIKI_WINDOWS_TELEMETRY_PROJECTION:PASS"

@@ -1,0 +1,45 @@
+# Converted from Python: apps/duckcut/release.py
+# Target language: Reaper (.rpr)
+
+# Stamp a DuckCut source release after the complete build gate passes.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: from pathlib import Path
+make APP_ROOT := Path(__file__)["resolve"]()["parent"]
+make MANIFEST_PATH := ((APP_ROOT / "dist") / "manifest.json")
+make RELEASE_CODE := "DUCKCUT-010-OMEGA"
+craft main() {
+    if (not MANIFEST_PATH["is_file"]()) {
+        # py-stmt: raise SystemExit('Run build.py before release.py.')
+    }
+    make manifest := json["loads"](MANIFEST_PATH["read_text"]("utf-8"))
+    if ((manifest["get"]("version") != "0.1.0") or (manifest["get"]("application_id") != "duckcut-workbench")) {
+        # py-stmt: raise SystemExit('Unsupported DuckCut release manifest.')
+    }
+    if (manifest["get"]("reference_conformance") != "DUCKCUT_V1:PASS") {
+        # py-stmt: raise SystemExit('Reaper conformance is missing.')
+    }
+    if ((manifest["get"]("treewalk_conformance") != "PASS") or (manifest["get"]("vm_conformance") != "PASS")) {
+        # py-stmt: raise SystemExit('Both Reaper execution engines must pass before release.')
+    }
+    if (manifest["get"]("python_tests") != "PASS") {
+        # py-stmt: raise SystemExit('Python test suite is missing.')
+    }
+    make seal_source := ((RELEASE_CODE + ":") + manifest["source_sha256"])
+    # py-assign: manifest['release_code'] = RELEASE_CODE
+    vary _tmp_assign := RELEASE_CODE
+    # py-assign: manifest['release_seal'] = hashlib.sha256(seal_source.encode('utf-8')).hexdigest()[:20].upper()
+    change _tmp_assign := hashlib["sha256"](seal_source["encode"]("utf-8"))["hexdigest"]()[slice_range(0, 20)]["upper"]()
+    # py-assign: manifest['release_status'] = 'source-package-verified'
+    change _tmp_assign := "source-package-verified"
+    # py-assign: manifest['release_authenticity'] = 'SHA-256 consistency seal only; not a digital signature'
+    change _tmp_assign := "SHA-256 consistency seal only; not a digital signature"
+    make _ := MANIFEST_PATH["write_text"]((json["dumps"](manifest, false, 2) + "\n"), "utf-8")
+    emit "DUCKCUT_RELEASE:PASS code=" ++ text(RELEASE_CODE) ++ " seal=" ++ text(manifest["release_seal"])
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,161 @@
+# DAK shell experience policy v1.
+# Deterministic validation only; no native effect or privilege is implied.
+
+export craft command_query_valid(query) {
+    when kind(query) != "text" or size(query) == 0 or size(query) > 160 {
+        yield false
+    }
+    yield true
+}
+
+# [id, owner_pid, action, created_us, expires_us, reversible, state]
+export craft undo_record_valid(record, now_us) {
+    when kind(record) != "list" or size(record) != 7 or kind(now_us) != "number" {
+        yield false
+    }
+    when kind(record[0]) != "text" or kind(record[1]) != "number" or kind(record[2]) != "text" {
+        yield false
+    }
+    when kind(record[3]) != "number" or kind(record[4]) != "number" or kind(record[5]) != "boolean" or kind(record[6]) != "text" {
+        yield false
+    }
+    when record[0] == "" or record[1] <= 0 or record[2] == "" or record[3] <= 0 or record[4] < record[3] {
+        yield false
+    }
+    when record[6] != "pending" and record[6] != "committed" and record[6] != "reverted" and record[6] != "expired" {
+        yield false
+    }
+    yield record[5] == true and record[6] == "pending" and now_us <= record[4]
+}
+
+# [profile_id, scenario, workspace_id, window_count, display_id, density]
+export craft workspace_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 6 {
+        yield false
+    }
+    when kind(profile[0]) != "text" or kind(profile[1]) != "text" or kind(profile[2]) != "number" or kind(profile[3]) != "number" or kind(profile[4]) != "text" or kind(profile[5]) != "text" {
+        yield false
+    }
+    when profile[0] == "" or profile[4] == "" or profile[2] < 0 or profile[2] > 15 or profile[3] < 0 or profile[3] > 64 {
+        yield false
+    }
+    when profile[1] != "code" and profile[1] != "media" and profile[1] != "reading" and profile[1] != "meetings" and profile[1] != "general" {
+        yield false
+    }
+    yield profile[5] == "compact" or profile[5] == "comfortable" or profile[5] == "spacious"
+}
+
+# [x, y, width, height, scale_factor, display_width, display_height]
+export craft display_geometry_valid(geometry) {
+    when kind(geometry) != "list" or size(geometry) != 7 {
+        yield false
+    }
+    each value in geometry {
+        when kind(value) != "number" {
+            yield false
+        }
+    }
+    when geometry[0] < -32768 or geometry[0] > 32767 or geometry[1] < -32768 or geometry[1] > 32767 {
+        yield false
+    }
+    when geometry[2] < 160 or geometry[2] > 16384 or geometry[3] < 120 or geometry[3] > 16384 {
+        yield false
+    }
+    when geometry[4] < 0.5 or geometry[4] > 4 or geometry[5] < 320 or geometry[5] > 32768 or geometry[6] < 200 or geometry[6] > 32768 {
+        yield false
+    }
+    yield geometry[0] + geometry[2] <= geometry[5] and geometry[1] + geometry[3] <= geometry[6]
+}
+
+export craft snap_preview_decision(edge, width, height, zone_count) {
+    when kind(edge) != "text" or kind(width) != "number" or kind(height) != "number" or kind(zone_count) != "number" {
+        yield "deny-invalid-preview"
+    }
+    when edge != "left" and edge != "right" and edge != "top" and edge != "top-left" and edge != "top-right" and edge != "bottom-left" and edge != "bottom-right" {
+        yield "deny-unknown-edge"
+    }
+    when width < 320 or width > 32768 or height < 200 or height > 32768 or zone_count < 1 or zone_count > 16 {
+        yield "deny-display-bounds"
+    }
+    yield "preview-zone-policy-only"
+}
+
+# [group_id, owner_pid, window_ids, declared_count]
+export craft window_group_valid(group) {
+    when kind(group) != "list" or size(group) != 4 or kind(group[0]) != "text" or kind(group[1]) != "number" or kind(group[2]) != "list" or kind(group[3]) != "number" {
+        yield false
+    }
+    when group[0] == "" or group[1] <= 0 or group[3] <= 0 or group[3] > 32 or size(group[2]) != group[3] {
+        yield false
+    }
+    each window_id in group[2] {
+        when kind(window_id) != "number" or window_id <= 0 {
+            yield false
+        }
+    }
+    yield true
+}
+
+# [operation_id, session_epoch, sequence, operation_kind, attempts, state]
+export craft offline_operation_valid(operation) {
+    when kind(operation) != "list" or size(operation) != 6 {
+        yield false
+    }
+    when kind(operation[0]) != "text" or kind(operation[1]) != "number" or kind(operation[2]) != "number" or kind(operation[3]) != "text" or kind(operation[4]) != "number" or kind(operation[5]) != "text" {
+        yield false
+    }
+    when operation[0] == "" or operation[1] < 0 or operation[2] <= 0 or operation[3] == "" or operation[4] < 0 or operation[4] > 32 {
+        yield false
+    }
+    when operation[5] != "queued" and operation[5] != "in-flight" and operation[5] != "acknowledged" and operation[5] != "conflict" and operation[5] != "local-only" {
+        yield false
+    }
+    yield true
+}
+
+# [theme, scale_percent, reduced_motion, high_contrast, one_hand, power_saver, focus, quiet_until_us]
+export craft preferences_valid(preferences) {
+    when kind(preferences) != "list" or size(preferences) != 8 {
+        yield false
+    }
+    when preferences[0] != "MORA Light" and preferences[0] != "MORA Dark" {
+        yield false
+    }
+    when kind(preferences[1]) != "number" or preferences[1] < 75 or preferences[1] > 200 {
+        yield false
+    }
+    when kind(preferences[2]) != "boolean" or kind(preferences[3]) != "boolean" or kind(preferences[4]) != "boolean" or kind(preferences[5]) != "boolean" or kind(preferences[6]) != "boolean" or kind(preferences[7]) != "number" {
+        yield false
+    }
+    yield preferences[7] >= 0
+}
+
+# [quiet_mode, until_us, digest_enabled, max_per_minute, hide_during_share]
+export craft notification_preferences_valid(preferences) {
+    when kind(preferences) != "list" or size(preferences) != 5 {
+        yield false
+    }
+    when kind(preferences[0]) != "boolean" or kind(preferences[1]) != "number" or kind(preferences[2]) != "boolean" or kind(preferences[3]) != "number" or kind(preferences[4]) != "boolean" {
+        yield false
+    }
+    when preferences[1] < 0 or preferences[3] < 1 or preferences[3] > 120 {
+        yield false
+    }
+    yield true
+}
+
+export craft sync_decision(connectivity, trusted_host, queue_state) {
+    when kind(connectivity) != "boolean" or kind(trusted_host) != "boolean" or kind(queue_state) != "text" {
+        yield "deny-invalid-sync-state"
+    }
+    when queue_state != "queued" and queue_state != "local-only" and queue_state != "conflict" {
+        yield "deny-invalid-queue-state"
+    }
+    when connectivity != true or trusted_host != true {
+        yield "retain-local-queue"
+    }
+    when queue_state == "conflict" {
+        yield "require-conflict-resolution"
+    }
+    yield "transport-may-attempt-idempotent-sync"
+}

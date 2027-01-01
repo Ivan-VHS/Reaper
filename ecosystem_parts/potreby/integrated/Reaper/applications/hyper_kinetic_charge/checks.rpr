@@ -1,0 +1,13 @@
+# Hyper-kinetic Charge domain smoke checks. Expected output: four PASS lines.
+import "domain.rpr" as charge
+import "experience.rpr" as flow
+
+when charge["temperature_band"](85) == "HOT" { emit "PASS charge.temperature_band" } otherwise { emit "FAIL charge.temperature_band" }
+when charge["load_percent"](120, 100) == 100 { emit "PASS charge.load_clamp" } otherwise { emit "FAIL charge.load_clamp" }
+when charge["recommended_profile"](94, 90, 95) == "THERMAL_SAFE" { emit "PASS charge.thermal_priority" } otherwise { emit "FAIL charge.thermal_priority" }
+when charge["boost_decision"](true, 86, 80, true) == "BOOST_BLOCKED_THERMAL" { emit "PASS charge.boost_guard" } otherwise { emit "FAIL charge.boost_guard" }
+
+when flow["telemetry_quality"](true, false, 8, 5, true) == "UNIT_MISMATCH" { emit "PASS charge.unit_validation" } otherwise { emit "FAIL charge.unit_validation" }
+when flow["recommendation_confidence"](2, 4) == 50 { emit "PASS charge.confidence" } otherwise { emit "FAIL charge.confidence" }
+when flow["advisory_profile"](false, true, false, true) == "NO_ADVISORY_UNTRUSTED_TELEMETRY" { emit "PASS charge.reject_untrusted" } otherwise { emit "FAIL charge.reject_untrusted" }
+when flow["alert_state"](true, true, 1, 3) == "PENDING_CONFIRMATION" { emit "PASS charge.repeat_confirmation" } otherwise { emit "FAIL charge.repeat_confirmation" }

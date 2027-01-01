@@ -1,0 +1,101 @@
+# Converted from Python: integrated/Reaper/reaper/uiux_cli.py
+# Target language: Reaper (.rpr)
+
+# Command line interface for Reaper UI/UX Foundry.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import os
+# py-import: import sys
+# py-import: import tempfile
+# py-import: from pathlib import Path
+# py-import: from .uiux import UiUxError, catalog_summary, load_catalog, load_manifest, mount_tk, render_html, validate_manifest
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("reaper-uiux", "Build and validate Reaper UI/UX applications")
+    make commands := parser["add_subparsers"]("command", true)
+    make catalog := commands["add_parser"]("catalog", "inspect the 233-tool integration catalogue")
+    make _ := catalog["add_argument"]("--all", "store_true", "include every catalogue entry")
+    make validate := commands["add_parser"]("validate", "validate an application manifest")
+    make _ := validate["add_argument"]("manifest", "path to a JSON application manifest")
+    make preview := commands["add_parser"]("preview", "export a self-contained HTML preview")
+    make _ := preview["add_argument"]("manifest")
+    make _ := preview["add_argument"]("--output", true, "output HTML file")
+    make _ := preview["add_argument"]("--theme", "override the manifest theme")
+    make run := commands["add_parser"]("run", "launch a native Tk/ttk application")
+    make _ := run["add_argument"]("manifest")
+    make _ := run["add_argument"]("--theme", "override the manifest theme")
+    yield parser
+}
+
+craft _write_preview(path_text, content) {
+    make destination := Path(path_text)["expanduser"]()
+    if destination["is_symlink"]() {
+        # py-stmt: raise UiUxError('preview output must not be a symbolic link')
+    }
+    if (not destination["parent"]["is_dir"]()) {
+        # py-stmt: raise UiUxError('preview output parent directory must already exist')
+    }
+    if (destination["exists"]() and destination["is_dir"]()) {
+        # py-stmt: raise UiUxError('preview output path must be a file')
+    }
+    # py-assign: descriptor, temporary_name = tempfile.mkstemp(prefix=f'.{destination.name}.', suffix='.tmp', dir=str(destination.parent))
+    vary _tmp_assign := tempfile["mkstemp"]("." ++ text(destination["name"]) ++ ".", ".tmp", str(destination["parent"]))
+    make descriptor := _tmp_assign[0]
+    make temporary_name := _tmp_assign[1]
+    # py-try
+    # py-with: os.fdopen(descriptor, 'w', encoding='utf-8', newline='\n')
+    make _ := stream["write"](content)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary_name, destination)
+    # py-except BaseException
+    # py-try
+    make _ := os["unlink"](temporary_name)
+    # py-except OSError
+    # pass
+    # py-stmt: raise
+    yield str(destination["resolve"]())
+}
+
+craft main(argv) {
+    make parser := build_parser()
+    make args := parser["parse_args"](pick((argv == nothing), sys["argv"][slice_range(1, nothing)], argv))
+    # py-try
+    if (args["command"] == "catalog") {
+        make result := pick(args["all"], {"summary": catalog_summary(), "tools": load_catalog()}, catalog_summary())
+        emit json["dumps"](result, false, 2)
+        yield 0
+    }
+    make manifest := load_manifest(args["manifest"])
+    if (args["command"] == "validate") {
+        make issues := validate_manifest(manifest)
+        emit json["dumps"]({"valid": (not issues), "issue_count": len(issues), "issues": issues}, false, 2)
+        yield pick((not issues), 0, 2)
+    }
+    if (args["command"] == "preview") {
+        make destination := _write_preview(args["output"], render_html(manifest, args["theme"]))
+        emit json["dumps"]({"ok": true, "output": destination}, false)
+        yield 0
+    }
+    if (args["command"] == "run") {
+        # py-import: import tkinter as tk
+        make root := tk["Tk"]()
+        make _ := root["title"](manifest["name"])
+        make _ := root["geometry"]("1120x760")
+        make _ := mount_tk(root, manifest, args["theme"])
+        make _ := root["mainloop"]()
+        yield 0
+    }
+    make _ := parser["error"]("unsupported UI/UX command")
+    yield 2
+    # py-except (UiUxError, OSError, RuntimeError, ValueError)
+    emit json["dumps"]({"ok": false, "error": str(error)}, false)
+    yield 2
+    # py-except Exception
+    emit json["dumps"]({"ok": false, "error": "native UI launch failed: " ++ text(error)}, false)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

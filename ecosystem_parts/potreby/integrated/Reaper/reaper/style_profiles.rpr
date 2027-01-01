@@ -1,0 +1,33 @@
+# Converted from Python: integrated/Reaper/reaper/style_profiles.py
+# Target language: Reaper (.rpr)
+
+# Named Reaper source presentation profiles.
+#
+# Profiles affect whitespace and visual density only. They do not define grammar,
+# types, evaluation order, permissions, runtime behavior, or ABI contracts.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# class StyleProfile
+# py-ann: profile_id: str
+# py-ann: title: str
+# py-ann: description: str
+# py-ann: indent_width: int
+# py-ann: max_blank_lines: int
+# py-ann: characteristics: tuple[str, ...]
+make _PROFILES := {"neo-modern": StyleProfile("neo-modern", "Neo-Modern", "Balanced contemporary formatting with clear hierarchy and low visual noise.", 4, 1, ["contemporary", "clean-lined", "refined", "digital-first", "human-centered", "balanced"]), "minimal": StyleProfile("minimal", "Minimal", "A light, uncluttered layout with compact two-space indentation.", 2, 1, ["minimalist", "uncluttered", "lean", "simple", "efficient"]), "compact": StyleProfile("compact", "Compact", "Dense formatting for small screens, narrow diffs, and concise source views.", 2, 0, ["compact", "streamlined", "space-efficient", "functional", "utilitarian"]), "expressive": StyleProfile("expressive", "Expressive", "More breathing room for deliberate grouping and long-form source files.", 4, 2, ["expressive", "spacious", "elegant", "polished", "readable"]), "classic": StyleProfile("classic", "Classic", "A familiar four-space layout that preserves up to two blank lines.", 4, 2, ["stable", "familiar", "consistent", "conservative"])}
+craft list_style_profiles() {
+    # Return supported profiles in stable display order.
+    yield tuple(_PROFILES["values"]())
+}
+
+craft get_style_profile(profile_id) {
+    # Resolve a profile by its exact, stable identifier.
+    if (not isinstance(profile_id, str)) {
+        # py-stmt: raise ValueError('style profile must be a string')
+    }
+    # py-try
+    yield _PROFILES[profile_id]
+    # py-except KeyError
+    make available := ", "["join"](_PROFILES)
+    # py-stmt: raise ValueError(f'unknown Reaper style profile {profile_id!r}; available profiles: {available}') from error
+}

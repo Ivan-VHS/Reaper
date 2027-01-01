@@ -1,0 +1,50 @@
+# Converted from Python: scripts/capture_gui.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import sys
+# py-import: import time
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str((ROOT / "src")))
+# py-import: import tkinter as tk
+# py-import: from PIL import ImageGrab
+# py-import: from noi.app import NoiApp
+craft main() {
+    make parser := argparse["ArgumentParser"]("Capture the current Noi GUI window.")
+    make _ := parser["add_argument"]("--output", str((ROOT / "docs/screenshots/Noi-latest.png")))
+    make _ := parser["add_argument"]("--settle", float, 1.2)
+    make _ := parser["add_argument"]("--workspace", ["PLAYER", "IMAGE", "LOOK", "LENS", "MOTION", "TOOLS"], "PLAYER")
+    make args := parser["parse_args"]()
+    make root := tk["Tk"]()
+    make app := NoiApp(root)
+    if (args["workspace"] != "PLAYER") {
+        make _ := root["after"](200, "lambda: app._navigate_header(args.workspace)")
+    }
+    make _ := root["update_idletasks"]()
+    make deadline := (time["monotonic"]() + max(0.2, args["settle"]))
+    while (time["monotonic"]() < deadline) {
+        make _ := root["update"]()
+        make _ := time["sleep"](0.025)
+    }
+    # py-assign: x, y = (root.winfo_rootx(), root.winfo_rooty())
+    vary _tmp_assign := [root["winfo_rootx"](), root["winfo_rooty"]()]
+    make x := _tmp_assign[0]
+    make y := _tmp_assign[1]
+    # py-assign: width, height = (root.winfo_width(), root.winfo_height())
+    change _tmp_assign := [root["winfo_width"](), root["winfo_height"]()]
+    make width := _tmp_assign[0]
+    make height := _tmp_assign[1]
+    make image := ImageGrab["grab"]([x, y, (x + width), (y + height)])
+    make output := Path(args["output"])
+    make _ := output["parent"]["mkdir"](true, true)
+    make _ := image["save"](output)
+    make _ := app["close"]()
+    emit text(output) ++ " " ++ text(image["size"])
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

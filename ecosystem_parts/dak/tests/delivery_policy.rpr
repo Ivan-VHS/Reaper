@@ -1,0 +1,15 @@
+# DAK Delivery policy contract tests.
+import "../dak/system/delivery.rpr" as delivery
+
+assert(delivery["delivery_decision"]("dak-desktop", "pc", "x86_64", "uefi", 0, true, true, "") == "allow-preview-boot-only")
+assert(delivery["delivery_decision"]("dak-desktop", "pc", "arm64", "uefi", 0, true, true, "") == "deny-unsupported-desktop-target")
+assert(delivery["delivery_decision"]("dak-anthem-pwa", "ios", "arm64", "unknown", 0, true, true, "") == "allow-browser-shell-only")
+assert(delivery["delivery_decision"]("dak-anthem-pwa", "ios", "arm64", "unknown", 0, false, true, "") == "deny-pwa-context")
+assert(delivery["delivery_decision"]("dak-anthem-android", "android", "arm64", "unknown", 26, true, true, "") == "allow-android-app-only")
+assert(delivery["delivery_decision"]("dak-anthem-android", "android", "arm64", "unknown", 25, true, true, "") == "deny-android-api-too-old")
+assert(delivery["delivery_decision"]("dak-anthem-android", "ios", "arm64", "unknown", 0, true, true, "") == "deny-not-android")
+assert(delivery["delivery_decision"]("dak-anthem-rom", "android", "arm64", "unknown", 35, true, true, "") == "deny-no-qualified-device-profile")
+assert(delivery["may_replace_os"]("dak-anthem-pwa", "allow-browser-shell-only") == false)
+assert(delivery["may_replace_os"]("dak-anthem-android", "allow-android-app-only") == false)
+
+emit "DAK Delivery Reaper contracts passed."

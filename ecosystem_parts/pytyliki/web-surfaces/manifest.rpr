@@ -1,0 +1,11 @@
+make SCHEMA := "reaper.web-surface-manifest.v1"
+make SOURCES := [
+    ["control-center/index.html", "web-surfaces/control-center-index.rpr", "web.pytyliki.control.center.index", "6bc1891ed0c19704e4060db1371e5c3ab4aa98ce", "Ivan-VHS · System Control Center"],
+    ["docs/resource-allocation-500-uah.html", "web-surfaces/docs-resource-allocation-500-uah.rpr", "web.pytyliki.docs.resource.allocation.500.uah", "13ff6bbc563929c96ee69c94dd18d1b1459d4e14", "500 UAH — симулятор распределения бюджета"],
+    ["mini-apps/index.html", "web-surfaces/mini-apps-index.rpr", "web.pytyliki.mini.apps.index", "40482cc9d3822264c041537e014423eb80edafe2", "Pytyliki PocketLab"],
+    ["site/index.html", "web-surfaces/site-index.rpr", "web.pytyliki.site.index", "259c2f2ecbdd3fef44f705edf06fb8203359eb75", "Pytyliki — PROCESSOR INTELLIGENCE · NATIVE C11"]
+]
+export craft source_count() { yield size(SOURCES) }
+export craft sources() { yield SOURCES }
+export craft find(path) { each row in SOURCES { when row[0] == path { yield row } } yield nothing }
+export craft validate() { vary seen := [] each row in SOURCES { when contains(seen, row[0]) { yield false } change seen := push(seen, row[0]) } yield size(seen) == size(SOURCES) }

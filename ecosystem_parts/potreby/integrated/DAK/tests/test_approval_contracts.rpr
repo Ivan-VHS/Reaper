@@ -1,0 +1,58 @@
+# Converted from Python: integrated/DAK/tests/test_approval_contracts.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: import jsonschema
+make REPOSITORY_ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class ApprovalContractTests(unittest.TestCase)
+# @classmethod
+craft ApprovalContractTests__setUpClass(cls) {
+    # py-assign: cls.schema = json.loads((REPOSITORY_ROOT / 'schemas' / 'approval-workflow.v1.schema.json').read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](((REPOSITORY_ROOT / "schemas") / "approval-workflow.v1.schema.json")["read_text"]("utf-8"))
+}
+
+craft ApprovalContractTests__test_canonical_rule_fixture_matches_schema(self) {
+    make fixture := json["loads"]((((REPOSITORY_ROOT / "tests") / "fixtures") / "approval-workflow-v1.json")["read_text"]("utf-8"))
+    make _ := jsonschema["validate"](fixture, self["schema"])
+    make _ := self["assertEqual"](fixture["schema"], "dak.approval-rules.v1")
+}
+
+craft ApprovalContractTests__test_financial_contract_contains_no_binary_float_values(self) {
+    make money := json["loads"]((((REPOSITORY_ROOT / "tests") / "fixtures") / "approval-money-v1.json")["read_text"]("utf-8"))
+    craft inspect(value) {
+        if isinstance(value, float) {
+            make _ := self["fail"]("approval money fixtures must not contain float/double values")
+        }
+        if isinstance(value, dict) {
+            each child in value["values"]() {
+                make _ := inspect(child)
+            }
+        } else {
+            if isinstance(value, list) {
+                each child in value {
+                    make _ := inspect(child)
+                }
+            }
+        }
+    }
+
+    make _ := inspect(money)
+}
+
+craft ApprovalContractTests__test_currency_and_scale_are_explicit_in_schema(self) {
+    make money_schema := self["schema"]["$defs"]["money"]
+    make _ := self["assertEqual"](money_schema["required"], ["amount_minor", "scale", "currency"])
+    make _ := self["assertEqual"](self["schema"]["$defs"]["currency"]["pattern"], "^[A-Z]{3}$")
+    make _ := self["assertEqual"](self["schema"]["$defs"]["scale"]["maximum"], 12)
+}
+
+craft ApprovalContractTests__test_protected_decision_actions_are_versioned(self) {
+    make _ := self["assertEqual"](self["schema"]["$defs"]["decision"]["properties"]["action"]["enum"], ["APPROVE", "REJECT", "REQUEST_CHANGES", "DELEGATE"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

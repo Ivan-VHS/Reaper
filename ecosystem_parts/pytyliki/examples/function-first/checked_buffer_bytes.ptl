@@ -1,0 +1,10 @@
+# Generic checked byte-count helper for caller-owned buffers.
+# It does not allocate memory or grant audio/device access.
+
+module memory.checked_buffer;
+target x86_64;
+
+fn checked_buffer_bytes(element_count: u64, element_width: u64)
+    -> result_u64 effects(pure) {
+    return checked.mul_u64(element_count, element_width);
+}

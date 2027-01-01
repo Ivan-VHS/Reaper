@@ -1,0 +1,251 @@
+# Converted from JavaScript Module: integrated/DAK/tools/validate_reaper_os_dependency_graph.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: #!/usr/bin/env node
+# mjs: import { readFileSync } from "node:fs";
+# mjs: import { dirname, resolve } from "node:path";
+# mjs: import { fileURLToPath } from "node:url";
+
+make ROOT := resolve(dirname(fileURLToPath(import.meta.url)), "..")
+make GRAPH_PATH := "federation/reaper-os-dependency-graph.v1.json"
+make GRAPH_SCHEMA_PATH := "schemas/reaper-os-dependency-graph.v1.schema.json"
+make REPOSITORY_REGISTRY_PATH := "federation/repository-os.v1.json"
+make REPOSITORY_IDS := [
+  # mjs: "repo.core.os",
+  # mjs: "repo.drivers.hw",
+  # mjs: "repo.snapshots.vault",
+  # mjs: "repo.ui.shells",
+  # mjs: "repo.community.ext"
+# mjs: ];
+
+craft readJson(root, path) {
+  yield JSON.parse(readFileSync(resolve(root, path), "utf8"))
+}
+
+craft hasDuplicates(values) {
+  yield new Set(values).size !== values.length
+}
+
+craft topologicalCount(packages) {
+  make byId := new Map(packages.map(item => [item.id, item]))
+  make indegree := new Map(packages.map(item => [item.id, 0]))
+  make consumers := new Map(packages.map(item => [item.id, []]))
+  # mjs: for (const item of packages) {
+    # mjs: for (const dependency of item.depends_on) {
+      # mjs: if (!byId.has(dependency)) continue;
+      # mjs: indegree.set(item.id, indegree.get(item.id) + 1);
+      # mjs: consumers.get(dependency).push(item.id);
+    }
+  }
+  make ready := [...indegree.entries()].filter(([, degree]) => degree === 0).map(([id]) => id)
+  vary visited := 0
+  # mjs: for (let index = 0; index < ready.length; index += 1) {
+    make id := ready[index]
+    # mjs: visited += 1;
+    # mjs: for (const consumer of consumers.get(id)) {
+      make next := indegree.get(consumer) - 1
+      # mjs: indegree.set(consumer, next);
+      # mjs: if (next === 0) ready.push(consumer);
+    }
+  }
+  yield visited
+}
+
+craft validateDependencyGraphDocument(graph, repositoryRegistry) {
+  make errors := []
+  make add := message => errors.push(message)
+
+  # mjs: if (graph?.schema !== "dak.reaper-os.dependency-graph.v1" || graph?.version !== 1 ||
+      # mjs: graph?.status !== "specified") {
+    # mjs: add("unsupported dependency graph schema/version/status");
+  }
+
+  make platforms := Array.isArray(graph?.platforms) ? graph.platforms : []
+  make platformIds := platforms.map(item => item?.id)
+  # mjs: if (platforms.length !== 2 || hasDuplicates(platformIds) ||
+      # mjs: !["desktop", "mobile"].every(id => platformIds.includes(id))) {
+    # mjs: add("platform graph must define Desktop and Mobile exactly once");
+  }
+
+  make repositories := Array.isArray(graph?.repositories) ? graph.repositories : []
+  make repositoryIds := repositories.map(item => item?.id)
+  # mjs: if (repositoryIds.length !== REPOSITORY_IDS.length || hasDuplicates(repositoryIds) ||
+      # mjs: REPOSITORY_IDS.some(id => !repositoryIds.includes(id))) {
+    # mjs: add("the five package repository sources must be present exactly once");
+  }
+  make priorities := repositories.map(item => item?.priority)
+  make expectedRepositoryTypes := {
+    # mjs: "repo.core.os": ["core", 1],
+    # mjs: "repo.drivers.hw": ["drivers", 2],
+    # mjs: "repo.snapshots.vault": ["snapshots", 3],
+    # mjs: "repo.ui.shells": ["ui", 4],
+    # mjs: "repo.community.ext": ["extensions", 5]
+  }
+  # mjs: if (hasDuplicates(priorities) || repositories.some(item => item?.status !== "specified")) {
+    # mjs: add("package repositories need unique priorities and specified-only maturity");
+  }
+  # mjs: for (const item of repositories) {
+    make expected := expectedRepositoryTypes[item?.id]
+    # mjs: if (!expected || item.kind !== expected[0] || item.priority !== expected[1]) {
+      # mjs: add("repository kind/priority mismatch: " + String(item?.id));
+    }
+  }
+  # mjs: for (const repository of repositories) {
+    # mjs: if (!Number.isInteger(repository.priority) || repository.priority < 1 ||
+        # mjs: !repository.offline_cache_dir?.startsWith("/") ||
+        # mjs: !["last_known_good", "fallback_hal", "snapshot_replica", "builtin", "sandbox_only"].includes(repository.cache_policy) ||
+        # mjs: !Array.isArray(repository.trust_requirements) || repository.trust_requirements.length === 0) {
+      # mjs: add("invalid repository descriptor: " + String(repository.id));
+    }
+  }
+
+  make packageList := Array.isArray(graph?.packages) ? graph.packages : []
+  make packageIds := packageList.map(item => item?.id)
+  # mjs: if (packageIds.length === 0 || hasDuplicates(packageIds)) add("package IDs must be non-empty and unique");
+  # mjs: for (const item of packageList) {
+    # mjs: if (!repositoryIds.includes(item?.repository)) add("unknown repository for package " + String(item?.id));
+    # mjs: if (!["any", "desktop", "mobile"].includes(item?.target_role)) add("invalid target role for package " + String(item?.id));
+    # mjs: if (!["foundation", "sync", "ui", "extensions"].includes(item?.activation_stage)) add("invalid activation stage for package " + String(item?.id));
+    # mjs: if (!Array.isArray(item?.depends_on) || hasDuplicates(item.depends_on)) add("invalid dependency list for package " + String(item?.id));
+    # mjs: for (const dependency of item?.depends_on ?? []) {
+      # mjs: if (!packageIds.includes(dependency)) add("unknown package dependency " + dependency + " from " + String(item?.id));
+      # mjs: if (dependency === item?.id) add("self dependency is forbidden: " + String(item?.id));
+    }
+  }
+  # mjs: if (packageList.length && topologicalCount(packageList) !== packageList.length) {
+    # mjs: add("package dependency graph contains a cycle");
+  }
+
+  # mjs: for (const role of ["desktop", "mobile"]) {
+    # mjs: if (!packageList.some(item => item.id === "ui." + role + ".shell" && item.target_role === role)) {
+      # mjs: add("missing platform shell package for " + role);
+    }
+    # mjs: if (!packageList.some(item => item.id === "hardware.hal." + role && item.target_role === role)) {
+      # mjs: add("missing platform HAL package for " + role);
+    }
+  }
+  make findPackage := id => packageList.find(item => item.id === id)
+  make expectedEdges := {
+    # mjs: "storage.wal": ["crypto.blake3", "storage.snapshot_io"],
+    # mjs: "kernel.cryo": ["hardware.poll", "storage.wal"],
+    # mjs: "hardware.hal.desktop": ["hardware.poll", "kernel.cryo"],
+    # mjs: "hardware.hal.mobile": ["hardware.poll", "kernel.cryo"],
+    # mjs: "hardware.sensor": ["hardware.poll", "kernel.cryo"],
+    # mjs: "power.profile": ["hardware.poll", "kernel.cryo"],
+    # mjs: "transport.quic": ["hardware.poll", "kernel.cryo"],
+    # mjs: "bus.mesh.rmsp": ["kernel.cryo", "storage.wal", "transport.quic"],
+    # mjs: "vault.sync": ["bus.mesh.rmsp", "storage.wal"],
+    # mjs: "ui.desktop.shell": ["bus.mesh.rmsp", "vault.sync", "display.viewport_stream", "hardware.hal.desktop"],
+    # mjs: "ui.mobile.shell": ["bus.mesh.rmsp", "vault.sync", "display.viewport_stream", "hardware.hal.mobile"]
+  }
+  # mjs: for (const [id, required] of Object.entries(expectedEdges)) {
+    make item := findPackage(id)
+    # mjs: if (!item || required.some(dependency => !item.depends_on.includes(dependency))) {
+      # mjs: add("required dependency edges are missing for " + id);
+    }
+  }
+  # mjs: if (!findPackage("reaper.primitives") || findPackage("reaper.primitives").repository !== "repo.core.os") {
+    # mjs: add("core repository must provide Reaper language primitives");
+  }
+  make plugins := findPackage("ui.plugins")
+  # mjs: if (!plugins || !plugins.depends_on.includes("security.extension_sandbox")) {
+    # mjs: add("community extensions must depend on the extension sandbox");
+  }
+
+  make flows := Array.isArray(graph?.peer_flows) ? graph.peer_flows : []
+  make flowIds := flows.map(item => item?.id)
+  # mjs: if (!flows.length || hasDuplicates(flowIds)) add("peer flow IDs must be present and unique");
+  # mjs: for (const flow of flows) {
+    # mjs: if (!platformIds.includes(flow?.producer) || !platformIds.includes(flow?.consumer) ||
+        # mjs: flow.producer === flow.consumer || !Array.isArray(flow.data) || flow.data.length === 0 ||
+        # mjs: !Array.isArray(flow.constraints) || flow.constraints.length === 0) {
+      # mjs: add("invalid peer flow: " + String(flow?.id));
+    }
+  }
+  # mjs: if (!flows.some(item => item.producer === "desktop" && item.consumer === "mobile" && item.data.includes("SnapshotSealed"))) {
+    # mjs: add("Desktop-to-Mobile sealed snapshot flow is missing");
+  }
+  # mjs: if (!flows.some(item => item.producer === "mobile" && item.consumer === "desktop" &&
+      # mjs: ["SET", "INC", "DEL"].every(op => item.data.includes(op)))) {
+    # mjs: add("Mobile-to-Desktop mutation flow is missing");
+  }
+  # mjs: if (!flows.some(item => item.producer === "mobile" && item.consumer === "desktop" &&
+      # mjs: item.data.includes("indexing-request"))) {
+    # mjs: add("Mobile-to-Desktop resource offload flow is missing");
+  }
+
+  # mjs: if (graph?.wal_contract?.magic_u32 !== "0x5257414C" ||
+      # mjs: graph?.wal_contract?.frame_checksum !== "BLAKE3") {
+    # mjs: add("WAL magic or frame checksum contract mismatch");
+  }
+  make walFields := graph?.wal_contract?.required_record_fields ?? []
+  # mjs: if (!["local_lsn", "lamport_ts", "session_id", "key", "operation_kind"].every(field => walFields.includes(field))) {
+    # mjs: add("WAL record identity fields are incomplete");
+  }
+  make invariants := graph?.wal_contract?.invariants ?? []
+  # mjs: if (!invariants.some(item => /before publishing.*in-memory index/i.test(item)) ||
+      # mjs: !invariants.some(item => /before emitting a network delta/i.test(item))) {
+    # mjs: add("WAL durability-before-publication/send invariants are missing");
+  }
+
+  # mjs: if (graph?.offline_sync?.outbox !== "durable-local-wal" ||
+      # mjs: !graph?.offline_sync?.ack_identity?.includes("local_lsn") ||
+      # mjs: !graph?.offline_sync?.coalescing?.SET ||
+      # mjs: !graph?.offline_sync?.coalescing?.INC ||
+      # mjs: !graph?.offline_sync?.coalescing?.DEL) {
+    # mjs: add("offline replay and mutation-specific coalescing contract is incomplete");
+  }
+  # mjs: if (graph?.conflict_resolution?.SET?.strategy !== "LWW" ||
+      # mjs: graph?.conflict_resolution?.INC?.strategy !== "PN-Counter" ||
+      # mjs: graph?.conflict_resolution?.DEL?.strategy !== "tombstone") {
+    # mjs: add("conflict resolution strategies must distinguish SET, INC and DEL");
+  }
+  # mjs: if (graph?.mobile_power?.no_implicit_threshold !== true ||
+      # mjs: graph?.mobile_power?.required_link_status !== "online") {
+    # mjs: add("mobile offload must use an explicit battery threshold and an online peer");
+  }
+  # mjs: if (JSON.stringify(graph?.activation_order) !== JSON.stringify(["foundation", "sync", "ui", "extensions"])) {
+    # mjs: add("activation order must be foundation -> sync -> ui -> extensions");
+  }
+  # mjs: if (graph?.extension_policy?.sandbox_required !== true ||
+      # mjs: graph?.extension_policy?.may_block_core_boot !== false ||
+      # mjs: graph?.extension_policy?.auto_execute !== false) {
+    # mjs: add("extensions must remain sandboxed, non-blocking and non-auto-executed");
+  }
+
+  make plannedSources := new Set((repositoryRegistry?.planned_package_repositories ?? []).map(item => item?.id))
+  # mjs: for (const id of REPOSITORY_IDS) {
+    # mjs: if (!plannedSources.has(id)) add("planned Repository OS source missing: " + id);
+  }
+  # mjs: if ((repositoryRegistry?.package_repositories ?? []).length !== 0) {
+    # mjs: add("specified package sources must not be promoted to active repositories");
+  }
+  yield errors
+}
+
+craft validateReaperOsDependencyGraph(root) {
+  # mjs: let graph, schema, registry;
+  # mjs: try {
+    # mjs: graph = readJson(root, GRAPH_PATH);
+    # mjs: schema = readJson(root, GRAPH_SCHEMA_PATH);
+    # mjs: registry = readJson(root, REPOSITORY_REGISTRY_PATH);
+  # mjs: } catch (error) {
+    yield ["cannot load Reaper OS dependency graph inputs: " + error.message]
+  }
+  make errors := validateDependencyGraphDocument(graph, registry)
+  # mjs: if (schema.$id !== "urn:ivan-vhs:dak:reaper-os:dependency-graph:v1" ||
+      # mjs: schema.properties?.schema?.const !== "dak.reaper-os.dependency-graph.v1") {
+    # mjs: errors.push("dependency graph JSON Schema identity mismatch");
+  }
+  yield errors
+}
+
+# mjs: if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  make errors := validateReaperOsDependencyGraph()
+  # mjs: if (errors.length) {
+    # mjs: for (const error of errors) process.stderr.write("ERROR: " + error + "\n");
+    # mjs: process.exitCode = 1;
+  # mjs: } else {
+    # mjs: process.stdout.write("Reaper OS dependency graph v1: validated\n");
+  }
+}

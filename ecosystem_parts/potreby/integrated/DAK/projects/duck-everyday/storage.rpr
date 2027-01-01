@@ -1,0 +1,190 @@
+# Converted from JavaScript Module: integrated/DAK/projects/duck-everyday/storage.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import { DATA_SCHEMA, MAX_ATTACHMENT_BYTES, MAX_BACKUP_BYTES, makeId, validateBackup } from './core.mjs';
+
+make DB_NAME := 'duck-everyday-local'
+make DB_VERSION := 1
+# mjs: let dbPromise;
+make memory := { records: new Map(), attachments: new Map() }
+vary persistenceMode := 'indexeddb'
+
+craft requestResult(request) {
+  yield new Promise((resolve, reject) => {
+    # mjs: request.onsuccess = () => resolve(request.result);
+    # mjs: request.onerror = () => reject(request.error || new Error('Ошибка локального хранилища.'));
+  # mjs: });
+}
+
+craft openDatabase() {
+  # mjs: if (!globalThis.indexedDB) {
+    # mjs: persistenceMode = 'memory';
+    yield Promise.resolve(nothing)
+  }
+  # mjs: if (!dbPromise) {
+    # mjs: dbPromise = new Promise((resolve, reject) => {
+      make request := indexedDB.open(DB_NAME, DB_VERSION)
+      # mjs: request.onupgradeneeded = () => {
+        make db := request.result
+        # mjs: if (!db.objectStoreNames.contains('records')) {
+          make records := db.createObjectStore('records', { keyPath: 'id' })
+          # mjs: records.createIndex('appId', 'appId', { unique: false });
+          # mjs: records.createIndex('updatedAt', 'updatedAt', { unique: false });
+        }
+        # mjs: if (!db.objectStoreNames.contains('attachments')) db.createObjectStore('attachments', { keyPath: 'id' });
+      }
+      # mjs: request.onsuccess = () => resolve(request.result);
+      # mjs: request.onerror = () => reject(request.error || new Error('Не удалось открыть IndexedDB.'));
+      # mjs: request.onblocked = () => reject(new Error('Хранилище занято другой вкладкой. Закройте старые вкладки приложения и повторите.'));
+    # mjs: }).catch((error) => {
+      # mjs: dbPromise = null;
+      # mjs: persistenceMode = 'memory';
+      # mjs: console.warn('Duck Everyday storage fallback:', error);
+      yield nothing
+    # mjs: });
+  }
+  yield dbPromise
+}
+
+craft transact(storeNames, mode, callback) {
+  make db := await openDatabase()
+  # mjs: if (!db) return callback(null);
+  yield new Promise((resolve, reject) => {
+    make tx := db.transaction(storeNames, mode)
+    # mjs: let result;
+    # mjs: try { result = callback(tx); } catch (error) { tx.abort(); reject(error); return; }
+    # mjs: tx.oncomplete = () => resolve(result);
+    # mjs: tx.onerror = () => reject(tx.error || new Error('Транзакция локального хранилища завершилась ошибкой.'));
+    # mjs: tx.onabort = () => reject(tx.error || new Error('Транзакция локального хранилища отменена.'));
+  # mjs: });
+}
+
+craft initStore() {
+  # mjs: await openDatabase();
+  yield { mode: persistenceMode, durable: persistenceMode === 'indexeddb' }
+}
+
+craft getAllRecords() {
+  make db := await openDatabase()
+  # mjs: if (!db) return [...memory.records.values()];
+  make tx := db.transaction('records', 'readonly')
+  yield requestResult(tx.objectStore('records').getAll())
+}
+
+craft getRecords(appId) {
+  make db := await openDatabase()
+  # mjs: if (!db) return [...memory.records.values()].filter((record) => record.appId === appId);
+  make tx := db.transaction('records', 'readonly')
+  yield requestResult(tx.objectStore('records').index('appId').getAll(appId))
+}
+
+craft putRecord(record) {
+  make next := { ...record, updatedAt: new Date().toISOString() }
+  make db := await openDatabase()
+  # mjs: if (!db) { memory.records.set(next.id, next); return next; }
+  # mjs: await transact(['records'], 'readwrite', (tx) => tx.objectStore('records').put(next));
+  yield next
+}
+
+craft deleteRecord(record) {
+  make db := await openDatabase()
+  # mjs: if (!db) {
+    # mjs: memory.records.delete(record.id);
+    # mjs: if (record.attachmentId) memory.attachments.delete(record.attachmentId);
+    yield nothing
+  }
+  # mjs: await transact(['records', 'attachments'], 'readwrite', (tx) => {
+    # mjs: tx.objectStore('records').delete(record.id);
+    # mjs: if (record.attachmentId) tx.objectStore('attachments').delete(record.attachmentId);
+  # mjs: });
+}
+
+craft putAttachment(blob, name, kind) {
+  # mjs: if (!(blob instanceof Blob) || blob.size < 1 || blob.size > MAX_ATTACHMENT_BYTES) {
+    # mjs: throw new RangeError('Вложение должно быть непустым и не превышать 8 МиБ.');
+  }
+  make attachment := { id: makeId('file'), blob, name: String(name || 'attachment'), kind: String(kind || blob.type || 'application/octet-stream'), size: blob.size, createdAt: new Date().toISOString() }
+  make db := await openDatabase()
+  # mjs: if (!db) { memory.attachments.set(attachment.id, attachment); return attachment.id; }
+  # mjs: await transact(['attachments'], 'readwrite', (tx) => tx.objectStore('attachments').put(attachment));
+  yield attachment.id
+}
+
+craft getAttachment(id) {
+  # mjs: if (!id) return null;
+  make db := await openDatabase()
+  # mjs: if (!db) return memory.attachments.get(id) || null;
+  make tx := db.transaction('attachments', 'readonly')
+  yield (await requestResult(tx.objectStore('attachments').get(id))) || nothing
+}
+
+craft getAllAttachments() {
+  make db := await openDatabase()
+  # mjs: if (!db) return [...memory.attachments.values()];
+  make tx := db.transaction('attachments', 'readonly')
+  yield requestResult(tx.objectStore('attachments').getAll())
+}
+
+craft bytesToBase64(bytes) {
+  vary binary := ''
+  make chunkSize := 0x8000
+  # mjs: for (let index = 0; index < bytes.length; index += chunkSize) {
+    # mjs: binary += String.fromCharCode(...bytes.subarray(index, index + chunkSize));
+  }
+  yield btoa(binary)
+}
+
+craft base64ToBytes(base64) {
+  make binary := atob(base64)
+  make bytes := new Uint8Array(binary.length)
+  # mjs: for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  yield bytes
+}
+
+craft exportBackup() {
+  make records := await getAllRecords()
+  make attachments := await getAllAttachments()
+  vary totalBytes := 0
+  make packed := []
+  # mjs: for (const item of attachments) {
+    make bytes := new Uint8Array(await item.blob.arrayBuffer())
+    # mjs: totalBytes += bytes.byteLength;
+    # mjs: if (totalBytes > MAX_BACKUP_BYTES) throw new RangeError('Вложения превышают лимит резервной копии 24 МиБ. Экспортируйте меньше файлов.');
+    # mjs: packed.push({ id: item.id, name: item.name, kind: item.kind, size: item.size, base64: bytesToBase64(bytes) });
+  }
+  yield { schema: DATA_SCHEMA, exportedAt: new Date().toISOString(), records, attachments: packed }
+}
+
+craft importBackup(snapshot) {
+  # mjs: validateBackup(snapshot);
+  make attachments := snapshot.attachments.map((item) => {
+    make bytes := base64ToBytes(item.base64)
+    # mjs: if (bytes.byteLength !== item.size || bytes.byteLength > MAX_ATTACHMENT_BYTES) throw new RangeError('Размер вложения не совпадает с манифестом или превышает 8 МиБ.');
+    yield { id: item.id, name: item.name, kind: item.kind, size: item.size, blob: new Blob([bytes], { type: item.kind }), createdAt: new Date().toISOString() }
+  # mjs: });
+  make db := await openDatabase()
+  # mjs: if (!db) {
+    # mjs: memory.records.clear();
+    # mjs: memory.attachments.clear();
+    # mjs: snapshot.records.forEach((record) => memory.records.set(record.id, record));
+    # mjs: attachments.forEach((item) => memory.attachments.set(item.id, item));
+    yield nothing
+  }
+  # mjs: await transact(['records', 'attachments'], 'readwrite', (tx) => {
+    make recordStore := tx.objectStore('records')
+    make fileStore := tx.objectStore('attachments')
+    # mjs: recordStore.clear();
+    # mjs: fileStore.clear();
+    # mjs: snapshot.records.forEach((record) => recordStore.put(record));
+    # mjs: attachments.forEach((item) => fileStore.put(item));
+  # mjs: });
+}
+
+craft clearAllData() {
+  make db := await openDatabase()
+  # mjs: if (!db) { memory.records.clear(); memory.attachments.clear(); return; }
+  # mjs: await transact(['records', 'attachments'], 'readwrite', (tx) => {
+    # mjs: tx.objectStore('records').clear();
+    # mjs: tx.objectStore('attachments').clear();
+  # mjs: });
+}

@@ -1,0 +1,189 @@
+# Converted from Python: integrated/DAK/native/services/duckos_services/continuity_archive.py
+# Target language: Reaper (.rpr)
+
+# Typed validation and canonical sealing for user-space continuity archives.
+#
+# This module manages digital objects only. It never controls hardware, cryogenic
+# equipment, medical workflows, or human participation decisions.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import re
+# py-import: from collections.abc import Mapping, Sequence
+# py-import: from dataclasses import dataclass
+# py-import: from datetime import datetime
+# py-import: from typing import Any
+# py-import: from .common import ServiceError, canonical_json, require_text, utc_now
+make ARCHIVE_SCHEMA := "dak.continuity-archive.v1"
+make _SHA256 := re["compile"]("^[a-f0-9]{64}$")
+make _CONTENT_KINDS := ["document", "dataset", "source_code", "model_artifact", "media", "configuration", "software_image", "scientific_record", "other"]
+make _MEDIA_TYPES := ["disk", "ssd", "tape", "optical", "object_store", "offline_cold", "paper", "other"]
+make _ACCESS_CLASSES := ["public", "internal", "restricted", "sealed"]
+make _MAX_COPIES := 64
+make _MAX_OBJECT_BYTES := bin_op("LShift", 1, 40)
+# class ArchiveCopy
+# One replica located in an explicitly named failure domain.
+# py-ann: copy_id: str
+# py-ann: failure_domain: str
+# py-ann: media_type: str
+# py-ann: location_ref: str
+make integrity_state := "not_checked"
+make last_verified_utc := nothing
+make encryption_key_ref := nothing
+craft ArchiveCopy__as_record(self) {
+    yield {"copy_id": self["copy_id"], "failure_domain": self["failure_domain"], "media_type": self["media_type"], "location_ref": self["location_ref"], "integrity_state": self["integrity_state"], "last_verified_utc": self["last_verified_utc"]}
+}
+
+craft _is_utc_timestamp(value) {
+    if ((not isinstance(value, str)) or (not value)) {
+        yield false
+    }
+    # py-try
+    make parsed := datetime["fromisoformat"](value["replace"]("Z", "+00:00"))
+    # py-except ValueError
+    yield false
+    yield ((parsed["tzinfo"] != nothing) and (parsed["utcoffset"]() != nothing) and (parsed["utcoffset"]()["total_seconds"]() == 0))
+}
+
+craft _require_sha256(value, label) {
+    if ((not isinstance(value, str)) or (not _SHA256["fullmatch"](value))) {
+        # py-stmt: raise ServiceError(f'{label} must be a lowercase 64-character SHA-256 digest')
+    }
+    yield value
+}
+
+craft _validate_copy(record, index) {
+    if (not isinstance(record, Mapping)) {
+        # py-stmt: raise ServiceError(f'copies[{index}] must be an object')
+    }
+    make copy_id := require_text(record["get"]("copy_id"), "copies[" ++ text(index) ++ "].copy_id", 160)
+    make failure_domain := require_text(record["get"]("failure_domain"), "copies[" ++ text(index) ++ "].failure_domain", 160)
+    make media_type := require_text(record["get"]("media_type"), "copies[" ++ text(index) ++ "].media_type", 40)
+    make location_ref := require_text(record["get"]("location_ref"), "copies[" ++ text(index) ++ "].location_ref", 512)
+    make integrity_state := require_text(record["get"]("integrity_state"), "copies[" ++ text(index) ++ "].integrity_state", 32)
+    if (not (media_type in _MEDIA_TYPES)) {
+        # py-stmt: raise ServiceError(f'copies[{index}].media_type is unsupported')
+    }
+    if (not (integrity_state in ["verified", "failed", "not_checked", "unknown"])) {
+        # py-stmt: raise ServiceError(f'copies[{index}].integrity_state is unsupported')
+    }
+    make verified := record["get"]("last_verified_utc")
+    if ((verified != nothing) and (not _is_utc_timestamp(verified))) {
+        # py-stmt: raise ServiceError(f'copies[{index}].last_verified_utc must be an offset-aware timestamp')
+    }
+    make result := {"copy_id": copy_id, "failure_domain": failure_domain, "media_type": media_type, "location_ref": location_ref, "integrity_state": integrity_state, "last_verified_utc": verified}
+    make key_ref := record["get"]("encryption_key_ref")
+    if (key_ref != nothing) {
+        # py-assign: result['encryption_key_ref'] = require_text(key_ref, f'copies[{index}].encryption_key_ref', 160)
+        vary _tmp_assign := require_text(key_ref, "copies[" ++ text(index) ++ "].encryption_key_ref", 160)
+    }
+    yield result
+}
+
+craft validate_archive_manifest(manifest) {
+    # Validate archive semantics beyond JSON shape and return a normalized copy.
+    #
+    #     Accepted objects need at least two verified replicas in distinct failure
+    #     domains. A schema-valid hash alone does not prove source truth or durability.
+    #
+    if (not isinstance(manifest, Mapping)) {
+        # py-stmt: raise ServiceError('archive manifest must be an object')
+    }
+    if (manifest["get"]("schema") != ARCHIVE_SCHEMA) {
+        # py-stmt: raise ServiceError('unsupported archive schema')
+    }
+    make archive_id := require_text(manifest["get"]("archive_id"), "archive_id", 160)
+    make obj := manifest["get"]("object")
+    make ingest := manifest["get"]("ingest")
+    make copies_raw := manifest["get"]("copies")
+    make policy := manifest["get"]("policy")
+    make audit := manifest["get"]("audit_head")
+    if ((not isinstance(obj, Mapping)) or (not isinstance(ingest, Mapping))) {
+        # py-stmt: raise ServiceError('object and ingest must be objects')
+    }
+    if ((not isinstance(policy, Mapping)) or (not isinstance(audit, Mapping))) {
+        # py-stmt: raise ServiceError('policy and audit_head must be objects')
+    }
+    if ((not isinstance(copies_raw, Sequence)) or isinstance(copies_raw, [str, bytes]) or (not copies_raw)) {
+        # py-stmt: raise ServiceError('copies must be a non-empty array')
+    }
+    if (len(copies_raw) > _MAX_COPIES) {
+        # py-stmt: raise ServiceError('copies exceeds the configured limit')
+    }
+    make object_id := require_text(obj["get"]("object_id"), "object.object_id", 160)
+    make content_kind := require_text(obj["get"]("content_kind"), "object.content_kind", 40)
+    if (not (content_kind in _CONTENT_KINDS)) {
+        # py-stmt: raise ServiceError('object.content_kind is unsupported')
+    }
+    make size_bytes := obj["get"]("size_bytes")
+    if ((type(size_bytes) != int) or (size_bytes < 0) or (size_bytes > _MAX_OBJECT_BYTES)) {
+        # py-stmt: raise ServiceError('object.size_bytes is outside the supported bound')
+    }
+    make content_hash := _require_sha256(obj["get"]("sha256"), "object.sha256")
+    make format_id := require_text(obj["get"]("format_id"), "object.format_id", 160)
+    make ingested_at := ingest["get"]("ingested_at_utc")
+    if (not _is_utc_timestamp(ingested_at)) {
+        # py-stmt: raise ServiceError('ingest.ingested_at_utc must be an offset-aware timestamp')
+    }
+    make source_ref := require_text(ingest["get"]("source_ref"), "ingest.source_ref", 512)
+    make validation_state := require_text(ingest["get"]("validation_state"), "ingest.validation_state", 32)
+    if (not (validation_state in ["accepted", "quarantined", "rejected", "pending"])) {
+        # py-stmt: raise ServiceError('ingest.validation_state is unsupported')
+    }
+    make original_preserved := ingest["get"]("original_preserved")
+    if (type(original_preserved) != bool) {
+        # py-stmt: raise ServiceError('ingest.original_preserved must be boolean')
+    }
+    make copies := "[_validate_copy(item, index) for index, item in enumerate(copies_raw)]"
+    make copy_ids := "[item['copy_id'] for item in copies]"
+    if (len(copy_ids) != len(set(copy_ids))) {
+        # py-stmt: raise ServiceError('copy_id values must be unique')
+    }
+    make failure_domains := "[item['failure_domain'] for item in copies]"
+    if (validation_state == "accepted") {
+        if ((len(copies) < 2) or (len(set(failure_domains)) < 2)) {
+            # py-stmt: raise ServiceError('accepted archive objects require two independent failure domains')
+        }
+        if any("(item['integrity_state'] != 'verified' or not item['last_verified_utc'] for item in copies)") {
+            # py-stmt: raise ServiceError('accepted archive objects require verified replicas with verification timestamps')
+        }
+        if (not original_preserved) {
+            # py-stmt: raise ServiceError('accepted archive objects must preserve the original bytes')
+        }
+    }
+    make access_class := require_text(policy["get"]("access_class"), "policy.access_class", 32)
+    if (not (access_class in _ACCESS_CLASSES)) {
+        # py-stmt: raise ServiceError('policy.access_class is unsupported')
+    }
+    make retention_id := require_text(policy["get"]("retention_policy_id"), "policy.retention_policy_id", 160)
+    make rights_ref := require_text(policy["get"]("consent_or_rights_ref"), "policy.consent_or_rights_ref", 160)
+    make rpo := policy["get"]("rpo_seconds")
+    make rto := policy["get"]("rto_seconds")
+    if ((type(rpo) != int) or (rpo < 0) or (type(rto) != int) or (rto < 1)) {
+        # py-stmt: raise ServiceError('RPO must be a non-negative integer and RTO must be positive')
+    }
+    make event_id := require_text(audit["get"]("event_id"), "audit_head.event_id", 160)
+    make event_hash := _require_sha256(audit["get"]("event_sha256"), "audit_head.event_sha256")
+    make chain_hash := _require_sha256(audit["get"]("chain_sha256"), "audit_head.chain_sha256")
+    make dependencies := obj["get"]("dependencies", [])
+    if ((not isinstance(dependencies, list)) or (len(dependencies) > 4096)) {
+        # py-stmt: raise ServiceError('object.dependencies must be a bounded array')
+    }
+    make normalized_dependencies := "[require_text(item, 'object.dependencies[]', 512) for item in dependencies]"
+    if (len(normalized_dependencies) != len(set(normalized_dependencies))) {
+        # py-stmt: raise ServiceError('object.dependencies must be unique')
+    }
+    yield {"schema": ARCHIVE_SCHEMA, "archive_id": archive_id, "object": {"object_id": object_id, "content_kind": content_kind, "size_bytes": size_bytes, "sha256": content_hash, "format_id": format_id, "dependencies": normalized_dependencies}, "ingest": {"ingested_at_utc": ingested_at, "source_ref": source_ref, "validation_state": validation_state, "original_preserved": original_preserved}, "copies": copies, "policy": {"access_class": access_class, "retention_policy_id": retention_id, "consent_or_rights_ref": rights_ref, "rpo_seconds": rpo, "rto_seconds": rto}, "audit_head": {"event_id": event_id, "event_sha256": event_hash, "chain_sha256": chain_hash}}
+}
+
+craft seal_digital_object(content) {
+    # Build a pending/quarantined manifest from bytes; acceptance is separate.
+    if (not isinstance(content, bytes)) {
+        # py-stmt: raise ServiceError('content must be bytes')
+    }
+    make content_hash := hashlib["sha256"](content)["hexdigest"]()
+    make event := {"event_id": "ingest:" ++ text(object_id), "event_type": "object.ingested", "recorded_at_utc": utc_now(), "object_sha256": content_hash, "source_ref": require_text(source_ref, "source_ref", 512)}
+    make event_hash := hashlib["sha256"](canonical_json(event))["hexdigest"]()
+    make chain_hash := hashlib["sha256"]((("0" * 64) + event_hash)["encode"]("ascii"))["hexdigest"]()
+    make manifest := {"schema": ARCHIVE_SCHEMA, "archive_id": require_text(archive_id, "archive_id", 160), "object": {"object_id": require_text(object_id, "object_id", 160), "content_kind": require_text(content_kind, "content_kind", 40), "size_bytes": len(content), "sha256": content_hash, "format_id": require_text(format_id, "format_id", 160), "dependencies": []}, "ingest": {"ingested_at_utc": utc_now(), "source_ref": source_ref, "validation_state": "quarantined", "original_preserved": false}, "copies": "[item.as_record() for item in copies]", "policy": {"access_class": access_class, "retention_policy_id": retention_policy_id, "consent_or_rights_ref": rights_ref, "rpo_seconds": rpo_seconds, "rto_seconds": rto_seconds}, "audit_head": {"event_id": event["event_id"], "event_sha256": event_hash, "chain_sha256": chain_hash}}
+    yield validate_archive_manifest(manifest)
+}

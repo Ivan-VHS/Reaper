@@ -1,0 +1,248 @@
+# Converted from Python: tools/verify_duck_polyglot_layer_matrix.py
+# Target language: Reaper (.rpr)
+
+# Validate Duck's 19-layer language matrix and source-evidence references.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: import tempfile
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make MANIFEST := ((ROOT / ".architecture") / "duck-polyglot-layer-matrix.v1.json")
+make EXPECTED := 19
+make BASELINES := ["experimental-stage1", "native-primitives-not-stage1-scheduler", "partial-platform-abstractions", "experimental-freestanding-stage1", "policy-and-ipc-primitives", "policy-plus-detached-native-prototype", "native-partial", "abi-policy-and-entry-primitives", "pci-discovery-partial-usb-nvme-pending", "gpu-core-and-recovery-primitives", "vfs-policy-and-host-prototype", "partial-stack-and-policy", "policy-plus-process-prototype", "host-and-framebuffer-components", "host-native-shell-not-kernel-session", "host-tools-and-policy", "host-build-and-ci", "host-runtime-and-catalogue-prototypes", "userland-policy-and-host-inference-prototypes"]
+craft validate(document, root) {
+    make errors := []
+    if (not isinstance(document, dict)) {
+        yield ["manifest root must be an object"]
+    }
+    if (document["get"]("schema") != "ivan-vhs.duck-polyglot-layer-matrix.v1") {
+        make _ := errors["append"]("unexpected schema")
+    }
+    if ((document["get"]("version") != 1) or (document["get"]("product") != "Duck")) {
+        make _ := errors["append"]("invalid product identity or version")
+    }
+    make maturity := document["get"]("maturity_contract", {})
+    if ((not isinstance(maturity, dict)) or (maturity["get"]("values") != ["specified", "implemented", "tested", "integrated", "release-verified"])) {
+        make _ := errors["append"]("maturity levels must remain ordered and complete")
+    }
+    make layers := document["get"]("layers")
+    if ((not isinstance(layers, list)) or (len(layers) != EXPECTED)) {
+        yield (errors + ["expected exactly " ++ text(EXPECTED) ++ " layer records"])
+    }
+    make ids := []
+    each _item in enumerate(layers) {
+        make label := "layers[" ++ text(index) ++ "]"
+        if (not isinstance(layer, dict)) {
+            make _ := errors["append"](text(label) ++ " must be an object")
+            continue
+        }
+        make layer_id := layer["get"]("id")
+        if ((not isinstance(layer_id, str)) or (not layer_id)) {
+            make _ := errors["append"](text(label) ++ ".id is missing")
+        } else {
+            make _ := ids["append"](layer_id)
+        }
+        each field in ["name", "boundary"] {
+            if ((not isinstance(layer["get"](field), str)) or (not layer[field]["strip"]())) {
+                make _ := errors["append"](text(label) ++ "." ++ text(field) ++ " is missing")
+            }
+        }
+        make allowed_languages := ["Assembly", "C11", "Reaper", "Rust", "C", "C++", "Pytyliki", "Python"]
+        each field in ["primary_languages", "secondary_languages"] {
+            make values := layer["get"](field)
+            if ((not isinstance(values, list)) or (not values) or any("(not isinstance(value, str) or value not in allowed_languages for value in values)")) {
+                make _ := errors["append"](text(label) ++ "." ++ text(field) ++ " contains a missing or unsupported language")
+            }
+        }
+        if (not (layer["get"]("baseline_status") in BASELINES)) {
+            make _ := errors["append"](text(label) ++ ".baseline_status is not recognized")
+        }
+        make paths := layer["get"]("evidence_paths")
+        if ((not isinstance(paths, list)) or (not paths)) {
+            make _ := errors["append"](text(label) ++ ".evidence_paths must not be empty")
+            continue
+        }
+        each relative in paths {
+            if ((not isinstance(relative, str)) or (not relative)) {
+                make _ := errors["append"](text(label) ++ " contains an invalid evidence path")
+            } else {
+                make evidence_path := Path(relative)
+                make resolved_root := root["resolve"]()
+                make resolved_path := (root / evidence_path)["resolve"]()
+                if (evidence_path["is_absolute"]() or (".." in evidence_path["parts"])) {
+                    make _ := errors["append"](text(label) ++ " evidence path escapes the repository: " ++ text(relative))
+                } else {
+                    if (not resolved_path["is_relative_to"](resolved_root)) {
+                        make _ := errors["append"](text(label) ++ " evidence path escapes the repository: " ++ text(relative))
+                    } else {
+                        if (not resolved_path["exists"]()) {
+                            make _ := errors["append"](text(label) ++ " evidence path does not exist: " ++ text(relative))
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (len(ids) != len(set(ids))) {
+        make _ := errors["append"]("layer IDs must be unique")
+    }
+    make schema_definition := document["get"]("schema_definition")
+    vary schema_file := nothing
+    if ((not isinstance(schema_definition, str)) or (not schema_definition)) {
+        make _ := errors["append"]("schema_definition is missing")
+    } else {
+        make schema_relative := Path(schema_definition)
+        make schema_root := root["resolve"]()
+        make schema_candidate := (root / schema_relative)["resolve"]()
+        if (schema_relative["is_absolute"]() or (".." in schema_relative["parts"])) {
+            make _ := errors["append"]("JSON schema definition escapes the repository")
+        } else {
+            if (not schema_candidate["is_relative_to"](schema_root)) {
+                make _ := errors["append"]("JSON schema definition escapes the repository")
+            } else {
+                if (not schema_candidate["is_file"]()) {
+                    make _ := errors["append"]("JSON schema definition does not exist: " ++ text(schema_definition))
+                } else {
+                    change schema_file := schema_candidate
+                    # py-try
+                    make schema_document := json["loads"](schema_file["read_text"]("utf-8"))
+                    # py-except (OSError, json.JSONDecodeError)
+                    make _ := errors["append"]("JSON schema definition is not valid JSON")
+                }
+            }
+        }
+    }
+    if (ids and (len(ids) != EXPECTED)) {
+        make _ := errors["append"]("expected " ++ text(EXPECTED) ++ " unique layer IDs")
+    }
+    make registry := ((root / "foundation") / "duck_layer_matrix.c")
+    if registry["exists"]() {
+        make source := registry["read_text"]("utf-8")
+        make row_pattern := re["compile"]("\\{DUCK_LAYER_[A-Z0-9_]+,\\s*\"([^\"]+)\",\\s*\"([^\"]+)\",\\s*\"([^\"]+)\",\\s*\"([^\"]+)\"\\}")
+        make registry_rows := row_pattern["findall"](source)
+        make expected_rows := []
+        each layer in layers {
+            if (not isinstance(layer, dict)) {
+                continue
+            }
+            make primary := layer["get"]("primary_languages")
+            make secondary := layer["get"]("secondary_languages")
+            if (isinstance(layer["get"]("id"), str) and isinstance(layer["get"]("name"), str) and isinstance(primary, list) and isinstance(secondary, list) and all("(isinstance(value, str) for value in primary + secondary)")) {
+                make _ := expected_rows["append"]([layer["id"], layer["name"], ", "["join"](primary), ", "["join"](secondary)])
+            }
+        }
+        if (registry_rows != expected_rows) {
+            make _ := errors["append"]("C11 registry order, names or language ownership do not match JSON manifest")
+        }
+    } else {
+        make _ := errors["append"]("C11 registry source is missing")
+    }
+    yield errors
+}
+
+craft self_test(document) {
+    make failures := []
+    # py-with: tempfile.TemporaryDirectory(prefix='duck-layer-matrix-')
+    make root := Path(temporary)
+    each layer in document["layers"] {
+        each item in layer["evidence_paths"] {
+            make path := (root / item)
+            make _ := path["parent"]["mkdir"](true, true)
+            if (not path["exists"]()) {
+                make _ := path["write_text"]("fixture\n", "utf-8")
+            }
+        }
+    }
+    make schema_path := (root / document["schema_definition"])
+    make _ := schema_path["parent"]["mkdir"](true, true)
+    make _ := schema_path["write_text"](json["dumps"]({"$schema": "https://json-schema.org/draft/2020-12/schema", "properties": {"product": {"const": "Duck"}, "layers": {"minItems": EXPECTED, "maxItems": EXPECTED}}}), "utf-8")
+    make registry := ((root / "foundation") / "duck_layer_matrix.c")
+    make _ := registry["parent"]["mkdir"](true, true)
+    make _ := registry["write_text"]("\n"["join"]("('{{DUCK_LAYER_FIXTURE, \"{}\", \"{}\", \"{}\", \"{}\"}}'.format(item['id'], item['name'], ', '.join(item['primary_languages']), ', '.join(item['secondary_languages'])) for item in document['layers'])"), "utf-8")
+    if validate(document, root) {
+        make _ := failures["append"]("valid fixture rejected")
+    }
+    make duplicate := json["loads"](json["dumps"](document))
+    # py-assign: duplicate['layers'][1]['id'] = duplicate['layers'][0]['id']
+    vary _tmp_assign := duplicate["layers"][0]["id"]
+    if (not any("('unique' in error for error in validate(duplicate, root))")) {
+        make _ := failures["append"]("duplicate IDs were accepted")
+    }
+    make missing := json["loads"](json["dumps"](document))
+    # py-assign: missing['layers'][0]['evidence_paths'] = ['absent/file.c']
+    change _tmp_assign := ["absent/file.c"]
+    if (not any("('does not exist' in error for error in validate(missing, root))")) {
+        make _ := failures["append"]("missing evidence path was accepted")
+    }
+    make short := json["loads"](json["dumps"](document))
+    make _ := short["layers"]["pop"]()
+    if (not any("('exactly 19' in error for error in validate(short, root))")) {
+        make _ := failures["append"]("incomplete matrix was accepted")
+    }
+    make reordered := json["loads"](json["dumps"](document))
+    # py-assign: reordered['layers'][0], reordered['layers'][1] = (reordered['layers'][1], reordered['layers'][0])
+    change _tmp_assign := [reordered["layers"][1], reordered["layers"][0]]
+    if (not any("('registry order, names or language ownership' in error for error in validate(reordered, root))")) {
+        make _ := failures["append"]("registry/manifest order mismatch was accepted")
+    }
+    make language_mismatch := json["loads"](json["dumps"](document))
+    # py-assign: language_mismatch['layers'][0]['primary_languages'] = ['C']
+    change _tmp_assign := ["C"]
+    if (not any("('language ownership' in error for error in validate(language_mismatch, root))")) {
+        make _ := failures["append"]("language ownership mismatch was accepted")
+    }
+    make missing_schema := json["loads"](json["dumps"](document))
+    # py-assign: missing_schema['schema_definition'] = 'schemas/absent.schema.json'
+    change _tmp_assign := "schemas/absent.schema.json"
+    if (not any("('JSON schema definition does not exist' in error for error in validate(missing_schema, root))")) {
+        make _ := failures["append"]("missing JSON schema definition was accepted")
+    }
+    make escaping_schema := json["loads"](json["dumps"](document))
+    # py-assign: escaping_schema['schema_definition'] = '../outside.schema.json'
+    change _tmp_assign := "../outside.schema.json"
+    if (not any("('JSON schema definition escapes' in error for error in validate(escaping_schema, root))")) {
+        make _ := failures["append"]("schema path traversal was accepted")
+    }
+    make escaping := json["loads"](json["dumps"](document))
+    # py-assign: escaping['layers'][0]['evidence_paths'] = ['../outside.c']
+    change _tmp_assign := ["../outside.c"]
+    if (not any("('escapes the repository' in error for error in validate(escaping, root))")) {
+        make _ := failures["append"]("repository path traversal was accepted")
+    }
+    yield failures
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make group := parser["add_mutually_exclusive_group"](true)
+    make _ := group["add_argument"]("--check", "store_true")
+    make _ := group["add_argument"]("--self-test", "store_true")
+    make args := parser["parse_args"]()
+    # py-try
+    make document := json["loads"](MANIFEST["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    emit "FAIL: cannot read manifest: " ++ text(error)
+    yield 1
+    if args["self_test"] {
+        vary errors := self_test(document)
+    } else {
+        vary errors := validate(document)
+    }
+    if errors {
+        each error in errors {
+            emit "FAIL: " ++ text(error)
+        }
+        yield 1
+    }
+    make action := pick(args["self_test"], "self-tests passed", "19 layers and evidence paths validated")
+    emit "duck-polyglot-layer-matrix: " ++ text(action)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

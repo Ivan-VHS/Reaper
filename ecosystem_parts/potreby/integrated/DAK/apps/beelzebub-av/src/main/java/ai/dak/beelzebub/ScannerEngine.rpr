@@ -1,0 +1,114 @@
+# Converted from Java: integrated/DAK/apps/beelzebub-av/src/main/java/ai/dak/beelzebub/ScannerEngine.java
+# Target language: Reaper (.rpr)
+
+# java: package ai.dak.beelzebub;
+
+# java: import java.io.*;
+# java: import java.nio.charset.StandardCharsets;
+# java: import java.nio.file.*;
+# java: import java.nio.file.attribute.BasicFileAttributes;
+# java: import java.security.*;
+# java: import java.time.Duration;
+# java: import java.time.Instant;
+# java: import java.util.*;
+# java: import java.util.concurrent.atomic.AtomicBoolean;
+# java: import java.util.Locale;
+
+# java: final class ScannerEngine {
+    # java: static final long MAX_FILE_BYTES = 1024L * 1024 * 1024;
+    # java: static final int MAX_FILES = 100_000, MAX_DEPTH = 64;
+    # java: private static final byte[] EICAR = "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*".getBytes(StandardCharsets.US_ASCII);
+    # java: private static final Set<String> SCRIPT_EXT = Set.of("ps1", "vbs", "js", "jse", "hta", "bat", "cmd", "sh", "py");
+    # java: private static final String[] TOKENS = {"downloadstring", "frombase64string", "invoke-expression", "iex(",
+            # java: "certutil -urlcache", "bitsadmin /transfer", "-windowstyle hidden", "powershell -enc",
+            # java: "encodedcommand", "/dev/tcp/", "curl | sh", "wget | sh"};
+
+    # java: interface Progress { void update(long files, long bytes, Path current); }
+    # java: private final SignatureCatalog signatures;
+    # java: ScannerEngine(SignatureCatalog signatures) { this.signatures = signatures; }
+
+    # java: ScanResult scan(Path selected, AtomicBoolean cancelled, Progress progress) throws IOException {
+        # java: if (selected == null || Files.isSymbolicLink(selected)) throw new IOException("Путь не должен быть символической ссылкой.");
+        # java: Path root = selected.toAbsolutePath().normalize();
+        # java: if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Выберите существующую папку.");
+        # java: Instant start = Instant.now();
+        # java: List<ScanResult.Finding> findings = new ArrayList<>();
+        # java: long[] counts = new long[4];
+        # java: Files.walkFileTree(root, EnumSet.noneOf(FileVisitOption.class), MAX_DEPTH, new SimpleFileVisitor<>() {
+            # java: @Override public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
+                # java: if (cancelled.get()) return FileVisitResult.TERMINATE;
+                # java: if (Files.isSymbolicLink(dir) || dir.toAbsolutePath().normalize().equals(AppPaths.quarantine().toAbsolutePath().normalize()))
+                    yield FileVisitResult.SKIP_SUBTREE
+                yield FileVisitResult.CONTINUE
+            }
+            # java: @Override public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
+                # java: if (cancelled.get()) return FileVisitResult.TERMINATE;
+                # java: if (counts[0] >= MAX_FILES) { counts[2]++; return FileVisitResult.TERMINATE; }
+                # java: if (!attrs.isRegularFile() || Files.isSymbolicLink(file) || attrs.size() > MAX_FILE_BYTES) {
+                    # java: counts[2]++; return FileVisitResult.CONTINUE;
+                }
+                # java: try {
+                    # java: ScanResult.Finding finding = scanFile(file);
+                    # java: counts[0]++; counts[1] += attrs.size();
+                    # java: if (finding != null) findings.add(finding);
+                # java: } catch (IOException | SecurityException e) { counts[3]++; }
+                # java: if (progress != null) progress.update(counts[0], counts[1], file);
+                yield FileVisitResult.CONTINUE
+            }
+            # java: @Override public FileVisitResult visitFileFailed(Path file, IOException e) {
+                # java: counts[3]++; return cancelled.get() ? FileVisitResult.TERMINATE : FileVisitResult.CONTINUE;
+            }
+        # java: });
+        yield new ScanResult(root, counts[0], counts[1], counts[2], counts[3], cancelled.get(),
+                # java: Duration.between(start, Instant.now()), List.copyOf(findings));
+    }
+
+    # java: ScanResult.Finding scanFile(Path file) throws IOException {
+        # java: if (file == null || Files.isSymbolicLink(file) || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) return null;
+        # java: long size = Files.size(file); if (size > MAX_FILE_BYTES) return null;
+        # java: MessageDigest digest;
+        # java: try { digest = MessageDigest.getInstance("SHA-256"); }
+        # java: catch (NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
+        # java: byte[] buffer = new byte[65536], tail = new byte[EICAR.length - 1];
+        # java: int tailLength = 0; boolean eicar = false;
+        # java: ByteArrayOutputStream sample = new ByteArrayOutputStream(65536);
+        # java: try (InputStream in = Files.newInputStream(file)) {
+            # java: int read;
+            # java: while ((read = in.read(buffer)) != -1) {
+                # java: digest.update(buffer, 0, read);
+                # java: if (!eicar) {
+                    # java: byte[] combined = new byte[tailLength + read];
+                    # java: System.arraycopy(tail, 0, combined, 0, tailLength);
+                    # java: System.arraycopy(buffer, 0, combined, tailLength, read);
+                    # java: eicar = contains(combined, EICAR);
+                    # java: tailLength = Math.min(tail.length, combined.length);
+                    # java: System.arraycopy(combined, combined.length - tailLength, tail, 0, tailLength);
+                }
+                # java: if (sample.size() < 2 * 1024 * 1024)
+                    # java: sample.write(buffer, 0, Math.min(read, 2 * 1024 * 1024 - sample.size()));
+            }
+        }
+        # java: String hash = HexFormat.of().formatHex(digest.digest());
+        # java: SignatureCatalog.Indicator known = signatures.find(hash);
+        # java: if (known != null) return new ScanResult.Finding(file, hash, known.label(), known.severity(), "Совпадение SHA-256 с локальной базой", size);
+        # java: if (eicar) return new ScanResult.Finding(file, hash, "EICAR test file", "HIGH", "Обнаружена стандартная тестовая строка EICAR", size);
+        # java: String name = file.getFileName().toString(); int dot = name.lastIndexOf('.');
+        # java: String ext = dot < 0 ? "" : name.substring(dot + 1).toLowerCase(Locale.ROOT);
+        # java: if (SCRIPT_EXT.contains(ext)) {
+            # java: String text = sample.toString(StandardCharsets.ISO_8859_1).toLowerCase(Locale.ROOT);
+            # java: int matches = 0; String last = "";
+            # java: for (String token : TOKENS) if (text.contains(token)) { matches++; last = token; }
+            # java: if (matches >= 2) return new ScanResult.Finding(file, hash, "Suspicious script pattern", "SUSPICIOUS",
+                    # java: "Несколько рискованных команд в скрипте; совпадение: " + last, size);
+        }
+        yield nothing
+    }
+
+    craft contains(data, pattern) {
+        # java: outer: for (int i = 0; i <= data.length - pattern.length; i++) {
+            # java: for (int j = 0; j < pattern.length; j++) if (data[i + j] != pattern[j]) continue outer;
+            yield true
+        }
+        yield false
+    }
+}

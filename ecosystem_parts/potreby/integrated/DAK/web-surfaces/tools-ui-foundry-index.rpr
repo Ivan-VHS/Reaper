@@ -1,0 +1,86 @@
+import "../frameworks/native_ui_scene_v1.rpr" as ui
+
+export craft scene() {
+    yield [
+        "reaper.native-ui.scene.v1", "web.dak.tools-ui-foundry-index", "UI Foundry — DAK", "web", 360, 560, "dak-noir-yellow", "tabs",
+        [
+            ["p.tools.ui.foundry.index.root", "", "window", "root", "UI Foundry — DAK", "", "visible", 0, "p.tools.ui.foundry.index.session"],
+            ["p.tools.ui.foundry.index.header", "p.tools.ui.foundry.index.root", "header", "topbar", "UI Foundry — DAK", "", "visible", 0, ""],
+            ["p.tools.ui.foundry.index.main", "p.tools.ui.foundry.index.root", "workspace_grid", "content", "Content area for UI Foundry — DAK", "", "visible", 0, ""],
+            ["p.tools.ui.foundry.index.heading.1", "p.tools.ui.foundry.index.main", "article", "primary", "Make the concept real.", "", "visible", 0, ""],
+            ["p.tools.ui.foundry.index.heading.2", "p.tools.ui.foundry.index.main", "article", "secondary", "Build with intent.", "", "visible", 0, ""],
+            ["p.tools.ui.foundry.index.heading.3", "p.tools.ui.foundry.index.main", "article", "secondary", "Surface response", "", "visible", 0, ""],
+            ["p.tools.ui.foundry.index.heading.4", "p.tools.ui.foundry.index.main", "article", "secondary", "Weight & response", "", "visible", 0, ""],
+            ["p.tools.ui.foundry.index.heading.5", "p.tools.ui.foundry.index.main", "article", "secondary", "Inspect the surface", "", "visible", 0, ""],
+            ["p.tools.ui.foundry.index.heading.6", "p.tools.ui.foundry.index.main", "article", "secondary", "Stress the layout", "", "visible", 0, ""],
+            ["p.tools.ui.foundry.index.control.1", "p.tools.ui.foundry.index.main", "link", "navigation", "F UI FOUNDRY DAK / VISUAL ENGINEERING", "p.tools.ui.foundry.index.action.1", "visible", 1, ""],
+            ["p.tools.ui.foundry.index.control.2", "p.tools.ui.foundry.index.main", "select", "toolbar", "Studio Laptop Compact Mobile", "p.tools.ui.foundry.index.action.2", "visible", 2, ""],
+            ["p.tools.ui.foundry.index.control.3", "p.tools.ui.foundry.index.main", "select", "toolbar", "Studio Daylight Low power", "p.tools.ui.foundry.index.action.3", "visible", 3, ""],
+            ["p.tools.ui.foundry.index.control.4", "p.tools.ui.foundry.index.main", "button", "toolbar", "Export CSS", "p.tools.ui.foundry.index.action.4", "visible", 4, ""],
+            ["p.tools.ui.foundry.index.control.5", "p.tools.ui.foundry.index.main", "button", "toolbar", "Export QSS", "p.tools.ui.foundry.index.action.5", "visible", 5, ""],
+            ["p.tools.ui.foundry.index.control.6", "p.tools.ui.foundry.index.main", "button", "toolbar", "◈ Material Lab 01", "p.tools.ui.foundry.index.action.6", "visible", 6, ""],
+            ["p.tools.ui.foundry.index.control.7", "p.tools.ui.foundry.index.main", "button", "toolbar", "⌁ Motion Lab 02", "p.tools.ui.foundry.index.action.7", "visible", 7, ""],
+            ["p.tools.ui.foundry.index.control.8", "p.tools.ui.foundry.index.main", "button", "toolbar", "⌗ Quality Lab 03", "p.tools.ui.foundry.index.action.8", "visible", 8, ""],
+            ["p.tools.ui.foundry.index.control.9", "p.tools.ui.foundry.index.main", "button", "toolbar", "▦ Stress Lab 04", "p.tools.ui.foundry.index.action.9", "visible", 9, ""],
+            ["p.tools.ui.foundry.index.control.10", "p.tools.ui.foundry.index.main", "button", "toolbar", "Graphite Mineral / matte", "p.tools.ui.foundry.index.action.10", "visible", 10, ""],
+            ["p.tools.ui.foundry.index.control.11", "p.tools.ui.foundry.index.main", "button", "toolbar", "Frosted glass Soft / refractive", "p.tools.ui.foundry.index.action.11", "visible", 11, ""],
+            ["p.tools.ui.foundry.index.control.12", "p.tools.ui.foundry.index.main", "button", "toolbar", "Soft paper Fibrous / warm", "p.tools.ui.foundry.index.action.12", "visible", 12, ""],
+            ["p.tools.ui.foundry.index.control.13", "p.tools.ui.foundry.index.main", "button", "toolbar", "Brushed brass Metal / directional", "p.tools.ui.foundry.index.action.13", "visible", 13, ""],
+            ["p.tools.ui.foundry.index.control.14", "p.tools.ui.foundry.index.main", "button", "toolbar", "Precision mesh Technical / restrained", "p.tools.ui.foundry.index.action.14", "visible", 14, ""],
+            ["p.tools.ui.foundry.index.control.15", "p.tools.ui.foundry.index.main", "button", "toolbar", "Reset workbench ↺", "p.tools.ui.foundry.index.action.15", "visible", 15, ""],
+            ["p.tools.ui.foundry.index.control.16", "p.tools.ui.foundry.index.main", "button", "toolbar", "Export tokens", "p.tools.ui.foundry.index.action.16", "visible", 16, ""],
+            ["p.tools.ui.foundry.index.control.17", "p.tools.ui.foundry.index.main", "button", "toolbar", "Bake material SVG", "p.tools.ui.foundry.index.action.17", "visible", 17, ""],
+            ["p.tools.ui.foundry.index.control.18", "p.tools.ui.foundry.index.main", "text_input", "primary", "input", "p.tools.ui.foundry.index.action.18", "visible", 18, ""],
+            ["p.tools.ui.foundry.index.control.19", "p.tools.ui.foundry.index.main", "text_input", "primary", "input", "p.tools.ui.foundry.index.action.19", "visible", 19, ""],
+            ["p.tools.ui.foundry.index.control.20", "p.tools.ui.foundry.index.main", "text_input", "primary", "input", "p.tools.ui.foundry.index.action.20", "visible", 20, ""],
+            ["p.tools.ui.foundry.index.control.21", "p.tools.ui.foundry.index.main", "text_input", "primary", "input", "p.tools.ui.foundry.index.action.21", "visible", 21, ""],
+            ["p.tools.ui.foundry.index.control.22", "p.tools.ui.foundry.index.main", "text_input", "primary", "input", "p.tools.ui.foundry.index.action.22", "visible", 22, ""],
+            ["p.tools.ui.foundry.index.control.23", "p.tools.ui.foundry.index.main", "text_input", "primary", "input", "p.tools.ui.foundry.index.action.23", "visible", 23, ""],
+            ["p.tools.ui.foundry.index.control.24", "p.tools.ui.foundry.index.main", "text_input", "primary", "input", "p.tools.ui.foundry.index.action.24", "visible", 24, ""],
+            ["p.tools.ui.foundry.index.control.25", "p.tools.ui.foundry.index.main", "button", "toolbar", "Run quality audit", "p.tools.ui.foundry.index.action.25", "visible", 25, ""],
+            ["p.tools.ui.foundry.index.control.26", "p.tools.ui.foundry.index.main", "button", "toolbar", "Run microcopy lint", "p.tools.ui.foundry.index.action.26", "visible", 26, ""],
+            ["p.tools.ui.foundry.index.control.27", "p.tools.ui.foundry.index.main", "button", "toolbar", "Generate stress data", "p.tools.ui.foundry.index.action.27", "visible", 27, ""],
+            ["p.tools.ui.foundry.index.control.28", "p.tools.ui.foundry.index.main", "button", "toolbar", "Record gesture", "p.tools.ui.foundry.index.action.28", "visible", 28, ""],
+            ["p.tools.ui.foundry.index.control.29", "p.tools.ui.foundry.index.main", "button", "toolbar", "Export trace", "p.tools.ui.foundry.index.action.29", "visible", 29, ""]
+        ],
+        [
+            ["p.tools.ui.foundry.index.action.1", "navigate", "ui.navigate", false, "", "p.tools.ui.foundry.index.control.1"],
+            ["p.tools.ui.foundry.index.action.2", "select", "ui.write", false, "", "p.tools.ui.foundry.index.control.2"],
+            ["p.tools.ui.foundry.index.action.3", "select", "ui.write", false, "", "p.tools.ui.foundry.index.control.3"],
+            ["p.tools.ui.foundry.index.action.4", "export", "filesystem.write", true, "", "p.tools.ui.foundry.index.control.4"],
+            ["p.tools.ui.foundry.index.action.5", "export", "filesystem.write", true, "", "p.tools.ui.foundry.index.control.5"],
+            ["p.tools.ui.foundry.index.action.6", "command", "ui.write", false, "", "p.tools.ui.foundry.index.control.6"],
+            ["p.tools.ui.foundry.index.action.7", "command", "ui.write", false, "", "p.tools.ui.foundry.index.control.7"],
+            ["p.tools.ui.foundry.index.action.8", "command", "ui.write", false, "", "p.tools.ui.foundry.index.control.8"],
+            ["p.tools.ui.foundry.index.action.9", "command", "ui.write", false, "", "p.tools.ui.foundry.index.control.9"],
+            ["p.tools.ui.foundry.index.action.10", "command", "ui.write", false, "", "p.tools.ui.foundry.index.control.10"],
+            ["p.tools.ui.foundry.index.action.11", "command", "ui.write", false, "", "p.tools.ui.foundry.index.control.11"],
+            ["p.tools.ui.foundry.index.action.12", "command", "ui.write", false, "", "p.tools.ui.foundry.index.control.12"],
+            ["p.tools.ui.foundry.index.action.13", "command", "ui.write", false, "", "p.tools.ui.foundry.index.control.13"],
+            ["p.tools.ui.foundry.index.action.14", "command", "ui.write", false, "", "p.tools.ui.foundry.index.control.14"],
+            ["p.tools.ui.foundry.index.action.15", "reset", "ui.write", true, "", "p.tools.ui.foundry.index.control.15"],
+            ["p.tools.ui.foundry.index.action.16", "export", "filesystem.write", true, "", "p.tools.ui.foundry.index.control.16"],
+            ["p.tools.ui.foundry.index.action.17", "command", "ui.write", false, "", "p.tools.ui.foundry.index.control.17"],
+            ["p.tools.ui.foundry.index.action.18", "adjust", "ui.write", false, "", "p.tools.ui.foundry.index.control.18"],
+            ["p.tools.ui.foundry.index.action.19", "adjust", "ui.write", false, "", "p.tools.ui.foundry.index.control.19"],
+            ["p.tools.ui.foundry.index.action.20", "adjust", "ui.write", false, "", "p.tools.ui.foundry.index.control.20"],
+            ["p.tools.ui.foundry.index.action.21", "adjust", "ui.write", false, "", "p.tools.ui.foundry.index.control.21"],
+            ["p.tools.ui.foundry.index.action.22", "adjust", "ui.write", false, "", "p.tools.ui.foundry.index.control.22"],
+            ["p.tools.ui.foundry.index.action.23", "adjust", "ui.write", false, "", "p.tools.ui.foundry.index.control.23"],
+            ["p.tools.ui.foundry.index.action.24", "adjust", "ui.write", false, "", "p.tools.ui.foundry.index.control.24"],
+            ["p.tools.ui.foundry.index.action.25", "submit", "ui.write", false, "", "p.tools.ui.foundry.index.control.25"],
+            ["p.tools.ui.foundry.index.action.26", "copy", "clipboard.write", true, "", "p.tools.ui.foundry.index.control.26"],
+            ["p.tools.ui.foundry.index.action.27", "command", "ui.write", false, "", "p.tools.ui.foundry.index.control.27"],
+            ["p.tools.ui.foundry.index.action.28", "command", "ui.write", false, "", "p.tools.ui.foundry.index.control.28"],
+            ["p.tools.ui.foundry.index.action.29", "export", "filesystem.write", true, "", "p.tools.ui.foundry.index.control.29"]
+        ]
+    ]
+}
+
+export craft provenance() {
+    yield ["reaper.web-source.v1", "Ivan-VHS/DAK", "tools/ui-foundry/index.html", "d27103ae022a6ad0daf1ee08d58dd2e59a0e43e6", "UI Foundry — DAK"]
+}
+
+export craft validate() { yield ui["ui_scene_valid"](scene()) }
+export craft component_count() { yield size(scene()[8]) }
+export craft action_count() { yield size(scene()[9]) }

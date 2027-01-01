@@ -1,0 +1,265 @@
+# Converted from Python: source-portfolio/Reaper/tests/test_vision.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import math
+# py-import: import random
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.neural import Tensor, load_checkpoint, save_checkpoint
+# py-import: from reaper.vision import Conv2d, CaptionTokenizer, DiffusionScheduler, DiffusionTrainer, FeatureMap, FeatureShape, ImageShape, MultiHeadAttention, ReaperConvVAE, ReaperDiffusionUNet, VAETrainer, add_channel_condition, avg_pool2d, encode_dataset_latents, nearest_upsample2d, sample_ddpm, vae_loss
+craft assert_finite_matrix(test, values) {
+    make _ := test["assertTrue"](all("(math.isfinite(value) for row in values for value in row)"))
+}
+
+# class VisionConvolutionTests(unittest.TestCase)
+craft VisionConvolutionTests__test_conv2d_forward_shape_and_gradients(self) {
+    make source := Tensor(["[float(index) / 16.0 for index in range(16)]"], true)
+    make feature := FeatureMap(source, 1, 4, 4)
+    make layer := Conv2d(1, 2, 3, 1, 5)
+    make result := layer(feature)
+    make _ := self["assertEqual"]([result["channels"], result["height"], result["width"]], [2, 4, 4])
+    make _ := self["assertEqual"](result["tensor"]["shape"], [1, 32])
+    make _ := result["tensor"]["mean"]()["backward"]()
+    make _ := self["assertIsNotNone"](source["grad"])
+    make _ := self["assertIsNotNone"](layer["weight"]["grad"])
+    make _ := self["assertIsNotNone"](layer["bias"]["grad"])
+    make _ := assert_finite_matrix(self, source["grad"])
+    make _ := assert_finite_matrix(self, layer["weight"]["grad"])
+}
+
+craft VisionConvolutionTests__test_pool_and_nearest_upsample_gradients(self) {
+    make source := Tensor(["[float(index) for index in range(64)]"], true)
+    make pooled := avg_pool2d(FeatureMap(source, 1, 8, 8))
+    make _ := self["assertEqual"]([pooled["height"], pooled["width"]], [4, 4])
+    make enlarged := nearest_upsample2d(pooled)
+    make _ := self["assertEqual"]([enlarged["height"], enlarged["width"]], [8, 8])
+    make _ := enlarged["tensor"]["mean"]()["backward"]()
+    make _ := self["assertIsNotNone"](source["grad"])
+    make _ := assert_finite_matrix(self, source["grad"])
+}
+
+craft VisionConvolutionTests__test_condition_embedding_accumulates_spatial_gradient(self) {
+    make source := Tensor([([0.0] * 16)], true)
+    make condition := Tensor([[1.0, 2.0]], true)
+    make feature := FeatureMap(source, 2, 2, 4)
+    make result := add_channel_condition(feature, condition)
+    make _ := result["tensor"]["sum"]()["backward"]()
+    make _ := self["assertEqual"](condition["grad"], [[8.0, 8.0]])
+    make _ := self["assertEqual"](source["grad"], [([1.0] * 16)])
+}
+
+craft VisionConvolutionTests__test_conv_rejects_wrong_channels_and_empty_geometry(self) {
+    make layer := Conv2d(3, 4, 3, 1)
+    # py-with: self.assertRaisesRegex(ValueError, 'channel')
+    make _ := layer(FeatureMap(Tensor([([0.0] * 16)]), 1, 4, 4))
+    # py-with: self.assertRaisesRegex(ValueError, 'empty')
+    make _ := Conv2d(1, 1, 9, 0)(FeatureMap(Tensor([([0.0] * 16)]), 1, 4, 4))
+}
+
+# class VisionAttentionTests(unittest.TestCase)
+craft VisionAttentionTests__test_self_attention_forward_and_parameter_gradients(self) {
+    make source := Tensor("[[float((row + col) % 7) / 7 for col in range(16)] for row in range(2)]", true)
+    make feature := FeatureMap(source, 4, 2, 2)
+    make attention := MultiHeadAttention(4, 2, random["Random"](3))
+    make result := attention(feature)
+    make _ := self["assertEqual"](result["tensor"]["shape"], source["shape"])
+    make _ := result["tensor"]["mean"]()["backward"]()
+    make _ := self["assertIsNotNone"](source["grad"])
+    make parameters := attention["named_parameters"]("attention")
+    make _ := self["assertTrue"](any("(parameter.grad is not None for parameter in parameters.values())"))
+    each parameter in parameters["values"]() {
+        if (parameter["grad"] != nothing) {
+            make _ := assert_finite_matrix(self, parameter["grad"])
+        }
+    }
+}
+
+craft VisionAttentionTests__test_cross_attention_accepts_separate_context_tokens(self) {
+    make source := Tensor(["[0.1 * index for index in range(16)]"], true)
+    make context := Tensor("[[0.1 * (index + row_index * 5 + 1) for index in range(5)] for row_index in range(3)]", true)
+    make query := FeatureMap(source, 4, 2, 2)
+    make attention := MultiHeadAttention(4, 2, random["Random"](9), 5)
+    make result := attention(query, context, 3)
+    make _ := self["assertEqual"](result["tensor"]["shape"], source["shape"])
+    make _ := result["tensor"]["sum"]()["backward"]()
+    make _ := self["assertIsNotNone"](context["grad"])
+    make _ := self["assertIsNotNone"](source["grad"])
+    make _ := assert_finite_matrix(self, context["grad"])
+}
+
+craft VisionAttentionTests__test_attention_token_budget_is_enforced(self) {
+    make source := Tensor([([0.0] * ((4 * 18) * 18))])
+    make feature := FeatureMap(source, 4, 18, 18)
+    make attention := MultiHeadAttention(4, 2, random["Random"](1), 128)
+    # py-with: self.assertRaisesRegex(ValueError, 'token')
+    make _ := attention(feature)
+}
+
+# class VisionVaeTests(unittest.TestCase)
+craft VisionVaeTests__setUp(self) {
+    # py-assign: self.shape = ImageShape(1, 8, 8)
+    vary _tmp_assign := ImageShape(1, 8, 8)
+    # py-assign: self.images = Tensor([[(index + offset) % 17 / 8.0 - 1.0 for index in range(64)] for offset in range(3)])
+    change _tmp_assign := Tensor("[[(index + offset) % 17 / 8.0 - 1.0 for index in range(64)] for offset in range(3)]")
+}
+
+craft VisionVaeTests__test_vae_reconstruction_latent_and_gradients(self) {
+    make model := ReaperConvVAE(self["shape"], 2, 4, 7)
+    make output := model["forward"](self["images"], 11)
+    make _ := self["assertEqual"](output["reconstruction"]["shape"], self["images"]["shape"])
+    make _ := self["assertEqual"](output["mean"]["shape"], [3, 8])
+    make _ := self["assertEqual"](output["log_variance"]["shape"], [3, 8])
+    make _ := self["assertEqual"](output["latent"]["shape"], [3, 8])
+    # py-assign: total, reconstruction, kl = vae_loss(output, self.images, beta=0.001)
+    vary _tmp_assign := vae_loss(output, self["images"], 0.001)
+    make total := _tmp_assign[0]
+    make reconstruction := _tmp_assign[1]
+    make kl := _tmp_assign[2]
+    make _ := self["assertTrue"](math["isfinite"](total["data"][0][0]))
+    make _ := self["assertTrue"](math["isfinite"](reconstruction["data"][0][0]))
+    make _ := self["assertTrue"](math["isfinite"](kl["data"][0][0]))
+    make _ := model["zero_grad"]()
+    make _ := total["backward"]()
+    make gradients := "[value.grad for value in model.parameters() if value.grad is not None]"
+    make _ := self["assertTrue"](gradients)
+    each gradient in gradients {
+        make _ := assert_finite_matrix(self, gradient)
+    }
+}
+
+craft VisionVaeTests__test_vae_trainer_runs_real_optimizer_steps(self) {
+    make model := ReaperConvVAE(self["shape"], 2, 4, 13)
+    make history := VAETrainer(13)["fit"](model, self["images"], 2, 2, 0.0005, 0.001)
+    make _ := self["assertEqual"](len(history["records"]), 2)
+    make _ := self["assertTrue"](all("(math.isfinite(item['loss']) for item in history.records)"))
+    make _ := self["assertTrue"](all("(math.isfinite(item['reconstruction']) for item in history.records)"))
+}
+
+craft VisionVaeTests__test_vae_checkpoint_round_trip(self) {
+    make model := ReaperConvVAE(self["shape"], 2, 4, 17)
+    make expected := model["decode"](model["encode_mean"](self["images"]))["to_list"]()
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "vae.json")
+    make _ := save_checkpoint(model, path, {"kind": "conv_vae", "config": {"height": 8, "width": 8}})
+    make restored := ReaperConvVAE(self["shape"], 2, 4, 17)
+    make metadata := load_checkpoint(restored, path)
+    make _ := self["assertEqual"](metadata["kind"], "conv_vae")
+    make _ := self["assertEqual"](restored["decode"](restored["encode_mean"](self["images"]))["to_list"](), expected)
+}
+
+craft VisionVaeTests__test_image_shape_requires_u_net_compatible_dimensions(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'divisible by eight')
+    make _ := ImageShape(3, 12, 16)
+}
+
+# class LatentDiffusionTests(unittest.TestCase)
+craft LatentDiffusionTests__setUp(self) {
+    # py-assign: self.shape = FeatureShape(2, 4, 4)
+    vary _tmp_assign := FeatureShape(2, 4, 4)
+    # py-assign: self.latents = Tensor([[math.sin((row + col) / 5.0) for col in range(32)] for row in range(4)])
+    change _tmp_assign := Tensor("[[math.sin((row + col) / 5.0) for col in range(32)] for row in range(4)]")
+}
+
+craft LatentDiffusionTests__test_forward_diffusion_and_scheduler_bounds(self) {
+    make scheduler := DiffusionScheduler(6)
+    make noise := Tensor([([0.25] * 32), ([(-0.5)] * 32)])
+    make clean := self["latents"]["rows"]([0, 1])
+    make first := scheduler["add_noise"](clean, noise, [0, 5])
+    make _ := self["assertEqual"](first["shape"], clean["shape"])
+    make _ := self["assertNotEqual"](first["data"][0], first["data"][1])
+    # py-with: self.assertRaisesRegex(ValueError, 'outside')
+    make _ := scheduler["add_noise"](clean, noise, [0, 6])
+}
+
+craft LatentDiffusionTests__test_unet_self_attention_noise_prediction_and_gradients(self) {
+    make model := ReaperDiffusionUNet(self["shape"], 4, 16, 2, 19)
+    make prediction := model(self["latents"]["rows"]([0, 1]), [1, 3])
+    make _ := self["assertEqual"](prediction["shape"], [2, 32])
+    make loss := ((prediction - self["latents"]["rows"]([0, 1])) ** 2)["mean"]()
+    make _ := model["zero_grad"]()
+    make _ := loss["backward"]()
+    make _ := self["assertTrue"](any("(parameter.grad is not None for parameter in model.parameters())"))
+    each parameter in model["parameters"]() {
+        if (parameter["grad"] != nothing) {
+            make _ := assert_finite_matrix(self, parameter["grad"])
+        }
+    }
+}
+
+craft LatentDiffusionTests__test_ddpm_training_and_sampling(self) {
+    make model := ReaperDiffusionUNet(self["shape"], 4, 16, 2, 23)
+    make scheduler := DiffusionScheduler(6)
+    make history := DiffusionTrainer(23)["fit"](model, self["latents"], scheduler, 2, 2, 0.0005)
+    make _ := self["assertEqual"](len(history["records"]), 2)
+    make _ := self["assertTrue"](all("(math.isfinite(item['loss']) for item in history.records)"))
+    make samples := sample_ddpm(model, scheduler, 2, 29)
+    make _ := self["assertEqual"](samples["shape"], [2, 32])
+    make _ := assert_finite_matrix(self, samples["data"])
+}
+
+craft LatentDiffusionTests__test_caption_tokenizer_and_padding_mask(self) {
+    make tokenizer := CaptionTokenizer["fit"](["red fox in snow", "blue bird in snow"], 32, 6)
+    # py-assign: token_ids, masks = tokenizer.encode_batch(['red fox in snow', 'unknown creature'])
+    vary _tmp_assign := tokenizer["encode_batch"](["red fox in snow", "unknown creature"])
+    make token_ids := _tmp_assign[0]
+    make masks := _tmp_assign[1]
+    make _ := self["assertEqual"](len(token_ids), 2)
+    make _ := self["assertEqual"](len(token_ids[0]), 6)
+    make _ := self["assertEqual"](len(masks[0]), 6)
+    make _ := self["assertTrue"](all(masks[0]))
+    make _ := self["assertLess"](sum(masks[1]), 6)
+    make _ := self["assertIn"](1, token_ids[1], "unknown words must map to the UNK token")
+}
+
+craft LatentDiffusionTests__test_caption_conditioned_unet_trains_cross_attention_and_embeddings(self) {
+    make tokenizer := CaptionTokenizer["fit"](["red fox in snow", "blue bird in sky", "red bird", "blue fox"], 32, 6)
+    # py-assign: captions, masks = tokenizer.encode_batch(['red fox in snow', 'blue bird in sky', 'red bird', 'blue fox'])
+    vary _tmp_assign := tokenizer["encode_batch"](["red fox in snow", "blue bird in sky", "red bird", "blue fox"])
+    make captions := _tmp_assign[0]
+    make masks := _tmp_assign[1]
+    make model := ReaperDiffusionUNet(self["shape"], 4, 16, 2, 37, len(tokenizer["vocabulary"]), 6)
+    make history := DiffusionTrainer(37)["fit"](model, self["latents"], DiffusionScheduler(6), 1, 2, 0.0005, captions, masks)
+    make _ := self["assertEqual"](len(history["records"]), 1)
+    make text_grads := model["text_conditioner"]["embedding"]["grad"]
+    make _ := self["assertIsNotNone"](text_grads)
+    make _ := self["assertTrue"](any("(abs(value) > 0 for row in text_grads for value in row)"))
+    make samples := sample_ddpm(model, DiffusionScheduler(4), 2, 41, captions[slice_range(0, 2)], masks[slice_range(0, 2)])
+    make _ := self["assertEqual"](samples["shape"], [2, 32])
+    # py-with: self.assertRaisesRegex(ValueError, 'requires caption token ids')
+    make _ := model(self["latents"]["rows"]([0]), [1])
+}
+
+craft LatentDiffusionTests__test_text_conditioner_checkpoint_round_trip(self) {
+    make tokenizer := CaptionTokenizer["fit"](["quiet city", "blue water"], 16, 4)
+    make model := ReaperDiffusionUNet(self["shape"], 4, 16, 2, len(tokenizer["vocabulary"]), 4, 43)
+    # py-assign: ids, masks = tokenizer.encode_batch(['quiet city'])
+    vary _tmp_assign := tokenizer["encode_batch"](["quiet city"])
+    make ids := _tmp_assign[0]
+    make masks := _tmp_assign[1]
+    make expected := model(self["latents"]["rows"]([0]), [2], ids, masks)["to_list"]()
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "caption-ddpm.json")
+    make _ := save_checkpoint(model, path, {"kind": "latent_ddpm", "config": {"channels": 2, "height": 4, "width": 4, "base_channels": 4, "time_width": 16, "heads": 2, "timesteps": 4, "beta_start": 0.0001, "beta_end": 0.02, "seed": 43, "vocabulary": list(tokenizer["vocabulary"]), "max_text_tokens": 4}})
+    make restored := ReaperDiffusionUNet(self["shape"], 4, 16, 2, len(tokenizer["vocabulary"]), 4, 43)
+    make _ := load_checkpoint(restored, path)
+    make _ := self["assertEqual"](restored(self["latents"]["rows"]([0]), [2], ids, masks)["to_list"](), expected)
+}
+
+craft LatentDiffusionTests__test_diffusion_checkpoint_round_trip(self) {
+    make model := ReaperDiffusionUNet(self["shape"], 4, 16, 2, 31)
+    make expected := model(self["latents"]["rows"]([0]), [2])["to_list"]()
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "ddpm.json")
+    make _ := save_checkpoint(model, path, {"kind": "latent_ddpm"})
+    make restored := ReaperDiffusionUNet(self["shape"], 4, 16, 2, 31)
+    make metadata := load_checkpoint(restored, path)
+    make _ := self["assertEqual"](metadata["kind"], "latent_ddpm")
+    make _ := self["assertEqual"](restored(self["latents"]["rows"]([0]), [2])["to_list"](), expected)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

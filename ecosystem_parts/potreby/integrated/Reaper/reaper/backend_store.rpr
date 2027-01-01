@@ -1,0 +1,272 @@
+# Converted from Python: integrated/Reaper/reaper/backend_store.py
+# Target language: Reaper (.rpr)
+
+# Durable, bounded idempotency storage for the optional local backend.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import os
+# py-import: import sqlite3
+# py-import: import tempfile
+# py-import: import threading
+# py-import: import time
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# class BackendStoreError(RuntimeError)
+# A storage operation failed or the database schema is incompatible.
+# class IdempotencyClaim
+# py-ann: state: str
+make owner := nothing
+make status_code := nothing
+make response := nothing
+# class BackendStore
+# Single-process SQLite store with atomic claims and replayable responses.
+#
+#     The database is deliberately local. A connection lock serializes access to
+#     the shared connection while the server's bounded worker pool keeps SQLite
+#     work off the event loop.
+#
+make SCHEMA_VERSION := 1
+craft BackendStore____init__(self, path) {
+    make limits := [lease_seconds, retention_seconds, max_rows]
+    if any("(isinstance(value, bool) or not isinstance(value, int) or value < 1 for value in limits)") {
+        # py-stmt: raise ValueError('store limits must be positive integers')
+    }
+    # py-assign: self.path = Path(path).expanduser()
+    vary _tmp_assign := Path(path)["expanduser"]()
+    # py-assign: self.lease_seconds = lease_seconds
+    change _tmp_assign := lease_seconds
+    # py-assign: self.retention_seconds = retention_seconds
+    change _tmp_assign := retention_seconds
+    # py-assign: self.max_rows = max_rows
+    change _tmp_assign := max_rows
+    # py-assign: self._lock = threading.RLock()
+    change _tmp_assign := threading["RLock"]()
+    # py-assign: self._closed = False
+    change _tmp_assign := false
+    # py-try
+    make _ := self["path"]["parent"]["mkdir"](true, true)
+    # py-assign: self._connection = sqlite3.connect(str(self.path), timeout=5.0, isolation_level=None, check_same_thread=False)
+    change _tmp_assign := sqlite3["connect"](str(self["path"]), 5.0, nothing, false)
+    # py-assign: self._connection.row_factory = sqlite3.Row
+    change _tmp_assign := sqlite3["Row"]
+    make _ := self["_connection"]["execute"]("PRAGMA busy_timeout = 5000")
+    make _ := self["_connection"]["execute"]("PRAGMA foreign_keys = ON")
+    make _ := self["_connection"]["execute"]("PRAGMA journal_mode = WAL")
+    make _ := self["_connection"]["execute"]("PRAGMA synchronous = FULL")
+    make _ := self["_migrate"]()
+    # py-except Exception
+    make connection := getattr(self, "_connection", nothing)
+    if (connection != nothing) {
+        # py-try
+        make _ := connection["close"]()
+        # py-except sqlite3.Error
+        # pass
+    }
+    if isinstance(error, BackendStoreError) {
+        # py-stmt: raise
+    }
+    if isinstance(error, [OSError, sqlite3["Error"]]) {
+        # py-stmt: raise BackendStoreError(f'cannot open backend database: {error}') from error
+    }
+    # py-stmt: raise
+}
+
+craft BackendStore___migrate(self) {
+    make _ := self["_connection"]["execute"]("BEGIN EXCLUSIVE")
+    # py-try
+    make version := int(self["_connection"]["execute"]("PRAGMA user_version")["fetchone"]()[0])
+    if (version > self["SCHEMA_VERSION"]) {
+        # py-stmt: raise BackendStoreError(f'database schema {version} is newer than supported schema {self.SCHEMA_VERSION}')
+    }
+    if (version < 1) {
+        make _ := self["_connection"]["execute"]("\n                    CREATE TABLE idempotency (\n                        scope TEXT NOT NULL,\n                        idempotency_key TEXT NOT NULL,\n                        request_hash TEXT NOT NULL CHECK(length(request_hash) = 64),\n                        state TEXT NOT NULL CHECK(state IN ('pending', 'complete')),\n                        owner TEXT NOT NULL,\n                        status_code INTEGER,\n                        response_json TEXT,\n                        updated_at REAL NOT NULL,\n                        expires_at REAL NOT NULL,\n                        PRIMARY KEY (scope, idempotency_key),\n                        CHECK (\n                            (state = 'pending' AND status_code IS NULL AND response_json IS NULL)\n                            OR\n                            (state = 'complete' AND status_code IS NOT NULL AND response_json IS NOT NULL)\n                        )\n                    )\n                    ")
+        make _ := self["_connection"]["execute"]("CREATE INDEX idempotency_expiry ON idempotency(state, expires_at)")
+    }
+    make _ := self["_connection"]["execute"]("PRAGMA user_version = " ++ text(self["SCHEMA_VERSION"]))
+    make _ := self["_connection"]["execute"]("COMMIT")
+    # py-except Exception
+    make _ := self["_connection"]["execute"]("ROLLBACK")
+    # py-stmt: raise
+}
+
+craft BackendStore__reserve(self, scope, key, request_hash) {
+    # Claim a new operation or return its cached/in-progress state.
+    if ((not scope) or (len(scope) > 64)) {
+        # py-stmt: raise ValueError('idempotency scope must contain 1..64 characters')
+    }
+    if ((not key) or (len(key) > 128)) {
+        # py-stmt: raise ValueError('idempotency key must contain 1..128 characters')
+    }
+    if ((not isinstance(request_hash, str)) or (len(request_hash) != 64) or any("(char not in '0123456789abcdef' for char in request_hash)")) {
+        # py-stmt: raise ValueError('request hash must be a lowercase SHA-256 hex digest')
+    }
+    make now := time["time"]()
+    make owner := os["urandom"](16)["hex"]()
+    # py-with: self._lock
+    make _ := self["_ensure_open"]()
+    make connection := self["_connection"]
+    make _ := connection["execute"]("BEGIN IMMEDIATE")
+    # py-try
+    make _ := connection["execute"]("DELETE FROM idempotency WHERE expires_at <= ?", [now])
+    make row := connection["execute"]("\n                    SELECT request_hash, state, owner, status_code, response_json, updated_at\n                    FROM idempotency\n                    WHERE scope = ? AND idempotency_key = ?\n                    ", [scope, key])["fetchone"]()
+    if (row != nothing) {
+        if (row["request_hash"] != request_hash) {
+            vary claim := IdempotencyClaim("conflict")
+        } else {
+            if (row["state"] == "complete") {
+                # py-try
+                make response := json["loads"](row["response_json"])
+                # py-except (TypeError, json.JSONDecodeError)
+                # py-stmt: raise BackendStoreError('cached response is corrupt') from error
+                vary claim := IdempotencyClaim("cached", int(row["status_code"]), response)
+            } else {
+                if ((float(row["updated_at"]) + self["lease_seconds"]) > now) {
+                    vary claim := IdempotencyClaim("pending")
+                } else {
+                    make _ := connection["execute"]("\n                            UPDATE idempotency\n                            SET owner = ?, updated_at = ?, expires_at = ?\n                            WHERE scope = ? AND idempotency_key = ? AND state = 'pending'\n                            ", [owner, now, (now + self["lease_seconds"]), scope, key])
+                    vary claim := IdempotencyClaim("claimed", owner)
+                }
+            }
+        }
+    } else {
+        vary count := int(connection["execute"]("SELECT COUNT(*) FROM idempotency")["fetchone"]()[0])
+        if (count >= self["max_rows"]) {
+            make evict_count := ((count - self["max_rows"]) + 1)
+            make stale := connection["execute"]("\n                            SELECT scope, idempotency_key\n                            FROM idempotency\n                            WHERE state = 'complete'\n                            ORDER BY updated_at ASC\n                            LIMIT ?\n                            ", [evict_count])["fetchall"]()
+            each item in stale {
+                make _ := connection["execute"]("DELETE FROM idempotency WHERE scope = ? AND idempotency_key = ?", [item["scope"], item["idempotency_key"]])
+            }
+        }
+        vary count := int(connection["execute"]("SELECT COUNT(*) FROM idempotency")["fetchone"]()[0])
+        if (count >= self["max_rows"]) {
+            # py-stmt: raise BackendStoreError('idempotency store is full')
+        }
+        make _ := connection["execute"]("\n                        INSERT INTO idempotency (\n                            scope, idempotency_key, request_hash, state, owner,\n                            status_code, response_json, updated_at, expires_at\n                        ) VALUES (?, ?, ?, 'pending', ?, NULL, NULL, ?, ?)\n                        ", [scope, key, request_hash, owner, now, (now + self["lease_seconds"])])
+        vary claim := IdempotencyClaim("claimed", owner)
+    }
+    make _ := connection["execute"]("COMMIT")
+    yield claim
+    # py-except Exception
+    make _ := connection["execute"]("ROLLBACK")
+    # py-stmt: raise
+}
+
+craft BackendStore__complete(self, scope, key, request_hash, owner, status_code, response) {
+    if (isinstance(status_code, bool) or (not isinstance(status_code, int)) or (not ((100 <= status_code) and (status_code <= 599)))) {
+        # py-stmt: raise ValueError('invalid HTTP status code')
+    }
+    if (not isinstance(response, dict)) {
+        # py-stmt: raise ValueError('idempotency response must be a JSON object')
+    }
+    # py-try
+    make rendered := json["dumps"](response, false, true, [",", ":"], false)
+    # py-except (TypeError, ValueError, RecursionError)
+    # py-stmt: raise BackendStoreError(f'response is not bounded JSON data: {error}') from error
+    if (len(rendered["encode"]("utf-8")) > ((4 * 1024) * 1024)) {
+        # py-stmt: raise BackendStoreError('idempotency response exceeds the 4 MiB storage limit')
+    }
+    make now := time["time"]()
+    # py-with: self._lock
+    make _ := self["_ensure_open"]()
+    make cursor := self["_connection"]["execute"]("\n                UPDATE idempotency\n                SET state = 'complete', status_code = ?, response_json = ?,\n                    updated_at = ?, expires_at = ?\n                WHERE scope = ? AND idempotency_key = ? AND request_hash = ?\n                    AND owner = ? AND state = 'pending'\n                ", [status_code, rendered, now, (now + self["retention_seconds"]), scope, key, request_hash, owner])
+    if (cursor["rowcount"] != 1) {
+        # py-stmt: raise BackendStoreError('idempotency claim expired or was replaced')
+    }
+}
+
+craft BackendStore__abandon(self, scope, key, owner) {
+    # py-with: self._lock
+    make _ := self["_ensure_open"]()
+    make _ := self["_connection"]["execute"]("\n                DELETE FROM idempotency\n                WHERE scope = ? AND idempotency_key = ? AND owner = ? AND state = 'pending'\n                ", [scope, key, owner])
+}
+
+craft BackendStore__ping(self) {
+    # py-with: self._lock
+    make _ := self["_ensure_open"]()
+    yield (self["_connection"]["execute"]("SELECT 1")["fetchone"]()[0] == 1)
+}
+
+craft BackendStore__storage_bytes(self) {
+    # Return the current size of the database and its SQLite sidecar files.
+    vary total := 0
+    each candidate in [self["path"], Path((str(self["path"]) + "-wal")), Path((str(self["path"]) + "-shm")), Path((str(self["path"]) + "-journal"))] {
+        # py-try
+        change total := (total + candidate["stat"]()["st_size"])
+        # py-except FileNotFoundError
+        continue
+    }
+    yield total
+}
+
+craft BackendStore__integrity_check(self) {
+    # py-with: self._lock
+    make _ := self["_ensure_open"]()
+    make row := self["_connection"]["execute"]("PRAGMA integrity_check")["fetchone"]()
+    yield str(row[0])
+}
+
+craft BackendStore__backup(self, destination) {
+    # Create and verify a consistent SQLite backup, then atomically publish it.
+    make target := Path(destination)["expanduser"]()["resolve"]()
+    make source := self["path"]["resolve"]()
+    if (target == source) {
+        # py-stmt: raise ValueError('backup destination must differ from the live database')
+    }
+    make _ := target["parent"]["mkdir"](true, true)
+    # py-assign: descriptor, temporary_name = tempfile.mkstemp(prefix=f'.{target.name}.', suffix='.tmp', dir=str(target.parent))
+    vary _tmp_assign := tempfile["mkstemp"]("." ++ text(target["name"]) ++ ".", ".tmp", str(target["parent"]))
+    make descriptor := _tmp_assign[0]
+    make temporary_name := _tmp_assign[1]
+    make _ := os["close"](descriptor)
+    make temporary := Path(temporary_name)
+    # py-try
+    # py-with: self._lock
+    make _ := self["_ensure_open"]()
+    make backup_connection := sqlite3["connect"](str(temporary), 5.0)
+    # py-try
+    make _ := self["_connection"]["backup"](backup_connection)
+    make result := backup_connection["execute"]("PRAGMA integrity_check")["fetchone"]()[0]
+    if (result != "ok") {
+        # py-stmt: raise BackendStoreError(f'backup integrity check failed: {result}')
+    }
+    # py-finally
+    make _ := backup_connection["close"]()
+    # py-with: temporary.open('rb+')
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary, target)
+    # py-try
+    vary directory_fd := os["open"](target["parent"], os["O_RDONLY"])
+    # py-except OSError
+    change directory_fd := nothing
+    if (directory_fd != nothing) {
+        # py-try
+        make _ := os["fsync"](directory_fd)
+        # py-finally
+        make _ := os["close"](directory_fd)
+    }
+    yield target
+    # py-except (OSError, sqlite3.Error)
+    # py-stmt: raise BackendStoreError(f'cannot create database backup: {error}') from error
+    # py-finally
+    # py-try
+    make _ := temporary["unlink"]()
+    # py-except FileNotFoundError
+    # pass
+}
+
+craft BackendStore__close(self) {
+    # py-with: self._lock
+    if self["_closed"] {
+        yield nothing
+    }
+    make _ := self["_connection"]["close"]()
+    # py-assign: self._closed = True
+    vary _tmp_assign := true
+}
+
+craft BackendStore___ensure_open(self) {
+    if self["_closed"] {
+        # py-stmt: raise BackendStoreError('backend database is closed')
+    }
+}

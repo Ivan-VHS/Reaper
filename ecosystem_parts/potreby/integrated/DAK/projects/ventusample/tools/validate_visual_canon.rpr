@@ -1,0 +1,76 @@
+# Converted from Python: integrated/DAK/projects/ventusample/tools/validate_visual_canon.py
+# Target language: Reaper (.rpr)
+
+# Validate UI source colors against the Duck Sovereign Canon.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+make ALLOWED := ["#F4F8FD", "#0F2A45", "#EAF1FA", "#173A5E", "#122C45", "#E8EDF2", "#314B66", "#D0DCE8", "#4D6177", "#B3C4D6", "#004E98", "#70A5FF", "#1A5FDB", "#8AB6FF", "#071A2D", "#B5122D", "#FF7B86", "#9C1026", "#FF9AA2", "#CAD8E8", "#31516F", "#D9E8FF", "#244F82", "#6B7C90", "#9BAFC4", "#FFFFFF", "#F4F6FA", "#0039A6", "#0A1E46", "#D52B1E", "#B51A10"]
+make HEX := re["compile"]("#[0-9A-Fa-f]{6}\\b")
+make RGB := re["compile"]("\\bRGB\\(\\s*(\\d{1,3})\\s*,\\s*(\\d{1,3})\\s*,\\s*(\\d{1,3})\\s*\\)", re["IGNORECASE"])
+make AAA_TEXT_PAIRS := [["#0A1E46", "#F4F6FA"], ["#0039A6", "#F4F6FA"], ["#FFFFFF", "#0039A6"], ["#FFFFFF", "#0A1E46"], ["#122C45", "#F4F8FD"], ["#E8EDF2", "#071A2D"], ["#FFFFFF", "#004E98"], ["#071A2D", "#70A5FF"]]
+craft rgb_hex(red, green, blue) {
+    make values := tuple("(int(item) for item in (red, green, blue))")
+    if any("(item < 0 or item > 255 for item in values)") {
+        # py-stmt: raise ValueError(f'RGB component outside 0..255: {values}')
+    }
+    yield ("#" + ""["join"]("(f'{item:02X}' for item in values)"))
+}
+
+craft luminance(color) {
+    make channels := "[int(color[index:index + 2], 16) / 255 for index in (1, 3, 5)]"
+    make linear := "[channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4 for channel in channels]"
+    yield (((0.2126 * linear[0]) + (0.7152 * linear[1])) + (0.0722 * linear[2]))
+}
+
+craft contrast_ratio(foreground, background) {
+    # py-assign: first, second = sorted((luminance(foreground), luminance(background)), reverse=True)
+    vary _tmp_assign := sorted([luminance(foreground), luminance(background)], true)
+    make first := _tmp_assign[0]
+    make second := _tmp_assign[1]
+    yield ((first + 0.05) / (second + 0.05))
+}
+
+craft inspect(path) {
+    make source := path["read_text"]("utf-8")
+    make found := "[value.upper() for value in HEX.findall(source)]"
+    each match_py in RGB["finditer"](source) {
+        make _ := found["append"](rgb_hex())
+    }
+    if (not found) {
+        # py-stmt: raise ValueError(f'{path}: no explicit UI color declarations found')
+    }
+    make invalid := sorted((set(found) - ALLOWED))
+    if invalid {
+        # py-stmt: raise ValueError(f"{path}: non-canonical UI colors: {', '.join(invalid)}")
+    }
+    yield found
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("files", "+", Path, "UI theme source files to inspect")
+    make args := parser["parse_args"]()
+    # py-try
+    each path in args["files"] {
+        make colors := inspect(path)
+        emit "OK " ++ text(path) ++ ": " ++ text(len(colors)) ++ " canonical color declarations"
+    }
+    each _item in AAA_TEXT_PAIRS {
+        make ratio := contrast_ratio(foreground, background)
+        if (ratio < 7.0) {
+            # py-stmt: raise ValueError(f'required AAA text pair failed: {foreground} on {background} = {ratio:.2f}:1')
+        }
+    }
+    emit "OK canonical ordinary-text pairs satisfy WCAG AAA (7:1)"
+    # py-except (OSError, UnicodeError, ValueError)
+    emit "ERROR: " ++ text(error)
+    yield 1
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

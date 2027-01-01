@@ -1,0 +1,113 @@
+# DAK ANTHEM service manifest policy conformance.
+# Tree-walk and VM execution must remain side-effect free.
+import "../policy/service_manifest.rpr" as anthem
+
+make bus := [
+    "anthem-bus", "/usr/libexec/anthem-bus", "enabled", "required",
+    3, 60000, 5000, 5000, 33554432, 64, []
+]
+make guard := [
+    "anthem-guard", "/usr/libexec/anthem-guard", "enabled", "required",
+    3, 60000, 5000, 5000, 33554432, 64, ["anthem-bus"]
+]
+make power := [
+    "anthem-power", "/usr/libexec/anthem-power", "enabled", "required",
+    3, 60000, 5000, 5000, 16777216, 32, ["anthem-bus"]
+]
+make context := [
+    "anthem-context", "/usr/libexec/anthem-context", "enabled", "optional",
+    2, 30000, 3000, 5000, 16777216, 32, ["anthem-power", "anthem-guard"]
+]
+make compositor := [
+    "anthem-compositor", "/usr/libexec/anthem-compositor", "enabled", "required",
+    3, 60000, 5000, 5000, 67108864, 64, ["anthem-bus", "anthem-guard", "anthem-power"]
+]
+make updater := [
+    "anthem-update", "/usr/libexec/anthem-update", "enabled", "optional",
+    1, 300000, 10000, 10000, 33554432, 16, ["anthem-bus", "anthem-guard"]
+]
+
+make catalog := [context, compositor, updater, power, guard, bus]
+assert(anthem["service_descriptor_valid"](bus), "bus descriptor is valid")
+assert(anthem["service_descriptor_valid"](context), "optional context descriptor is valid")
+assert(anthem["service_manifest_valid"](catalog), "six service catalog is valid")
+
+make graph_result := anthem["service_manifest_graph"](catalog)
+assert(graph_result[0] == "OK", "manifest produces a dependency graph")
+assert(graph_result[1][0] == "reaper.kernel.graph.v1", "service graph uses the existing bounded graph contract")
+make order := anthem["service_startup_order"](catalog)
+assert(order[0] == "OK", "acyclic manifest produces startup order")
+assert(order[1] == ["anthem-bus", "anthem-power", "anthem-guard", "anthem-context", "anthem-compositor", "anthem-update"], "dependencies start before their consumers in stable manifest order")
+
+assert(anthem["service_start_decision"](bus, true, false, false) == "start-policy-only", "enabled and dependency-ready service may be planned")
+assert(anthem["service_start_decision"](bus, false, false, false) == "wait-for-dependencies", "service waits when a dependency is not ready")
+assert(anthem["service_start_decision"](bus, true, true, false) == "already-active", "active service is not started twice")
+assert(anthem["service_start_decision"](bus, true, false, true) == "failed-needs-review", "failed service is not blindly restarted")
+make disabled_optional := [
+    "anthem-optional", "/usr/libexec/anthem-optional", "disabled", "optional",
+    0, 1000, 1000, 1000, 1048576, 1, []
+]
+assert(anthem["service_start_decision"](disabled_optional, true, false, false) == "disabled", "disabled optional service remains stopped")
+
+assert(anthem["service_restart_decision"](bus, 0, 0) == ["stopped", 0], "clean exit is not retried")
+assert(anthem["service_restart_decision"](bus, 1, 0) == ["restart", 1], "failure within retry budget requests one restart")
+assert(anthem["service_restart_decision"](bus, 1, 3) == ["failed", 3], "finite retry limit is enforced")
+
+assert(anthem["service_readiness_decision"](bus, "starting", true, false) == "ready-policy-only", "successful readiness probe admits service")
+assert(anthem["service_readiness_decision"](bus, "starting", false, false) == "wait-for-readiness", "pending readiness remains pending before deadline")
+assert(anthem["service_readiness_decision"](bus, "starting", false, true) == "fail-required-service", "required service timeout fails closed")
+assert(anthem["service_readiness_decision"](context, "starting", false, true) == "degrade-optional-service", "optional service timeout degrades without claiming readiness")
+assert(anthem["service_readiness_decision"](bus, "running", true, false) == "reject-invalid-state", "readiness is only accepted during starting state")
+
+assert(anthem["service_shutdown_decision"](bus, "running", false) == "request-stop", "running service receives a stop request")
+assert(anthem["service_shutdown_decision"](bus, "stopping", false) == "wait", "shutdown waits within the deadline")
+assert(anthem["service_shutdown_decision"](bus, "stopping", true) == "terminate-after-timeout", "shutdown timeout produces a bounded escalation decision")
+
+make duplicate := [bus, bus]
+assert(not anthem["service_manifest_valid"](duplicate), "duplicate service IDs are rejected")
+make missing_dependency := [
+    ["anthem-logger", "/usr/libexec/anthem-logger", "enabled", "required",
+     1, 1000, 1000, 1000, 1048576, 8, ["anthem-absent"]]
+]
+assert(not anthem["service_manifest_valid"](missing_dependency), "unknown dependencies are rejected")
+make cycle_a := [
+    "anthem-cycle-a", "/usr/libexec/anthem-cycle-a", "enabled", "required",
+    1, 1000, 1000, 1000, 1048576, 8, ["anthem-cycle-b"]
+]
+make cycle_b := [
+    "anthem-cycle-b", "/usr/libexec/anthem-cycle-b", "enabled", "required",
+    1, 1000, 1000, 1000, 1048576, 8, ["anthem-cycle-a"]
+]
+make cycle_order := anthem["service_startup_order"]([cycle_a, cycle_b])
+assert(cycle_order[0] == "ERR", "dependency cycle is rejected by the existing graph policy")
+
+make bad_restart := [
+    "anthem-bad", "/usr/libexec/anthem-bad", "enabled", "required",
+    11, 1000, 1000, 1000, 1048576, 8, []
+]
+assert(not anthem["service_descriptor_valid"](bad_restart), "restart limit above ten is rejected")
+make bad_timeout := [
+    "anthem-bad", "/usr/libexec/anthem-bad", "enabled", "required",
+    1, 1000, 0, 1000, 1048576, 8, []
+]
+assert(not anthem["service_descriptor_valid"](bad_timeout), "zero shutdown timeout is rejected")
+make required_disabled := [
+    "anthem-required", "/usr/libexec/anthem-required", "disabled", "required",
+    1, 1000, 1000, 1000, 1048576, 8, []
+]
+assert(not anthem["service_descriptor_valid"](required_disabled), "required service cannot be disabled")
+make duplicate_dependencies := [
+    "anthem-bad", "/usr/libexec/anthem-bad", "enabled", "required",
+    1, 1000, 1000, 1000, 1048576, 8, ["anthem-bus", "anthem-bus"]
+]
+assert(not anthem["service_descriptor_valid"](duplicate_dependencies), "duplicate dependency edges are rejected")
+
+vary oversized_catalog := []
+vary index := 0
+loop while index < 65 {
+    change oversized_catalog := push(oversized_catalog, bus)
+    change index := index + 1
+}
+assert(not anthem["service_manifest_valid"](oversized_catalog), "manifest over 64 services is rejected")
+
+emit "DAK_ANTHEM_SERVICE_MANIFEST:PASS"

@@ -1,0 +1,19 @@
+# Metadata-only Reaper tests. No network or device access.
+import "../specs/system/download_center.rpr" as downloads
+assert(downloads["native_download_decision"]("dak-iso","desktop","x86_64",true,true,false) == "allow-download-only", "qualified desktop DAK image")
+assert(downloads["native_download_decision"]("dak-iso","android","arm64",true,true,false) == "deny-device-mismatch", "never offer a PC image to Android")
+assert(downloads["native_download_decision"]("dak-iso","desktop","arm64",true,true,false) == "deny-architecture-mismatch", "reject unsupported DAK architecture")
+assert(downloads["native_download_decision"]("anthem-apk","android","arm64",true,true,true) == "allow-download-only", "signed ARM64 Android APK")
+assert(downloads["native_download_decision"]("anthem-apk","android","x86_64",true,true,true) == "allow-download-only", "signed x86_64 Android APK")
+assert(downloads["native_download_decision"]("anthem-apk","android","arm64",true,true,false) == "deny-no-signature", "reject unsigned Android APK")
+assert(downloads["native_download_decision"]("anthem-apk","ios","arm64",true,true,true) == "deny-device-mismatch", "never offer Android APK to iOS")
+assert(downloads["native_download_decision"]("anthem-apk","android","arm64",false,true,true) == "deny-not-published", "never invent an unpublished release")
+assert(downloads["native_download_decision"]("anthem-apk","android","arm64",true,false,true) == "deny-no-checksum", "reject unverified package")
+assert(downloads["pwa_decision"](true,true) == "allow-web-app-only", "supported PWA profile")
+assert(downloads["pwa_decision"](false,true) == "deny-browser-unavailable", "unsupported browser profile")
+assert(downloads["operation_allowed"]("download"), "download operation allowed")
+assert(downloads["operation_allowed"]("verify"), "integrity verification allowed")
+assert(not downloads["operation_allowed"]("flash"), "raw flashing forbidden")
+assert(not downloads["operation_allowed"]("install"), "device installation forbidden")
+assert(not downloads["operation_allowed"]("unlock-bootloader"), "bootloader changes forbidden")
+emit "DAK Download Center Reaper contracts passed."

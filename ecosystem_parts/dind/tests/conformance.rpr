@@ -1,0 +1,141 @@
+# DIND deterministic Reaper conformance suite.
+import "../src/domain/project.rpr" as projects
+import "../src/timeline/timeline.rpr" as timeline
+import "../src/animation/keyframes.rpr" as animation
+import "../src/animation/storyboard.rpr" as storyboard
+import "../src/animation/exposure.rpr" as exposure
+import "../src/animation/rig.rpr" as rig
+import "../src/render/compositor.rpr" as compositor
+import "../src/render/pipeline.rpr" as render
+import "../src/ui/shell.rpr" as shell
+import "../src/quality/gates.rpr" as quality
+import "../src/animation/optical_profiles.rpr" as optics
+import "../src/audio/cues.rpr" as audio
+import "../src/vfx/point_particles.rpr" as particles
+
+make project_ok := projects["dind_project_create"]("fixture-01", "Conformance Fixture", 1920, 1080, 24, 1, 240, "ACEScg")
+assert(project_ok[0] == "OK", "valid project must be accepted")
+assert(projects["dind_project_valid"](project_ok[1]), "created project must validate")
+assert(projects["dind_project_create"]("../unsafe", "Bad", 1920, 1080, 24, 1, 240, "ACEScg")[0] == "ERR", "path-like project id must be rejected")
+assert(projects["dind_project_create"]("bad-rate", "Bad", 1920, 1080, 240, 1, 240, "ACEScg")[0] == "ERR", "out-of-range project rate must fail")
+
+make clips := [
+    ["clip-a", "asset-a", "video", 0, 120, 0, 0, true],
+    ["clip-b", "asset-b", "video", 120, 120, 0, 0, true]
+]
+assert(timeline["dind_timeline_validate"](clips, 240, 8)[0] == "OK", "adjacent clips must validate")
+assert(timeline["dind_timeline_validate"]([["clip-a", "asset-a", "video", 200, 60, 0, 0, true]], 240, 8)[0] == "ERR", "clip extending past duration must fail")
+assert(timeline["dind_timeline_validate"]([clips[0], clips[0]], 240, 8)[0] == "ERR", "duplicate clip ids must fail")
+make overlaps := timeline["dind_timeline_overlap_pairs"]([
+    ["clip-a", "asset-a", "video", 0, 100, 0, 0, true],
+    ["clip-b", "asset-b", "video", 50, 100, 0, 0, true]
+])
+assert(overlaps[0] == "OK" and size(overlaps[1]) == 1, "same-track overlap must be detected")
+assert(timeline["dind_frame_to_seconds"](120, 24, 1)[1] == 5, "frame-to-time conversion must be correct")
+
+make keys := [[0, 0, "linear"], [24, 240, "smoothstep"]]
+assert(animation["dind_keyframes_valid"](keys), "keyframe channel must validate")
+assert(animation["dind_keyframes_evaluate"](keys, 0)[1] == 0, "first key must hold at its frame")
+assert(animation["dind_keyframes_evaluate"](keys, 24)[1] == 240, "last key must be reached")
+assert(animation["dind_keyframes_evaluate"](keys, 12)[1] == 120, "smoothstep midpoint must be symmetric")
+assert(not animation["dind_keyframes_valid"]([[12, 0, "linear"], [12, 1, "linear"]]), "duplicate keyframe times must fail")
+assert(animation["dind_ease_value"]("ease_in", 5000)[1] == 2500, "ease-in fixed-point result must match")
+
+make exposure_cells := [
+    ["cell-001", "hero-0001", 0, 0, 2, "key", "hero"],
+    ["cell-002", "hero-0002", 0, 2, 2, "breakdown", "hero"],
+    ["cell-003", "hero-0002", 0, 4, 4, "hold", "hero"],
+    ["cell-004", "bg-0001", 1, 0, 8, "hold", "background"]
+]
+assert(exposure["dind_exposure_sheet_validate"](exposure_cells, 240, 8)[0] == "OK", "valid exposure sheet must pass")
+assert(exposure["dind_exposure_lookup"](exposure_cells, 0, 5)[1][1] == "hero-0002", "held cel must resolve at requested frame")
+assert(exposure["dind_exposure_sheet_validate"]([exposure_cells[0], exposure_cells[0]], 240, 8)[0] == "ERR", "overlapping cells on same layer must fail")
+assert(exposure["dind_douga_schedule"](0, 8, 2)[1] == [0, 2, 4, 6, 8], "douga schedule must include both endpoints")
+
+make humanoid_rig := {
+    "schema": "dind.rig.v1",
+    "rig_id": "humanoid-a",
+    "joints": ["hip", "knee", "ankle"],
+    "bones": [["hip", "knee", 1000, 100], ["knee", "ankle", 1000, 100]]
+}
+make pose_a := {"hip": [0, 0, 0], "knee": [1000, 0, 0], "ankle": [2000, 0, 0]}
+make pose_b := {"hip": [0, 0, 0], "knee": [1100, 0, 0], "ankle": [2100, 0, 0]}
+make pose_bad := {"hip": [0, 0, 0], "knee": [1200, 0, 0], "ankle": [2000, 0, 0]}
+assert(rig["dind_rig_valid"](humanoid_rig), "authored humanoid rig must validate")
+assert(rig["dind_pose_valid"](humanoid_rig, pose_a), "pose inside authored bone tolerances must pass")
+assert(not rig["dind_pose_valid"](humanoid_rig, pose_bad), "pose violating bone-length constraints must fail")
+assert(rig["dind_pose_temporal_check"](humanoid_rig, pose_a, pose_b, 200)[0] == "OK", "continuous pose delta must pass")
+assert(rig["dind_pose_temporal_check"](humanoid_rig, pose_a, pose_b, 50)[0] == "ERR", "excessive pose delta must fail")
+
+make shot := ["shot-01", "scene-01", 0, 120, "Character enters the rain-soaked street", "helios-44-2", "tracking", ["hero"]]
+assert(storyboard["dind_shot_valid"](shot, 240), "valid shot must pass")
+assert(storyboard["dind_lens_note"]("helios-44-2")[0] == "OK", "Helios lens metadata must resolve")
+assert(storyboard["dind_storyboard_validate"]([shot], 240)[0] == "OK", "valid storyboard must pass")
+
+make nodes := [
+    ["source", "image-source", "asset-a", true, "final"],
+    ["grade", "color-grade", "acescg", true, "final"],
+    ["comp", "composite", "scene", true, "final"],
+    ["output", "output", "master", true, "final"]
+]
+make edges := [[0, 1], [1, 2], [2, 3]]
+make graph := compositor["dind_graph_validate"](nodes, edges)
+assert(graph[0] == "OK", "acyclic graph must pass")
+assert(graph[1][3] == ["source", "grade", "comp", "output"], "graph order must be deterministic")
+assert(compositor["dind_graph_validate"](nodes, [[0, 1], [1, 2], [2, 1], [2, 3]])[0] == "ERR", "cyclic graph must fail")
+assert(compositor["dind_graph_validate"]([nodes[0], nodes[1]], [[0, 1]])[0] == "ERR", "graph without output must fail")
+
+make profile := render["dind_render_profile_create"](1920, 1080, 24, 1, 16, "exr_sequence", "ACEScg", false, 90)
+assert(profile[0] == "OK", "valid EXR profile must pass")
+assert(render["dind_render_profile_create"](1920, 1080, 24, 1, 8, "hevc", "Rec.2020", true, 90)[0] == "ERR", "8-bit HDR profile must fail")
+make requirements := render["dind_render_requirements"](profile[1], nodes)
+assert(requirements[0] == "OK" and contains(requirements[1], "color.aces"), "ACES must require an ACES host capability")
+make blocked_plan := render["dind_render_plan"](project_ok[1], clips, 8, nodes, edges, profile[1], [])
+assert(blocked_plan[0] == "BLOCKED", "render must block without explicit host capabilities")
+assert(blocked_plan[2].render_started == false, "preflight must not claim execution")
+make ready_plan := render["dind_render_plan"](project_ok[1], clips, 8, nodes, edges, profile[1], requirements[1])
+assert(ready_plan[0] == "READY_TO_SUBMIT", "capability-complete plan may be submitted")
+assert(render["dind_render_execution_result"](ready_plan[2], {"state": "completed"})[0] == "ERR", "completion without artifact ref must fail")
+
+make shell_model := shell["dind_studio_shell_model"]()
+assert(shell["dind_studio_shell_valid"](shell_model), "semantic shell must validate")
+assert(shell["dind_studio_page_valid"]("ai-generation"), "AI generation workspace is registered")
+assert(shell["dind_studio_page_valid"]("prompt-lab"), "prompt lab workspace is registered")
+assert(shell["dind_studio_page_valid"]("sprite-atlas"), "sprite atlas workspace is registered")
+assert(shell["dind_native_ui_status"]() == "semantic-shell-defined-native-gui-host-required", "shell must not claim a native GUI")
+assert(shell["dind_studio_action_decision"]("render", "submit-render", [], true) == "deny-capability", "render without capability must be denied")
+assert(shell["dind_studio_action_decision"]("render", "submit-render", ["render.submit"], false) == "deny-confirmation-required", "render must require confirmation")
+
+make empty_evidence := {
+    "reaper_parse_check": false, "reaper_typecheck": false, "conformance_suite": false,
+    "native_gui_host": false, "media_decode": false, "media_encode": false, "gpu_renderer": false,
+    "vfx_simulation": false, "aces_color_pipeline": false, "hdr_output": false,
+    "reproducible_build": false, "security_review": false, "performance_budget": false,
+    "crash_recovery": false, "human_release_review": false,
+    "ai_model_host": false, "controlnet_reference_validation": false,
+    "temporal_consistency": false, "frame_sequence_export": false,
+    "sprite_atlas_export": false
+}
+assert(quality["dind_release_gate"](empty_evidence)[0] == "BLOCKED", "release gate must block missing evidence")
+assert(quality["dind_readiness_summary"]().production_ready == false, "foundation must not claim production readiness")
+
+# Imported archive port: optical presets, editorial audio and bounded particle motion.
+assert(optics["dind_optical_catalogue_valid"](), "optical preset catalogue must validate")
+make helios := optics["dind_optical_profile_summary"]("helios-44-2")
+assert(helios[0] == "OK" and helios[1][1] == 58 and helios[1][2] == 2, "Helios-44-2 optical metadata must resolve")
+make unknown_lens := optics["dind_optical_profile_summary"]("unknown-lens")
+assert(unknown_lens[0] == "ERR", "unknown optical profile must fail closed")
+
+make dialogue_cue := audio["dind_audio_cue_new"]("dlg-001", 12, 48, 1.0, 0.0, true)
+make dialogue_track := audio["dind_audio_track_new"]("A-DLG", "dialogue", 48000, 2, false, false, [dialogue_cue])
+assert(audio["dind_audio_track_valid"](dialogue_track, 240), "dialogue cue track must validate")
+assert(not audio["dind_audio_track_valid"](audio["dind_audio_track_new"]("A-DLG", "dialogue", 48000, 2, false, false, [dialogue_cue, dialogue_cue]), 240), "duplicate audio cue IDs must fail")
+
+make spark := particles["dind_point_particle_new"]("spark-001", 0, 0, 2, 4, 10, 3)
+make spark_position := particles["dind_point_particle_position"](spark, 1)
+assert(spark_position[0] == "OK" and spark_position[1][0] == 2 and spark_position[1][1] == 9, "point-particle kinematics must be deterministic")
+assert(particles["dind_point_particle_alive"](spark, 2), "particle remains alive before its lifetime ends")
+assert(not particles["dind_point_particle_alive"](spark, 3), "particle expires at its lifetime")
+assert(not particles["dind_point_particle_valid"](particles["dind_point_particle_new"]("bad-spark", 0, 0, 1, 1, 10, 0)), "particle lifetime must be positive")
+
+emit "DIND_CONFORMANCE_OK"

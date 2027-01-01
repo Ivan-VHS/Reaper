@@ -1,0 +1,117 @@
+# Converted from Python: source-portfolio/Pytyliki/tests/test_omega_null_contract.py
+# Target language: Reaper (.rpr)
+
+# Contract regression tests for the Omega-Null research profile.
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str((ROOT / "tools")))
+# py-import: from validate_omega_null import validate_data, validate_profile
+# class OmegaNullContractTests(unittest.TestCase)
+# @classmethod
+craft OmegaNullContractTests__setUpClass(cls) {
+    # py-assign: errors, data = validate_profile(ROOT / 'omega-null' / 'omega-null.v0.json')
+    vary _tmp_assign := validate_profile(((ROOT / "omega-null") / "omega-null.v0.json"))
+    make errors := _tmp_assign[0]
+    make data := _tmp_assign[1]
+    if errors {
+        # py-stmt: raise AssertionError('\n'.join(errors))
+    }
+    # py-stmt: assert data is not None
+    # py-assign: cls.data = data
+    change _tmp_assign := data
+}
+
+craft OmegaNullContractTests__test_twenty_source_markers_are_preserved_and_normalized(self) {
+    make _ := self["assertEqual"](len(self["data"]["marker_semantics"]), 20)
+    make _ := self["assertEqual"](len("{item['marker'] for item in self.data['marker_semantics']}"), 20)
+    make _ := self["assertEqual"](len("{item['normalized'] for item in self.data['marker_semantics']}"), 20)
+}
+
+craft OmegaNullContractTests__test_operation_catalog_is_explicit_and_not_marked_shipped(self) {
+    make _ := self["assertEqual"](len(self["data"]["operation_catalog"]), 12)
+    each operation in self["data"]["operation_catalog"] {
+        # py-with: self.subTest(operation=operation['id'])
+        make _ := self["assertTrue"](operation["target"])
+        make _ := self["assertTrue"](operation["effect"])
+        make _ := self["assertTrue"](operation["constraints"])
+        make _ := self["assertNotEqual"](operation["status"], "implemented")
+    }
+}
+
+craft OmegaNullContractTests__test_quantum_measurement_does_not_force_outcomes(self) {
+    make op := next("(item for item in self.data['operation_catalog'] if item['id'] == 'quantum.measure')")
+    make _ := self["assertIn"]("measurement", op["effect"])
+    make _ := self["assertIn"]("force a chosen outcome", " "["join"](op["constraints"])["lower"]())
+}
+
+craft OmegaNullContractTests__test_time_replay_is_not_physical_time_travel(self) {
+    make op := next("(item for item in self.data['operation_catalog'] if item['id'] == 'chrono.replay')")
+    make constraints := " "["join"](op["constraints"])["lower"]()
+    make _ := self["assertIn"]("external physical events", constraints)
+    make _ := self["assertIn"]("earlier real time", constraints)
+}
+
+craft OmegaNullContractTests__test_fabrication_requires_real_process_inputs(self) {
+    make op := next("(item for item in self.data['operation_catalog'] if item['id'] == 'fabrication.plan')")
+    make text := " "["join"](op["constraints"])["lower"]()
+    make _ := self["assertIn"]("feedstock", text)
+    make _ := self["assertIn"]("operator approval", text)
+}
+
+craft OmegaNullContractTests__test_bci_requires_consent(self) {
+    make op := next("(item for item in self.data['operation_catalog'] if item['id'] == 'bci.capture')")
+    make _ := self["assertIn"]("consent", " "["join"](op["constraints"])["lower"]())
+}
+
+craft OmegaNullContractTests__test_target_operations_require_named_capabilities(self) {
+    each operation in self["data"]["operation_catalog"] {
+        # py-with: self.subTest(operation=operation['id'])
+        if ("target" in operation["mode"]) {
+            make _ := self["assertNotEqual"](operation["required_capability"], "none")
+        }
+    }
+}
+
+craft OmegaNullContractTests__test_fabrication_requires_operator_approval(self) {
+    make operation := next("(item for item in self.data['operation_catalog'] if item['id'] == 'fabrication.plan')")
+    make _ := self["assertTrue"](operation["operator_approval_required"])
+}
+
+craft OmegaNullContractTests__test_all_four_frameworks_are_mapped(self) {
+    make _ := self["assertEqual"]("{item['id'] for item in self.data['frameworks']}", ["aegis-shield", "chrono-weave", "matter-forge", "mind-link"])
+}
+
+craft OmegaNullContractTests__test_experimental_domains_map_to_named_modules(self) {
+    make _ := self["assertGreaterEqual"](len(self["data"]["research_domains"]), 9)
+    each domain in self["data"]["research_domains"] {
+        make _ := self["assertTrue"](domain["module"]["startswith"]("pyty."))
+    }
+}
+
+craft OmegaNullContractTests__test_three_verification_gates_are_ordered(self) {
+    make ids := "[item['id'] for item in self.data['engineering_practices']['verification_gates']]"
+    make _ := self["assertEqual"](ids, ["syntax_type_effect", "model_invariants", "physical_target_qualification"])
+}
+
+craft OmegaNullContractTests__test_no_physical_reality_mutation_api(self) {
+    make access := self["data"]["access_model"]
+    make _ := self["assertTrue"](access["deny_by_default"])
+    make _ := self["assertTrue"](access["no_implicit_hardware_access"])
+    make _ := self["assertTrue"](access["no_reality_mutation_api"])
+}
+
+craft OmegaNullContractTests__test_missing_quantum_safety_constraint_is_rejected(self) {
+    make broken := copy["deepcopy"](self["data"])
+    make op := next("(item for item in broken['operation_catalog'] if item['id'] == 'quantum.measure')")
+    # py-assign: op['constraints'] = ['Return one result.']
+    vary _tmp_assign := ["Return one result."]
+    make _ := self["assertTrue"](any("('forced measurement outcomes' in error for error in validate_data(broken))"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

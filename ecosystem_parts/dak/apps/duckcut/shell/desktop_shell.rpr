@@ -1,0 +1,6 @@
+# DuckCut keeps the default editing path to three visible regions.
+export craft desktop_layout(width) {
+    when kind(width) != "number" or width < 640 { yield ["err", "DC-Shell-0001", "window is too narrow"] }
+    when width < 1000 { yield ["ok", ["compact", 1, "inspector-drawer"]] }
+    yield ["ok", ["wide", 3, "timeline-and-inspector"]]
+}

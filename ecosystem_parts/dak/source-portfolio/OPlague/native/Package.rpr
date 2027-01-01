@@ -1,0 +1,17 @@
+# Converted from Swift: source-portfolio/OPlague/native/Package.swift
+# Target language: Reaper (.rpr)
+
+# swift-tools-version: 6.0
+# swift: import PackageDescription
+
+vary package := Package(
+    # swift: name: "OPlagueNativeInspection",
+    # swift: products: [
+        # swift: .library(name: "OPlagueSwift", targets: ["OPlagueSwift"])
+    # swift: ],
+    # swift: targets: [
+        # swift: .target(name: "OPlagueCore", publicHeadersPath: "include"),
+        # swift: .target(name: "OPlagueSwift", dependencies: ["OPlagueCore"]),
+        # swift: .testTarget(name: "OPlagueSwiftTests", dependencies: ["OPlagueSwift"])
+    # swift: ]
+# swift: )

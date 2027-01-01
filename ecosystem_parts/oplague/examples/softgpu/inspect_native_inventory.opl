@@ -1,0 +1,40 @@
+oplague 1;
+
+workspace "pytyliki-native-gpu-inventory" {
+    root ".";
+    max_files 1;
+    max_file_bytes 65536;
+}
+
+policy "native-gpu-read-only-review" {
+    mode read_only;
+    require_signature false;
+}
+
+inspect config "pytyliki-gpu-backend-report.json" as gpu;
+
+require gpu.string("schema") == "pytyliki.gpu-backend-inventory.v1";
+require gpu.string("provider") == "pytyliki-gpu-probe";
+require gpu.string("cpu_backend") == "cpu-simd-parallel";
+require gpu.integer("cpu_simd_feature_bits") >= 0;
+require gpu.integer("cpu_simd_feature_bits") <= 7;
+require gpu.integer("logical_processors") > 0;
+require gpu.integer("recommended_workers") > 0;
+require gpu.integer("recommended_workers") <= 32;
+require gpu.integer("native_provider_count") >= 0;
+require gpu.integer("native_provider_count") <= 3;
+require gpu.integer("hardware_provider_count") >= 0;
+require gpu.integer("hardware_provider_count") <= 3;
+require gpu.integer("software_provider_count") >= 1;
+require gpu.boolean("vulkan_available") == false or
+        gpu.boolean("vulkan_hardware_accelerated") == true or
+        gpu.string("vulkan_device_type") == "cpu_software" or
+        gpu.string("vulkan_device_type") == "other" or
+        gpu.string("vulkan_device_type") == "virtual_gpu";
+require gpu.boolean("cuda_driver_available") == false or
+        gpu.integer("cuda_driver_device_memory_bytes") > 0;
+require gpu.boolean("d3d12_warp_software_adapter") == false or
+        gpu.boolean("d3d12_hardware_accelerated") == false;
+require gpu.boolean("controls_performed") == false;
+
+report json;

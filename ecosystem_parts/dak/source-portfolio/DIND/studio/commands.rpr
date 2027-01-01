@@ -1,0 +1,47 @@
+# Stable command identifiers used by menus, shortcuts and command search.
+export craft command_catalog() {
+    yield [
+        ["project.new", "Create project"],
+        ["project.open", "Open project"],
+        ["project.save", "Save project"],
+        ["edit.undo", "Undo"],
+        ["edit.redo", "Redo"],
+        ["timeline.split", "Split clip at playhead"],
+        ["timeline.ripple_delete", "Ripple delete"],
+        ["timeline.zoom_fit", "Fit timeline"],
+        ["animation.add_keyframe", "Add keyframe"],
+        ["animation.exposure_hold", "Set exposure hold"],
+        ["generation.prompt_to_video", "Create video from prompt"],
+        ["generation.analyze_prompt", "Analyze prompt and content profile"],
+        ["generation.plan_sequence", "Build scenes and shot plan"],
+        ["generation.run_all", "Generate complete video sequence"],
+        ["generation.generate_shot", "Generate selected shot"],
+        ["generation.regenerate_shot", "Regenerate selected shot"],
+        ["generation.continue_shot", "Continue video from selected shot"],
+        ["generation.generate_voiceover", "Generate voiceover"],
+        ["generation.generate_music", "Generate soundtrack"],
+        ["generation.generate_sfx", "Generate sound effects"],
+        ["generation.generate_subtitles", "Generate and align subtitles"],
+        ["generation.compile_feature_film", "Compile full cinematic production"],
+        ["generation.edit_character_bible", "Edit canonical character bible"],
+        ["generation.edit_world_bible", "Edit canonical world bible"],
+        ["generation.set_creative_direction", "Set project creative direction"],
+        ["generation.supervise_storyboard", "Review storyboard and animatic coverage"],
+        ["generation.review_temporal_qc", "Review identity, anatomy and temporal QC"],
+        ["generation.run_targeted_repair", "Repair selected failed QC metrics"],
+        ["generation.open_finishing_profile", "Open cinema finishing profile"],
+        ["generation.provider_settings", "Open model provider settings"],
+        ["generation.review_output", "Review generated output"],
+        ["generation.cancel", "Cancel generation request"],
+        ["render.enqueue", "Add render job"],
+        ["render.cancel", "Cancel render job"],
+        ["delivery.validate", "Validate delivery"]
+    ]
+}
+
+export craft command_known(command_id) {
+    each command in command_catalog() {
+        when command[0] == command_id { yield true }
+    }
+    yield false
+}

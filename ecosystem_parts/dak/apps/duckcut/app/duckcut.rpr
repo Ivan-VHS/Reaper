@@ -1,0 +1,18 @@
+# DuckCut v1 — application admission and reference entry point.
+import "../core/project.rpr" as project
+import "../core/render.rpr" as render
+import "../shell/desktop_shell.rpr" as shell
+
+make sample_project := [
+    "duckcut.project.v1", "Новый проект", 1920, 1080, 30,
+    [["video-1", "video", "Видео 1", []], ["audio-1", "audio", "Звук 1", []]],
+    ["mp4", "h264", "aac", 20, "medium"]
+]
+make layout := shell["desktop_layout"](1440)
+make output_extension := render["render_output_extension"](sample_project[6])
+
+when project["project_valid"](sample_project) and layout[0] == "ok" and output_extension[0] == "ok" {
+    emit "DUCKCUT_V1:READY"
+} otherwise {
+    emit "DUCKCUT_V1:FAIL"
+}

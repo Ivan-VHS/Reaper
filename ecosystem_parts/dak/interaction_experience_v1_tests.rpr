@@ -1,0 +1,14 @@
+import "dak/ui/interaction_experience_v1.rpr" as ux
+assert(size(ux["command_catalog"]()) == 9, "Duck shell palette")
+assert(ux["command_decision"]("workspace.switch", "duck.workspace.user", "user_session", false) == "dispatch-user-session-service", "workspace switch")
+assert(ux["command_decision"]("session.shutdown", "duck.session.control", "user_session", false) == "deny-confirmation", "shutdown confirmation")
+assert(not ux["command_valid"]("kernel.patch"), "no kernel patch action")
+assert(ux["workspace_profile_valid"](["studio", 3, true, false, 110]), "workspace profile")
+assert(not ux["workspace_profile_valid"](["", 3, true, false, 110]), "profile name required")
+assert(ux["focus_navigation_valid"]("launcher", "search"), "keyboard focus route")
+assert(not ux["focus_navigation_valid"]("desktop", "kernel"), "no privileged focus route")
+assert(ux["notification_policy"]("private_preview", true) == "hide-sensitive-content", "locked screen privacy")
+assert(ux["power_action_decision"]("shutdown", false, "duck.session.control") == "deny-confirmation", "power action confirmation")
+assert(ux["motion_duration"](240, true, false) == 0, "reduced motion")
+assert(ux["agent_capability_decision"]("kernel-write", "kernel.write", "kernel", true) == "deny-owner-only", "agent no kernel access")
+emit "DUCK_DESKTOP_INTERACTION_EXPERIENCE_V1:PASS"

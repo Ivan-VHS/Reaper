@@ -1,0 +1,278 @@
+# Converted from C#: engines/Ventu.MusicEngine/Dsp/VentuCore.Audio/SpectralCompressor.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System;
+
+# cs: namespace VentuCore.Audio;
+
+# / <summary>
+# / Eight-band offline compressor built from cascaded Linkwitz–Riley fourth-order
+# / crossovers. The detector links channels and applies a modest adjacent-band
+# / spreading term to approximate spectral masking.
+# / </summary>
+# cs: public sealed class SpectralCompressor : IOfflineAudioProcessor
+# cs: {
+    # cs: public const int BandCount = 8;
+    # cs: public const int CrossoverCount = BandCount - 1;
+
+    # cs: private static readonly double[] ThresholdOffsetsDb =
+        # cs: [0.0, 0.5, 0.75, 0.5, 0.0, -0.5, -1.0, -1.5];
+
+    # cs: private static readonly double[] RatioOffsets =
+        # cs: [-0.2, -0.1, 0.0, 0.1, 0.15, 0.1, 0.0, -0.1];
+
+    # cs: private readonly int _sampleRate;
+    # cs: private readonly int _channels;
+    # cs: private readonly double _wet;
+    # cs: private readonly LinkwitzRileySplit[] _crossovers;
+    # cs: private readonly double[] _thresholds;
+    # cs: private readonly double[] _ratios;
+    # cs: private readonly double[] _envelopes = new double[BandCount];
+    # cs: private readonly double[] _gains = new double[BandCount];
+    # cs: private readonly double[] _frameBands;
+    # cs: private readonly double _detectorAttack;
+    # cs: private readonly double _detectorRelease;
+    # cs: private readonly double _gainAttack;
+    # cs: private readonly double _gainRelease;
+
+    # cs: public string Name => "Eight-band spectral compressor";
+
+    # cs: public SpectralCompressor(
+        # cs: int sampleRate,
+        # cs: int channels,
+        # cs: double thresholdDb = -18.0,
+        # cs: double ratio = 1.8,
+        # cs: double wet = 0.12,
+        # cs: double attackMs = 6.0,
+        # cs: double releaseMs = 90.0)
+    # cs: {
+        # cs: if (sampleRate is < 8000 or > 384000)
+            # cs: throw new ArgumentOutOfRangeException(nameof(sampleRate));
+        # cs: if (channels is < 1 or > 8)
+            # cs: throw new ArgumentOutOfRangeException(nameof(channels));
+        # cs: if (!double.IsFinite(thresholdDb) || thresholdDb is < -60.0 or > 0.0)
+            # cs: throw new ArgumentOutOfRangeException(nameof(thresholdDb));
+        # cs: if (!double.IsFinite(ratio) || ratio is < 1.0 or > 20.0)
+            # cs: throw new ArgumentOutOfRangeException(nameof(ratio));
+        # cs: if (!double.IsFinite(wet) || wet is < 0.0 or > 1.0)
+            # cs: throw new ArgumentOutOfRangeException(nameof(wet));
+        # cs: if (!double.IsFinite(attackMs) || attackMs is < 1.0 or > 200.0)
+            # cs: throw new ArgumentOutOfRangeException(nameof(attackMs));
+        # cs: if (!double.IsFinite(releaseMs) || releaseMs is < 5.0 or > 2000.0)
+            # cs: throw new ArgumentOutOfRangeException(nameof(releaseMs));
+
+        # cs: _sampleRate = sampleRate;
+        # cs: _channels = channels;
+        # cs: _wet = wet;
+        # cs: _frameBands = new double[BandCount * channels];
+        # cs: _thresholds = new double[BandCount];
+        # cs: _ratios = new double[BandCount];
+
+        vary lowestCrossover := 45.0
+        vary highestCrossover := Math.Min(16000.0, sampleRate * 0.42)
+        # cs: _crossovers = new LinkwitzRileySplit[CrossoverCount];
+        # cs: for (var index = 0; index < CrossoverCount; index++)
+        # cs: {
+            vary position := (double)(index + 1) / CrossoverCount
+            vary frequency := lowestCrossover *
+                # cs: Math.Pow(highestCrossover / lowestCrossover, position);
+            # cs: _crossovers[index] = new LinkwitzRileySplit(sampleRate, channels, frequency);
+        }
+
+        # cs: for (var band = 0; band < BandCount; band++)
+        # cs: {
+            # cs: _thresholds[band] = Math.Pow(10.0,
+                # cs: (thresholdDb + ThresholdOffsetsDb[band]) / 20.0);
+            # cs: _ratios[band] = Math.Clamp(ratio + RatioOffsets[band], 1.0, 20.0);
+            # cs: _gains[band] = 1.0;
+        }
+
+        # cs: _detectorAttack = OnePoleCoefficient(attackMs, sampleRate);
+        # cs: _detectorRelease = OnePoleCoefficient(releaseMs, sampleRate);
+        # cs: _gainAttack = OnePoleCoefficient(attackMs, sampleRate);
+        # cs: _gainRelease = OnePoleCoefficient(releaseMs, sampleRate);
+    }
+
+    craft Process(block) {
+    # cs: {
+        # cs: if (block.SampleRate != _sampleRate || block.Channels != _channels)
+            yield false
+
+        # cs: if (_wet == 0.0)
+        # cs: {
+            # cs: block.Input.CopyTo(block.Output);
+            yield true
+        }
+
+        # cs: for (var frame = 0; frame < block.Frames; frame++)
+        # cs: {
+            vary frameOffset := frame * _channels
+
+            # cs: for (var channel = 0; channel < _channels; channel++)
+            # cs: {
+                vary value := (double)block.Input[frameOffset + channel]
+                # cs: if (!double.IsFinite(value))
+                    yield false
+
+                # cs: for (var crossover = 0; crossover < CrossoverCount; crossover++)
+                # cs: {
+                    # cs: _crossovers[crossover].Process(
+                        # cs: value, channel, out var low, out var high);
+                    # cs: _frameBands[crossover * _channels + channel] = low;
+                    # cs: value = high;
+                }
+
+                # cs: _frameBands[(BandCount - 1) * _channels + channel] = value;
+            }
+
+            # cs: for (var band = 0; band < BandCount; band++)
+            # cs: {
+                vary detector := 0.0
+                # cs: for (var channel = 0; channel < _channels; channel++)
+                # cs: {
+                    # cs: detector = Math.Max(detector,
+                        # cs: Math.Abs(_frameBands[band * _channels + channel]));
+                }
+
+                vary coefficient := detector > _envelopes[band]
+                    # cs: ? _detectorAttack : _detectorRelease;
+                # cs: _envelopes[band] += coefficient * (detector - _envelopes[band]);
+            }
+
+            # cs: for (var band = 0; band < BandCount; band++)
+            # cs: {
+                vary maskedLevel := _envelopes[band]
+                # cs: if (band > 0)
+                    # cs: maskedLevel += _envelopes[band - 1] * 0.08;
+                # cs: if (band + 1 < BandCount)
+                    # cs: maskedLevel += _envelopes[band + 1] * 0.08;
+
+                vary targetGain := maskedLevel > _thresholds[band]
+                    # cs: ? Math.Pow(_thresholds[band] /
+                               # cs: Math.Max(maskedLevel, 1.0e-12),
+                        # cs: 1.0 - 1.0 / _ratios[band])
+                    # cs: : 1.0;
+                vary smoothing := targetGain < _gains[band]
+                    # cs: ? _gainAttack : _gainRelease;
+                # cs: _gains[band] += smoothing * (targetGain - _gains[band]);
+            }
+
+            # cs: for (var channel = 0; channel < _channels; channel++)
+            # cs: {
+                vary compressed := 0.0
+                # cs: for (var band = 0; band < BandCount; band++)
+                # cs: {
+                    # cs: compressed += _frameBands[band * _channels + channel] *
+                                  # cs: _gains[band];
+                }
+
+                vary index := frameOffset + channel
+                vary dry := (double)block.Input[index]
+                vary output := dry * (1.0 - _wet) + compressed * _wet
+                # cs: if (!double.IsFinite(output) || Math.Abs(output) > float.MaxValue)
+                    yield false
+
+                # cs: block.Output[index] = (float)output;
+            }
+        }
+
+        yield true
+    }
+
+    craft OnePoleCoefficient(milliseconds, sampleRate) {
+    # cs: {
+        vary seconds := milliseconds / 1000.0
+        yield 1.0 - Math.Exp(-1.0 / (seconds * sampleRate))
+    }
+
+    # cs: private sealed class LinkwitzRileySplit
+    # cs: {
+        # cs: private readonly Biquad[] _lowFirst;
+        # cs: private readonly Biquad[] _lowSecond;
+        # cs: private readonly Biquad[] _highFirst;
+        # cs: private readonly Biquad[] _highSecond;
+
+        # cs: public LinkwitzRileySplit(int sampleRate, int channels, double cutoff)
+        # cs: {
+            # cs: _lowFirst = new Biquad[channels];
+            # cs: _lowSecond = new Biquad[channels];
+            # cs: _highFirst = new Biquad[channels];
+            # cs: _highSecond = new Biquad[channels];
+
+            # cs: for (var channel = 0; channel < channels; channel++)
+            # cs: {
+                # cs: _lowFirst[channel] = Biquad.Create(sampleRate, cutoff, lowPass: true);
+                # cs: _lowSecond[channel] = Biquad.Create(sampleRate, cutoff, lowPass: true);
+                # cs: _highFirst[channel] = Biquad.Create(sampleRate, cutoff, lowPass: false);
+                # cs: _highSecond[channel] = Biquad.Create(sampleRate, cutoff, lowPass: false);
+            }
+        }
+
+        craft Process(input, channel, double, double) {
+        # cs: {
+            # cs: low = _lowFirst[channel].Process(input);
+            # cs: low = _lowSecond[channel].Process(low);
+            # cs: high = _highFirst[channel].Process(input);
+            # cs: high = _highSecond[channel].Process(high);
+        }
+    }
+
+    # cs: private struct Biquad
+    # cs: {
+        # cs: private readonly double _b0;
+        # cs: private readonly double _b1;
+        # cs: private readonly double _b2;
+        # cs: private readonly double _a1;
+        # cs: private readonly double _a2;
+        # cs: private double _state1;
+        # cs: private double _state2;
+
+        # cs: private Biquad(
+            # cs: double b0, double b1, double b2, double a1, double a2)
+        # cs: {
+            # cs: _b0 = b0;
+            # cs: _b1 = b1;
+            # cs: _b2 = b2;
+            # cs: _a1 = a1;
+            # cs: _a2 = a2;
+            # cs: _state1 = 0.0;
+            # cs: _state2 = 0.0;
+        }
+
+        craft Create(sampleRate, cutoff, lowPass) {
+        # cs: {
+            # cs: const double q = 0.7071067811865476;
+            vary omega := 2.0 * Math.PI * cutoff / sampleRate
+            vary cosine := Math.Cos(omega)
+            vary sine := Math.Sin(omega)
+            vary alpha := sine / (2.0 * q)
+            vary a0 := 1.0 + alpha
+
+            # cs: if (lowPass)
+            # cs: {
+                yield new Biquad(
+                    # cs: (1.0 - cosine) * 0.5 / a0,
+                    # cs: (1.0 - cosine) / a0,
+                    # cs: (1.0 - cosine) * 0.5 / a0,
+                    # cs: -2.0 * cosine / a0,
+                    # cs: (1.0 - alpha) / a0);
+            }
+
+            yield new Biquad(
+                # cs: (1.0 + cosine) * 0.5 / a0,
+                # cs: -(1.0 + cosine) / a0,
+                # cs: (1.0 + cosine) * 0.5 / a0,
+                # cs: -2.0 * cosine / a0,
+                # cs: (1.0 - alpha) / a0);
+        }
+
+        craft Process(input) {
+        # cs: {
+            vary output := _b0 * input + _state1
+            # cs: _state1 = _b1 * input - _a1 * output + _state2;
+            # cs: _state2 = _b2 * input - _a2 * output;
+            yield output
+        }
+    }
+}
+}}}}}

@@ -1,0 +1,52 @@
+# Converted from Python: tests/test_veelsevul_guard.py
+# Target language: Reaper (.rpr)
+
+# py-import: import unittest
+# py-import: from veelsevul_guard import AppGuard
+# class AppGuardTests(unittest.TestCase)
+craft AppGuardTests__setUp(self) {
+    # py-assign: self.findings = []
+    vary _tmp_assign := []
+    # py-assign: self.guard = AppGuard(self.findings.append)
+    change _tmp_assign := AppGuard(self["findings"]["append"])
+}
+
+craft AppGuardTests__test_payload_ceiling_and_audit(self) {
+    make _ := self["assertTrue"](self["guard"]["check_payload"](128, 128, 192, "A-11", "driver-package"))
+    make _ := self["assertFalse"](self["guard"]["check_payload"](129, 128, 192, "A-11", "driver-package"))
+    make _ := self["assertEqual"]("[x['decision'] for x in self.findings]", ["allow", "deny"])
+    make _ := self["assertEqual"](self["findings"][1]["level_id"], "L192")
+    make _ := self["assertNotIn"]("secret", repr(self["findings"])["lower"]())
+}
+
+craft AppGuardTests__test_relative_archive_paths(self) {
+    make _ := self["assertTrue"](self["guard"]["check_relative_path"]("drivers/device/driver.inf", 163, "A-12", "archive-entry"))
+    make _ := self["assertTrue"](self["guard"]["check_relative_path"]("drivers/", 163, "A-12", "archive-directory"))
+    each bad in ["../outside.inf", "/etc/passwd", "C:\\Windows\\x.inf", "a/../../b", "a//b", "a/./b", "a\\..\\b"] {
+        # py-with: self.subTest(path=bad)
+        make _ := self["assertFalse"](self["guard"]["check_relative_path"](bad, 163, "A-12", "archive-entry"))
+    }
+}
+
+craft AppGuardTests__test_collection_limit(self) {
+    make _ := self["assertTrue"](self["guard"]["check_collection"](10, 10, 167, "A-09", "driver-archive"))
+    make _ := self["assertFalse"](self["guard"]["check_collection"](11, 10, 167, "A-09", "driver-archive"))
+}
+
+craft AppGuardTests__test_bad_policy_context_fails_closed(self) {
+    make _ := self["assertFalse"](self["guard"]["check_payload"](1, 10, 667, "A-09", "package"))
+    make _ := self["assertFalse"](self["guard"]["check_identifier"]("device/driver", 511, "A-13", "plugin-id"))
+}
+
+craft AppGuardTests__test_audit_sink_failure_fails_closed(self) {
+    craft broken_sink(_finding) {
+        # py-stmt: raise RuntimeError('audit sink unavailable')
+    }
+
+    make guard := AppGuard(broken_sink)
+    make _ := self["assertFalse"](guard["check_payload"](1, 10, 192, "A-11", "package"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

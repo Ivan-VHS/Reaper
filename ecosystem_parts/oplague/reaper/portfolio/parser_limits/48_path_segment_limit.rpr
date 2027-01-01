@@ -1,0 +1,17 @@
+# OPlague / parser_limits / path_segment_limit
+# Pure Reaper reference contract for read-only device inventory and driver-package evidence.
+# Accepted integer range: 1..256. Host adapters must supply verified values.
+export craft validate_path_segment_limit(value) {
+    when kind(value) != "number" { yield "REJECT_TYPE" }
+    when value % 1 != 0 { yield "REJECT_INTEGER" }
+    when value < 1 or value > 256 { yield "REJECT_RANGE" }
+    yield "ACCEPT"
+}
+
+assert(validate_path_segment_limit(1) == "ACCEPT", "lower boundary must be accepted")
+assert(validate_path_segment_limit(256) == "ACCEPT", "upper boundary must be accepted")
+assert(validate_path_segment_limit(0) == "REJECT_RANGE", "below-range value must be rejected")
+assert(validate_path_segment_limit(257) == "REJECT_RANGE", "above-range value must be rejected")
+assert(validate_path_segment_limit("invalid") == "REJECT_TYPE", "non-numeric value must be rejected")
+assert(validate_path_segment_limit(1.5) == "REJECT_INTEGER", "fractional value must be rejected")
+emit "OPLAGUE_PARSER_LIMITS_PATH_SEGMENT_LIMIT:PASS"

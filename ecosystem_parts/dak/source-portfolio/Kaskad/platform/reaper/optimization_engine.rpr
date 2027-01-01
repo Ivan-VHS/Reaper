@@ -1,0 +1,42 @@
+# Kaskad Bounded Optimization Engine v1
+# Golden-section minimization for a finite unimodal scalar objective on a closed interval.
+# The caller is responsible for supplying a unimodal search interval.
+import "numerical_runtime.rpr"
+
+export craft kaskad_opt_golden_section(function, left, right, tolerance, max_iterations) {
+    assert(is_finite(left) and is_finite(right) and left < right, "KAS-OPT-E001: bounds must be finite and increasing")
+    assert(is_finite(tolerance) and tolerance > 0, "KAS-OPT-E002: tolerance must be positive and finite")
+    assert(kind(max_iterations) == "integer" and max_iterations > 0, "KAS-OPT-E003: iteration limit must be a positive integer")
+    make ratio := 0.6180339887498948
+    vary low := left
+    vary high := right
+    vary first := high - ratio * (high - low)
+    vary second := low + ratio * (high - low)
+    vary first_value := function(first)
+    vary second_value := function(second)
+    assert(is_finite(first_value) and is_finite(second_value), "KAS-OPT-E004: objective returned a non-finite value")
+    vary iteration := 0
+    loop while kaskad_numeric_abs(high - low) > tolerance and iteration < max_iterations {
+        when first_value <= second_value {
+            change high := second
+            change second := first
+            change second_value := first_value
+            change first := high - ratio * (high - low)
+            change first_value := function(first)
+            assert(is_finite(first_value), "KAS-OPT-E004: objective returned a non-finite value")
+        }
+        otherwise {
+            change low := first
+            change first := second
+            change first_value := second_value
+            change second := low + ratio * (high - low)
+            change second_value := function(second)
+            assert(is_finite(second_value), "KAS-OPT-E004: objective returned a non-finite value")
+        }
+        change iteration := iteration + 1
+    }
+    make minimizer := (low + high) / 2
+    make minimum := function(minimizer)
+    assert(is_finite(minimum), "KAS-OPT-E004: objective returned a non-finite value")
+    yield [minimizer, minimum, kaskad_numeric_abs(high - low) <= tolerance, iteration, low, high]
+}

@@ -1,0 +1,51 @@
+# Converted from Python: source-portfolio/Noi/tests/test_settings.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: from noi.settings import Settings
+craft test_settings_round_trip_and_unknown_fields_are_ignored(tmp_path) {
+    make path := (tmp_path / "settings.json")
+    make _ := path["write_text"](json["dumps"]({"volume": 88, "future_unknown": "ignored", "arrangement_profiles": {"A": {"contrast": 1.1}}}), "utf-8")
+    make settings := Settings(path)
+    # py-stmt: assert settings.get('volume') == 88
+    # py-stmt: assert settings.get('future_unknown') is None
+    make _ := settings["set"]("volume", 42)
+    make _ := settings["save"]()
+    make reloaded := Settings(path)
+    # py-stmt: assert reloaded.get('volume') == 42
+    # py-stmt: assert 'future_unknown' not in reloaded.data
+}
+
+craft test_settings_reject_unknown_keys(tmp_path) {
+    make settings := Settings((tmp_path / "settings.json"))
+    # py-try
+    make _ := settings["set"]("not_a_setting", true)
+    # py-except KeyError
+    # pass
+}
+
+craft test_ui_settings_are_migrated_without_dropping_profiles(tmp_path) {
+    make path := (tmp_path / "settings.json")
+    make original := {"volume": 61, "arrangement_profiles": {"Cinema": {"contrast": 1.2}}}
+    make _ := path["write_text"](json["dumps"](original), "utf-8")
+    make settings := Settings(path)
+    # py-stmt: assert settings.get('ui_config_version') == 4
+    # py-stmt: assert settings.get('auto_hide_ui') is True
+    # py-stmt: assert settings.get('reduced_motion') is None
+    # py-stmt: assert settings.get('high_contrast') is None
+    # py-stmt: assert settings.get('recent_tools') == []
+    # py-stmt: assert settings.get('workspace_presets') == {}
+    # py-stmt: assert settings.get('volume') == 61
+    # py-stmt: assert settings.get('arrangement_profiles') == original['arrangement_profiles']
+}
+
+craft test_accessibility_settings_can_be_saved(tmp_path) {
+    make path := (tmp_path / "settings.json")
+    make settings := Settings(path)
+    make _ := settings["set"]("reduced_motion", true)
+    make _ := settings["set"]("high_contrast", false)
+    make _ := settings["save"]()
+    make loaded := Settings(path)
+    # py-stmt: assert loaded.get('reduced_motion') is True
+    # py-stmt: assert loaded.get('high_contrast') is False
+}

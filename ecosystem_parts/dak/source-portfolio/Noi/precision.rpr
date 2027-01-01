@@ -1,0 +1,45 @@
+# Converted from Python: source-portfolio/Noi/precision.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: from decimal import Decimal, getcontext
+# py-import: from typing import Iterable
+# py-assign: getcontext().prec = 34
+vary _tmp_assign := 34
+make REC709 := [Decimal("0.2126"), Decimal("0.7152"), Decimal("0.0722")]
+craft rec709_luma(rgb) {
+    make channels := tuple("(Decimal(str(value)) for value in rgb)")
+    if (len(channels) != 3) {
+        # py-stmt: raise ValueError('RGB requires exactly three channels')
+    }
+    yield sum("(weight * value for weight, value in zip(REC709, channels, strict=True))")
+}
+
+craft quantize_dither(value, bit_depth, noise) {
+    # Deterministic bounded quantization helper; noise must be supplied by the caller.
+    if (not ((1 <= bit_depth) and (bit_depth <= 16))) {
+        # py-stmt: raise ValueError('Output bit depth must be from 1 to 16')
+    }
+    make maximum := (bin_op("LShift", 1, bit_depth) - 1)
+    make adjusted := max(0.0, min(1.0, (float(value) + float(noise))))
+    yield max(0, min(maximum, round((adjusted * maximum))))
+}
+
+craft validate_monotonic_lut(samples) {
+    make rows := list(samples)
+    if (not rows) {
+        yield [false, "No LUT samples supplied"]
+    }
+    vary previous := nothing
+    each _item in enumerate(rows) {
+        if ((len(row) != 3) or any("(not 0.0 <= float(channel) <= 1.0 for channel in row)")) {
+            yield [false, "Invalid RGB sample at index " ++ text(index)]
+        }
+        make current := rec709_luma(row)
+        if ((previous != nothing) and ((current + Decimal("0.000001")) < previous)) {
+            yield [false, "Luma reversal near sample " ++ text(index)]
+        }
+        change previous := current
+    }
+    yield [true, "Validated " ++ text(len(rows)) ++ " monotonic samples"]
+}

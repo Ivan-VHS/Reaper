@@ -1,0 +1,40 @@
+# Converted from JavaScript Module: source-portfolio/Potreby/tools/validate-roster.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import fs from "node:fs";
+# mjs: import path from "node:path";
+# mjs: import { fileURLToPath } from "node:url";
+
+make root := path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+make rosterPath := path.join(root, "content", "roster.json")
+make roster := JSON.parse(fs.readFileSync(rosterPath, "utf8"))
+make errors := []
+
+# mjs: if (roster.characters?.length !== 15) errors.push(`Expected 15 characters, got ${roster.characters?.length ?? 0}.`);
+make ids := new Set()
+# mjs: for (const character of roster.characters ?? []) {
+  # mjs: if (ids.has(character.id)) errors.push(`Duplicate character id '${character.id}'.`);
+  # mjs: ids.add(character.id);
+
+  make comboCount := character.combos?.length ?? 0
+  # mjs: if (comboCount < 3 || comboCount > 10) errors.push(`${character.id}: expected 3-10 combos, got ${comboCount}.`);
+  # mjs: for (const combo of character.combos ?? []) {
+    # mjs: if (!Array.isArray(combo.inputs) || combo.inputs.length < 3 || combo.inputs.length > 10) {
+      # mjs: errors.push(`${character.id}/${combo.id}: combo must contain 3-10 inputs.`);
+    }
+    # mjs: if (!combo.animation) errors.push(`${character.id}/${combo.id}: missing animation id.`);
+  }
+
+  # mjs: for (const animationId of roster.requiredAnimations ?? []) {
+    # mjs: if (!character.animationIds?.includes(animationId)) {
+      # mjs: errors.push(`${character.id}: missing animation '${animationId}'.`);
+    }
+  }
+}
+
+# mjs: if (errors.length) {
+  # mjs: console.error("Roster validation failed:\n- " + errors.join("\n- "));
+  # mjs: process.exitCode = 1;
+# mjs: } else {
+  emit `Roster OK: ${roster.characters.length} characters; ${roster.requiredAnimations.length} required animation states; 3 combos per character.`
+}

@@ -1,0 +1,303 @@
+# Converted from Python: integrated/Reaper/scripts/golden_runner.py
+# Target language: Reaper (.rpr)
+
+# Unified entry point for every existing Reaper golden/conformance runner.
+#
+# The backend-specific runners remain focused adapters; this file is the only
+# supported top-level command and produces one stable aggregate report.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import time
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Callable
+make SCHEMA := "reaper.golden-runner/v1"
+make SELFHOST_SENTINEL := "REAPER_NATIVE_TEST_RUNNER_V1:PASS"
+make MAX_LOG_CHARS := 40000
+craft project_root() {
+    yield Path(__file__)["resolve"]()["parents"][1]
+}
+
+craft _bounded_log(value) {
+    if (len(value) <= MAX_LOG_CHARS) {
+        yield [value, false]
+    }
+    yield [(value[slice_range(0, MAX_LOG_CHARS)] + "\n...[truncated]"), true]
+}
+
+craft _base_result(name, command) {
+    yield {"name": name, "status": "failed", "command": command, "exit_code": nothing, "duration_ms": 0, "stdout": "", "stderr": "", "log_truncated": false, "report": nothing, "error": nothing}
+}
+
+craft run_command(name, command, root, timeout_seconds, validate) {
+    make result := _base_result(name, command)
+    make started := time["monotonic"]()
+    make env := os["environ"]["copy"]()
+    make _ := env["setdefault"]("PYTHONUTF8", "1")
+    make _ := env["setdefault"]("PYTHONIOENCODING", "utf-8")
+    # py-try
+    make completed := subprocess["run"](command, root, env, true, true, "utf-8", "replace", timeout_seconds, false)
+    # py-assign: stdout, stdout_cut = _bounded_log(completed.stdout)
+    vary _tmp_assign := _bounded_log(completed["stdout"])
+    make stdout := _tmp_assign[0]
+    make stdout_cut := _tmp_assign[1]
+    # py-assign: stderr, stderr_cut = _bounded_log(completed.stderr)
+    change _tmp_assign := _bounded_log(completed["stderr"])
+    make stderr := _tmp_assign[0]
+    make stderr_cut := _tmp_assign[1]
+    make _ := result["update"](completed["returncode"], stdout, stderr, (stdout_cut or stderr_cut))
+    vary passed := (completed["returncode"] == 0)
+    make report := nothing
+    make error := nothing
+    if (validate != nothing) {
+        # py-assign: valid, report, error = validate(completed.stdout, completed.stderr, completed.returncode)
+        change _tmp_assign := validate(completed["stdout"], completed["stderr"], completed["returncode"])
+        make valid := _tmp_assign[0]
+        change report := _tmp_assign[1]
+        change error := _tmp_assign[2]
+        change passed := (passed and valid)
+    }
+    make _ := result["update"](pick(passed, "passed", "failed"), report, error)
+    # py-except FileNotFoundError
+    # py-assign: result['error'] = f'Executable not found: {exc.filename}'
+    change _tmp_assign := "Executable not found: " ++ text(exc["filename"])
+    # py-except subprocess.TimeoutExpired
+    # py-assign: result['exit_code'] = 124
+    change _tmp_assign := 124
+    make out := pick(isinstance(exc["stdout"], bytes), exc["stdout"]["decode"]("utf-8", "replace"), (exc["stdout"] or ""))
+    make err := pick(isinstance(exc["stderr"], bytes), exc["stderr"]["decode"]("utf-8", "replace"), (exc["stderr"] or ""))
+    # py-assign: result['stdout'], out_cut = _bounded_log(out)
+    change _tmp_assign := _bounded_log(out)
+    make out_cut := _tmp_assign[1]
+    # py-assign: result['stderr'], err_cut = _bounded_log(err)
+    change _tmp_assign := _bounded_log(err)
+    make err_cut := _tmp_assign[1]
+    # py-assign: result['log_truncated'] = out_cut or err_cut
+    change _tmp_assign := (out_cut or err_cut)
+    # py-assign: result['error'] = f'Timed out after {timeout_seconds:g} seconds'
+    change _tmp_assign := "Timed out after " ++ text(timeout_seconds) ++ " seconds"
+    # py-except OSError
+    # py-assign: result['error'] = f'Could not run command: {exc}'
+    change _tmp_assign := "Could not run command: " ++ text(exc)
+    # py-finally
+    # py-assign: result['duration_ms'] = round((time.monotonic() - started) * 1000)
+    change _tmp_assign := round(((time["monotonic"]() - started) * 1000))
+    yield result
+}
+
+craft validate_c17_report(stdout, _stderr, exit_code) {
+    # py-try
+    make report := json["loads"](stdout)
+    # py-except json.JSONDecodeError
+    yield [false, nothing, "C17 runner did not emit valid JSON: " ++ text(exc)]
+    make summary := pick(isinstance(report, dict), report["get"]("summary"), nothing)
+    make results := pick(isinstance(report, dict), report["get"]("results"), nothing)
+    if ((not isinstance(summary, dict)) or (not isinstance(results, list))) {
+        yield [false, report, "C17 JSON report is missing summary/results"]
+    }
+    # py-try
+    make passed := int(summary["passed"])
+    make failed := int(summary["failed"])
+    make total := int(summary["total"])
+    # py-except (KeyError, TypeError, ValueError)
+    yield [false, report, "C17 JSON report has an invalid summary"]
+    if ((passed < 0) or (failed < 0) or (total < 0) or ((passed + failed) != total)) {
+        yield [false, report, "C17 JSON report summary is internally inconsistent"]
+    }
+    if (len(results) != total) {
+        yield [false, report, "C17 JSON report total does not match result count"]
+    }
+    if any("(not isinstance(item, dict) or item.get('passed') is not True for item in results)") {
+        yield [false, report, "At least one C17 golden case failed"]
+    }
+    if ((exit_code != 0) or (failed != 0) or (passed != total)) {
+        yield [false, report, "C17 runner returned failure or reported failed cases"]
+    }
+    yield [true, report, nothing]
+}
+
+craft validate_selfhost_report(stdout, stderr, exit_code) {
+    make combined := ((stdout + "\n") + stderr)
+    if (exit_code != 0) {
+        yield [false, {"sentinel_seen": (SELFHOST_SENTINEL in combined)}, "Reaper-native test runner returned a non-zero exit code"]
+    }
+    if (not (SELFHOST_SENTINEL in combined)) {
+        yield [false, {"sentinel_seen": false}, "Reaper-native test runner did not emit its success sentinel"]
+    }
+    yield [true, {"sentinel_seen": true}, nothing]
+}
+
+craft validate_python_conformance(stdout, stderr, exit_code) {
+    make combined := ((stdout + "\n") + stderr)
+    make match_py := re["search"]("Ran\\s+(\\d+)\\s+tests?", combined)
+    make count := pick(match_py, int(match_py["group"](1)), nothing)
+    make report := {"tests_run": count, "unittest_ok": (("\nOK\n" in combined) or combined["rstrip"]()["endswith"]("OK"))}
+    if (exit_code != 0) {
+        yield [false, report, "Python semantic conformance tests failed"]
+    }
+    if (count == nothing) {
+        yield [false, report, "Could not verify unittest test count from output"]
+    }
+    if (not report["unittest_ok"]) {
+        yield [false, report, "Python unittest output did not contain the OK summary"]
+    }
+    yield [true, report, nothing]
+}
+
+craft find_c17_runner(root, override, build_dir) {
+    if override {
+        vary candidate := Path(override)
+        if (not candidate["is_absolute"]()) {
+            vary candidate := (root / candidate)
+        }
+        yield pick(candidate["is_file"](), candidate, nothing)
+    }
+    make names := ["reaper-frontend-golden-tests", "reaper-frontend-golden-tests.exe"]
+    make folders := [build_dir, (build_dir / "Release"), (build_dir / "Debug"), (build_dir / "RelWithDebInfo"), (build_dir / "MinSizeRel")]
+    each folder in folders {
+        each name in names {
+            vary candidate := (folder / name)
+            if candidate["is_file"]() {
+                yield candidate
+            }
+        }
+    }
+    yield nothing
+}
+
+craft skipped_result(name, reason) {
+    make result := _base_result(name, [])
+    make _ := result["update"]("skipped", reason)
+    yield result
+}
+
+craft parse_args() {
+    make parser := argparse["ArgumentParser"]("Run all Reaper golden suites through one command and one aggregate report.")
+    make _ := parser["add_argument"]("--c17-runner", "Path to an already-built reaper-frontend-golden-tests executable")
+    make _ := parser["add_argument"]("--build", "store_true", "Build the C17 golden target when it is not present")
+    make _ := parser["add_argument"]("--build-dir", "build", "CMake build directory (default: build)")
+    make _ := parser["add_argument"]("--timeout", float, 300.0, "Timeout per suite in seconds (default: 300)")
+    make _ := parser["add_argument"]("--skip-c17", "store_true", "Skip the native C17 expression/AST suite")
+    make _ := parser["add_argument"]("--skip-selfhost", "store_true", "Skip the Reaper-authored selfhost suite")
+    make _ := parser["add_argument"]("--skip-conformance", "store_true", "Skip Python tree-walk/VM/AST/IR conformance")
+    make _ := parser["add_argument"]("--json", "store_true", "Print the aggregate JSON report")
+    make _ := parser["add_argument"]("--output", "Write the aggregate JSON report to this path")
+    make _ := parser["add_argument"]("--verbose", "store_true", "Print suite output, including successful logs")
+    yield parser["parse_args"]()
+}
+
+craft main() {
+    make args := parse_args()
+    if (args["timeout"] <= 0) {
+        emit "error: --timeout must be greater than zero"
+        yield 2
+    }
+    make root := project_root()
+    vary build_dir := Path(args["build_dir"])
+    if (not build_dir["is_absolute"]()) {
+        change build_dir := (root / build_dir)
+    }
+    make suites := []
+    vary c17_path := find_c17_runner(root, args["c17_runner"], build_dir)
+    if args["skip_c17"] {
+        make _ := suites["append"](skipped_result("native-c17-frontend", "Skipped by --skip-c17"))
+    } else {
+        if ((c17_path == nothing) and args["build"]) {
+            make cmake := shutil["which"]("cmake")
+            if (cmake == nothing) {
+                vary build_result := _base_result("native-c17-build", ["cmake", "--build", str(build_dir), "--target", "reaper-frontend-golden-tests"])
+                # py-assign: build_result['error'] = 'cmake was not found on PATH'
+                vary _tmp_assign := "cmake was not found on PATH"
+                make _ := suites["append"](build_result)
+            } else {
+                make cache_file := (build_dir / "CMakeCache.txt")
+                if (not cache_file["is_file"]()) {
+                    make configure_result := run_command("native-c17-configure", [cmake, "-S", str(root), "-B", str(build_dir), "-DREAPER_BUILD_TESTS=ON"], root, args["timeout"])
+                    make _ := suites["append"](configure_result)
+                    if (configure_result["status"] != "passed") {
+                        vary build_result := _base_result("native-c17-build", [cmake, "--build", str(build_dir), "--target", "reaper-frontend-golden-tests"])
+                        # py-assign: build_result['error'] = 'CMake configuration failed; native build was not attempted'
+                        vary _tmp_assign := "CMake configuration failed; native build was not attempted"
+                        make _ := suites["append"](build_result)
+                        change c17_path := nothing
+                    } else {
+                        vary build_result := run_command("native-c17-build", [cmake, "--build", str(build_dir), "--target", "reaper-frontend-golden-tests", "--parallel"], root, args["timeout"])
+                        make _ := suites["append"](build_result)
+                        change c17_path := find_c17_runner(root, args["c17_runner"], build_dir)
+                    }
+                } else {
+                    vary build_result := run_command("native-c17-build", [cmake, "--build", str(build_dir), "--target", "reaper-frontend-golden-tests", "--parallel"], root, args["timeout"])
+                    make _ := suites["append"](build_result)
+                    change c17_path := find_c17_runner(root, args["c17_runner"], build_dir)
+                }
+            }
+        }
+        if (c17_path == nothing) {
+            make missing := _base_result("native-c17-frontend", [])
+            # py-assign: missing['error'] = 'C17 golden executable was not found. Configure/build with cmake -S . -B build -DREAPER_BUILD_TESTS=ON and cmake --build build --target reaper-frontend-golden-tests, or pass --c17-runner.'
+            vary _tmp_assign := "C17 golden executable was not found. Configure/build with cmake -S . -B build -DREAPER_BUILD_TESTS=ON and cmake --build build --target reaper-frontend-golden-tests, or pass --c17-runner."
+            make _ := suites["append"](missing)
+        } else {
+            make _ := suites["append"](run_command("native-c17-frontend", [str(c17_path), "--json"], root, args["timeout"], validate_c17_report))
+        }
+    }
+    if args["skip_selfhost"] {
+        make _ := suites["append"](skipped_result("reaper-selfhost", "Skipped by --skip-selfhost"))
+    } else {
+        make _ := suites["append"](run_command("reaper-selfhost", [sys["executable"], "-m", "reaper", "selfhost/reaper_test_runner.rpr"], root, args["timeout"], validate_selfhost_report))
+    }
+    if args["skip_conformance"] {
+        make _ := suites["append"](skipped_result("semantic-conformance", "Skipped by --skip-conformance"))
+    } else {
+        make _ := suites["append"](run_command("semantic-conformance", [sys["executable"], "-m", "unittest", "tests.test_conformance", "-v"], root, args["timeout"], validate_python_conformance))
+    }
+    make passed := sum("(item['status'] == 'passed' for item in suites)")
+    make failed := sum("(item['status'] == 'failed' for item in suites)")
+    make skipped := sum("(item['status'] == 'skipped' for item in suites)")
+    make report := {"schema": SCHEMA, "repository": "Ivan-VHS/Reaper", "summary": {"passed": passed, "failed": failed, "skipped": skipped, "total": len(suites)}, "suites": suites}
+    if args["output"] {
+        vary output_path := Path(args["output"])
+        if (not output_path["is_absolute"]()) {
+            vary output_path := (root / output_path)
+        }
+        make _ := output_path["parent"]["mkdir"](true, true)
+        make temporary := output_path["with_name"]((output_path["name"] + ".tmp"))
+        make _ := temporary["write_text"]((json["dumps"](report, false, 2) + "\n"), "utf-8")
+        make _ := temporary["replace"](output_path)
+    }
+    if args["json"] {
+        emit json["dumps"](report, false, 2)
+    } else {
+        emit "REAPER UNIFIED GOLDEN RUNNER v1"
+        emit "Suites: " ++ text(passed) ++ " passed, " ++ text(failed) ++ " failed, " ++ text(skipped) ++ " skipped, " ++ text(len(suites)) ++ " total"
+        each item in suites {
+            make mark := {"passed": "PASS", "failed": "FAIL", "skipped": "SKIP"}[item["status"]]
+            make duration := item["get"]("duration_ms", 0)
+            emit "[" ++ text(mark) ++ "] " ++ text(item["name"]) ++ " (" ++ text(duration) ++ " ms)"
+            if item["get"]("error") {
+                emit "  " ++ text(item["error"])
+            }
+            if args["verbose"] {
+                if item["get"]("stdout") {
+                    emit item["stdout"]["rstrip"]()
+                }
+                if item["get"]("stderr") {
+                    emit item["stderr"]["rstrip"]()
+                }
+            }
+        }
+        if args["output"] {
+            emit "JSON report: " ++ text(Path(args["output"]))
+        }
+    }
+    yield pick(((failed == 0) and (passed > 0)), 0, 1)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

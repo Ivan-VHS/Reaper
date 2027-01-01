@@ -1,0 +1,329 @@
+# Converted from Python: scripts/validate_k3_114_stage_plan.py
+# Target language: Reaper (.rpr)
+
+# Audit the 25-model / 114-stage K3 execution ledger.
+#
+# The validator checks bookkeeping integrity only. It does not prove a theorem,
+# validate a mathematical model, or infer implementation from catalogue text.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import math
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make DEFAULT_PLAN := Path("docs/K3_25_EXTENDED_MODELS_114_STAGE_PLAN.v1.json")
+make DEFAULT_STATUS := Path("docs/K3_25_EXTENDED_MODELS_114_STAGE_STATUS.v1.json")
+make EXPECTED_PLAN_ID := "K3-ETM-114"
+make EXPECTED_CATALOGUE_ID := "K3-ETM-25"
+make EXPECTED_STAGES := 114
+make EXPECTED_MODELS := 25
+make STAGE_STATE_FIELDS := ["completed_stage_ids", "captured_pending_review_stage_ids", "not_started_stage_range", "proof_status", "implementation_status", "independent_review_status"]
+craft _is_int(value) {
+    yield (isinstance(value, int) and (not isinstance(value, bool)))
+}
+
+craft _non_empty(value) {
+    yield (isinstance(value, str) and bool(value["strip"]()))
+}
+
+craft _load_json(path) {
+    # py-try
+    yield [json["loads"](path["read_text"]("utf-8")), nothing]
+    # py-except FileNotFoundError
+    yield [nothing, "file not found: " ++ text(path)]
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    yield [nothing, "cannot read " ++ text(path) ++ ": " ++ text(error)]
+}
+
+craft _stage_range(value, label, errors) {
+    if ((not isinstance(value, list)) or (len(value) != 2)) {
+        make _ := errors["append"](text(label) ++ " must be a [start, end] integer range")
+        yield []
+    }
+    # py-assign: start, end = value
+    vary _tmp_assign := value
+    make start := _tmp_assign[0]
+    make end := _tmp_assign[1]
+    if ((not _is_int(start)) or (not _is_int(end)) or (start < 1) or (end > EXPECTED_STAGES) or (start > end)) {
+        make _ := errors["append"](text(label) ++ " contains an invalid stage range: " ++ text(value))
+        yield []
+    }
+    yield list(range(start, (end + 1)))
+}
+
+craft _inspect_model_progress(records, label, errors) {
+    if (not isinstance(records, list)) {
+        make _ := errors["append"](text(label) ++ " must be an array")
+        yield [{}, {"completed": 0, "pending": 0, "not_started": 0}]
+    }
+    if (len(records) != EXPECTED_MODELS) {
+        make _ := errors["append"](text(label) ++ " must contain " ++ text(EXPECTED_MODELS) ++ " models; found " ++ text(len(records)))
+    }
+    make by_id := {}
+    make totals := {"completed": 0, "pending": 0, "not_started": 0}
+    each _item in enumerate(records) {
+        make prefix := text(label) ++ "[" ++ text(index) ++ "]"
+        if (not isinstance(record, dict)) {
+            make _ := errors["append"](text(prefix) ++ " must be an object")
+            continue
+        }
+        make model_id := record["get"]("model_id")
+        if (not _non_empty(model_id)) {
+            make _ := errors["append"](text(prefix) ++ ".model_id must be a non-empty string")
+            continue
+        }
+        if (model_id in by_id) {
+            make _ := errors["append"](text(label) ++ " contains duplicate model_id " ++ text(model_id))
+            continue
+        }
+        # py-assign: by_id[model_id] = record
+        vary _tmp_assign := record
+        vary completed := record["get"]("completed_stage_ids")
+        vary pending := record["get"]("captured_pending_review_stage_ids")
+        if ((not isinstance(completed, list)) or any("(not _is_int(x) for x in completed)")) {
+            make _ := errors["append"](text(prefix) ++ ".completed_stage_ids must be an integer array")
+            change completed := []
+        }
+        if ((not isinstance(pending, list)) or any("(not _is_int(x) for x in pending)")) {
+            make _ := errors["append"](text(prefix) ++ ".captured_pending_review_stage_ids must be an integer array")
+            change pending := []
+        }
+        each _item in [["completed_stage_ids", completed], ["captured_pending_review_stage_ids", pending]] {
+            if (len(values) != len(set(values))) {
+                make _ := errors["append"](text(prefix) ++ "." ++ text(field) ++ " contains duplicate stage ordinals")
+            }
+            make invalid := "[x for x in values if x < 1 or x > EXPECTED_STAGES]"
+            if invalid {
+                make _ := errors["append"](text(prefix) ++ "." ++ text(field) ++ " contains out-of-range ordinals: " ++ text(invalid))
+            }
+        }
+        make not_started := _stage_range(record["get"]("not_started_stage_range"), text(prefix) ++ ".not_started_stage_range", errors)
+        make completed_set := set(completed)
+        make pending_set := set(pending)
+        make not_started_set := set(not_started)
+        if bin_op("BitAnd", completed_set, pending_set) {
+            make _ := errors["append"](text(prefix) ++ " marks the same stage both completed and pending review")
+        }
+        if bin_op("BitAnd", completed_set, not_started_set) {
+            make _ := errors["append"](text(prefix) ++ " marks the same stage completed and not started")
+        }
+        if bin_op("BitAnd", pending_set, not_started_set) {
+            make _ := errors["append"](text(prefix) ++ " marks the same stage pending review and not started")
+        }
+        make represented := bin_op("BitOr", bin_op("BitOr", completed_set, pending_set), not_started_set)
+        make missing := sorted((set(range(1, (EXPECTED_STAGES + 1))) - represented))
+        if missing {
+            make _ := errors["append"](text(prefix) ++ " does not account for stage ordinals: " ++ text(missing[slice_range(0, 12)]))
+        }
+        make next_stage := record["get"]("next_stage_id")
+        if not_started {
+            make expected_next := "K3-ETM-S" ++ text(min(not_started))
+            if (next_stage != expected_next) {
+                make _ := errors["append"](text(prefix) ++ ".next_stage_id=" ++ text(next_stage) ++ "; expected " ++ text(expected_next))
+            }
+        } else {
+            if (not (next_stage in [nothing, ""])) {
+                make _ := errors["append"](text(prefix) ++ ".next_stage_id must be empty when no stages remain")
+            }
+        }
+        each field in ["proof_status", "implementation_status", "independent_review_status"] {
+            if (not _non_empty(record["get"](field))) {
+                make _ := errors["append"](text(prefix) ++ "." ++ text(field) ++ " must be a non-empty string")
+            }
+        }
+        if (not _non_empty(record["get"]("model_specific_blockers"))) {
+            make _ := errors["append"](text(prefix) ++ ".model_specific_blockers must explain current blockers")
+        }
+        # py-aug: totals['completed'] += len(completed)
+        # py-aug: totals['pending'] += len(pending)
+        # py-aug: totals['not_started'] += len(not_started)
+    }
+    if (len(by_id) != EXPECTED_MODELS) {
+        make _ := errors["append"](text(label) ++ " has " ++ text(len(by_id)) ++ " unique model ids; expected " ++ text(EXPECTED_MODELS))
+    }
+    yield [by_id, totals]
+}
+
+craft validate_execution_ledger(plan, status) {
+    make errors := []
+    if (not isinstance(plan, dict)) {
+        make _ := errors["append"]("plan root must be an object")
+        change plan := {}
+    }
+    if (not isinstance(status, dict)) {
+        make _ := errors["append"]("status root must be an object")
+        change status := {}
+    }
+    each _item in [[plan, "plan"], [status, "status"]] {
+        if (document["get"]("plan_id") != EXPECTED_PLAN_ID) {
+            make _ := errors["append"](text(label) ++ ".plan_id must be " ++ text(EXPECTED_PLAN_ID))
+        }
+        if (document["get"]("catalogue_id") != EXPECTED_CATALOGUE_ID) {
+            make _ := errors["append"](text(label) ++ ".catalogue_id must be " ++ text(EXPECTED_CATALOGUE_ID))
+        }
+    }
+    if (plan["get"]("schema_version") != "1.0.0") {
+        make _ := errors["append"]("plan.schema_version must be '1.0.0'")
+    }
+    if (status["get"]("schema_version") != "1.0.0") {
+        make _ := errors["append"]("status.schema_version must be '1.0.0'")
+    }
+    each _item in [["stage_count", EXPECTED_STAGES], ["workstream_count", 19], ["models_count", EXPECTED_MODELS], ["total_model_stage_cells", (EXPECTED_STAGES * EXPECTED_MODELS)]] {
+        if (plan["get"](field) != expected) {
+            make _ := errors["append"]("plan." ++ text(field) ++ " must be " ++ text(expected))
+        }
+    }
+    vary stages := plan["get"]("stages")
+    if (not isinstance(stages, list)) {
+        make _ := errors["append"]("plan.stages must be an array")
+        change stages := []
+    }
+    if (len(stages) != EXPECTED_STAGES) {
+        make _ := errors["append"]("plan.stages must contain " ++ text(EXPECTED_STAGES) ++ " entries; found " ++ text(len(stages)))
+    }
+    make stage_ids := set()
+    make ordinals := set()
+    make workstreams := set()
+    each _item in enumerate(stages) {
+        make prefix := "plan.stages[" ++ text(index) ++ "]"
+        if (not isinstance(stage, dict)) {
+            make _ := errors["append"](text(prefix) ++ " must be an object")
+            continue
+        }
+        make ordinal := stage["get"]("ordinal")
+        make stage_id := stage["get"]("stage_id")
+        if ((not _is_int(ordinal)) or (ordinal < 1) or (ordinal > EXPECTED_STAGES)) {
+            make _ := errors["append"](text(prefix) ++ ".ordinal must be an integer from 1 through " ++ text(EXPECTED_STAGES))
+        } else {
+            if (ordinal in ordinals) {
+                make _ := errors["append"]("duplicate stage ordinal: " ++ text(ordinal))
+            }
+            make _ := ordinals["add"](ordinal)
+            make expected_id := "K3-ETM-S" ++ text(ordinal)
+            if (stage_id != expected_id) {
+                make _ := errors["append"](text(prefix) ++ ".stage_id must be " ++ text(expected_id))
+            }
+        }
+        if (not _non_empty(stage_id)) {
+            make _ := errors["append"](text(prefix) ++ ".stage_id must be a non-empty string")
+        } else {
+            if (stage_id in stage_ids) {
+                make _ := errors["append"]("duplicate stage_id: " ++ text(stage_id))
+            } else {
+                make _ := stage_ids["add"](stage_id)
+            }
+        }
+        make workstream := stage["get"]("workstream")
+        if _non_empty(workstream) {
+            make _ := workstreams["add"](workstream)
+        } else {
+            make _ := errors["append"](text(prefix) ++ ".workstream must be a non-empty string")
+        }
+        each field in ["title", "action", "deliverable", "exit_criterion"] {
+            if (not _non_empty(stage["get"](field))) {
+                make _ := errors["append"](text(prefix) ++ "." ++ text(field) ++ " must be a non-empty string")
+            }
+        }
+    }
+    if (ordinals != set(range(1, (EXPECTED_STAGES + 1)))) {
+        make _ := errors["append"]("plan stage ordinals must cover 1 through 114 exactly once")
+    }
+    if (len(workstreams) != 19) {
+        make _ := errors["append"]("plan must use exactly 19 workstreams; found " ++ text(len(workstreams)))
+    }
+    # py-assign: plan_models, plan_totals = _inspect_model_progress(plan.get('model_progress'), 'plan.model_progress', errors)
+    vary _tmp_assign := _inspect_model_progress(plan["get"]("model_progress"), "plan.model_progress", errors)
+    make plan_models := _tmp_assign[0]
+    make plan_totals := _tmp_assign[1]
+    # py-assign: status_models, status_totals = _inspect_model_progress(status.get('model_progress'), 'status.model_progress', errors)
+    change _tmp_assign := _inspect_model_progress(status["get"]("model_progress"), "status.model_progress", errors)
+    make status_models := _tmp_assign[0]
+    make status_totals := _tmp_assign[1]
+    if (set(plan_models) != set(status_models)) {
+        make _ := errors["append"]("plan and status model_progress must contain the same model ids")
+    } else {
+        each model_id in sorted(plan_models) {
+            make plan_record := plan_models[model_id]
+            make status_record := status_models[model_id]
+            each field in STAGE_STATE_FIELDS {
+                if (plan_record["get"](field) != status_record["get"](field)) {
+                    make _ := errors["append"](text(model_id) ++ "." ++ text(field) ++ " differs between plan and status snapshot")
+                }
+            }
+        }
+    }
+    if (plan_totals != status_totals) {
+        make _ := errors["append"]("aggregate stage progress differs between plan and status snapshot")
+    }
+    make total_cells := (EXPECTED_STAGES * EXPECTED_MODELS)
+    if (sum(status_totals["values"]()) != total_cells) {
+        make _ := errors["append"]("progress totals account for " ++ text(sum(status_totals["values"]())) ++ " cells; expected " ++ text(total_cells))
+    }
+    vary summary := status["get"]("completion_summary")
+    if (not isinstance(summary, dict)) {
+        make _ := errors["append"]("status.completion_summary must be an object")
+        change summary := {}
+    }
+    make expected_counts := {"models": EXPECTED_MODELS, "stages_per_model": EXPECTED_STAGES, "total_model_stage_cells": total_cells, "completed_cells": status_totals["completed"], "captured_pending_review_cells": status_totals["pending"], "not_started_cells": status_totals["not_started"]}
+    each _item in expected_counts["items"]() {
+        if (summary["get"](field) != expected) {
+            make _ := errors["append"]("status.completion_summary." ++ text(field) ++ " must be " ++ text(expected))
+        }
+    }
+    make fraction := summary["get"]("completed_fraction")
+    make expected_fraction := (status_totals["completed"] / total_cells)
+    if ((not isinstance(fraction, [int, float])) or isinstance(fraction, bool) or (not math["isclose"](fraction, expected_fraction, 1e-09, 1e-12))) {
+        make _ := errors["append"]("status.completion_summary.completed_fraction does not match completed_cells / total cells")
+    }
+    make proof_count := sum("(1 for record in status_models.values() if record.get('proof_status') in {'proved', 'proven'})")
+    make implementation_count := sum("(1 for record in status_models.values() if record.get('implementation_status') == 'implemented')")
+    make review_count := sum("(1 for record in status_models.values() if record.get('independent_review_status') in {'reviewed', 'independently_reviewed'})")
+    each _item in [["proven_models", proof_count], ["implemented_models", implementation_count], ["independently_reviewed_models", review_count]] {
+        if (summary["get"](field) != expected) {
+            make _ := errors["append"]("status.completion_summary." ++ text(field) ++ " must be " ++ text(expected))
+        }
+    }
+    if (not _non_empty(status["get"]("status_id"))) {
+        make _ := errors["append"]("status.status_id must be a non-empty string")
+    }
+    make semantics := status["get"]("status_semantics")
+    if ((not isinstance(semantics, dict)) or (not _non_empty(semantics["get"]("proof_status")))) {
+        make _ := errors["append"]("status.status_semantics must explicitly explain proof_status")
+    }
+    yield {"schema": "kaskad.k3-extended-models-114-stage-audit.v1", "plan_id": EXPECTED_PLAN_ID, "catalogue_id": EXPECTED_CATALOGUE_ID, "stages": len(stages), "workstreams": len(workstreams), "models": len(status_models), "total_model_stage_cells": total_cells, "completed_cells": status_totals["completed"], "captured_pending_review_cells": status_totals["pending"], "not_started_cells": status_totals["not_started"], "proven_models": proof_count, "implemented_models": implementation_count, "independently_reviewed_models": review_count, "mathematical_proof_claimed": (proof_count > 0), "errors": errors, "ok": (not errors), "note": "Ledger integrity is not mathematical proof verification."}
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--plan", Path, DEFAULT_PLAN)
+    make _ := parser["add_argument"]("--status", Path, DEFAULT_STATUS)
+    make _ := parser["add_argument"]("--check", "store_true")
+    make _ := parser["add_argument"]("--json-out", Path)
+    make args := parser["parse_args"]()
+    # py-assign: plan, plan_error = _load_json(args.plan)
+    vary _tmp_assign := _load_json(args["plan"])
+    make plan := _tmp_assign[0]
+    make plan_error := _tmp_assign[1]
+    # py-assign: status, status_error = _load_json(args.status)
+    change _tmp_assign := _load_json(args["status"])
+    make status := _tmp_assign[0]
+    make status_error := _tmp_assign[1]
+    make load_errors := "[error for error in (plan_error, status_error) if error]"
+    make report := validate_execution_ledger(plan, status)
+    # py-assign: report['errors'] = load_errors + report['errors']
+    change _tmp_assign := (load_errors + report["errors"])
+    # py-assign: report['ok'] = not report['errors']
+    change _tmp_assign := (not report["errors"])
+    make rendered := json["dumps"](report, false, 2)
+    emit rendered
+    if args["json_out"] {
+        make _ := args["json_out"]["parent"]["mkdir"](true, true)
+        make _ := args["json_out"]["write_text"]((rendered + "\n"), "utf-8")
+    }
+    yield pick((args["check"] and (not report["ok"])), 1, 0)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

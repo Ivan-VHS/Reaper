@@ -1,0 +1,17 @@
+# Pytyliki: repository identity and strict domain ownership.
+craft assistant_repository_name() {
+    yield "Ivan-VHS/Pytyliki"
+}
+
+craft assistant_repository_mission() {
+    yield [
+        "Pytyliki owns bounded native mechanisms, processor and memory inspection, native host services and explicit ABI boundaries.",
+        "Reaper owns general application policy and cross-repository orchestration.",
+        "Keep the C11 native core and partial language front ends within declared compatibility boundaries.",
+        "A parser or metadata contract does not establish executable language support."
+    ]
+}
+
+craft assistant_authoritative_sources() {
+    yield ["AGENTS.md", "README.md", "ARCHITECTURE.md", "CONTROL_CENTER.md", "repository source and tests"]
+}

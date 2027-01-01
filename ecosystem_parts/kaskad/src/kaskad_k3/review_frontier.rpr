@@ -1,0 +1,138 @@
+# Converted from Python: src/kaskad_k3/review_frontier.py
+# Target language: Reaper (.rpr)
+
+# Review planning for Kaskad mathematical claim registries.
+#
+# This module orders review work from existing dependency/status metadata. It
+# never proves a claim, upgrades an evidence status, or treats CI as a proof.
+# py-import: from __future__ import annotations
+# py-import: from collections.abc import Mapping
+# py-import: import heapq
+# py-import: from typing import Any
+make _ACTIONS := {"proof_written_pending_independent_review": "request_independent_review", "classical_specialization_pending_independent_review": "request_independent_review", "open_hypothesis": "specify_discriminating_obligations", "extension_postulate": "document_assumptions_and_scope", "catalogue_integrity_pending_ci": "run_catalogue_integrity_ci", "application_model_not_theorem": "review_model_scope", "counterexample": "record_witness_and_scope"}
+make _CLOSED := ["definition", "catalogue_integrity_verified_by_ci"]
+craft build_review_frontier(registry) {
+    # Plan review work from a typed claim registry without changing claim status.
+    #
+    #     The registry must define a unique status vocabulary and a non-empty claim
+    #     list. Every claim needs a unique ID, a vocabulary status and explicit
+    #     dependency IDs. Unknown IDs, repeated/self-dependencies and cycles are
+    #     rejected before the frontier is calculated.
+    #
+    #     Only definitions and CI-verified catalogue-integrity records count as
+    #     closed prerequisites. Neither status means that a theorem is proved.
+    #     The returned frontier and topological order are deterministic; the input
+    #     mapping is not mutated and every original evidence status is preserved.
+    #
+    if (not isinstance(registry, Mapping)) {
+        # py-stmt: raise TypeError('registry must be a mapping')
+    }
+    make statuses := registry["get"]("status_vocabulary")
+    make claims := registry["get"]("claims")
+    if ((not isinstance(statuses, list)) or (not statuses)) {
+        # py-stmt: raise ValueError('registry status_vocabulary must be a non-empty list')
+    }
+    if any("(not isinstance(status, str) or not status for status in statuses)") {
+        # py-stmt: raise ValueError('registry status_vocabulary entries must be non-empty strings')
+    }
+    if (len(set(statuses)) != len(statuses)) {
+        # py-stmt: raise ValueError('registry status_vocabulary must not contain duplicates')
+    }
+    if ((not isinstance(claims, list)) or (not claims)) {
+        # py-stmt: raise ValueError('registry claims must be a non-empty list')
+    }
+    make vocabulary := set(statuses)
+    make by_id := {}
+    make dependencies := {}
+    each _item in enumerate(claims) {
+        if (not isinstance(raw, Mapping)) {
+            # py-stmt: raise TypeError(f'claims[{index}] must be a mapping')
+        }
+        vary claim_id := raw["get"]("id")
+        vary status := raw["get"]("evidence_status")
+        make required := raw["get"]("dependencies")
+        if ((not isinstance(claim_id, str)) or (not claim_id["strip"]())) {
+            # py-stmt: raise ValueError(f'claims[{index}].id must be non-empty text')
+        }
+        if (claim_id in by_id) {
+            # py-stmt: raise ValueError(f'duplicate claim id: {claim_id}')
+        }
+        if ((not isinstance(status, str)) or (not (status in vocabulary))) {
+            # py-stmt: raise ValueError(f'claim {claim_id} has an unknown evidence status')
+        }
+        if ((not isinstance(required, list)) or any("(not isinstance(item, str) or not item for item in required)")) {
+            # py-stmt: raise ValueError(f'claim {claim_id} dependencies must be a list of IDs')
+        }
+        if (len(set(required)) != len(required)) {
+            # py-stmt: raise ValueError(f'claim {claim_id} repeats a dependency')
+        }
+        if (claim_id in required) {
+            # py-stmt: raise ValueError(f'claim {claim_id} depends on itself')
+        }
+        # py-assign: by_id[claim_id] = dict(raw)
+        vary _tmp_assign := dict(raw)
+        # py-assign: dependencies[claim_id] = tuple(required)
+        change _tmp_assign := tuple(required)
+    }
+    each _item in dependencies["items"]() {
+        each dependency in required {
+            if (not (dependency in by_id)) {
+                # py-stmt: raise ValueError(f'claim {claim_id} references unknown claim {dependency}')
+            }
+        }
+    }
+    make indegree := "{claim_id: 0 for claim_id in by_id}"
+    make outgoing := "{claim_id: [] for claim_id in by_id}"
+    each _item in dependencies["items"]() {
+        # py-assign: indegree[claim_id] = len(required)
+        vary _tmp_assign := len(required)
+        each dependency in required {
+            make _ := outgoing[dependency]["append"](claim_id)
+        }
+    }
+    each children in outgoing["values"]() {
+        make _ := children["sort"]()
+    }
+    make ready := "[claim_id for claim_id, degree in indegree.items() if degree == 0]"
+    make _ := heapq["heapify"](ready)
+    make topological := []
+    while ready {
+        vary claim_id := heapq["heappop"](ready)
+        make _ := topological["append"](claim_id)
+        each child in outgoing[claim_id] {
+            # py-aug: indegree[child] -= 1
+            if (indegree[child] == 0) {
+                make _ := heapq["heappush"](ready, child)
+            }
+        }
+    }
+    if (len(topological) != len(by_id)) {
+        # py-stmt: raise ValueError('claim dependency graph contains a cycle')
+    }
+    make frontier := []
+    make blocked := []
+    vary closed_count := 0
+    each claim_id in sorted(by_id) {
+        make claim := by_id[claim_id]
+        vary status := claim["evidence_status"]
+        if (status in _CLOSED) {
+            change closed_count := (closed_count + 1)
+            continue
+        }
+        make unresolved := "[dependency for dependency in dependencies[claim_id] if by_id[dependency]['evidence_status'] not in _CLOSED]"
+        make item := {"id": claim_id, "kind": claim["get"]("kind"), "evidence_status": status, "status_preserved": status, "dependencies": list(dependencies[claim_id])}
+        if unresolved {
+            # py-assign: item['unresolved_dependencies'] = sorted(unresolved)
+            vary _tmp_assign := sorted(unresolved)
+            make _ := blocked["append"](item)
+        } else {
+            # py-assign: item['next_action'] = _ACTIONS.get(status, 'review_status_and_scope')
+            vary _tmp_assign := _ACTIONS["get"](status, "review_status_and_scope")
+            make _ := frontier["append"](item)
+        }
+    }
+    yield {"schema": "kaskad.proof-frontier.v1", "claim_count": len(by_id), "closed_count": closed_count, "frontier": frontier, "blocked": blocked, "topological_order": topological, "semantics": "Review ordering aid only. It does not prove claims, validate proof texts, or upgrade any mathematical evidence status."}
+}
+
+make build_proof_frontier := build_review_frontier
+make __all__ := ["build_review_frontier", "build_proof_frontier"]

@@ -1,0 +1,36 @@
+# Converted from Zig: zig/src/root.zig
+# Target language: Reaper (.rpr)
+
+make std := @import("std")
+
+# zig: export fn ivhs_kungen_zig_abi_version() callconv(.c) u32 {
+    yield 1
+}
+
+# / Validates a bounded half-open lesson/catalog range and returns its end.
+# / Status: 0 success, 1 null output, 2 invalid or out-of-bounds range.
+# zig: export fn ivhs_kungen_validate_lesson_span(
+    # zig: first: u64,
+    # zig: count: u64,
+    # zig: total: u64,
+    # zig: out_end: ?*u64,
+# zig: ) callconv(.c) u8 {
+    make destination := out_end orelse return 1
+    # zig: if (count == 0 or first > total) return 2;
+    # zig: if (count > total - first) return 2;
+    # zig: destination.* = first + count;
+    yield 0
+}
+
+# zig: test "lesson span accepts a valid catalog range" {
+    vary end := 0
+    # zig: try std.testing.expectEqual(@as(u8, 0), ivhs_kungen_validate_lesson_span(4, 6, 12, &end));
+    # zig: try std.testing.expectEqual(@as(u64, 10), end);
+}
+
+# zig: test "lesson span rejects empty and out-of-bounds ranges" {
+    vary end := 0
+    # zig: try std.testing.expectEqual(@as(u8, 2), ivhs_kungen_validate_lesson_span(0, 0, 10, &end));
+    # zig: try std.testing.expectEqual(@as(u8, 2), ivhs_kungen_validate_lesson_span(9, 2, 10, &end));
+    # zig: try std.testing.expectEqual(@as(u8, 1), ivhs_kungen_validate_lesson_span(0, 1, 1, null));
+}

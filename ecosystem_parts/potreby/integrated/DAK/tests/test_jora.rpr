@@ -1,0 +1,143 @@
+# Converted from Python: integrated/DAK/tests/test_jora.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from jsonschema import Draft202012Validator, FormatChecker
+# py-import: from pathlib import Path
+# py-import: from duckos.jora.engine import FormulaError, analyze_formula, build_graph, normalize_formula, select_languages
+# py-import: from duckos.jora.packages import PackageError, generate_package, publish_package, verify_package
+# class PassingReaper
+make available := true
+craft PassingReaper__check(self, source) {
+    make text := source["read_text"]("utf-8")
+    yield {"ok": (("make app_name :=" in text) and ("emit \"Jora application: \"" in text)), "exit_code": 0, "result": {"diagnostics": []}, "stderr": ""}
+}
+
+# class FormulaEngineTests(unittest.TestCase)
+craft FormulaEngineTests__test_aliases_resolve_and_trio_has_stable_identity(self) {
+    make result := analyze_formula("текстовый редактор + аудиоредактор + переводчик")
+    make _ := self["assertEqual"](result["formula"]["component_ids"], ["text_editor", "audio_editor", "translator"])
+    make _ := self["assertEqual"](result["identity"]["display_name"], "Слововолна")
+    make _ := self["assertEqual"](result["identity"]["slug"], "slovovolna")
+    make _ := self["assertEqual"](result["languages"]["languages"][0]["language"], "Reaper")
+}
+
+craft FormulaEngineTests__test_role_and_weight_are_normalized(self) {
+    make result := normalize_formula("основной: текстовый редактор + фоновый: заметки x2")
+    make _ := self["assertEqual"](result["components"][0]["role"], "primary")
+    make _ := self["assertEqual"](result["components"][1]["role"], "background")
+    make _ := self["assertEqual"](result["components"][1]["weight"], 2)
+    make _ := self["assertEqual"](result["complexity"], 3)
+}
+
+craft FormulaEngineTests__test_duplicate_component_is_rejected(self) {
+    # py-with: self.assertRaisesRegex(FormulaError, 'Повторяющиеся')
+    make _ := normalize_formula("заметки + notes")
+}
+
+craft FormulaEngineTests__test_offline_and_cloud_components_conflict_is_rejected(self) {
+    # py-with: self.assertRaisesRegex(FormulaError, 'несовместим')
+    make _ := normalize_formula("строго офлайн + облачный стриминг")
+    # py-with: self.assertRaisesRegex(FormulaError, 'несовместим')
+    make _ := normalize_formula("строго офлайн + облачная синхронизация")
+}
+
+craft FormulaEngineTests__test_unknown_component_has_suggestions(self) {
+    # py-with: self.assertRaisesRegex(FormulaError, 'Возможные варианты')
+    make _ := normalize_formula("аудиоредакторр")
+}
+
+craft FormulaEngineTests__test_graph_is_bounded_and_clustered(self) {
+    make formula := normalize_formula("текстовый редактор + аудиоредактор + переводчик + глоссарий + субтитры + заметки + канбан + календарь")
+    make graph := build_graph(formula, 2)
+    make _ := self["assertEqual"](graph["topology"], "bounded_hub_cluster")
+    make _ := self["assertEqual"](graph["node_count"], (len(formula["components"]) + 1))
+    make _ := self["assertLessEqual"](graph["edge_count"], (len(formula["components"]) * 3))
+    make _ := self["assertEqual"](graph["complexity"]["edge_growth"], "O(N*M)")
+    make _ := self["assertGreaterEqual"](len(graph["clusters"]), 3)
+}
+
+craft FormulaEngineTests__test_language_selection_is_deterministic_and_availability_aware(self) {
+    make formula := normalize_formula("аудиоредактор + переводчик")
+    make plan := select_languages(formula, "desktop", {"python": "/python", "rust": nothing, "c": nothing})
+    make _ := self["assertEqual"]("[item['language'] for item in plan['languages']]", ["Reaper", "Python"])
+    make _ := self["assertTrue"](any("('DSP' in item for item in plan['warnings'])"))
+}
+
+# class PackageTests(unittest.TestCase)
+craft PackageTests__test_package_is_generated_with_manifest_graph_and_coherent_demo(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make output := (Path(directory) / "slovovolna.jora")
+    make created := generate_package("текстовый редактор + аудиоредактор + переводчик", output)
+    make _ := self["assertTrue"](created["created"])
+    make _ := self["assertTrue"](((output / "source") / "main.rpr")["is_file"]())
+    make _ := self["assertTrue"](((output / "architecture") / "graph.json")["is_file"]())
+    make _ := self["assertTrue"](((output / "content") / "demo-project.json")["is_file"]())
+    make manifest := json["loads"]((output / "jora.manifest.json")["read_text"]("utf-8"))
+    make _ := self["assertEqual"](manifest["app"]["display_name"], "Слововолна")
+    make _ := self["assertIn"]("source/main.rpr", manifest["files"])
+    make demo := json["loads"](((output / "content") / "demo-project.json")["read_text"]("utf-8"))
+    make _ := self["assertEqual"](len(demo["segments"]), 4)
+    make _ := self["assertTrue"](demo["audio_assets"][0]["generated"])
+    make _ := self["assertTrue"]((((output / "content") / "audio") / "demo.wav")["is_file"]())
+    make _ := self["assertEqual"]((((output / "content") / "audio") / "demo.wav")["read_bytes"]()[slice_range(0, 4)], "b'RIFF'")
+}
+
+craft PackageTests__test_generated_manifest_matches_the_versioned_json_schema(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make output := (Path(directory) / "schema-check.jora")
+    make _ := generate_package("текстовый редактор + аудиоредактор + переводчик", output)
+    make manifest := json["loads"]((output / "jora.manifest.json")["read_text"]("utf-8"))
+    make schema := json["loads"](((Path(__file__)["resolve"]()["parents"][1] / "schemas") / "jora-app-package.v1.schema.json")["read_text"]("utf-8"))
+    make _ := Draft202012Validator["check_schema"](schema)
+    make _ := Draft202012Validator(schema, FormatChecker())["validate"](manifest)
+}
+
+craft PackageTests__test_integrity_verification_and_reaper_static_check(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make output := (Path(directory) / "voice.jora")
+    make _ := generate_package("переводчик + глоссарий", output)
+    make result := verify_package(output, PassingReaper())
+    make _ := self["assertTrue"](result["ok"])
+    make _ := self["assertEqual"](result["verification"]["status"], "verified_preview")
+    make _ := self["assertTrue"](result["verification"]["source_check"]["passed"])
+    make _ := self["assertFalse"](result["verification"]["source_check"]["source_executed"])
+}
+
+craft PackageTests__test_tampered_file_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make output := (Path(directory) / "voice.jora")
+    make _ := generate_package("переводчик + глоссарий", output)
+    make _ := (output / "README.md")["write_text"]("tampered", "utf-8")
+    # py-with: self.assertRaisesRegex(PackageError, 'Integrity check failed')
+    make _ := verify_package(output, PassingReaper())
+}
+
+craft PackageTests__test_output_is_not_overwritten(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make output := (Path(directory) / "existing.jora")
+    make _ := output["mkdir"]()
+    # py-with: self.assertRaisesRegex(PackageError, 'already exists')
+    make _ := generate_package("заметки", output)
+}
+
+craft PackageTests__test_local_catalog_publish_is_not_public_store_publish(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make output := (Path(directory) / "notes.jora")
+    make _ := generate_package("заметки", output)
+    make catalog_path := (Path(directory) / "catalog.json")
+    make result := publish_package(output, "experimental", catalog_path)
+    make _ := self["assertTrue"](result["published"])
+    make _ := self["assertEqual"](result["scope"], "current_user_local")
+    make _ := self["assertFalse"](result["public_store"])
+    make _ := self["assertTrue"](catalog_path["is_file"]())
+    make catalog := json["loads"](catalog_path["read_text"]("utf-8"))
+    make _ := self["assertEqual"](len(catalog["applications"]), 1)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

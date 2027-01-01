@@ -1,0 +1,45 @@
+# Converted from Python: integrated/DAK/projects/reaper/scripts/bootstrap_check.py
+# Target language: Reaper (.rpr)
+
+# Reproducibility preflight for the native bootstrap compiler; not self-hosting.
+# py-import: import argparse, subprocess, sys
+# py-import: from pathlib import Path
+craft capture(binary) {
+    make result := subprocess["run"]([str(binary), args], true, subprocess["PIPE"], subprocess["PIPE"], false)
+    if result["returncode"] {
+        # py-stmt: raise RuntimeError(f"{binary} {' '.join(args)} failed: {result.stderr.strip()}")
+    }
+    yield result["stdout"]
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--compiler", Path, true)
+    make _ := parser["add_argument"]("--source", Path, Path("examples/hello.rpr"))
+    make args := parser["parse_args"]()
+    make binary := args["compiler"]["resolve"]()
+    if (not binary["is_file"]()) {
+        # py-stmt: raise SystemExit(f'compiler not found: {binary}')
+    }
+    # py-assign: version_a, version_b = (capture(binary, '--version'), capture(binary, '--version'))
+    vary _tmp_assign := [capture(binary, "--version"), capture(binary, "--version")]
+    make version_a := _tmp_assign[0]
+    make version_b := _tmp_assign[1]
+    # py-assign: tokens_a, tokens_b = (capture(binary, '--tokens', str(args.source)), capture(binary, '--tokens', str(args.source)))
+    change _tmp_assign := [capture(binary, "--tokens", str(args["source"])), capture(binary, "--tokens", str(args["source"]))]
+    make tokens_a := _tmp_assign[0]
+    make tokens_b := _tmp_assign[1]
+    if ((version_a != version_b) or (tokens_a != tokens_b)) {
+        # py-stmt: raise SystemExit('bootstrap preflight failed: repeated output is not deterministic')
+    }
+    emit "PASS: native compiler responds deterministically to version and lexer smoke tests"
+    emit "LIMIT: this is a reproducibility preflight, not a self-hosting compiler proof"
+}
+
+if (__name__ == "__main__") {
+    # py-try
+    make _ := main()
+    # py-except (OSError, RuntimeError)
+    emit "bootstrap-check: " ++ text(error)
+    # py-stmt: raise SystemExit(1)
+}

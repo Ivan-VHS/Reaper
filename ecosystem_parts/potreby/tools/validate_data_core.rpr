@@ -1,0 +1,137 @@
+# Potreby data validation core — Reaper implementation.
+# The host adapter loads JSON and resolves source paths without allowing the
+# Reaper policy layer to perform implicit filesystem access.
+#
+# This module ports the deterministic record/contract checks from
+# tools/validate_data.py. Source-file reads and canonical path resolution
+# remain explicit host-adapter responsibilities.
+
+export make POTREBY_DATA_VALIDATION_SCHEMA := "potreby.data-validation.v1"
+
+export craft potreby_validate_source_evidence(source_of_truth, evidence) {
+    assert(kind(source_of_truth) == "map" and size(keys(source_of_truth)) > 0,
+        "POTREBY-DATA-E001: source_of_truth must be a non-empty object")
+    assert(kind(evidence) == "map" and
+        size(keys(evidence)) == size(keys(source_of_truth)),
+        "POTREBY-DATA-E002: source path evidence must cover every source_of_truth entry")
+
+    each label in keys(source_of_truth) {
+        make relative_path := source_of_truth[label]
+        assert(kind(relative_path) == "text" and trim(relative_path) != "",
+            "POTREBY-DATA-E003: source_of_truth paths must be non-empty text")
+        assert(not starts_with(relative_path, "/") and
+            not contains(split(relative_path, "/"), ".."),
+            "POTREBY-DATA-E004: source_of_truth path must be relative and must not contain '..'")
+
+        assert(has_key(evidence, label),
+            "POTREBY-DATA-E005: missing path evidence for " ++ text(label))
+        make item := evidence[label]
+        assert(kind(item) == "map" and
+            item["repository_relative"] == true and
+            item["no_parent_segments"] == true and
+            item["within_source_root"] == true and
+            item["regular_file"] == true,
+            "POTREBY-DATA-E006: source path did not pass host resolution: " ++ text(label))
+    }
+    yield true
+}
+
+export craft potreby_validate_data_records(project, fighters_data, arenas_data, source_evidence) {
+    assert(kind(project) == "map" and
+        kind(fighters_data) == "map" and kind(arenas_data) == "map",
+        "POTREBY-DATA-E007: project and data roots must be objects")
+    assert(project["schema"] == "potreby.project.v1",
+        "POTREBY-DATA-E008: unexpected project schema")
+    assert(fighters_data["schema"] == "potreby.fighters.v1",
+        "POTREBY-DATA-E009: unexpected fighter schema")
+    assert(arenas_data["schema"] == "potreby.arenas.v1",
+        "POTREBY-DATA-E010: unexpected arena schema")
+
+    make roster := project["roster"]
+    make fighters := fighters_data["fighters"]
+    make arenas := arenas_data["arenas"]
+    assert(kind(roster) == "list" and size(roster) > 0,
+        "POTREBY-DATA-E011: project roster must be a non-empty array")
+    assert(kind(fighters) == "list" and size(fighters) > 0,
+        "POTREBY-DATA-E012: fighters must be a non-empty array")
+    assert(kind(arenas) == "list" and size(arenas) > 0,
+        "POTREBY-DATA-E013: arenas must be a non-empty array")
+    assert(size(roster) == size(unique(roster)),
+        "POTREBY-DATA-E014: project roster contains duplicate IDs")
+
+    vary fighter_ids := []
+    vary numeric_ids := []
+    vary portrait_indices := []
+    each fighter in fighters {
+        assert(kind(fighter) == "map",
+            "POTREBY-DATA-E015: every fighter must be an object")
+        make fighter_id := fighter["id"]
+        make numeric_id := fighter["fighter_id"]
+        assert(kind(fighter_id) == "text" and fighter_id != "",
+            "POTREBY-DATA-E016: every fighter needs a stable string ID")
+        assert(not contains(fighter_ids, fighter_id),
+            "POTREBY-DATA-E017: fighter data contains duplicate IDs")
+        change fighter_ids := push(fighter_ids, fighter_id)
+
+        assert(kind(numeric_id) == "integer" and numeric_id > 0,
+            "POTREBY-DATA-E018: fighter_id values must be positive integers")
+        assert(not contains(numeric_ids, numeric_id),
+            "POTREBY-DATA-E019: fighter_id values must be unique")
+        change numeric_ids := push(numeric_ids, numeric_id)
+
+        make portrait := fighter["portrait"]
+        assert(kind(portrait) == "map",
+            "POTREBY-DATA-E020: fighter is missing its portrait descriptor")
+        assert(kind(portrait["atlas"]) == "text" and portrait["atlas"] != "",
+            "POTREBY-DATA-E021: portrait atlas path must be non-empty text")
+        assert(kind(portrait["index"]) == "integer" and portrait["index"] >= 0,
+            "POTREBY-DATA-E022: portrait index must be a non-negative integer")
+        assert(kind(portrait["cell"]) == "integer" and portrait["cell"] > 0,
+            "POTREBY-DATA-E023: portrait cell size must be a positive integer")
+        assert(not contains(portrait_indices, portrait["index"]),
+            "POTREBY-DATA-E024: portrait atlas indices must be unique")
+        change portrait_indices := push(portrait_indices, portrait["index"])
+    }
+    assert(fighter_ids == roster,
+        "POTREBY-DATA-E025: fighter data order/IDs do not match project roster")
+
+    vary arena_ids := []
+    each arena in arenas {
+        assert(kind(arena) == "map",
+            "POTREBY-DATA-E026: every arena must be an object")
+        make arena_id := arena["id"]
+        assert(kind(arena_id) == "integer" and arena_id > 0,
+            "POTREBY-DATA-E027: arena IDs must be positive integers")
+        assert(not contains(arena_ids, arena_id),
+            "POTREBY-DATA-E028: arena IDs must be unique")
+        change arena_ids := push(arena_ids, arena_id)
+    }
+    assert(arenas_data["count"] == size(arenas),
+        "POTREBY-DATA-E029: arenas count does not match its records")
+    assert(project["stage_count"] == size(arenas),
+        "POTREBY-DATA-E030: project stage_count does not match arena data")
+
+    make runtime := project["canonical_runtime"]
+    assert(kind(runtime) == "map" and runtime["simulation_rate_hz"] == 60,
+        "POTREBY-DATA-E031: canonical simulation rate must remain 60 Hz")
+    make content_policy := project["content_policy"]
+    assert(kind(content_policy) == "map" and
+        content_policy["allow_audio_production_modules"] == false,
+        "POTREBY-DATA-E032: Potreby must not declare an audio production module")
+    assert(content_policy["online_pvp_claimed"] == false,
+        "POTREBY-DATA-E033: online PvP must not be claimed by this source snapshot")
+
+    make source_of_truth := project["source_of_truth"]
+    assert(potreby_validate_source_evidence(source_of_truth, source_evidence),
+        "POTREBY-DATA-E034: source-of-truth path evidence is invalid")
+
+    yield {
+        "schema": POTREBY_DATA_VALIDATION_SCHEMA,
+        "fighter_count": size(fighters),
+        "arena_count": size(arenas),
+        "source_of_truth_count": size(keys(source_of_truth)),
+        "simulation_rate_hz": 60,
+        "audio_production_modules": false,
+        "online_pvp_claimed": false
+    }
+}

@@ -1,0 +1,157 @@
+# Converted from Python: tools/polyglot_fabric.py
+# Target language: Reaper (.rpr)
+
+# Polyglot Fabric readiness coordinator.
+#
+# The coordinator probes executable paths only. It does not invoke compilers,
+# interpreters, package managers, language servers or project code. Actual builds
+# and conformance tests remain in the language-specific CI workflows.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: from concurrent.futures import ThreadPoolExecutor
+# py-import: from datetime import datetime, timezone
+# py-import: import json
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: import shutil
+# py-import: import sys
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make MANIFEST := (ROOT / "polyglot-fabric.v1.json")
+make SCHEMA := "ivhs.polyglot-fabric.v1"
+make TOOLCHAINS := {"c": ["clang", "gcc", "cc"], "cpp": ["clang++", "g++", "c++"], "cmake": ["cmake"], "python": ["python3", "python"], "reaper-cli": ["reaper-cli", "reaper-lang"], "rustc": ["rustc"], "cargo": ["cargo"], "go": ["go"], "node": ["node"], "npm": ["npm"], "bash": ["bash"], "php": ["php"], "lua": ["lua"], "erlang": ["erl", "erlc"], "sqlite3": ["sqlite3"], "dotnet": ["dotnet"], "java": ["java"], "kotlinc": ["kotlinc"], "swift": ["swift"], "ghc": ["ghc"], "zig": ["zig"]}
+# class FabricError(ValueError)
+# Invalid Polyglot Fabric manifest or report.
+craft load_manifest() {
+    # py-try
+    make value := json["loads"](MANIFEST["read_text"]("utf-8"))
+    # py-except OSError
+    # py-stmt: raise FabricError(f'cannot read {MANIFEST}: {error}') from error
+    # py-except json.JSONDecodeError
+    # py-stmt: raise FabricError(f'invalid JSON in {MANIFEST}: {error}') from error
+    if ((not isinstance(value, dict)) or (value["get"]("schema") != SCHEMA)) {
+        # py-stmt: raise FabricError(f'manifest must use schema {SCHEMA}')
+    }
+    if ((not isinstance(value["get"]("repository"), str)) or (not value["repository"]["startswith"]("Ivan-VHS/"))) {
+        # py-stmt: raise FabricError('repository must be an Ivan-VHS/<name> identifier')
+    }
+    make surfaces := value["get"]("surfaces")
+    if ((not isinstance(surfaces, list)) or (not surfaces)) {
+        # py-stmt: raise FabricError('surfaces must be a non-empty array')
+    }
+    make seen := set()
+    each item in surfaces {
+        if (not isinstance(item, dict)) {
+            # py-stmt: raise FabricError('each surface must be an object')
+        }
+        make surface_id := item["get"]("id")
+        if ((not isinstance(surface_id, str)) or (not surface_id) or (surface_id in seen)) {
+            # py-stmt: raise FabricError('surface ids must be non-empty and unique')
+        }
+        make _ := seen["add"](surface_id)
+        if ((not isinstance(item["get"]("language"), str)) or (not item["language"])) {
+            # py-stmt: raise FabricError(f'{surface_id}: language is required')
+        }
+        if (not isinstance(item["get"]("toolchains"), list)) {
+            # py-stmt: raise FabricError(f'{surface_id}: toolchains must be an array')
+        }
+        make unknown := "[name for name in item['toolchains'] if name not in TOOLCHAINS]"
+        if unknown {
+            # py-stmt: raise FabricError(f"{surface_id}: unknown toolchain ids: {', '.join(unknown)}")
+        }
+    }
+    yield value
+}
+
+craft inspect_toolchain(tool_id) {
+    make candidates := TOOLCHAINS[tool_id]
+    each candidate in candidates {
+        make located := shutil["which"](candidate)
+        if (not located) {
+            continue
+        }
+        make path := Path(located)["resolve"](false)
+        # py-try
+        vary usable := (path["is_file"]() and os["access"](path, os["X_OK"]))
+        # py-except OSError
+        change usable := false
+        if usable {
+            yield {"id": tool_id, "available": true, "executable": candidate, "path": str(path), "probe": "read-only-path-lookup"}
+        }
+    }
+    yield {"id": tool_id, "available": false, "executable": nothing, "path": nothing, "candidates": list(candidates), "probe": "read-only-path-lookup"}
+}
+
+craft build_report(manifest) {
+    make used := sorted("{name for surface in manifest['surfaces'] for name in surface['toolchains']}")
+    make workers := max(1, min((len(used) or 1), (os["cpu_count"]() or 1)))
+    # py-with: ThreadPoolExecutor(max_workers=workers, thread_name_prefix='polyglot-probe')
+    make tool_results := list(pool["map"](inspect_toolchain, used))
+    make tool_by_id := "{item['id']: item for item in tool_results}"
+    make surfaces := []
+    each surface in manifest["surfaces"] {
+        make ids := surface["toolchains"]
+        make ready := "[name for name in ids if tool_by_id[name]['available']]"
+        make missing := "[name for name in ids if not tool_by_id[name]['available']]"
+        if (not ids) {
+            vary state := pick((surface["get"]("execution") in ["none", "data-only"]), "metadata-only", "adapter-gated")
+        } else {
+            if (not missing) {
+                vary state := "toolchain-ready"
+            } else {
+                if ready {
+                    vary state := "partial"
+                } else {
+                    vary state := "toolchain-unavailable"
+                }
+            }
+        }
+        make _ := surfaces["append"]({"id": surface["id"], "language": surface["language"], "maturity": surface["get"]("maturity", "unspecified"), "execution": surface["get"]("execution", "unspecified"), "state": state, "available_toolchains": ready, "missing_toolchains": missing})
+    }
+    yield {"schema": "ivhs.polyglot-fabric-report.v1", "repository": manifest["repository"], "generated_at": datetime["now"](timezone["utc"])["isoformat"](), "mode": "parallel-readiness-probe", "discovery": "read-only-path-lookup", "automatic_install": false, "automatic_code_execution": false, "toolchains": tool_results, "surfaces": surfaces, "summary": {"surface_count": len(surfaces), "toolchain_count": len(tool_results), "ready_surfaces": sum("(item['state'] == 'toolchain-ready' for item in surfaces)"), "partial_surfaces": sum("(item['state'] == 'partial' for item in surfaces)"), "unavailable_surfaces": sum("(item['state'] == 'toolchain-unavailable' for item in surfaces)"), "metadata_only_surfaces": sum("(item['state'] == 'metadata-only' for item in surfaces)"), "adapter_gated_surfaces": sum("(item['state'] == 'adapter-gated' for item in surfaces)")}}
+}
+
+craft render_markdown(report) {
+    make rows := ["| Language surface | State | Ready toolchains | Missing toolchains |", "|---|---|---|---|"]
+    each item in report["surfaces"] {
+        make _ := rows["append"]("| " ++ text(item["language"]) ++ " | " ++ text(item["state"]) ++ " | " ++ text((", "["join"](item["available_toolchains"]) or "—")) ++ " | " ++ text((", "["join"](item["missing_toolchains"]) or "—")) ++ " |")
+    }
+    make summary := report["summary"]
+    yield (("## Polyglot Fabric — " ++ text(report["repository"]) ++ "\n\nRead-only PATH probes, parallelized across " ++ text(summary["toolchain_count"]) ++ " toolchain(s). This checks tool availability, not adapter conformance or language execution.\n\n" + "\n"["join"](rows)) + "\n")
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Inspect all declared language toolchains in parallel.")
+    make _ := parser["add_argument"]("command", ["doctor"], "run a read-only parallel toolchain readiness check")
+    make _ := parser["add_argument"]("--output", Path, "write the JSON report to this path")
+    make _ := parser["add_argument"]("--strict", "store_true", "return failure when any declared toolchain is missing")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make manifest := load_manifest()
+    make report := build_report(manifest)
+    make encoded := (json["dumps"](report, false, 2, false) + "\n")
+    if args["output"] {
+        make destination := pick(args["output"]["is_absolute"](), args["output"], (ROOT / args["output"]))
+        make _ := destination["parent"]["mkdir"](true, true)
+        make _ := destination["write_text"](encoded, "utf-8", "\n")
+    } else {
+        emit encoded
+    }
+    make summary_file := os["environ"]["get"]("GITHUB_STEP_SUMMARY")
+    if summary_file {
+        # py-with: open(summary_file, 'a', encoding='utf-8', newline='\n')
+        make _ := stream["write"](render_markdown(report))
+        make _ := stream["write"]("\n")
+    }
+    make summary := report["summary"]
+    emit "Polyglot Fabric: " ++ text(summary["ready_surfaces"]) ++ " ready, " ++ text(summary["partial_surfaces"]) ++ " partial, " ++ text(summary["unavailable_surfaces"]) ++ " unavailable, " ++ text(summary["metadata_only_surfaces"]) ++ " metadata-only, " ++ text(summary["adapter_gated_surfaces"]) ++ " adapter-gated."
+    make has_missing := any("(not item['available'] for item in report['toolchains'])")
+    yield pick((args["strict"] and has_missing), 1, 0)
+    # py-except (FabricError, OSError, TypeError, ValueError)
+    emit "polyglot-fabric: " ++ text(error)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

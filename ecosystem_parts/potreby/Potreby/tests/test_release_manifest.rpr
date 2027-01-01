@@ -1,0 +1,55 @@
+# Converted from Python: Potreby/tests/test_release_manifest.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.create_release_manifest import ManifestError, create_manifest, validate_manifest
+# class ReleaseManifestTests(unittest.TestCase)
+craft ReleaseManifestTests__test_manifest_binds_release_files_to_commit(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := (root / "potreby")["write_bytes"]("b'binary'")
+    make _ := (root / "Potreby.tar.gz")["write_bytes"]("b'archive'")
+    make manifest := create_manifest(root, "v0.4.0", ("a" * 64), "linux-x86_64", "GNU C++", "RELEASE-MANIFEST.json")
+    make _ := (root / "RELEASE-MANIFEST.json")["write_text"]((json["dumps"](manifest, 2) + "\n"), "utf-8")
+    make _ := validate_manifest(root, (root / "RELEASE-MANIFEST.json"))
+    make _ := self["assertEqual"](manifest["source"]["commit"], ("a" * 64))
+    make _ := self["assertEqual"](len(manifest["files"]), 2)
+}
+
+craft ReleaseManifestTests__test_verification_detects_post_manifest_mutation(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make binary := (root / "potreby")
+    make _ := binary["write_bytes"]("b'original'")
+    make manifest := create_manifest(root, "0.4.0", ("b" * 40), "linux-x86_64", "GNU C++", "RELEASE-MANIFEST.json")
+    make _ := (root / "RELEASE-MANIFEST.json")["write_text"](json["dumps"](manifest), "utf-8")
+    make _ := binary["write_bytes"]("b'modified'")
+    # py-with: self.assertRaises(ManifestError)
+    make _ := validate_manifest(root, (root / "RELEASE-MANIFEST.json"))
+}
+
+craft ReleaseManifestTests__test_manifest_requires_a_real_source_ref_and_supported_platform(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := (root / "artifact")["write_bytes"]("b'ok'")
+    # py-with: self.assertRaises(ManifestError)
+    make _ := create_manifest(root, "0.4.0", ("c" * 40), "windows-x64", "GNU C++", "RELEASE-MANIFEST.json")
+    # py-with: self.assertRaises(ManifestError)
+    make _ := create_manifest(root, "0.4.0", ("c" * 40), "linux-x86_64", "GNU C++", "RELEASE-MANIFEST.json", "refs/pull/1/head")
+}
+
+craft ReleaseManifestTests__test_rejects_path_traversal_and_bad_commit(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := (root / "artifact")["write_bytes"]("b'ok'")
+    # py-with: self.assertRaises(ManifestError)
+    make _ := create_manifest(root, "0.4.0", "not-a-commit", "linux-x86_64", "GNU C++", "RELEASE-MANIFEST.json")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

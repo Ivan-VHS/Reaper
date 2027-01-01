@@ -1,0 +1,79 @@
+# DIND China animation production profile v1.
+# Planning and workflow contracts only; render claims require verified output inspection.
+export craft dind_cn_profile() { yield {"locale":"zh-CN","timezone":"Asia/Shanghai","encoding":"UTF-8","default_subtitles":"zh-CN","project_mode":"manifest-first","render_claim":"evidence-required"} }
+export craft dind_cn_locale_valid(locale) { yield locale == "zh-CN" or locale == "zh-Hans" or locale == "en-US" }
+export craft dind_cn_timezone_valid(zone) { yield zone == "Asia/Shanghai" }
+export craft dind_cn_aspect_ratio(name) {
+    when name == "vertical_9_16" { yield [9,16] }
+    when name == "wide_16_9" { yield [16,9] }
+    when name == "cinema_239_100" { yield [239,100] }
+    when name == "classic_4_3" { yield [4,3] }
+    yield nothing
+}
+export craft dind_cn_dimensions_valid(width, height, maximum_pixels) {
+    yield width >= 2 and height >= 2 and width % 2 == 0 and height % 2 == 0 and width * height <= maximum_pixels
+}
+export craft dind_cn_frame_rate_valid(fps) {
+    yield fps == 24 or fps == 25 or fps == 30 or fps == 48 or fps == 50 or fps == 60
+}
+export craft dind_cn_frame_range_valid(first_frame, last_frame, maximum_frames) {
+    yield first_frame >= 0 and last_frame >= first_frame and last_frame - first_frame + 1 <= maximum_frames
+}
+export craft dind_cn_subtitle_language_valid(language) { yield language == "zh-CN" or language == "en-US" }
+export craft dind_cn_subtitle_format_valid(format) { yield format == "srt" or format == "ass" or format == "vtt" }
+export craft dind_cn_subtitle_cue_valid(start_ms, end_ms, text, utf8_valid, timing_monotonic) {
+    yield start_ms >= 0 and end_ms > start_ms and kind(text) == "text" and size(trim(text)) > 0 and utf8_valid == true and timing_monotonic == true
+}
+export craft dind_cn_subtitle_safe_area(horizontal_margin, vertical_margin, margin_validated) {
+    yield horizontal_margin >= 0.05 and horizontal_margin <= 0.20 and vertical_margin >= 0.05 and vertical_margin <= 0.25 and margin_validated == true
+}
+export craft dind_cn_line_wrap_policy(cjk_aware, punctuation_checked, manual_breaks_preserved) {
+    yield cjk_aware == true and punctuation_checked == true and manual_breaks_preserved == true
+}
+export craft dind_cn_font_fallbacks() { yield ["Noto Sans CJK SC","Microsoft YaHei","Source Han Sans SC","sans-serif"] }
+export craft dind_cn_voice_track_valid(language, speaker_consent, source_license, sync_checked) {
+    yield language == "zh-CN" and speaker_consent == true and source_license == true and sync_checked == true
+}
+export craft dind_cn_dubbing_admission(voice_asset_present, rights_cleared, timing_checked, reviewer_approved) {
+    yield voice_asset_present == true and rights_cleared == true and timing_checked == true and reviewer_approved == true
+}
+export craft dind_cn_color_profile_valid(profile) {
+    yield profile == "rec709" or profile == "rec2020-hlg" or profile == "rec2020-pq"
+}
+export craft dind_cn_color_transform_admission(source_known, target_known, transform_version_pinned, test_chart_verified) {
+    yield source_known == true and target_known == true and transform_version_pinned == true and test_chart_verified == true
+}
+export craft dind_cn_seed_policy(seed_present, seed_pinned, graph_pinned) {
+    yield seed_present == true and seed_pinned == true and graph_pinned == true
+}
+export craft dind_cn_graph_binding_allowed(node_declared, input_declared, value_validated) {
+    yield node_declared == true and input_declared == true and value_validated == true
+}
+export craft dind_cn_render_submission_allowed(manifest_valid, paths_confined, graph_valid, assets_present, confirmed) {
+    yield manifest_valid == true and paths_confined == true and graph_valid == true and assets_present == true and confirmed == true
+}
+export craft dind_cn_render_state_transition(current, next) {
+    when current == "draft" { yield next == "validated" or next == "cancelled" }
+    when current == "validated" { yield next == "submitted" or next == "cancelled" }
+    when current == "submitted" { yield next == "rendering" or next == "failed" }
+    when current == "rendering" { yield next == "completed" or next == "failed" }
+    yield false
+}
+export craft dind_cn_platform_profile_admission(spec_present, spec_versioned, user_supplied, dimensions_valid) {
+    yield spec_present == true and spec_versioned == true and user_supplied == true and dimensions_valid == true
+}
+export craft dind_cn_asset_rights(asset_id, license_known, attribution_present, reuse_allowed) {
+    yield kind(asset_id) == "text" and size(asset_id) > 0 and license_known == true and attribution_present == true and reuse_allowed == true
+}
+export craft dind_cn_path_policy(utf8_valid, project_root_confined, traversal_free, symlink_safe) {
+    yield utf8_valid == true and project_root_confined == true and traversal_free == true and symlink_safe == true
+}
+export craft dind_cn_external_service_policy(explicit_opt_in, host_allowlisted, tls_valid, data_minimized) {
+    yield explicit_opt_in == true and host_allowlisted == true and tls_valid == true and data_minimized == true
+}
+export craft dind_cn_output_evidence(render_completed, checksum_valid, metadata_present, visual_reviewed) {
+    yield render_completed == true and checksum_valid == true and metadata_present == true and visual_reviewed == true
+}
+export craft dind_cn_release_gate(manifest_tests, subtitle_tests, path_tests, render_evidence) {
+    yield manifest_tests == true and subtitle_tests == true and path_tests == true and render_evidence == true
+}

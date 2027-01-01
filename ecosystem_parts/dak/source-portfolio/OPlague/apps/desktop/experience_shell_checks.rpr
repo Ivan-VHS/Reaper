@@ -1,0 +1,15 @@
+# OPlague read-only shell regressions.
+import "experience_shell.rpr" as shell
+
+assert(shell["page_valid"]("devices") and shell["page_valid"]("evidence"), "inspection pages registered")
+assert(not shell["page_valid"]("driver-installer"), "driver mutation page is absent")
+assert(shell["command_decision"]("devices", "scan-read-only", true, false) == "allow-read-only", "inventory scan remains read-only")
+assert(shell["command_decision"]("hardware-ids", "compare-candidate", true, false) == "allow-read-only", "ID match remains a candidate")
+assert(shell["command_decision"]("reports", "export-evidence", true, false) == "deny-confirmation-required", "evidence export confirmation")
+assert(shell["command_decision"]("reports", "export-evidence", true, true) == "allow-confirmed-evidence-export", "confirmed evidence export")
+assert(shell["driver_mutation_allowed"]("install") == false, "driver installation denied")
+assert(shell["driver_mutation_allowed"]("enable") == false, "driver enable denied")
+assert(shell["driver_mutation_allowed"]("execute") == false, "payload execution denied")
+assert(shell["compatibility_certification_allowed"]() == false, "metadata candidates are not certified compatibility")
+
+emit "OPLAGUE_INSPECTION_SHELL:PASS"

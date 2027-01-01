@@ -1,0 +1,739 @@
+# Converted from C#: projects/orbital-breach/Core/Simulation.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Numerics;
+
+# cs: namespace OrbitalBreach.Core;
+
+# / <summary>
+# / Deterministic 60 Hz sector simulation. Fixed-capacity arrays own all hot-loop
+# / entities; the Core assembly has no renderer, audio-device or UI dependency.
+# / </summary>
+# cs: public sealed class Simulation
+# cs: {
+    # cs: private const int ProjectileCapacity = 128;
+    # cs: private const int EnemyCapacity = 24;
+    # cs: private const int CargoCapacity = 12;
+    # cs: private const float WorldCullRadius = 620f;
+
+    # cs: private readonly Projectile[] _projectiles = new Projectile[ProjectileCapacity];
+    # cs: private readonly EnemyState[] _enemies = new EnemyState[EnemyCapacity];
+    # cs: private readonly CargoState[] _cargo = new CargoState[CargoCapacity];
+
+    # cs: private SeedRng _rng;
+    # cs: private float _accumulator;
+    # cs: private bool _pendingPressed;
+    # cs: private int _hostTick;
+    # cs: private int _stepCount;
+    # cs: private int _slotIndex;
+    # cs: private int _stallEntries;
+    # cs: private int _spawnedCargo;
+    # cs: private int _lastDeliveryTick = -1000;
+    # cs: private int _gatePhase;
+    # cs: private SlotKind _lastAction = SlotKind.G;
+    # cs: private AudioCue _pendingAudio;
+    # cs: private float _actionCooldown;
+    # cs: private float _gateBaseAngle;
+
+    # cs: public Simulation(ulong seed, SlotPlan plan)
+    # cs: {
+        # cs: Seed = seed == 0 ? 0x9E3779B97F4A7C15UL : seed;
+        # cs: Plan = plan;
+        # cs: _rng = new SeedRng(Seed);
+        # cs: Replay = new ReplayBuffer(Seed, Plan);
+
+        # cs: Ship = new ShipState
+        # cs: {
+            # cs: Radius = 218f,
+            # cs: AngularVelocity = 2.25f,
+            # cs: Hull = 100f,
+            # cs: LootMultiplier = 1f
+        }
+
+        # cs: _gateBaseAngle = _rng.NextFloat() * MathF.Tau;
+        # cs: _gatePhase = _rng.NextInt(150);
+        # cs: Gate = new ExtractionGate
+        # cs: {
+            # cs: Angle = _gateBaseAngle,
+            # cs: Radius = 300f,
+            # cs: Open = true,
+            # cs: WindowProgress = 0f
+        }
+        # cs: Phase = RunPhase.InFlight;
+        # cs: ResultMessage = "Recover two containers and reach extraction.";
+    }
+
+    # cs: public ulong Seed { get; }
+    # cs: public SlotPlan Plan { get; }
+    # cs: public ReplayBuffer Replay { get; }
+    # cs: public ShipState Ship { get; private set; }
+    # cs: public ExtractionGate Gate { get; private set; }
+    # cs: public RunPhase Phase { get; private set; }
+    # cs: public string ResultMessage { get; private set; }
+    # cs: public int HostTick => _hostTick;
+    # cs: public int StepCount => _stepCount;
+    # cs: public int CurrentSlot => _slotIndex;
+    # cs: public int StallEntries => _stallEntries;
+    # cs: public int SpawnedCargo => _spawnedCargo;
+    # cs: public float Progress => Math.Clamp(_stepCount / (float)SlotTables.SectorDurationTicks, 0f, 1f);
+
+    # cs: public ReadOnlySpan<Projectile> Projectiles => _projectiles;
+    # cs: public ReadOnlySpan<EnemyState> Enemies => _enemies;
+    # cs: public ReadOnlySpan<CargoState> Cargo => _cargo;
+
+    craft ConsumeAudioCues() {
+    # cs: {
+        # cs: AudioCue cues = _pendingAudio;
+        # cs: _pendingAudio = AudioCue.None;
+        yield cues
+    }
+
+    # / <summary>
+    # / Adds real time to the fixed-step accumulator. A button edge is latched
+    # / until a simulation tick consumes it, even if the render frame was short.
+    # / </summary>
+    craft Update(frameDt, buttonPressed, buttonHeld) {
+    # cs: {
+        # cs: if (frameDt <= 0f || float.IsNaN(frameDt))
+            yield nothing
+
+        # cs: _accumulator += Math.Clamp(frameDt, 0f, 0.25f);
+        # cs: _pendingPressed |= buttonPressed;
+
+        # cs: while (_accumulator >= SlotTables.FixedDt)
+        # cs: {
+            # cs: Step(_pendingPressed, buttonHeld);
+            # cs: _pendingPressed = false;
+            # cs: _accumulator -= SlotTables.FixedDt;
+        }
+    }
+
+    craft Step(pressed, held) {
+    # cs: {
+        # cs: _hostTick++;
+        # cs: Replay.Record(_hostTick, pressed, held);
+
+        # cs: if (Phase != RunPhase.InFlight)
+            yield nothing
+
+        # cs: if (Ship.HitStopFrames > 0)
+        # cs: {
+            # cs: Ship.HitStopFrames--;
+            yield nothing
+        }
+
+        # cs: _stepCount++;
+        # cs: int nextSlot = Math.Min((_stepCount - 1) / SlotTables.SlotDurationTicks, SlotPlan.Length - 1);
+        # cs: if (nextSlot != _slotIndex)
+        # cs: {
+            # cs: _slotIndex = nextSlot;
+            # cs: _pendingAudio |= AudioCue.Beat;
+        }
+
+        # cs: Ship.Heat = MathF.Max(0f, Ship.Heat - 8f * SlotTables.FixedDt);
+        # cs: Ship.ShieldTimer = MathF.Max(0f, Ship.ShieldTimer - SlotTables.FixedDt);
+        # cs: Ship.ParryTimer = MathF.Max(0f, Ship.ParryTimer - SlotTables.FixedDt);
+        # cs: Ship.PulseCooldown = MathF.Max(0f, Ship.PulseCooldown - SlotTables.FixedDt);
+        # cs: _actionCooldown = MathF.Max(0f, _actionCooldown - SlotTables.FixedDt);
+        # cs: if (Ship.OverloadLockTicks > 0)
+            # cs: Ship.OverloadLockTicks--;
+
+        # cs: Ship.AngularVelocity *= 0.992f;
+        # cs: if (MathF.Abs(Ship.AngularVelocity) < SlotTables.MinAngularSpeed)
+        # cs: {
+            # cs: Ship.StallTime += SlotTables.FixedDt;
+            # cs: if (Ship.StallTime > SlotTables.StallGraceSeconds)
+            # cs: {
+                # cs: if (Ship.StallTime - SlotTables.FixedDt <= SlotTables.StallGraceSeconds)
+                # cs: {
+                    # cs: _stallEntries++;
+                    # cs: _pendingAudio |= AudioCue.GravityDrag;
+                }
+
+                # cs: Ship.Radius = MathF.Max(68f, Ship.Radius - 74f * SlotTables.FixedDt);
+                # cs: float dragDamage = (9f + MathF.Max(0f, 170f - Ship.Radius) * 0.045f) * SlotTables.FixedDt;
+                # cs: Ship.Hull = MathF.Max(0f, Ship.Hull - dragDamage);
+                # cs: Ship.LootMultiplier = MathF.Max(1f, Ship.LootMultiplier - 0.45f * SlotTables.FixedDt);
+            }
+        }
+        # cs: else
+        # cs: {
+            # cs: Ship.StallTime = 0f;
+        }
+
+        # cs: Ship.Angle = WrapAngle(Ship.Angle + Ship.AngularVelocity * SlotTables.FixedDt);
+        # cs: RefreshShipPosition();
+
+        # cs: if (pressed)
+            # cs: ApplySlotAction(Plan.At(_slotIndex), held);
+
+        # cs: ApplyOverload(held);
+        # cs: UpdateCargo();
+        # cs: UpdateEnemies();
+        # cs: UpdateProjectiles();
+        # cs: UpdateGate();
+        # cs: TryDeliverCargo();
+
+        # cs: if (Ship.Hull <= 0f)
+        # cs: {
+            # cs: Phase = RunPhase.Destroyed;
+            # cs: ResultMessage = "HULL LOST — the gravity well consumed the ship.";
+            yield nothing
+        }
+
+        # cs: if (_stepCount >= SlotTables.SectorDurationTicks)
+        # cs: {
+            # cs: if (Ship.DeliveredCargo >= SlotTables.MinimumExtractedCargo)
+            # cs: {
+                # cs: Phase = RunPhase.Extracted;
+                # cs: ResultMessage = "EXTRACTION CONFIRMED — cargo manifest secured.";
+                # cs: _pendingAudio |= AudioCue.Extract;
+            }
+            # cs: else
+            # cs: {
+                # cs: Phase = RunPhase.Destroyed;
+                # cs: ResultMessage = "EXTRACTION MISSED — insufficient cargo reached the gate.";
+            }
+        }
+    }
+
+    craft ApplySlotAction(kind, held) {
+    # cs: {
+        # cs: float synergy = SlotTables.SynergyMultiplier(_lastAction, kind);
+        # cs: if (synergy > 1f)
+        # cs: {
+            # cs: Ship.LootMultiplier = Math.Clamp(Ship.LootMultiplier * synergy, 1f, 3.5f);
+            # cs: Ship.Combo++;
+        }
+
+        # cs: _lastAction = kind;
+        # cs: if (_actionCooldown > 0f || Ship.OverloadLockTicks > 0)
+            yield nothing
+
+        # cs: switch (kind)
+        # cs: {
+            # cs: case SlotKind.A:
+                # cs: FirePulse(synergy);
+                # cs: break;
+
+            # cs: case SlotKind.K:
+                # cs: float sign = Ship.AngularVelocity >= 0f ? 1f : -1f;
+                # cs: Ship.AngularVelocity = sign * Math.Clamp(MathF.Abs(Ship.AngularVelocity) + (held ? 2.1f : 1.35f) * synergy, 1.8f, 5.4f);
+                # cs: Ship.Radius = Math.Clamp(Ship.Radius + (held ? 34f : 18f), 90f, 350f);
+                # cs: TetherNearestCargo();
+                # cs: _pendingAudio |= AudioCue.Tether;
+                # cs: break;
+
+            # cs: case SlotKind.G:
+                # cs: Ship.Heat = MathF.Max(0f, Ship.Heat - 18f);
+                # cs: Ship.ShieldTimer = held ? 0.74f : 0.42f;
+                # cs: Ship.ParryTimer = 0.18f;
+                # cs: bool parried = ReflectNearbyProjectiles(held ? 148f : 116f, 1.35f * synergy);
+                # cs: _pendingAudio |= AudioCue.Shield;
+                # cs: if (parried)
+                # cs: {
+                    # cs: Ship.HitStopFrames = Math.Max(Ship.HitStopFrames, 3);
+                    # cs: _pendingAudio |= AudioCue.Parry;
+                }
+                # cs: break;
+        }
+
+        # cs: _actionCooldown = SlotTables.ActionCooldown(kind);
+    }
+
+    craft ApplyOverload(held) {
+    # cs: {
+        # cs: if (!held)
+        # cs: {
+            # cs: Ship.HoldTime = 0f;
+            yield nothing
+        }
+
+        # cs: SlotKind active = Plan.At(_slotIndex);
+        # cs: if (active == SlotKind.A)
+            yield nothing
+
+        # cs: Ship.HoldTime += SlotTables.FixedDt;
+        # cs: Ship.Heat = MathF.Min(100f, Ship.Heat + 29f * SlotTables.FixedDt);
+
+        # cs: if (Ship.Heat >= 92f && Ship.OverloadLockTicks == 0)
+        # cs: {
+            # cs: Ship.OverloadLockTicks = 120;
+            # cs: Ship.ShieldTimer = 0f;
+            # cs: Ship.Hull = MathF.Max(0f, Ship.Hull - 4f);
+            # cs: _pendingAudio |= AudioCue.Overload;
+        }
+
+        # cs: if (Ship.OverloadLockTicks > 0)
+            yield nothing
+
+        # cs: if (active == SlotKind.K)
+        # cs: {
+            # cs: float sign = Ship.AngularVelocity >= 0f ? 1f : -1f;
+            # cs: Ship.AngularVelocity = sign * Math.Clamp(MathF.Abs(Ship.AngularVelocity) + 0.72f * SlotTables.FixedDt, 1.8f, 5.4f);
+            # cs: Ship.Radius = Math.Clamp(Ship.Radius + 7f * SlotTables.FixedDt, 90f, 350f);
+        }
+        # cs: else
+        # cs: {
+            # cs: Ship.ShieldTimer = MathF.Min(0.85f, Ship.ShieldTimer + 0.55f * SlotTables.FixedDt);
+        }
+    }
+
+    craft FirePulse(multiplier) {
+    # cs: {
+        # cs: if (Ship.PulseCooldown > 0f)
+            yield nothing
+
+        # cs: int target = -1;
+        # cs: float nearest = float.MaxValue;
+        # cs: for (int i = 0; i < _enemies.Length; i++)
+        # cs: {
+            # cs: ref EnemyState enemy = ref _enemies[i];
+            # cs: if (!enemy.Active)
+                # cs: continue;
+
+            # cs: float distance = Vector2.DistanceSquared(enemy.Position, Ship.Position);
+            # cs: if (distance < nearest)
+            # cs: {
+                # cs: nearest = distance;
+                # cs: target = i;
+            }
+        }
+
+        # cs: Vector2 direction = target >= 0
+            # cs: ? SafeNormalize(_enemies[target].Position - Ship.Position)
+            # cs: : UnitFromAngle(Ship.Angle + MathF.PI);
+
+        # cs: SpawnProjectile(
+            # cs: Ship.Position + direction * 18f,
+            # cs: direction * 520f,
+            # cs: 22f * multiplier,
+            # cs: hostile: false);
+
+        # cs: Ship.PulseCooldown = 0.20f;
+        # cs: Ship.Score += (int)(40f * multiplier);
+        # cs: _pendingAudio |= AudioCue.Pulse;
+    }
+
+    craft TetherNearestCargo() {
+    # cs: {
+        # cs: if (Ship.CarriedCargo >= 3)
+            yield nothing
+
+        # cs: int target = -1;
+        # cs: float nearest = 190f * 190f;
+        # cs: for (int i = 0; i < _cargo.Length; i++)
+        # cs: {
+            # cs: ref CargoState item = ref _cargo[i];
+            # cs: if (!item.Active || item.Tethered)
+                # cs: continue;
+
+            # cs: float distance = Vector2.DistanceSquared(item.Position, Ship.Position);
+            # cs: if (distance < nearest)
+            # cs: {
+                # cs: nearest = distance;
+                # cs: target = i;
+            }
+        }
+
+        # cs: if (target >= 0)
+            # cs: _cargo[target].Tethered = true;
+    }
+
+    craft UpdateCargo() {
+    # cs: {
+        # cs: if (_stepCount % 82 == 19 && _spawnedCargo < 7)
+            # cs: SpawnCargo();
+
+        # cs: for (int i = 0; i < _cargo.Length; i++)
+        # cs: {
+            # cs: ref CargoState item = ref _cargo[i];
+            # cs: if (!item.Active)
+                # cs: continue;
+
+            # cs: item.Lifetime -= SlotTables.FixedDt;
+            # cs: if (item.Tethered)
+            # cs: {
+                # cs: Vector2 delta = Ship.Position - item.Position;
+                # cs: float distance = delta.Length();
+                # cs: if (distance < 34f)
+                # cs: {
+                    # cs: item.Active = false;
+                    # cs: Ship.CarriedCargo = Math.Min(3, Ship.CarriedCargo + 1);
+                    # cs: Ship.Score += 100;
+                    # cs: _pendingAudio |= AudioCue.Tether;
+                    # cs: continue;
+                }
+
+                # cs: Vector2 direction = distance > 0.001f ? delta / distance : Vector2.Zero;
+                # cs: item.Position += direction * MathF.Min(520f * SlotTables.FixedDt, distance);
+            }
+            # cs: else if (item.Lifetime <= 0f)
+            # cs: {
+                # cs: item.Active = false;
+            }
+        }
+    }
+
+    craft SpawnCargo() {
+    # cs: {
+        # cs: for (int i = 0; i < _cargo.Length; i++)
+        # cs: {
+            # cs: if (_cargo[i].Active)
+                # cs: continue;
+
+            # cs: float angle = _rng.NextFloat() * MathF.Tau;
+            # cs: float radius = 150f + _rng.NextFloat() * 190f;
+            # cs: _cargo[i] = new CargoState
+            # cs: {
+                # cs: Active = true,
+                # cs: Position = UnitFromAngle(angle) * radius,
+                # cs: Lifetime = 13f
+            }
+            # cs: _spawnedCargo++;
+            yield nothing
+        }
+    }
+
+    craft UpdateEnemies() {
+    # cs: {
+        # cs: if (_stepCount % 34 == 7)
+            # cs: SpawnEnemy();
+
+        # cs: for (int i = 0; i < _enemies.Length; i++)
+        # cs: {
+            # cs: ref EnemyState enemy = ref _enemies[i];
+            # cs: if (!enemy.Active)
+                # cs: continue;
+
+            # cs: enemy.Angle = WrapAngle(enemy.Angle + enemy.AngularVelocity * SlotTables.FixedDt);
+            # cs: enemy.Radius = MathF.Max(118f, enemy.Radius - 7f * SlotTables.FixedDt);
+            # cs: enemy.Position = UnitFromAngle(enemy.Angle) * enemy.Radius;
+            # cs: enemy.FireCooldown -= SlotTables.FixedDt;
+
+            # cs: if (enemy.FireCooldown <= 0f)
+            # cs: {
+                # cs: Vector2 aim = SafeNormalize(Ship.Position - enemy.Position);
+                # cs: float speed = 175f + _rng.NextFloat() * 85f;
+                # cs: SpawnProjectile(enemy.Position, aim * speed, 10f + _rng.NextFloat() * 4f, hostile: true);
+                # cs: enemy.FireCooldown = 0.72f + _rng.NextFloat() * 0.48f;
+            }
+
+            # cs: if (Vector2.DistanceSquared(enemy.Position, Ship.Position) < 24f * 24f)
+            # cs: {
+                # cs: enemy.Active = false;
+                # cs: Ship.Hull = MathF.Max(0f, Ship.Hull - 12f);
+                # cs: Ship.Combo = 0;
+                # cs: Ship.LootMultiplier = 1f;
+                # cs: Ship.HitStopFrames = 5;
+                # cs: _pendingAudio |= AudioCue.Hit;
+            }
+        }
+    }
+
+    craft SpawnEnemy() {
+    # cs: {
+        # cs: for (int i = 0; i < _enemies.Length; i++)
+        # cs: {
+            # cs: if (_enemies[i].Active)
+                # cs: continue;
+
+            # cs: float angle = _rng.NextFloat() * MathF.Tau;
+            # cs: _enemies[i] = new EnemyState
+            # cs: {
+                # cs: Active = true,
+                # cs: Angle = angle,
+                # cs: Radius = 390f + _rng.NextFloat() * 65f,
+                # cs: AngularVelocity = (_rng.NextFloat() - 0.5f) * 1.2f,
+                # cs: FireCooldown = 0.35f + _rng.NextFloat() * 0.9f,
+                # cs: Hull = 30f
+            }
+            yield nothing
+        }
+    }
+
+    craft UpdateProjectiles() {
+    # cs: {
+        # cs: for (int i = 0; i < _projectiles.Length; i++)
+        # cs: {
+            # cs: ref Projectile projectile = ref _projectiles[i];
+            # cs: if (!projectile.Active)
+                # cs: continue;
+
+            # cs: projectile.Lifetime -= SlotTables.FixedDt;
+            # cs: projectile.Position += projectile.Velocity * SlotTables.FixedDt;
+
+            # cs: if (projectile.Lifetime <= 0f || projectile.Position.LengthSquared() > WorldCullRadius * WorldCullRadius)
+            # cs: {
+                # cs: projectile.Active = false;
+                # cs: continue;
+            }
+
+            # cs: if (projectile.Hostile)
+            # cs: {
+                # cs: float distanceSquared = Vector2.DistanceSquared(projectile.Position, Ship.Position);
+                # cs: if (Ship.ParryTimer > 0f && distanceSquared < 126f * 126f)
+                # cs: {
+                    # cs: ReflectProjectile(ref projectile, 1.55f);
+                    # cs: Ship.HitStopFrames = Math.Max(Ship.HitStopFrames, 2);
+                    # cs: continue;
+                }
+
+                # cs: if (Ship.ShieldTimer > 0f && distanceSquared < 76f * 76f)
+                # cs: {
+                    # cs: ReflectProjectile(ref projectile, 1.45f);
+                    # cs: continue;
+                }
+
+                # cs: if (distanceSquared < 23f * 23f)
+                # cs: {
+                    # cs: projectile.Active = false;
+                    # cs: Ship.Hull = MathF.Max(0f, Ship.Hull - projectile.Damage);
+                    # cs: Ship.Combo = 0;
+                    # cs: Ship.LootMultiplier = 1f;
+                    # cs: Ship.HitStopFrames = 5;
+                    # cs: _pendingAudio |= AudioCue.Hit;
+                }
+            }
+            # cs: else
+            # cs: {
+                # cs: for (int e = 0; e < _enemies.Length; e++)
+                # cs: {
+                    # cs: ref EnemyState enemy = ref _enemies[e];
+                    # cs: if (!enemy.Active || Vector2.DistanceSquared(projectile.Position, enemy.Position) > 23f * 23f)
+                        # cs: continue;
+
+                    # cs: enemy.Hull -= projectile.Damage;
+                    # cs: projectile.Active = false;
+                    # cs: if (enemy.Hull <= 0f)
+                    # cs: {
+                        # cs: enemy.Active = false;
+                        # cs: Ship.Combo++;
+                        # cs: Ship.Score += (int)(300f * Ship.LootMultiplier);
+                    }
+                    # cs: break;
+                }
+            }
+        }
+    }
+
+    craft ReflectNearbyProjectiles(radius, bonus) {
+    # cs: {
+        # cs: bool reflected = false;
+        # cs: float radiusSquared = radius * radius;
+
+        # cs: for (int i = 0; i < _projectiles.Length; i++)
+        # cs: {
+            # cs: ref Projectile projectile = ref _projectiles[i];
+            # cs: if (!projectile.Active || !projectile.Hostile)
+                # cs: continue;
+            # cs: if (Vector2.DistanceSquared(projectile.Position, Ship.Position) > radiusSquared)
+                # cs: continue;
+
+            # cs: ReflectProjectile(ref projectile, bonus);
+            # cs: reflected = true;
+        }
+
+        yield reflected
+    }
+
+    craft ReflectProjectile(Projectile, bonus) {
+    # cs: {
+        # cs: Vector2 away = SafeNormalize(projectile.Position - Ship.Position);
+        # cs: projectile.Hostile = false;
+        # cs: projectile.Reflected = true;
+        # cs: projectile.Velocity = away * MathF.Max(270f, projectile.Velocity.Length() * 1.45f);
+        # cs: projectile.Damage *= bonus;
+        # cs: Ship.Score += (int)(250f * bonus);
+        # cs: Ship.Combo++;
+        # cs: Ship.LootMultiplier = Math.Clamp(Ship.LootMultiplier * 1.05f, 1f, 3.5f);
+        # cs: _pendingAudio |= AudioCue.Parry;
+    }
+
+    craft SpawnProjectile(position, velocity, damage, hostile) {
+    # cs: {
+        # cs: for (int i = 0; i < _projectiles.Length; i++)
+        # cs: {
+            # cs: if (_projectiles[i].Active)
+                # cs: continue;
+
+            # cs: _projectiles[i] = new Projectile
+            # cs: {
+                # cs: Active = true,
+                # cs: Hostile = hostile,
+                # cs: Position = position,
+                # cs: Velocity = velocity,
+                # cs: Damage = damage,
+                # cs: Lifetime = 4.2f
+            }
+            yield nothing
+        }
+    }
+
+    craft UpdateGate() {
+    # cs: {
+        # cs: int phase = (_stepCount + _gatePhase) % 150;
+        # cs: Gate = new ExtractionGate
+        # cs: {
+            # cs: Angle = WrapAngle(_gateBaseAngle + MathF.Sin(_stepCount * 0.011f) * 0.22f),
+            # cs: Radius = 300f,
+            # cs: Open = phase < 58,
+            # cs: WindowProgress = phase / 150f
+        }
+    }
+
+    craft TryDeliverCargo() {
+    # cs: {
+        # cs: if (!Gate.Open || Ship.CarriedCargo <= 0 || Ship.Radius < Gate.Radius - 18f)
+            yield nothing
+        # cs: if (_stepCount - _lastDeliveryTick < 42)
+            yield nothing
+
+        # cs: float angleDelta = MathF.Abs(SignedAngleDelta(Ship.Angle, Gate.Angle));
+        # cs: if (angleDelta > 0.16f)
+            yield nothing
+
+        # cs: Ship.CarriedCargo--;
+        # cs: Ship.DeliveredCargo++;
+        # cs: Ship.Score += (int)(1000f * Ship.LootMultiplier);
+        # cs: Ship.LootMultiplier = Math.Clamp(Ship.LootMultiplier + 0.12f, 1f, 3.5f);
+        # cs: _lastDeliveryTick = _stepCount;
+        # cs: Ship.HitStopFrames = Math.Max(Ship.HitStopFrames, 2);
+        # cs: _pendingAudio |= AudioCue.Extract;
+    }
+
+    craft RefreshShipPosition() {
+    # cs: {
+        # cs: Vector2 radial = UnitFromAngle(Ship.Angle);
+        # cs: Ship.Position = radial * Ship.Radius;
+        # cs: Ship.Velocity = new Vector2(-radial.Y, radial.X) * (Ship.AngularVelocity * Ship.Radius);
+    }
+
+    craft DeterministicHash() {
+    # cs: {
+        # cs: const ulong offset = 14695981039346656037UL;
+        # cs: const ulong prime = 1099511628211UL;
+        # cs: ulong hash = offset;
+
+        # cs: Mix(Seed);
+        # cs: Mix(_rng.State);
+        # cs: Mix((uint)_hostTick);
+        # cs: Mix((uint)_stepCount);
+        # cs: Mix((uint)_slotIndex);
+        # cs: Mix((uint)Phase);
+        # cs: MixFloat(Ship.Angle);
+        # cs: MixFloat(Ship.AngularVelocity);
+        # cs: MixFloat(Ship.Radius);
+        # cs: MixFloat(Ship.StallTime);
+        # cs: MixFloat(Ship.Heat);
+        # cs: MixFloat(Ship.Hull);
+        # cs: MixFloat(Ship.LootMultiplier);
+        # cs: MixFloat(Ship.ShieldTimer);
+        # cs: MixFloat(Ship.ParryTimer);
+        # cs: MixFloat(Ship.PulseCooldown);
+        # cs: MixFloat(Ship.HoldTime);
+        # cs: MixFloat(Ship.Velocity.X);
+        # cs: MixFloat(Ship.Velocity.Y);
+        # cs: Mix((uint)Ship.OverloadLockTicks);
+        # cs: Mix((uint)_stallEntries);
+        # cs: Mix((uint)_spawnedCargo);
+        # cs: Mix((uint)_gatePhase);
+        # cs: Mix((uint)_lastDeliveryTick);
+        # cs: Mix((uint)_lastAction);
+        # cs: MixFloat(_actionCooldown);
+        # cs: MixFloat(_gateBaseAngle);
+        # cs: MixFloat(Ship.Position.X);
+        # cs: MixFloat(Ship.Position.Y);
+        # cs: Mix((uint)Ship.Score);
+        # cs: Mix((uint)Ship.Combo);
+        # cs: Mix((uint)Ship.CarriedCargo);
+        # cs: Mix((uint)Ship.DeliveredCargo);
+        # cs: Mix((uint)Ship.HitStopFrames);
+        # cs: Mix(Gate.Open ? 1UL : 0UL);
+        # cs: MixFloat(Gate.Angle);
+        # cs: MixFloat(Gate.Radius);
+        # cs: MixFloat(Gate.WindowProgress);
+        # cs: Mix((ushort)_pendingAudio);
+
+        # cs: for (int i = 0; i < _projectiles.Length; i++)
+        # cs: {
+            # cs: ref Projectile p = ref _projectiles[i];
+            # cs: Mix(p.Active ? 1UL : 0UL);
+            # cs: if (!p.Active)
+                # cs: continue;
+            # cs: Mix(p.Hostile ? 1UL : 0UL);
+            # cs: MixFloat(p.Position.X);
+            # cs: MixFloat(p.Position.Y);
+            # cs: MixFloat(p.Velocity.X);
+            # cs: MixFloat(p.Velocity.Y);
+            # cs: MixFloat(p.Damage);
+            # cs: MixFloat(p.Lifetime);
+            # cs: Mix(p.Reflected ? 1UL : 0UL);
+        }
+
+        # cs: for (int i = 0; i < _enemies.Length; i++)
+        # cs: {
+            # cs: ref EnemyState e = ref _enemies[i];
+            # cs: Mix(e.Active ? 1UL : 0UL);
+            # cs: if (!e.Active)
+                # cs: continue;
+            # cs: MixFloat(e.Angle);
+            # cs: MixFloat(e.Radius);
+            # cs: MixFloat(e.Hull);
+            # cs: MixFloat(e.FireCooldown);
+            # cs: MixFloat(e.Position.X);
+            # cs: MixFloat(e.Position.Y);
+            # cs: MixFloat(e.AngularVelocity);
+        }
+
+        # cs: for (int i = 0; i < _cargo.Length; i++)
+        # cs: {
+            # cs: ref CargoState c = ref _cargo[i];
+            # cs: Mix(c.Active ? 1UL : 0UL);
+            # cs: if (!c.Active)
+                # cs: continue;
+            # cs: Mix(c.Tethered ? 1UL : 0UL);
+            # cs: MixFloat(c.Position.X);
+            # cs: MixFloat(c.Position.Y);
+            # cs: MixFloat(c.Lifetime);
+        }
+
+        yield hash
+
+        # cs: void Mix(ulong value)
+        # cs: {
+            # cs: for (int b = 0; b < 8; b++)
+            # cs: {
+                # cs: hash ^= (byte)(value & 0xFF);
+                # cs: hash *= prime;
+                # cs: value >>= 8;
+            }
+        }
+
+        # cs: void MixFloat(float value) => Mix((uint)BitConverter.SingleToInt32Bits(value));
+    }
+
+    craft WrapAngle(angle) {
+    # cs: {
+        # cs: angle %= MathF.Tau;
+        yield angle < 0f ? angle + MathF.Tau : angle
+    }
+
+    craft SignedAngleDelta(from, to) {
+    # cs: {
+        # cs: float delta = (to - from + MathF.PI) % MathF.Tau;
+        # cs: if (delta < 0f)
+            # cs: delta += MathF.Tau;
+        yield delta - MathF.PI
+    }
+
+    # cs: private static Vector2 UnitFromAngle(float angle) =>
+        # cs: new(MathF.Cos(angle), MathF.Sin(angle));
+
+    # cs: private static Vector2 SafeNormalize(Vector2 value)
+    # cs: {
+        # cs: float lengthSquared = value.LengthSquared();
+        yield lengthSquared > 0.0001f ? value / MathF.Sqrt(lengthSquared) : Vector2.UnitX
+    }
+}
+}}}}}}}}}}}}}}}}}}}}}

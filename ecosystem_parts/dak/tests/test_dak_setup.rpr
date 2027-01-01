@@ -1,0 +1,60 @@
+# Converted from Python: tests/test_dak_setup.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.dak_setup import DownloadError, find_artifact, host_profile, parse_checksum, sha256_file
+# class DownloadCenterTests(unittest.TestCase)
+craft DownloadCenterTests__test_checksum_sidecar_formats(self) {
+    make digest := ("a" * 64)
+    make _ := self["assertEqual"](parse_checksum(text(digest) ++ "  file.iso.zst\n", "file.iso.zst"), digest)
+    make _ := self["assertEqual"](parse_checksum(text(digest) ++ "\n", "file.iso.zst"), digest)
+    make _ := self["assertIsNone"](parse_checksum(text(digest) ++ "  other.iso\n", "file.iso.zst"))
+}
+
+craft DownloadCenterTests__test_release_selects_only_anthem_release_apk(self) {
+    make apk := {"name": "dak-anthem-arm64.apk", "browser_download_url": "https://github.com/asset.apk", "digest": ("sha256:" + ("b" * 64))}
+    make releases := [{"tag_name": "dak-anthem-v1", "published_at": "2026-12-21T00:00:00Z", "assets": [apk]}, {"tag_name": "preview-2026-12-22", "published_at": "2026-12-22T00:00:00Z", "assets": [{"name": "app.apk", "digest": ("sha256:" + ("c" * 64))}]}]
+    # py-assign: release, found, checksum = find_artifact(releases, 'anthem-apk')
+    vary _tmp_assign := find_artifact(releases, "anthem-apk")
+    make release := _tmp_assign[0]
+    make found := _tmp_assign[1]
+    make checksum := _tmp_assign[2]
+    make _ := self["assertEqual"](release["tag_name"], "dak-anthem-v1")
+    make _ := self["assertEqual"](found["name"], "dak-anthem-arm64.apk")
+    make _ := self["assertEqual"](checksum, ("b" * 64))
+}
+
+craft DownloadCenterTests__test_iso_requires_checksum(self) {
+    make releases := [{"tag_name": "preview-1", "published_at": "2026-12-01T00:00:00Z", "assets": [{"name": "DAK.iso", "browser_download_url": "https://github.com/DAK.iso"}]}]
+    # py-with: self.assertRaises(DownloadError)
+    make _ := find_artifact(releases, "dak-iso")
+}
+
+craft DownloadCenterTests__test_no_unpublished_android_apk_is_invented(self) {
+    # py-with: self.assertRaisesRegex(DownloadError, 'No signed DAK ANTHEM APK')
+    make _ := find_artifact([], "anthem-apk")
+}
+
+craft DownloadCenterTests__test_sha256_file(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "sample.bin")
+    make _ := path["write_bytes"]("b'DAK'")
+    make _ := self["assertEqual"](sha256_file(path), hashlib["sha256"]("b'DAK'")["hexdigest"]())
+}
+
+craft DownloadCenterTests__test_host_profile_is_nonempty(self) {
+    # py-assign: family, architecture = host_profile()
+    vary _tmp_assign := host_profile()
+    make family := _tmp_assign[0]
+    make architecture := _tmp_assign[1]
+    make _ := self["assertTrue"](family)
+    make _ := self["assertTrue"](architecture)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

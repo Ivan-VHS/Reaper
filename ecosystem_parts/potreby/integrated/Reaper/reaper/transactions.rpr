@@ -1,0 +1,363 @@
+# Converted from Python: integrated/Reaper/reaper/transactions.py
+# Target language: Reaper (.rpr)
+
+# Bounded, rollback-capable state transitions for Reaper hosts.
+#
+# The module operates on JSON-compatible in-memory state only. It does not flash
+# firmware, load executable code, or modify operating-system resources.
+# py-import: from __future__ import annotations
+# py-import: import asyncio
+# py-import: import copy
+# py-import: import hashlib
+# py-import: import json
+# py-import: import threading
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any, Callable, Iterable
+# class TransactionError(RuntimeError)
+# Base error raised by a transactional operation.
+# class TransactionConflict(TransactionError)
+# The committed generation changed since the transaction was opened.
+# class TransactionLimitError(TransactionError)
+# A staged payload exceeded its configured bounds.
+# class Snapshot
+# py-ann: generation: int
+# py-ann: schema_version: int
+# py-ann: checksum: str
+# py-ann: payload: Any
+make _MISSING := object()
+craft _canonical(value, max_bytes) {
+    # py-try
+    make rendered := json["dumps"](value, false, true, [",", ":"], false)
+    make encoded := rendered["encode"]("utf-8")
+    # py-except (TypeError, ValueError, RecursionError)
+    # py-stmt: raise TransactionError(f'state must be finite JSON-compatible data: {error}') from error
+    if (len(encoded) > max_bytes) {
+        # py-stmt: raise TransactionLimitError(f'state exceeds {max_bytes} bytes')
+    }
+    yield [copy["deepcopy"](value), hashlib["sha256"](encoded)["hexdigest"]()]
+}
+
+# class RuntimeTransaction
+# Optimistic state transaction with integrity checks and explicit rollback.
+craft RuntimeTransaction____init__(self, payload) {
+    if (isinstance(schema_version, bool) or (not isinstance(schema_version, int)) or (schema_version < 1)) {
+        # py-stmt: raise ValueError('schema_version must be a positive whole number')
+    }
+    if (isinstance(max_bytes, bool) or (not isinstance(max_bytes, int)) or (max_bytes < 1)) {
+        # py-stmt: raise ValueError('max_bytes must be a positive whole number')
+    }
+    # py-assign: self._lock = threading.RLock()
+    vary _tmp_assign := threading["RLock"]()
+    # py-assign: self._max_bytes = max_bytes
+    change _tmp_assign := max_bytes
+    # py-assign: self._event_sink = event_sink
+    change _tmp_assign := event_sink
+    # py-assign: self._generation = 0
+    change _tmp_assign := 0
+    # py-assign: self._schema_version = schema_version
+    change _tmp_assign := schema_version
+    # py-assign: self._committed_schema_version = schema_version
+    change _tmp_assign := schema_version
+    # py-assign: self._committed, self._checksum = _canonical(payload, max_bytes)
+    change _tmp_assign := _canonical(payload, max_bytes)
+    # py-assign: self._staged = copy.deepcopy(self._committed)
+    change _tmp_assign := copy["deepcopy"](self["_committed"])
+    # py-assign: self._staged_checksum = self._checksum
+    change _tmp_assign := self["_checksum"]
+    # py-ann: self._binding: Any = None
+    # py-ann: self._failed: str | None = None
+}
+
+# @property
+craft RuntimeTransaction__generation(self) {
+    # py-with: self._lock
+    yield self["_generation"]
+}
+
+# @property
+craft RuntimeTransaction__schema_version(self) {
+    # py-with: self._lock
+    yield self["_schema_version"]
+}
+
+# @property
+craft RuntimeTransaction__staged(self) {
+    # py-with: self._lock
+    yield copy["deepcopy"](self["_staged"])
+}
+
+craft RuntimeTransaction___event(self, name) {
+    if (self["_event_sink"] != nothing) {
+        make _ := self["_event_sink"](name, self["_generation"])
+    }
+}
+
+craft RuntimeTransaction___stage(self, value) {
+    # py-assign: staged, digest = _canonical(value, self._max_bytes)
+    vary _tmp_assign := _canonical(value, self["_max_bytes"])
+    make staged := _tmp_assign[0]
+    make digest := _tmp_assign[1]
+    # py-assign: self._staged = staged
+    change _tmp_assign := staged
+    # py-assign: self._staged_checksum = digest
+    change _tmp_assign := digest
+}
+
+craft RuntimeTransaction__patch(self, path, value) {
+    # Replace (or delete) a nested mapping/list value without mutating the source.
+    make parts := tuple(path)
+    if (not parts) {
+        # py-stmt: raise TransactionError('patch path cannot be empty')
+    }
+    # py-with: self._lock
+    make candidate := copy["deepcopy"](self["_staged"])
+    vary parent := candidate
+    each part in parts[slice_range(0, (-1))] {
+        if (isinstance(part, bool) or (not isinstance(part, [str, int]))) {
+            # py-stmt: raise TransactionError('patch path items must be string keys or integer indexes')
+        }
+        # py-try
+        change parent := parent[part]
+        # py-except (KeyError, IndexError, TypeError)
+        # py-stmt: raise TransactionError(f'patch path does not exist at {part!r}') from error
+    }
+    make leaf := parts[(-1)]
+    if (isinstance(parent, dict) and isinstance(leaf, str)) {
+        if (value == _MISSING) {
+            if (not (leaf in parent)) {
+                # py-stmt: raise TransactionError(f'patch key does not exist: {leaf}')
+            }
+            # py-stmt: del parent[leaf]
+        } else {
+            # py-assign: parent[leaf] = value
+            vary _tmp_assign := value
+        }
+    } else {
+        if (isinstance(parent, list) and isinstance(leaf, int) and (not isinstance(leaf, bool))) {
+            if ((leaf < 0) or (leaf >= len(parent))) {
+                # py-stmt: raise TransactionError('patch list index is outside the current state')
+            }
+            if (value == _MISSING) {
+                # py-stmt: del parent[leaf]
+            } else {
+                # py-assign: parent[leaf] = value
+                vary _tmp_assign := value
+            }
+        } else {
+            # py-stmt: raise TransactionError('patch target must be a mapping key or existing list index')
+        }
+    }
+    make _ := self["_stage"](candidate)
+    make _ := self["_event"]("PATCH_STAGED")
+    yield self
+}
+
+craft RuntimeTransaction__rebind(self, name, value) {
+    if ((not isinstance(name, str)) or (not name) or (len(name) > 128)) {
+        # py-stmt: raise TransactionError('binding name must contain 1..128 characters')
+    }
+    # py-with: self._lock
+    if (not isinstance(self["_staged"], dict)) {
+        # py-stmt: raise TransactionError('rebind requires mapping state')
+    }
+    make candidate := copy["deepcopy"](self["_staged"])
+    # py-assign: candidate[name] = value
+    vary _tmp_assign := value
+    make _ := self["_stage"](candidate)
+    # py-assign: self._binding = name
+    change _tmp_assign := name
+    make _ := self["_event"]("REBIND_STAGED")
+    yield self
+}
+
+craft RuntimeTransaction__remap(self, mapping) {
+    if ((not isinstance(mapping, dict)) or (not all("(isinstance(old, str) and old and isinstance(new, str) and new for old, new in mapping.items())"))) {
+        # py-stmt: raise TransactionError('remap requires a non-empty string-to-string key map')
+    }
+    # py-with: self._lock
+    if (not isinstance(self["_staged"], dict)) {
+        # py-stmt: raise TransactionError('remap requires mapping state')
+    }
+    if (len(set(mapping["values"]())) != len(mapping)) {
+        # py-stmt: raise TransactionError('remap destinations must be unique')
+    }
+    make missing := (set(mapping) - self["_staged"]["keys"]())
+    if missing {
+        # py-stmt: raise TransactionError(f'remap source key is missing: {sorted(missing)[0]}')
+    }
+    make candidate := copy["deepcopy"](self["_staged"])
+    make moved := "{new: candidate[old] for old, new in mapping.items()}"
+    each old in mapping {
+        # py-stmt: del candidate[old]
+    }
+    each _item in moved["items"]() {
+        if (new in candidate) {
+            # py-stmt: raise TransactionError(f'remap destination already exists: {new}')
+        }
+        # py-assign: candidate[new] = item
+        vary _tmp_assign := item
+    }
+    make _ := self["_stage"](candidate)
+    make _ := self["_event"]("REMAP_STAGED")
+    yield self
+}
+
+craft RuntimeTransaction__hot_swap(self, replacement) {
+    # py-with: self._lock
+    make _ := self["_stage"](replacement)
+    make _ := self["_event"]("HOT_SWAP_STAGED")
+    yield self
+}
+
+craft RuntimeTransaction__migrate(self, target_schema, transform) {
+    if (isinstance(target_schema, bool) or (not isinstance(target_schema, int))) {
+        # py-stmt: raise TransactionError('target schema must be a whole number')
+    }
+    if (not callable(transform)) {
+        # py-stmt: raise TransactionError('migration transform must be callable')
+    }
+    # py-with: self._lock
+    if (target_schema <= self["_schema_version"]) {
+        # py-stmt: raise TransactionError('migrations must move to a higher schema version')
+    }
+    make candidate := transform(copy["deepcopy"](self["_staged"]))
+    # py-assign: staged, digest = _canonical(candidate, self._max_bytes)
+    vary _tmp_assign := _canonical(candidate, self["_max_bytes"])
+    make staged := _tmp_assign[0]
+    make digest := _tmp_assign[1]
+    # py-assign: self._staged = staged
+    change _tmp_assign := staged
+    # py-assign: self._staged_checksum = digest
+    change _tmp_assign := digest
+    # py-assign: self._schema_version = target_schema
+    change _tmp_assign := target_schema
+    # py-assign: self._failed = None
+    change _tmp_assign := nothing
+    make _ := self["_event"]("MIGRATE_STAGED")
+    yield self
+}
+
+craft RuntimeTransaction__validate(self) {
+    # py-with: self._lock
+    # py-assign: _, digest = _canonical(self._staged, self._max_bytes)
+    vary _tmp_assign := _canonical(self["_staged"], self["_max_bytes"])
+    make _ := _tmp_assign[0]
+    make digest := _tmp_assign[1]
+    yield (digest == self["_staged_checksum"])
+}
+
+craft RuntimeTransaction___commit(self, expected_generation, event) {
+    # py-with: self._lock
+    if (self["_failed"] != nothing) {
+        # py-stmt: raise TransactionError(f'transaction is in a failed state: {self._failed}; rollback is required')
+    }
+    make expected := pick((expected_generation == nothing), self["_generation"], expected_generation)
+    if (expected != self["_generation"]) {
+        # py-stmt: raise TransactionConflict(f'generation conflict: expected {expected}, current {self._generation}')
+    }
+    # py-assign: _, digest = _canonical(self._staged, self._max_bytes)
+    vary _tmp_assign := _canonical(self["_staged"], self["_max_bytes"])
+    make _ := _tmp_assign[0]
+    make digest := _tmp_assign[1]
+    if (digest != self["_staged_checksum"]) {
+        # py-stmt: raise TransactionError('staged state checksum mismatch')
+    }
+    # py-assign: self._committed = copy.deepcopy(self._staged)
+    change _tmp_assign := copy["deepcopy"](self["_staged"])
+    # py-assign: self._checksum = digest
+    change _tmp_assign := digest
+    # py-assign: self._committed_schema_version = self._schema_version
+    change _tmp_assign := self["_schema_version"]
+    # py-aug: self._generation += 1
+    make _ := self["_event"](event)
+    yield self["snapshot"]()
+}
+
+craft RuntimeTransaction__flash(self, expected_generation) {
+    yield self["_commit"](expected_generation, "FLASH_COMMITTED")
+}
+
+craft RuntimeTransaction__reflash(self, expected_generation) {
+    yield self["_commit"](expected_generation, "REFLASH_COMMITTED")
+}
+
+craft RuntimeTransaction__sync(self) {
+    yield self["_commit"](nothing, "SYNC_COMMITTED")
+}
+
+# async function
+craft RuntimeTransaction__async_flash(self, expected_generation) {
+    # Run the same bounded commit operation off the event loop.
+    yield asyncio["to_thread"](self["flash"], expected_generation)
+}
+
+# @staticmethod
+# async function
+craft RuntimeTransaction__await_result(task) {
+    yield task
+}
+
+craft RuntimeTransaction__rollback(self) {
+    # py-with: self._lock
+    # py-assign: self._staged = copy.deepcopy(self._committed)
+    vary _tmp_assign := copy["deepcopy"](self["_committed"])
+    # py-assign: self._staged_checksum = self._checksum
+    change _tmp_assign := self["_checksum"]
+    # py-assign: self._schema_version = self._committed_schema_version
+    change _tmp_assign := self["_committed_schema_version"]
+    # py-assign: self._failed = None
+    change _tmp_assign := nothing
+    make _ := self["_event"]("ROLLBACK")
+    yield self["snapshot"]()
+}
+
+craft RuntimeTransaction__snapshot(self) {
+    # py-with: self._lock
+    yield Snapshot(self["_generation"], self["_committed_schema_version"], self["_checksum"], copy["deepcopy"](self["_committed"]))
+}
+
+craft RuntimeTransaction__emit(self, name) {
+    if ((not isinstance(name, str)) or (not name) or (len(name) > 128)) {
+        # py-stmt: raise TransactionError('event name must contain 1..128 characters')
+    }
+    # py-with: self._lock
+    make _ := self["_event"](name)
+}
+
+craft RuntimeTransaction__yield_value(self, value) {
+    make _ := self["emit"]("YIELD_CHECKPOINT")
+    yield value
+}
+
+# @staticmethod
+craft RuntimeTransaction__return_value(value) {
+    yield value
+}
+
+# @staticmethod
+craft RuntimeTransaction__throw(message) {
+    # py-stmt: raise TransactionError(str(message))
+}
+
+craft RuntimeTransaction__panic(self, message) {
+    # py-with: self._lock
+    # py-assign: self._failed = str(message)[:512]
+    vary _tmp_assign := str(message)[slice_range(0, 512)]
+    make _ := self["_event"]("PANIC_RECORDED")
+    # py-stmt: raise TransactionError(f'panic: {self._failed}')
+}
+
+# @staticmethod
+craft RuntimeTransaction__assert_condition(condition, message) {
+    if (not condition) {
+        # py-stmt: raise TransactionError(message)
+    }
+}
+
+# @staticmethod
+craft RuntimeTransaction__catch(operation) {
+    # py-try
+    yield [operation(), nothing]
+    # py-except TransactionError
+    yield [nothing, str(error)]
+}

@@ -1,0 +1,7 @@
+# Minimal native compiler example: scalar parameter -> scalar return.
+module native.identity;
+target x86_64;
+
+fn identity(value: u64) -> u64 effects(pure) {
+    return value;
+}

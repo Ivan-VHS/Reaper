@@ -1,0 +1,28 @@
+# Converted from Python: integrated/Reaper/tests/test_discourse_semantics.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make FIXTURE := ((ROOT / "tests") / "discourse_semantics.rpr")
+# class DiscourseSemanticsTests(unittest.TestCase)
+craft DiscourseSemanticsTests__run_fixture(self, engine) {
+    make output := []
+    make source := FIXTURE["read_text"]("utf-8")
+    make _ := Interpreter(output["append"])["run"](source, str(FIXTURE), engine)
+    yield output
+}
+
+craft DiscourseSemanticsTests__test_treewalk_conformance(self) {
+    make _ := self["assertEqual"](self["run_fixture"]("treewalk"), ["REAPER_DISCOURSE_SEMANTICS_V1_OK"])
+}
+
+craft DiscourseSemanticsTests__test_bytecode_vm_conformance(self) {
+    make _ := self["assertEqual"](self["run_fixture"]("vm"), ["REAPER_DISCOURSE_SEMANTICS_V1_OK"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

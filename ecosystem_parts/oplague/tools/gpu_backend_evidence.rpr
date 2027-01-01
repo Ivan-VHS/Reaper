@@ -1,0 +1,214 @@
+# Converted from Python: tools/gpu_backend_evidence.py
+# Target language: Reaper (.rpr)
+
+# Validate a Pytyliki native GPU provider inventory as read-only evidence.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import sys
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make MAX_REPORT_BYTES := (64 * 1024)
+make MAX_COUNTER := (bin_op("LShift", 1, 63) - 1)
+make EXPECTED_FIELDS := ["schema", "provider", "cpu_backend", "cpu_simd_feature_bits", "logical_processors", "recommended_workers", "cpu_memory_budget_bytes", "vulkan_compiled", "vulkan_available", "vulkan_hardware_accelerated", "vulkan_device_type", "vulkan_device_name", "vulkan_device_local_heap_bytes", "cuda_driver_compiled", "cuda_driver_available", "cuda_driver_device_name", "cuda_driver_device_memory_bytes", "d3d12_compiled", "d3d12_available", "d3d12_hardware_accelerated", "d3d12_warp_software_adapter", "d3d12_adapter_name", "d3d12_local_memory_budget_bytes", "d3d12_local_memory_usage_bytes", "native_provider_count", "hardware_provider_count", "software_provider_count", "controls_performed"]
+# class ReportError(ValueError)
+# Raised when the submitted provider inventory violates its contract.
+craft _unique_object(pairs) {
+    make value := {}
+    each _item in pairs {
+        if (key in value) {
+            # py-stmt: raise ReportError(f'duplicate JSON field: {key}')
+        }
+        # py-assign: value[key] = item
+        vary _tmp_assign := item
+    }
+    yield value
+}
+
+craft _boolean(report, field) {
+    make value := report[field]
+    if (not isinstance(value, bool)) {
+        # py-stmt: raise ReportError(f'{field} must be a boolean')
+    }
+    yield value
+}
+
+craft _integer(report, field, minimum, maximum) {
+    make value := report[field]
+    if (isinstance(value, bool) or (not isinstance(value, int))) {
+        # py-stmt: raise ReportError(f'{field} must be an integer')
+    }
+    if (not ((minimum <= value) and (value <= maximum))) {
+        # py-stmt: raise ReportError(f'{field} is outside the supported range')
+    }
+    yield value
+}
+
+craft _text(report, field, maximum) {
+    make value := report[field]
+    if ((not isinstance(value, str)) or (len(value) > maximum)) {
+        # py-stmt: raise ReportError(f'{field} must be a string of at most {maximum} characters')
+    }
+    yield value
+}
+
+craft validate_report(report) {
+    if (not isinstance(report, dict)) {
+        # py-stmt: raise ReportError('report root must be an object')
+    }
+    if (set(report) != EXPECTED_FIELDS) {
+        make missing := sorted((EXPECTED_FIELDS - set(report)))
+        make extra := sorted((set(report) - EXPECTED_FIELDS))
+        # py-stmt: raise ReportError(f'report fields mismatch (missing={missing}, extra={extra})')
+    }
+    if (report["schema"] != "pytyliki.gpu-backend-inventory.v1") {
+        # py-stmt: raise ReportError('unsupported inventory schema')
+    }
+    if (report["provider"] != "pytyliki-gpu-probe") {
+        # py-stmt: raise ReportError('unsupported report provider')
+    }
+    if (report["cpu_backend"] != "cpu-simd-parallel") {
+        # py-stmt: raise ReportError('unsupported CPU backend')
+    }
+    make simd_bits := _integer(report, "cpu_simd_feature_bits", 0, 7)
+    make logical := _integer(report, "logical_processors", 1, 4096)
+    make workers := _integer(report, "recommended_workers", 1, 32)
+    make _ := _integer(report, "cpu_memory_budget_bytes", 1, MAX_COUNTER)
+    if (workers > logical) {
+        # py-stmt: raise ReportError('recommended_workers cannot exceed logical_processors')
+    }
+    make vulkan_compiled := _boolean(report, "vulkan_compiled")
+    make vulkan_available := _boolean(report, "vulkan_available")
+    make vulkan_hardware := _boolean(report, "vulkan_hardware_accelerated")
+    make vulkan_type := _text(report, "vulkan_device_type", 32)
+    make vulkan_name := _text(report, "vulkan_device_name")
+    make vulkan_memory := _integer(report, "vulkan_device_local_heap_bytes")
+    if (vulkan_available and (not vulkan_compiled)) {
+        # py-stmt: raise ReportError('Vulkan cannot be available when it was not compiled')
+    }
+    if vulkan_available {
+        if ((vulkan_name == "") or (not (vulkan_type in ["integrated_gpu", "discrete_gpu", "virtual_gpu", "cpu_software", "other"]))) {
+            # py-stmt: raise ReportError('Vulkan device identity is incomplete')
+        }
+        if ((vulkan_type in ["cpu_software", "other"]) and vulkan_hardware) {
+            # py-stmt: raise ReportError('Vulkan software/unknown device cannot claim hardware acceleration')
+        }
+        if ((vulkan_type in ["integrated_gpu", "discrete_gpu"]) and (not vulkan_hardware)) {
+            # py-stmt: raise ReportError('Vulkan integrated/discrete device must be marked hardware accelerated')
+        }
+    } else {
+        if (vulkan_hardware or (vulkan_memory != 0) or (vulkan_name != "") or (vulkan_type != "unavailable")) {
+            # py-stmt: raise ReportError('unavailable Vulkan provider must not publish device values')
+        }
+    }
+    make cuda_compiled := _boolean(report, "cuda_driver_compiled")
+    make cuda_available := _boolean(report, "cuda_driver_available")
+    make cuda_name := _text(report, "cuda_driver_device_name")
+    make cuda_memory := _integer(report, "cuda_driver_device_memory_bytes")
+    if (cuda_available and (not cuda_compiled)) {
+        # py-stmt: raise ReportError('CUDA cannot be available when it was not compiled')
+    }
+    if cuda_available {
+        if ((cuda_name == "") or (cuda_memory == 0)) {
+            # py-stmt: raise ReportError('CUDA device identity or memory size is missing')
+        }
+    } else {
+        if ((cuda_name != "") or (cuda_memory != 0)) {
+            # py-stmt: raise ReportError('unavailable CUDA provider must not publish device values')
+        }
+    }
+    make d3d_compiled := _boolean(report, "d3d12_compiled")
+    make d3d_available := _boolean(report, "d3d12_available")
+    make d3d_hardware := _boolean(report, "d3d12_hardware_accelerated")
+    make d3d_warp := _boolean(report, "d3d12_warp_software_adapter")
+    make d3d_name := _text(report, "d3d12_adapter_name")
+    make d3d_budget := _integer(report, "d3d12_local_memory_budget_bytes")
+    make d3d_usage := _integer(report, "d3d12_local_memory_usage_bytes")
+    if (d3d_available and (not d3d_compiled)) {
+        # py-stmt: raise ReportError('Direct3D 12 cannot be available when it was not compiled')
+    }
+    if d3d_available {
+        if (d3d_name == "") {
+            # py-stmt: raise ReportError('Direct3D 12 adapter name is missing')
+        }
+        if (d3d_warp and d3d_hardware) {
+            # py-stmt: raise ReportError('WARP must not be marked as hardware accelerated')
+        }
+        if ((not d3d_warp) and (not d3d_hardware)) {
+            # py-stmt: raise ReportError('a software Direct3D adapter must be identified as WARP')
+        }
+    } else {
+        if (d3d_hardware or d3d_warp or (d3d_name != "") or (d3d_budget != 0) or (d3d_usage != 0)) {
+            # py-stmt: raise ReportError('unavailable Direct3D 12 provider must not publish device values')
+        }
+    }
+    make native_count := _integer(report, "native_provider_count", 0, 3)
+    make hardware_count := _integer(report, "hardware_provider_count", 0, 3)
+    make software_count := _integer(report, "software_provider_count", 1, 4)
+    make actual_native := ((int(vulkan_available) + int(cuda_available)) + int(d3d_available))
+    make actual_hardware := ((int((vulkan_available and vulkan_hardware)) + int(cuda_available)) + int((d3d_available and d3d_hardware)))
+    make actual_software := ((1 + int((vulkan_available and (not vulkan_hardware)))) + int((d3d_available and (not d3d_hardware))))
+    if (native_count != actual_native) {
+        # py-stmt: raise ReportError('native_provider_count does not match provider availability')
+    }
+    if (hardware_count != actual_hardware) {
+        # py-stmt: raise ReportError('hardware_provider_count does not match provider flags')
+    }
+    if (software_count != actual_software) {
+        # py-stmt: raise ReportError('software_provider_count does not match CPU/Vulkan/WARP provider flags')
+    }
+    if (_boolean(report, "controls_performed") != false) {
+        # py-stmt: raise ReportError('GPU inventory probe must declare controls_performed=false')
+    }
+    yield report
+}
+
+craft inspect_report_bytes(raw) {
+    if ((not isinstance(raw, bytes)) or (not raw)) {
+        # py-stmt: raise ReportError('input report is empty')
+    }
+    if (len(raw) > MAX_REPORT_BYTES) {
+        # py-stmt: raise ReportError('input report exceeds 64 KiB')
+    }
+    # py-try
+    make report := json["loads"](raw["decode"]("utf-8"), _unique_object)
+    # py-except (UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise ReportError(f'invalid UTF-8 JSON: {exc}') from exc
+    make validated := validate_report(report)
+    yield {"schema": "oplage.gpu-backend-evidence.v1", "captured_at": datetime["now"](timezone["utc"])["isoformat"]("seconds"), "source": {"provider": "pytyliki-gpu-probe", "mode": "read_only", "trust": "untrusted_local_report"}, "verification": "schema_bounds_and_provider_consistency", "source_report_sha256": hashlib["sha256"](raw)["hexdigest"](), "cpu_backend": validated["cpu_backend"], "cpu_simd_feature_bits": validated["cpu_simd_feature_bits"], "logical_processors": validated["logical_processors"], "recommended_workers": validated["recommended_workers"], "native_provider_count": validated["native_provider_count"], "hardware_provider_count": validated["hardware_provider_count"], "software_provider_count": validated["software_provider_count"], "vulkan_available": validated["vulkan_available"], "vulkan_hardware_accelerated": validated["vulkan_hardware_accelerated"], "vulkan_device_type": validated["vulkan_device_type"], "cuda_driver_available": validated["cuda_driver_available"], "d3d12_available": validated["d3d12_available"], "d3d12_hardware_accelerated": validated["d3d12_hardware_accelerated"], "d3d12_warp_software_adapter": validated["d3d12_warp_software_adapter"], "controls_performed": false, "limitations": ["local inventory is not publisher attestation", "device heap size is not a guaranteed free-memory budget", "API availability does not certify graphics or compute pipeline conformance", "no driver installation, device tuning or system mutation was performed"]}
+}
+
+craft _write_json_atomic(path, evidence) {
+    make _ := path["parent"]["mkdir"](true, true)
+    make temporary := path["with_name"]((path["name"] + ".tmp"))
+    # py-try
+    make _ := temporary["write_text"]((json["dumps"](evidence, false, 2) + "\n"), "utf-8")
+    make _ := os["replace"](temporary, path)
+    # py-finally
+    # py-try
+    make _ := temporary["unlink"](true)
+    # py-except OSError
+    # pass
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Validate Pytyliki's read-only GPU provider inventory.")
+    make _ := parser["add_argument"]("--input", true, Path)
+    make _ := parser["add_argument"]("--output", true, Path)
+    make args := parser["parse_args"](argv)
+    # py-try
+    make evidence := inspect_report_bytes(args["input"]["read_bytes"]())
+    make _ := _write_json_atomic(args["output"], evidence)
+    # py-except (OSError, ReportError)
+    emit "gpu-backend-evidence: error: " ++ text(exc)
+    yield 2
+    emit json["dumps"]({"schema": evidence["schema"], "native_provider_count": evidence["native_provider_count"], "hardware_provider_count": evidence["hardware_provider_count"], "software_provider_count": evidence["software_provider_count"], "source_report_sha256": evidence["source_report_sha256"], "output": str(args["output"]), "controls_performed": false}, false, 2)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

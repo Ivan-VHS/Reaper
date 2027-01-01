@@ -1,0 +1,397 @@
+# NOI Perceptual Ledger — playback and visual-integrity accounting.
+# Tracks units, quality and provenance; it does not account for money.
+# Reconciliation is deterministic. Host operations remain separately evidenced.
+
+export craft noi_ledger_contract() {
+    yield {
+        "schema": "human.perceptual-ledger.v1",
+        "owner": "Noi",
+        "purpose": "account for every measurable playback and image-quality dimension",
+        "accounting": ["quantity", "cadence", "visual_quality", "integrity", "provenance"],
+        "lifecycle": ["targeted", "planned", "processed", "measured", "verified", "accepted"],
+        "quantity_dimensions": ["frame_count", "fps_rational", "width", "height", "bit_depth", "missing_frames", "duplicate_frames"],
+        "quality_dimensions": ["detail_score", "temporal_score", "color_score", "noise_score", "flicker_score", "compression_artifact_score", "cadence_jitter_ms"],
+        "playback_dimensions": ["decode_errors", "deinterlace_artifact_score", "audio_sync_error_ms"],
+        "extensibility": "target.custom_metrics_and_evidence.custom_metrics",
+        "evidence_policy": "source_probe_filter_execution_and_visual_measurement_are_distinct",
+        "automation": {
+            "derived_output_only": true,
+            "source_immutable": true,
+            "automatic_repair_approval": true,
+            "maximum_repair_passes": 3,
+            "stop_on_quality_regression": true,
+            "network_default": false,
+            "human_review_for": ["source_overwrite", "identity_or_motion_semantics_change", "final_publish"]
+        }
+    }
+}
+
+export craft noi_ledger_profile(profile_id) {
+    when profile_id == "playback-crystal" {
+        yield {
+            "id": "playback-crystal",
+            "min_detail_score": 90,
+            "min_temporal_score": 98,
+            "min_color_score": 96,
+            "max_noise_score": 16,
+            "max_flicker_score": 3,
+            "max_decode_errors": 0,
+            "max_missing_frames": 0,
+            "max_duplicate_frames": 0,
+            "minimum_bit_depth": 10,
+            "max_cadence_jitter_ms": 1,
+            "max_compression_artifact_score": 12,
+            "max_audio_sync_error_ms": 20,
+            "max_deinterlace_artifact_score": 6
+        }
+    }
+    when profile_id == "archive-preserve" {
+        yield {
+            "id": "archive-preserve",
+            "min_detail_score": 76,
+            "min_temporal_score": 91,
+            "min_color_score": 88,
+            "max_noise_score": 34,
+            "max_flicker_score": 9,
+            "max_decode_errors": 0,
+            "max_missing_frames": 0,
+            "max_duplicate_frames": 0,
+            "minimum_bit_depth": 8,
+            "max_cadence_jitter_ms": 4,
+            "max_compression_artifact_score": 28,
+            "max_audio_sync_error_ms": 35,
+            "max_deinterlace_artifact_score": 12
+        }
+    }
+    yield {
+        "id": "balanced-playback",
+        "min_detail_score": 84,
+        "min_temporal_score": 95,
+        "min_color_score": 92,
+        "max_noise_score": 24,
+        "max_flicker_score": 6,
+        "max_decode_errors": 0,
+        "max_missing_frames": 0,
+        "max_duplicate_frames": 0,
+        "minimum_bit_depth": 8,
+        "max_cadence_jitter_ms": 2,
+        "max_compression_artifact_score": 20,
+        "max_audio_sync_error_ms": 25,
+        "max_deinterlace_artifact_score": 8
+    }
+}
+
+export craft noi_ledger_target(spec, profile_id) {
+    when kind(spec["frame_count"]) != "number" or kind(spec["width"]) != "number" or kind(spec["height"]) != "number" or kind(spec["fps_num"]) != "number" or kind(spec["fps_den"]) != "number" {
+        yield {"status": "BLOCKED", "reason": "target-must-include-frame-count-resolution-and-rational-fps"}
+    }
+    when spec["frame_count"] < 1 or spec["width"] < 1 or spec["height"] < 1 or spec["fps_num"] < 1 or spec["fps_den"] < 1 {
+        yield {"status": "BLOCKED", "reason": "target-values-must-be-positive"}
+    }
+    make profile := noi_ledger_profile(profile_id)
+    vary custom_metrics := []
+    when kind(spec["custom_metrics"]) == "list" {
+        change custom_metrics := spec["custom_metrics"]
+    }
+    vary requires_audio := false
+    when kind(spec["requires_audio"]) == "boolean" {
+        change requires_audio := spec["requires_audio"]
+    }
+    vary interlaced_source := false
+    when kind(spec["interlaced_source"]) == "boolean" {
+        change interlaced_source := spec["interlaced_source"]
+    }
+    yield {
+        "schema": "human.perceptual-ledger.target.v1",
+        "owner": "Noi",
+        "asset_id": spec["asset_id"],
+        "profile_id": profile["id"],
+        "frame_count": spec["frame_count"],
+        "width": spec["width"],
+        "height": spec["height"],
+        "fps_num": spec["fps_num"],
+        "fps_den": spec["fps_den"],
+        "minimum_bit_depth": profile["minimum_bit_depth"],
+        "min_detail_score": profile["min_detail_score"],
+        "min_temporal_score": profile["min_temporal_score"],
+        "min_color_score": profile["min_color_score"],
+        "max_noise_score": profile["max_noise_score"],
+        "max_flicker_score": profile["max_flicker_score"],
+        "max_decode_errors": profile["max_decode_errors"],
+        "max_missing_frames": profile["max_missing_frames"],
+        "max_duplicate_frames": profile["max_duplicate_frames"],
+        "max_cadence_jitter_ms": profile["max_cadence_jitter_ms"],
+        "max_compression_artifact_score": profile["max_compression_artifact_score"],
+        "max_audio_sync_error_ms": profile["max_audio_sync_error_ms"],
+        "max_deinterlace_artifact_score": profile["max_deinterlace_artifact_score"],
+        "requires_audio": requires_audio,
+        "interlaced_source": interlaced_source,
+        "custom_metrics": custom_metrics
+    }
+}
+
+export craft noi_ledger_gap_minimum(metric_id, actual, target, unit) {
+    when kind(actual) != "number" or kind(target) != "number" {
+        yield {"id": metric_id, "actual": null, "target": target, "gap": null, "unit": unit, "state": "unknown"}
+    }
+    make gap := target - actual
+    when gap > 0 {
+        yield {"id": metric_id, "actual": actual, "target": target, "gap": gap, "unit": unit, "state": "deficit"}
+    }
+    yield {"id": metric_id, "actual": actual, "target": target, "gap": 0, "unit": unit, "state": "complete"}
+}
+
+export craft noi_ledger_gap_maximum(metric_id, actual, target, unit) {
+    when kind(actual) != "number" or kind(target) != "number" {
+        yield {"id": metric_id, "actual": null, "target": target, "gap": null, "unit": unit, "state": "unknown"}
+    }
+    make gap := actual - target
+    when gap > 0 {
+        yield {"id": metric_id, "actual": actual, "target": target, "gap": gap, "unit": unit, "state": "excess"}
+    }
+    yield {"id": metric_id, "actual": actual, "target": target, "gap": 0, "unit": unit, "state": "complete"}
+}
+
+export craft noi_ledger_gap_rate(actual_num, actual_den, target_num, target_den) {
+    when kind(actual_num) != "number" or kind(actual_den) != "number" or kind(target_num) != "number" or kind(target_den) != "number" or actual_den < 1 or target_den < 1 {
+        yield {"id": "fps_rational", "actual": null, "target": [target_num, target_den], "gap": null, "unit": "fps", "state": "unknown"}
+    }
+    when actual_num * target_den != target_num * actual_den {
+        yield {"id": "fps_rational", "actual": [actual_num, actual_den], "target": [target_num, target_den], "gap": "cadence-mismatch", "unit": "fps", "state": "mismatch"}
+    }
+    yield {"id": "fps_rational", "actual": [actual_num, actual_den], "target": [target_num, target_den], "gap": 0, "unit": "fps", "state": "complete"}
+}
+
+export craft noi_ledger_quality_index(evidence) {
+    when kind(evidence["detail_score"]) != "number" or kind(evidence["temporal_score"]) != "number" or kind(evidence["color_score"]) != "number" or kind(evidence["noise_score"]) != "number" or kind(evidence["flicker_score"]) != "number" {
+        yield null
+    }
+    make score := (
+        evidence["detail_score"] * 25 +
+        evidence["temporal_score"] * 30 +
+        evidence["color_score"] * 20 +
+        (100 - evidence["noise_score"]) * 10 +
+        (100 - evidence["flicker_score"]) * 15
+    ) / 100
+    when score < 0 { yield 0 }
+    when score > 100 { yield 100 }
+    yield score
+}
+
+export craft noi_ledger_find_measurement(measurements, metric_id) {
+    vary found := null
+    vary matched := false
+    each measurement in measurements {
+        when measurement["id"] == metric_id {
+            change found := measurement
+            change matched := true
+        }
+    }
+    yield [matched, found]
+}
+
+export craft noi_ledger_custom_gap(target_metric, measurements) {
+    make found := noi_ledger_find_measurement(measurements, target_metric["id"])
+    when found[0] != true {
+        yield {"id": target_metric["id"], "actual": null, "target": target_metric["target"], "gap": null, "unit": target_metric["unit"], "state": "unknown", "custom": true}
+    }
+    make actual := found[1]["value"]
+    when found[1]["unit"] != target_metric["unit"] {
+        yield {"id": target_metric["id"], "actual": actual, "target": target_metric["target"], "gap": null, "unit": target_metric["unit"], "state": "invalid-unit", "custom": true}
+    }
+    when target_metric["rule"] == "minimum" {
+        make gap := noi_ledger_gap_minimum(target_metric["id"], actual, target_metric["target"], target_metric["unit"])
+        yield {"id": gap["id"], "actual": gap["actual"], "target": gap["target"], "gap": gap["gap"], "unit": gap["unit"], "state": gap["state"], "custom": true}
+    }
+    when target_metric["rule"] == "maximum" {
+        make gap := noi_ledger_gap_maximum(target_metric["id"], actual, target_metric["target"], target_metric["unit"])
+        yield {"id": gap["id"], "actual": gap["actual"], "target": gap["target"], "gap": gap["gap"], "unit": gap["unit"], "state": gap["state"], "custom": true}
+    }
+    when target_metric["rule"] == "exact" {
+        when actual == target_metric["target"] {
+            yield {"id": target_metric["id"], "actual": actual, "target": target_metric["target"], "gap": 0, "unit": target_metric["unit"], "state": "complete", "custom": true}
+        }
+        yield {"id": target_metric["id"], "actual": actual, "target": target_metric["target"], "gap": "value-mismatch", "unit": target_metric["unit"], "state": "mismatch", "custom": true}
+    }
+    yield {"id": target_metric["id"], "actual": actual, "target": target_metric["target"], "gap": null, "unit": target_metric["unit"], "state": "invalid-rule", "custom": true}
+}
+
+export craft noi_ledger_reconcile(target, evidence) {
+    when target["schema"] != "human.perceptual-ledger.target.v1" or evidence["schema"] != "human.perceptual-ledger.evidence.v1" {
+        yield {
+            "schema": "human.perceptual-ledger.reconciliation.v1",
+            "status": "BLOCKED",
+            "reason": "target-or-evidence-schema-invalid",
+            "gaps": [],
+            "quality_index": null
+        }
+    }
+    make gaps := [
+        noi_ledger_gap_minimum("frame_count", evidence["frame_count"], target["frame_count"], "frames"),
+        noi_ledger_gap_minimum("width", evidence["width"], target["width"], "pixels"),
+        noi_ledger_gap_minimum("height", evidence["height"], target["height"], "pixels"),
+        noi_ledger_gap_rate(evidence["fps_num"], evidence["fps_den"], target["fps_num"], target["fps_den"]),
+        noi_ledger_gap_minimum("bit_depth", evidence["bit_depth"], target["minimum_bit_depth"], "bits"),
+        noi_ledger_gap_minimum("detail_score", evidence["detail_score"], target["min_detail_score"], "score/100"),
+        noi_ledger_gap_minimum("temporal_score", evidence["temporal_score"], target["min_temporal_score"], "score/100"),
+        noi_ledger_gap_minimum("color_score", evidence["color_score"], target["min_color_score"], "score/100"),
+        noi_ledger_gap_maximum("noise_score", evidence["noise_score"], target["max_noise_score"], "severity/100"),
+        noi_ledger_gap_maximum("flicker_score", evidence["flicker_score"], target["max_flicker_score"], "severity/100"),
+        noi_ledger_gap_maximum("decode_errors", evidence["decode_errors"], target["max_decode_errors"], "errors"),
+        noi_ledger_gap_maximum("missing_frames", evidence["missing_frames"], target["max_missing_frames"], "frames"),
+        noi_ledger_gap_maximum("duplicate_frames", evidence["duplicate_frames"], target["max_duplicate_frames"], "frames"),
+        noi_ledger_gap_maximum("cadence_jitter_ms", evidence["cadence_jitter_ms"], target["max_cadence_jitter_ms"], "milliseconds"),
+        noi_ledger_gap_maximum("compression_artifact_score", evidence["compression_artifact_score"], target["max_compression_artifact_score"], "severity/100")
+    ]
+    when target["requires_audio"] == true {
+        change gaps := push(gaps, noi_ledger_gap_maximum("audio_sync_error_ms", evidence["audio_sync_error_ms"], target["max_audio_sync_error_ms"], "milliseconds"))
+    }
+    when target["interlaced_source"] == true {
+        change gaps := push(gaps, noi_ledger_gap_maximum("deinterlace_artifact_score", evidence["deinterlace_artifact_score"], target["max_deinterlace_artifact_score"], "severity/100"))
+    }
+    when kind(target["custom_metrics"]) == "list" {
+        when kind(evidence["custom_metrics"]) == "list" {
+            each metric in target["custom_metrics"] {
+                change gaps := push(gaps, noi_ledger_custom_gap(metric, evidence["custom_metrics"]))
+            }
+        }
+    }
+    vary unknown_count := 0
+    vary issue_count := 0
+    each gap in gaps {
+        when gap["state"] == "unknown" or gap["state"] == "invalid-unit" or gap["state"] == "invalid-rule" {
+            change unknown_count := unknown_count + 1
+        }
+        when gap["state"] == "deficit" or gap["state"] == "excess" or gap["state"] == "mismatch" {
+            change issue_count := issue_count + 1
+        }
+    }
+    vary status := "verified"
+    when issue_count > 0 {
+        change status := "needs-completion"
+    } otherwise {
+        when unknown_count > 0 {
+            change status := "needs-measurement"
+        }
+    }
+    yield {
+        "schema": "human.perceptual-ledger.reconciliation.v1",
+        "status": status,
+        "target": target,
+        "evidence_id": evidence["evidence_id"],
+        "gaps": gaps,
+        "issue_count": issue_count,
+        "unknown_count": unknown_count,
+        "quality_index": noi_ledger_quality_index(evidence),
+        "index_note": "summary-only; individual gates remain authoritative"
+    }
+}
+
+export craft noi_ledger_work_order(order_id, operation, amount, unit, capability, host) {
+    make ready := kind(host[capability]) == "boolean" and host[capability] == true
+    vary state := "adapter-required"
+    when ready {
+        change state := "ready-for-host"
+    }
+    yield {
+        "schema": "human.perceptual-ledger.work-order.v1",
+        "id": order_id,
+        "operation": operation,
+        "amount": amount,
+        "unit": unit,
+        "required_capability": capability,
+        "state": state,
+        "host_ready": ready,
+        "auto_approved": true,
+        "human_review_required": false,
+        "source_immutable": true,
+        "output_mode": "new-derived-revision"
+    }
+}
+
+export craft noi_ledger_auto_complete(target, evidence, host) {
+    make report := noi_ledger_reconcile(target, evidence)
+    when report["status"] == "BLOCKED" {
+        yield {"schema": "human.perceptual-ledger.auto-plan.v1", "status": "BLOCKED", "work_orders": [], "blocked_order_count": 0}
+    }
+    vary orders := []
+    each gap in report["gaps"] {
+        when gap["state"] == "unknown" or gap["state"] == "invalid-unit" or gap["state"] == "invalid-rule" {
+            change orders := push(orders, noi_ledger_work_order("measure-" ++ gap["id"], "measure-or-validate-evidence", 1, "metric", "frame_probe", host))
+        }
+        when gap["id"] == "frame_count" and gap["state"] == "deficit" {
+            change orders := push(orders, noi_ledger_work_order("fill-frame-deficit", "generate-missing-frames", gap["gap"], "frames", "frame_interpolation", host))
+        }
+        when gap["id"] == "fps_rational" and gap["state"] == "mismatch" {
+            change orders := push(orders, noi_ledger_work_order("restore-target-cadence", "motion-interpolation-and-retiming", null, "fps", "frame_interpolation", host))
+        }
+        when (gap["id"] == "width" or gap["id"] == "height") and gap["state"] == "deficit" {
+            change orders := push(orders, noi_ledger_work_order("restore-" ++ gap["id"], "spatial-upscale", gap["gap"], "pixels", "spatial_upscale", host))
+        }
+        when gap["id"] == "bit_depth" and gap["state"] == "deficit" {
+            change orders := push(orders, noi_ledger_work_order("restore-bit-depth", "precision-preserving-color-transform", gap["gap"], "bits", "color_transform", host))
+        }
+        when gap["id"] == "detail_score" and gap["state"] == "deficit" {
+            change orders := push(orders, noi_ledger_work_order("recover-detail", "detail-and-texture-reconstruction", gap["gap"], "score/100", "detail_recovery", host))
+        }
+        when gap["id"] == "temporal_score" and gap["state"] == "deficit" {
+            change orders := push(orders, noi_ledger_work_order("repair-temporal-coherence", "temporal-stabilization", gap["gap"], "score/100", "temporal_repair", host))
+        }
+        when gap["id"] == "color_score" and gap["state"] == "deficit" {
+            change orders := push(orders, noi_ledger_work_order("reconcile-color", "display-color-normalization", gap["gap"], "score/100", "color_transform", host))
+        }
+        when gap["id"] == "noise_score" and gap["state"] == "excess" {
+            change orders := push(orders, noi_ledger_work_order("reduce-noise", "adaptive-denoise", gap["gap"], "severity/100", "denoise", host))
+        }
+        when gap["id"] == "flicker_score" and gap["state"] == "excess" {
+            change orders := push(orders, noi_ledger_work_order("remove-flicker", "temporal-deflicker", gap["gap"], "severity/100", "deflicker", host))
+        }
+        when gap["id"] == "decode_errors" and gap["state"] == "excess" {
+            change orders := push(orders, noi_ledger_work_order("recover-decode-errors", "decode-recovery", gap["gap"], "errors", "decode_repair", host))
+        }
+        when gap["id"] == "missing_frames" and gap["state"] == "excess" {
+            change orders := push(orders, noi_ledger_work_order("repair-missing-frames", "frame-hole-reconstruction", gap["gap"], "frames", "frame_interpolation", host))
+        }
+        when gap["id"] == "duplicate_frames" and gap["state"] == "excess" {
+            change orders := push(orders, noi_ledger_work_order("repair-duplicate-frames", "duplicate-frame-repair", gap["gap"], "frames", "frame_interpolation", host))
+        }
+        when gap["id"] == "cadence_jitter_ms" and gap["state"] == "excess" {
+            change orders := push(orders, noi_ledger_work_order("stabilize-cadence", "frame-pacing-stabilization", gap["gap"], "milliseconds", "temporal_repair", host))
+        }
+        when gap["id"] == "compression_artifact_score" and gap["state"] == "excess" {
+            change orders := push(orders, noi_ledger_work_order("repair-compression", "compression-artifact-reduction", gap["gap"], "severity/100", "detail_recovery", host))
+        }
+        when gap["id"] == "audio_sync_error_ms" and gap["state"] == "excess" {
+            change orders := push(orders, noi_ledger_work_order("sync-audio", "audio-video-resynchronization", gap["gap"], "milliseconds", "audio_sync", host))
+        }
+        when gap["id"] == "deinterlace_artifact_score" and gap["state"] == "excess" {
+            change orders := push(orders, noi_ledger_work_order("repair-deinterlace", "motion-adaptive-deinterlace", gap["gap"], "severity/100", "deinterlace", host))
+        }
+    }
+    vary blocked_count := 0
+    each order in orders {
+        when order["host_ready"] != true {
+            change blocked_count := blocked_count + 1
+        }
+    }
+    vary status := "ready-for-host"
+    when blocked_count > 0 {
+        change status := "partially-blocked-by-host"
+    }
+    when size(orders) == 0 and report["status"] == "verified" {
+        change status := "already-verified"
+    }
+    yield {
+        "schema": "human.perceptual-ledger.auto-plan.v1",
+        "status": status,
+        "reconciliation": report,
+        "work_orders": orders,
+        "work_order_count": size(orders),
+        "blocked_order_count": blocked_count,
+        "automatic_repair_approval": true,
+        "source_immutable": true,
+        "maximum_repair_passes": 3,
+        "stop_on_quality_regression": true,
+        "execution_state": "planned-not-executed"
+    }
+}

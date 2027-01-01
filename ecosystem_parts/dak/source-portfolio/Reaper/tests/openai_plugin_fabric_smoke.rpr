@@ -1,0 +1,53 @@
+# Reaper-source conformance tests for OpenAI Plugin Capability Fabric v1.
+import "../integrations/openai_plugin_fabric.rpr" as opf
+
+assert(opf["opf_plugin_count"]() == 50, "capability catalog contains exactly fifty plugins")
+assert(opf["opf_repository_count"]() == 10, "catalog contains ten repositories")
+assert(size(opf["opf_shared_workflows"]()) == 24, "shared workflow palette is available")
+assert(size(opf["opf_response_contract"]()) == 6, "shared response contract has six stages")
+assert(opf["opf_plugin_known"]("dind-storyboard-planner"), "DIND storyboard planner is registered")
+assert(not opf["opf_plugin_known"]("unlisted-plugin"), "unknown plugin IDs fail closed")
+assert(not opf["opf_plugin_known"](nothing), "non-text plugin IDs fail closed")
+
+make reaper_record := opf["opf_plugin_record"]("reaper-language-mentor")
+assert(reaper_record[0] == "OK", "registered plugin lookup succeeds")
+assert(reaper_record[1][1] == "Reaper", "plugin lookup preserves repository ownership")
+assert(opf["opf_plugin_record"]("not-a-plugin")[0] == "ERR", "unregistered plugin lookup returns an error")
+
+each repository in opf["opf_repository_names"]() {
+    make repo_result := opf["opf_plugins_for_repository"](repository)
+    assert(repo_result[0] == "OK", "every repository is registered")
+    assert(size(repo_result[1]) == 5, "every repository owns exactly five assistants")
+}
+
+make proofreading := opf["opf_resolve_capability"]("proofreading")
+assert(proofreading[0] == "OK", "proofreading maps to a shared capability")
+assert(proofreading[1][0] == "writing-editing", "proofreading resolves to writing and editing")
+assert(opf["opf_resolve_capability"]("translation")[1][0] == "language-translation", "translation has a stable shared capability")
+assert(opf["opf_resolve_capability"]("debugging")[1][0] == "code-engineering", "debugging has an engineering route")
+assert(opf["opf_resolve_capability"]("documentation")[1][0] == "documentation", "documentation is a first-class shared capability")
+assert(opf["opf_resolve_capability"]("not-a-capability")[0] == "ERR", "unknown capability aliases fail closed")
+assert(opf["opf_resolve_capability"]("   ")[0] == "ERR", "empty capability requests fail closed")
+assert(opf["opf_resolve_capability"](nothing)[0] == "ERR", "non-text capability requests fail closed")
+
+make docs_plugins := opf["opf_plugins_for_capability"]("documentation")
+assert(docs_plugins[0] == "OK" and size(docs_plugins[2]) > 0, "documentation capability routes to relevant assistants")
+make media_plugins := opf["opf_plugins_for_capability"]("storyboard")
+assert(media_plugins[0] == "OK" and size(media_plugins[2]) > 0, "media capability routes to relevant assistants")
+make math_plugins := opf["opf_plugins_for_capability"]("proof")
+assert(math_plugins[0] == "OK" and size(math_plugins[2]) > 0, "proof capability routes to relevant assistants")
+
+# Every plugin tag must resolve to a registered capability ID.
+each plugin in opf["opf_catalog"]() {
+    each capability_id in split(plugin[4], ",") {
+        assert(opf["opf_resolve_capability"](capability_id)[0] == "OK", "all catalog tags resolve")
+    }
+}
+
+assert(opf["opf_admit_action"]("explain")[0] == "ALLOW", "pure assistant work is admitted")
+assert(opf["opf_admit_action"]("merge")[0] == "CONFIRM", "merge requires explicit confirmation")
+assert(opf["opf_admit_action"]("publish")[0] == "CONFIRM", "publishing requires explicit confirmation")
+assert(opf["opf_admit_action"]("unknown-host-action")[0] == "DENY", "unknown host actions are denied")
+assert(opf["opf_admit_action"](nothing)[0] == "ERR", "non-text actions are rejected")
+
+emit "OPENAI_PLUGIN_CAPABILITY_FABRIC_V1:PASS"

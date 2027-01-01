@@ -1,0 +1,85 @@
+# Frame-by-frame animation planning, keyframe easing and bounded generation chunks.
+
+export craft ease_value(value, curve_id) {
+    when value <= 0 { yield 0 }
+    when value >= 1 { yield 1 }
+    when curve_id == "linear" { yield value }
+    when curve_id == "ease_in" { yield value * value }
+    when curve_id == "ease_out" { yield 1 - ((1 - value) * (1 - value)) }
+    when curve_id == "smoothstep" { yield value * value * (3 - (2 * value)) }
+    otherwise { yield value }
+}
+
+export craft interpolate_scalar(start_value, end_value, frame_index, frame_start, frame_end, curve_id) {
+    when frame_end <= frame_start { yield ["ERR", "DIND-ANIM-001: frame_end must be greater than frame_start"] }
+    make raw_t := (frame_index - frame_start) / (frame_end - frame_start)
+    make t := ease_value(raw_t, curve_id)
+    yield ["OK", start_value + ((end_value - start_value) * t)]
+}
+
+export craft validate_keyframes(project, shot) {
+    make frame_count := int(shot["duration_seconds"] * project["fps"])
+    when len(shot["keyframes"]) < 1 {
+        yield ["ERR", "DIND-ANIM-003: at least one keyframe is required"]
+    }
+    vary previous_frame := -1
+    each keyframe in shot["keyframes"] {
+        when len(keyframe) != 2 {
+            yield ["ERR", "DIND-ANIM-004: keyframe must be [frame, pose_or_value]"]
+        }
+        when keyframe[0] < 0 or keyframe[0] >= frame_count {
+            yield ["ERR", "DIND-ANIM-005: keyframe is outside shot frame range"]
+        }
+        when keyframe[0] <= previous_frame {
+            yield ["ERR", "DIND-ANIM-006: keyframes must be strictly increasing"]
+        }
+        change previous_frame := keyframe[0]
+    }
+    yield ["OK", {"shot_id": shot["id"], "keyframe_count": len(shot["keyframes"])}]
+}
+
+export craft build_keyframe_plan(project, shot) {
+    make frame_count := int(shot["duration_seconds"] * project["fps"])
+    yield {
+        "shot_id": shot["id"],
+        "fps": project["fps"],
+        "frame_count": frame_count,
+        "keyframes": shot["keyframes"],
+        "inbetween_mode": shot["inbetween_mode"],
+        "timing_curve": shot["timing_curve"],
+        "exposure_mode": shot["exposure_mode"],
+        "frame_numbering": "zero_based",
+        "end_frame_exclusive": frame_count
+    }
+}
+
+export craft build_chunk_plan(project, shot, max_frames_per_job) {
+    when max_frames_per_job < 1 or max_frames_per_job > 10000 {
+        yield ["ERR", "DIND-ANIM-002: invalid max_frames_per_job"]
+    }
+    make frame_count := int(shot["duration_seconds"] * project["fps"])
+    make chunk_count := int((frame_count + max_frames_per_job - 1) / max_frames_per_job)
+
+    craft make_chunk(index) {
+        make first_frame := index * max_frames_per_job
+        make end_frame := min(first_frame + max_frames_per_job, frame_count)
+        vary dependency_index := -1
+        when index > 0 {
+            change dependency_index := index - 1
+        }
+        yield {
+            "chunk_index": index,
+            "first_frame": first_frame,
+            "end_frame_exclusive": end_frame,
+            "frame_count": end_frame - first_frame,
+            "seed": shot["seed"] + index,
+            "depends_on_chunk_index": dependency_index,
+            "carry_first_frame": index > 0,
+            "carry_last_frame": index < chunk_count - 1,
+            "overlap_frames": 8,
+            "dependency_policy": "wait_for_previous_chunk_reference_before_submit"
+        }
+    }
+
+    yield ["OK", range(0, chunk_count) :: map(make_chunk)]
+}

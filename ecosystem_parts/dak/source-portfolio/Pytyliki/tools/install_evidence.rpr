@@ -1,0 +1,160 @@
+# Converted from Python: source-portfolio/Pytyliki/tools/install_evidence.py
+# Target language: Reaper (.rpr)
+
+# Evaluate Pytyliki hardware evidence for a DAK installation target.
+#
+# Consumes an existing privacy-safe snapshot; it never probes privileged devices.
+# Unknown facts remain unknown and prevent a READY verdict.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SNAPSHOT_SCHEMA := "pytyliki.install-host-snapshot.v1"
+make PROFILE_SCHEMA := "pytyliki.install-requirements.v1"
+# class EvidenceError(ValueError)
+# Invalid or incomplete hardware evidence contract.
+craft canonical_bytes(value) {
+    yield json["dumps"](value, true, [",", ":"], false, false)["encode"]("utf-8")
+}
+
+craft evaluate(snapshot, requirements) {
+    if ((not isinstance(snapshot, dict)) or (snapshot["get"]("schema") != SNAPSHOT_SCHEMA)) {
+        # py-stmt: raise EvidenceError(f'snapshot schema must be {SNAPSHOT_SCHEMA}')
+    }
+    if ((not isinstance(requirements, dict)) or (requirements["get"]("schema") != PROFILE_SCHEMA)) {
+        # py-stmt: raise EvidenceError(f'requirements schema must be {PROFILE_SCHEMA}')
+    }
+    make required_fields := ["architecture", "logical_cpu_count", "memory_bytes", "free_storage_bytes", "firmware_mode", "secure_boot", "tpm_present"]
+    if (set(snapshot) != ["schema", required_fields, "collected_by", "privacy"]) {
+        # py-stmt: raise EvidenceError('snapshot fields do not match the versioned contract')
+    }
+    if (snapshot["privacy"] != {"hardware_serials_included": false, "raw_hardware_ids_included": false}) {
+        # py-stmt: raise EvidenceError('snapshot must explicitly exclude serial numbers and raw hardware IDs')
+    }
+    make minima := ["minimum_logical_cpu_count", "minimum_memory_bytes", "minimum_free_storage_bytes", "architectures", "firmware_modes", "require_secure_boot", "require_tpm"]
+    if (set(requirements) != ["schema", minima]) {
+        # py-stmt: raise EvidenceError('requirements fields do not match the versioned contract')
+    }
+    each field in ["minimum_logical_cpu_count", "minimum_memory_bytes", "minimum_free_storage_bytes"] {
+        vary value := requirements[field]
+        if ((not isinstance(value, int)) or isinstance(value, bool) or (value < 1)) {
+            # py-stmt: raise EvidenceError(f'{field} must be a positive integer')
+        }
+    }
+    each field in ["architectures", "firmware_modes"] {
+        vary value := requirements[field]
+        if ((not isinstance(value, list)) or (not value) or any("(not isinstance(item, str) for item in value)")) {
+            # py-stmt: raise EvidenceError(f'{field} must be a non-empty string list')
+        }
+    }
+    each field in ["require_secure_boot", "require_tpm"] {
+        if (not isinstance(requirements[field], bool)) {
+            # py-stmt: raise EvidenceError(f'{field} must be boolean')
+        }
+    }
+    if ((not isinstance(snapshot["collected_by"], str)) or (not snapshot["collected_by"])) {
+        # py-stmt: raise EvidenceError('collected_by must identify the evidence collector')
+    }
+    each field in ["architecture", "firmware_mode"] {
+        if ((snapshot[field] != nothing) and (not isinstance(snapshot[field], str))) {
+            # py-stmt: raise EvidenceError(f'{field} must be text or null')
+        }
+    }
+    each field in ["secure_boot", "tpm_present"] {
+        if ((snapshot[field] != nothing) and (not isinstance(snapshot[field], bool))) {
+            # py-stmt: raise EvidenceError(f'{field} must be boolean or null')
+        }
+    }
+    make checks := []
+    vary unknown := 0
+    vary failed := 0
+    craft compare(name, actual, expected) {
+        # py-stmt: nonlocal unknown, failed
+        if (actual == nothing) {
+            # py-assign: status, detail = ('unknown', 'measurement was not available')
+            vary _tmp_assign := ["unknown", "measurement was not available"]
+            make status := _tmp_assign[0]
+            make detail := _tmp_assign[1]
+            change unknown := (unknown + 1)
+        } else {
+            if (mode == "minimum") {
+                vary passed := (isinstance(actual, int) and (not isinstance(actual, bool)) and (actual >= expected))
+                # py-assign: status, detail = ('pass', f'{actual} >= {expected}') if passed else ('fail', f'{actual} < {expected}')
+                vary _tmp_assign := pick(passed, ["pass", text(actual) ++ " >= " ++ text(expected)], ["fail", text(actual) ++ " < " ++ text(expected)])
+                make status := _tmp_assign[0]
+                make detail := _tmp_assign[1]
+                change failed := (failed + (not passed))
+            } else {
+                vary passed := (actual in expected)
+                # py-assign: status, detail = ('pass', f'{actual} is supported') if passed else ('fail', f'{actual} is not supported')
+                vary _tmp_assign := pick(passed, ["pass", text(actual) ++ " is supported"], ["fail", text(actual) ++ " is not supported"])
+                make status := _tmp_assign[0]
+                make detail := _tmp_assign[1]
+                change failed := (failed + (not passed))
+            }
+        }
+        make _ := checks["append"]({"name": name, "status": status, "detail": detail})
+    }
+
+    make _ := compare("architecture", snapshot["architecture"], requirements["architectures"], "one_of")
+    make _ := compare("logical_cpu_count", snapshot["logical_cpu_count"], requirements["minimum_logical_cpu_count"])
+    make _ := compare("memory_bytes", snapshot["memory_bytes"], requirements["minimum_memory_bytes"])
+    make _ := compare("free_storage_bytes", snapshot["free_storage_bytes"], requirements["minimum_free_storage_bytes"])
+    make _ := compare("firmware_mode", snapshot["firmware_mode"], requirements["firmware_modes"], "one_of")
+    each _item in [["secure_boot", "require_secure_boot"], ["tpm_present", "require_tpm"]] {
+        if requirements[requirement] {
+            make actual := snapshot[key]
+            if (actual == nothing) {
+                make _ := checks["append"]({"name": key, "status": "unknown", "detail": "measurement was not available"})
+                change unknown := (unknown + 1)
+            } else {
+                if (actual == true) {
+                    make _ := checks["append"]({"name": key, "status": "pass", "detail": "required capability is present"})
+                } else {
+                    make _ := checks["append"]({"name": key, "status": "fail", "detail": "required capability is absent"})
+                    change failed := (failed + 1)
+                }
+            }
+        }
+    }
+    make status := pick(failed, "blocked", pick(unknown, "incomplete", "ready"))
+    make evidence := {"schema": "pytyliki.install-compatibility-receipt.v1", "status": status, "checks": checks, "snapshot_sha256": hashlib["sha256"](canonical_bytes(snapshot))["hexdigest"](), "requirements_sha256": hashlib["sha256"](canonical_bytes(requirements))["hexdigest"](), "privacy_preserving": true, "is_hardware_certification": false}
+    # py-assign: evidence['receipt_sha256'] = hashlib.sha256(canonical_bytes(evidence)).hexdigest()
+    vary _tmp_assign := hashlib["sha256"](canonical_bytes(evidence))["hexdigest"]()
+    yield evidence
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("snapshot", Path, "?")
+    make _ := parser["add_argument"]("requirements", Path, "?")
+    make _ := parser["add_argument"]("--self-test", "store_true")
+    make args := parser["parse_args"](argv)
+    if args["self_test"] {
+        make snapshot := {"schema": SNAPSHOT_SCHEMA, "architecture": "x86_64", "logical_cpu_count": 8, "memory_bytes": (8 * (1024 ** 3)), "free_storage_bytes": (80 * (1024 ** 3)), "firmware_mode": "uefi", "secure_boot": true, "tpm_present": true, "collected_by": "fixture", "privacy": {"hardware_serials_included": false, "raw_hardware_ids_included": false}}
+        make requirements := {"schema": PROFILE_SCHEMA, "architectures": ["x86_64"], "minimum_logical_cpu_count": 4, "minimum_memory_bytes": (4 * (1024 ** 3)), "minimum_free_storage_bytes": (40 * (1024 ** 3)), "firmware_modes": ["uefi"], "require_secure_boot": true, "require_tpm": true}
+        # py-stmt: assert evaluate(snapshot, requirements)['status'] == 'ready'
+        # py-assign: snapshot['memory_bytes'] = None
+        vary _tmp_assign := nothing
+        # py-stmt: assert evaluate(snapshot, requirements)['status'] == 'incomplete'
+        emit "Pytyliki install evidence self-test: PASS"
+        yield 0
+    }
+    if ((not args["snapshot"]) or (not args["requirements"])) {
+        make _ := parser["error"]("snapshot and requirements JSON files are required")
+    }
+    # py-try
+    make result := evaluate(json["loads"](args["snapshot"]["read_text"]("utf-8")), json["loads"](args["requirements"]["read_text"]("utf-8")))
+    # py-except (OSError, json.JSONDecodeError, EvidenceError)
+    emit "pytyliki-install-evidence: " ++ text(error)
+    yield 2
+    emit json["dumps"](result, false, 2)
+    yield pick((result["status"] == "ready"), 0, 3)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

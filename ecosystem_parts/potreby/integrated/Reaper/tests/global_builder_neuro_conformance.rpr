@@ -1,0 +1,7 @@
+# Focused conformance entry point for the 456-function Reaper surface.
+import "../applications/global_native_builder_neuro/domain.rpr" as builder
+
+assert(builder["catalog_valid"](), "NeuroForge catalog must validate")
+assert(builder["function_count"]() == 456, "NeuroForge must retain exactly 456 functions")
+assert(builder["family_count"]() == 24, "NeuroForge must retain exactly 24 families")
+emit "GLOBAL_BUILDER_NEUROFORGE_CONFORMANCE_PASS"

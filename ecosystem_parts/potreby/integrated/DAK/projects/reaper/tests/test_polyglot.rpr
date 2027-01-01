@@ -1,0 +1,220 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_polyglot.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sqlite3
+# py-import: import tempfile
+# py-import: from contextlib import redirect_stdout
+# py-import: import io
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.polyglot import PolyglotError, PolyglotStore, clean_subtitles, main, run_review, tokenize
+# class PolyglotStoreTests(unittest.TestCase)
+craft PolyglotStoreTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.db = Path(self.temp.name) / 'polyglot.sqlite3'
+    change _tmp_assign := (Path(self["temp"]["name"]) / "polyglot.sqlite3")
+    # py-assign: self.store = PolyglotStore(self.db)
+    change _tmp_assign := PolyglotStore(self["db"])
+    # py-assign: self.profile = self.store.create_profile('English', 'Russian', 'A0', 'everyday conversation', 45)
+    change _tmp_assign := self["store"]["create_profile"]("English", "Russian", "A0", "everyday conversation", 45)
+}
+
+craft PolyglotStoreTests__tearDown(self) {
+    make _ := self["store"]["close"]()
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft PolyglotStoreTests__test_profiles_are_multi_language_and_selection_is_explicit(self) {
+    make _ := self["store"]["create_profile"]("日本語", "Russian", "A0", "travel", 30)
+    make _ := self["assertEqual"](len(self["store"]["list_profiles"]()), 2)
+    # py-with: self.assertRaisesRegex(PolyglotError, 'choose a target')
+    make _ := self["store"]["get_profile"]()
+    make _ := self["assertEqual"](self["store"]["get_profile"]("english")["id"], self["profile"]["id"])
+    make _ := self["assertEqual"](self["store"]["get_profile"]("日本語")["daily_minutes"], 30)
+}
+
+craft PolyglotStoreTests__test_contextual_card_review_builds_known_term_coverage(self) {
+    make content_id := self["store"]["add_content"](self["profile"], "Short dialogue", "hello world hello there", "dialogue", "course lesson")
+    make card_id := self["store"]["add_phrase"](self["profile"], "hello world", "привет мир", "A greeting in a short dialogue", ["greeting"], content_id)
+    make _ := self["assertEqual"](self["store"]["due_count"](self["profile"]), 1)
+    make result := self["store"]["record_review"](card_id, 4)
+    make _ := self["assertEqual"](result["repetitions"], 1)
+    make item := self["store"]["get_content"](self["profile"], content_id)
+    make _ := self["assertEqual"](item["coverage"], 0.75)
+    make _ := self["assertTrue"](item["in_comprehensible_band"])
+    make _ := self["assertEqual"](item["unknown_terms"], ["there"])
+}
+
+craft PolyglotStoreTests__test_srs_lapse_resets_interval_and_tracks_history(self) {
+    make card_id := self["store"]["add_phrase"](self["profile"], "good morning", "доброе утро")
+    make first := self["store"]["record_review"](card_id, 5)
+    make _ := self["assertEqual"](first["interval_days"], 1)
+    make second := self["store"]["record_review"](card_id, 5)
+    make _ := self["assertEqual"](second["interval_days"], 3)
+    make lapse := self["store"]["record_review"](card_id, 1)
+    make _ := self["assertEqual"](lapse["interval_days"], 1)
+    make _ := self["assertEqual"](lapse["repetitions"], 0)
+    make _ := self["assertEqual"](lapse["lapses"], 1)
+    make _ := self["assertEqual"](len(self["store"]["connection"]["execute"]("SELECT id FROM review_events WHERE phrase_id=?", [card_id])["fetchall"]()), 3)
+}
+
+craft PolyglotStoreTests__test_new_cards_are_due_and_interactive_review_can_be_driven(self) {
+    make card_id := self["store"]["add_phrase"](self["profile"], "How are you?", "Как дела?", "A casual greeting", "hau ar yu", "I am doing well today.")
+    make output := []
+    make reviewed := run_review(self["store"], self["profile"], 5, output["append"])
+    make _ := self["assertEqual"](reviewed, 1)
+    make _ := self["assertTrue"](any("('Ответ: How are you?' in line for line in output)"))
+    make _ := self["assertTrue"](any("('Личный пример: I am doing well today.' in line for line in output)"))
+    make _ := self["assertEqual"](self["store"]["due_count"](self["profile"]), 0)
+    make _ := self["assertEqual"](self["store"]["list_phrases"](self["profile"])[0]["id"], card_id)
+}
+
+craft PolyglotStoreTests__test_plan_allocates_all_minutes_and_increases_review_pressure(self) {
+    make baseline := self["store"]["session_plan"](self["profile"])
+    make _ := self["assertEqual"](sum("(task['minutes'] for task in baseline)"), 45)
+    each index in range(20) {
+        make _ := self["store"]["add_phrase"](self["profile"], "phrase " ++ text(index), "перевод " ++ text(index))
+    }
+    make busy := self["store"]["session_plan"](self["profile"])
+    make _ := self["assertEqual"](sum("(task['minutes'] for task in busy)"), 45)
+    make baseline_review := next("(task['minutes'] for task in baseline if task['mode'] == 'review')")
+    make busy_review := next("(task['minutes'] for task in busy if task['mode'] == 'review')")
+    make _ := self["assertGreaterEqual"](busy_review, baseline_review)
+}
+
+craft PolyglotStoreTests__test_script_profile_tones_and_temporary_romanization_bridge(self) {
+    make profile := self["store"]["create_profile"]("Mandarin", "Russian", "A0", "conversation", 35, "zh")
+    make _ := self["assertEqual"](profile["script_family"], "han")
+    make _ := self["assertEqual"](profile["tonal_language"], 1)
+    make _ := self["assertEqual"](profile["romanization_bridge"], 1)
+    make _ := self["assertIn"]("tone", profile["phonetic_focus"])
+    make tasks := "{item['mode']: item for item in self.store.session_plan(profile)}"
+    make _ := self["assertIn"]("тон", tasks["listening"]["task"])
+    make _ := self["assertIn"]("родную письменность", tasks["reading"]["task"])
+}
+
+craft PolyglotStoreTests__test_phrase_card_keeps_personal_example_and_frequency_rank(self) {
+    make card_id := self["store"]["add_phrase"](self["profile"], "Could you say that again?", "Не могли бы вы повторить?", "Polite clarification in conversation", "Could you say that again a little more slowly?", 420)
+    make card := next("(item for item in self.store.list_phrases(self.profile) if item['id'] == card_id)")
+    make _ := self["assertEqual"](card["personal_example"], "Could you say that again a little more slowly?")
+    make _ := self["assertEqual"](card["frequency_rank"], 420)
+}
+
+craft PolyglotStoreTests__test_frequency_rank_moves_high_frequency_cards_forward(self) {
+    make later := self["store"]["add_phrase"](self["profile"], "less common construction", "менее частая конструкция")
+    make top := self["store"]["add_phrase"](self["profile"], "hello", "привет", 25)
+    make middle := self["store"]["add_phrase"](self["profile"], "good morning", "доброе утро", 150)
+    make ordered := self["store"]["list_phrases"](self["profile"])
+    make _ := self["assertEqual"]("[item['id'] for item in ordered]", [top, middle, later])
+}
+
+craft PolyglotStoreTests__test_script_can_be_overridden_for_a_language_variant(self) {
+    make profile := self["store"]["create_profile"]("Serbian", "Russian", "latin", false, false, "stress and palatal contrasts")
+    make _ := self["assertEqual"](profile["script_family"], "latin")
+    make _ := self["assertEqual"](profile["tonal_language"], 0)
+    make _ := self["assertEqual"](profile["romanization_bridge"], 0)
+    make _ := self["assertEqual"](profile["phonetic_focus"], "stress and palatal contrasts")
+}
+
+craft PolyglotStoreTests__test_cli_exposes_script_tone_and_phrase_context_options(self) {
+    make output := io["StringIO"]()
+    # py-with: redirect_stdout(output)
+    vary code := main(["--db", str(self["db"]), "init", "Mandarin", "--native", "Russian", "--code", "zh", "--tonal", "--romanization-bridge", "on", "--phonetic-focus", "tone pairs and connected speech"])
+    make _ := self["assertEqual"](code, 0)
+    # py-with: redirect_stdout(io.StringIO())
+    change code := main(["--db", str(self["db"]), "--target", "Mandarin", "phrase", "add", "你好", "--translation", "hello", "--context", "A friendly greeting", "--personal-example", "你好，我今天很好。", "--frequency-rank", "100"])
+    make _ := self["assertEqual"](code, 0)
+    # py-with: PolyglotStore(self.db)
+    make profile := check["get_profile"]("Mandarin")
+    make _ := self["assertEqual"](profile["script_family"], "han")
+    make card := check["list_phrases"](profile)[0]
+    make _ := self["assertEqual"](card["personal_example"], "你好，我今天很好。")
+    make _ := self["assertEqual"](card["frequency_rank"], 100)
+}
+
+craft PolyglotStoreTests__test_existing_schema_v1_database_is_migrated_additively(self) {
+    make legacy := (Path(self["temp"]["name"]) / "legacy-v1.sqlite3")
+    make connection := sqlite3["connect"](legacy)
+    make _ := connection["executescript"]("\n            CREATE TABLE metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL);\n            INSERT INTO metadata(key,value) VALUES('schema_version','1');\n            CREATE TABLE profiles (\n                id INTEGER PRIMARY KEY, target_language TEXT NOT NULL COLLATE NOCASE UNIQUE,\n                native_language TEXT NOT NULL, current_level TEXT NOT NULL DEFAULT 'A0',\n                goal TEXT NOT NULL DEFAULT '', daily_minutes INTEGER NOT NULL DEFAULT 45,\n                created_at TEXT NOT NULL, updated_at TEXT NOT NULL\n            );\n            CREATE TABLE content (\n                id INTEGER PRIMARY KEY, profile_id INTEGER NOT NULL, created_at TEXT NOT NULL\n            );\n            CREATE TABLE phrases (\n                id INTEGER PRIMARY KEY, profile_id INTEGER NOT NULL, content_id INTEGER,\n                phrase TEXT NOT NULL, translation TEXT NOT NULL, context TEXT NOT NULL DEFAULT '',\n                pronunciation TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '',\n                tags_json TEXT NOT NULL DEFAULT '[]', ease REAL NOT NULL DEFAULT 2.5,\n                interval_days INTEGER NOT NULL DEFAULT 0, repetitions INTEGER NOT NULL DEFAULT 0,\n                lapses INTEGER NOT NULL DEFAULT 0, due_on TEXT NOT NULL,\n                last_reviewed_at TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL,\n                updated_at TEXT NOT NULL\n            );\n            CREATE TABLE sessions (\n                id INTEGER PRIMARY KEY, profile_id INTEGER NOT NULL, created_at TEXT NOT NULL\n            );\n            INSERT INTO profiles(\n                target_language,native_language,current_level,goal,daily_minutes,created_at,updated_at\n            ) VALUES('Japanese','Russian','A1','travel',30,'2026-01-01','2026-01-01');\n            ")
+    make _ := connection["close"]()
+    # py-with: PolyglotStore(legacy)
+    make profile := migrated["get_profile"]("Japanese")
+    make _ := self["assertEqual"](profile["script_family"], "japanese")
+    make _ := self["assertEqual"](profile["romanization_bridge"], 1)
+    make _ := self["assertIn"]("mora", profile["phonetic_focus"])
+    make phrase_columns := "{row['name'] for row in migrated.connection.execute('PRAGMA table_info(phrases)')}"
+    make profile_columns := "{row['name'] for row in migrated.connection.execute('PRAGMA table_info(profiles)')}"
+    make _ := self["assertIn"]("personal_example", phrase_columns)
+    make _ := self["assertIn"]("frequency_rank", phrase_columns)
+    make _ := self["assertIn"]("phonetic_focus", profile_columns)
+    make version := migrated["connection"]["execute"]("SELECT value FROM metadata WHERE key='schema_version'")["fetchone"]()["value"]
+    make _ := self["assertEqual"](version, "2")
+}
+
+craft PolyglotStoreTests__test_session_report_and_json_export(self) {
+    make _ := self["store"]["log_session"](self["profile"], 25, "listening", "Podcast with transcript", 4)
+    make _ := self["store"]["log_session"](self["profile"], 10, "speaking", "Retold the story", 3)
+    make report := self["store"]["report"](self["profile"])
+    make _ := self["assertEqual"](report["last_7_days_minutes"], 35)
+    make _ := self["assertEqual"](report["last_7_days_sessions"], 2)
+    make _ := self["assertEqual"](report["total_study_minutes"], 35)
+    make _ := self["assertEqual"](report["learning_phase"], "sound_foundation")
+    make _ := self["assertGreater"](report["total_study_hours"], 0)
+    make exported := self["store"]["export_profile"](self["profile"])
+    make _ := self["assertEqual"](exported["schema_version"], 2)
+    make _ := self["assertEqual"](len(exported["sessions"]), 2)
+    make _ := self["assertEqual"](json["loads"](json["dumps"](exported))["profile"]["target_language"], "English")
+}
+
+craft PolyglotStoreTests__test_duplicate_content_and_phrase_are_reported(self) {
+    make _ := self["store"]["add_content"](self["profile"], "Story", "Once upon a time.")
+    # py-with: self.assertRaisesRegex(PolyglotError, 'already imported')
+    make _ := self["store"]["add_content"](self["profile"], "Story", "Once upon a time.")
+    make _ := self["store"]["add_phrase"](self["profile"], "thank you", "спасибо")
+    # py-with: self.assertRaisesRegex(PolyglotError, 'already exist')
+    make _ := self["store"]["add_phrase"](self["profile"], "thank you", "спасибо")
+}
+
+craft PolyglotStoreTests__test_invalid_profile_and_session_inputs_fail_closed(self) {
+    # py-with: self.assertRaisesRegex(PolyglotError, 'level')
+    make _ := self["store"]["create_profile"]("French", "Russian", "C8")
+    # py-with: self.assertRaisesRegex(PolyglotError, 'between 5 and 240')
+    make _ := self["store"]["create_profile"]("French", "Russian", 2)
+    # py-with: self.assertRaisesRegex(PolyglotError, 'session mode')
+    make _ := self["store"]["log_session"](self["profile"], 10, "gaming")
+    # py-with: self.assertRaisesRegex(PolyglotError, 'rating')
+    make _ := self["store"]["record_review"](999, 9)
+}
+
+craft PolyglotStoreTests__test_cjk_tokenization_is_explicitly_character_approximate(self) {
+    make _ := self["assertTrue"](tokenize("你好世界"))
+    make _ := self["assertEqual"](tokenize("สวัสดี"), ["ส", "วั", "ส", "ดี"])
+    make content_id := self["store"]["add_content"](self["profile"], "Japanese", "こんにちは世界")
+    make item := self["store"]["get_content"](self["profile"], content_id)
+    make _ := self["assertIn"]("CJK", item["coverage_note"])
+}
+
+# class PolyglotImportTests(unittest.TestCase)
+craft PolyglotImportTests__test_subtitle_cleaning_removes_cues_and_preserves_text(self) {
+    make source := "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHello there!\n\n2\n00:00:02,000 --> 00:00:03,000\nHow are you?\n"
+    make _ := self["assertEqual"](clean_subtitles(source), "Hello there!\nHow are you?")
+}
+
+craft PolyglotImportTests__test_utf8_file_import_path(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make source := (root / "lesson.txt")
+    make _ := source["write_text"]("Привет, мир!", "utf-8")
+    # py-with: PolyglotStore(root / 'store.sqlite3')
+    make profile := store["create_profile"]("English", "Russian")
+    make body := source["read_text"]("utf-8-sig")
+    make item_id := store["add_content"](profile, source["stem"], body, str(source))
+    make _ := self["assertEqual"](store["get_content"](profile, item_id)["body"], "Привет, мир!")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

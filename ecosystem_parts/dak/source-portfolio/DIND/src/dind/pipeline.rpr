@@ -1,0 +1,84 @@
+# DIND Production Pipeline v1 — explicit task and delivery gates.
+import "core.rpr" as core
+
+export craft dind_task_transition_allowed(current_state, next_state) {
+    when not core["dind_nonempty_text"](current_state, 32) or
+         not core["dind_nonempty_text"](next_state, 32) {
+        yield false
+    }
+    when current_state == "backlog" {
+        yield next_state == "ready" or next_state == "blocked"
+    }
+    when current_state == "ready" {
+        yield next_state == "in_progress" or next_state == "blocked"
+    }
+    when current_state == "in_progress" {
+        yield next_state == "review" or next_state == "blocked" or next_state == "ready"
+    }
+    when current_state == "review" {
+        yield next_state == "in_progress" or next_state == "approved" or next_state == "blocked"
+    }
+    when current_state == "approved" {
+        yield next_state == "done" or next_state == "review"
+    }
+    when current_state == "blocked" {
+        yield next_state == "ready" or next_state == "in_progress"
+    }
+    yield false
+}
+
+export craft dind_task_transition(task, next_state) {
+    when not core["dind_has_fields"](task, ["id", "title", "state", "revision"]) {
+        yield {accepted: false, code: "DIND_TASK_INVALID"}
+    }
+    when not core["dind_identifier_valid"](task.id) or
+         not core["dind_nonempty_text"](task.title, 200) {
+        yield {accepted: false, code: "DIND_TASK_INVALID"}
+    }
+    when not core["dind_integer_between"](task.revision, 0, 1000000000) {
+        yield {accepted: false, code: "DIND_TASK_REVISION_INVALID"}
+    }
+    when not dind_task_transition_allowed(task.state, next_state) {
+        yield {
+            accepted: false,
+            code: "DIND_TASK_TRANSITION_DENIED",
+            current_state: task.state,
+            requested_state: next_state
+        }
+    }
+    yield {
+        accepted: true,
+        code: "DIND_TASK_TRANSITION_VALID",
+        task_id: task.id,
+        previous_state: task.state,
+        next_state: next_state,
+        next_revision: task.revision + 1,
+        persisted: false
+    }
+}
+
+export craft dind_delivery_preflight(checks) {
+    when kind(checks) != "map" {
+        yield {ready: false, code: "DIND_DELIVERY_CHECKS_INVALID", missing: []}
+    }
+    make required := [
+        "picture_locked", "animation_qc", "compositing_qc", "color_qc",
+        "audio_qc", "subtitles_qc", "media_online", "producer_approval"
+    ]
+    vary missing := []
+    each key in required {
+        when not has_key(checks, key) {
+            change missing := push(missing, key)
+        } otherwise {
+            when kind(get(checks, key, nothing)) != "boolean" or get(checks, key, false) != true {
+                change missing := push(missing, key)
+            }
+        }
+    }
+    yield {
+        ready: size(missing) == 0,
+        code: "DIND_DELIVERY_PREFLIGHT",
+        missing: missing,
+        dispatch: false
+    }
+}

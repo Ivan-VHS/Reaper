@@ -1,0 +1,102 @@
+# OPlague read-only file evidence policy v1.
+# This contract admits bounded inspection only; it never installs, executes,
+# extracts, modifies or removes driver/device payloads.
+
+export make OPL_FILE_EVIDENCE_SCHEMA := "oplague.file-evidence.v1"
+export make OPL_FILE_EVIDENCE_ROLES := [
+    "package_manifest", "driver_inf", "driver_binary", "catalog", "signature", "other"
+]
+export make OPL_FILE_EVIDENCE_MAX_FILES := 10000
+export make OPL_FILE_EVIDENCE_MAX_FILE_BYTES := 536870912
+export make OPL_FILE_EVIDENCE_MAX_TOTAL_BYTES := 2147483648
+
+export craft opl_file_text_valid(value, maximum) {
+    yield kind(value) == "text" and size(value) > 0 and size(value) <= maximum
+}
+
+export craft opl_file_path_valid(path) {
+    when not opl_file_text_valid(path, 2048) { yield false }
+    when starts_with(path, "/") or starts_with(path, "\\") or
+         contains(path, ":") or contains(path, "\\") or
+         contains(path, "//") or contains(path, "..") {
+        yield false
+    }
+    each segment in split(path, "/") {
+        when segment == "" or segment == "." or segment == ".." {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft opl_file_digest_valid(digest) {
+    when digest == "" { yield true }
+    when kind(digest) != "text" or size(digest) != 64 { yield false }
+    each character in lower(digest) {
+        when not contains("0123456789abcdef", character) { yield false }
+    }
+    yield true
+}
+
+# Entry: [schema, package_id, file_id, relative_path, size_bytes, sha256,
+#         role, access_mode, is_special_file]
+export craft opl_file_record_valid(record) {
+    when kind(record) != "list" or size(record) != 9 { yield false }
+    when record[0] != OPL_FILE_EVIDENCE_SCHEMA or
+         not opl_file_text_valid(record[1], 128) or
+         not opl_file_text_valid(record[2], 128) or
+         not opl_file_path_valid(record[3]) or
+         kind(record[4]) != "number" or record[4] % 1 != 0 or
+         record[4] < 0 or record[4] > OPL_FILE_EVIDENCE_MAX_FILE_BYTES or
+         not opl_file_digest_valid(record[5]) or
+         not contains(OPL_FILE_EVIDENCE_ROLES, record[6]) or
+         record[7] != "read_only" or kind(record[8]) != "boolean" or
+         record[8] {
+        yield false
+    }
+    yield true
+}
+
+export craft opl_inventory_valid(records) {
+    when kind(records) != "list" or size(records) == 0 or
+         size(records) > OPL_FILE_EVIDENCE_MAX_FILES {
+        yield false
+    }
+    vary seen_paths := []
+    vary total_bytes := 0
+    each record in records {
+        when not opl_file_record_valid(record) { yield false }
+        make scoped_path := record[1] ++ "/" ++ record[3]
+        when contains(seen_paths, scoped_path) { yield false }
+        change seen_paths := push(seen_paths, scoped_path)
+        change total_bytes := total_bytes + record[4]
+        when total_bytes > OPL_FILE_EVIDENCE_MAX_TOTAL_BYTES { yield false }
+    }
+    yield true
+}
+
+export craft opl_exact_duplicate(left, right) {
+    when not opl_file_record_valid(left) or not opl_file_record_valid(right) {
+        yield false
+    }
+    yield left[4] == right[4] and left[5] != "" and left[5] == right[5]
+}
+
+export craft opl_file_action_admission(action, source_is_user_selected, confirmed) {
+    when not source_is_user_selected { yield "deny-unselected-source" }
+    when action == "inspect" or action == "hash" or action == "compare" or action == "report" {
+        yield "admit-read-only"
+    }
+    when action == "extract" or action == "install" or action == "load" or
+         action == "delete" or action == "move" or action == "execute" {
+        yield "deny-outside-read-only-workbench"
+    }
+    yield "deny-unknown-action"
+}
+
+export craft opl_digest_authenticity_status(digest) {
+    when not opl_file_digest_valid(digest) or digest == "" {
+        yield "digest-unavailable"
+    }
+    yield "content-identity-only-authenticity-not-established"
+}

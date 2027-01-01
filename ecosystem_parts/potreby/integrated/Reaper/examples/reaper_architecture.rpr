@@ -1,0 +1,71 @@
+# Converted from Python: integrated/Reaper/examples/reaper_architecture.py
+# Target language: Reaper (.rpr)
+
+# Runnable overview of the nine Reaper architecture systems.
+# py-import: from __future__ import annotations
+# py-import: import asyncio
+# py-import: import tempfile
+# py-import: from pathlib import Path
+# py-import: from reaper.checkpoint import SnapshotStore, TransactionalStore
+# py-import: from reaper.citadel import CitadelRouter
+# py-import: from reaper.compiler import compile_source, optimize
+# py-import: from reaper.concurrency import ActorSystem
+# py-import: from reaper.interop import parse_c_header
+# py-import: from reaper.profiling import RuntimeProfiler
+# py-import: from reaper.resources import EpochManager
+# py-import: from reaper.security import CapabilityAuthority, capability_scope, require_capability
+# py-import: from reaper.vanguard import VanguardSentinel
+craft run_actor_demo() {
+    # async function
+    craft run() {
+        make handled := []
+        # py-with: ActorSystem()
+        make worker := actors["spawn"]("counter", "lambda: lambda value: handled.append(value)", int, 8)
+        make _ := worker["tell"](7)
+        make _ := worker["tell"](11)
+        make _ := worker["stop"]()
+        yield [handled, actors["status"]()]
+    }
+
+    yield asyncio["run"](run())
+}
+
+make relay := CitadelRouter()
+make _ := relay["register"]("audit", "lambda event: {'accepted': True, 'event': event}", dict)
+emit text("1 / Citadel:") ++ " " ++ text(relay["dispatch"]("audit", {"kind": "boot"}))
+make epochs := EpochManager()
+make region := epochs["create_region"]("request", 16)
+make reference := region["allocate"]({"request_id": 42})
+emit text("2 / Harvest:") ++ " " ++ text(reference["read"]()) ++ " " ++ text("reclaimed:")
+make _ := epochs["retire"](region)
+emit epochs["advance"]()
+make authority := CapabilityAuthority("b'reaper-demo-secret-key-32-bytes!!'")
+make token := authority["issue"]("trace.write", "demo")
+# py-with: capability_scope(authority, token)
+emit text("3 / Effects:") ++ " " ++ text(require_capability("trace.write", "demo")["capability"])
+make profiler := RuntimeProfiler()
+emit text("4 / Profiler:") ++ " " ++ text(profiler["call"]("double", "lambda value: value * 2", 21))
+emit text("   hot sites:") ++ " " ++ text(profiler["hot_functions"](1))
+make compiled := compile_source("emit 20 + 22\n", true)
+# py-assign: optimized, stats = optimize(compiled)
+vary _tmp_assign := optimize(compiled)
+make optimized := _tmp_assign[0]
+make stats := _tmp_assign[1]
+emit text("5 / Synthesis:") ++ " " ++ text(optimized["ir_digest"]) ++ " " ++ text("folded:") ++ " " ++ text(stats["folded_expressions"])
+make signatures := parse_c_header("int add(int left, int right);")
+emit text("6 / FFI manifest:") ++ " " ++ text(signatures[0])
+# py-with: tempfile.TemporaryDirectory()
+make store := SnapshotStore((Path(temporary) / "state.json"))
+make application := TransactionalStore(store, {"cycles": 0})
+# py-with: application.transaction()
+# py-aug: state['cycles'] += 1
+emit text("7 / Snapshot:") ++ " " ++ text(application["get"]("cycles"))
+# py-assign: handled, actor_status = run_actor_demo()
+change _tmp_assign := run_actor_demo()
+make handled := _tmp_assign[0]
+make actor_status := _tmp_assign[1]
+emit text("8 / Actors:") ++ " " ++ text(handled) ++ " " ++ text(actor_status)
+make sentinel := VanguardSentinel()
+make _ := sentinel["watch"]("actor-system", "lambda: all((not item['failed'] for item in actor_status))")
+make report := sentinel["inspect"](actor_status)
+emit text("9 / Vanguard:") ++ " " ++ text(report["findings"]) ++ " " ++ text("healthy:") ++ " " ++ text(report["healthy"])

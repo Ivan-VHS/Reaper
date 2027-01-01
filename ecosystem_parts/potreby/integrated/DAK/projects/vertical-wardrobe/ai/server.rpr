@@ -1,0 +1,514 @@
+# Converted from Python: integrated/DAK/projects/vertical-wardrobe/ai/server.py
+# Target language: Reaper (.rpr)
+
+# Loopback-only inference API for Moi.
+#
+# The server never writes person or garment images to disk. Model weights are
+# installed separately after the operator reviews the upstream model licences.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import base64
+# py-import: import binascii
+# py-import: import io
+# py-import: import json
+# py-import: import os
+# py-import: import threading
+# py-import: from dataclasses import dataclass
+# py-import: from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from urllib.parse import urlsplit
+make MAX_BODY_BYTES := ((48 * 1024) * 1024)
+make MAX_PHOTO_BYTES := ((20 * 1024) * 1024)
+make MAX_GARMENT_BYTES := ((12 * 1024) * 1024)
+make MAX_IMAGE_SIDE := 8192
+make MAX_IMAGE_PIXELS := ((32 * 1024) * 1024)
+make MIN_PHOTO_WIDTH := 480
+make MIN_PHOTO_HEIGHT := 600
+make ALLOWED_CATEGORIES := ["tops", "bottoms", "one-pieces"]
+make ALLOWED_GARMENT_TYPES := ["flat-lay", "model"]
+make DEFAULT_ORIGINS := ["http://127.0.0.1:4173", "http://localhost:4173"]
+# class MoiRequestError(ValueError)
+# A malformed or disallowed local inference request.
+# class MoiPolicyError(PermissionError)
+# An inference request was made without the explicit licence gate.
+# class MoiEngineUnavailable(RuntimeError)
+# The local model package or required model weights are unavailable.
+# class ImageAsset
+# py-ann: image: Any
+# py-ann: mime_type: str
+# py-ann: byte_size: int
+craft allowed_origin(origin, configured) {
+    # Require an exact configured browser origin; wildcard CORS is forbidden.
+    if (not origin) {
+        yield false
+    }
+    # py-try
+    make parsed := urlsplit(origin)
+    # py-except ValueError
+    yield false
+    if ((parsed["scheme"] != "http") or parsed["username"] or parsed["password"]) {
+        yield false
+    }
+    if (not (parsed["hostname"] in ["127.0.0.1", "localhost"])) {
+        yield false
+    }
+    yield (origin["rstrip"]("/") in configured)
+}
+
+craft validate_request_consent(payload) {
+    # Require explicit rights, adult-subject and local-processing confirmation.
+    if (payload["get"]("local_consent") != true) {
+        # py-stmt: raise MoiRequestError('Подтверди локальную AI-обработку снимка.')
+    }
+    if (payload["get"]("adult_subject") != true) {
+        # py-stmt: raise MoiRequestError('Moi AI принимает только фотографии совершеннолетних людей.')
+    }
+    if (payload["get"]("photo_rights_confirmed") != true) {
+        # py-stmt: raise MoiRequestError('Подтверди, что фото твоё или у тебя есть разрешение на его использование.')
+    }
+}
+
+craft decode_image_asset(encoded, declared_mime) {
+    # Decode a bounded image, validate its real format and strip metadata.
+    if ((not isinstance(encoded, str)) or (not encoded)) {
+        # py-stmt: raise MoiRequestError('Изображение не передано.')
+    }
+    if (not (declared_mime in ["image/jpeg", "image/png", "image/webp"])) {
+        # py-stmt: raise MoiRequestError('Поддерживаются только JPEG, PNG и WebP.')
+    }
+    make max_bytes := pick(is_person, MAX_PHOTO_BYTES, MAX_GARMENT_BYTES)
+    # py-try
+    make raw := base64["b64decode"](encoded, true)
+    # py-except (binascii.Error, ValueError)
+    # py-stmt: raise MoiRequestError('Изображение имеет некорректное base64-представление.') from exc
+    if (not raw) {
+        # py-stmt: raise MoiRequestError('Пустое изображение.')
+    }
+    if (len(raw) > max_bytes) {
+        make limit := pick(is_person, "20 МБ", "12 МБ")
+        # py-stmt: raise MoiRequestError(f'Размер изображения превышает лимит {limit}.')
+    }
+    make signatures := {"image/jpeg": raw["startswith"]("b'\\xff\\xd8\\xff'"), "image/png": raw["startswith"]("b'\\x89PNG\\r\\n\\x1a\\n'"), "image/webp": ((len(raw) >= 12) and (raw[slice_range(0, 4)] == "b'RIFF'") and (raw[slice_range(8, 12)] == "b'WEBP'"))}
+    if (not signatures["get"](declared_mime, false)) {
+        # py-stmt: raise MoiRequestError('Фактический формат файла не совпадает с MIME-типом.')
+    }
+    # py-try
+    # py-import: from PIL import Image, ImageOps
+    # py-assign: Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
+    vary _tmp_assign := MAX_IMAGE_PIXELS
+    # py-with: Image.open(io.BytesIO(raw))
+    make _ := source["verify"]()
+    # py-with: Image.open(io.BytesIO(raw))
+    make image := ImageOps["exif_transpose"](source)["convert"]("RGB")
+    # py-assign: width, height = image.size
+    change _tmp_assign := image["size"]
+    make width := _tmp_assign[0]
+    make height := _tmp_assign[1]
+    # py-except Exception
+    # py-stmt: raise MoiRequestError('Файл изображения повреждён или не поддерживается.') from exc
+    if ((width < 1) or (height < 1) or (width > MAX_IMAGE_SIDE) or (height > MAX_IMAGE_SIDE) or ((width * height) > MAX_IMAGE_PIXELS)) {
+        # py-stmt: raise MoiRequestError('Размер изображения ограничен 8192 px по стороне и 32 мегапикселями.')
+    }
+    if (is_person and ((width < MIN_PHOTO_WIDTH) or (height < MIN_PHOTO_HEIGHT))) {
+        # py-stmt: raise MoiRequestError('Для анализа фигуры нужно фото не меньше 480×600 px.')
+    }
+    yield ImageAsset(image, declared_mime, len(raw))
+}
+
+craft validate_try_on_options(payload) {
+    make category := payload["get"]("category")
+    make garment_type := payload["get"]("garment_photo_type", "flat-lay")
+    make steps := payload["get"]("num_timesteps", 20)
+    make seed := payload["get"]("seed", 42)
+    if (not (category in ALLOWED_CATEGORIES)) {
+        # py-stmt: raise MoiRequestError('Категория должна быть tops, bottoms или one-pieces.')
+    }
+    if (not (garment_type in ALLOWED_GARMENT_TYPES)) {
+        # py-stmt: raise MoiRequestError('Тип фото одежды должен быть flat-lay или model.')
+    }
+    if (isinstance(steps, bool) or (not isinstance(steps, int)) or (not (steps in [20, 30, 50]))) {
+        # py-stmt: raise MoiRequestError('Количество шагов модели должно быть 20, 30 или 50.')
+    }
+    if (isinstance(seed, bool) or (not isinstance(seed, int)) or (not ((0 <= seed) and (seed <= ((2 ** 31) - 1))))) {
+        # py-stmt: raise MoiRequestError('Seed должен быть целым числом от 0 до 2147483647.')
+    }
+    make garment_source := payload["get"]("garment_source", "photograph")
+    if (not (garment_source in ["photograph", "catalog_svg_reference"])) {
+        # py-stmt: raise MoiRequestError('Источник одежды должен быть photograph или catalog_svg_reference.')
+    }
+    yield [category, garment_type, steps, seed, garment_source]
+}
+
+# class FashnLocalEngine
+# Lazy adapter for FASHN VTON 1.5; all inference remains on this host.
+craft FashnLocalEngine____init__(self, weights_dir, research_evaluation_allowed, allow_cpu) {
+    # py-assign: self.weights_dir = weights_dir.expanduser().resolve()
+    vary _tmp_assign := weights_dir["expanduser"]()["resolve"]()
+    # py-assign: self.research_evaluation_allowed = research_evaluation_allowed
+    change _tmp_assign := research_evaluation_allowed
+    # py-assign: self.allow_cpu = allow_cpu
+    change _tmp_assign := allow_cpu
+    # py-ann: self.pipeline: Any | None = None
+    # py-assign: self._load_lock = threading.Lock()
+    change _tmp_assign := threading["Lock"]()
+}
+
+craft FashnLocalEngine___require_policy(self) {
+    if (not self["research_evaluation_allowed"]) {
+        # py-stmt: raise MoiPolicyError('FASHN Human Parser наследует NVIDIA SegFormer License и ограничен research/evaluation use. Проверь лицензию и перезапусти сервис с --allow-research-evaluation только при допустимом сценарии.')
+    }
+}
+
+craft FashnLocalEngine__status(self) {
+    make required := [(self["weights_dir"] / "model.safetensors"), ((self["weights_dir"] / "dwpose") / "yolox_l.onnx"), ((self["weights_dir"] / "dwpose") / "dw-ll_ucoco_384.onnx")]
+    make missing := "[str(path) for path in required if not path.is_file()]"
+    # py-try
+    # py-import: import importlib.util
+    vary packages_ready := (importlib["util"]["find_spec"]("fashn_vton") != nothing)
+    # py-except (ImportError, ValueError)
+    change packages_ready := false
+    make parser_cache := self["_parser_cache_available"]()
+    make can_infer := (self["research_evaluation_allowed"] and packages_ready and (not missing) and parser_cache)
+    make loaded := (self["pipeline"] != nothing)
+    if (not self["research_evaluation_allowed"]) {
+        vary runtime_state := "license_blocked"
+    } else {
+        if (not packages_ready) {
+            vary runtime_state := "runtime_missing"
+        } else {
+            if (missing or (not parser_cache)) {
+                vary runtime_state := "weights_missing"
+            } else {
+                if loaded {
+                    vary runtime_state := "loaded"
+                } else {
+                    vary runtime_state := "ready_to_load"
+                }
+            }
+        }
+    }
+    yield {"provider": "FASHN VTON 1.5", "provider_id": "fashn-ai/fashn-vton-1.5", "model_profile": "experimental-research-evaluation", "license_scope": "non-commercial research/evaluation only", "runtime_state": runtime_state, "local_only": true, "research_evaluation_allowed": self["research_evaluation_allowed"], "license_gate_required": (not self["research_evaluation_allowed"]), "package_available": packages_ready, "weights_available": (not missing), "missing_weights": missing, "loaded": loaded, "parser_cache_available": parser_cache, "can_infer": can_infer, "ready": (loaded and can_infer), "weights_dir": str(self["weights_dir"]), "device": pick(self["pipeline"], str(getattr(self["pipeline"], "device", nothing)), nothing), "remote_inference": false, "photo_persistence": false}
+}
+
+craft FashnLocalEngine___parser_cache_available(self) {
+    make hf_home := Path(os["environ"]["get"]("HF_HOME", ((((Path["home"]() / ".cache") / "dak") / "moi") / "huggingface")))
+    make snapshots := (((hf_home / "hub") / "models--fashn-ai--fashn-human-parser") / "snapshots")
+    if (not snapshots["is_dir"]()) {
+        yield false
+    }
+    yield any("(path.is_dir() and any(path.iterdir()) for path in snapshots.iterdir())")
+}
+
+craft FashnLocalEngine___load(self) {
+    make _ := self["_require_policy"]()
+    if (self["pipeline"] != nothing) {
+        yield self["pipeline"]
+    }
+    # py-with: self._load_lock
+    if (self["pipeline"] != nothing) {
+        yield self["pipeline"]
+    }
+    make status := self["status"]()
+    if status["missing_weights"] {
+        # py-stmt: raise MoiEngineUnavailable('Не найдены локальные веса AI-модели. Сначала выполни ai/download_models.py.')
+    }
+    if (not status["parser_cache_available"]) {
+        # py-stmt: raise MoiEngineUnavailable('В локальном кеше отсутствуют веса Human Parser. Выполни ai/download_models.py после проверки лицензии.')
+    }
+    make hf_home := Path(os["environ"]["get"]("HF_HOME", ((((Path["home"]() / ".cache") / "dak") / "moi") / "huggingface")))
+    make _ := os["environ"]["setdefault"]("HF_HOME", str(hf_home))
+    make _ := os["environ"]["setdefault"]("HF_HUB_OFFLINE", "1")
+    # py-try
+    # py-import: import torch
+    # py-import: from fashn_vton import TryOnPipeline
+    # py-except ImportError
+    # py-stmt: raise MoiEngineUnavailable('Локальный AI runtime не установлен. См. ai/README.md и ai/requirements-fashn-research.txt.') from exc
+    if ((not torch["cuda"]["is_available"]()) and (not self["allow_cpu"])) {
+        # py-stmt: raise MoiEngineUnavailable('CUDA GPU не обнаружен. Для медленного CPU-режима перезапусти сервис с --allow-cpu.')
+    }
+    # py-try
+    # py-assign: self.pipeline = TryOnPipeline(weights_dir=str(self.weights_dir))
+    vary _tmp_assign := TryOnPipeline(str(self["weights_dir"]))
+    # py-except Exception
+    # py-assign: self.pipeline = None
+    change _tmp_assign := nothing
+    # py-stmt: raise MoiEngineUnavailable('Не удалось загрузить локальную модель. Проверь веса, зависимости и локальный Hugging Face cache.') from exc
+    yield self["pipeline"]
+}
+
+craft FashnLocalEngine__analyze(self, person_image) {
+    make pipeline := self["_load"]()
+    # py-try
+    # py-import: import numpy as np
+    # py-import: from PIL import Image
+    # py-import: from fashn_vton.dwpose.dwpose import draw_pose
+    make rgb := np["asarray"](person_image["convert"]("RGB"), np["uint8"])
+    make segmentation := np["asarray"](pipeline["hp_model"]["predict"](rgb))
+    if ((segmentation["shape"] != rgb["shape"][slice_range(0, 2)]) or (segmentation["min"]() < 0) or (segmentation["max"]() > 17)) {
+        # py-stmt: raise MoiEngineUnavailable('Parser вернул неподдерживаемую карту классов.')
+    }
+    make pose := pipeline["pose_model"](rgb[[nothing, slice_range(0, nothing)]])
+    make pose_canvas := draw_pose(pose, rgb["shape"][0], rgb["shape"][1], false)
+    make palette := np["asarray"]([[14, 16, 18], [255, 215, 0], [181, 181, 181], [255, 78, 145], [235, 188, 130], [255, 150, 90], [108, 180, 255], [255, 215, 0], [120, 190, 150], [210, 170, 255], [110, 220, 220], [235, 235, 235], [245, 125, 125], [255, 180, 120], [110, 150, 225], [170, 170, 170], [210, 210, 210], [245, 225, 130]], np["uint8"])
+    make mask := palette[segmentation["astype"](np["int64"])]
+    make overlay := ((rgb["astype"](np["float32"]) * 0.42) + (mask["astype"](np["float32"]) * 0.58))["clip"](0, 255)["astype"](np["uint8"])
+    yield {"segmentation_preview": image_to_base64(Image["fromarray"](overlay, "RGB")), "pose_preview": image_to_base64(Image["fromarray"](pose_canvas["astype"](np["uint8"]), "RGB"))}
+    # py-except MoiEngineUnavailable
+    # py-stmt: raise
+    # py-except Exception
+    # py-stmt: raise MoiEngineUnavailable('Не удалось выполнить сегментацию тела и оценку позы.') from exc
+}
+
+craft FashnLocalEngine__try_on(self, person_image, garment_image, category, garment_photo_type, num_timesteps, seed) {
+    make pipeline := self["_load"]()
+    # py-try
+    make result := pipeline(person_image, garment_image, category, garment_photo_type, 1, num_timesteps, seed, true)
+    if (not result["images"]) {
+        # py-stmt: raise MoiEngineUnavailable('AI-модель не вернула изображение.')
+    }
+    yield image_to_base64(result["images"][0]["convert"]("RGB"))
+    # py-except MoiEngineUnavailable
+    # py-stmt: raise
+    # py-except Exception
+    # py-stmt: raise MoiEngineUnavailable('Локальная AI-примерка завершилась ошибкой.') from exc
+}
+
+craft image_to_base64(image) {
+    make buffer := io["BytesIO"]()
+    make _ := image["save"](buffer, "PNG", true)
+    yield base64["b64encode"](buffer["getvalue"]())["decode"]("ascii")
+}
+
+# class ServiceConfig
+# py-ann: engine: FashnLocalEngine
+# py-ann: allowed_origins: tuple[str, ...]
+# py-ann: port: int
+# class MoiRequestHandler(BaseHTTPRequestHandler)
+make server_version := "MoiLocalAI/1.0"
+make sys_version := ""
+# @property
+craft MoiRequestHandler__config(self) {
+    yield self["server"]["moi_config"]
+}
+
+craft MoiRequestHandler__log_message(self, fmt) {
+    emit ("[Moi AI] " + (fmt % args))
+}
+
+craft MoiRequestHandler___send_json(self, status, payload) {
+    make raw := json["dumps"](payload, false, [",", ":"])["encode"]("utf-8")
+    make _ := self["send_response"](status)
+    make _ := self["send_header"]("Content-Type", "application/json; charset=utf-8")
+    make _ := self["send_header"]("Content-Length", str(len(raw)))
+    make _ := self["send_header"]("Cache-Control", "no-store, max-age=0")
+    make _ := self["send_header"]("Pragma", "no-cache")
+    make _ := self["send_header"]("X-Content-Type-Options", "nosniff")
+    make _ := self["_set_cors_headers"]()
+    make _ := self["end_headers"]()
+    make _ := self["wfile"]["write"](raw)
+}
+
+craft MoiRequestHandler___set_cors_headers(self) {
+    make origin := self["headers"]["get"]("Origin")
+    if allowed_origin(origin, self["config"]["allowed_origins"]) {
+        make _ := self["send_header"]("Access-Control-Allow-Origin", origin)
+        make _ := self["send_header"]("Vary", "Origin")
+        make _ := self["send_header"]("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        make _ := self["send_header"]("Access-Control-Allow-Headers", "Content-Type, X-Moi-Consent")
+        make _ := self["send_header"]("Access-Control-Max-Age", "300")
+    }
+}
+
+craft MoiRequestHandler___check_local_boundary(self) {
+    make host := (self["headers"]["get"]("Host") or "")["lower"]()
+    make expected_hosts := ["127.0.0.1:" ++ text(self["config"]["port"]), "localhost:" ++ text(self["config"]["port"])]
+    if (not (host in expected_hosts)) {
+        # py-stmt: raise MoiRequestError('Moi AI принимает соединения только через локальный loopback host.')
+    }
+    make origin := self["headers"]["get"]("Origin")
+    if (require_origin and (not allowed_origin(origin, self["config"]["allowed_origins"]))) {
+        # py-stmt: raise MoiRequestError('Источник запроса не входит в список разрешённых локальных DAK/Mora origins.')
+    }
+    if (origin and (not allowed_origin(origin, self["config"]["allowed_origins"]))) {
+        # py-stmt: raise MoiRequestError('Недоверенный browser origin.')
+    }
+}
+
+craft MoiRequestHandler__do_OPTIONS(self) {
+    # py-try
+    make _ := self["_check_local_boundary"](true)
+    # py-except MoiRequestError
+    make _ := self["_send_json"](403, {"error": "origin_rejected", "message": "Browser origin is not allowed."})
+    yield nothing
+    make _ := self["send_response"](204)
+    make _ := self["_set_cors_headers"]()
+    make _ := self["send_header"]("Content-Length", "0")
+    make _ := self["end_headers"]()
+}
+
+craft MoiRequestHandler__do_GET(self) {
+    # py-try
+    make _ := self["_check_local_boundary"](false)
+    # py-except MoiRequestError
+    make _ := self["_send_json"](403, {"error": "local_boundary", "message": "Local-only endpoint."})
+    yield nothing
+    if (self["path"] != "/v1/health") {
+        make _ := self["_send_json"](404, {"error": "not_found", "message": "Unknown Moi API endpoint."})
+        yield nothing
+    }
+    make status := self["config"]["engine"]["status"]()
+    # py-assign: status['api_version'] = '1.1.0'
+    vary _tmp_assign := "1.1.0"
+    # py-assign: status['allowed_origins'] = list(self.config.allowed_origins)
+    change _tmp_assign := list(self["config"]["allowed_origins"])
+    make _ := self["_send_json"](200, status)
+}
+
+craft MoiRequestHandler__do_POST(self) {
+    # py-try
+    make _ := self["_check_local_boundary"](true)
+    # py-except MoiRequestError
+    make _ := self["_send_json"](403, {"error": "origin_rejected", "message": str(exc)})
+    yield nothing
+    if (self["headers"]["get"]("X-Moi-Consent") != "true") {
+        make _ := self["_send_json"](403, {"error": "consent_required", "message": "Explicit user consent is required."})
+        yield nothing
+    }
+    if self["headers"]["get"]("Transfer-Encoding") {
+        make _ := self["_send_json"](400, {"error": "transfer_encoding", "message": "Chunked request bodies are not accepted."})
+        yield nothing
+    }
+    # py-try
+    vary body_size := int(self["headers"]["get"]("Content-Length", "-1"))
+    # py-except ValueError
+    change body_size := (-1)
+    if ((body_size < 0) or (body_size > MAX_BODY_BYTES)) {
+        make _ := self["_send_json"](413, {"error": "request_size", "message": "Request exceeds the 48 MiB limit."})
+        yield nothing
+    }
+    if (self["headers"]["get_content_type"]() != "application/json") {
+        make _ := self["_send_json"](415, {"error": "content_type", "message": "Send application/json."})
+        yield nothing
+    }
+    make raw := self["rfile"]["read"](body_size)
+    # py-try
+    make payload := json["loads"](raw["decode"]("utf-8"))
+    if (not isinstance(payload, dict)) {
+        # py-stmt: raise MoiRequestError('JSON body must be an object.')
+    }
+    make _ := validate_request_consent(payload)
+    make person := decode_image_asset(payload["get"]("person_image"), payload["get"]("person_mime"), true)
+    if (self["path"] == "/v1/analyze") {
+        make _ := self["_run_analysis"](person["image"])
+    } else {
+        if (self["path"] == "/v1/try-on") {
+            make _ := self["_run_try_on"](payload, person["image"])
+        } else {
+            make _ := self["_send_json"](404, {"error": "not_found", "message": "Unknown Moi API endpoint."})
+        }
+    }
+    # py-except MoiRequestError
+    make _ := self["_send_json"](400, {"error": "invalid_request", "message": str(exc)})
+    # py-except MoiPolicyError
+    make _ := self["_send_json"](403, {"error": "license_ack_required", "message": str(exc)})
+    # py-except MoiEngineUnavailable
+    make _ := self["_send_json"](503, {"error": "model_unavailable", "message": str(exc)})
+    # py-except (UnicodeDecodeError, json.JSONDecodeError)
+    make _ := self["_send_json"](400, {"error": "invalid_json", "message": "Malformed JSON request."})
+    # py-except Exception
+    make _ := self["_send_json"](500, {"error": "inference_failed", "message": "Local inference failed. No image was saved."})
+}
+
+craft MoiRequestHandler___run_analysis(self, person_image) {
+    if (not self["config"]["engine"]["status"]()["can_infer"]) {
+        make _ := self["_send_json"](503, {"error": "model_unavailable", "message": "Local AI model cannot infer yet. Check dependencies, model weights and licence acknowledgement."})
+        yield nothing
+    }
+    if (not self["server"]["inference_lock"]["acquire"](false)) {
+        make _ := self["_send_json"](409, {"error": "busy", "message": "Moi AI is already processing another image."})
+        yield nothing
+    }
+    # py-try
+    make previews := self["config"]["engine"]["analyze"](person_image)
+    make _ := self["_send_json"](200, {"status": "ok", "provider": "FASHN VTON 1.5", "local_only": true})
+    # py-finally
+    make _ := self["server"]["inference_lock"]["release"]()
+}
+
+craft MoiRequestHandler___run_try_on(self, payload, person_image) {
+    # py-assign: category, garment_type, steps, seed, garment_source = validate_try_on_options(payload)
+    vary _tmp_assign := validate_try_on_options(payload)
+    make category := _tmp_assign[0]
+    make garment_type := _tmp_assign[1]
+    make steps := _tmp_assign[2]
+    make seed := _tmp_assign[3]
+    make garment_source := _tmp_assign[4]
+    make garment := decode_image_asset(payload["get"]("garment_image"), payload["get"]("garment_mime"), false)
+    if (not self["config"]["engine"]["status"]()["can_infer"]) {
+        make _ := self["_send_json"](503, {"error": "model_unavailable", "message": "Local AI model cannot infer yet. Check dependencies, model weights and licence acknowledgement."})
+        yield nothing
+    }
+    if (not self["server"]["inference_lock"]["acquire"](false)) {
+        make _ := self["_send_json"](409, {"error": "busy", "message": "Moi AI is already processing another image."})
+        yield nothing
+    }
+    # py-try
+    make output := self["config"]["engine"]["try_on"](person_image, garment["image"], category, garment_type, steps, seed)
+    make _ := self["_send_json"](200, {"status": "ok", "provider": "FASHN VTON 1.5", "local_only": true, "mime_type": "image/png", "image": output, "category": category, "num_timesteps": steps, "seed": seed, "garment_source": garment_source})
+    # py-finally
+    make _ := self["server"]["inference_lock"]["release"]()
+}
+
+# class MoiHTTPServer(ThreadingHTTPServer)
+make daemon_threads := true
+make allow_reuse_address := true
+craft MoiHTTPServer____init__(self, address, config) {
+    make _ := super()["__init__"](address, MoiRequestHandler)
+    # py-assign: self.moi_config = config
+    vary _tmp_assign := config
+    # py-assign: self.inference_lock = threading.Lock()
+    change _tmp_assign := threading["Lock"]()
+}
+
+craft parse_args() {
+    make parser := argparse["ArgumentParser"]("Moi local-only AI try-on inference service")
+    make _ := parser["add_argument"]("--host", "127.0.0.1", ["127.0.0.1"], "Loopback only; remote binding is prohibited.")
+    make _ := parser["add_argument"]("--port", 8765, int)
+    make _ := parser["add_argument"]("--weights-dir", os["environ"]["get"]("MOI_WEIGHTS_DIR", str(((((Path["home"]() / ".cache") / "dak") / "moi") / "weights"))))
+    make _ := parser["add_argument"]("--origin", "append", [], "Allowed DAK/Mora browser origin; can be specified more than once.")
+    make _ := parser["add_argument"]("--allow-research-evaluation", "store_true", "Acknowledge the FASHN Human Parser research/evaluation-only licence boundary.")
+    make _ := parser["add_argument"]("--allow-cpu", "store_true", "Allow slower CPU inference when CUDA is unavailable.")
+    make args := parser["parse_args"]()
+    if (not ((1024 <= args["port"]) and (args["port"] <= 65535))) {
+        make _ := parser["error"]("--port must be between 1024 and 65535")
+    }
+    yield args
+}
+
+craft main() {
+    make args := parse_args()
+    make origins := tuple((args["origin"] or DEFAULT_ORIGINS))
+    if ((not origins) or any("(not allowed_origin(origin, (origin,)) for origin in origins)")) {
+        # py-stmt: raise SystemExit('Every --origin must be an explicit http://127.0.0.1 or http://localhost origin.')
+    }
+    make engine := FashnLocalEngine(Path(args["weights_dir"]), args["allow_research_evaluation"], args["allow_cpu"])
+    make config := ServiceConfig(engine, origins, args["port"])
+    make server := MoiHTTPServer([args["host"], args["port"]], config)
+    emit "Moi AI listening on http://127.0.0.1:" ++ text(args["port"]) ++ " (loopback only)"
+    emit "Image inference is local; inputs and outputs are kept in memory and are not written to disk."
+    if (not args["allow_research_evaluation"]) {
+        emit "AI inference is disabled: review upstream licences before using --allow-research-evaluation."
+    }
+    # py-try
+    make _ := server["serve_forever"](0.25)
+    # py-except KeyboardInterrupt
+    emit "\nMoi AI stopped."
+    # py-finally
+    make _ := server["server_close"]()
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

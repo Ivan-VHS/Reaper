@@ -1,0 +1,39 @@
+# Converted from Python: integrated/Reaper/tests/test_compiler_cli.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from contextlib import redirect_stderr, redirect_stdout
+# py-import: from io import StringIO
+# py-import: from pathlib import Path
+# py-import: from reaper.compiler_cli import main
+# class CompilerCliTests(unittest.TestCase)
+craft CompilerCliTests__test_cli_emits_ir_json(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make source := (Path(directory) / "sample.rpr")
+    make _ := source["write_text"]("emit 2 + 2\n", "utf-8")
+    make output := StringIO()
+    # py-with: redirect_stdout(output)
+    make result := main([str(source), "--optimize"])
+    make payload := json["loads"](output["getvalue"]())
+    make _ := self["assertEqual"](result, 0)
+    make _ := self["assertEqual"](payload["format"], "quarry-ir")
+    make _ := self["assertEqual"](payload["optimization"]["folded_expressions"], 1)
+}
+
+craft CompilerCliTests__test_cli_rejects_static_type_errors(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make source := (Path(directory) / "bad.rpr")
+    make _ := source["write_text"]("emit \"count=\" ++ 2\n", "utf-8")
+    make errors := StringIO()
+    # py-with: redirect_stderr(errors)
+    make result := main([str(source)])
+    make _ := self["assertEqual"](result, 1)
+    make _ := self["assertIn"]("text-operands", errors["getvalue"]())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

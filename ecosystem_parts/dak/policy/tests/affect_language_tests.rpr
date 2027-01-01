@@ -1,0 +1,54 @@
+# DAK Reaper Affect Language Extension v1 conformance tests.
+import "../specs/ui/affect_language.rpr" as affect
+
+make neutral := affect["profile_for"]("neutral")
+make calm := affect["profile_for"]("calm")
+make supportive := affect["profile_for"]("supportive")
+make assertive := affect["profile_for"]("assertive")
+make formal := affect["profile_for"]("formal")
+make deescalating := affect["profile_for"]("deescalating")
+
+assert(affect["profile_valid"](neutral), "neutral profile is valid")
+assert(neutral[0] == 0 and neutral[7] == 750, "neutral preset channel contract")
+assert(affect["profile_valid"](calm), "calm profile is valid")
+assert(affect["profile_valid"](supportive), "supportive profile is valid")
+assert(affect["profile_valid"](assertive), "assertive profile is valid")
+assert(affect["profile_valid"](formal), "formal profile is valid")
+assert(affect["profile_valid"](deescalating), "deescalating profile is valid")
+assert(not affect["style_valid"]("unknown"), "unknown style is rejected")
+assert(not affect["profile_valid"]([0, 1]), "short profile is rejected")
+assert(not affect["profile_valid"]([0, 0, 0, 0, 0, 0, 0, 0, 0, 1001]), "channel overflow is rejected")
+assert(not affect["profile_valid"]([0.5, 0, 0, 0, 0, 0, 0, 0, 0, 0]), "fractional fixed-point channel is rejected")
+
+make modifier := [0, 0, 0, 200, 100, 0, -50, 0, 100, 0]
+assert(affect["modifier_valid"](modifier), "bounded modifier is valid")
+make changed := neutral :: affect["apply_modifier"](modifier)
+assert(affect["profile_valid"](changed), "composed profile remains valid")
+assert(changed[3] == 550 and changed[4] == 350, "modifier updates the selected channels")
+assert(changed[6] == 400 and changed[8] == 350, "modifier updates formality and deescalation")
+assert(changed[0] == neutral[0], "unmodified channel is preserved")
+assert(not affect["modifier_valid"]([0, 0, 0, 0, 0, 0, 0, 0, 0, 1001]), "oversized modifier is rejected")
+assert(not affect["modifier_valid"]([0, 0, 0, 0, 0, 0, 0, 0, 0, 0.5]), "fractional modifier is rejected")
+assert(size(affect["apply_modifier"](neutral, [0])) == 0, "malformed modifier has no result")
+
+make saturated := supportive :: affect["apply_modifier"]([1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000])
+assert(saturated[0] == 1000 and saturated[3] == 1000, "upper saturation is bounded")
+assert(saturated[1] == 1000 and saturated[9] == 1000, "all unsigned channels saturate")
+
+make midpoint := affect["blend_profiles"](calm, formal, 500)
+assert(affect["profile_valid"](midpoint), "blended profile remains valid")
+assert(midpoint[0] == 50 and midpoint[1] == 175, "blend uses deterministic rounded interpolation")
+assert(size(affect["blend_profiles"](calm, formal, 1001)) == 0, "out-of-range blend is rejected")
+assert(size(affect["blend_profiles"](calm, formal, 10.5)) == 0, "fractional blend weight is rejected")
+
+make calm_directives := affect["language_directives"](calm)
+make formal_directives := affect["language_directives"](formal)
+make supportive_directives := affect["language_directives"](supportive)
+make deescalation_directives := affect["language_directives"](deescalating)
+assert(calm_directives[0] == "plain", "calm preset keeps plain register at its configured formality")
+assert(formal_directives[0] == "formal", "formal style selects formal register")
+assert(supportive_directives[2] == "warm", "supportive style selects warm expression")
+assert(deescalation_directives[3] == true, "deescalating style enables deescalation guidance")
+assert(size(affect["language_directives"]([])) == 0, "invalid profile has no language directives")
+
+emit "DAK Reaper affect language tests passed"

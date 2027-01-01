@@ -1,0 +1,46 @@
+# Reaper-native conformance for GitHub Auto-Forge policy and planning.
+import "../domains/github_auto_forge/github_auto_forge.rpr" as forge
+
+make valid_plan := forge["forge_plan_new"]("Ivan-VHS/Reaper", "main", "everything", "fix", "Repair failed checks without touching unrelated work", 3, true, false, false, true, false)
+assert(forge["forge_plan_validate"](valid_plan)[0], "valid dry-run plan rejected")
+
+make invalid_dry_run := forge["forge_plan_new"]("Ivan-VHS/Reaper", "main", "codebase", "fix", "unsafe flags", 2, true, true, false, true, false)
+assert(not forge["forge_plan_validate"](invalid_dry_run)[0], "dry-run auto-push accepted")
+
+make invalid_pr := forge["forge_plan_new"]("Ivan-VHS/Reaper", "main", "pull-request", "propose", "open draft", 2, false, false, true, true, false)
+assert(not forge["forge_plan_validate"](invalid_pr)[0], "PR without explicit push intent accepted")
+
+make unknown_target := forge["forge_plan_new"]("Ivan-VHS/Reaper", "main", "universe", "fix", "unknown target", 2, true, false, false, true, false)
+assert(not forge["forge_plan_validate"](unknown_target)[0], "unknown target accepted")
+
+make green_checks := [["syntax", "passed", true], ["unit", "passed", true], ["optional-docs", "skipped", false]]
+make green_summary := forge["forge_check_summary"](green_checks)
+assert(forge["forge_decide"](valid_plan, green_checks)[0] == "no-op", "healthy Fix plan must not request a patch")
+
+make failing_checks := [["syntax", "passed", true], ["unit", "failed", true]]
+assert(forge["forge_decide"](valid_plan, failing_checks)[0] == "propose", "failed required check did not request a proposal")
+
+make skipped_required := forge["forge_check_summary"]([["integration", "skipped", true]])
+assert(not forge["forge_check_summary_valid"](skipped_required), "skipped required check counted as green")
+make unavailable_required := forge["forge_check_summary"]([["native", "not-available", true]])
+assert(not forge["forge_check_summary_valid"](unavailable_required), "unavailable required check counted as green")
+make unavailable_optional := forge["forge_check_summary"]([["docs-preview", "not-available", false], ["unit", "passed", true]])
+assert(unavailable_optional[8] == 1, "optional unavailable check was lost from the summary")
+make no_checks := forge["forge_check_summary"]([])
+assert(not forge["forge_check_summary_valid"](no_checks), "empty check set counted as green")
+make optional_only := forge["forge_check_summary"]([["optional-lint", "passed", false]])
+assert(not forge["forge_check_summary_valid"](optional_only), "all-optional checks counted as green")
+
+assert(forge["forge_path_risk"](["src", "github_auto_forge.c"])[0] == "allow", "ordinary source path rejected")
+assert(forge["forge_path_risk"](["src", "..", "outside.c"])[0] == "deny", "path traversal accepted")
+assert(forge["forge_path_risk"]([".git", "config"])[0] == "deny", "Git metadata write accepted")
+assert(forge["forge_path_risk"]([".github", "workflows", "ci.yml"])[0] == "review-required", "workflow mutation bypassed review gate")
+
+make good_evidence := ["reaper.github-auto-forge.release-gate.v1", true, true, green_summary, "passed", "passed", "passed", true, false]
+assert(forge["forge_release_gate"](good_evidence)[1] == "review-required", "missing human approval did not require review")
+make approved_evidence := ["reaper.github-auto-forge.release-gate.v1", true, true, green_summary, "passed", "passed", "passed", true, true]
+assert(forge["forge_release_gate"](approved_evidence)[1] == "eligible-for-manual-promotion", "complete evidence did not reach manual-promotion eligibility")
+make bad_ci_evidence := ["reaper.github-auto-forge.release-gate.v1", true, true, green_summary, "pending", "passed", "passed", true, true]
+assert(forge["forge_release_gate"](bad_ci_evidence)[1] == "blocked", "pending CI passed release gate")
+
+emit "REAPER_GITHUB_AUTO_FORGE_V1:PASS"

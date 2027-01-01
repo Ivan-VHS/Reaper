@@ -1,0 +1,78 @@
+# NOI Noir rendering policy conformance.
+import "noi_noir_rendering.rpr" as noir
+
+make preferences := {
+    "hdr_mode": "pq",
+    "auto_quality": true,
+    "film_grain": 0.08,
+    "chromatic_aberration_px": 1.5,
+    "vignette_strength": 0.2,
+    "exposure_ev": 0.5
+}
+make ffplay_host := {
+    "playback_backend": "ffplay-ffmpeg",
+    "active_presenter": "ffplay-sdl-host",
+    "capabilities": []
+}
+make fallback := noir["noi_noir_render_contract"]({}, preferences, ffplay_host)
+assert(fallback[0] == "OK", "the active FFplay host must produce a valid policy envelope")
+assert(fallback[1].hdr_requested == true, "HDR request must be preserved")
+assert(fallback[1].hdr_state == "unavailable-sdr-fallback", "unverified FFplay output must not be labelled HDR")
+assert(fallback[1].shader_state == "source-only", "GLSL assets must not be claimed as active FFplay shaders")
+assert(fallback[1].shader_execution_verified == false, "missing GPU presenter must deny shader execution")
+assert(fallback[1].provider_receipt_valid == false, "unversioned FFplay host must not become a GPU provider")
+assert(fallback[1].gpu_timing_verified == false and fallback[1].adaptive_quality_enabled == false, "missing GPU telemetry must disable adaptive quality")
+
+make hdr_metadata := {
+    "schema": "reaper.media-hdr-metadata/v1",
+    "transfer": "pq",
+    "color_space": "bt2020",
+    "mastering_max_nits": 1000,
+    "max_cll_nits": 900,
+    "max_fall_nits": 450,
+    "reference_white_nits": 100
+}
+make output_profile := {
+    "schema": "reaper.media-output-profile/v1",
+    "width": 3840,
+    "height": 2160,
+    "pixel_format": "rgb10a2",
+    "color_space": "bt2020",
+    "transfer": "pq",
+    "max_luminance_nits": 1000,
+    "reference_white_nits": 100
+}
+make verified_gpu_host := {
+    "schema": "noi.host-provider.v1",
+    "provider_id": "noir-native-gpu",
+    "provider_generation": 3,
+    "playback_backend": "native-provider",
+    "active_presenter": "noi-native-gpu-presenter.v1",
+    "capabilities": [
+        "gpu.shader.compile", "gpu.pipeline.create", "gpu.command.submit",
+        "gpu.fence.wait", "desktop.surface.commit", "display.output.enumerate",
+        "display.hdr_metadata.read", "gpu.timestamp.query", "gpu.memory_budget.query"
+    ],
+    "output_profile": output_profile,
+    "hdr_metadata": hdr_metadata,
+    "output_mode_verified": true,
+    "shader_runtime_verified": true,
+    "gpu_timestamps_verified": true,
+    "memory_budget_verified": true
+}
+make verified := noir["noi_noir_render_contract"]({}, preferences, verified_gpu_host)
+assert(verified[0] == "OK", "qualified provider evidence must produce a valid render contract")
+assert(verified[1].hdr_state == "verified-active", "HDR activates only after output verification")
+assert(verified[1].provider_receipt_valid == true and verified[1].provider_generation == 3, "hardware claims must be bound to an explicit provider generation")
+assert(verified[1].shader_execution_verified == true, "shader execution requires a verified native presenter")
+assert(verified[1].adaptive_quality_enabled == true, "adaptive quality requires verified GPU timing and memory budget")
+
+assert(noir["noi_noir_quality_decision_valid"](["DOWNGRADE", "high", 0, "p95-over-budget"]), "shared Reaper quality decision must retain its transition shape")
+assert(not noir["noi_noir_quality_decision_valid"](["UPGRADE", "ultra", -1, "invalid"]), "invalid stable-frame counts must be rejected")
+make invalid_preferences := {
+    "hdr_mode": "pq", "auto_quality": true, "film_grain": 0.8,
+    "chromatic_aberration_px": 1.0, "vignette_strength": 0.2, "exposure_ev": 0
+}
+assert(noir["noi_noir_render_contract"]({}, invalid_preferences, ffplay_host)[0] == "ERR", "out-of-range effects must fail closed")
+
+emit "NOI_NOIR_RENDERING_CONTRACT_OK"

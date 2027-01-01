@@ -1,0 +1,73 @@
+# Converted from Python: integrated/Reaper/tests/test_token_catalog.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper import Interpreter
+# py-import: from reaper.lexer import tokenize
+# py-import: from reaper.token_catalog import CATALOG_GROUPS, TOKEN_ALPHABET, TOKEN_CATALOG_SIZE, catalog_summary, token_catalog, token_info, token_is_reserved, validate_token_catalog
+# class TokenCatalogTests(unittest.TestCase)
+craft TokenCatalogTests__test_666_unique_digit_free_lexemes(self) {
+    make _ := validate_token_catalog()
+    make entries := token_catalog()
+    make _ := self["assertEqual"](len(entries), 666)
+    make lexemes := "[entry['lexeme'] for entry in entries]"
+    make _ := self["assertEqual"](len(set(lexemes)), 666)
+    each lexeme in lexemes {
+        make _ := self["assertEqual"](len(lexeme), 3)
+        make _ := self["assertTrue"]((set(lexeme) <= set(TOKEN_ALPHABET)))
+        make _ := self["assertFalse"](any("(char.isdigit() for char in lexeme)"))
+    }
+}
+
+craft TokenCatalogTests__test_six_domain_sizes(self) {
+    make _ := self["assertEqual"](CATALOG_GROUPS, ["memory", "flow", "types", "arithmetic", "metrics", "diagnostics"])
+    make _ := self["assertEqual"]("[len(token_catalog(group)) for group in CATALOG_GROUPS]", [120, 120, 120, 120, 100, 86])
+    make _ := self["assertEqual"](catalog_summary()["entry_count"], TOKEN_CATALOG_SIZE)
+}
+
+craft TokenCatalogTests__test_lexer_recognizes_first_and_last_tokens(self) {
+    each lexeme in [token_catalog()[0]["lexeme"], token_catalog()[(-1)]["lexeme"]] {
+        make token := tokenize(lexeme)[0]
+        make _ := self["assertEqual"]([token["kind"], token["value"]], ["CATALOG_OPERATOR", lexeme])
+        make _ := self["assertTrue"](token_is_reserved(lexeme))
+    }
+    make _ := self["assertEqual"](token_info(":::")["ordinal"], 1)
+    make _ := self["assertEqual"](token_info("}}}")["ordinal"], 666)
+}
+
+craft TokenCatalogTests__test_catalogue_tokens_do_not_swallow_balanced_nested_delimiters(self) {
+    make sources := ["[[1], []]", "[[1], [[2]]]"]
+    each source in sources {
+        # py-with: self.subTest(source=source)
+        make tokens := tokenize(source)
+        make _ := self["assertFalse"](any("(token.kind == 'CATALOG_OPERATOR' for token in tokens)"))
+    }
+    make output := []
+    make _ := Interpreter(output["append"])["run"]("emit size([[1], []])")
+    make _ := Interpreter(output["append"])["run"]("emit size([[1], [[2]]])")
+    make _ := self["assertEqual"](output, ["2", "2"])
+}
+
+craft TokenCatalogTests__test_catalog_introspection_inside_reaper(self) {
+    make output := []
+    make _ := Interpreter(output["append"])["run"]("emit token_is_reserved(\":::\")\nemit size(token_catalog())")
+    make _ := self["assertEqual"](output, ["true", "666"])
+}
+
+craft TokenCatalogTests__test_reserved_operators_are_not_mistaken_for_implemented_operators(self) {
+    # py-import: from reaper import ParseError
+    # py-with: self.assertRaisesRegex(ParseError, 'reserved')
+    make _ := Interpreter("lambda _: None")["run"]("emit 1 ::: 2")
+}
+
+craft TokenCatalogTests__test_bad_group_and_bad_lookup_types(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := token_catalog("unknown")
+    # py-with: self.assertRaises(TypeError)
+    make _ := token_info(42)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

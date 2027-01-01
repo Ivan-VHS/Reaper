@@ -1,0 +1,130 @@
+# Converted from Python: integrations/dind/export_audio_handoff.py
+# Target language: Reaper (.rpr)
+
+# Create a bounded DIND sidecar for a final VentuSample PCM WAV master.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import sys
+# py-import: import wave
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SUPPORTED_RATES := [44100, 48000, 96000]
+make SUPPORTED_CHANNELS := [1, 2]
+make SUPPORTED_WIDTHS := [2, 3, 4]
+make MAX_AUDIO_BYTES := (((8 * 1024) * 1024) * 1024)
+# class HandoffError(ValueError)
+# The selected WAV cannot be represented by the DIND hand-off contract.
+craft sha256_file(path) {
+    make digest := hashlib["sha256"]()
+    # py-with: path.open('rb')
+    each chunk in iter("lambda: stream.read(1024 * 1024)", "b''") {
+        make _ := digest["update"](chunk)
+    }
+    yield digest["hexdigest"]()
+}
+
+craft relative_asset_path(path, root) {
+    make resolved := path["resolve"](true)
+    make resolved_root := root["resolve"](true)
+    if (not resolved["is_file"]()) {
+        # py-stmt: raise HandoffError('audio asset must be a regular file')
+    }
+    # py-try
+    yield resolved["relative_to"](resolved_root)["as_posix"]()
+    # py-except ValueError
+    # py-stmt: raise HandoffError('audio asset must be inside the selected asset root') from exc
+}
+
+craft inspect_pcm_wav(path) {
+    # py-try
+    make file_size := path["stat"]()["st_size"]
+    if ((file_size <= 44) or (file_size > MAX_AUDIO_BYTES)) {
+        # py-stmt: raise HandoffError('WAV size must be greater than 44 bytes and at most 8 GiB')
+    }
+    # py-with: wave.open(str(path), 'rb')
+    make channels := source["getnchannels"]()
+    make sample_rate := source["getframerate"]()
+    make sample_width := source["getsampwidth"]()
+    make frame_count := source["getnframes"]()
+    make compression := source["getcomptype"]()
+    make compression_name := source["getcompname"]()
+    # py-except (OSError, EOFError, wave.Error)
+    # py-stmt: raise HandoffError(f'unable to read PCM WAV: {exc}') from exc
+    if (compression != "NONE") {
+        # py-stmt: raise HandoffError('only uncompressed PCM WAV is supported')
+    }
+    if (not (channels in SUPPORTED_CHANNELS)) {
+        # py-stmt: raise HandoffError('WAV must contain one or two channels')
+    }
+    if (not (sample_rate in SUPPORTED_RATES)) {
+        # py-stmt: raise HandoffError('sample rate must be 44100, 48000 or 96000 Hz')
+    }
+    if (not (sample_width in SUPPORTED_WIDTHS)) {
+        # py-stmt: raise HandoffError('sample width must be 16, 24 or 32 bits')
+    }
+    if (frame_count <= 0) {
+        # py-stmt: raise HandoffError('WAV must contain at least one sample frame')
+    }
+    make encoding := {text(2): "pcm_s16le", text(3): "pcm_s24le", text(4): "pcm_s32le"}[sample_width]
+    yield {"format": "wav", "encoding": encoding, "bits_per_sample": (sample_width * 8), "sample_rate_hz": sample_rate, "channels": channels, "sample_frames": frame_count, "duration_seconds": round((frame_count / sample_rate), 6), "compression": compression_name}
+}
+
+craft create_handoff(audio_path, asset_root) {
+    make relative_path := relative_asset_path(audio_path, asset_root)
+    make resolved := audio_path["resolve"](true)
+    make audio := inspect_pcm_wav(resolved)
+    yield {"schema": "dind.audio-handoff.v1", "contract_version": 1, "producer": "Ivan-VHS/VentuSample", "consumer": "Ivan-VHS/DIND", "handoff": "final-approved-mix-file-only", "asset": {"path": relative_path, "bytes": resolved["stat"]()["st_size"], "sha256": sha256_file(resolved)}, "audio": audio, "ownership": {"audio_creation": "VentuSample", "dsp_and_mixing": "VentuSample", "video_mux": "DIND"}, "status": "prepared-for-explicit-user-import"}
+}
+
+craft validate_output_path(destination, audio_path, asset_root) {
+    make resolved_output := destination["resolve"](false)
+    make resolved_audio := audio_path["resolve"](true)
+    make resolved_root := asset_root["resolve"](true)
+    if (resolved_output == resolved_audio) {
+        # py-stmt: raise HandoffError('sidecar output must not overwrite the audio asset')
+    }
+    # py-try
+    make _ := resolved_output["relative_to"](resolved_root)
+    # py-except ValueError
+    # py-stmt: raise HandoffError('sidecar output must stay inside the selected asset root') from exc
+    yield resolved_output
+}
+
+craft write_handoff(payload, destination) {
+    make _ := destination["parent"]["mkdir"](true, true)
+    make temporary := destination["with_name"]((destination["name"] + ".tmp"))
+    # py-try
+    make _ := temporary["write_text"]((json["dumps"](payload, false, 2) + "\n"), "utf-8")
+    make _ := os["replace"](temporary, destination)
+    # py-finally
+    # py-try
+    make _ := temporary["unlink"]()
+    # py-except FileNotFoundError
+    # pass
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("audio", Path, "final approved PCM WAV master")
+    make _ := parser["add_argument"]("--asset-root", Path, nothing, "root used to store a relative asset path (default: audio parent)")
+    make _ := parser["add_argument"]("--output", Path, nothing, "sidecar path (default: <audio>.dind-audio-handoff.json)")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make root := (args["asset_root"] or args["audio"]["resolve"]()["parent"])
+    make manifest := create_handoff(args["audio"], root)
+    vary destination := (args["output"] or Path((str(args["audio"]) + ".dind-audio-handoff.json")))
+    change destination := validate_output_path(destination, args["audio"], root)
+    make _ := write_handoff(manifest, destination)
+    # py-except (OSError, ValueError)
+    emit "dind-audio-handoff: " ++ text(exc)
+    yield 2
+    emit json["dumps"]({"sidecar": str(destination), "sha256": manifest["asset"]["sha256"]})
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,34 @@
+import "../../automation/reaper/sysmon_pulse_core.rpr" as sysmon
+
+make json_options := sysmon.sysmon_parse_cli_args(["--json"])
+assert(json_options["json"] == true and
+    json_options["no_color"] == false and
+    json_options["proc_root"] == "/proc",
+    "SYS-PULSE-CLI-T001: JSON flag preserves default options")
+
+make path_options := sysmon.sysmon_parse_cli_args([
+    "--no-color", "--proc-root", "/tmp/proc"
+])
+assert(path_options["no_color"] == true and
+    path_options["json"] == false and
+    path_options["proc_root"] == "/tmp/proc",
+    "SYS-PULSE-CLI-T002: explicit proc root and no-color flags")
+
+make combined_options := sysmon.sysmon_parse_cli_args([
+    "--proc-root", "/fixture/proc", "--json", "--no-color"
+])
+assert(combined_options["proc_root"] == "/fixture/proc" and
+    combined_options["json"] == true and
+    combined_options["no_color"] == true,
+    "SYS-PULSE-CLI-T003: option order does not change parsed values")
+
+assert(is_err(try_call(sysmon.sysmon_parse_cli_args, ["--proc-root"])),
+    "SYS-PULSE-CLI-T004: missing proc-root value")
+assert(is_err(try_call(sysmon.sysmon_parse_cli_args, ["--proc-root", " "])),
+    "SYS-PULSE-CLI-T005: empty proc-root value")
+assert(is_err(try_call(sysmon.sysmon_parse_cli_args, ["--unknown"])),
+    "SYS-PULSE-CLI-T006: unknown option rejected")
+assert(is_err(try_call(sysmon.sysmon_parse_cli_args, [1])),
+    "SYS-PULSE-CLI-T007: non-list/invalid option values rejected")
+
+emit "PYTYLIKI_SYSMON_CLI_CONFORMANCE:PASS"

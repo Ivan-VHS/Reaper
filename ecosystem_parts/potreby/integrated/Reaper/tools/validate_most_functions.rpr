@@ -1,0 +1,190 @@
+# Converted from Python: integrated/Reaper/tools/validate_most_functions.py
+# Target language: Reaper (.rpr)
+
+# Validate the MOST Function Atlas against its machine-readable registry.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: from collections import Counter
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make DEFAULT_PATH := ((ROOT / "language") / "functions.json")
+make ALLOWED_IMPL := ["specified_only", "partial_outside_most", "planned"]
+craft validate(data) {
+    if ((not isinstance(data, dict)) or (data["get"]("schema") != "most.function-registry/v1")) {
+        # py-stmt: raise ValueError('unsupported registry schema')
+    }
+    make items := data["get"]("functions")
+    if ((data["get"]("entry_count") != 666) or (not isinstance(items, list)) or (len(items) != 666)) {
+        # py-stmt: raise ValueError('registry must contain exactly 666 entries')
+    }
+    make groups := data["get"]("groups")
+    if ((not isinstance(groups, list)) or (not groups)) {
+        # py-stmt: raise ValueError('groups must be a non-empty array')
+    }
+    vary cursor := 1
+    make group_by_order := {}
+    each group in groups {
+        # py-assign: start, end = (group.get('start'), group.get('end'))
+        vary _tmp_assign := [group["get"]("start"), group["get"]("end")]
+        make start := _tmp_assign[0]
+        make end := _tmp_assign[1]
+        if ((start != cursor) or (not isinstance(end, int)) or (end < cursor)) {
+            # py-stmt: raise ValueError(f"gap/overlap in range {group.get('id')}")
+        }
+        if (group["get"]("count") != ((end - start) + 1)) {
+            # py-stmt: raise ValueError(f"wrong range count in {group.get('id')}")
+        }
+        make group_id := group["get"]("id")
+        if ((not isinstance(group_id, str)) or (not group_id)) {
+            # py-stmt: raise ValueError('group has no stable id')
+        }
+        each order in range(start, (end + 1)) {
+            # py-assign: group_by_order[order] = group_id
+            change _tmp_assign := group_id
+        }
+        change cursor := (end + 1)
+    }
+    if (cursor != 667) {
+        # py-stmt: raise ValueError('groups do not cover 1..666')
+    }
+    make categories := data["get"]("architecture_categories")
+    if (data["get"]("category_scheme") != "dak-reaper-architecture/v1") {
+        # py-stmt: raise ValueError('unsupported or missing architecture category scheme')
+    }
+    if ((not isinstance(categories, list)) or (not categories)) {
+        # py-stmt: raise ValueError('architecture_categories must be a non-empty array')
+    }
+    make category_by_id := {}
+    make group_category := {}
+    each category in categories {
+        make category_id := category["get"]("id")
+        if ((not isinstance(category_id, str)) or (not category_id) or (category_id in category_by_id)) {
+            # py-stmt: raise ValueError(f'missing or duplicate architecture category: {category_id!r}')
+        }
+        if ((not isinstance(category["get"]("title"), str)) or (not category["title"]["strip"]())) {
+            # py-stmt: raise ValueError(f'missing title for category {category_id}')
+        }
+        if ((not isinstance(category["get"]("description"), str)) or (not category["description"]["strip"]())) {
+            # py-stmt: raise ValueError(f'missing description for category {category_id}')
+        }
+        if ((not isinstance(category["get"]("count"), int)) or (category["count"] < 1)) {
+            # py-stmt: raise ValueError(f'invalid count for category {category_id}')
+        }
+        make source_groups := category["get"]("source_groups")
+        if ((not isinstance(source_groups, list)) or (not source_groups)) {
+            # py-stmt: raise ValueError(f'category {category_id} has no source groups')
+        }
+        # py-assign: category_by_id[category_id] = category
+        vary _tmp_assign := category
+        each group_id in source_groups {
+            if (group_id in group_category) {
+                # py-stmt: raise ValueError(f'source group assigned to multiple categories: {group_id}')
+            }
+            # py-assign: group_category[group_id] = category_id
+            change _tmp_assign := category_id
+        }
+    }
+    make known_groups := "{group['id'] for group in groups}"
+    if (set(group_category) != known_groups) {
+        make missing := sorted((known_groups - set(group_category)))
+        make unknown := sorted((set(group_category) - known_groups))
+        # py-stmt: raise ValueError(f'category/group mapping mismatch; missing={missing}, unknown={unknown}')
+    }
+    make srcs := data["get"]("source_inventory")
+    if (not isinstance(srcs, list)) {
+        # py-stmt: raise ValueError('source_inventory must be an array')
+    }
+    make by_source := {}
+    each source in srcs {
+        vary sid := source["get"]("id")
+        if ((not sid) or (sid in by_source) or (not source["get"]("repository")) or (not source["get"]("path"))) {
+            # py-stmt: raise ValueError(f'invalid or duplicate source record: {sid!r}')
+        }
+        # py-assign: by_source[sid] = set(source.get('symbols', []))
+        vary _tmp_assign := set(source["get"]("symbols", []))
+    }
+    # py-assign: ids, names, domains = (set(), set(), Counter())
+    vary _tmp_assign := [set(), set(), Counter()]
+    make ids := _tmp_assign[0]
+    make names := _tmp_assign[1]
+    make domains := _tmp_assign[2]
+    each _item in enumerate(items, 1) {
+        make expected := "MOST-FN-" ++ text(order)
+        if ((item["get"]("id") != expected) or (item["get"]("order") != order)) {
+            # py-stmt: raise ValueError(f'unstable sequence at {expected}')
+        }
+        if (expected in ids) {
+            # py-stmt: raise ValueError(f'duplicate ID: {expected}')
+        }
+        make _ := ids["add"](expected)
+        make name := item["get"]("name")
+        if ((not isinstance(name, str)) or (not name["strip"]()) or (name in names)) {
+            # py-stmt: raise ValueError(f'missing or duplicate name at {expected}')
+        }
+        make _ := names["add"](name)
+        if (not (item["get"]("status") in ["specified", "planned", "implemented", "verified", "deprecated"])) {
+            # py-stmt: raise ValueError(f'invalid status at {expected}')
+        }
+        if (not (item["get"]("implementation_state") in ALLOWED_IMPL)) {
+            # py-stmt: raise ValueError(f'invalid implementation state at {expected}')
+        }
+        if (item["get"]("most_native") != false) {
+            # py-stmt: raise ValueError(f'MOST native implementation is incorrectly implied at {expected}')
+        }
+        if ((not isinstance(item["get"]("contract"), str)) or (not item["contract"]["strip"]())) {
+            # py-stmt: raise ValueError(f'missing contract at {expected}')
+        }
+        if (not item["get"]("acceptance")) {
+            # py-stmt: raise ValueError(f'missing acceptance checks at {expected}')
+        }
+        make refs := item["get"]("source_refs", [])
+        if ((item["implementation_state"] == "planned") and refs) {
+            # py-stmt: raise ValueError(f'planned feature has source evidence at {expected}')
+        }
+        each ref in refs {
+            vary sid := ref["get"]("source_id")
+            if ((not (sid in by_source)) or (not ref["get"]("symbols")) or (not set(ref["symbols"])["issubset"](by_source[sid]))) {
+                # py-stmt: raise ValueError(f'unmatched source evidence at {expected}')
+            }
+        }
+        # py-aug: domains[item.get('domain', 'unknown')] += 1
+    }
+    change cursor := 1
+    each group in data["get"]("groups", []) {
+        if ((group["get"]("start") != cursor) or (group["get"]("end", 0) < cursor)) {
+            # py-stmt: raise ValueError(f"gap/overlap in range {group.get('id')}")
+        }
+        if (group["get"]("count") != ((group["end"] - group["start"]) + 1)) {
+            # py-stmt: raise ValueError(f"wrong range count in {group.get('id')}")
+        }
+        change cursor := (group["end"] + 1)
+    }
+    if (cursor != 667) {
+        # py-stmt: raise ValueError('groups do not cover 1..666')
+    }
+    yield [len(items), len(srcs), domains]
+}
+
+craft main() {
+    make path := pick((len(sys["argv"]) > 1), Path(sys["argv"][1]), DEFAULT_PATH)
+    # py-try
+    make data := json["loads"](path["read_text"]("utf-8"))
+    # py-assign: count, source_count, domains = validate(data)
+    vary _tmp_assign := validate(data)
+    make count := _tmp_assign[0]
+    make source_count := _tmp_assign[1]
+    make domains := _tmp_assign[2]
+    # py-except (OSError, json.JSONDecodeError, ValueError, TypeError, KeyError)
+    emit "MOST registry: FAIL: " ++ text(exc)
+    yield 1
+    emit "MOST registry: PASS (" ++ text(count) ++ " entries, " ++ text(source_count) ++ " source records)"
+    each _item in sorted(domains["items"]()) {
+        emit "  " ++ text(domain) ++ ": " ++ text(total)
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

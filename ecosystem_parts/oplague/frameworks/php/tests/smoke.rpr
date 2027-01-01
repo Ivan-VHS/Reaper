@@ -1,0 +1,43 @@
+# Converted from PHP: frameworks/php/tests/smoke.php
+# Target language: Reaper (.rpr)
+
+# <?php
+# php: declare(strict_types=1);
+
+# php: require_once __DIR__ . '/../src/OplagueFrameworks.php';
+
+# php: use OPlague\Frameworks\OplagueFrameworks;
+
+# php: $observation = [
+    # php: 'schema' => OplagueFrameworks::SCHEMA,
+    # php: 'capturedAt' => '2026-12-10T08:00:00.0000000+00:00',
+    # php: 'hardwareId' => null,
+    # php: 'provider' => 'OPlague',
+    # php: 'sourceId' => 'pnp.inventory',
+    # php: 'kind' => 'device.snapshot',
+    # php: 'payloadBytes' => 64,
+    # php: 'sha256' => str_repeat('a', 64),
+    # php: 'validationState' => 'valid',
+    # php: 'subject' => 'fixture',
+# php: ];
+
+# php: $check = static function (bool $condition, string $message): void {
+    # php: if (!$condition) {
+        # php: throw new RuntimeException($message);
+    }
+# php: };
+
+# php: $summary = OplagueFrameworks::summarize([$observation]);
+# php: $check($summary['count'] === 1, 'summary count');
+# php: $check($summary['driverMutationAllowed'] === false, 'mutation invariant');
+# php: $check(OplagueFrameworks::isAllowedAction('inspect'), 'inspect allowlist');
+# php: $check(!OplagueFrameworks::isAllowedAction('install-driver'), 'driver operation denied');
+
+# php: $chain = OplagueFrameworks::auditChain([$observation]);
+# php: $check(count($chain['entries']) === 1, 'chain entry count');
+# php: $check(strlen($chain['head']) === 64, 'chain head length');
+# php: $check($chain['isDigitalSignature'] === false, 'chain is not a signature');
+# php: $check(OplagueFrameworks::verifyAuditChain($chain), 'chain verification');
+# php: $check($chain['head'] === '836e648c8ce71d641b42e1d2b7093f1e49817fc5feecde04b07ca2dd930a4cbe', 'GFAR canonical vector must match C# and SQL');
+
+emit "OPLAGUE_PHP_FRAMEWORKS:PASS\n"

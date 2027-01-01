@@ -1,0 +1,47 @@
+# Reaper conformance tests for the finite-word right projection.
+import "right_zero_words.rpr" as words
+
+make empty := []
+make alpha := ["a"]
+make beta := ["b", "a"]
+make nested := [1, nothing, ["nested"]]
+
+assert(words["right_zero_word"](empty, beta) == beta,
+    "empty left word must not affect the right operand")
+assert(words["right_zero_word"](alpha, empty) == empty,
+    "empty right word is returned unchanged")
+assert(words["right_zero_word"](empty, empty) == empty,
+    "empty word projects to itself")
+assert(words["right_zero_word"](alpha, nested) == nested,
+    "word tokens may be heterogeneous and nested")
+
+make words_set := [empty, alpha, beta, ["a", "b"]]
+each left in words_set {
+    each right in words_set {
+        assert(words["right_zero_word"](left, right) == right,
+            "right projection returns the second operand")
+        assert(words["right_zero_word"](left, right) ==
+               words["right_zero_word"](empty, right),
+            "left translation is independent of the left word")
+    }
+}
+
+each first in words_set {
+    each second in words_set {
+        each third in words_set {
+            make left_associated := words["right_zero_word"](
+                words["right_zero_word"](first, second), third)
+            make right_associated := words["right_zero_word"](
+                first, words["right_zero_word"](second, third))
+            assert(left_associated == third and right_associated == third,
+                "every finite product projects to its last word")
+        }
+    }
+}
+
+each word in words_set {
+    assert(words["right_zero_word"](word, word) == word,
+        "right projection is idempotent")
+}
+
+emit "KASKAD_RIGHT_ZERO_WORD_RPR_V1:PASS"

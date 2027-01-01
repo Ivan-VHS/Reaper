@@ -1,0 +1,146 @@
+# Converted from Python: integrated/DAK/tests/test_delivery.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: from dak.delivery import DeliveryError, ReleaseAsset, describe_products, download_asset, find_release_assets, load_catalog, validate_download_url
+# class FakeResponse
+craft FakeResponse____init__(self, body, url) {
+    # py-assign: self.body = body
+    vary _tmp_assign := body
+    # py-assign: self.offset = 0
+    change _tmp_assign := 0
+    # py-assign: self.headers = {'Content-Length': str(len(body))}
+    change _tmp_assign := {"Content-Length": str(len(body))}
+    # py-assign: self.url = url
+    change _tmp_assign := url
+}
+
+craft FakeResponse____enter__(self) {
+    yield self
+}
+
+craft FakeResponse____exit__(self) {
+    yield nothing
+}
+
+craft FakeResponse__geturl(self) {
+    yield self["url"]
+}
+
+craft FakeResponse__read(self, size) {
+    if (size < 0) {
+        change size := (len(self["body"]) - self["offset"])
+    }
+    make result := self["body"][slice_range(self["offset"], (self["offset"] + size))]
+    # py-aug: self.offset += len(result)
+    yield result
+}
+
+# class DeliveryTests(unittest.TestCase)
+# @classmethod
+craft DeliveryTests__setUpClass(cls) {
+    # py-assign: cls.catalog = load_catalog()
+    vary _tmp_assign := load_catalog()
+}
+
+craft DeliveryTests__test_packaged_catalog_matches_distribution_source(self) {
+    make source := Path(__file__)["parents"][1]["joinpath"]("distribution/download-catalog.v1.json")["read_bytes"]()
+    make packaged := Path(__file__)["parents"][1]["joinpath"]("dak/download-catalog.v1.json")["read_bytes"]()
+    make _ := self["assertEqual"](packaged, source)
+}
+
+craft DeliveryTests__test_catalog_contains_separate_desktop_android_pwa_and_rom_surfaces(self) {
+    make ids := "{product['id'] for product in self.catalog['products']}"
+    make _ := self["assertEqual"](ids, ["dak-desktop", "dak-anthem-android", "dak-anthem-pwa", "dak-anthem-rom"])
+}
+
+craft DeliveryTests__test_hostile_catalog_publisher_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "catalog.json")
+    make payload := json["loads"](Path(__file__)["parents"][1]["joinpath"]("distribution/download-catalog.v1.json")["read_text"]())
+    # py-assign: payload['publisher'] = 'attacker'
+    vary _tmp_assign := "attacker"
+    make _ := path["write_text"](json["dumps"](payload), "utf-8")
+    # py-with: self.assertRaisesRegex(DeliveryError, 'publisher or repository')
+    make _ := load_catalog(path)
+}
+
+craft DeliveryTests__test_download_url_requires_https_and_allowlisted_github_host(self) {
+    # py-with: self.assertRaises(DeliveryError)
+    make _ := validate_download_url("http://github.com/Ivan-VHS/DAK/releases/download/a/b")
+    # py-with: self.assertRaises(DeliveryError)
+    make _ := validate_download_url("https://example.invalid/a")
+    make _ := validate_download_url("https://github.com/Ivan-VHS/DAK/releases/download/a/b", self["catalog"])
+}
+
+craft DeliveryTests__test_latest_matching_desktop_asset_is_selected_and_source_only_release_is_ignored(self) {
+    make releases := [{"tag_name": "preview-2026-12-04", "draft": false, "prerelease": true, "published_at": "2026-12-05T00:00:00Z", "assets": []}, {"tag_name": "duckos-4gib-2026-11-25", "draft": false, "prerelease": false, "published_at": "2026-11-25T00:00:00Z", "assets": [{"name": "DuckOS-4GiB-2026-11-25-x86_64.iso.zst", "browser_download_url": "https://github.com/Ivan-VHS/DAK/releases/download/duckos-4gib/test.iso.zst", "size": 1234, "digest": ("sha256:" + ("a" * 64))}]}]
+    make found := find_release_assets(releases, "dak-desktop", self["catalog"])
+    make _ := self["assertEqual"](len(found), 1)
+    make _ := self["assertEqual"](found[0]["release_tag"], "duckos-4gib-2026-11-25")
+    make _ := self["assertTrue"](found[0]["digest"]["startswith"]("sha256:"))
+}
+
+craft DeliveryTests__test_prerelease_android_asset_requires_explicit_opt_in(self) {
+    make releases := [{"tag_name": "dak-anthem-v0.3.0-preview", "draft": false, "prerelease": true, "published_at": "2026-12-20T00:00:00Z", "assets": [{"name": "app-release.apk", "browser_download_url": "https://github.com/Ivan-VHS/DAK/releases/download/dak-anthem-v0.3.0-preview/app-release.apk", "size": 55, "digest": ("sha256:" + ("b" * 64))}]}]
+    make _ := self["assertEqual"](find_release_assets(releases, "dak-anthem-android", self["catalog"]), [])
+    make found := find_release_assets(releases, "dak-anthem-android", true, self["catalog"])
+    make _ := self["assertEqual"](found[0]["name"], "app-release.apk")
+}
+
+craft DeliveryTests__test_pwa_is_visible_as_hosted_not_as_rom_archive(self) {
+    make rows := describe_products([], self["catalog"])
+    make pwa := next("(row for row in rows if row['id'] == 'dak-anthem-pwa')")
+    make rom := next("(row for row in rows if row['id'] == 'dak-anthem-rom')")
+    make _ := self["assertEqual"](pwa["availability"], "hosted-pwa")
+    make _ := self["assertEqual"](rom["availability"], "disabled")
+}
+
+craft DeliveryTests__test_download_verifies_digest_and_publishes_atomically(self) {
+    make body := "b'DAK release artifact'"
+    make digest := hashlib["sha256"](body)["hexdigest"]()
+    make asset := ReleaseAsset("dak-desktop", "test-v1", "test", "2026-12-01T00:00:00Z", false, "DAK-test-x86_64.iso.zst", "https://github.com/Ivan-VHS/DAK/releases/download/test/asset.bin", len(body), ("sha256:" + digest))
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: patch('dak.delivery.urllib.request.urlopen', return_value=FakeResponse(body))
+    make result := download_asset(asset, Path(directory), self["catalog"])
+    make _ := self["assertEqual"](result["read_bytes"](), body)
+    make _ := self["assertFalse"]((Path(directory) / (asset["name"] + ".part"))["exists"]())
+}
+
+craft DeliveryTests__test_bad_digest_deletes_partial_file(self) {
+    make body := "b'tampered'"
+    make asset := ReleaseAsset("dak-desktop", "test-v1", "test", "2026-12-01T00:00:00Z", false, "DAK-test-x86_64.iso.zst", "https://github.com/Ivan-VHS/DAK/releases/download/test/asset.bin", len(body), ("sha256:" + ("0" * 64)))
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: patch('dak.delivery.urllib.request.urlopen', return_value=FakeResponse(body))
+    # py-with: self.assertRaisesRegex(DeliveryError, 'SHA-256 mismatch')
+    make _ := download_asset(asset, Path(directory), self["catalog"])
+    make _ := self["assertFalse"]((Path(directory) / (asset["name"] + ".part"))["exists"]())
+    make _ := self["assertFalse"]((Path(directory) / asset["name"])["exists"]())
+}
+
+craft DeliveryTests__test_missing_publisher_digest_is_rejected_by_default(self) {
+    make asset := ReleaseAsset("dak-desktop", "test-v1", "test", "2026-12-01T00:00:00Z", false, "DAK-test-x86_64.iso.zst", "https://github.com/Ivan-VHS/DAK/releases/download/test/asset.bin", 1, "")
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: self.assertRaisesRegex(DeliveryError, 'digest is absent')
+    make _ := download_asset(asset, Path(directory), self["catalog"])
+}
+
+craft DeliveryTests__test_download_refuses_existing_file_without_force(self) {
+    make body := "b'valid'"
+    make asset := ReleaseAsset("dak-desktop", "test-v1", "test", "2026-12-01T00:00:00Z", false, "DAK-test-x86_64.iso.zst", "https://github.com/Ivan-VHS/DAK/releases/download/test/asset.bin", len(body), ("sha256:" + hashlib["sha256"](body)["hexdigest"]()))
+    # py-with: tempfile.TemporaryDirectory()
+    make _ := (Path(directory) / asset["name"])["write_bytes"]("b'keep me'")
+    # py-with: self.assertRaisesRegex(DeliveryError, 'already exists')
+    make _ := download_asset(asset, Path(directory), self["catalog"])
+    make _ := self["assertEqual"]((Path(directory) / asset["name"])["read_bytes"](), "b'keep me'")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

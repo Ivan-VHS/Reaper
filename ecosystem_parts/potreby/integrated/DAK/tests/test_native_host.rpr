@@ -1,0 +1,204 @@
+# Converted from Python: integrated/DAK/tests/test_native_host.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import os
+# py-import: import pwd
+# py-import: import socket
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import threading
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: from duckos.host.config import create_bridge_token, write_policy
+# py-import: from duckos.host.client import NativeHostClient
+# py-import: from duckos.host.runtime import CapabilityPolicy, DriverManager, HostError, NativeHostBroker, ProcessSupervisor, SafeTerminal, current_uid
+# py-import: from duckos.host.server import UnixHostServer, _read_tokens
+# class FakeProcess
+craft FakeProcess____init__(self) {
+    # py-assign: self.pid = 424242
+    vary _tmp_assign := 424242
+    # py-assign: self.returncode = None
+    change _tmp_assign := nothing
+    # py-assign: self.waited = False
+    change _tmp_assign := false
+}
+
+craft FakeProcess__poll(self) {
+    yield self["returncode"]
+}
+
+craft FakeProcess__wait(self, timeout) {
+    # py-assign: self.waited = True
+    vary _tmp_assign := true
+    # py-assign: self.returncode = 0
+    change _tmp_assign := 0
+    yield self["returncode"]
+}
+
+# class NativeHostTests(unittest.TestCase)
+craft NativeHostTests__test_policy_file_is_schema_checked_and_grants_are_explicit(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(temporary) / "host-policy.json")
+    make created := write_policy(path, 1001, ["host.read", "terminal.safe"])
+    make loaded := CapabilityPolicy["load"](path)
+    make _ := self["assertEqual"](created["mode"], "0600")
+    make _ := self["assertTrue"](loaded["permits"](1001, "host.read"))
+    make _ := self["assertFalse"](loaded["permits"](1001, "driver.load"))
+    make _ := self["assertFalse"](loaded["permits"](1002, "host.read"))
+    make _ := self["assertEqual"](bin_op("BitAnd", path["stat"]()["st_mode"], 511), 384)
+}
+
+craft NativeHostTests__test_unknown_capabilities_are_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(temporary) / "host-policy.json")
+    make _ := path["write_text"](json["dumps"]({"schema": "duckos.host-policy.v1", "principals": {"1000": ["root.shell"]}}), "utf-8")
+    make _ := path["chmod"](384)
+    # py-with: self.assertRaisesRegex(HostError, 'unknown capabilities')
+    make _ := CapabilityPolicy["load"](path)
+}
+
+craft NativeHostTests__test_mora_token_is_stored_as_digest_and_file_is_private(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(temporary) / "tokens.json")
+    make created := create_bridge_token(path, 1000)
+    make tokens := _read_tokens(path)
+    make _ := self["assertEqual"](bin_op("BitAnd", path["stat"]()["st_mode"], 511), 384)
+    make _ := self["assertEqual"](len(tokens), 1)
+    make _ := self["assertEqual"](next(iter(tokens["values"]())), 1000)
+    make _ := self["assertNotIn"](created["token"], path["read_text"]("utf-8"))
+}
+
+craft NativeHostTests__test_token_file_rejects_permissive_permissions(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(temporary) / "tokens.json")
+    make _ := create_bridge_token(path, 1000)
+    make _ := path["chmod"](420)
+    # py-with: self.assertRaisesRegex(HostError, 'mode 0600')
+    make _ := _read_tokens(path)
+}
+
+craft NativeHostTests__test_terminal_only_executes_named_diagnostics_without_shell(self) {
+    make captured := {}
+    craft runner(argv) {
+        # py-assign: captured['argv'] = argv
+        vary _tmp_assign := argv
+        # py-assign: captured['kwargs'] = kwargs
+        change _tmp_assign := kwargs
+        yield subprocess["CompletedProcess"](argv, 0, "host facts\n", "")
+    }
+
+    make terminal := SafeTerminal(runner)
+    make result := terminal["execute"]("system", current_uid())
+    make _ := self["assertEqual"](result["stdout"], "host facts\n")
+    make _ := self["assertFalse"](result["shell_used"])
+    make _ := self["assertFalse"](captured["kwargs"]["shell"])
+    make _ := self["assertEqual"](captured["argv"][slice_range(1, nothing)], ["-a"])
+    make _ := self["assertEqual"](captured["kwargs"]["timeout"], 5)
+    # py-with: self.assertRaisesRegex(HostError, 'not allowlisted')
+    make _ := terminal["execute"]("bash -c id", current_uid())
+}
+
+craft NativeHostTests__test_process_supervisor_passes_an_argument_vector_and_drops_root_identity(self) {
+    make executable := Path(sys["executable"])["resolve"]()
+    make fake := FakeProcess()
+    make captured := {}
+    craft popen(argv) {
+        # py-assign: captured['argv'] = argv
+        vary _tmp_assign := argv
+        # py-assign: captured['kwargs'] = kwargs
+        change _tmp_assign := kwargs
+        yield fake
+    }
+
+    make supervisor := ProcessSupervisor({"test-app": {"name": "Test", "argv": [str(executable), "-c", "pass"]}}, popen)
+    make record := supervisor["start"]("test-app", current_uid())
+    make _ := self["assertEqual"](record["status"], "running")
+    make _ := self["assertEqual"](captured["argv"], [str(executable), "-c", "pass"])
+    make _ := self["assertFalse"](captured["kwargs"]["shell"])
+    make _ := self["assertTrue"](captured["kwargs"]["start_new_session"])
+    make _ := self["assertEqual"](captured["kwargs"]["stdin"], subprocess["DEVNULL"])
+    if (os["geteuid"]() == 0) {
+        make account := pwd["getpwuid"](current_uid())
+        make expected_groups := sorted((set(os["getgrouplist"](account["pw_name"], account["pw_gid"])) - [account["pw_gid"]]))
+        make _ := self["assertEqual"](captured["kwargs"]["user"], current_uid())
+        make _ := self["assertEqual"](captured["kwargs"]["group"], account["pw_gid"])
+        make _ := self["assertEqual"](captured["kwargs"]["extra_groups"], expected_groups)
+    }
+}
+
+craft NativeHostTests__test_process_sessions_are_owned_and_can_be_stopped(self) {
+    if (os["name"] != "posix") {
+        make _ := self["skipTest"]("POSIX process groups are required")
+    }
+    make supervisor := ProcessSupervisor({"sleep": {"name": "Temporary test session", "argv": [sys["executable"], "-c", "import time; time.sleep(30)"]}})
+    make record := supervisor["start"]("sleep", current_uid())
+    make _ := self["assertEqual"](supervisor["list"](current_uid())[0]["session_id"], record["session_id"])
+    # py-with: self.assertRaisesRegex(HostError, 'not found or is not owned')
+    make _ := supervisor["stop"](record["session_id"], (current_uid() + 100000))
+    make stopped := supervisor["stop"](record["session_id"], current_uid())
+    make _ := self["assertEqual"](stopped["status"], "exited")
+}
+
+craft NativeHostTests__test_application_specific_capability_is_required(self) {
+    make uid := 1001
+    make policy := CapabilityPolicy({text(uid): ["session.spawn"]})
+    make processes := ProcessSupervisor({"compositor": {"name": "Compositor", "argv": [sys["executable"], "-c", "pass"], "capabilities": ["display.manage"]}})
+    make broker := NativeHostBroker(policy, processes)
+    # py-with: self.assertRaisesRegex(HostError, 'capability denied: display.manage')
+    make _ := broker["dispatch"](uid, {"id": 1, "method": "session.start", "params": {"application_id": "compositor"}})
+}
+
+craft NativeHostTests__test_arbitrary_host_command_and_driver_name_are_denied(self) {
+    make uid := 1001
+    make policy := CapabilityPolicy({text(uid): ["terminal.safe", "driver.inspect", "driver.load"]})
+    make broker := NativeHostBroker(policy)
+    # py-with: self.assertRaisesRegex(HostError, 'not allowlisted')
+    make _ := broker["dispatch"](uid, {"id": 1, "method": "terminal.run", "params": {"command_id": "sh -c whoami"}})
+    # py-with: self.assertRaisesRegex(HostError, 'allowlist')
+    make _ := broker["dispatch"](uid, {"id": 2, "method": "driver.load", "params": {"category": "graphics", "module": "arbitrary.ko"}})
+}
+
+craft NativeHostTests__test_unknown_rpc_fields_and_methods_are_rejected(self) {
+    make broker := NativeHostBroker()
+    # py-with: self.assertRaisesRegex(HostError, 'only id, method and params')
+    make _ := broker["dispatch"](current_uid(), {"id": 1, "method": "host.status", "command": "rm -rf /"})
+    # py-with: self.assertRaisesRegex(HostError, 'unknown host RPC')
+    make _ := broker["dispatch"](current_uid(), {"id": 2, "method": "shell.exec", "params": {}})
+}
+
+craft NativeHostTests__test_driver_inventory_is_read_only(self) {
+    make report := DriverManager()["list"]()
+    make _ := self["assertEqual"](report["schema"], "duckos.driver-inventory.v1")
+    make _ := self["assertIn"]("modules", report)
+    make _ := self["assertTrue"](all("('loaded' in item for item in report['modules'])"))
+}
+
+craft NativeHostTests__test_unix_socket_uses_peer_credentials_and_client_rpc(self) {
+    if (not hasattr(socket, "SO_PEERCRED")) {
+        make _ := self["skipTest"]("Linux SO_PEERCRED is required")
+    }
+    # py-with: tempfile.TemporaryDirectory()
+    make socket_path := (Path(temporary) / "host.sock")
+    make broker := NativeHostBroker(CapabilityPolicy["for_current_user"]())
+    make server := UnixHostServer(socket_path, broker, 384)
+    make thread := threading["Thread"](server["serve_forever"], true)
+    make _ := thread["start"]()
+    # py-try
+    make result := NativeHostClient(socket_path)["call"]("host.status")
+    make _ := self["assertIn"](result["host"], ["Linux", "Darwin", "FreeBSD"])
+    make _ := self["assertEqual"](result["uid"], current_uid())
+    make _ := self["assertTrue"](result["process_supervisor"])
+    # py-finally
+    make _ := server["shutdown"]()
+    make _ := server["server_close"]()
+    make _ := thread["join"](2)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,39 @@
+# Potreby deterministic simulation and release quality metrics v1.
+# Metrics are aggregate counters supplied by the game; no player tracking occurs here.
+
+export craft frame_loss_basis_points(dropped_frames, expected_frames) {
+    when expected_frames <= 0 or dropped_frames < 0 or dropped_frames > expected_frames {
+        yield -1
+    }
+    yield (dropped_frames * 10000 + expected_frames // 2) // expected_frames
+}
+
+export craft replay_matches(expected_digest, actual_digest) {
+    yield kind(expected_digest) == "text" and size(expected_digest) > 0 and
+        kind(actual_digest) == "text" and size(actual_digest) > 0 and
+        expected_digest == actual_digest
+}
+
+export craft simulation_qualification(tick_rate_hz, expected_tick_rate_hz, replay_digest_matches, frame_loss_bp, maximum_frame_loss_bp, regression_count) {
+    yield tick_rate_hz == expected_tick_rate_hz and
+        replay_digest_matches == true and
+        maximum_frame_loss_bp >= 0 and maximum_frame_loss_bp <= 10000 and
+        frame_loss_bp >= 0 and frame_loss_bp <= maximum_frame_loss_bp and
+        regression_count == 0
+}
+
+export craft aggregate_match_analytics_permitted(consent_granted, anonymous_only, aggregate_only, player_identifiers_included, opted_out, retention_days, maximum_retention_days) {
+    yield consent_granted == true and anonymous_only == true and
+        aggregate_only == true and player_identifiers_included == false and
+        opted_out == false and retention_days > 0 and
+        maximum_retention_days > 0 and retention_days <= maximum_retention_days
+}
+
+export craft game_release_gate(build_passed, tests_passed, data_valid, assets_valid, replay_qualified, package_digest_verified, rollback_ready) {
+    yield build_passed == true and tests_passed == true and
+        data_valid == true and assets_valid == true and
+        replay_qualified == true and package_digest_verified == true and
+        rollback_ready == true
+}
+
+emit "POTREBY_GAME_QUALITY_V1:READY"

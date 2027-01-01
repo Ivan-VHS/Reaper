@@ -1,0 +1,16 @@
+# Converted from Python: source-portfolio/OPlague/oplague/lang/__init__.py
+# Target language: Reaper (.rpr)
+
+# OPL — OPlague's versioned declarative inspection language.
+# py-import: from __future__ import annotations
+# py-import: from .compiler import compile_program
+# py-import: from .diagnostics import OplDiagnostic, SourceSpan
+# py-import: from .parser import parse
+# py-import: from .runtime import compile_file, run_file
+# py-import: from .web import compile_web_file, compile_web_source, create_web_server, serve_web_file
+craft compile_source(source) {
+    # Compile OPL source into the immutable, typed OPL IR.
+    yield compile_program(parse(source))
+}
+
+make __all__ := ["OplDiagnostic", "SourceSpan", "compile_file", "compile_web_file", "compile_web_source", "create_web_server", "compile_source", "compile_program", "parse", "run_file", "serve_web_file"]

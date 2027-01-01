@@ -1,0 +1,74 @@
+# Converted from Python: integrated/DAK/DAK/delivery_cli.py
+# Target language: Reaper (.rpr)
+
+# Command-line entry point for the DAK delivery downloader.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from dak.delivery import DeliveryError, describe_products, download_asset, fetch_releases, find_release_assets, load_catalog, product_by_id
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("dak-download", "Discover and download published DAK / DAK ANTHEM artifacts with SHA-256 verification.")
+    make _ := parser["add_argument"]("--catalog", Path, "override the checked-in download catalog")
+    make commands := parser["add_subparsers"]("command", true)
+    make listing := commands["add_parser"]("list", "show currently published downloads")
+    make _ := listing["add_argument"]("--include-prereleases", "store_true")
+    make _ := listing["add_argument"]("--json", "store_true", "emit machine-readable JSON")
+    make download := commands["add_parser"]("download", "download and verify one published release asset")
+    make _ := download["add_argument"]("product_id", "product id from the download catalog")
+    make _ := download["add_argument"]("--output", Path, Path("downloads"))
+    make _ := download["add_argument"]("--include-prereleases", "store_true")
+    make _ := download["add_argument"]("--allow-unverified", "store_true", "allow a publisher asset without a SHA-256 digest")
+    make _ := download["add_argument"]("--force", "store_true", "replace an existing file after a successful verification")
+    yield parser
+}
+
+craft main(argv) {
+    make args := build_parser()["parse_args"](argv)
+    # py-try
+    make catalog := load_catalog(args["catalog"])
+    if (args["command"] == "list") {
+        vary releases := fetch_releases(catalog)
+        make rows := describe_products(releases, args["include_prereleases"], catalog)
+        if args["json"] {
+            emit json["dumps"](rows, false, 2, true)
+        } else {
+            each row in rows {
+                emit text(row["id"]) ++ ": " ++ text(row["availability"])
+                if row["get"]("release_tag") {
+                    emit "  " ++ text(row["release_tag"]) ++ " / " ++ text(row["asset"]) ++ " / SHA-256: " ++ text(pick(row["digest_verified"], "publisher digest", "not provided"))
+                }
+                emit "  " ++ text(row["notice"])
+            }
+        }
+        yield 0
+    }
+    make product := product_by_id(args["product_id"], catalog)
+    if (product["delivery"] == "hosted-pwa") {
+        emit "DAK ANTHEM PWA is a hosted web app, not a release archive. Publish mobile-dak/ over HTTPS and open it in a supported browser."
+        yield 0
+    }
+    if (product["delivery"] == "disabled-until-qualified-device") {
+        # py-stmt: raise DeliveryError(product['notice'])
+    }
+    vary releases := fetch_releases(catalog)
+    make candidates := find_release_assets(releases, args["product_id"], args["include_prereleases"], catalog)
+    if (not candidates) {
+        # py-stmt: raise DeliveryError(f'no compatible published asset is available for {args.product_id}')
+    }
+    make selected := candidates[0]
+    make path := download_asset(selected, args["output"], args["allow_unverified"], args["force"], catalog)
+    emit "Downloaded and verified: " ++ text(path)
+    emit "Release: " ++ text(selected["release_tag"])
+    emit "SHA-256: " ++ text((selected["digest"] or "publisher digest unavailable; local transfer only"))
+    emit "Notice: " ++ text(product["notice"])
+    yield 0
+    # py-except DeliveryError
+    emit "dak-download: " ++ text(error)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

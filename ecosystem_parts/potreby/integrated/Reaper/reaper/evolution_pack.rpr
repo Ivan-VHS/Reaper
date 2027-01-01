@@ -1,0 +1,649 @@
+# Converted from Python: integrated/Reaper/reaper/evolution_pack.py
+# Target language: Reaper (.rpr)
+
+# Catalytic language pack: bounded functional, result, snapshot and data helpers.
+# py-import: from __future__ import annotations
+# py-import: import math
+# py-import: import statistics
+# py-import: from typing import Any, Callable
+# py-import: from .errors import ReaperRuntimeError
+# py-import: from . import result as result_profile
+# py-import: from .lexer import Token
+# py-import: from .runtime import ResultValue
+make BUILTIN_NAMES := frozenset(["ok", "err", "is_ok", "is_err", "unwrap", "unwrap_or", "result_map", "result_bind", "try_call", "recover", "some", "is_some", "is_none", "some_value", "coalesce", "snapshot", "clone", "reflash", "rebind", "map_of", "map_from_entries", "zip", "enumerate", "all_of", "any_of", "find", "find_index", "count_by", "take_while", "drop_while", "scan", "group_by", "partition_by", "window", "transpose", "interleave", "compact", "pluck", "keys", "values", "entries", "merge", "get_or", "has_key", "put", "remove_key", "slice", "flat_map", "clamp", "lerp", "sign", "is_even", "is_odd", "gcd", "lcm", "mean", "median", "variance", "stdev", "sum_by", "min_by", "max_by", "words", "lines", "char_at", "pad_left", "pad_right", "repeat_text", "count_text", "slice_text"])
+craft install_evolution_builtins(interpreter, register) {
+    # Register bounded additions in an existing Interpreter instance.
+    # py-assign: limit, text_limit = (interpreter.max_collection_items, interpreter.max_text_length)
+    vary _tmp_assign := [interpreter["max_collection_items"], interpreter["max_text_length"]]
+    make limit := _tmp_assign[0]
+    make text_limit := _tmp_assign[1]
+    make token := Token("BUILTIN", "evolution_pack", 1, 1)
+    craft seq(value) {
+        if (not isinstance(value, [list, tuple, str, range])) {
+            # py-stmt: raise TypeError('expected a list, text, or range')
+        }
+        if (len(value) > limit) {
+            # py-stmt: raise ValueError(f'collection item limit ({limit}) exceeded')
+        }
+        yield value
+    }
+
+    craft bounded(value) {
+        if (len(value) > limit) {
+            # py-stmt: raise ValueError(f'collection item limit ({limit}) exceeded')
+        }
+        yield value
+    }
+
+    craft call(fn) {
+        yield interpreter["_call"](fn, list(args), token)
+    }
+
+    craft truth(fn, value) {
+        yield interpreter["_truthy"](call(fn, value))
+    }
+
+    craft num(value, label) {
+        if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+            # py-stmt: raise TypeError(f'{label} must be a number')
+        }
+        if (isinstance(value, float) and (not math["isfinite"](value))) {
+            # py-stmt: raise ValueError(f'{label} must be finite')
+        }
+        yield value
+    }
+
+    craft whole(value, label) {
+        if (isinstance(value, bool) or (not isinstance(value, int))) {
+            # py-stmt: raise TypeError(f'{label} must be a whole number')
+        }
+        yield value
+    }
+
+    craft txt(value, label) {
+        if (not isinstance(value, str)) {
+            # py-stmt: raise TypeError(f'{label} must be text')
+        }
+        yield value
+    }
+
+    craft tagged(value, name) {
+        if isinstance(value, result_profile["ResultValue"]) {
+            if (name == "ok") {
+                yield value["succeeded"]
+            }
+            if (name == "err") {
+                yield (not value["succeeded"])
+            }
+            yield false
+        }
+        if isinstance(value, dict) {
+            yield (value["get"]("tag") == name)
+        }
+        if hasattr(value, "is_some") {
+            if (name == "some") {
+                yield bool(value["is_some"])
+            }
+            if (name == "none") {
+                yield (not bool(value["is_some"]))
+            }
+        }
+        yield false
+    }
+
+    craft ok(value) {
+        yield result_profile["ok"](value)
+    }
+
+    craft err(message) {
+        yield result_profile["err"]("RPR-EVO-0001", interpreter["_display"](message))
+    }
+
+    craft unwrap(value) {
+        if isinstance(value, result_profile["ResultValue"]) {
+            yield result_profile["result_value"](value)
+        }
+        if tagged(value, "ok") {
+            yield value["value"]
+        }
+        if tagged(value, "err") {
+            # py-stmt: raise ReaperRuntimeError(str(value.get('error', 'cannot unwrap an error result')))
+        }
+        # py-stmt: raise TypeError('unwrap() expects an ok() or err() result')
+    }
+
+    craft unwrap_or(value, fallback) {
+        if isinstance(value, result_profile["ResultValue"]) {
+            yield result_profile["result_or"](value, fallback)
+        }
+        if tagged(value, "ok") {
+            yield value["value"]
+        }
+        if tagged(value, "err") {
+            yield fallback
+        }
+        # py-stmt: raise TypeError('unwrap_or() expects an ok() or err() result')
+    }
+
+    craft result_map(value, fn) {
+        if isinstance(value, result_profile["ResultValue"]) {
+            yield result_profile["result_map"](value, fn, "lambda callback_fn, args: call(callback_fn, *args)")
+        }
+        if tagged(value, "err") {
+            yield value
+        }
+        if (not tagged(value, "ok")) {
+            # py-stmt: raise TypeError('result_map() expects an ok() or err() result')
+        }
+        yield ok(call(fn, value["value"]))
+    }
+
+    craft result_bind(value, fn) {
+        if isinstance(value, result_profile["ResultValue"]) {
+            yield result_profile["result_and_then"](value, fn, "lambda callback_fn, args: call(callback_fn, *args)")
+        }
+        if tagged(value, "err") {
+            yield value
+        }
+        if (not tagged(value, "ok")) {
+            # py-stmt: raise TypeError('result_bind() expects an ok() or err() result')
+        }
+        make result := call(fn, value["value"])
+        if (not (tagged(result, "ok") or tagged(result, "err"))) {
+            # py-stmt: raise TypeError('result_bind() callback must return ok() or err()')
+        }
+        yield result
+    }
+
+    craft try_call(fn) {
+        # py-try
+        yield ResultValue["ok"](call(fn))
+        # py-except (ReaperRuntimeError, TypeError, ValueError, OverflowError)
+        yield ResultValue["err"](str(failure))
+    }
+
+    craft recover(value, fallback) {
+        if isinstance(value, result_profile["ResultValue"]) {
+            yield result_profile["result_or"](value, fallback)
+        }
+        if tagged(value, "ok") {
+            yield value["value"]
+        }
+        if tagged(value, "err") {
+            yield fallback
+        }
+        # py-stmt: raise TypeError('recover() expects an ok() or err() result')
+    }
+
+    craft snapshot(value, depth) {
+        if (depth > 128) {
+            # py-stmt: raise ValueError('snapshot nesting limit exceeded')
+        }
+        if ((value == nothing) or isinstance(value, [bool, int, float, str])) {
+            yield value
+        }
+        if isinstance(value, [list, tuple]) {
+            if (len(value) > limit) {
+                # py-stmt: raise ValueError(f'collection item limit ({limit}) exceeded')
+            }
+            yield "[snapshot(item, depth + 1) for item in value]"
+        }
+        if isinstance(value, dict) {
+            if (len(value) > limit) {
+                # py-stmt: raise ValueError(f'collection item limit ({limit}) exceeded')
+            }
+            yield "{key: snapshot(item, depth + 1) for key, item in value.items()}"
+        }
+        # py-stmt: raise TypeError('snapshot() supports only scalar, list, and map values')
+    }
+
+    craft reflash(value) {
+        if (len(functions) > 256) {
+            # py-stmt: raise ValueError('reflash() accepts at most 256 transformations')
+        }
+        each fn in functions {
+            change value := call(fn, value)
+        }
+        yield value
+    }
+
+    craft map_of() {
+        if (len(arguments) % 2) {
+            # py-stmt: raise ValueError('map_of() expects alternating key/value arguments')
+        }
+        if ((len(arguments) // 2) > limit) {
+            # py-stmt: raise ValueError(f'collection item limit ({limit}) exceeded')
+        }
+        make result := {}
+        each index in range(0, len(arguments), 2) {
+            # py-try
+            # py-assign: result[arguments[index]] = arguments[index + 1]
+            vary _tmp_assign := arguments[(index + 1)]
+            # py-except TypeError
+            # py-stmt: raise TypeError('map_of() keys must be hashable') from failure
+        }
+        yield result
+    }
+
+    craft map_from_entries(values) {
+        make result := {}
+        each entry in seq(values) {
+            make pair := seq(entry)
+            if (len(pair) != 2) {
+                # py-stmt: raise ValueError('map_from_entries() expects [key, value] pairs')
+            }
+            # py-try
+            # py-assign: result[pair[0]] = pair[1]
+            vary _tmp_assign := pair[1]
+            # py-except TypeError
+            # py-stmt: raise TypeError('map_from_entries() keys must be hashable') from failure
+        }
+        if (len(result) > limit) {
+            # py-stmt: raise ValueError(f'collection item limit ({limit}) exceeded')
+        }
+        yield result
+    }
+
+    craft rebind(source, updates) {
+        if ((not isinstance(source, dict)) or (not isinstance(updates, dict))) {
+            # py-stmt: raise TypeError('rebind() expects two maps')
+        }
+        if ((len(source) + len(updates)) > limit) {
+            # py-stmt: raise ValueError(f'collection item limit ({limit}) exceeded')
+        }
+        yield {}
+    }
+
+    craft zip_values() {
+        if (len(sequences) < 2) {
+            # py-stmt: raise ValueError('zip() expects at least two sequences')
+        }
+        yield bounded("[list(row) for row in zip(*(seq(v) for v in sequences))]")
+    }
+
+    craft enumerate_values(values, start) {
+        change start := whole(start, "start")
+        yield bounded("[[start + i, v] for i, v in enumerate(seq(values))]")
+    }
+
+    craft all_of(values, fn) {
+        yield all("(interpreter._truthy(v) if fn is None else truth(fn, v) for v in seq(values))")
+    }
+
+    craft any_of(values, fn) {
+        yield any("(interpreter._truthy(v) if fn is None else truth(fn, v) for v in seq(values))")
+    }
+
+    craft find(values, fn) {
+        yield next("(v for v in seq(values) if truth(fn, v))", nothing)
+    }
+
+    craft find_index(values, fn) {
+        yield next("(i for i, v in enumerate(seq(values)) if truth(fn, v))", (-1))
+    }
+
+    craft count_by(values, fn) {
+        yield sum("(1 for v in seq(values) if truth(fn, v))")
+    }
+
+    craft take_while(values, fn) {
+        make result := []
+        each value in seq(values) {
+            if (not truth(fn, value)) {
+                break
+            }
+            make _ := result["append"](value)
+        }
+        yield bounded(result)
+    }
+
+    craft drop_while(values, fn) {
+        make source := seq(values)
+        vary index := 0
+        while ((index < len(source)) and truth(fn, source[index])) {
+            change index := (index + 1)
+        }
+        yield bounded(list(source[slice_range(index, nothing)]))
+    }
+
+    craft scan(values, initial, fn) {
+        # py-assign: result, accumulator = ([], initial)
+        vary _tmp_assign := [[], initial]
+        make result := _tmp_assign[0]
+        make accumulator := _tmp_assign[1]
+        each value in seq(values) {
+            change accumulator := call(fn, accumulator, value)
+            make _ := result["append"](accumulator)
+        }
+        yield bounded(result)
+    }
+
+    craft group_by(values, fn) {
+        make groups := {}
+        each value in seq(values) {
+            make key := call(fn, value)
+            # py-try
+            make _ := groups["setdefault"](key, [])["append"](value)
+            # py-except TypeError
+            # py-stmt: raise TypeError('group_by() callback must return a hashable key') from failure
+            if (len(groups) > limit) {
+                # py-stmt: raise ValueError(f'collection item limit ({limit}) exceeded')
+            }
+        }
+        yield groups
+    }
+
+    craft partition_by(values, fn) {
+        # py-assign: yes, no = ([], [])
+        vary _tmp_assign := [[], []]
+        make yes := _tmp_assign[0]
+        make no := _tmp_assign[1]
+        each value in seq(values) {
+            make _ := pick(truth(fn, value), yes, no)["append"](value)
+        }
+        yield [bounded(yes), bounded(no)]
+    }
+
+    craft window(values, width) {
+        # py-assign: source, width = (seq(values), whole(width, 'window width'))
+        vary _tmp_assign := [seq(values), whole(width, "window width")]
+        make source := _tmp_assign[0]
+        change width := _tmp_assign[1]
+        if (width < 1) {
+            # py-stmt: raise ValueError('window width must be positive')
+        }
+        yield bounded("[list(source[i:i + width]) for i in range(max(0, len(source) - width + 1))]")
+    }
+
+    craft transpose(values) {
+        make rows := "[seq(row) for row in seq(values)]"
+        if (not rows) {
+            yield []
+        }
+        make width := len(rows[0])
+        if any("(len(row) != width for row in rows)") {
+            # py-stmt: raise ValueError('transpose() requires rows of equal length')
+        }
+        yield bounded("[bounded([row[col] for row in rows]) for col in range(width)]")
+    }
+
+    craft interleave() {
+        if (len(sequences) < 2) {
+            # py-stmt: raise ValueError('interleave() expects at least two sequences')
+        }
+        # py-assign: normalized, result = ([seq(v) for v in sequences], [])
+        vary _tmp_assign := ["[seq(v) for v in sequences]", []]
+        make normalized := _tmp_assign[0]
+        make result := _tmp_assign[1]
+        each index in range(max("(len(v) for v in normalized)", 0)) {
+            each values in normalized {
+                if (index < len(values)) {
+                    make _ := result["append"](values[index])
+                    if (len(result) > limit) {
+                        # py-stmt: raise ValueError(f'collection item limit ({limit}) exceeded')
+                    }
+                }
+            }
+        }
+        yield result
+    }
+
+    craft compact(values) {
+        yield bounded("[v for v in seq(values) if v is not None]")
+    }
+
+    craft pluck(values, key, fallback) {
+        make result := []
+        each value in seq(values) {
+            if (not isinstance(value, dict)) {
+                # py-stmt: raise TypeError('pluck() expects a sequence of maps')
+            }
+            make _ := result["append"](value["get"](key, fallback))
+        }
+        yield bounded(result)
+    }
+
+    craft map_values(value, mode) {
+        if (not isinstance(value, dict)) {
+            # py-stmt: raise TypeError(f'{mode}() expects a map')
+        }
+        make result := pick((mode == "keys"), list(value["keys"]()), list(value["values"]()))
+        yield bounded(result)
+    }
+
+    craft entries(value) {
+        if (not isinstance(value, dict)) {
+            # py-stmt: raise TypeError('entries() expects a map')
+        }
+        yield bounded("[[k, v] for k, v in value.items()]")
+    }
+
+    craft merge() {
+        if (len(maps) < 2) {
+            # py-stmt: raise ValueError('merge() expects at least two maps')
+        }
+        make result := {}
+        each value in maps {
+            if (not isinstance(value, dict)) {
+                # py-stmt: raise TypeError('merge() expects only maps')
+            }
+            make _ := result["update"](value)
+        }
+        if (len(result) > limit) {
+            # py-stmt: raise ValueError(f'collection item limit ({limit}) exceeded')
+        }
+        yield result
+    }
+
+    craft get_or(value, key, fallback) {
+        if (not isinstance(value, dict)) {
+            # py-stmt: raise TypeError('get_or() expects a map')
+        }
+        yield value["get"](key, fallback)
+    }
+
+    craft has_key(value, key) {
+        if (not isinstance(value, dict)) {
+            # py-stmt: raise TypeError('has_key() expects a map')
+        }
+        yield (key in value)
+    }
+
+    craft put(value, key, item) {
+        if (not isinstance(value, dict)) {
+            # py-stmt: raise TypeError('put() expects a map')
+        }
+        make result := dict(value)
+        # py-assign: result[key] = item
+        vary _tmp_assign := item
+        if (len(result) > limit) {
+            # py-stmt: raise ValueError(f'collection item limit ({limit}) exceeded')
+        }
+        yield result
+    }
+
+    craft remove_key(value, key) {
+        if (not isinstance(value, dict)) {
+            # py-stmt: raise TypeError('remove_key() expects a map')
+        }
+        make result := dict(value)
+        make _ := result["pop"](key, nothing)
+        yield result
+    }
+
+    craft slice_values(value, start, end) {
+        # py-assign: source, start = (seq(value), whole(start, 'slice start'))
+        vary _tmp_assign := [seq(value), whole(start, "slice start")]
+        make source := _tmp_assign[0]
+        change start := _tmp_assign[1]
+        if (end != nothing) {
+            change end := whole(end, "slice end")
+        }
+        make result := source[slice_range(start, end)]
+        if isinstance(result, str) {
+            if (len(result) > text_limit) {
+                # py-stmt: raise ValueError(f'text length limit ({text_limit}) exceeded')
+            }
+            yield result
+        }
+        yield bounded(list(result))
+    }
+
+    craft flat_map(values, fn) {
+        make result := []
+        each value in seq(values) {
+            make _ := result["extend"](seq(call(fn, value)))
+            if (len(result) > limit) {
+                # py-stmt: raise ValueError(f'collection item limit ({limit}) exceeded')
+            }
+        }
+        yield result
+    }
+
+    craft clamp(value, lower, upper) {
+        # py-assign: value, lower, upper = (num(value), num(lower, 'lower bound'), num(upper, 'upper bound'))
+        vary _tmp_assign := [num(value), num(lower, "lower bound"), num(upper, "upper bound")]
+        change value := _tmp_assign[0]
+        change lower := _tmp_assign[1]
+        change upper := _tmp_assign[2]
+        if (lower > upper) {
+            # py-stmt: raise ValueError('clamp() lower bound cannot exceed upper bound')
+        }
+        yield min(max(value, lower), upper)
+    }
+
+    craft lerp(start, end, amount) {
+        make result := (num(start, "start") + ((num(end, "end") - num(start, "start")) * num(amount, "amount")))
+        if (isinstance(result, float) and (not math["isfinite"](result))) {
+            # py-stmt: raise ValueError('lerp() result must be finite')
+        }
+        yield result
+    }
+
+    craft sign(value) {
+        change value := num(value)
+        yield pick((value > 0), 1, pick((value < 0), (-1), 0))
+    }
+
+    craft even(value) {
+        yield ((whole(value) % 2) == 0)
+    }
+
+    craft odd(value) {
+        yield ((whole(value) % 2) != 0)
+    }
+
+    craft gcd(left, right) {
+        yield math["gcd"](whole(left), whole(right))
+    }
+
+    craft lcm(left, right) {
+        yield math["lcm"](whole(left), whole(right))
+    }
+
+    craft numeric_values(values) {
+        make source := list(seq(values))
+        if (not source) {
+            # py-stmt: raise ValueError('numeric aggregate expects a non-empty sequence')
+        }
+        yield "[num(value, 'sequence item') for value in source]"
+    }
+
+    craft mean(values) {
+        yield statistics["fmean"](numeric_values(values))
+    }
+
+    craft median(values) {
+        yield statistics["median"](numeric_values(values))
+    }
+
+    craft variance(values) {
+        yield statistics["pvariance"](numeric_values(values))
+    }
+
+    craft stdev(values) {
+        yield statistics["pstdev"](numeric_values(values))
+    }
+
+    craft sum_by(values, fn) {
+        yield sum("(num(call(fn, value), 'callback result') for value in seq(values))")
+    }
+
+    craft extreme_by(values, fn, highest) {
+        make source := list(seq(values))
+        if (not source) {
+            # py-stmt: raise ValueError('min_by()/max_by() expects a non-empty sequence')
+        }
+        yield pick(highest, max, min)(source, "lambda value: call(fn, value)")
+    }
+
+    craft words(value) {
+        yield bounded(txt(value)["split"]())
+    }
+
+    craft lines(value) {
+        yield bounded(txt(value)["splitlines"]())
+    }
+
+    craft char_at(value, index) {
+        # py-try
+        yield txt(value)[whole(index, "index")]
+        # py-except IndexError
+        # py-stmt: raise ValueError('char_at() index is out of range') from failure
+    }
+
+    craft pad(value, width, fill, left) {
+        # py-assign: value, fill, width = (txt(value), txt(fill, 'fill'), whole(width, 'width'))
+        vary _tmp_assign := [txt(value), txt(fill, "fill"), whole(width, "width")]
+        change value := _tmp_assign[0]
+        change fill := _tmp_assign[1]
+        change width := _tmp_assign[2]
+        if (width < 0) {
+            # py-stmt: raise ValueError('padding width cannot be negative')
+        }
+        if (len(fill) != 1) {
+            # py-stmt: raise ValueError('padding fill must be exactly one character')
+        }
+        make result := pick(left, value["rjust"](width, fill), value["ljust"](width, fill))
+        if (len(result) > text_limit) {
+            # py-stmt: raise ValueError(f'text length limit ({text_limit}) exceeded')
+        }
+        yield result
+    }
+
+    craft repeat_text(value, count) {
+        # py-assign: value, count = (txt(value), whole(count, 'repeat count'))
+        vary _tmp_assign := [txt(value), whole(count, "repeat count")]
+        change value := _tmp_assign[0]
+        change count := _tmp_assign[1]
+        if (count < 0) {
+            # py-stmt: raise ValueError('repeat count cannot be negative')
+        }
+        if ((len(value) * count) > text_limit) {
+            # py-stmt: raise ValueError(f'text length limit ({text_limit}) exceeded')
+        }
+        yield (value * count)
+    }
+
+    craft count_text(value, needle) {
+        yield txt(value)["count"](txt(needle, "needle"))
+    }
+
+    craft slice_text(value, start, end) {
+        yield slice_values(txt(value), start, end)
+    }
+
+    make additions := [["ok", ok, 1, 1], ["err", err, 1, 1], ["is_ok", is_ok_value, 1, 1], ["is_err", is_err_value, 1, 1], ["unwrap", unwrap, 1, 1], ["unwrap_or", unwrap_or, 2, 2], ["result_map", result_map, 2, 2], ["result_bind", result_bind, 2, 2], ["try_call", try_call, 1, 9], ["recover", recover, 2, 2], ["some", "lambda v: {'tag': 'some', 'value': v}", 1, 1], ["is_some", "lambda v: tagged(v, 'some')", 1, 1], ["is_none", "lambda v: tagged(v, 'none') or v is None", 1, 1], ["some_value", "lambda v: v.value if getattr(v, 'is_some', False) else v['value'] if tagged(v, 'some') else _raise('some_value() expects some(value)')", 1, 1], ["coalesce", "lambda v, fallback: fallback if v is None else v", 2, 2], ["snapshot", snapshot, 1, 1], ["clone", snapshot, 1, 1], ["reflash", reflash, 1, 257], ["rebind", rebind, 2, 2], ["map_of", map_of, 0, 64], ["map_from_entries", map_from_entries, 1, 1], ["zip", zip_values, 2, 16], ["enumerate", enumerate_values, 1, 2], ["all_of", all_of, 1, 2], ["any_of", any_of, 1, 2], ["find", find, 2, 2], ["find_index", find_index, 2, 2], ["count_by", count_by, 2, 2], ["take_while", take_while, 2, 2], ["drop_while", drop_while, 2, 2], ["scan", scan, 3, 3], ["group_by", group_by, 2, 2], ["partition_by", partition_by, 2, 2], ["window", window, 2, 2], ["transpose", transpose, 1, 1], ["interleave", interleave, 2, 16], ["compact", compact, 1, 1], ["pluck", pluck, 2, 3], ["keys", "lambda v: map_values(v, 'keys')", 1, 1], ["values", "lambda v: map_values(v, 'values')", 1, 1], ["entries", entries, 1, 1], ["merge", merge, 2, 16], ["get_or", get_or, 3, 3], ["has_key", has_key, 2, 2], ["put", put, 3, 3], ["remove_key", remove_key, 2, 2], ["slice", slice_values, 2, 3], ["flat_map", flat_map, 2, 2], ["clamp", clamp, 3, 3], ["lerp", lerp, 3, 3], ["sign", sign, 1, 1], ["is_even", even, 1, 1], ["is_odd", odd, 1, 1], ["gcd", gcd, 2, 2], ["lcm", lcm, 2, 2], ["mean", mean, 1, 1], ["median", median, 1, 1], ["variance", variance, 1, 1], ["stdev", stdev, 1, 1], ["sum_by", sum_by, 2, 2], ["min_by", "lambda v, fn: extreme_by(v, fn)", 2, 2], ["max_by", "lambda v, fn: extreme_by(v, fn, True)", 2, 2], ["words", words, 1, 1], ["lines", lines, 1, 1], ["char_at", char_at, 2, 2], ["pad_left", "lambda v, w, *f: pad(v, w, f[0] if f else ' ', True)", 2, 3], ["pad_right", "lambda v, w, *f: pad(v, w, f[0] if f else ' ', False)", 2, 3], ["repeat_text", repeat_text, 2, 2], ["count_text", count_text, 2, 2], ["slice_text", slice_text, 2, 3]]
+    make existing_names := set(interpreter["globals"]["values"])
+    each _item in additions {
+        if (name in existing_names) {
+            continue
+        }
+        make _ := register(name, callback, minimum, maximum)
+        make _ := existing_names["add"](name)
+    }
+}
+
+craft _raise(message) {
+    # py-stmt: raise ReaperRuntimeError(message)
+}

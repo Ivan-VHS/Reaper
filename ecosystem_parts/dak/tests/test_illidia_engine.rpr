@@ -1,0 +1,145 @@
+# Converted from Python: tests/test_illidia_engine.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from dak import illidia_engine as engine
+# class GameWeaveEngineTests(unittest.TestCase)
+craft GameWeaveEngineTests__setUp(self) {
+    # py-assign: self.temporary = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temporary.name)
+    change _tmp_assign := Path(self["temporary"]["name"])
+}
+
+craft GameWeaveEngineTests__tearDown(self) {
+    make _ := self["temporary"]["cleanup"]()
+}
+
+craft GameWeaveEngineTests__sample_plan(self, digest) {
+    yield {"schema": engine["PLAN_SCHEMA"], "game_id": "sample-game", "plan_digest": digest, "runtime_fingerprint": ("b" * 64), "backend": "wine", "host": {"os": "linux", "architecture": "x86_64"}, "graph": [{"id": "runtime", "status": "ready"}]}
+}
+
+craft GameWeaveEngineTests__test_host_inventory_reads_bounded_local_facts(self) {
+    make proc := (self["root"] / "proc")
+    make drm := (self["root"] / "drm")
+    make _ := proc["mkdir"]()
+    make card := ((drm / "card0") / "device")
+    make _ := card["mkdir"](true)
+    make _ := (card / "vendor")["write_text"]("0x10de\n", "ascii")
+    make _ := (card / "device")["write_text"]("0x2684\n", "ascii")
+    make _ := (drm / "renderD128")["mkdir"]()
+    make _ := (proc / "cpuinfo")["write_text"]("processor: 0\nflags: sse sse2 avx\n", "ascii")
+    make _ := (proc / "meminfo")["write_text"]("MemTotal: 8192 kB\n", "ascii")
+    make report := engine["host_capabilities"]("linux", "x86_64", proc, drm)
+    make _ := self["assertEqual"](report["host_architecture"], "x86_64")
+    make _ := self["assertEqual"](report["memory_total_bytes"], (8192 * 1024))
+    make _ := self["assertEqual"](report["cpu_features"], ["avx", "sse", "sse2"])
+    make _ := self["assertEqual"](report["gpu_devices"][0]["vendor"], "0x10de")
+    make _ := self["assertEqual"](report["drm_render_nodes"], ["renderD128"])
+    make _ := self["assertFalse"](report["network_access_performed"])
+    make _ := self["assertFalse"](report["processes_started"])
+}
+
+craft GameWeaveEngineTests__test_runtime_fingerprint_tracks_executable_content(self) {
+    make runtime := (self["root"] / "wine")
+    make _ := runtime["write_bytes"]("b'runtime-one'")
+    make inventory := {"runtimes": [{"id": "wine", "available": true, "command": [str(runtime)], "formats": ["pe"]}]}
+    make first := engine["runtime_fingerprint"](inventory)
+    make _ := runtime["write_bytes"]("b'runtime-two'")
+    make second := engine["runtime_fingerprint"](inventory)
+    make _ := self["assertNotEqual"](first, second)
+}
+
+craft GameWeaveEngineTests__test_gameweave_plan_is_deterministic_and_does_not_claim_gameplay(self) {
+    make binary := {"path": "/games/sample.exe", "format": "PE32+", "architecture": "x86_64", "machine": "0x8664", "sha256": ("a" * 64)}
+    make host := {"host_os": "linux", "host_architecture": "x86_64", "logical_cpu_count": 8, "memory_total_bytes": (((16 * 1024) * 1024) * 1024), "cpu_features": ["sse2"], "gpu_devices": [], "drm_render_nodes": [], "vulkan_loader_found": true}
+    make runtimes := {"runtimes": [{"id": "wine", "available": true, "command": ["/usr/bin/wine"], "formats": ["pe"]}]}
+    make bridge := {"status": "ready", "backend": "wine", "argv": ["/usr/bin/wine", "/games/sample.exe"], "environment": {"WINEPREFIX": "/tmp/illidia/compatdata/sample-game"}, "required_configuration": [], "warnings": []}
+    make first := engine["build_gameweave_plan"]("sample-game", binary, runtimes, host, bridge)
+    make second := engine["build_gameweave_plan"]("sample-game", binary, runtimes, host, bridge)
+    make dna := engine["build_compat_dna"](binary, runtimes, host, bridge)
+    make ledger := engine["build_compatibility_ledger"]("sample-game", dna, first)
+    make _ := self["assertEqual"](first["plan_digest"], second["plan_digest"])
+    make _ := self["assertEqual"](first["status"], "ready-to-review")
+    make _ := self["assertFalse"](first["execution_started"])
+    make _ := self["assertFalse"](first["gameplay_verified"])
+    make _ := self["assertIsNone"](dna["game_compatibility_rating"])
+    make _ := self["assertEqual"](dna["dimensions"]["gameplay"]["status"], "unknown")
+    make _ := self["assertEqual"](ledger["overall"], "NOT_VERIFIED")
+}
+
+craft GameWeaveEngineTests__test_framepulse_computes_frame_time_and_tail_metrics(self) {
+    make report := engine["framepulse_report"]([16.0, 16.0, 17.0, 100.0])
+    make _ := self["assertEqual"](report["sample_count"], 4)
+    make _ := self["assertEqual"](report["frame_time_ms"]["p50"], 16.0)
+    make _ := self["assertEqual"](report["frame_time_ms"]["p99"], 100.0)
+    make _ := self["assertEqual"](report["fps"]["one_percent_low"], 10.0)
+    make _ := self["assertGreater"](report["stutter_fingerprint"]["outlier_count"], 0)
+    make _ := self["assertFalse"](report["game_process_started"])
+    make _ := self["assertFalse"](report["stutter_fingerprint"]["cause_inference_performed"])
+}
+
+craft GameWeaveEngineTests__test_framepulse_rejects_non_finite_and_non_positive_samples(self) {
+    each values in [[], [0.0], [(-1.0)], [float("nan")], [float("inf")], [true]] {
+        # py-with: self.subTest(values=values)
+        # py-with: self.assertRaises(engine.GameWeaveError)
+        make _ := engine["framepulse_report"](values)
+    }
+}
+
+craft GameWeaveEngineTests__test_capsule_snapshot_and_rollback_only_touch_illidia_metadata(self) {
+    make data_root := (self["root"] / "illidia-data")
+    make external_prefix := (self["root"] / "external-prefix")
+    make _ := external_prefix["mkdir"]()
+    make sentinel := (external_prefix / "user.reg")
+    make _ := sentinel["write_text"]("prefix-state", "utf-8")
+    make first := self["sample_plan"](("a" * 64))
+    make second := self["sample_plan"](("c" * 64))
+    make _ := engine["write_runtime_lock"](data_root, "sample-game", first)
+    make snapshot := engine["snapshot_capsule"](data_root, "sample-game")
+    make _ := engine["write_runtime_lock"](data_root, "sample-game", second)
+    make rolled_back := engine["rollback_capsule_metadata"](data_root, "sample-game", snapshot["snapshot_id"])
+    make inspection := engine["inspect_capsule"](data_root, "sample-game")
+    make _ := self["assertTrue"](rolled_back["restored"])
+    make _ := self["assertEqual"](inspection["runtime_lock"]["plan_digest"], first["plan_digest"])
+    make _ := self["assertFalse"](rolled_back["external_prefix_modified"])
+    make _ := self["assertEqual"](sentinel["read_text"]("utf-8"), "prefix-state")
+}
+
+craft GameWeaveEngineTests__test_capsule_rejects_tampered_snapshot(self) {
+    make data_root := (self["root"] / "illidia-data")
+    make _ := engine["write_runtime_lock"](data_root, "sample-game", self["sample_plan"]())
+    make snapshot := engine["snapshot_capsule"](data_root, "sample-game")
+    make snapshot_path := ((((data_root / "capsules") / "sample-game") / "snapshots") / text(snapshot["snapshot_id"]) ++ ".json")
+    make payload := json["loads"](snapshot_path["read_text"]("utf-8"))
+    # py-assign: payload['scope'] = 'full-prefix-snapshot'
+    vary _tmp_assign := "full-prefix-snapshot"
+    make _ := snapshot_path["write_text"](json["dumps"](payload), "utf-8")
+    # py-with: self.assertRaises(engine.GameWeaveError)
+    make _ := engine["rollback_capsule_metadata"](data_root, "sample-game", snapshot["snapshot_id"])
+}
+
+craft GameWeaveEngineTests__test_shader_vault_only_cleans_the_selected_game_cache(self) {
+    make data_root := (self["root"] / "illidia-data")
+    make selected := ((data_root / "shader-cache") / "sample-game")
+    make other := ((data_root / "shader-cache") / "other-game")
+    make _ := selected["mkdir"](true)
+    make _ := other["mkdir"](true)
+    make _ := (selected / "cache.bin")["write_bytes"]("b'selected'")
+    make _ := (other / "cache.bin")["write_bytes"]("b'preserve'")
+    make status := engine["shader_vault_status"](data_root, "sample-game")
+    make cleaned := engine["clean_shader_vault"](data_root, "sample-game")
+    make _ := self["assertEqual"](status["files"], 1)
+    make _ := self["assertTrue"](cleaned["cleaned"])
+    make _ := self["assertFalse"](cleaned["driver_cache_modified"])
+    make _ := self["assertFalse"](selected["exists"]())
+    make _ := self["assertTrue"]((other / "cache.bin")["is_file"]())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

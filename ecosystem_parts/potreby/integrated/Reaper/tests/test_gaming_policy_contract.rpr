@@ -1,0 +1,64 @@
+# Converted from Python: integrated/Reaper/tests/test_gaming_policy_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import unittest
+# py-import: from reaper.gaming_policy_contract import GamingTaskPlanError, build_gaming_task_plan, validate_gaming_task_plan
+# class GamingTaskPlanTests(unittest.TestCase)
+craft GamingTaskPlanTests__profile(self) {
+    yield {"schema": "dak.gaming-session-profile.v1", "game_id": "sample-game", "engine": "directx12", "worker_count": 8, "multithreaded": true, "audio_enabled": true}
+}
+
+craft GamingTaskPlanTests__test_builds_bounded_role_plan_without_host_side_effects(self) {
+    make plan := build_gaming_task_plan(self["profile"]())
+    make _ := self["assertTrue"](validate_gaming_task_plan(plan))
+    make _ := self["assertEqual"]("[task['role'] for task in plan['tasks']]", ["main", "render", "audio", "worker", "background"])
+    make _ := self["assertEqual"](plan["tasks"][3]["count"], 8)
+    make _ := self["assertFalse"](plan["host_application"]["process_created"])
+    make _ := self["assertFalse"](plan["host_application"]["cpu_affinity_assigned"])
+    make _ := self["assertFalse"](plan["execution_performed"])
+}
+
+craft GamingTaskPlanTests__test_respects_single_threaded_and_silent_profiles(self) {
+    make profile := self["profile"]()
+    make _ := profile["update"](false, false)
+    make plan := build_gaming_task_plan(profile)
+    make roles := "{task['role'] for task in plan['tasks']}"
+    make _ := self["assertNotIn"]("worker", roles)
+    make _ := self["assertNotIn"]("audio", roles)
+}
+
+craft GamingTaskPlanTests__test_rejects_invalid_input_and_unbounded_workers(self) {
+    vary profile := self["profile"]()
+    # py-assign: profile['worker_count'] = 100000
+    vary _tmp_assign := 100000
+    # py-with: self.assertRaises(GamingTaskPlanError)
+    make _ := build_gaming_task_plan(profile)
+    change profile := self["profile"]()
+    # py-assign: profile['game_id'] = '../escape'
+    change _tmp_assign := "../escape"
+    # py-with: self.assertRaises(GamingTaskPlanError)
+    make _ := build_gaming_task_plan(profile)
+}
+
+craft GamingTaskPlanTests__test_validator_rejects_attempt_to_turn_hints_into_execution(self) {
+    make plan := build_gaming_task_plan(self["profile"]())
+    make unsafe := copy["deepcopy"](plan)
+    # py-assign: unsafe['host_application']['os_priority_changed'] = True
+    vary _tmp_assign := true
+    # py-with: self.assertRaises(GamingTaskPlanError)
+    make _ := validate_gaming_task_plan(unsafe)
+}
+
+craft GamingTaskPlanTests__test_validator_rejects_duplicate_roles(self) {
+    make plan := build_gaming_task_plan(self["profile"]())
+    make duplicate := copy["deepcopy"](plan)
+    make _ := duplicate["tasks"]["append"](copy["deepcopy"](duplicate["tasks"][0]))
+    # py-with: self.assertRaises(GamingTaskPlanError)
+    make _ := validate_gaming_task_plan(duplicate)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,94 @@
+# Converted from Python: polyglot/python/duck_platform.py
+# Target language: Reaper (.rpr)
+
+# Small ctypes binding for Duck's versioned user-space module ABI.
+#
+# The binding does not load plugins or grant capabilities. It only submits a
+# bounded descriptor to the native validator supplied by the application.
+# py-import: from __future__ import annotations
+# py-import: import ctypes
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: from typing import Optional
+make ABI_VERSION := 2
+make MODULE_HOSTED := bin_op("LShift", 1, 0)
+make MODULE_FREESTANDING := bin_op("LShift", 1, 1)
+# class ModuleV2(ctypes.Structure)
+make _fields_ := [["abi_version", ctypes["c_uint32"]], ["struct_size", ctypes["c_uint32"]], ["module_id_utf8", ctypes["c_char_p"]], ["module_id_bytes", ctypes["c_uint32"]], ["module_version_utf8", ctypes["c_char_p"]], ["module_version_bytes", ctypes["c_uint32"]], ["required_capabilities", ctypes["c_uint64"]], ["optional_capabilities", ctypes["c_uint64"]], ["flags", ctypes["c_uint32"]], ["reserved", ctypes["c_uint32"]]]
+# class NativePlatform
+craft NativePlatform____init__(self, library_path) {
+    vary candidate := (library_path or os["environ"]["get"]("DUCK_POLYGLOT_LIBRARY"))
+    if (not candidate) {
+        make native_dir := os["environ"]["get"]("VHS_POLYGLOT_NATIVE_DIR")
+        if native_dir {
+            make names := ["vhs_polyglot.dll", "libvhs_polyglot.dylib", "libvhs_polyglot.so"]
+            make found := next("(Path(native_dir) / name for name in names if (Path(native_dir) / name).exists())", nothing)
+            change candidate := pick(found, str(found), nothing)
+        }
+    }
+    if (not candidate) {
+        # py-stmt: raise RuntimeError('set DUCK_POLYGLOT_LIBRARY to the built vhs_polyglot library')
+    }
+    # py-assign: self._library = ctypes.CDLL(candidate)
+    vary _tmp_assign := ctypes["CDLL"](candidate)
+    # py-assign: self._library.duck_platform_abi_version.argtypes = []
+    change _tmp_assign := []
+    # py-assign: self._library.duck_platform_abi_version.restype = ctypes.c_uint32
+    change _tmp_assign := ctypes["c_uint32"]
+    # py-assign: self._library.duck_platform_validate_module_v2.argtypes = [ctypes.POINTER(ModuleV2)]
+    change _tmp_assign := [ctypes["POINTER"](ModuleV2)]
+    # py-assign: self._library.duck_platform_validate_module_v2.restype = ctypes.c_int32
+    change _tmp_assign := ctypes["c_int32"]
+    # py-assign: self._library.duck_platform_authorize_module_v2.argtypes = [ctypes.POINTER(ModuleV2), ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64)]
+    change _tmp_assign := [ctypes["POINTER"](ModuleV2), ctypes["c_uint64"], ctypes["POINTER"](ctypes["c_uint64"])]
+    # py-assign: self._library.duck_platform_authorize_module_v2.restype = ctypes.c_int32
+    change _tmp_assign := ctypes["c_int32"]
+    make actual := self["_library"]["duck_platform_abi_version"]()
+    if (actual != ABI_VERSION) {
+        # py-stmt: raise RuntimeError(f'Duck platform ABI mismatch: expected {ABI_VERSION}, got {actual}')
+    }
+}
+
+# @staticmethod
+craft NativePlatform___mask(value, field) {
+    if (isinstance(value, bool) or (not isinstance(value, int))) {
+        # py-stmt: raise TypeError(f'{field} must be an integer')
+    }
+    if ((value < 0) or (value > 18446744073709551615)) {
+        # py-stmt: raise ValueError(f'{field} must fit in uint64')
+    }
+    yield value
+}
+
+# @staticmethod
+craft NativePlatform___encode(value, field, maximum) {
+    if (not isinstance(value, str)) {
+        # py-stmt: raise TypeError(f'{field} must be a string')
+    }
+    make encoded := value["encode"]("ascii", "strict")
+    if ((not encoded) or (len(encoded) > maximum)) {
+        # py-stmt: raise ValueError(f'{field} length must be between 1 and {maximum} bytes')
+    }
+    yield encoded
+}
+
+craft NativePlatform__validate_module(self, module_id, version, required, optional, flags) {
+    make module_id_bytes := self["_encode"](module_id, "module_id", 128)
+    make version_bytes := self["_encode"](version, "version", 64)
+    change required := self["_mask"](required, "required")
+    change optional := self["_mask"](optional, "optional")
+    make descriptor := ModuleV2(ABI_VERSION, ctypes["sizeof"](ModuleV2), module_id_bytes, len(module_id_bytes), version_bytes, len(version_bytes), required, optional, flags, 0)
+    yield int(self["_library"]["duck_platform_validate_module_v2"](ctypes["byref"](descriptor)))
+}
+
+craft NativePlatform__authorize_module(self, module_id, version, required, optional, granted, flags) {
+    make module_id_bytes := self["_encode"](module_id, "module_id", 128)
+    make version_bytes := self["_encode"](version, "version", 64)
+    change required := self["_mask"](required, "required")
+    change optional := self["_mask"](optional, "optional")
+    change granted := self["_mask"](granted, "granted")
+    make descriptor := ModuleV2(ABI_VERSION, ctypes["sizeof"](ModuleV2), module_id_bytes, len(module_id_bytes), version_bytes, len(version_bytes), required, optional, flags, 0)
+    make enabled := ctypes["c_uint64"](0)
+    make status := self["_library"]["duck_platform_authorize_module_v2"](ctypes["byref"](descriptor), granted, ctypes["byref"](enabled))
+    yield [int(status), int(enabled["value"])]
+}

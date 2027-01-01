@@ -1,0 +1,83 @@
+# Converted from Python: tests/test_system_programs_4563.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: import unittest
+# py-import: from collections import Counter
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class DuckSystemPrograms4563Tests(unittest.TestCase)
+# @classmethod
+craft DuckSystemPrograms4563Tests__setUpClass(cls) {
+    # py-assign: cls.catalog = json.loads((ROOT / 'catalogs/duck-system-programs-4563.v1.json').read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"]((ROOT / "catalogs/duck-system-programs-4563.v1.json")["read_text"]("utf-8"))
+    # py-assign: cls.schema = json.loads((ROOT / 'schemas/duck-system-programs-4563.v1.schema.json').read_text(encoding='utf-8'))
+    change _tmp_assign := json["loads"]((ROOT / "schemas/duck-system-programs-4563.v1.schema.json")["read_text"]("utf-8"))
+    # py-assign: cls.source = (ROOT / 'system/programs/reaper/system_programs_4563.rpr').read_text(encoding='utf-8')
+    change _tmp_assign := (ROOT / "system/programs/reaper/system_programs_4563.rpr")["read_text"]("utf-8")
+}
+
+craft DuckSystemPrograms4563Tests__test_exact_size_and_sequential_ids(self) {
+    make programs := self["catalog"]["programs"]
+    make _ := self["assertEqual"](self["catalog"]["schema_id"], "duck.system-programs.4563.v1")
+    make _ := self["assertEqual"](self["catalog"]["system"], "Duck")
+    make _ := self["assertEqual"](self["catalog"]["source_language"], "Reaper")
+    make _ := self["assertEqual"](self["catalog"]["count"], 4563)
+    make _ := self["assertEqual"](len(programs), 4563)
+    make _ := self["assertEqual"]("[p['id'] for p in programs]", "[f'DKSYS-{i:04d}' for i in range(1, 4564)]")
+}
+
+craft DuckSystemPrograms4563Tests__test_unique_names_and_complete_records(self) {
+    make programs := self["catalog"]["programs"]
+    make ids := "[p['id'] for p in programs]"
+    make names := "[p['name'] for p in programs]"
+    make _ := self["assertEqual"](len(ids), len(set(ids)))
+    make _ := self["assertEqual"](len(names), len(set(names)))
+    make required := ["id", "name", "domain", "object", "action", "capability", "effect", "provider", "maturity", "execution", "summary"]
+    each program in programs {
+        # py-with: self.subTest(program=program['id'])
+        make _ := self["assertEqual"](set(program), required)
+        make _ := self["assertIn"](program["effect"], ["read", "write", "privileged"])
+        make _ := self["assertEqual"](program["maturity"], "policy-catalogued")
+        make _ := self["assertEqual"](program["execution"], "native-adapter-required")
+        make _ := self["assertGreaterEqual"](len(program["summary"]), 30)
+    }
+}
+
+craft DuckSystemPrograms4563Tests__test_domain_counts_sum_to_catalogue_size(self) {
+    make counts := Counter("(p['domain'] for p in self.catalog['programs'])")
+    make domain_ids := "[d['id'] for d in self.catalog['domains']]"
+    make _ := self["assertEqual"](len(domain_ids), 23)
+    make _ := self["assertEqual"](len(domain_ids), len(set(domain_ids)))
+    make _ := self["assertEqual"](sum(counts["values"]()), 4563)
+    each domain in self["catalog"]["domains"] {
+        make _ := self["assertEqual"](domain["count"], counts[domain["id"]])
+    }
+}
+
+craft DuckSystemPrograms4563Tests__test_schema_is_versioned_for_exactly_4563(self) {
+    make props := self["schema"]["properties"]
+    make _ := self["assertEqual"](props["schema_id"]["const"], "duck.system-programs.4563.v1")
+    make _ := self["assertEqual"](props["count"]["const"], 4563)
+    make _ := self["assertEqual"](props["programs"]["minItems"], 4563)
+    make _ := self["assertEqual"](props["programs"]["maxItems"], 4563)
+    make _ := self["assertEqual"](props["domains"]["minItems"], 23)
+    make _ := self["assertEqual"](props["domains"]["maxItems"], 23)
+}
+
+craft DuckSystemPrograms4563Tests__test_reaper_exports_one_function_per_catalogue_record(self) {
+    make exports := re["findall"]("^export craft (duck_sys_[0-9]{4}_[a-z0-9_]+)\\(", self["source"], re["MULTILINE"])
+    make _ := self["assertEqual"](len(exports), 4563)
+    make _ := self["assertEqual"](len(exports), len(set(exports)))
+    make rows := re["findall"]("^\\s*\\[\"DKSYS-[0-9]{4}\",", self["source"], re["MULTILINE"])
+    make _ := self["assertEqual"](len(rows), 4563)
+    make _ := self["assertIn"]("duck_sys_0001_boot_handoff_inspect", exports)
+    make _ := self["assertIn"]("duck_sys_0564_boot_telemetry_stream_compare", exports)
+    make _ := self["assertIn"]("duck_sys_4563_compatibility_runtime_observation_forecast", exports)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

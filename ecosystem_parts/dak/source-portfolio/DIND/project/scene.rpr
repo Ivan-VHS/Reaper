@@ -1,0 +1,18 @@
+import "shot.rpr" as shot
+
+# Scene: [scene_id, scene_name, shots].
+export craft scene_valid(scene) {
+    when kind(scene) != "list" or size(scene) != 3 { yield false }
+    when kind(scene[0]) != "text" or size(trim(scene[0])) == 0 { yield false }
+    when kind(scene[1]) != "text" or size(trim(scene[1])) == 0 { yield false }
+    when kind(scene[2]) != "list" { yield false }
+    each item in scene[2] {
+        when not shot.shot_valid(item) { yield false }
+    }
+    yield true
+}
+
+export craft scene_shot_count(scene) {
+    when not scene_valid(scene) { yield -1 }
+    yield len(scene[2])
+}

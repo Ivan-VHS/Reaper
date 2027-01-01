@@ -1,0 +1,35 @@
+# Studio-level AI readiness is included in the DIND startup report.
+# An empty capability set is intentional: the local Reaper source must not
+# invent host services that have not been bound by the application runtime.
+
+import "../reaper/dind_ai_studio.rpr" as ai
+import "../generation/ai_cinema_bridge.rpr" as bridge
+
+export craft ai_readiness_report() {
+    make host := ai["host_preflight"]([])
+    make catalog := ai["provider_task_catalog"]()
+    make bridge_info := bridge["bridge_contract"]()
+    yield [
+        "contract-ready",
+        size(catalog),
+        size(host[1]),
+        host[3],
+        "provider inference, media IO and timeline mutation require explicit host adapters",
+        bridge_info[0]
+    ]
+}
+
+export craft ai_startup_state() {
+    make report := ai_readiness_report()
+    yield [report[0], report[1], report[2], report[3]]
+}
+
+export craft ai_readiness_valid() {
+    make report := ai_readiness_report()
+    yield report[0] == "contract-ready" and report[1] >= 20 and report[2] <= report[3]
+}
+
+export craft ai_startup_message() {
+    make report := ai_readiness_report()
+    yield "AI tasks: " ++ text(report[1]) ++ "; unbound host services: " ++ text(report[2]) ++ "/" ++ text(report[3])
+}

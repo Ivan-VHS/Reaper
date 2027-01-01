@@ -1,0 +1,176 @@
+# Converted from Python: integrated/Reaper/scripts/dependency_audit.py
+# Target language: Reaper (.rpr)
+
+# Inventory direct dependencies and assess lock/pinning hygiene without network access.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import re
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SCHEMA := "repository-dependency-audit.v1"
+make LOCK_NAMES := ["poetry.lock", "uv.lock", "pdm.lock", "pipfile.lock", "package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "vcpkg-lock.json", "conan.lock", "Cargo.lock"]
+make SKIP_PARTS := [".git", ".venv", "venv", "node_modules", "build", "dist", "vendor", ".federation", ".security-audit"]
+make REQ_RE := re["compile"]("^\\s*([A-Za-z0-9_.-]+)\\s*(.*)$")
+make CM_FIND := re["compile"]("(?im)^\\s*find_package\\s*\\(\\s*([A-Za-z0-9_.+-]+)([^)]*)\\)")
+make CM_FETCH := re["compile"]("(?im)^\\s*(?:FetchContent_Declare|ExternalProject_Add)\\s*\\(\\s*([A-Za-z0-9_.+-]+)([^)]*)\\)")
+craft _requirement(name, spec, source) {
+    make exact := bool(re["search"]("(?:==|===)\\s*[A-Za-z0-9_.+-]+", spec))
+    yield {"name": name, "constraint": (spec["strip"]() or "unspecified"), "source": source, "exact_pin": exact}
+}
+
+craft audit(root) {
+    vary items := []
+    make lockfiles := []
+    each path in root["rglob"]("*") {
+        if ((not path["is_file"]()) or any("(part in SKIP_PARTS for part in path.relative_to(root).parts)")) {
+            continue
+        }
+        make rel := path["relative_to"](root)["as_posix"]()
+        make name := path["name"]["casefold"]()
+        if (name in LOCK_NAMES) {
+            make _ := lockfiles["append"](rel)
+        }
+        if (name["startswith"]("requirements") and (path["suffix"] == ".txt")) {
+            # py-try
+            each line in path["read_text"]("utf-8")["splitlines"]() {
+                change line := line["strip"]()
+                if ((not line) or line["startswith"](["#", "-", "git+", "http:", "https:"])) {
+                    continue
+                }
+                vary match_py := REQ_RE["match"](line)
+                if match_py {
+                    make _ := items["append"](_requirement(match_py["group"](1), match_py["group"](2), rel))
+                }
+            }
+            # py-except (OSError, UnicodeDecodeError)
+            # pass
+        } else {
+            if (name == "pyproject.toml") {
+                # py-try
+                # py-import: import tomllib
+                vary data := tomllib["loads"](path["read_text"]("utf-8"))
+                make project := data["get"]("project", {})
+                each requirement in project["get"]("dependencies", []) {
+                    vary match_py := REQ_RE["match"](requirement)
+                    if match_py {
+                        make _ := items["append"](_requirement(match_py["group"](1), match_py["group"](2), rel))
+                    }
+                }
+                each _item in project["get"]("optional-dependencies", {})["items"]() {
+                    each requirement in requirements {
+                        vary match_py := REQ_RE["match"](requirement)
+                        if match_py {
+                            make _ := items["append"](_requirement(match_py["group"](1), match_py["group"](2), text(rel) ++ " [" ++ text(group) ++ "]"))
+                        }
+                    }
+                }
+                each requirement in data["get"]("build-system", {})["get"]("requires", []) {
+                    vary match_py := REQ_RE["match"](requirement)
+                    if match_py {
+                        make _ := items["append"](_requirement(match_py["group"](1), match_py["group"](2), text(rel) ++ " [build-system]"))
+                    }
+                }
+                # py-except (OSError, UnicodeDecodeError, ValueError, ImportError)
+                # pass
+            } else {
+                if (name == "package.json") {
+                    # py-try
+                    vary data := json["loads"](path["read_text"]("utf-8"))
+                    each section in ["dependencies", "devDependencies", "optionalDependencies"] {
+                        each _item in data["get"](section, {})["items"]() {
+                            make _ := items["append"](_requirement(dep, str(version), text(rel) ++ " [" ++ text(section) ++ "]"))
+                        }
+                    }
+                    # py-except (OSError, UnicodeDecodeError, json.JSONDecodeError)
+                    # pass
+                } else {
+                    if (name == "vcpkg.json") {
+                        # py-try
+                        vary data := json["loads"](path["read_text"]("utf-8"))
+                        each dep in data["get"]("dependencies", []) {
+                            if isinstance(dep, str) {
+                                make _ := items["append"](_requirement(dep, "unspecified", rel))
+                            } else {
+                                if isinstance(dep, dict) {
+                                    make _ := items["append"](_requirement(str(dep["get"]("name", "unknown")), str(dep["get"]("version>=", "")), rel))
+                                }
+                            }
+                        }
+                        # py-except (OSError, UnicodeDecodeError, json.JSONDecodeError)
+                        # pass
+                    } else {
+                        if (name == "conanfile.txt") {
+                            # py-try
+                            vary active := false
+                            each line in path["read_text"]("utf-8")["splitlines"]() {
+                                change line := line["strip"]()
+                                if line["startswith"]("[") {
+                                    change active := (line["casefold"]() == "[requires]")
+                                } else {
+                                    if (active and line and (not line["startswith"]("#"))) {
+                                        make parts := line["split"]("/", 1)
+                                        make _ := items["append"](_requirement(parts[0], pick((len(parts) == 2), parts[1], "unspecified"), rel))
+                                    }
+                                }
+                            }
+                            # py-except (OSError, UnicodeDecodeError)
+                            # pass
+                        } else {
+                            if (name == "cmakelists.txt") {
+                                # py-try
+                                make content := path["read_text"]("utf-8")
+                                each match_py in CM_FIND["finditer"](content) {
+                                    # py-assign: package, args = (match.group(1), match.group(2).strip())
+                                    vary _tmp_assign := [match_py["group"](1), match_py["group"](2)["strip"]()]
+                                    make package := _tmp_assign[0]
+                                    make args := _tmp_assign[1]
+                                    make version := pick((args and (not args["startswith"]("REQUIRED"))), args["split"]()[0], "unspecified")
+                                    make _ := items["append"](_requirement(package, version, (rel + " [find_package]")))
+                                }
+                                each match_py in CM_FETCH["finditer"](content) {
+                                    # py-assign: package, args = (match.group(1), match.group(2))
+                                    vary _tmp_assign := [match_py["group"](1), match_py["group"](2)]
+                                    make package := _tmp_assign[0]
+                                    make args := _tmp_assign[1]
+                                    make pinned := bool(re["search"]("\\bGIT_TAG\\s+(?:[0-9a-f]{40}|v?\\d+\\.\\d+(?:\\.\\d+)?)", args))
+                                    make _ := items["append"]({"name": package, "constraint": pick(pinned, "commit/tag pinned", "unversioned source"), "source": (rel + " [FetchContent]"), "exact_pin": pinned})
+                                }
+                                # py-except (OSError, UnicodeDecodeError)
+                                # pass
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    make unique := {}
+    each item in items {
+        # py-assign: unique[item['name'].casefold(), item['constraint'], item['source']] = item
+        vary _tmp_assign := item
+    }
+    change items := sorted(unique["values"](), "lambda item: (item['name'].casefold(), item['source'])")
+    make unpinned := sum("(1 for item in items if not item['exact_pin'])")
+    make pin_score := pick((not items), 100, max(0, round(((100 * (len(items) - unpinned)) / len(items)))))
+    yield {"schema": SCHEMA, "dependency_count": len(items), "unpinned_count": unpinned, "lockfiles": sorted(set(lockfiles)), "lockfile_present": bool(lockfiles), "pin_hygiene_score": pin_score, "dependencies": items, "limitations": "Offline inventory and pin-hygiene check only; it does not query a vulnerability database or prove packages are vulnerability-free."}
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--root", Path, Path["cwd"]())
+    make _ := parser["add_argument"]("--output", Path)
+    make args := parser["parse_args"]()
+    make report := audit(args["root"]["resolve"]())
+    make rendered := (json["dumps"](report, false, 2) + "\n")
+    if args["output"] {
+        make _ := args["output"]["parent"]["mkdir"](true, true)
+        make _ := args["output"]["write_text"](rendered, "utf-8")
+    }
+    emit rendered
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

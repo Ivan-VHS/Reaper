@@ -1,0 +1,101 @@
+# Converted from Python: integrated/Reaper/reaper/mood.py
+# Target language: Reaper (.rpr)
+
+# Mood modifier vocabulary and normalized function contracts for Reaper.
+# py-import: from __future__ import annotations
+# py-import: from typing import Any, Iterable
+make SUPER_MODIFIERS := frozenset(["super", "ultra", "hyper", "mega", "supreme", "overdrive", "hypersonic", "colossal", "mammoth", "titan", "titanic", "monumental", "gargantuan", "cosmic", "astral", "celestial", "transcendent", "godlike", "mythic", "legendary", "epic", "heroic", "unstoppable", "invincible", "relentless", "ferocious", "furious", "blazing", "scorching", "volcanic", "seismic", "thunderous", "booming", "crushing", "heavyweight", "maximum", "maxed", "peak", "apex", "zenith", "prime", "sovereign", "alpha", "omega", "supercharged", "turbocharged", "amplified", "magnified", "high-voltage", "electric", "untamed"])
+make SAD_MODIFIERS := frozenset(["sad", "melancholic", "melancholy", "sorrowful", "mournful", "woeful", "gloomy", "somber", "bleak", "dismal", "dreary", "forlorn", "desolate", "lonely", "lonesome", "isolated", "hollow", "empty", "numb", "heartbroken", "anguished", "grief-stricken", "tearful", "weeping", "wistful", "nostalgic", "regretful", "remorseful", "heavy-hearted", "downcast", "dejected", "despondent", "hopeless", "melancholia", "dirge-like", "elegiac", "lamenting", "plaintive", "bittersweet", "fading", "dim", "shadowed", "ashy", "cold", "frostbitten", "rain-soaked", "midnight", "brooding", "sullen", "morose", "tragic"])
+make HAPPY_MODIFIERS := frozenset(["happy", "joyful", "joyous", "cheerful", "merry", "jovial", "gleeful", "elated", "euphoric", "ecstatic", "blissful", "radiant", "sunny", "sunlit", "bright", "luminous", "beaming", "bubbly", "buoyant", "upbeat", "uplifting", "exuberant", "vibrant", "lively", "sprightly", "playful", "carefree", "lighthearted", "breezy", "warm", "golden", "festive", "celebratory", "jubilant", "triumphant", "hopeful", "optimistic", "grateful", "serene", "content", "tranquil", "peppy", "perky", "zesty", "sparkling", "shimmering", "feel-good", "heartwarming", "spirited", "vivacious", "sun-drenched"])
+make COMPOUND_MODIFIERS := frozenset(["superhappy", "supersad"])
+make MOOD_MODIFIERS := bin_op("BitOr", bin_op("BitOr", bin_op("BitOr", SUPER_MODIFIERS, SAD_MODIFIERS), HAPPY_MODIFIERS), COMPOUND_MODIFIERS)
+make _RESULT_EXPECTATIONS := {"truthy": "a truthy value", "falsy": "a falsy value", "boolean": "a Boolean value", "true": "the Boolean value true", "false": "the Boolean value false"}
+craft is_mood_modifier(word) {
+    # Return whether a spelling is one of the exact registered modifiers.
+    yield (isinstance(word, str) and (word in MOOD_MODIFIERS))
+}
+
+craft mood_modifier_family(word) {
+    # Return the stable family name for a registered mood descriptor.
+    if (not isinstance(word, str)) {
+        yield nothing
+    }
+    if (word in COMPOUND_MODIFIERS) {
+        yield "compound"
+    }
+    if (word in SUPER_MODIFIERS) {
+        yield "intensity"
+    }
+    if (word in SAD_MODIFIERS) {
+        yield "negative"
+    }
+    if (word in HAPPY_MODIFIERS) {
+        yield "positive"
+    }
+    yield nothing
+}
+
+craft build_mood_profile(modifiers) {
+    # Normalize modifiers without coercing or changing returned values.
+    make words := tuple(modifiers)
+    if (len(words) > 8) {
+        # py-stmt: raise ValueError('a function may have at most eight mood modifiers')
+    }
+    if any("(not is_mood_modifier(word) for word in words)") {
+        # py-stmt: raise ValueError('unknown mood modifier')
+    }
+    if (len(set(words)) != len(words)) {
+        # py-stmt: raise ValueError('a mood modifier cannot be repeated')
+    }
+    make expanded := []
+    each word in words {
+        if (word == "superhappy") {
+            make _ := expanded["extend"](["super", "happy"])
+        } else {
+            if (word == "supersad") {
+                make _ := expanded["extend"](["super", "sad"])
+            } else {
+                make _ := expanded["append"](word)
+            }
+        }
+    }
+    make intensity := "[word for word in expanded if word in SUPER_MODIFIERS]"
+    make positive := "[word for word in expanded if word in HAPPY_MODIFIERS]"
+    make negative := "[word for word in expanded if word in SAD_MODIFIERS]"
+    if (len(intensity) > 1) {
+        # py-stmt: raise ValueError('choose only one intensity modifier')
+    }
+    if (positive and negative) {
+        # py-stmt: raise ValueError('positive and negative mood modifiers cannot be combined')
+    }
+    vary result_contract := nothing
+    make has_super := ("super" in expanded)
+    make has_happy := ("happy" in expanded)
+    make has_sad := ("sad" in expanded)
+    if (has_super and has_happy) {
+        change result_contract := "true"
+    } else {
+        if (has_super and has_sad) {
+            change result_contract := "false"
+        } else {
+            if has_super {
+                change result_contract := "boolean"
+            } else {
+                if has_happy {
+                    change result_contract := "truthy"
+                } else {
+                    if has_sad {
+                        change result_contract := "falsy"
+                    }
+                }
+            }
+        }
+    }
+    make valence := pick(positive, "positive", pick(negative, "negative", nothing))
+    yield {"schema": "reaper.mood-profile.v1", "modifiers": list(words), "intensity": pick(intensity, intensity[0], nothing), "valence": valence, "descriptors": "[word for word in words if word in SAD_MODIFIERS or word in HAPPY_MODIFIERS or word in COMPOUND_MODIFIERS]", "result_contract": result_contract}
+}
+
+craft result_contract_expectation(contract) {
+    # Return a readable expectation for a known result contract.
+    yield _RESULT_EXPECTATIONS["get"](contract, "a valid result")
+}

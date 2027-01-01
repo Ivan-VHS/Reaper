@@ -1,0 +1,84 @@
+# Converted from Python: integrated/Reaper/tests/test_syntax_distribution.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: import plistlib
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["parents"][1]
+make VSCODE := ((ROOT / "editors") / "vscode")
+# class ReaperSyntaxDistributionTests(unittest.TestCase)
+craft ReaperSyntaxDistributionTests__test_reaper_grammar_is_valid_textmate_json(self) {
+    make grammar := json["loads"](((VSCODE / "syntaxes") / "reaper.tmLanguage.json")["read_text"]("utf-8"))
+    make _ := self["assertEqual"](grammar["scopeName"], "source.reaper")
+    make _ := self["assertIn"]("#comments", grammar["patterns"][0]["include"])
+    make repository := grammar["repository"]
+    make _ := self["assertIn"]("#", repository["comments"]["patterns"][0]["match"])
+    each _item in [["declarations", "keyword.declaration.reaper"], ["control", "keyword.control.reaper"], ["imports", "keyword.import.reaper"], ["reserved", "keyword.other.reserved.reaper"]] {
+        make _ := self["assertEqual"](repository[group]["patterns"][0]["name"], scope)
+    }
+}
+
+craft ReaperSyntaxDistributionTests__test_vscode_preserves_reaper_most_file_ownership_and_uses_reaper_grammar(self) {
+    make package := json["loads"]((VSCODE / "package.json")["read_text"]("utf-8"))
+    make languages := "{item['id']: item for item in package['contributes']['languages']}"
+    make _ := self["assertEqual"](languages["most"]["extensions"], [".rpr", ".most"])
+    make grammars := "{item['language']: item for item in package['contributes']['grammars']}"
+    make _ := self["assertEqual"](grammars["most"]["scopeName"], "source.reaper")
+    make _ := self["assertTrue"]((VSCODE / grammars["most"]["path"]["removeprefix"]("./"))["is_file"]())
+}
+
+craft ReaperSyntaxDistributionTests__test_ghost_cable_theme_is_registered_and_has_distinct_token_colors(self) {
+    make package := json["loads"]((VSCODE / "package.json")["read_text"]("utf-8"))
+    make themes := "{item['label']: item for item in package['contributes']['themes']}"
+    make entry := themes["Reaper — Ghost & Cable"]
+    make theme := json["loads"]((VSCODE / entry["path"]["removeprefix"]("./"))["read_text"]("utf-8"))
+    make _ := self["assertEqual"](theme["colors"]["editor.background"], "#080E14")
+    make scopes := "{scope for rule in theme['tokenColors'] for scope in (rule['scope'] if isinstance(rule['scope'], list) else [rule['scope']])}"
+    make _ := self["assertIn"]("keyword.control.reaper", scopes)
+    make _ := self["assertIn"]("keyword.declaration.reaper", scopes)
+    make _ := self["assertIn"]("keyword.import.reaper", scopes)
+    make _ := self["assertTrue"](theme["semanticHighlighting"])
+}
+
+craft ReaperSyntaxDistributionTests__test_browser_extension_is_local_and_references_existing_scripts(self) {
+    make folder := ((ROOT / "editors") / "browser")
+    make manifest := json["loads"]((folder / "manifest.json")["read_text"]("utf-8"))
+    make _ := self["assertEqual"](manifest["manifest_version"], 3)
+    make scripts := manifest["content_scripts"][0]
+    each path in (scripts["js"] + scripts["css"]) {
+        make _ := self["assertTrue"]((folder / path)["is_file"]())
+    }
+    make source := (folder / "content.js")["read_text"]("utf-8")
+    make _ := self["assertNotIn"]("fetch(", source)
+    make _ := self["assertNotIn"]("XMLHttpRequest", source)
+    make _ := self["assertIn"]("reaper-token-control", source)
+}
+
+craft ReaperSyntaxDistributionTests__test_terminal_and_legacy_editor_adapters_are_present(self) {
+    each path in [(((ROOT / "editors") / "pygments") / "reaper_lexer.py"), (((ROOT / "editors") / "pygments") / "highlight_reaper.py"), (((ROOT / "editors") / "textmate") / "Reaper-Ghost-Cable.tmTheme"), ((((ROOT / "editors") / "vim") / "colors") / "reaper-ghost-cable.vim"), (((ROOT / "editors") / "sublime") / "Reaper.sublime-syntax"), ((((ROOT / "editors") / "vim") / "syntax") / "reaper.vim"), ((((ROOT / "editors") / "vim") / "ftdetect") / "reaper.vim")] {
+        make _ := self["assertTrue"](path["is_file"](), str(path))
+    }
+}
+
+craft ReaperSyntaxDistributionTests__test_textmate_theme_is_valid_and_uses_the_same_dark_palette(self) {
+    make theme_path := (((ROOT / "editors") / "textmate") / "Reaper-Ghost-Cable.tmTheme")
+    make theme := plistlib["loads"](theme_path["read_bytes"]())
+    make _ := self["assertEqual"](theme["name"], "Reaper — Ghost & Cable")
+    make settings := theme["settings"]
+    make _ := self["assertTrue"](any("(item.get('settings', {}).get('background') == '#080E14' for item in settings)"))
+    make _ := self["assertTrue"](any("('keyword.control.reaper' in item.get('scope', '') for item in settings)"))
+    make _ := self["assertTrue"](any("('keyword.import.reaper' in item.get('scope', '') for item in settings)"))
+}
+
+craft ReaperSyntaxDistributionTests__test_language_description_does_not_claim_repo_local_github_registration(self) {
+    make documentation := ((ROOT / "docs") / "REAPER_SYNTAX_DISTRIBUTION.md")["read_text"]("utf-8")
+    make _ := self["assertRegex"](documentation, re["compile"]("GitHub does not load an arbitrary", re["IGNORECASE"]))
+    make _ := self["assertIn"]("upstream contribution", documentation)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

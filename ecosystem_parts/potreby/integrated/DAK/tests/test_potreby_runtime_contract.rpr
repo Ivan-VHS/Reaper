@@ -1,0 +1,45 @@
+# Converted from Python: integrated/DAK/tests/test_potreby_runtime_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from jsonschema import Draft202012Validator
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make PROJECT := ((ROOT / "projects") / "potreby")
+craft read_json(path) {
+    yield json["loads"](path["read_text"]("utf-8"))
+}
+
+# class PotrebyRuntimeContractTests(unittest.TestCase)
+craft PotrebyRuntimeContractTests__test_asset_manifest_is_strict_and_matches_the_two_fighters(self) {
+    make manifest := read_json(((PROJECT / "assets") / "assets.v1.json"))
+    make schema := read_json(((PROJECT / "schemas") / "assets.v1.schema.json"))
+    make roster := read_json(((PROJECT / "data") / "fighters.v1.json"))
+    make _ := Draft202012Validator["check_schema"](schema)
+    make _ := Draft202012Validator(schema)["validate"](manifest)
+    make _ := self["assertEqual"]("{x['key'] for x in manifest['sprites']}", "{x['sprite_key'] for x in roster['fighters']}")
+    make _ := self["assertEqual"]("{x['fighter_id'] for x in manifest['sprites']}", ["ivan", "mora"])
+    make _ := self["assertTrue"](all("(x['status'] == 'awaiting_source_art' for x in manifest['sprites'])"))
+}
+
+craft PotrebyRuntimeContractTests__test_duck_manifest_registers_only_the_verified_replay_handler(self) {
+    make manifest := read_json(((PROJECT / "os") / "app.manifest.v1.json"))
+    make schema := read_json(((PROJECT / "os") / "app.manifest.v1.schema.json"))
+    make _ := Draft202012Validator["check_schema"](schema)
+    make _ := Draft202012Validator(schema)["validate"](manifest)
+    make _ := self["assertEqual"](manifest["file_associations"], [{"extension": ".rpl", "operation": "replay.load"}])
+    make _ := self["assertEqual"](manifest["updates"]["integrity"], "sha256")
+    make _ := self["assertTrue"](manifest["updates"]["rollback"])
+    make _ := self["assertFalse"](manifest["scheduling"]["elevate_privileges"])
+}
+
+craft PotrebyRuntimeContractTests__test_unimplemented_mod_and_palette_importers_are_not_advertised(self) {
+    make extensions := "{x['extension'] for x in read_json(PROJECT / 'os' / 'app.manifest.v1.json')['file_associations']}"
+    make _ := self["assertEqual"](extensions, [".rpl"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

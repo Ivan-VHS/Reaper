@@ -1,0 +1,32 @@
+# Bounded frame scheduler and exact frame-deadline contract.
+
+export craft resolve_scheduler_plan(media, host) {
+    when media["has_video"] != true {
+        yield ["NOT_APPLICABLE", {"schema": "noi.scheduler-plan.v2", "reason": "source has no video frames"}]
+    }
+    when kind(media["fps_num"]) != "number" or kind(media["fps_den"]) != "number" or media["fps_num"] < 1 or media["fps_den"] < 1 {
+        yield ["BLOCKED", {"code": "NOI-SCHEDULER-001", "reason": "scheduler requires a valid exact source frame rate"}]
+    }
+
+    vary queue_depth := 2
+    when kind(host["gpu_queue_depth"]) == "number" and host["gpu_queue_depth"] >= 3 {
+        change queue_depth := 3
+    }
+    when kind(host["gpu_queue_depth"]) == "number" and host["gpu_queue_depth"] >= 4 {
+        change queue_depth := 4
+    }
+
+    yield ["READY", {
+        "schema": "noi.scheduler-plan.v2",
+        "frame_budget_ns_numerator": 1000000000 * media["fps_den"],
+        "frame_budget_ns_denominator": media["fps_num"],
+        "decode_queue_depth": queue_depth,
+        "render_queue_depth": queue_depth,
+        "deadline_clock": "monotonic",
+        "backpressure": "bounded",
+        "video_overload": "drop-oldest-unpresented-frame",
+        "audio_overload": "preserve-audio-and-report-underrun",
+        "optional_stage_order": ["neural_upscale", "frame_interpolation", "secondary_visualization"],
+        "telemetry": "bounded-ring-with-explicit-drop-counter"
+    }]
+}

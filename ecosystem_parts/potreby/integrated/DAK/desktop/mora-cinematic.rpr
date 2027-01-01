@@ -1,0 +1,293 @@
+# Converted from JavaScript: integrated/DAK/desktop/mora-cinematic.js
+# Target language: Reaper (.rpr)
+
+# js: (() => {
+  # js: "use strict";
+  make shell := document.getElementById("shell")
+  make workspace := shell&&shell.querySelector(".workspace")
+  make topbar := shell&&shell.querySelector(".topbar")
+  # js: if(!shell||!workspace||!topbar)return;
+
+  make STORAGE := "dak.mora.desktop.v1"
+  make TASKS := "dak.mora.desktop.tasks.v1"
+  make wallpapers := [
+    # js: ["mora-expedition","Экспедиция за горизонтом","00-mora-expedition.svg"],
+    # js: ["quiet-orbit","Тихая орбита","01-quiet-orbit.svg"],
+    # js: ["soft-eclipse","Мягкое затмение","02-soft-eclipse.svg"],
+    # js: ["asteroid-survey","Карта астероидов","03-asteroid-survey.svg"],
+    # js: ["deep-field","Глубокое поле","04-deep-field.svg"],
+    # js: ["monolith-geometry","Геометрия монолита","05-monolith-geometry.svg"],
+    # js: ["lunar-contours","Лунные контуры","06-lunar-contours.svg"],
+    # js: ["binary-horizon","Двойной горизонт","07-binary-horizon.svg"],
+    # js: ["navigation-mesh","Навигационная сетка","08-navigation-mesh.svg"],
+    # js: ["signal-circuit","Тихая схема","09-signal-circuit.svg"],
+    # js: ["nebula-drift","Туманность","10-nebula-drift.svg"],
+    # js: ["solar-compass","Солнечный компас","11-solar-compass.svg"],
+    # js: ["dark-matter","Тёмная материя","12-dark-matter.svg"]
+  # js: ];
+  make apps := [
+    # js: {name:"Файлы",note:"Локальные документы",symbol:"▤",category:"Работа"},
+    # js: {name:"Reaper",note:"Язык и Studio",symbol:"⌘",category:"Разработка"},
+    # js: {name:"Pytyliki",note:"Processor Lab",symbol:"◫",category:"Разработка"},
+    # js: {name:"OPlague",note:"Устройства и драйверы",symbol:"◈",category:"Разработка"},
+    # js: {name:"VentuSample",note:"Аудио и сэмплы",symbol:"♫",category:"Медиа"},
+    # js: {name:"Новости",note:"Вечерний курьер",symbol:"▥",category:"Медиа"},
+    # js: {name:"Kaskad",note:"Математическая среда",symbol:"∑",category:"Разработка"},
+    # js: {name:"MEMENTO",note:"Задачи и заметки",symbol:"◷",category:"Работа"},
+    # js: {name:"SAM",note:"GitHub Gatehouse",symbol:"⌁",category:"Разработка"},
+    # js: {name:"Kungen",note:"Учебная среда",symbol:"✳",category:"Работа"},
+    # js: {name:"Illidia",note:"Игровая библиотека",symbol:"♜",category:"Медиа"},
+    # js: {name:"Система",note:"Инструменты DAK",symbol:"⚙",category:"Система"},
+    # js: {name:"Настройки",note:"Тема и поведение",symbol:"◉",category:"Система"},
+    # js: {name:"Приложения",note:"Каталог DAK",symbol:"▦",category:"Система"},
+    # js: {name:"Unify",note:"Профили и службы",symbol:"⛭",category:"Система"}
+  # js: ];
+  vary state := loadState()
+  vary tasks := loadTasks()
+  vary activeCategory := "Работа"
+  vary calendarMonth := new Date()
+  # js: calendarMonth.setDate(1);
+
+  craft loadState() {
+    # js: try{
+      make saved := JSON.parse(localStorage.getItem(STORAGE)||"nothing")
+      yield {
+        # js: wallpaper:wallpapers.some(w=>w[0]===saved?.wallpaper)?saved.wallpaper:"mora-expedition",
+        # js: space:Number.isInteger(saved?.space)&&saved.space>=1&&saved.space<=3?saved.space:1
+      }
+    # js: }catch(_){return {wallpaper:"mora-expedition",space:1};}
+  }
+  craft saveState() {
+  craft loadTasks() {
+    # js: try{
+      make saved := JSON.parse(localStorage.getItem(TASKS)||"[]")
+      # js: if(!Array.isArray(saved))return [];
+      yield saved.filter(x=>x&&typeof x.text==="string").slice(0,30).map(x=>({id:String(x.id||""),text:x.text.slice(0,120),done:Boolean(x.done)}))
+    # js: }catch(_){return [];}
+  }
+  craft saveTasks() {
+  make stage := document.createElement("section")
+  # js: stage.className="mora-stage";
+  # js: stage.id="moraDesktopStage";
+  # js: stage.setAttribute("aria-label","Рабочий стол MORA");
+  # js: stage.innerHTML=`
+    # js: <div class="mora-backdrop" aria-hidden="true"></div><div class="mora-atmosphere" aria-hidden="true"></div>
+    # js: <div class="mora-canvas-label"><i></i> DAK / MORA <span>·</span> PERSONAL WORKSPACE</div>
+    # js: <div class="mora-desktop-icons" id="moraDesktopIcons" aria-label="Ярлыки рабочего стола"></div>
+    # js: <aside class="mora-widget-rail" aria-label="Виджеты рабочего пространства">
+      # js: <section class="mora-widget" aria-labelledby="moraClockTitle">
+        # js: <div class="mora-widget-head"><h2 class="mora-widget-title" id="moraClockTitle"><span>◷</span>Локальное время</h2><span class="mora-widget-kicker">EUROPE / KYIV</span></div>
+        # js: <div class="mora-clock-row"><div><p class="mora-clock" id="moraClock">--:--</p><p class="mora-clock-date" id="moraClockDate">Дата</p></div><span class="mora-clock-zone">КИЕВ</span></div>
+      # js: </section>
+      # js: <section class="mora-widget" aria-labelledby="moraSystemTitle">
+        # js: <div class="mora-widget-head"><h2 class="mora-widget-title" id="moraSystemTitle"><span>◈</span>Среда DAK</h2><span class="mora-widget-kicker">HOST PREVIEW</span></div>
+        # js: <div class="mora-status-grid">
+          # js: <div class="mora-status-cell"><small>ОКНО</small><strong id="moraViewport">—</strong></div>
+          # js: <div class="mora-status-cell"><small>МАСШТАБ</small><strong id="moraScale">—</strong></div>
+          # js: <div class="mora-status-cell"><small>СЕССИЯ</small><strong>LOCAL UI</strong></div>
+          # js: <div class="mora-status-cell"><small>ЯДРО</small><strong>NOT ATTACHED</strong></div>
+        # js: </div>
+        # js: <p class="mora-kernel-note"><i></i><span>Это визуальная оболочка-предпросмотр. Показатели CPU/RAM и состояние kernel compositor здесь не имитируются.</span></p>
+      # js: </section>
+      # js: <section class="mora-widget" aria-labelledby="moraTasksTitle">
+        # js: <div class="mora-widget-head"><h2 class="mora-widget-title" id="moraTasksTitle"><span>✓</span>Мои задачи</h2><button class="mora-task-add" id="moraTaskAdd" type="button" aria-label="Добавить задачу">＋</button></div>
+        # js: <div class="mora-task-list" id="moraTaskList"></div>
+      # js: </section>
+      # js: <section class="mora-widget" aria-labelledby="moraCalendarTitle">
+        # js: <div class="mora-calendar-head"><h2 class="mora-widget-title" id="moraCalendarTitle"><span>▦</span>Календарь</h2><div class="mora-calendar-controls"><button type="button" id="moraMonthPrev" aria-label="Предыдущий месяц">‹</button><button type="button" id="moraMonthNext" aria-label="Следующий месяц">›</button></div></div>
+        # js: <div class="mora-calendar-month" id="moraCalendarMonth"></div>
+        # js: <div class="mora-calendar-grid" id="moraCalendarGrid"></div>
+        # js: <div class="mora-calendar-foot"><span>Локальный календарный вид</span><span id="moraCalendarToday"></span></div>
+      # js: </section>
+    # js: </aside>
+    # js: <button class="mora-wallpaper-button" id="moraWallpaperToggle" type="button"><span>✧</span> Обои и атмосфера</button>
+    # js: <section class="mora-wallpaper-popover" id="moraWallpaperPopover" aria-label="Выбор обоев" hidden>
+      # js: <div class="mora-wallpaper-head"><strong>Коллекция MORA · 13 сцен</strong><button type="button" id="moraWallpaperClose" aria-label="Закрыть">×</button></div>
+      # js: <div class="mora-wallpaper-grid" id="moraWallpaperGrid"></div>
+    # js: </section>
+    # js: <section class="mora-launcher" id="moraLauncher" aria-label="Меню приложений" hidden>
+      # js: <nav class="mora-launcher-nav" id="moraLauncherCategories"></nav>
+      # js: <div class="mora-launcher-list"><h3 id="moraLauncherHeading">Приложения</h3><input class="mora-launcher-search" id="moraLauncherSearch" type="search" placeholder="Найти приложение…" aria-label="Поиск приложений"><div id="moraLauncherApps"></div></div>
+    # js: </section>
+    # js: <div class="mora-dock-zone">
+      # js: <nav class="mora-dock" aria-label="Избранные приложения">
+        # js: <button type="button" class="mora-dock-button mora-dock-home" id="moraLauncherButton" aria-label="Открыть меню" title="Меню приложений">◉</button>
+        # js: <span class="mora-dock-separator"></span>
+        # js: <button type="button" class="mora-dock-button" data-mora-app="Файлы" title="Файлы" aria-label="Файлы">▤<small></small></button>
+        # js: <button type="button" class="mora-dock-button" data-mora-app="Reaper" title="Reaper" aria-label="Reaper">⌘<small></small></button>
+        # js: <button type="button" class="mora-dock-button" data-mora-app="Pytyliki" title="Pytyliki" aria-label="Pytyliki">◫<small></small></button>
+        # js: <button type="button" class="mora-dock-button" data-mora-app="VentuSample" title="VentuSample" aria-label="VentuSample">♫<small></small></button>
+        # js: <button type="button" class="mora-dock-button" data-mora-app="Kaskad" title="Kaskad" aria-label="Kaskad">∑<small></small></button>
+        # js: <button type="button" class="mora-dock-button" id="moraSearchButton" title="Поиск" aria-label="Поиск">⌕</button>
+      # js: </nav>
+      # js: <div class="mora-space-switcher" aria-label="Предпросмотр рабочих пространств">
+        # js: <button class="mora-space-button" type="button" data-mora-space="1" aria-pressed="true">1</button>
+        # js: <button class="mora-space-button" type="button" data-mora-space="2" aria-pressed="false">2</button>
+        # js: <button class="mora-space-button" type="button" data-mora-space="3" aria-pressed="false">3</button>
+      # js: </div>
+    # js: </div>
+    # js: <div class="mora-toast" id="moraToast" role="status" aria-live="polite"></div>`;
+  # js: workspace.prepend(stage);
+
+  make tabs := document.createElement("nav")
+  # js: tabs.className="mora-top-tabs";tabs.setAttribute("aria-label","Разделы рабочего стола");
+  # js: tabs.innerHTML='<button class="mora-top-tab" type="button" data-mora-tab="desktop" aria-current="page">Рабочий стол</button><button class="mora-top-tab" type="button" data-mora-tab="spaces">Пространства</button><button class="mora-top-tab" type="button" data-mora-tab="apps">Приложения</button>';
+  make topActions := topbar.querySelector(".top-actions")
+  # js: if(topActions)topbar.insertBefore(tabs,topActions);else topbar.append(tabs);
+
+  make iconHost := stage.querySelector("#moraDesktopIcons")
+  make shortcuts := [["Файлы","Документы и папки","▤","gold"],["Reaper","Язык и Studio","⌘"],["Illidia","Игровая библиотека","♜"],["Pytyliki","Processor Lab","◫"],["VentuSample","Sample Workshop","♫"],["Kaskad","K3 Research","∑"]]
+  # js: shortcuts.forEach(([name,note,symbol,accent])=>{
+    make b := document.createElement("button");b.type="button";b.className="mora-shortcut";b.dataset.moraApp=name
+    # js: if(accent)b.dataset.accent=accent;
+    make mark := document.createElement("span");mark.className="mora-shortcut-icon";mark.textContent=symbol
+    make label := document.createElement("span");label.className="mora-shortcut-label";label.textContent=name
+    make small := document.createElement("small");small.className="mora-shortcut-note";small.textContent=note
+    # js: b.append(mark,label,small);iconHost.append(b);
+  # js: });
+
+  make categoryHost := stage.querySelector("#moraLauncherCategories")
+  make categories := [["Работа","▤"],["Разработка","⌘"],["Медиа","♫"],["Система","⚙"]]
+  # js: categories.forEach(([name,symbol])=>{
+    make b := document.createElement("button");b.type="button";b.className="mora-launcher-category";b.dataset.moraCategory=name
+    # js: b.setAttribute("aria-pressed",String(name===activeCategory));b.innerHTML='<span></span><span></span>';
+    # js: b.children[0].textContent=symbol;b.children[1].textContent=name;categoryHost.append(b);
+  # js: });
+  craft renderLauncher() {
+    make list := stage.querySelector("#moraLauncherApps"),heading=stage.querySelector("#moraLauncherHeading")
+    make query := stage.querySelector("#moraLauncherSearch").value.trim().toLocaleLowerCase("ru")
+    # js: heading.textContent=activeCategory;
+    # js: list.replaceChildren();
+    # js: apps.filter(a=>a.category===activeCategory&&(!query||a.name.toLocaleLowerCase("ru").includes(query)||a.note.toLocaleLowerCase("ru").includes(query))).forEach(a=>{
+      make b := document.createElement("button");b.type="button";b.className="mora-launcher-app";b.dataset.moraApp=a.name
+      make mark := document.createElement("span");mark.textContent=a.symbol
+      make copy := document.createElement("span"),strong=document.createElement("b"),note=document.createElement("small")
+      # js: strong.textContent=a.name;note.textContent=a.note;copy.append(strong,note);b.append(mark,copy);list.append(b);
+    # js: });
+    # js: categoryHost.querySelectorAll("[data-mora-category]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.moraCategory===activeCategory)));
+  }
+  craft toggleLauncher(force) {
+    make panel := stage.querySelector("#moraLauncher")
+    make open := typeof force==="boolean"?force:panel.hidden
+    # js: panel.hidden=!open;
+    # js: if(open){stage.querySelector("#moraWallpaperPopover").hidden=true;stage.querySelector("#moraLauncherSearch").focus();renderLauncher();}
+  }
+  craft notify(message) {
+    make node := stage.querySelector("#moraToast");node.textContent=message;node.classList.add("is-visible")
+    # js: clearTimeout(notify.timer);notify.timer=setTimeout(()=>node.classList.remove("is-visible"),2600);
+  }
+  craft launchApp(name) {
+    make candidates := Array.from(document.querySelectorAll("[data-app]"))
+    make target := candidates.find(node=>node.dataset.app===name&&!stage.contains(node))
+    # js: if(!target){notify("Для «"+name+"» не найдена точка запуска");return;}
+    # js: stage.querySelector("#moraLauncher").hidden=true;
+    # js: stage.querySelector("#moraWallpaperPopover").hidden=true;
+    # js: target.click();
+  }
+  craft applyWallpaper(id) {
+    make wallpaper := wallpapers.find(item=>item[0]===id);if(!wallpaper)return
+    # js: state.wallpaper=id;saveState();
+    # js: stage.style.setProperty("--mora-wallpaper-image",'url("wallpapers/'+wallpaper[2]+'")');
+    # js: stage.querySelector("#moraWallpaperGrid").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.wallpaper===id)));
+    # js: notify("Обои: "+wallpaper[1]);
+  }
+  make wallpaperGrid := stage.querySelector("#moraWallpaperGrid")
+  # js: wallpapers.forEach(([id,name,file])=>{
+    make b := document.createElement("button");b.type="button";b.className="mora-wallpaper-choice";b.dataset.wallpaper=id;b.setAttribute("aria-pressed",String(id===state.wallpaper))
+    make thumb := document.createElement("span");thumb.className="mora-wallpaper-thumb";thumb.style.backgroundImage='url("wallpapers/'+file+'")'
+    make label := document.createElement("small");label.textContent=name;b.append(thumb,label);wallpaperGrid.append(b)
+  # js: });
+  # js: applyWallpaper(state.wallpaper);
+
+  craft renderTasks() {
+    make list := stage.querySelector("#moraTaskList");list.replaceChildren()
+    # js: if(!tasks.length){const empty=document.createElement("p");empty.className="mora-task-empty";empty.textContent="Здесь будут ваши локальные задачи. Нажмите +, чтобы добавить первую.";list.append(empty);return;}
+    # js: tasks.forEach(task=>{
+      make row := document.createElement("div");row.className="mora-task-row";row.dataset.done=String(task.done)
+      make check := document.createElement("button");check.type="button";check.className="mora-task-check";check.setAttribute("aria-pressed",String(task.done));check.setAttribute("aria-label",task.done?"Вернуть задачу":"Отметить выполненной");check.textContent=task.done?"✓":""
+      # js: check.addEventListener("click",()=>{task.done=!task.done;saveTasks();renderTasks();});
+      make text := document.createElement("span");text.className="mora-task-text";text.textContent=task.text
+      # js: row.append(check,text);list.append(row);
+    # js: });
+  }
+  # js: stage.querySelector("#moraTaskAdd").addEventListener("click",()=>{
+    make text := window.prompt("Новая задача для этого рабочего пространства:")
+    # js: if(typeof text!=="string"||!text.trim())return;
+    # js: if(tasks.length>=30){notify("Достигнут лимит 30 локальных задач");return;}
+    # js: tasks.push({id:Date.now().toString(36),text:text.trim().slice(0,120),done:false});saveTasks();renderTasks();
+  # js: });
+  # js: renderTasks();
+
+  craft updateClock() {
+    make now := new Date()
+    make time := new Intl.DateTimeFormat("ru-RU",{timeZone:"Europe/Kyiv",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(now)
+    make date := new Intl.DateTimeFormat("ru-RU",{timeZone:"Europe/Kyiv",weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(now)
+    # js: stage.querySelector("#moraClock").textContent=time;
+    # js: stage.querySelector("#moraClockDate").textContent=date;
+    # js: stage.querySelector("#moraCalendarToday").textContent=new Intl.DateTimeFormat("ru-RU",{timeZone:"Europe/Kyiv",day:"2-digit",month:"short"}).format(now);
+    # js: stage.querySelector("#moraViewport").textContent=window.innerWidth+" × "+window.innerHeight;
+    # js: stage.querySelector("#moraScale").textContent=(window.devicePixelRatio||1).toFixed(2)+"× DPR";
+  }
+  # js: updateClock();setInterval(updateClock,15000);
+  # js: window.addEventListener("resize",updateClock,{passive:true});
+
+  craft renderCalendar() {
+    make month := stage.querySelector("#moraCalendarMonth"),grid=stage.querySelector("#moraCalendarGrid")
+    make year := calendarMonth.getFullYear(),m=calendarMonth.getMonth()
+    # js: month.textContent=new Intl.DateTimeFormat("ru-RU",{month:"long",year:"numeric"}).format(calendarMonth);
+    # js: grid.replaceChildren();
+    # js: ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"].forEach(day=>{const el=document.createElement("span");el.className="mora-calendar-weekday";el.textContent=day;grid.append(el);});
+    make first := new Date(year,m,1),offset=(first.getDay()+6)%7,start=new Date(year,m,1-offset)
+    make today := new Date()
+    # js: for(let i=0;i<42;i++){
+      make day := new Date(start);day.setDate(start.getDate()+i)
+      make b := document.createElement("button");b.type="button";b.className="mora-calendar-day";b.textContent=String(day.getDate())
+      # js: if(day.getMonth()!==m)b.classList.add("is-outside");
+      # js: if(day.getFullYear()===today.getFullYear()&&day.getMonth()===today.getMonth()&&day.getDate()===today.getDate())b.classList.add("is-today");
+      # js: b.setAttribute("aria-label",new Intl.DateTimeFormat("ru-RU",{dateStyle:"full"}).format(day));b.addEventListener("click",()=>notify(new Intl.DateTimeFormat("ru-RU",{dateStyle:"full"}).format(day)));
+      # js: grid.append(b);
+    }
+  }
+  # js: stage.querySelector("#moraMonthPrev").addEventListener("click",()=>{calendarMonth.setMonth(calendarMonth.getMonth()-1);renderCalendar();});
+  # js: stage.querySelector("#moraMonthNext").addEventListener("click",()=>{calendarMonth.setMonth(calendarMonth.getMonth()+1);renderCalendar();});
+  # js: renderCalendar();
+
+  # js: stage.querySelector("#moraLauncherButton").addEventListener("click",()=>toggleLauncher());
+  # js: stage.querySelector("#moraWallpaperToggle").addEventListener("click",()=>{
+    make panel := stage.querySelector("#moraWallpaperPopover");panel.hidden=!panel.hidden;stage.querySelector("#moraLauncher").hidden=true
+  # js: });
+  # js: stage.querySelector("#moraWallpaperClose").addEventListener("click",()=>stage.querySelector("#moraWallpaperPopover").hidden=true);
+  # js: wallpaperGrid.addEventListener("click",event=>{const choice=event.target.closest("[data-wallpaper]");if(choice)applyWallpaper(choice.dataset.wallpaper);});
+  # js: categoryHost.addEventListener("click",event=>{const button=event.target.closest("[data-mora-category]");if(button){activeCategory=button.dataset.moraCategory;renderLauncher();}});
+  # js: stage.querySelector("#moraLauncherSearch").addEventListener("input",renderLauncher);
+  # js: stage.addEventListener("click",event=>{
+    make appButton := event.target.closest("[data-mora-app]")
+    # js: if(appButton){launchApp(appButton.dataset.moraApp);return;}
+    make space := event.target.closest("[data-mora-space]")
+    # js: if(space){state.space=Number(space.dataset.moraSpace);saveState();renderSpaces();notify("Рабочее пространство "+state.space+" · локальный UI preview");return;}
+  # js: });
+  craft renderSpaces() {
+    # js: stage.querySelectorAll("[data-mora-space]").forEach(b=>b.setAttribute("aria-pressed",String(Number(b.dataset.moraSpace)===state.space)));
+  }
+  # js: renderSpaces();
+  # js: stage.querySelector("#moraSearchButton").addEventListener("click",()=>document.getElementById("searchTrigger")?.click());
+  # js: tabs.addEventListener("click",event=>{
+    make tab := event.target.closest("[data-mora-tab]");if(!tab)return
+    # js: tabs.querySelectorAll("[data-mora-tab]").forEach(b=>b.setAttribute("aria-current",String(b===tab)?"page":"false"));
+    # js: if(tab.dataset.moraTab==="apps")toggleLauncher(true);
+    # js: else if(tab.dataset.moraTab==="spaces"){toggleLauncher(false);notify("Выберите пространство 1, 2 или 3 в доке · режим предпросмотра");}
+    # js: else toggleLauncher(false);
+  # js: });
+  # js: document.addEventListener("click",event=>{
+    # js: if(!stage.contains(event.target)&&!tabs.contains(event.target)){
+      # js: stage.querySelector("#moraLauncher").hidden=true;stage.querySelector("#moraWallpaperPopover").hidden=true;
+    }
+  # js: });
+  # js: document.addEventListener("keydown",event=>{
+    # js: if(event.key==="Escape"){toggleLauncher(false);stage.querySelector("#moraWallpaperPopover").hidden=true;}
+    # js: if(event.altKey&&["1","2","3"].includes(event.key)){state.space=Number(event.key);saveState();renderSpaces();notify("Пространство "+state.space+" · preview");}
+    # js: if(event.altKey&&event.code==="Space"){event.preventDefault();toggleLauncher();}
+  # js: });
+  # js: renderLauncher();
+# js: })();
+}}

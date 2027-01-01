@@ -1,0 +1,175 @@
+# Converted from Python: integrated/Reaper/tests/test_embedded.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import contextlib
+# py-import: import io
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: from reaper import embedded, native
+# py-import: from reaper.cli import main
+# py-import: from reaper.runtime import Interpreter
+# class FakeFunction
+craft FakeFunction____init__(self, callback) {
+    # py-assign: self.callback = callback
+    vary _tmp_assign := callback
+    # py-assign: self.argtypes = None
+    change _tmp_assign := nothing
+    # py-assign: self.restype = None
+    change _tmp_assign := nothing
+}
+
+craft FakeFunction____call__(self) {
+    yield self["callback"]()
+}
+
+# class FakeEmbeddedLibrary
+craft FakeEmbeddedLibrary____init__(self) {
+    # py-assign: self.pytyliki_abi_version = FakeFunction(lambda: 1)
+    vary _tmp_assign := FakeFunction("lambda: 1")
+    # py-assign: self.pytyliki_v1_norm_f64 = FakeFunction(lambda *_: 0)
+    change _tmp_assign := FakeFunction("lambda *_: 0")
+    # py-assign: self.pytyliki_v1_dot_f64 = FakeFunction(lambda *_: 0)
+    change _tmp_assign := FakeFunction("lambda *_: 0")
+    # py-assign: self.pytyliki_v1_distance_f64 = FakeFunction(lambda *_: 0)
+    change _tmp_assign := FakeFunction("lambda *_: 0")
+    # py-assign: self.pytyliki_v1_orthogonal_f64 = FakeFunction(lambda *_: 0)
+    change _tmp_assign := FakeFunction("lambda *_: 0")
+    # py-assign: self.pytyliki_v1_embedded_target_count = FakeFunction(lambda: 1)
+    change _tmp_assign := FakeFunction("lambda: 1")
+    # py-assign: self.pytyliki_v1_embedded_target_at = FakeFunction(self.target_at)
+    change _tmp_assign := FakeFunction(self["target_at"])
+    # py-assign: self.pytyliki_v1_embedded_inspect_source = FakeFunction(self.inspect)
+    change _tmp_assign := FakeFunction(self["inspect"])
+}
+
+# @staticmethod
+craft FakeEmbeddedLibrary__target_at(index, output) {
+    if (index != 0) {
+        yield (-1)
+    }
+    make value := output["_obj"]
+    # py-assign: value.id = b'native-c11'
+    vary _tmp_assign := "b'native-c11'"
+    # py-assign: value.architecture = b'host-native'
+    change _tmp_assign := "b'host-native'"
+    # py-assign: value.abi = b'host C ABI'
+    change _tmp_assign := "b'host C ABI'"
+    # py-assign: value.compiler = b'cc'
+    change _tmp_assign := "b'cc'"
+    # py-assign: value.description = b'Host C11 test profile'
+    change _tmp_assign := "b'Host C11 test profile'"
+    # py-assign: value.word_bits = 0
+    change _tmp_assign := 0
+    # py-assign: value.capabilities = 0
+    change _tmp_assign := 0
+    yield 0
+}
+
+# @staticmethod
+craft FakeEmbeddedLibrary__inspect(source, length, output) {
+    make value := output["_obj"]
+    # py-assign: value.source_bytes = length
+    vary _tmp_assign := length
+    # py-assign: value.line_count = 1
+    change _tmp_assign := 1
+    # py-assign: value.include_count = 1
+    change _tmp_assign := 1
+    # py-assign: value.heap_calls = 0
+    change _tmp_assign := 0
+    # py-assign: value.blocking_calls = 0
+    change _tmp_assign := 0
+    # py-assign: value.register_markers = 0
+    change _tmp_assign := 0
+    # py-assign: value.host_io_calls = 0
+    change _tmp_assign := 0
+    # py-assign: value.warnings = 0
+    change _tmp_assign := 0
+    yield 0
+}
+
+# class EmbeddedProfileTests(unittest.TestCase)
+craft EmbeddedProfileTests__setUp(self) {
+    make _ := native["_load_library"]["cache_clear"]()
+}
+
+craft EmbeddedProfileTests__tearDown(self) {
+    make _ := native["_load_library"]["cache_clear"]()
+}
+
+craft EmbeddedProfileTests__test_catalog_has_target_profiles_and_metadata(self) {
+    make profiles := embedded["embedded_targets"]()
+    make _ := self["assertGreaterEqual"](len(profiles), 7)
+    make _ := self["assertEqual"](embedded["embedded_profile"]("arm-cortex-m0")["word_bits"], 32)
+    make _ := self["assertEqual"](embedded["embedded_profile"]("avr-atmega328p")["compiler"], "avr-gcc")
+}
+
+craft EmbeddedProfileTests__test_unknown_profile_is_rejected(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'unknown Embedded C')
+    make _ := embedded["embedded_profile"]("covert-target")
+}
+
+craft EmbeddedProfileTests__test_toolchain_probe_only_resolves_path(self) {
+    # py-with: patch('reaper.embedded.shutil.which', return_value='/tools/arm-none-eabi-gcc')
+    make result := embedded["embedded_toolchain"]("arm-cortex-m0")
+    make _ := self["assertTrue"](result["available"])
+    make _ := self["assertEqual"](result["executable"], "/tools/arm-none-eabi-gcc")
+    make _ := self["assertIn"]("PATH lookup only", result["probe"])
+}
+
+craft EmbeddedProfileTests__test_inspection_is_bounded_and_reports_advisory_patterns(self) {
+    make source := "#include <stdint.h>\nvolatile int *GPIO;\nvoid f(void) { malloc(4); HAL_Delay(1); printf(\"x\"); }\n"
+    make report := embedded["embedded_inspect"](source)
+    make _ := self["assertEqual"](report["include_count"], 1)
+    make _ := self["assertEqual"](report["heap_calls"], 1)
+    make _ := self["assertEqual"](report["blocking_calls"], 1)
+    make _ := self["assertGreaterEqual"](report["register_markers"], 2)
+    make _ := self["assertEqual"](set(report["warnings"]), ["dynamic-allocation", "blocking-delay", "register-oriented-code", "host-io"])
+    make _ := self["assertFalse"](report["executed"])
+    # py-with: self.assertRaisesRegex(ValueError, 'exceeds')
+    make _ := embedded["embedded_inspect"](("x" * (embedded["MAX_SOURCE_BYTES"] + 1)))
+}
+
+craft EmbeddedProfileTests__test_build_plan_is_argv_only_and_never_executes(self) {
+    # py-with: patch('reaper.embedded.shutil.which', return_value='/tools/avr-gcc')
+    make plan := embedded["embedded_build_plan"]("avr-atmega328p", "main.c", "main.elf")
+    make _ := self["assertTrue"](plan["compiler_available"])
+    make _ := self["assertFalse"](plan["shell"])
+    make _ := self["assertFalse"](plan["executed"])
+    make _ := self["assertIn"]("-mmcu=atmega328p", plan["command"])
+    make _ := self["assertIn"]("main.c", plan["command"])
+}
+
+craft EmbeddedProfileTests__test_native_pytiliki_embedded_abi_extension(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "libpytyliki.so")
+    make _ := path["touch"]()
+    make fake := FakeEmbeddedLibrary()
+    # py-with: patch('reaper.native.ctypes.CDLL', return_value=fake)
+    make targets := native["pytyliki_embedded_targets"](str(path))
+    make report := native["pytyliki_embedded_inspect"]("#include <stdint.h>", str(path))
+    make _ := self["assertEqual"](targets[0]["id"], "native-c11")
+    make _ := self["assertEqual"](report["include_count"], 1)
+    make _ := self["assertFalse"](report["executed"])
+}
+
+craft EmbeddedProfileTests__test_runtime_builtins_are_available_to_reaper_programs(self) {
+    make output := []
+    make source := "emit size(embedded_targets())\nemit embedded_profile(\"arm-cortex-m0\")[\"compiler\"]\nemit embedded_inspect(\"#include <stdint.h>\")[\"include_count\"]\n"
+    make _ := Interpreter(output["append"])["run"](source)
+    make _ := self["assertEqual"](output, ["7", "arm-none-eabi-gcc", "1"])
+}
+
+craft EmbeddedProfileTests__test_cli_catalog_emits_json(self) {
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make code := main(["--embedded-targets"])
+    make _ := self["assertEqual"](code, 0)
+    make _ := self["assertIn"]("\"arm-cortex-m0\"", output["getvalue"]())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,200 @@
+# DAK-owned portable GPU HAL/RHI policy v1.
+
+export make GPU_POLICY_SCHEMA := "dak.gpu-render-compute.v1"
+export make GPU_MAX_RESOURCES := 65536
+export make GPU_MAX_COMMANDS := 65536
+export make GPU_MAX_BYTES := 1099511627776
+
+export make GPU_FEATURES := [
+    "compute", "graphics", "tensor_ops", "fp16", "int8", "fp8",
+    "temporal_accumulation", "motion_vectors", "depth_buffer",
+    "super_resolution", "frame_generation", "denoiser", "hardware_ray_tracing",
+    "bvh_tlas", "bvh_blas", "intersection_shader", "closest_hit_shader",
+    "miss_shader", "shader_binding_table", "dxil", "spirv", "root_signatures",
+    "descriptor_heaps", "command_queues", "fences", "committed_resources",
+    "placed_resources", "swap_chain", "vsync", "vrr", "rtv", "dsv", "srv", "uav",
+    "mesh_shader", "amplification_shader", "vrs", "direct_storage",
+    "multithreaded_recording", "timestamp_queries", "gpu_power_telemetry",
+    "tensor_rt_affinity", "hdr", "rec2020_pq", "tone_mapping", "post_processing",
+    "global_illumination", "ray_reflections", "ray_shadows", "frustum_culling",
+    "occlusion_culling", "texture_streaming", "sampler_feedback",
+    "bcn_compression", "astc_compression", "async_compute", "low_latency",
+    "multi_gpu", "hardware_video_encode", "shader_reflection", "pso_cache",
+    "device_removed_recovery", "debug_layer", "pix_timing"
+]
+
+export craft feature_set_valid(features) {
+    when kind(features) != "list" or size(features) > size(GPU_FEATURES) { yield false }
+    vary index := 0
+    loop while index < size(features) {
+        when not contains(GPU_FEATURES, features[index]) { yield false }
+        vary other := 0
+        loop while other < index {
+            when features[other] == features[index] { yield false }
+            change other := other + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft device_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 8 { yield false }
+    when profile[0] != GPU_POLICY_SCHEMA or
+         not contains(["dx12", "vulkan", "reference"], profile[1]) or
+         kind(profile[2]) != "text" or profile[2] == "" or
+         not contains(["unverified", "verified", "removed"], profile[3]) or
+         kind(profile[4]) != "number" or profile[4] < 1 or profile[4] > 16 or
+         kind(profile[5]) != "number" or profile[5] < 1 or profile[5] > 32768 or
+         not feature_set_valid(profile[6]) or
+         kind(profile[7]) != "number" or profile[7] < 0 { yield false }
+    when profile[3] != "verified" and size(profile[6]) > 0 { yield false }
+    yield true
+}
+
+export craft feature_available(profile, feature) {
+    when not device_profile_valid(profile) or profile[3] != "verified" { yield false }
+    yield contains(profile[6], feature)
+}
+
+export craft resource_request_valid(request, profile) {
+    when kind(request) != "list" or size(request) != 8 or
+         not device_profile_valid(profile) or profile[3] != "verified" { yield false }
+    when kind(request[0]) != "number" or request[0] <= 0 or request[0] > GPU_MAX_RESOURCES or
+         not contains(["buffer", "texture2d", "texture3d", "acceleration_structure"], request[1]) or
+         kind(request[2]) != "number" or request[2] <= 0 or request[2] > GPU_MAX_BYTES or
+         request[2] > profile[7] or
+         kind(request[3]) != "text" or request[3] == "" or
+         kind(request[4]) != "text" or request[4] == "" or
+         not contains(["committed", "placed"], request[5]) or
+         not contains(["common", "copy_source", "copy_destination", "srv", "uav", "rtv", "dsv", "present", "as"], request[6]) or
+         kind(request[7]) != "boolean" { yield false }
+    when request[1] == "acceleration_structure" and
+         not feature_available(profile, "hardware_ray_tracing") { yield false }
+    when request[5] == "placed" and not feature_available(profile, "placed_resources") { yield false }
+    when request[5] == "committed" and not feature_available(profile, "committed_resources") { yield false }
+    yield true
+}
+
+export craft submission_valid(submission, profile) {
+    when kind(submission) != "list" or size(submission) != 6 or
+         not device_profile_valid(profile) or profile[3] != "verified" { yield false }
+    when not contains(["graphics", "compute", "copy"], submission[0]) or
+         kind(submission[1]) != "number" or submission[1] < 1 or submission[1] > GPU_MAX_COMMANDS or
+         kind(submission[2]) != "number" or submission[2] < 1 or
+         kind(submission[3]) != "number" or submission[3] <= submission[2] or
+         kind(submission[4]) != "text" or submission[4] == "" or
+         kind(submission[5]) != "text" or submission[5] == "" { yield false }
+    when not feature_available(profile, "command_queues") or
+         not feature_available(profile, "fences") { yield false }
+    yield true
+}
+
+export craft shader_artifact_valid(shader, profile) {
+    when kind(shader) != "list" or size(shader) != 5 or not device_profile_valid(profile) { yield false }
+    when not contains(["dxil", "spirv"], shader[0]) or
+         kind(shader[1]) != "text" or shader[1] == "" or
+         kind(shader[2]) != "number" or shader[2] < 4 or shader[2] > 16777216 or
+         kind(shader[3]) != "boolean" or shader[3] != true or
+         kind(shader[4]) != "boolean" or shader[4] != true { yield false }
+    when shader[0] == "dxil" and not feature_available(profile, "dxil") { yield false }
+    when shader[0] == "spirv" and not feature_available(profile, "spirv") { yield false }
+    yield true
+}
+
+export craft ray_pipeline_valid(pipeline, profile) {
+    when kind(pipeline) != "list" or size(pipeline) != 6 or not device_profile_valid(profile) { yield false }
+    when kind(pipeline[0]) != "number" or pipeline[0] != 1 or
+         kind(pipeline[1]) != "number" or pipeline[1] < 1 or
+         kind(pipeline[2]) != "number" or pipeline[2] < 1 or
+         kind(pipeline[3]) != "number" or pipeline[3] < 1 or
+         kind(pipeline[4]) != "number" or pipeline[4] < 1 or
+         kind(pipeline[5]) != "number" or pipeline[5] < 1 or pipeline[5] > 4096 { yield false }
+    when not feature_available(profile, "hardware_ray_tracing") or
+         not feature_available(profile, "bvh_tlas") or not feature_available(profile, "bvh_blas") or
+         not feature_available(profile, "intersection_shader") or
+         not feature_available(profile, "closest_hit_shader") or
+         not feature_available(profile, "miss_shader") or
+         not feature_available(profile, "shader_binding_table") or
+         not feature_available(profile, "root_signatures") { yield false }
+    yield true
+}
+
+export craft frame_effect_valid(effect, profile) {
+    when kind(effect) != "list" or size(effect) != 9 or
+         not device_profile_valid(profile) or profile[3] != "verified" { yield false }
+    when not contains([
+        "temporal_accumulation", "super_resolution", "frame_generation",
+        "denoiser", "global_illumination", "ray_reflections", "ray_shadows",
+        "tone_mapping", "post_processing"
+    ], effect[0]) or
+         kind(effect[1]) != "number" or effect[1] < 1 or effect[1] > profile[5] or
+         kind(effect[2]) != "number" or effect[2] < 1 or effect[2] > profile[5] or
+         kind(effect[3]) != "number" or effect[3] < 1 or
+         kind(effect[4]) != "number" or effect[4] < 1 or
+         kind(effect[5]) != "number" or effect[5] < 1 or
+         kind(effect[6]) != "number" or effect[6] < 1 or
+         kind(effect[7]) != "number" or effect[7] < 1 or
+         kind(effect[8]) != "number" or effect[8] < 0 { yield false }
+    when effect[7] == effect[3] or effect[7] == effect[4] or
+         effect[7] == effect[5] or effect[7] == effect[6] or
+         effect[3] == effect[4] or effect[3] == effect[5] or
+         effect[3] == effect[6] or effect[4] == effect[5] or
+         effect[4] == effect[6] or effect[5] == effect[6] { yield false }
+    when effect[0] == "temporal_accumulation" and
+         (not feature_available(profile, "temporal_accumulation") or
+          not feature_available(profile, "motion_vectors") or
+          not feature_available(profile, "depth_buffer")) { yield false }
+    when effect[0] == "super_resolution" and
+         not feature_available(profile, "super_resolution") { yield false }
+    when effect[0] == "frame_generation" and
+         (not feature_available(profile, "frame_generation") or
+          not feature_available(profile, "motion_vectors")) { yield false }
+    when effect[0] == "denoiser" and not feature_available(profile, "denoiser") { yield false }
+    when effect[0] == "global_illumination" and
+         not feature_available(profile, "global_illumination") { yield false }
+    when effect[0] == "ray_reflections" and
+         (not feature_available(profile, "hardware_ray_tracing") or
+          not feature_available(profile, "ray_reflections")) { yield false }
+    when effect[0] == "ray_shadows" and
+         (not feature_available(profile, "hardware_ray_tracing") or
+          not feature_available(profile, "ray_shadows")) { yield false }
+    when effect[0] == "tone_mapping" and
+         not feature_available(profile, "tone_mapping") { yield false }
+    when effect[0] == "post_processing" and
+         not feature_available(profile, "post_processing") { yield false }
+    yield true
+}
+
+export craft presentation_valid(presentation, profile) {
+    when kind(presentation) != "list" or size(presentation) != 7 or not device_profile_valid(profile) { yield false }
+    when kind(presentation[0]) != "number" or presentation[0] < 1 or presentation[0] > 32768 or
+         kind(presentation[1]) != "number" or presentation[1] < 1 or presentation[1] > 32768 or
+         kind(presentation[2]) != "number" or presentation[2] < 2 or presentation[2] > 4 or
+         not contains(["fifo", "mailbox", "immediate"], presentation[3]) or
+         not contains(["srgb", "rec2020_pq"], presentation[4]) or
+         kind(presentation[5]) != "boolean" or kind(presentation[6]) != "boolean" { yield false }
+    when not feature_available(profile, "swap_chain") { yield false }
+    when presentation[5] and not feature_available(profile, "vsync") { yield false }
+    when presentation[6] and not feature_available(profile, "vrr") { yield false }
+    when presentation[4] == "rec2020_pq" and
+         (not feature_available(profile, "hdr") or not feature_available(profile, "rec2020_pq")) { yield false }
+    yield true
+}
+
+export craft inference_deadline_valid(window) {
+    when kind(window) != "list" or size(window) != 4 { yield false }
+    when kind(window[0]) != "number" or window[0] < 1 or
+         kind(window[1]) != "number" or window[1] < 1 or
+         kind(window[2]) != "number" or window[2] < 1 or window[2] > window[1] or
+         kind(window[3]) != "number" or window[3] < 1 or window[3] > 1024 { yield false }
+    yield true
+}
+
+export craft safe_power_request(request) {
+    when kind(request) != "list" or size(request) != 3 { yield false }
+    when not contains(["hold", "oem_balanced", "oem_safe"], request[0]) or
+         kind(request[1]) != "number" or request[1] < 0 or
+         kind(request[2]) != "number" or request[2] < request[1] { yield false }
+    yield true
+}

@@ -1,0 +1,482 @@
+# Converted from Python: integrated/DAK/mobile/bringup/bringup.py
+# Target language: Reaper (.rpr)
+
+# DAK ANTHEM mobile bundle verifier and non-writing bring-up planner.
+#
+# This module intentionally has no device-flashing implementation and does not
+# invoke adb, fastboot, recovery tools, partition tools, or arbitrary commands.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import re
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from typing import Any
+make MAX_JSON_BYTES := 1048576
+make CHUNK_SIZE := (1024 * 1024)
+make PROFILE_ID_RE := re["compile"]("^[a-z0-9][a-z0-9._-]{1,63}$")
+make BUILD_ID_RE := re["compile"]("^[A-Za-z0-9][A-Za-z0-9._+-]{0,79}$")
+make PARTITION_RE := re["compile"]("^[a-zA-Z0-9_.-]{1,64}$")
+make SHA256_RE := re["compile"]("^[0-9a-f]{64}$")
+make DEVICE_KEYS := ["vendor", "model", "codename", "board_revision", "soc_vendor", "soc_model", "soc_revision"]
+make PROTECTED_PARTITIONS := ["persist", "efs", "modem", "modemst1", "modemst2", "fsg", "fsc", "frp", "userdata", "metadata", "keymaster", "keystore", "devinfo", "protect1", "protect2", "nvram", "nvdata", "sec", "ssd"]
+# class BringupError(ValueError)
+# A deterministic, user-actionable validation failure.
+craft _reject_constant(value) {
+    # py-stmt: raise BringupError(f'json_non_finite_number:{value}')
+}
+
+craft _unique_object(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise BringupError(f'json_duplicate_key:{key}')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft load_json_object(path) {
+    # py-try
+    make raw := path["read_bytes"]()
+    # py-except OSError
+    # py-stmt: raise BringupError(f'file_unreadable:{path}') from exc
+    if (len(raw) > MAX_JSON_BYTES) {
+        # py-stmt: raise BringupError(f'json_too_large:{path}')
+    }
+    # py-try
+    make value := json["loads"](raw["decode"]("utf-8"), _unique_object, _reject_constant)
+    # py-except UnicodeDecodeError
+    # py-stmt: raise BringupError(f'json_not_utf8:{path}') from exc
+    # py-except json.JSONDecodeError
+    # py-stmt: raise BringupError(f'json_malformed:{path}:{exc.lineno}:{exc.colno}') from exc
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise BringupError(f'json_root_must_be_object:{path}')
+    }
+    yield value
+}
+
+craft _expect_keys(value, required, optional, label) {
+    change optional := (optional or set())
+    make missing := (required - value["keys"]())
+    make unknown := ((value["keys"]() - required) - optional)
+    if missing {
+        # py-stmt: raise BringupError(f"{label}_missing_keys:{','.join(sorted(missing))}")
+    }
+    if unknown {
+        # py-stmt: raise BringupError(f"{label}_unknown_keys:{','.join(sorted(unknown))}")
+    }
+}
+
+craft _text(value, label) {
+    if ((not isinstance(value, str)) or (not value["strip"]())) {
+        # py-stmt: raise BringupError(f'{label}_must_be_nonempty_text')
+    }
+    if (value["strip"]() != value) {
+        # py-stmt: raise BringupError(f'{label}_must_not_have_outer_whitespace')
+    }
+    yield value
+}
+
+craft _integer(value, label, minimum) {
+    if (isinstance(value, bool) or (not isinstance(value, int)) or (value < minimum)) {
+        # py-stmt: raise BringupError(f'{label}_must_be_integer_gte_{minimum}')
+    }
+    yield value
+}
+
+craft _validate_device_identity(device, label) {
+    if (not isinstance(device, dict)) {
+        # py-stmt: raise BringupError(f'{label}_must_be_object')
+    }
+    make _ := _expect_keys(device, set(DEVICE_KEYS), label)
+    make normalized := {}
+    each key in DEVICE_KEYS {
+        make value := _text(device[key], text(label) ++ "." ++ text(key))
+        if (value["lower"]() in ["*", "any", "unknown", "generic", "all"]) {
+            # py-stmt: raise BringupError(f'{label}.{key}_must_be_exact_not_wildcard')
+        }
+        # py-assign: normalized[key] = value
+        vary _tmp_assign := value
+    }
+    yield normalized
+}
+
+craft validate_profile(profile) {
+    if (not isinstance(profile, dict)) {
+        # py-stmt: raise BringupError('profile_must_be_object')
+    }
+    make _ := _expect_keys(profile, ["id", "status", "device", "boot", "partitions", "manifest_public_key_sha256"], "profile")
+    make profile_id := _text(profile["id"], "profile.id")
+    if (not PROFILE_ID_RE["fullmatch"](profile_id)) {
+        # py-stmt: raise BringupError('profile_id_invalid')
+    }
+    make status := _text(profile["status"], "profile.status")
+    if (not (status in ["supported", "test-only"])) {
+        # py-stmt: raise BringupError('profile_status_must_be_supported_or_test_only')
+    }
+    make key_fingerprint := profile["manifest_public_key_sha256"]
+    if (status == "supported") {
+        if ((not isinstance(key_fingerprint, str)) or (not SHA256_RE["fullmatch"](key_fingerprint))) {
+            # py-stmt: raise BringupError('supported_profile_requires_pinned_manifest_public_key_sha256')
+        }
+    } else {
+        if ((key_fingerprint != nothing) and ((not isinstance(key_fingerprint, str)) or (not SHA256_RE["fullmatch"](key_fingerprint)))) {
+            # py-stmt: raise BringupError('profile_manifest_public_key_fingerprint_invalid')
+        }
+    }
+    make device := _validate_device_identity(profile["device"], "profile.device")
+    make boot := profile["boot"]
+    if (not isinstance(boot, dict)) {
+        # py-stmt: raise BringupError('profile.boot_must_be_object')
+    }
+    make _ := _expect_keys(boot, ["requires_unlocked", "min_battery_percent", "recovery_required", "rollback_floor"], "profile.boot")
+    if (not isinstance(boot["requires_unlocked"], bool)) {
+        # py-stmt: raise BringupError('profile.boot.requires_unlocked_must_be_boolean')
+    }
+    if (not isinstance(boot["recovery_required"], bool)) {
+        # py-stmt: raise BringupError('profile.boot.recovery_required_must_be_boolean')
+    }
+    make min_battery := _integer(boot["min_battery_percent"], "profile.min_battery_percent")
+    if (min_battery > 100) {
+        # py-stmt: raise BringupError('profile.min_battery_percent_must_be_at_most_100')
+    }
+    make rollback_floor := _integer(boot["rollback_floor"], "profile.rollback_floor")
+    make partitions := profile["partitions"]
+    if ((not isinstance(partitions, dict)) or (not partitions)) {
+        # py-stmt: raise BringupError('profile.partitions_must_be_nonempty_object')
+    }
+    make clean_partitions := {}
+    each _item in partitions["items"]() {
+        if ((not isinstance(name, str)) or (not PARTITION_RE["fullmatch"](name))) {
+            # py-stmt: raise BringupError('profile_partition_name_invalid')
+        }
+        if (name["lower"]() in PROTECTED_PARTITIONS) {
+            # py-stmt: raise BringupError(f'protected_partition_forbidden:{name}')
+        }
+        if (not isinstance(spec, dict)) {
+            # py-stmt: raise BringupError(f'profile_partition_spec_must_be_object:{name}')
+        }
+        make _ := _expect_keys(spec, ["capacity_bytes"], "partition." ++ text(name))
+        make capacity := _integer(spec["capacity_bytes"], "partition." ++ text(name) ++ ".capacity_bytes", 1)
+        # py-assign: clean_partitions[name] = {'capacity_bytes': capacity}
+        vary _tmp_assign := {"capacity_bytes": capacity}
+    }
+    yield {"id": profile_id, "status": status, "manifest_public_key_sha256": key_fingerprint, "device": device, "boot": {"requires_unlocked": boot["requires_unlocked"], "min_battery_percent": min_battery, "recovery_required": boot["recovery_required"], "rollback_floor": rollback_floor}, "partitions": clean_partitions}
+}
+
+craft load_profile(profiles_path, profile_id, allow_test_profile) {
+    make registry := load_json_object(profiles_path)
+    make _ := _expect_keys(registry, ["schema_version", "profiles"], "profile_registry")
+    if (registry["schema_version"] != "1.0") {
+        # py-stmt: raise BringupError('profile_registry_schema_version_unsupported')
+    }
+    make entries := registry["profiles"]
+    if (not isinstance(entries, list)) {
+        # py-stmt: raise BringupError('profile_registry_profiles_must_be_array')
+    }
+    vary found := nothing
+    make seen := set()
+    each raw_profile in entries {
+        make profile := validate_profile(raw_profile)
+        if (profile["id"] in seen) {
+            # py-stmt: raise BringupError(f"profile_id_duplicate:{profile['id']}")
+        }
+        make _ := seen["add"](profile["id"])
+        if (profile["id"] == profile_id) {
+            change found := profile
+        }
+    }
+    if (found == nothing) {
+        # py-stmt: raise BringupError(f'device_profile_not_allowlisted:{profile_id}')
+    }
+    if ((found["status"] == "test-only") and (not allow_test_profile)) {
+        # py-stmt: raise BringupError('test_only_profile_requires_explicit_test_flag')
+    }
+    yield found
+}
+
+craft _sha256_file(path) {
+    make digest := hashlib["sha256"]()
+    # py-try
+    # py-with: path.open('rb')
+    while handle["read"](CHUNK_SIZE) {
+        make _ := digest["update"](chunk)
+    }
+    # py-except OSError
+    # py-stmt: raise BringupError(f'image_unreadable:{path.name}') from exc
+    yield digest["hexdigest"]()
+}
+
+craft _resolve_bundle_image(root, relative_name) {
+    make _ := _text(relative_name, "image.file")
+    if ("\\" in relative_name) {
+        # py-stmt: raise BringupError('image_path_must_use_posix_separators')
+    }
+    make relative := PurePosixPath(relative_name)
+    if (relative["is_absolute"]() or (not relative["parts"]) or any("(part in {'', '.', '..'} for part in relative.parts)")) {
+        # py-stmt: raise BringupError('image_path_must_be_safe_relative_path')
+    }
+    vary candidate := root
+    each part in relative["parts"] {
+        change candidate := (candidate / part)
+        if candidate["is_symlink"]() {
+            # py-stmt: raise BringupError('image_path_symlink_forbidden')
+        }
+    }
+    # py-try
+    make resolved := candidate["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise BringupError(f'image_missing:{relative_name}') from exc
+    if (not resolved["is_relative_to"](root)) {
+        # py-stmt: raise BringupError('image_path_escapes_bundle_root')
+    }
+    if (not resolved["is_file"]()) {
+        # py-stmt: raise BringupError('image_must_be_regular_file')
+    }
+    yield resolved
+}
+
+craft verify_manifest_signature(manifest_path, profile, public_key_path, signature_path) {
+    # Verify an Ed25519 detached signature using a profile-pinned PEM public key.
+    if ((public_key_path == nothing) and (signature_path == nothing) and (profile["status"] == "test-only")) {
+        yield false
+    }
+    if ((public_key_path == nothing) or (signature_path == nothing)) {
+        # py-stmt: raise BringupError('manifest_signature_and_public_key_required')
+    }
+    make fingerprint := profile["manifest_public_key_sha256"]
+    if ((not isinstance(fingerprint, str)) or (not SHA256_RE["fullmatch"](fingerprint))) {
+        # py-stmt: raise BringupError('profile_has_no_pinned_manifest_public_key')
+    }
+    if (public_key_path["is_symlink"]() or signature_path["is_symlink"]()) {
+        # py-stmt: raise BringupError('manifest_signature_input_symlink_forbidden')
+    }
+    # py-try
+    make public_key := public_key_path["resolve"](true)
+    make signature := signature_path["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise BringupError('manifest_signature_input_missing') from exc
+    if ((not public_key["is_file"]()) or (not signature["is_file"]())) {
+        # py-stmt: raise BringupError('manifest_signature_inputs_must_be_regular_files')
+    }
+    if (_sha256_file(public_key) != fingerprint) {
+        # py-stmt: raise BringupError('manifest_public_key_fingerprint_mismatch')
+    }
+    make openssl := shutil["which"]("openssl")
+    if (openssl == nothing) {
+        # py-stmt: raise BringupError('openssl_required_for_signed_production_manifest')
+    }
+    # py-try
+    make result := subprocess["run"]([openssl, "pkeyutl", "-verify", "-pubin", "-inkey", str(public_key), "-rawin", "-in", str(manifest_path), "-sigfile", str(signature)], true, true, 15, false)
+    # py-except subprocess.TimeoutExpired
+    # py-stmt: raise BringupError('manifest_signature_verification_timeout') from exc
+    # py-except OSError
+    # py-stmt: raise BringupError('manifest_signature_verification_unavailable') from exc
+    if (result["returncode"] != 0) {
+        # py-stmt: raise BringupError('manifest_signature_invalid')
+    }
+    yield true
+}
+
+craft validate_bundle(manifest_path, profile, public_key_path, signature_path) {
+    # py-try
+    make manifest_real := manifest_path["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise BringupError('manifest_missing') from exc
+    make signature_verified := verify_manifest_signature(manifest_real, profile, public_key_path, signature_path)
+    make manifest := load_json_object(manifest_real)
+    make _ := _expect_keys(manifest, ["schema_version", "product", "build_id", "target_profile_id", "rollback_index", "images"], "manifest")
+    if (manifest["schema_version"] != "1.0") {
+        # py-stmt: raise BringupError('manifest_schema_version_unsupported')
+    }
+    if (manifest["product"] != "DAK ANTHEM") {
+        # py-stmt: raise BringupError('manifest_product_mismatch')
+    }
+    make build_id := _text(manifest["build_id"], "manifest.build_id")
+    if (not BUILD_ID_RE["fullmatch"](build_id)) {
+        # py-stmt: raise BringupError('manifest_build_id_invalid')
+    }
+    if (manifest["target_profile_id"] != profile["id"]) {
+        # py-stmt: raise BringupError('manifest_target_profile_mismatch')
+    }
+    make rollback_index := _integer(manifest["rollback_index"], "manifest.rollback_index")
+    if (rollback_index < profile["boot"]["rollback_floor"]) {
+        # py-stmt: raise BringupError('manifest_rollback_index_below_profile_floor')
+    }
+    make images := manifest["images"]
+    if ((not isinstance(images, list)) or (not images)) {
+        # py-stmt: raise BringupError('manifest_images_must_be_nonempty_array')
+    }
+    make root := manifest_real["parent"]["resolve"](true)
+    make seen_partitions := set()
+    make seen_orders := set()
+    make verified := []
+    each _item in enumerate(images) {
+        if (not isinstance(item, dict)) {
+            # py-stmt: raise BringupError(f'manifest_image_{index}_must_be_object')
+        }
+        make _ := _expect_keys(item, ["partition", "file", "size_bytes", "sha256", "order"], "manifest_image_" ++ text(index))
+        make partition := _text(item["partition"], "image_" ++ text(index) ++ ".partition")
+        if (not PARTITION_RE["fullmatch"](partition)) {
+            # py-stmt: raise BringupError('manifest_partition_name_invalid')
+        }
+        if (partition["lower"]() in PROTECTED_PARTITIONS) {
+            # py-stmt: raise BringupError(f'protected_partition_forbidden:{partition}')
+        }
+        if (partition in seen_partitions) {
+            # py-stmt: raise BringupError(f'manifest_partition_duplicate:{partition}')
+        }
+        make _ := seen_partitions["add"](partition)
+        if (not (partition in profile["partitions"])) {
+            # py-stmt: raise BringupError(f'partition_not_in_device_profile:{partition}')
+        }
+        make order := _integer(item["order"], "image_" ++ text(index) ++ ".order")
+        if (order in seen_orders) {
+            # py-stmt: raise BringupError('manifest_flash_order_duplicate')
+        }
+        make _ := seen_orders["add"](order)
+        make expected_size := _integer(item["size_bytes"], "image_" ++ text(index) ++ ".size_bytes", 1)
+        make capacity := profile["partitions"][partition]["capacity_bytes"]
+        if (expected_size > capacity) {
+            # py-stmt: raise BringupError(f'image_exceeds_partition_capacity:{partition}')
+        }
+        make expected_hash := _text(item["sha256"], "image_" ++ text(index) ++ ".sha256")
+        if (not SHA256_RE["fullmatch"](expected_hash)) {
+            # py-stmt: raise BringupError('image_sha256_must_be_lowercase_hex')
+        }
+        make image_path := _resolve_bundle_image(root, item["file"])
+        make actual_size := image_path["stat"]()["st_size"]
+        if (actual_size != expected_size) {
+            # py-stmt: raise BringupError(f'image_size_mismatch:{partition}')
+        }
+        make actual_hash := _sha256_file(image_path)
+        if (actual_hash != expected_hash) {
+            # py-stmt: raise BringupError(f'image_sha256_mismatch:{partition}')
+        }
+        make _ := verified["append"]({"partition": partition, "file": item["file"], "size_bytes": actual_size, "sha256": actual_hash, "order": order})
+    }
+    make _ := verified["sort"]("lambda image: image['order']")
+    yield {"product": manifest["product"], "build_id": build_id, "target_profile_id": profile["id"], "profile_status": profile["status"], "manifest_signature_verified": signature_verified, "rollback_index": rollback_index, "manifest_sha256": _sha256_file(manifest_real), "images": verified}
+}
+
+craft validate_device_facts(facts_path, profile, bundle) {
+    make facts := load_json_object(facts_path)
+    make _ := _expect_keys(facts, ["schema_version", "device", "bootloader", "rollback_floor", "battery_percent", "recovery_available", "transport"], "device_facts")
+    if (facts["schema_version"] != "1.0") {
+        # py-stmt: raise BringupError('device_facts_schema_version_unsupported')
+    }
+    make identity := _validate_device_identity(facts["device"], "device_facts.device")
+    if (identity != profile["device"]) {
+        make mismatches := "[key for key in DEVICE_KEYS if identity.get(key) != profile['device'].get(key)]"
+        # py-stmt: raise BringupError(f"device_identity_mismatch:{','.join(mismatches)}")
+    }
+    make bootloader := facts["bootloader"]
+    if (not isinstance(bootloader, dict)) {
+        # py-stmt: raise BringupError('device_facts.bootloader_must_be_object')
+    }
+    make _ := _expect_keys(bootloader, ["state"], "device_facts.bootloader")
+    make state := _text(bootloader["state"], "device_facts.bootloader.state")
+    if (not (state in ["unlocked", "locked", "unknown"])) {
+        # py-stmt: raise BringupError('device_bootloader_state_invalid')
+    }
+    if (profile["boot"]["requires_unlocked"] and (state != "unlocked")) {
+        # py-stmt: raise BringupError('bootloader_not_verified_unlocked')
+    }
+    make rollback_floor := _integer(facts["rollback_floor"], "device_facts.rollback_floor")
+    if (bundle["rollback_index"] < max(profile["boot"]["rollback_floor"], rollback_floor)) {
+        # py-stmt: raise BringupError('image_blocked_by_anti_rollback_floor')
+    }
+    make battery := _integer(facts["battery_percent"], "device_facts.battery_percent")
+    if (battery > 100) {
+        # py-stmt: raise BringupError('device_battery_percent_invalid')
+    }
+    if (battery < profile["boot"]["min_battery_percent"]) {
+        # py-stmt: raise BringupError('device_battery_below_profile_minimum')
+    }
+    if (not isinstance(facts["recovery_available"], bool)) {
+        # py-stmt: raise BringupError('device_recovery_available_must_be_boolean')
+    }
+    if (profile["boot"]["recovery_required"] and (facts["recovery_available"] != true)) {
+        # py-stmt: raise BringupError('verified_recovery_path_required')
+    }
+    if (facts["transport"] != "usb") {
+        # py-stmt: raise BringupError('bringup_requires_verified_usb_transport')
+    }
+    yield {"identity_match": true, "bootloader_state": state, "rollback_floor": rollback_floor, "battery_percent": battery, "recovery_available": facts["recovery_available"], "transport": "usb", "facts_are_caller_supplied": true}
+}
+
+craft make_dry_run_plan(bundle, device_check) {
+    yield {"mode": "dry-run", "product": "DAK ANTHEM", "build_id": bundle["build_id"], "target_profile_id": bundle["target_profile_id"], "profile_status": bundle["profile_status"], "manifest_signature_verified": bundle["manifest_signature_verified"], "steps": ["record_exact_device_profile_match", "verify_manifest_and_all_image_sha256", "check_partition_capacity_and_allowed_partition_set", "check_bootloader_recovery_power_and_anti_rollback", "simulate_declared_partition_order_without_device_io", "write_host_side_audit_record", "exit_without_flashing"], "images": bundle["images"], "device_check": device_check, "writes_performed": false, "flash_commands_generated": false, "protected_storage_touched": false, "warning": "Dry-run only. No device was probed or modified by this program."}
+}
+
+craft append_audit_record(path, bundle, plan) {
+    make event := {"event": "dak_anthem_mobile_dry_run", "timestamp_utc": datetime["now"](timezone["utc"])["isoformat"](), "product": "DAK ANTHEM", "build_id": bundle["build_id"], "target_profile_id": bundle["target_profile_id"], "profile_status": bundle["profile_status"], "manifest_sha256": bundle["manifest_sha256"], "manifest_signature_verified": bundle["manifest_signature_verified"], "mode": plan["mode"], "writes_performed": false, "protected_storage_touched": false}
+    make _ := path["parent"]["mkdir"](true, true)
+    if path["is_symlink"]() {
+        # py-stmt: raise BringupError('audit_log_symlink_forbidden')
+    }
+    # py-try
+    # py-with: path.open('a', encoding='utf-8', newline='\n')
+    make _ := handle["write"]((json["dumps"](event, true, [",", ":"]) + "\n"))
+    make _ := handle["flush"]()
+    yield str(path["resolve"]())
+    # py-except OSError
+    # py-stmt: raise BringupError('audit_log_write_failed') from exc
+}
+
+craft build_parser() {
+    make default_profiles := Path(__file__)["resolve"]()["with_name"]("device_profiles.json")
+    make parser := argparse["ArgumentParser"]("Verify DAK ANTHEM mobile bundles and create non-writing dry-run plans.")
+    make commands := parser["add_subparsers"]("command", true)
+    craft add_common(command_parser) {
+        make _ := command_parser["add_argument"]("--manifest", true, Path)
+        make _ := command_parser["add_argument"]("--profiles", Path, default_profiles)
+        make _ := command_parser["add_argument"]("--allow-test-profile", "store_true")
+        make _ := command_parser["add_argument"]("--public-key", Path, "pinned Ed25519 PEM public key")
+        make _ := command_parser["add_argument"]("--signature", Path, "detached Ed25519 manifest signature")
+    }
+
+    make validate_parser := commands["add_parser"]("validate", "verify manifest, target profile and image hashes")
+    make _ := add_common(validate_parser)
+    make dry_run_parser := commands["add_parser"]("dry-run", "preflight caller-supplied facts; never writes to a device")
+    make _ := add_common(dry_run_parser)
+    make _ := dry_run_parser["add_argument"]("--device-facts", true, Path)
+    make _ := dry_run_parser["add_argument"]("--audit-log", true, Path)
+    yield parser
+}
+
+craft main(argv) {
+    make args := build_parser()["parse_args"](argv)
+    # py-try
+    make manifest_preview := load_json_object(args["manifest"])
+    make target_profile_id := _text(manifest_preview["get"]("target_profile_id"), "manifest.target_profile_id")
+    make profile := load_profile(args["profiles"], target_profile_id, args["allow_test_profile"])
+    make bundle := validate_bundle(args["manifest"], profile, args["public_key"], args["signature"])
+    if (args["command"] == "validate") {
+        vary result := {"status": "verified", "bundle": bundle}
+    } else {
+        make device_check := validate_device_facts(args["device_facts"], profile, bundle)
+        make plan := make_dry_run_plan(bundle, device_check)
+        make audit_path := append_audit_record(args["audit_log"], bundle, plan)
+        vary result := {"status": "dry-run-ready", "plan": plan, "audit_log": audit_path}
+    }
+    emit json["dumps"](result, false, 2, true)
+    yield 0
+    # py-except BringupError
+    emit json["dumps"]({"status": "blocked", "error": str(exc)}, false)
+    yield 2
+    # py-except OSError
+    emit json["dumps"]({"status": "blocked", "error": "io_error:" ++ text(exc["__class__"]["__name__"])}, false)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

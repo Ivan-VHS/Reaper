@@ -1,0 +1,52 @@
+# Converted from C#: engines/Ventu.MusicEngine/Composition/SongPlan.cs
+# Target language: Reaper (.rpr)
+
+# cs: using Ventu.MusicEngine.Core;
+
+# cs: namespace Ventu.MusicEngine.Composition;
+
+# cs: public sealed record SongSection(string Name, int StartBar, int BarCount, double Energy);
+
+# cs: public sealed record MusicNoteEvent(
+    # cs: double StartBeat,
+    # cs: double DurationBeats,
+    # cs: int MidiNote,
+    # cs: int Velocity,
+    # cs: string Track);
+
+# cs: public sealed record DrumHit(double StartBeat, string Kind, int Velocity);
+
+# cs: public sealed record LyricSyllable(
+    # cs: double StartBeat,
+    # cs: double DurationBeats,
+    # cs: int MidiNote,
+    # cs: int Velocity,
+    # cs: string Text,
+    # cs: char Vowel);
+
+# cs: public sealed class SongPlan
+# cs: {
+    # cs: public required int TempoBpm { get; init; }
+    # cs: public required int Bars { get; init; }
+    # cs: public required int SampleRate { get; init; }
+    # cs: public required int RootMidiNote { get; init; }
+    # cs: public required string KeyName { get; init; }
+    # cs: public required string Style { get; init; }
+    # cs: public required string Mood { get; init; }
+    # cs: public required int Seed { get; init; }
+    # cs: public required MusicalSectionMap SectionMap { get; init; }
+    # cs: public required IReadOnlyList<SongSection> Sections { get; init; }
+    # cs: public List<MusicNoteEvent> BassNotes { get; } = [];
+    # cs: public List<MusicNoteEvent> ChordNotes { get; } = [];
+    # cs: public List<MusicNoteEvent> LeadNotes { get; } = [];
+    # cs: public List<DrumHit> DrumHits { get; } = [];
+    # cs: public List<LyricSyllable> VocalSyllables { get; } = [];
+    # cs: public double TotalBeats => Bars * 4.0;
+}
+
+# cs: public sealed record MusicalSectionMap(
+    # cs: int IntroBars,
+    # cs: int VerseBars,
+    # cs: int ChorusBars,
+    # cs: int BridgeBars,
+    # cs: int OutroBars);

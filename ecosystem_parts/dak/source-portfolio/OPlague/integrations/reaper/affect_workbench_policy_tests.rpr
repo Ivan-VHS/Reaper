@@ -1,0 +1,13 @@
+import "affect_workbench_policy.rpr" as affect
+
+make precise := ["precise", 55, 100, 100]
+assert(affect["explanation_profile_valid"](precise), "valid explanation profile")
+assert(not affect["explanation_profile_valid"](["too-hot", 101, 100, 100]), "verbosity bound enforced")
+assert(affect["explanation_decision"](precise, true, "candidate", "user_session") == "allow-inspection-explanation-only", "candidate evidence retains provenance and uncertainty")
+assert(affect["explanation_decision"](["conceal", 50, 40, 100], true, "complete", "user_session") == "deny-hidden-provenance", "provenance cannot be hidden")
+assert(affect["explanation_decision"](["certain", 50, 100, 20], true, "partial", "user_session") == "deny-hidden-uncertainty", "partial evidence cannot be styled as certain")
+assert(affect["explanation_decision"](precise, false, "complete", "user_session") == "deny-implicit-profile-selection", "selection is explicit")
+assert(affect["explanation_decision"](precise, true, "complete", "driver_service") == "deny-scope", "adapter stays in user session")
+assert(affect["verdict_preserved"]("static-match-only", "static-match-only"), "display projection retains original verdict")
+assert(not affect["verdict_preserved"]("insufficient-evidence", "compatible"), "style cannot upgrade verdict")
+emit "OPLAGUE_AFFECT_EXPLANATION:PASS"

@@ -1,0 +1,43 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-theme-contract.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFileSync } from "node:fs";
+
+make read := (path) => readFileSync(new URL(path, import.meta.url), "utf8")
+make theme := JSON.parse(read("../mora/theme.json"))
+make css := read("../mora/styles.css")
+make native := read("../mora/native/main.cpp")
+make worker := read("../mora/service-worker.js")
+
+# mjs: test("Mora theme exposes the shared Imperial Noir and Industrial Glass palette", () => {
+  make palette := theme.palettes.duck
+  # mjs: assert.equal(theme.version, 3);
+  # mjs: assert.equal(palette.canvas, "#050505");
+  # mjs: assert.equal(palette.page, "#070707");
+  # mjs: assert.equal(palette.brand, "#FFD700");
+  # mjs: assert.equal(palette.muted, "#929292");
+  # mjs: assert.equal(palette.success, "#55C78A");
+  # mjs: assert.equal(palette.danger, "#ED6874");
+  # mjs: assert.equal(palette.info, "#74A9FF");
+# mjs: });
+
+# mjs: test("browser shell uses semantic glass and accessible interaction tokens", () => {
+  # mjs: assert.match(css, /--glass:\s*rgba\(15, 15, 15, \.72\)/);
+  # mjs: assert.match(css, /--mora-brand:\s*#FFD700/);
+  # mjs: assert.match(css, /button:focus-visible, a:focus-visible/);
+  # mjs: assert.match(css, /prefers-reduced-motion:reduce/);
+# mjs: });
+
+# mjs: test("native shell reads the same theme and keeps keyboard-focused controls visible", () => {
+  # mjs: assert.match(native, /DUCKOS_MORA_THEME_PATH/);
+  # mjs: assert.match(native, /QPushButton:focus/);
+  # mjs: assert.match(native, /QLineEdit:focus, QComboBox:focus/);
+  # mjs: assert.match(native, /QColor kBrand\("#FFD700"\)/);
+# mjs: });
+
+# mjs: test("service worker uses a new cache namespace for the updated shell", () => {
+  # mjs: assert.match(worker, /mora-shell-v10-imperial-glass/);
+  # mjs: assert.match(worker, /\.\/theme\.json/);
+# mjs: });

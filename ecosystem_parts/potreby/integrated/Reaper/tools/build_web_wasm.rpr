@@ -1,0 +1,78 @@
+# Converted from Python: integrated/Reaper/tools/build_web_wasm.py
+# Target language: Reaper (.rpr)
+
+# Build the bounded Reaper web-plan C17 core as a browser-loadable WASM module.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make WASM_SOURCES := ["src/web_frontend.c", "src/web_render_plan.c", "src/web_wasm_exports.c"]
+make REQUIRED_EXPORTS := ["reaper_web_wasm_abi_version", "reaper_web_wasm_layout_ptr", "reaper_web_wasm_layout_count", "reaper_web_wasm_plan_build", "reaper_web_wasm_plan_smoke"]
+craft find_compiler(explicit) {
+    if explicit {
+        vary compiler := Path(explicit)["expanduser"]()
+    } else {
+        make sdk_path := os["environ"]["get"]("WASI_SDK_PATH")
+        make candidates := []
+        if sdk_path {
+            make _ := candidates["append"](((Path(sdk_path) / "bin") / "clang"))
+        }
+        make located := shutil["which"]("clang")
+        if located {
+            make _ := candidates["append"](Path(located))
+        }
+        vary compiler := next("(candidate for candidate in candidates if candidate.is_file())", Path())
+    }
+    if (not compiler["is_file"]()) {
+        # py-stmt: raise FileNotFoundError('WASI compiler not found. Set WASI_SDK_PATH or pass --compiler.')
+    }
+    yield compiler["resolve"]()
+}
+
+craft build(compiler, output_dir) {
+    make _ := output_dir["mkdir"](true, true)
+    make output := (output_dir / "reaper_web_plan.wasm")
+    make command := [str(compiler), "--target=wasm32-wasip1", "-std=c17", "-O2", "-Wall", "-Wextra", "-Wpedantic", "-Wconversion", "-Wshadow", "-Werror", "-I", str((ROOT / "include")), "(str(ROOT / source) for source in WASM_SOURCES)", "-Wl,--no-entry", "-Wl,--export-memory", "-Wl,--initial-memory=16777216", "-Wl,--max-memory=134217728", "-Wl,--strip-all", "(f'-Wl,--export={name}' for name in REQUIRED_EXPORTS)", "-lm", "-o", str(output)]
+    make _ := subprocess["run"](command, ROOT, true)
+    make module := output["read_bytes"]()
+    if ((len(module) < 8) or (module[slice_range(0, 4)] != "b'\\x00asm'") or (module[slice_range(4, 8)] != "b'\\x01\\x00\\x00\\x00'")) {
+        # py-stmt: raise RuntimeError('compiler output is not a valid WebAssembly 1.0 module')
+    }
+    make manifest_path := (output_dir / "reaper_web_package.v1.json")
+    if manifest_path["is_file"]() {
+        vary manifest := json["loads"](manifest_path["read_text"]("utf-8"))
+    } else {
+        vary manifest := {"schema": "reaper.web.package.v1", "version": "1.0.0", "render_plan_schema": "reaper.web.render-plan.v1", "entry": "index.html"}
+    }
+    # py-assign: manifest['wasm'] = {'path': output.name, 'sha256': hashlib.sha256(module).hexdigest(), 'target': 'wasm32-wasip1', 'abi': 'reaper.web.wasm/1'}
+    vary _tmp_assign := {"path": output["name"], "sha256": hashlib["sha256"](module)["hexdigest"](), "target": "wasm32-wasip1", "abi": "reaper.web.wasm/1"}
+    make _ := manifest_path["write_text"]((json["dumps"](manifest, false, 2) + "\n"), "utf-8", "\n")
+    yield output
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--compiler", "WASI SDK clang path (defaults to WASI_SDK_PATH/bin/clang)")
+    make _ := parser["add_argument"]("--output-dir", Path, ((ROOT / "build") / "web"))
+    make args := parser["parse_args"]()
+    # py-try
+    make compiler := find_compiler(args["compiler"])
+    make output := build(compiler, args["output_dir"]["resolve"]())
+    # py-except (FileNotFoundError, subprocess.CalledProcessError, RuntimeError)
+    emit "Reaper WebAssembly build failed: " ++ text(error)
+    yield 1
+    emit "Built " ++ text(output)
+    emit "Bytes: " ++ text(output["stat"]()["st_size"])
+    emit "Compiler: " ++ text(compiler)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

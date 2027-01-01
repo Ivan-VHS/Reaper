@@ -1,0 +1,310 @@
+# Converted from Python: source-portfolio/OPlague/tools/evidence_case.py
+# Target language: Reaper (.rpr)
+
+# Local append-only OPlague evidence cases.
+#
+# The hash chain detects modification but is not a signature or trusted timestamp.
+# This module performs no network access, device mutation, package extraction or payload execution.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import sys
+# py-import: import time
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SCHEMA := "oplague.evidence-case.v1"
+make VERSION := 1
+make MAX_CASE_BYTES := ((16 * 1024) * 1024)
+make MAX_PAYLOAD_BYTES := (1024 * 1024)
+make MAX_ENTRIES := 4096
+make MAX_DEPTH := 16
+make MAX_CONTAINER_ITEMS := 10000
+make _ZERO_HASH := ("0" * 64)
+make _TOKEN := re["compile"]("^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+# class EvidenceCaseError(ValueError)
+# An evidence case failed schema, bounds or integrity validation.
+craft _canonical_bytes(value) {
+    # py-try
+    yield json["dumps"](value, false, true, [",", ":"], false)["encode"]("utf-8")
+    # py-except (TypeError, ValueError, UnicodeEncodeError)
+    # py-stmt: raise EvidenceCaseError(f'value is not canonical JSON: {error}') from error
+}
+
+craft _unique_object(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise EvidenceCaseError(f'duplicate JSON key: {key}')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft _check_json_value(value, depth) {
+    if (depth > MAX_DEPTH) {
+        # py-stmt: raise EvidenceCaseError('payload nesting exceeds the depth limit')
+    }
+    if ((value == nothing) or (type(value) in [bool, int, str])) {
+        if (isinstance(value, str) and (len(value["encode"]("utf-8")) > MAX_PAYLOAD_BYTES)) {
+            # py-stmt: raise EvidenceCaseError('payload string exceeds the size limit')
+        }
+        yield nothing
+    }
+    if (type(value) == float) {
+        if ((value != value) or (value in [float("inf"), float("-inf")])) {
+            # py-stmt: raise EvidenceCaseError('payload numbers must be finite')
+        }
+        yield nothing
+    }
+    if isinstance(value, list) {
+        if (len(value) > MAX_CONTAINER_ITEMS) {
+            # py-stmt: raise EvidenceCaseError('payload array exceeds the item limit')
+        }
+        each item in value {
+            make _ := _check_json_value(item, (depth + 1))
+        }
+        yield nothing
+    }
+    if isinstance(value, dict) {
+        if (len(value) > MAX_CONTAINER_ITEMS) {
+            # py-stmt: raise EvidenceCaseError('payload object exceeds the item limit')
+        }
+        each _item in value["items"]() {
+            if ((not isinstance(key, str)) or (len(key) > 256)) {
+                # py-stmt: raise EvidenceCaseError('payload object keys must be bounded strings')
+            }
+            make _ := _check_json_value(item, (depth + 1))
+        }
+        yield nothing
+    }
+    # py-stmt: raise EvidenceCaseError(f'unsupported payload value type: {type(value).__name__}')
+}
+
+craft _require_token(value, label) {
+    if ((not isinstance(value, str)) or (not _TOKEN["fullmatch"](value))) {
+        # py-stmt: raise EvidenceCaseError(f'{label} must be a 1..128 character ASCII token')
+    }
+    yield value
+}
+
+craft _entry_hash(entry_without_hash) {
+    yield hashlib["sha256"](_canonical_bytes(entry_without_hash))["hexdigest"]()
+}
+
+craft new_case(case_id, created_at_utc) {
+    change case_id := _require_token(case_id, "case_id")
+    make created_at := pick((created_at_utc == nothing), int(time["time"]()), created_at_utc)
+    if ((type(created_at) != int) or (created_at < 0)) {
+        # py-stmt: raise EvidenceCaseError('created_at_utc must be a non-negative integer')
+    }
+    yield {"schema": SCHEMA, "version": VERSION, "case_id": case_id, "created_at_utc": created_at, "entries": []}
+}
+
+craft verify_case(case_py) {
+    if (not isinstance(case_py, dict)) {
+        # py-stmt: raise EvidenceCaseError('case root must be an object')
+    }
+    if (set(case_py) != ["schema", "version", "case_id", "created_at_utc", "entries"]) {
+        # py-stmt: raise EvidenceCaseError('case fields do not match the v1 schema')
+    }
+    if ((case_py["schema"] != SCHEMA) or (type(case_py["version"]) != int) or (case_py["version"] != VERSION)) {
+        # py-stmt: raise EvidenceCaseError('unsupported evidence case schema or version')
+    }
+    make _ := _require_token(case_py["case_id"], "case_id")
+    if ((type(case_py["created_at_utc"]) != int) or (case_py["created_at_utc"] < 0)) {
+        # py-stmt: raise EvidenceCaseError('created_at_utc must be a non-negative integer')
+    }
+    make entries := case_py["entries"]
+    if ((not isinstance(entries, list)) or (len(entries) > MAX_ENTRIES)) {
+        # py-stmt: raise EvidenceCaseError('entries must be an array within the configured limit')
+    }
+    vary previous_hash := _ZERO_HASH
+    vary previous_time := case_py["created_at_utc"]
+    make expected_fields := ["sequence", "captured_at_utc", "kind", "source", "payload", "payload_sha256", "previous_entry_sha256", "entry_sha256"]
+    each _item in enumerate(entries) {
+        if ((not isinstance(entry, dict)) or (set(entry) != expected_fields)) {
+            # py-stmt: raise EvidenceCaseError(f'entry {index} does not match the v1 entry schema')
+        }
+        if ((type(entry["sequence"]) != int) or (entry["sequence"] != (index + 1))) {
+            # py-stmt: raise EvidenceCaseError(f'entry {index} has a non-contiguous sequence')
+        }
+        make captured := entry["captured_at_utc"]
+        if ((type(captured) != int) or (captured < previous_time)) {
+            # py-stmt: raise EvidenceCaseError(f'entry {index} has a regressing timestamp')
+        }
+        make _ := _require_token(entry["kind"], "entry " ++ text(index) ++ " kind")
+        make _ := _require_token(entry["source"], "entry " ++ text(index) ++ " source")
+        make payload := entry["payload"]
+        if (not isinstance(payload, dict)) {
+            # py-stmt: raise EvidenceCaseError(f'entry {index} payload must be an object')
+        }
+        make _ := _check_json_value(payload)
+        make payload_bytes := _canonical_bytes(payload)
+        if (len(payload_bytes) > MAX_PAYLOAD_BYTES) {
+            # py-stmt: raise EvidenceCaseError(f'entry {index} payload exceeds the 1 MiB limit')
+        }
+        make payload_hash := hashlib["sha256"](payload_bytes)["hexdigest"]()
+        if (entry["payload_sha256"] != payload_hash) {
+            # py-stmt: raise EvidenceCaseError(f'entry {index} payload digest mismatch')
+        }
+        if (entry["previous_entry_sha256"] != previous_hash) {
+            # py-stmt: raise EvidenceCaseError(f'entry {index} previous hash mismatch')
+        }
+        make unsigned := "{key: value for key, value in entry.items() if key != 'entry_sha256'}"
+        make calculated := _entry_hash(unsigned)
+        if (entry["entry_sha256"] != calculated) {
+            # py-stmt: raise EvidenceCaseError(f'entry {index} hash-chain mismatch')
+        }
+        change previous_hash := calculated
+        change previous_time := captured
+    }
+    if (len(_canonical_bytes(case_py)) > MAX_CASE_BYTES) {
+        # py-stmt: raise EvidenceCaseError('case exceeds the 16 MiB limit')
+    }
+    yield {"valid": true, "case_id": case_py["case_id"], "entry_count": len(entries), "head_sha256": previous_hash}
+}
+
+craft append_evidence(case_py, kind, source, payload, captured_at_utc) {
+    make _ := verify_case(case_py)
+    change kind := _require_token(kind, "kind")
+    change source := _require_token(source, "source")
+    if (not isinstance(payload, dict)) {
+        # py-stmt: raise EvidenceCaseError('payload must be an object')
+    }
+    make _ := _check_json_value(payload)
+    make payload_bytes := _canonical_bytes(payload)
+    if (len(payload_bytes) > MAX_PAYLOAD_BYTES) {
+        # py-stmt: raise EvidenceCaseError('payload exceeds the 1 MiB limit')
+    }
+    make timestamp := pick((captured_at_utc == nothing), int(time["time"]()), captured_at_utc)
+    if ((type(timestamp) != int) or (timestamp < case_py["created_at_utc"])) {
+        # py-stmt: raise EvidenceCaseError('captured_at_utc must be a non-negative integer after case creation')
+    }
+    make entries := case_py["entries"]
+    if (entries and (timestamp < entries[(-1)]["captured_at_utc"])) {
+        # py-stmt: raise EvidenceCaseError('captured_at_utc must not regress')
+    }
+    if (len(entries) >= MAX_ENTRIES) {
+        # py-stmt: raise EvidenceCaseError('case entry limit reached')
+    }
+    make previous_hash := pick(entries, entries[(-1)]["entry_sha256"], _ZERO_HASH)
+    make unsigned := {"sequence": (len(entries) + 1), "captured_at_utc": timestamp, "kind": kind, "source": source, "payload": payload, "payload_sha256": hashlib["sha256"](payload_bytes)["hexdigest"](), "previous_entry_sha256": previous_hash}
+    make entry := dict(unsigned)
+    # py-assign: entry['entry_sha256'] = _entry_hash(unsigned)
+    vary _tmp_assign := _entry_hash(unsigned)
+    make updated := dict(case_py)
+    # py-assign: updated['entries'] = [*entries, entry]
+    change _tmp_assign := [entries, entry]
+    make _ := verify_case(updated)
+    yield updated
+}
+
+craft load_case(path) {
+    make source := Path(path)
+    # py-try
+    if (source["stat"]()["st_size"] > MAX_CASE_BYTES) {
+        # py-stmt: raise EvidenceCaseError('case file exceeds the 16 MiB limit')
+    }
+    make raw := source["read_bytes"]()
+    make case_py := json["loads"](raw["decode"]("utf-8"), _unique_object, "lambda value: (_ for _ in ()).throw(EvidenceCaseError(f'invalid numeric constant: {value}'))")
+    # py-except EvidenceCaseError
+    # py-stmt: raise
+    # py-except (OSError, UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise EvidenceCaseError(f'cannot read evidence case: {error}') from error
+    make _ := verify_case(case_py)
+    yield case_py
+}
+
+craft save_case(path, case_py) {
+    make _ := verify_case(case_py)
+    make destination := Path(path)
+    make raw := (json["dumps"](case_py, false, true, 2, false) + "\n")["encode"]("utf-8")
+    if (len(raw) > MAX_CASE_BYTES) {
+        # py-stmt: raise EvidenceCaseError('case file exceeds the 16 MiB limit')
+    }
+    # py-try
+    if overwrite {
+        make temporary := destination["with_name"]((destination["name"] + "." ++ text(os["getpid"]()) ++ ".tmp"))
+        # py-with: temporary.open('xb')
+        make _ := stream["write"](raw)
+        make _ := stream["flush"]()
+        make _ := os["fsync"](stream["fileno"]())
+        make _ := os["replace"](temporary, destination)
+    } else {
+        # py-with: destination.open('xb')
+        make _ := stream["write"](raw)
+        make _ := stream["flush"]()
+        make _ := os["fsync"](stream["fileno"]())
+    }
+    # py-except FileExistsError
+    # py-stmt: raise EvidenceCaseError('output already exists; choose another path or pass --overwrite') from error
+    # py-except OSError
+    # py-stmt: raise EvidenceCaseError(f'cannot write evidence case: {error}') from error
+}
+
+craft _load_payload(path) {
+    # py-try
+    make raw := Path(path)["read_bytes"]()
+    if (len(raw) > MAX_PAYLOAD_BYTES) {
+        # py-stmt: raise EvidenceCaseError('payload file exceeds the 1 MiB limit')
+    }
+    make value := json["loads"](raw["decode"]("utf-8"), _unique_object)
+    # py-except EvidenceCaseError
+    # py-stmt: raise
+    # py-except (OSError, UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise EvidenceCaseError(f'cannot read payload JSON: {error}') from error
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise EvidenceCaseError('payload JSON root must be an object')
+    }
+    make _ := _check_json_value(value)
+    yield value
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Create, append and verify local OPlague evidence cases.")
+    make commands := parser["add_subparsers"]("command", true)
+    make create := commands["add_parser"]("create", "create a new evidence case")
+    make _ := create["add_argument"]("--case-id", true)
+    make _ := create["add_argument"]("--output", true)
+    make _ := create["add_argument"]("--created-at", int)
+    make append := commands["add_parser"]("append", "append one source-attributed evidence object")
+    make _ := append["add_argument"]("--input", true)
+    make _ := append["add_argument"]("--output", true)
+    make _ := append["add_argument"]("--kind", true)
+    make _ := append["add_argument"]("--source", true)
+    make _ := append["add_argument"]("--payload", true)
+    make _ := append["add_argument"]("--captured-at", int)
+    make _ := append["add_argument"]("--overwrite", "store_true")
+    make verify := commands["add_parser"]("verify", "verify the complete evidence hash chain")
+    make _ := verify["add_argument"]("--input", true)
+    make args := parser["parse_args"](argv)
+    # py-try
+    if (args["command"] == "create") {
+        vary case_py := new_case(args["case_id"], args["created_at"])
+        make _ := save_case(args["output"], case_py)
+        vary result := verify_case(case_py)
+    } else {
+        if (args["command"] == "append") {
+            vary case_py := load_case(args["input"])
+            make updated := append_evidence(case_py, args["kind"], args["source"], _load_payload(args["payload"]), args["captured_at"])
+            make _ := save_case(args["output"], updated, args["overwrite"])
+            vary result := verify_case(updated)
+        } else {
+            vary result := verify_case(load_case(args["input"]))
+        }
+    }
+    emit json["dumps"](result, true)
+    yield 0
+    # py-except EvidenceCaseError
+    emit "evidence-case: " ++ text(error)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

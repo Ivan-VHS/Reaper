@@ -1,0 +1,721 @@
+# Converted from Python: integrated/Reaper/reaper/cli.py
+# Target language: Reaper (.rpr)
+
+# Command line interface for Reaper.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import time
+# py-import: from dataclasses import asdict
+# py-import: from pathlib import Path
+# py-import: from .audit import AuditLog, AuditLogError, verify_audit_log
+# py-import: from . import __version__
+# py-import: from .errors import ReaperError
+# py-import: from .diagnostic_catalog import diagnose_exception, explain_diagnostic
+# py-import: from .evolution import EvolutionEngine
+# py-import: from .runtime import Interpreter
+# py-import: from .modules import ModuleLoader
+# py-import: from .parser import parse
+# py-import: from .systems import format_tracks
+# py-import: from .systems_languages import main as systems_languages_main
+# py-import: from .operator_registry import operator_catalog
+# py-import: from .systems_architectures import main as systems_architectures_main
+# py-import: from .systems_ecosystems import CATEGORIES as ECOSYSTEM_CATEGORIES, PROJECT_PROFILES as ECOSYSTEM_PROFILES
+# py-import: from .systems_ecosystems import main as systems_ecosystems_main
+# py-import: from .token_catalog import CATALOG_GROUPS, catalog_summary, token_catalog, token_info
+# py-import: from .products import ProductError, get_product, list_products
+# py-import: from .plugins import PluginError, PluginManager
+# py-import: from .syntax_profiles import available_syntax_profiles
+# py-import: from .targets import detect_target
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("reaper", "Run and improve a Reaper language project.")
+    make _ := parser["add_argument"]("source", "?", "path to a Reaper source file, or project directory with --evolve")
+    make _ := parser["add_argument"]("--steps", int, 1000000, "maximum execution steps (default: 1000000)")
+    make _ := parser["add_argument"]("--items", int, 100000, "maximum items in any collection (default: 100000)")
+    make _ := parser["add_argument"]("--text-length", int, 1000000, "maximum text length in characters (default: 1000000)")
+    make _ := parser["add_argument"]("--version", "version", "Reaper " ++ text(__version__))
+    make _ := parser["add_argument"]("--syntax", tuple("(item.profile_id for item in available_syntax_profiles())"), "explicit source syntax profile; by default the file extension selects it")
+    make _ := parser["add_argument"]("--audit-log", "PATH", "append a hash-chained local execution journal")
+    make _ := parser["add_argument"]("--verify-audit-log", "PATH", "verify a journal and exit")
+    make _ := parser["add_argument"]("--check", "--lint", "check", "store_true", "parse and run static type analysis without executing the program")
+    make _ := parser["add_argument"]("--syntax-only", "store_true", "limit --check to lexer/parser validation and skip static type analysis")
+    make _ := parser["add_argument"]("--repl", "store_true", "start the interactive Reaper prompt")
+    make _ := parser["add_argument"]("--json", "store_true", "emit the run result and diagnostics as JSON")
+    make _ := parser["add_argument"]("--program-args-json", "[]", "JSON", "JSON array of text arguments exposed to the running .rpr program via program_args()")
+    make _ := parser["add_argument"]("--profile", "store_true", "report elapsed time and interpreter step count")
+    make _ := parser["add_argument"]("--engine", ["treewalk", "vm"], "treewalk", "execution engine (default: treewalk)")
+    make _ := parser["add_argument"]("--allow-native-ffi", "store_true", "allow loading native C ABI libraries")
+    make native_group := parser["add_mutually_exclusive_group"]()
+    make _ := native_group["add_argument"]("--emit-c", "PATH", "emit the checked native C17 subset from a Reaper source file to PATH; use '-' for stdout")
+    make _ := native_group["add_argument"]("--native", "PATH", "compile the checked native C17 subset from a Reaper source file to a host executable")
+    make _ := parser["add_argument"]("--target", ["host", "windows-x64"], "host", "native executable target; windows-x64 requires a MinGW-w64 toolchain and a .exe output")
+    make _ := parser["add_argument"]("--cc", "COMPILER", "GCC/Clang-compatible compiler for --native; use MinGW-w64 for windows-x64")
+    make _ := parser["add_argument"]("--optimization", ["0", "1", "2", "3", "s"], "2", "native build optimization level (default: 2)")
+    make _ := parser["add_argument"]("--cache-dir", Path, "PATH", "opt in to a verified content-addressed native build cache")
+    make _ := parser["add_argument"]("--module-graph", "store_true", "print the transitive Reaper module graph as JSON without executing code")
+    make _ := parser["add_argument"]("--heap-bytes", int, ((64 * 1024) * 1024), "managed heap ceiling in bytes")
+    make _ := parser["add_argument"]("--open-resources", int, 64, "maximum simultaneously open managed files")
+    make _ := parser["add_argument"]("--capsule-root", "PATH", "enable explicit local snapshot storage for capsule_* builtins")
+    make _ := parser["add_argument"]("--capsule-max-bytes", int, ((8 * 1024) * 1024), "maximum bytes per capsule snapshot (default: 8388608)")
+    make _ := parser["add_argument"]("--capsule-snapshots", int, 16, "maximum retained snapshots per capsule (default: 16)")
+    make _ := parser["add_argument"]("--systems", "store_true", "list the 20 engineering system contracts")
+    make _ := parser["add_argument"]("--operators", "store_true", "list the registered Reaper operators")
+    make _ := parser["add_argument"]("--operators-json", "store_true", "emit the registered Reaper operators as JSON")
+    make _ := parser["add_argument"]("--embedded-targets", "store_true", "print Embedded C target profiles as JSON")
+    make _ := parser["add_argument"]("--systems-languages", "store_true", "list the 66 systems-language capability profiles")
+    make _ := parser["add_argument"]("--language-profile", ["pytyliki", "reaper", "oplague"], "rank systems languages for a project profile")
+    make _ := parser["add_argument"]("--available-languages", "store_true", "show only candidate toolchains found on PATH")
+    make _ := parser["add_argument"]("--systems-json", "store_true", "emit the systems-language matrix as JSON")
+    make _ := parser["add_argument"]("--systems-architectures", "store_true", "list the 14 CPU, MCU and virtual-ISA architecture profiles")
+    make _ := parser["add_argument"]("--architecture-profile", ["pytyliki", "reaper", "oplague"], "rank target architectures for a project profile")
+    make _ := parser["add_argument"]("--available-architectures", "store_true", "show only architecture toolchain candidates found on PATH")
+    make _ := parser["add_argument"]("--architectures-json", "store_true", "emit the architecture matrix as JSON")
+    make _ := parser["add_argument"]("--systems-ecosystems", "store_true", "list the 40 registered low-level ecosystems")
+    make _ := parser["add_argument"]("--ecosystem-profile", ECOSYSTEM_PROFILES, "rank low-level ecosystems for a project profile")
+    make _ := parser["add_argument"]("--ecosystem-category", ECOSYSTEM_CATEGORIES, "filter ecosystems by category")
+    make _ := parser["add_argument"]("--ecosystem", "NAME", "select one ecosystem by name or identifier")
+    make _ := parser["add_argument"]("--available-ecosystems", "store_true", "show only candidate ecosystem toolchains found on PATH")
+    make _ := parser["add_argument"]("--ecosystems-json", "store_true", "emit the systems-ecosystem matrix as JSON")
+    make _ := parser["add_argument"]("--target-info", "store_true", "print host architecture metadata and current backend capabilities as JSON")
+    make _ := parser["add_argument"]("--architecture", "architecture_profile", ["pytyliki", "reaper", "oplague"], "alias for --architecture-profile")
+    make _ := parser["add_argument"]("--backend", ["py", "native", "auto"], "execution backend: Python tree-walk, native C17, or native with an explicitly authorized fallback")
+    make _ := parser["add_argument"]("--allow-fallback", "store_true", "allow --backend=auto to fall back only when source is outside the native compiler subset")
+    make _ := parser["add_argument"]("--catalog", "store_true", "print the reserved symbolic-token catalogue as JSON")
+    make _ := parser["add_argument"]("--catalog-group", CATALOG_GROUPS, "filter --catalog by domain")
+    make _ := parser["add_argument"]("--catalog-token", "LEXEME", "show metadata for one token lexeme")
+    make operator_group := parser["add_mutually_exclusive_group"]()
+    make _ := operator_group["add_argument"]("--operators", "store_true", "list registered operators")
+    make _ := operator_group["add_argument"]("--operators-json", "store_true", "emit the operator registry as JSON")
+    make _ := parser["add_argument"]("--frameworks", "store_true", "list the unified Reaper framework portfolio")
+    make _ := parser["add_argument"]("--framework-info", "NAME_OR_ID", "show one framework module or integration-surface entry")
+    make _ := parser["add_argument"]("--framework-search", "QUERY", "search framework names, IDs, responsibilities and integration surfaces")
+    make _ := parser["add_argument"]("--products", "store_true", "list integrated internal Reaper products")
+    make _ := parser["add_argument"]("--product-info", "NAME", "show one integrated internal product contract")
+    make _ := parser["add_argument"]("--plugins", "store_true", "list built-in Reaper plugins")
+    make _ := parser["add_argument"]("--plugin-info", "NAME", "show one built-in plugin contract")
+    make _ := parser["add_argument"]("--run-plugin", "NAME", "run the primary operation of an enabled built-in plugin")
+    make _ := parser["add_argument"]("--plugin-args", "{}", "JSON", "object of plugin arguments for --run-plugin")
+    make _ := parser["add_argument"]("--plugin-dir", "append", [], "PATH", "discover plugin.json manifests in a local directory (metadata only)")
+    make _ := parser["add_argument"]("--trust-plugin", "store_true", "explicitly trust and execute the selected local Python extension")
+    make _ := parser["add_argument"]("--evolve", "store_true", "run bounded syntax, test and improvement-proposal cycles")
+    make _ := parser["add_argument"]("--iterations", int, 1, "number of evolution quality cycles (1-20)")
+    yield parser
+}
+
+craft main(argv) {
+    make arguments := pick((argv == nothing), sys["argv"][slice_range(1, nothing)], argv)
+    if (arguments and (arguments[0] == "project")) {
+        # py-import: from .project_cli import main as project_main
+        yield project_main(arguments[slice_range(1, nothing)])
+    }
+    if (arguments and (arguments[0] == "--explain")) {
+        if (len(arguments) != 2) {
+            emit "Usage: python -m reaper --explain RPR-E0013"
+            yield 2
+        }
+        make definition := explain_diagnostic(arguments[1])
+        if (definition == nothing) {
+            emit "reaper: unknown diagnostic code: " ++ text(arguments[1])
+            yield 2
+        }
+        emit text(definition["code"]) ++ "  " ++ text(definition["title"])
+        emit "Severity: " ++ text(definition["severity"]) ++ "\n"
+        emit "What happened\n  " ++ text(definition["summary"]) ++ "\n"
+        emit "Typical causes\n  " ++ text(definition["causes"]) ++ "\n"
+        emit "How to fix it\n  " ++ text(definition["help"])
+        yield 0
+    }
+    if (arguments and (arguments[0] == "jora")) {
+        # py-import: from .jora import main as jora_main
+        yield jora_main(arguments[slice_range(1, nothing)])
+    }
+    if (arguments and (arguments[0] == "lsp")) {
+        # py-import: from .lsp import serve as lsp_serve
+        yield lsp_serve()
+    }
+    if (arguments and (arguments[0] == "dap")) {
+        # py-import: from .dap import serve as dap_serve
+        yield dap_serve()
+    }
+    if (arguments and (arguments[0] == "apps")) {
+        # py-import: from .apps_cli import main as apps_main
+        yield apps_main(arguments[slice_range(1, nothing)])
+    }
+    if (arguments and (arguments[0] == "typecheck")) {
+        # py-import: from .typecheck import main as typecheck_main
+        yield typecheck_main(arguments[slice_range(1, nothing)])
+    }
+    if (arguments and (arguments[0] == "embedded")) {
+        # py-import: from .embedded import main as embedded_main
+        yield embedded_main(arguments[slice_range(1, nothing)])
+    }
+    if (arguments and (arguments[0] == "interop")) {
+        # py-import: from .interop import main as interop_main
+        yield interop_main(arguments[slice_range(1, nothing)])
+    }
+    if (arguments and (arguments[0] == "copyright-scan")) {
+        # py-import: from .copyright import main as copyright_main
+        yield copyright_main(arguments[slice_range(1, nothing)])
+    }
+    if (arguments and (arguments[0] == "polyglot")) {
+        # py-import: from .polyglot import main as polyglot_main
+        yield polyglot_main(arguments[slice_range(1, nothing)])
+    }
+    if (arguments and (arguments[0] == "code-wellbeing")) {
+        # py-import: from .code_wellbeing import main as code_wellbeing_main
+        yield code_wellbeing_main(arguments[slice_range(1, nothing)])
+    }
+    if (arguments and (arguments[0] == "budget")) {
+        # py-import: from .budget import main as budget_main
+        yield budget_main(arguments[slice_range(1, nothing)])
+    }
+    if (arguments and (arguments[0] == "polyglot-code")) {
+        # py-import: from .polyglot_code import main as polyglot_code_main
+        yield polyglot_code_main(arguments[slice_range(1, nothing)])
+    }
+    if (arguments and (arguments[0] == "compile")) {
+        # py-import: from .selfhost_compiler import main as selfhost_compile_main
+        yield selfhost_compile_main(arguments[slice_range(1, nothing)])
+    }
+    if (arguments and (arguments[0] == "build")) {
+        # py-import: from .build_cli import main as build_main
+        yield build_main(arguments[slice_range(1, nothing)])
+    }
+    if (arguments and (arguments[0] in ["syntax", "multisyntax"])) {
+        # py-import: from .multisyntax import main as multisyntax_main
+        yield multisyntax_main(arguments[slice_range(1, nothing)])
+    }
+    make parser := build_parser()
+    make args := parser["parse_args"](arguments)
+    # py-try
+    make program_arguments := json["loads"](args["program_args_json"])
+    if ((not isinstance(program_arguments, list)) or any("(not isinstance(item, str) for item in program_arguments)")) {
+        # py-stmt: raise ValueError('expected a JSON array containing only text values')
+    }
+    # py-except (json.JSONDecodeError, ValueError)
+    make _ := parser["error"]("--program-args-json: " ++ text(error))
+    if (program_arguments and (not args["source"])) {
+        make _ := parser["error"]("--program-args-json requires a Reaper source file")
+    }
+    if (args["allow_fallback"] and (args["backend"] != "auto")) {
+        make _ := parser["error"]("--allow-fallback requires --backend=auto")
+    }
+    if args["target_info"] {
+        if (args["source"] or args["check"] or args["backend"] or args["native"] or args["emit_c"]) {
+            make _ := parser["error"]("--target-info cannot be combined with source execution or compilation")
+        }
+        emit json["dumps"](asdict(detect_target()), false, true, 2)
+        yield 0
+    }
+    if (args["syntax_only"] and (not args["check"])) {
+        make _ := parser["error"]("--syntax-only requires --check")
+    }
+    make native_requested := ((args["emit_c"] != nothing) or (args["native"] != nothing))
+    if ((args["target"] != "host") and (args["native"] == nothing)) {
+        make _ := parser["error"]("--target requires --native")
+    }
+    if ((args["cc"] != nothing) and (args["native"] == nothing)) {
+        make _ := parser["error"]("--cc requires --native")
+    }
+    if ((args["optimization"] != "2") and (args["native"] == nothing)) {
+        make _ := parser["error"]("--optimization requires --native")
+    }
+    if ((args["cache_dir"] != nothing) and (args["native"] == nothing)) {
+        make _ := parser["error"]("--cache-dir requires --native")
+    }
+    if native_requested {
+        make conflicting_mode := any([args["check"], args["repl"], args["evolve"], args["audit_log"], args["verify_audit_log"], args["module_graph"], args["catalog"], (args["catalog_group"] != nothing), (args["catalog_token"] != nothing), args["frameworks"], (args["framework_info"] != nothing), (args["framework_search"] != nothing), args["products"], (args["product_info"] != nothing), args["plugins"], (args["plugin_info"] != nothing), (args["run_plugin"] != nothing), args["operators"], args["operators_json"], args["systems"], args["systems_languages"], (args["language_profile"] != nothing), args["available_languages"], args["systems_json"], args["systems_architectures"], (args["architecture_profile"] != nothing), args["available_architectures"], args["architectures_json"], args["systems_ecosystems"], (args["ecosystem_profile"] != nothing), (args["ecosystem_category"] != nothing), (args["ecosystem"] != nothing), args["available_ecosystems"], args["ecosystems_json"], args["target_info"], (args["backend"] != nothing), args["allow_fallback"], args["profile"], (args["engine"] != "treewalk"), args["allow_native_ffi"]])
+        if conflicting_mode {
+            make _ := parser["error"]("native compilation cannot be combined with other execution, inspection, audit, or FFI modes")
+        }
+        if (not args["source"]) {
+            make _ := parser["error"]("--emit-c and --native require a Reaper source file")
+        }
+        if (args["json"] and (args["emit_c"] == "-")) {
+            make _ := parser["error"]("--json cannot be combined with --emit-c -")
+        }
+        # py-try
+        # py-import: from .native_compiler import build_executable, compile_source
+        make source_path := Path(args["source"])
+        make source_text := source_path["read_text"]("utf-8")
+        if (args["emit_c"] != nothing) {
+            make generated := compile_source(source_text, str(source_path), args["syntax"])
+            if (args["emit_c"] == "-") {
+                make _ := sys["stdout"]["write"](generated)
+            } else {
+                make destination := Path(args["emit_c"])["expanduser"]()["resolve"]()
+                if (destination == source_path["resolve"]()) {
+                    # py-stmt: raise ValueError('C output must not overwrite its Reaper source file')
+                }
+                make _ := destination["parent"]["mkdir"](true, true)
+                make _ := destination["write_text"](generated, "utf-8", "\n")
+                if args["json"] {
+                    emit json["dumps"]({"ok": true, "mode": "emit-c", "file": str(source_path), "output": str(destination)}, false)
+                } else {
+                    emit "Reaper: native C17 source written to " ++ text(destination)
+                }
+            }
+        } else {
+            vary executable := build_executable(source_text, args["native"], str(source_path), args["cc"], args["optimization"], args["cache_dir"], args["target"], args["syntax"])
+            make artifact_format := pick((args["target"] == "windows-x64"), "PE32+", "host")
+            if args["json"] {
+                emit json["dumps"]({"ok": true, "mode": "native", "target": args["target"], "format": artifact_format, "file": str(source_path), "executable": str(executable)}, false)
+            } else {
+                if (args["target"] == "windows-x64") {
+                    emit "Reaper: Windows x64 PE32+ executable created at " ++ text(executable)
+                } else {
+                    emit "Reaper: native host executable created at " ++ text(executable)
+                }
+            }
+        }
+        yield 0
+        # py-except (ReaperError, OSError, UnicodeError, ValueError, RuntimeError)
+        if args["json"] {
+            emit json["dumps"]({"ok": false, "file": args["source"], "error": {"type": type(error)["__name__"], "message": str(error)}}, false)
+        } else {
+            emit "reaper: native compilation failed: " ++ text(error)
+        }
+        yield 1
+    }
+    if (args["frameworks"] or args["framework_info"] or args["framework_search"]) {
+        if (args["source"] or args["audit_log"] or args["verify_audit_log"] or args["repl"] or args["check"] or args["evolve"] or args["module_graph"]) {
+            make _ := parser["error"]("framework portfolio inspection cannot be combined with source execution or audit options")
+        }
+        make selected_modes := sum("(bool(value) for value in (args.frameworks, args.framework_info, args.framework_search))")
+        if (selected_modes != 1) {
+            make _ := parser["error"]("--frameworks, --framework-info and --framework-search are mutually exclusive")
+        }
+        make portfolio_path := ((Path(__file__)["resolve"]()["parent"]["parent"] / "frameworks") / "portfolio.v1.json")
+        # py-try
+        make portfolio := json["loads"](portfolio_path["read_text"]("utf-8"))
+        if (portfolio["get"]("schema") != "reaper.framework-portfolio.v1") {
+            # py-stmt: raise ValueError('unsupported framework portfolio schema')
+        }
+        make module_records := []
+        each group in portfolio["get"]("groups", []) {
+            each item in group["get"]("items", []) {
+                make _ := module_records["append"]({"record_type": "framework", "group_id": group["get"]("id"), "group_name": group["get"]("name")})
+            }
+        }
+        make integration_records := "[{'record_type': 'integration_surface', **item} for item in portfolio.get('integration_surfaces', [])]"
+        make external_framework_records := []
+        each surface in portfolio["get"]("integration_surfaces", []) {
+            each member in surface["get"]("members", []) {
+                make _ := external_framework_records["append"]({"record_type": "adjacent_framework", "collection_id": surface["get"]("id"), "collection_name": surface["get"]("name"), "collection_status": surface["get"]("status"), "collection_branch": surface["get"]("branch")})
+            }
+        }
+        make records := ((module_records + external_framework_records) + integration_records)
+        if (args["framework_info"] != nothing) {
+            vary query := args["framework_info"]["casefold"]()
+            vary matches := "[item for item in records if item.get('id', '').casefold() == query or item.get('name', '').casefold() == query]"
+            if (not matches) {
+                emit "reaper: framework not found: " ++ text(args["framework_info"])
+                yield 1
+            }
+            vary result := pick((len(matches) == 1), matches[0], {"matches": matches})
+        } else {
+            if (args["framework_search"] != nothing) {
+                vary query := args["framework_search"]["casefold"]()["strip"]()
+                if (not query) {
+                    make _ := parser["error"]("--framework-search requires a non-empty query")
+                }
+                vary matches := "[item for item in records if query in json.dumps(item, ensure_ascii=False).casefold()]"
+                vary result := {"query": args["framework_search"], "count": len(matches), "results": matches}
+            } else {
+                vary result := {"schema": portfolio["schema"], "version": portfolio["version"], "language": portfolio["language"], "canonical_runtime": portfolio["canonical_runtime"], "scale_policy": portfolio["scale_policy"], "module_count": len(module_records), "integration_surface_count": len(integration_records), "external_framework_count": len(external_framework_records), "total_discoverable_entries": len(records), "groups": portfolio["groups"], "integration_surfaces": integration_records}
+            }
+        }
+        # py-except (OSError, UnicodeError, json.JSONDecodeError, ValueError, KeyError)
+        emit "reaper: framework portfolio unavailable: " ++ text(error)
+        yield 2
+        emit json["dumps"](result, false, 2)
+        yield 0
+    }
+    if (args["plugins"] or args["plugin_info"] or args["run_plugin"]) {
+        if (args["source"] or args["audit_log"] or args["verify_audit_log"]) {
+            make _ := parser["error"]("plugin host commands cannot be combined with a source or audit-log option")
+        }
+        if (sum("(bool(value) for value in (args.plugins, args.plugin_info, args.run_plugin))") != 1) {
+            make _ := parser["error"]("--plugins, --plugin-info and --run-plugin are mutually exclusive")
+        }
+        make manager := PluginManager(args["plugin_dir"])
+        # py-try
+        if (args["trust_plugin"] and (not args["run_plugin"])) {
+            # py-stmt: raise PluginError('--trust-plugin is only valid with --run-plugin')
+        }
+        if args["plugin_info"] {
+            vary selected := manager["get_plugin"](args["plugin_info"])
+            # py-import: from dataclasses import asdict
+            vary result := asdict(selected)
+            # py-assign: result['enabled'] = manager.is_enabled(selected.plugin_id)
+            vary _tmp_assign := manager["is_enabled"](selected["plugin_id"])
+            # py-assign: result['host'] = 'reaper-python'
+            vary _tmp_assign := "reaper-python"
+            # py-assign: result['status'] = 'enabled' if result['enabled'] else 'disabled'
+            vary _tmp_assign := pick(result["enabled"], "enabled", "disabled")
+        } else {
+            if args["run_plugin"] {
+                make plugin_arguments := json["loads"](args["plugin_args"])
+                if (not isinstance(plugin_arguments, dict)) {
+                    # py-stmt: raise PluginError('--plugin-args must decode to a JSON object')
+                }
+                vary selected := manager["get_plugin"](args["run_plugin"])
+                if (selected["source"] == "external") {
+                    if args["trust_plugin"] {
+                        make _ := manager["set_enabled"](selected["plugin_id"], true)
+                    }
+                    make _ := manager["load"](selected["plugin_id"], args["trust_plugin"])
+                }
+                vary result := {"plugin": selected["plugin_id"], "result": manager["run"](args["run_plugin"])}
+            } else {
+                vary result := {"count": len(manager["list_plugins"]()), "plugins": manager["list_plugins"](), "discovery_errors": manager["discovery_errors"]}
+            }
+        }
+        # py-except (PluginError, ProductError, json.JSONDecodeError, TypeError)
+        emit "reaper: plugin host failed: " ++ text(error)
+        yield 2
+        emit json["dumps"](result, false, 2)
+        yield 0
+    }
+    if (args["products"] or args["product_info"]) {
+        if (args["source"] or args["audit_log"] or args["verify_audit_log"]) {
+            make _ := parser["error"]("product registry inspection cannot be combined with a source or audit-log option")
+        }
+        if (args["products"] and args["product_info"]) {
+            make _ := parser["error"]("--products and --product-info are mutually exclusive")
+        }
+        if args["product_info"] {
+            # py-try
+            # py-import: from dataclasses import asdict
+            vary result := asdict(get_product(args["product_info"]))
+            # py-except ProductError
+            emit "reaper: " ++ text(error)
+            yield 2
+        } else {
+            vary result := {"count": len(list_products()), "products": list_products()}
+        }
+        emit json["dumps"](result, false, 2)
+        yield 0
+    }
+    if args["module_graph"] {
+        if (not args["source"]) {
+            make _ := parser["error"]("--module-graph requires a .rpr entry file")
+        }
+        # py-try
+        make graph := ModuleLoader(Interpreter())["scan"](str(Path(args["source"])), args["syntax"])
+        # py-except (OSError, UnicodeError, ReaperError, ValueError)
+        emit "reaper: module graph failed: " ++ text(error)
+        yield 1
+        emit json["dumps"](graph, false, 2)
+        yield 0
+    }
+    if (args["catalog"] or (args["catalog_group"] != nothing) or (args["catalog_token"] != nothing)) {
+        if (args["source"] or args["audit_log"] or args["verify_audit_log"]) {
+            make _ := parser["error"]("catalogue inspection cannot be combined with a source or audit-log option")
+        }
+        if (args["catalog_token"] != nothing) {
+            if (args["catalog"] or (args["catalog_group"] != nothing)) {
+                make _ := parser["error"]("--catalog-token cannot be combined with --catalog or --catalog-group")
+            }
+            make entry := token_info(args["catalog_token"])
+            if (entry == nothing) {
+                emit "reaper: unknown catalogue token " ++ text(args["catalog_token"])
+                yield 1
+            }
+            emit json["dumps"](entry, false, 2)
+            yield 0
+        }
+        if (not args["catalog"]) {
+            make _ := parser["error"]("--catalog-group requires --catalog")
+        }
+        emit json["dumps"]({"summary": catalog_summary(), "tokens": token_catalog(args["catalog_group"])}, false, 2)
+        yield 0
+    }
+    if args["repl"] {
+        if (args["source"] or args["check"] or args["evolve"]) {
+            make _ := parser["error"]("--repl cannot be combined with a source, --check or --evolve")
+        }
+        if args["json"] {
+            make _ := parser["error"]("--repl does not support --json")
+        }
+        yield _repl(args["capsule_root"], args["capsule_max_bytes"], args["capsule_snapshots"], program_arguments)
+    }
+    if args["verify_audit_log"] {
+        if (args["source"] or args["audit_log"]) {
+            make _ := parser["error"]("--verify-audit-log cannot be combined with a source or --audit-log")
+        }
+        # py-try
+        make summary := verify_audit_log(args["verify_audit_log"])
+        # py-except AuditLogError
+        emit "reaper: audit verification failed: " ++ text(error)
+        yield 1
+        emit "Audit log valid: " ++ text(summary["records"]) ++ " record(s); head=" ++ text(summary["last_hash"])
+        yield 0
+    }
+    if (args["operators"] or args["operators_json"]) {
+        make entries := operator_catalog()
+        if args["operators_json"] {
+            emit json["dumps"]("[entry.to_dict() for entry in entries]", false, 2)
+        } else {
+            emit "ID    GLYPH   FAMILY       STATUS       NAME"
+            each entry in entries {
+                emit text(entry["id"]) ++ "   " ++ text(entry["glyph"]) ++ "   " ++ text(entry["family"]) ++ " " ++ text(entry["status"]) ++ " " ++ text(entry["name"])
+            }
+        }
+        yield 0
+    }
+    if args["systems"] {
+        emit format_tracks()
+        yield 0
+    }
+    if (args["systems_languages"] or args["language_profile"] or args["available_languages"] or args["systems_json"]) {
+        vary matrix_args := ["--profile", (args["language_profile"] or "reaper")]
+        if args["available_languages"] {
+            make _ := matrix_args["append"]("--available-only")
+        }
+        if args["systems_json"] {
+            make _ := matrix_args["append"]("--json")
+        }
+        yield systems_languages_main(matrix_args)
+    }
+    if (args["systems_architectures"] or args["architecture_profile"] or args["available_architectures"] or args["architectures_json"]) {
+        vary matrix_args := []
+        if args["architecture_profile"] {
+            make _ := matrix_args["extend"](["--profile", args["architecture_profile"]])
+        }
+        if args["available_architectures"] {
+            make _ := matrix_args["append"]("--available-only")
+        }
+        if args["architectures_json"] {
+            make _ := matrix_args["append"]("--json")
+        }
+        yield systems_architectures_main(matrix_args)
+    }
+    if (args["systems_ecosystems"] or args["ecosystem_profile"] or args["ecosystem_category"] or args["ecosystem"] or args["available_ecosystems"] or args["ecosystems_json"]) {
+        vary matrix_args := []
+        if args["ecosystem_profile"] {
+            make _ := matrix_args["extend"](["--profile", args["ecosystem_profile"]])
+        }
+        if args["ecosystem_category"] {
+            make _ := matrix_args["extend"](["--category", args["ecosystem_category"]])
+        }
+        if args["ecosystem"] {
+            make _ := matrix_args["extend"](["--target", args["ecosystem"]])
+        }
+        if args["available_ecosystems"] {
+            make _ := matrix_args["append"]("--available-only")
+        }
+        if args["ecosystems_json"] {
+            make _ := matrix_args["append"]("--json")
+        }
+        yield systems_ecosystems_main(matrix_args)
+    }
+    if args["evolve"] {
+        make root := pick(args["source"], Path(args["source"]), Path["cwd"]())
+        if (not root["is_dir"]()) {
+            make _ := parser["error"]("--evolve expects a project directory, or no source argument")
+        }
+        # py-try
+        vary report := EvolutionEngine(root)["run"](args["iterations"])
+        # py-except ValueError
+        make _ := parser["error"](str(error))
+        emit report["to_json"]()
+        yield pick(report["passed"], 0, 1)
+    }
+    if (not args["source"]) {
+        make _ := parser["print_help"]()
+        yield 2
+    }
+    if (args["steps"] < 1) {
+        make _ := parser["error"]("--steps must be a positive integer")
+    }
+    if (args["items"] < 1) {
+        make _ := parser["error"]("--items must be a positive integer")
+    }
+    if (args["text_length"] < 1) {
+        make _ := parser["error"]("--text-length must be a positive integer")
+    }
+    if (args["heap_bytes"] < 1) {
+        make _ := parser["error"]("--heap-bytes must be a positive integer")
+    }
+    if (args["open_resources"] < 1) {
+        make _ := parser["error"]("--open-resources must be a positive integer")
+    }
+    if (args["capsule_max_bytes"] < 256) {
+        make _ := parser["error"]("--capsule-max-bytes must be at least 256")
+    }
+    if (args["capsule_snapshots"] < 2) {
+        make _ := parser["error"]("--capsule-snapshots must be at least 2")
+    }
+    make path := Path(args["source"])
+    make output_lines := []
+    vary profile_data := nothing
+    # py-try
+    if (args["audit_log"] and (Path(args["audit_log"])["resolve"]() == path["resolve"]())) {
+        # py-stmt: raise AuditLogError('--audit-log must not overwrite the source file')
+    }
+    make source := path["read_text"]("utf-8")
+    make audit := pick(args["audit_log"], AuditLog(args["audit_log"]), nothing)
+    make source_sha256 := hashlib["sha256"](source["encode"]("utf-8"))["hexdigest"]()
+    if audit {
+        make _ := audit["record"]("source_loaded", path["name"], source_sha256)
+    }
+    if args["check"] {
+        # py-try
+        make tree := parse(source, str(path), args["syntax"])
+        # py-except ReaperError
+        if audit {
+            make _ := audit["record"]("syntax_check_failed", type(error)["__name__"])
+        }
+        # py-stmt: raise
+        vary diagnostics := []
+        if (not args["syntax_only"]) {
+            # py-import: from .typecheck import TypeChecker
+            make checked := TypeChecker(str(path))["check"](tree)
+            vary diagnostics := "[item.as_dict() for item in checked.diagnostics]"
+        }
+        make errors := "[item for item in diagnostics if item['severity'] == 'error']"
+        if audit {
+            make _ := audit["record"]("static_check_completed", args["syntax_only"], len(errors), len(diagnostics))
+        }
+        vary result := {"ok": (not errors), "mode": pick(args["syntax_only"], "syntax-check", "static-check"), "file": str(path), "diagnostics": diagnostics, "summary": {"errors": len(errors), "warnings": sum("(item['severity'] == 'warning' for item in diagnostics)")}}
+        if args["json"] {
+            emit json["dumps"](result, false)
+        } else {
+            each item in diagnostics {
+                emit text(path) ++ ":" ++ text(item["line"]) ++ ":" ++ text(item["column"]) ++ ": " ++ text(item["severity"]) ++ " " ++ text(item["code"]) ++ ": " ++ text(item["message"])
+            }
+            if errors {
+                emit "Reaper: " ++ text(path) ++ " failed static checks (" ++ text(len(errors)) ++ " error(s))"
+            } else {
+                if args["syntax_only"] {
+                    emit "Reaper: " ++ text(path) ++ " syntax is valid"
+                } else {
+                    emit "Reaper: " ++ text(path) ++ " syntax and supported types are valid"
+                }
+            }
+        }
+        yield pick((not errors), 0, 1)
+    }
+    vary backend_fallback := nothing
+    if (args["backend"] in ["native", "auto"]) {
+        # py-import: from .native_compiler import NativeCompileError, NativeToolchainError, build_executable, compile_source
+        # py-try
+        make _ := compile_source(source, str(path), args["syntax"])
+        # py-except NativeCompileError
+        if ((args["backend"] != "auto") or (not args["allow_fallback"])) {
+            if args["json"] {
+                emit json["dumps"]({"ok": false, "requested_backend": args["backend"], "error": {"type": type(error)["__name__"], "message": str(error)}}, false)
+            } else {
+                make suffix := pick((args["backend"] == "auto"), "; pass --allow-fallback to opt into Python execution", "")
+                emit "reaper: native backend does not support this source: " ++ text(error) ++ text(suffix)
+            }
+            yield 1
+        }
+        change backend_fallback := {"from": "native", "to": "py", "reason": str(error)}
+    }
+    craft emit_py(line) {
+        make _ := output_lines["append"](str(line))
+        if (not args["json"]) {
+            emit line
+        }
+    }
+
+    if audit {
+        make _ := audit["record"]("execution_started", args["steps"], args["items"], args["text_length"])
+    }
+    make started := time["perf_counter"]()
+    make interpreter := Interpreter(emit_py, args["steps"], args["items"], args["text_length"], args["allow_native_ffi"], args["heap_bytes"], args["open_resources"], args["capsule_root"], args["capsule_max_bytes"], args["capsule_snapshots"])
+    # py-try
+    make program_result := interpreter["run"](source, str(path), args["engine"], args["syntax"])
+    change profile_data := {"elapsed_seconds": round((time["perf_counter"]() - started), 9), "steps": interpreter["steps"]}
+    # py-except ReaperError
+    if audit {
+        make _ := audit["record"]("execution_failed", type(error)["__name__"], len(output_lines))
+    }
+    # py-stmt: raise
+    if audit {
+        make _ := audit["record"]("execution_completed", len(output_lines))
+    }
+    if args["json"] {
+        vary report := {"ok": true, "file": str(path), "output": output_lines, "profile": pick(args["profile"], profile_data, nothing)}
+        if (args["backend"] != nothing) {
+            # py-assign: report['requested_backend'] = args.backend
+            vary _tmp_assign := args["backend"]
+            # py-assign: report['backend'] = 'py'
+            vary _tmp_assign := "py"
+        }
+        if (backend_fallback != nothing) {
+            # py-assign: report['fallback'] = backend_fallback
+            vary _tmp_assign := backend_fallback
+        }
+        emit json["dumps"](report, false)
+    } else {
+        if (args["profile"] and (profile_data != nothing)) {
+            emit "Reaper profile: " ++ text(profile_data["elapsed_seconds"]) ++ "s; " ++ text(profile_data["steps"]) ++ " execution steps"
+        }
+    }
+    if ((type(program_result) == int) and ((0 <= program_result) and (program_result <= 255))) {
+        yield program_result
+    }
+    yield 0
+    # py-except AuditLogError
+    if args["json"] {
+        emit json["dumps"]({"ok": false, "error": {"type": type(error)["__name__"], "message": str(error)}})
+    } else {
+        emit "reaper: audit log failure: " ++ text(error)
+    }
+    yield 2
+    # py-except (OSError, UnicodeError)
+    if args["json"] {
+        emit json["dumps"]({"ok": false, "file": str(path), "error": {"type": type(error)["__name__"], "message": str(error)}})
+    } else {
+        emit "reaper: cannot read " ++ text(path) ++ ": " ++ text(error)
+    }
+    yield 2
+    # py-except ReaperError
+    if args["json"] {
+        emit json["dumps"]({"ok": false, "file": str(path), "output": output_lines, "error": {"type": type(error)["__name__"], "message": str(error)}, "diagnostic": diagnose_exception(error, str(path))["to_dict"]()}, false)
+    } else {
+        emit "reaper: " ++ text(error)
+    }
+    yield 1
+    # py-except KeyboardInterrupt
+    emit "reaper: interrupted"
+    yield 130
+}
+
+craft _repl() {
+    # Run a persistent, line-oriented prompt over one complete statement at a time.
+    make interpreter := Interpreter(capsule_root, max_capsule_bytes, max_capsule_snapshots)
+    emit "Reaper REPL 0.1 — enter :quit to exit, :help for help"
+    while true {
+        # py-try
+        make line := input("rpr> ")
+        # py-except EOFError
+        emit ""
+        yield 0
+        make command := line["strip"]()
+        if (command in [":quit", ":q", ":exit"]) {
+            yield 0
+        }
+        if (command == ":help") {
+            emit "Enter one complete Reaper statement or expression. Commands: :help, :quit"
+            continue
+        }
+        if (not command) {
+            continue
+        }
+        # py-try
+        make _ := interpreter["run"](line, "<repl>")
+        # py-except ReaperError
+        emit "reaper: " ++ text(error)
+        # py-except KeyboardInterrupt
+        emit ""
+        yield 130
+    }
+}

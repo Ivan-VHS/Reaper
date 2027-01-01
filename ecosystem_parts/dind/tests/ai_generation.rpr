@@ -1,0 +1,358 @@
+# DIND AI animation/generation conformance fixture.
+import "../src/core/contracts.rpr" as core
+import "../src/animation/prompt.rpr" as prompt
+import "../src/animation/generation.rpr" as generation
+import "../src/render/sequence.rpr" as sequence
+import "../src/render/compositor.rpr" as compositor
+import "../src/render/pipeline.rpr" as render
+
+make blueprint := {
+    "schema": "dind.prompt-blueprint.v1",
+    "version": 1,
+    "subject_silhouette": "clear silhouette, consistent character proportions, stable anatomy and readable action line",
+    "keyframe_phase": "anticipation, key pose, contact, follow-through, recovery and settling",
+    "camera_framing": "three-quarter medium shot, stable framing, controlled parallax and consistent lens",
+    "lighting_material": "directional key light, rim light, readable shadows and controlled material detail",
+    "medium_palette": "premium 2D anime, clean line art, locked palette, crisp cel shading and stable texture",
+    "negative": "flicker, temporal drift, face mutation, anatomy deformation, extra limbs, camera crop shift, compression artifacts"
+}
+assert(prompt["dind_prompt_blueprint_valid"](blueprint), "all five positive prompt fields and negative prompt are required")
+make prompt_result := prompt["dind_prompt_compile"](blueprint)
+assert(prompt_result[0] == "OK", "prompt compiler must accept complete blueprint")
+assert(contains(prompt_result[1].positive, "[subject & silhouette]"), "compiled positive prompt keeps stable section labels")
+assert(prompt_result[1].negative == blueprint.negative, "negative prompt remains a separate field")
+make broken_prompt := {
+    "schema": "dind.prompt-blueprint.v1",
+    "version": 1,
+    "subject_silhouette": "",
+    "keyframe_phase": "contact",
+    "camera_framing": "three-quarter",
+    "lighting_material": "rim light",
+    "medium_palette": "anime",
+    "negative": "flicker"
+}
+assert(not prompt["dind_prompt_blueprint_valid"](broken_prompt), "empty subject prompt must be rejected")
+
+# Standard diffusion runs use 20-35 steps; distilled runs use exactly one.
+make diffusion_profile := {
+    "model_family": "diffusion",
+    "solver": "euler",
+    "step_budget": 28,
+    "distilled": false,
+    "seed": 424242,
+    "seed_policy": "locked_anchor",
+    "guidance_scale": 7.5
+}
+assert(generation["dind_generation_profile_valid"](diffusion_profile), "standard diffusion profile accepts 28 steps")
+make distilled_profile := {
+    "model_family": "flow_matching",
+    "solver": "flow_matching",
+    "step_budget": 1,
+    "distilled": true,
+    "seed": 424242,
+    "seed_policy": "locked_anchor",
+    "guidance_scale": 1
+}
+assert(generation["dind_generation_profile_valid"](distilled_profile), "one-step distilled flow profile is accepted")
+make invalid_profile := {
+    "model_family": "diffusion",
+    "solver": "euler",
+    "step_budget": 36,
+    "distilled": false,
+    "seed": 424242,
+    "seed_policy": "locked_anchor",
+    "guidance_scale": 7.5
+}
+assert(not generation["dind_generation_profile_valid"](invalid_profile), "36-step standard profile exceeds the bounded step budget")
+
+make controls := {
+    "pose_uri": "controls/pose/frame-000000.png",
+    "depth_uri": "controls/depth/frame-000000.png",
+    "canny_uri": "controls/canny/frame-000000.png",
+    "reference_atlas_uri": "references/character-atlas.png",
+    "lora_uri": "adapters/anime-style.safetensors",
+    "pose_weight": 1,
+    "depth_weight": 0.7,
+    "canny_weight": 0.65,
+    "reference_weight": 0.9,
+    "lora_weight": 0.8
+}
+assert(generation["dind_generation_controls_valid"](controls), "pose/depth/canny/reference/LoRA conditioning record is valid")
+
+make anchors := [
+    {"frame": 0, "image_uri": "anchors/anchor-000000.png", "seed": 424242, "locked": true},
+    {"frame": 24, "image_uri": "anchors/anchor-000024.png", "seed": 424242, "locked": true}
+]
+make phases := [
+    {"frame": 0, "phase": "anticipation", "pose_uri": "poses/anticipation.png", "interpolation": "bezier"},
+    {"frame": 6, "phase": "key_pose", "pose_uri": "poses/key-01.png", "interpolation": "linear"},
+    {"frame": 12, "phase": "contact", "pose_uri": "poses/contact.png", "interpolation": "optical_flow"},
+    {"frame": 24, "phase": "follow_through", "pose_uri": "poses/follow.png", "interpolation": "bezier"},
+    {"frame": 36, "phase": "recovery", "pose_uri": "poses/recovery.png", "interpolation": "linear"}
+]
+make temporal_window := {
+    "window_size": 24,
+    "overlap": 6,
+    "crossfade_frames": 4,
+    "use_optical_flow": true
+}
+make job := {
+    "schema": "dind.generation-job.v1",
+    "version": 1,
+    "id": "anime-shot-001",
+    "scene_id": "scene-001",
+    "frame_start": 0,
+    "frame_count": 48,
+    "total_frames": 48,
+    "fps_num": 24,
+    "fps_den": 1,
+    "width": 1920,
+    "height": 1080,
+    "alpha_output": true,
+    "prompt": blueprint,
+    "profile": diffusion_profile,
+    "controls": controls,
+    "anchors": anchors,
+    "phases": phases,
+    "window": temporal_window
+}
+assert(generation["dind_generation_job_valid"](job), "complete anime generation job validates")
+make no_anchors_job := {
+    "schema": "dind.generation-job.v1",
+    "version": 1,
+    "id": "anime-shot-no-anchor",
+    "scene_id": "scene-001",
+    "frame_start": 0,
+    "frame_count": 48,
+    "total_frames": 48,
+    "fps_num": 24,
+    "fps_den": 1,
+    "width": 1920,
+    "height": 1080,
+    "alpha_output": true,
+    "prompt": blueprint,
+    "profile": diffusion_profile,
+    "controls": controls,
+    "anchors": [],
+    "phases": phases,
+    "window": temporal_window
+}
+assert(not generation["dind_generation_job_valid"](no_anchors_job), "generation job without a visual anchor is rejected")
+
+# Sliding-window schedule: 48 frames, 24-frame windows, 6-frame overlap.
+assert(generation["dind_temporal_window_count"](48, 24, 6) == 3, "48-frame shot is split into three overlapping windows")
+make first_window := generation["dind_temporal_window_plan"](48, 24, 6, 0)
+assert(first_window[0] == "OK", "first temporal window exists")
+assert(first_window[1].frame_in == 0 and first_window[1].frame_out == 24, "first window covers frames 0-23")
+assert(first_window[1].overlap_in == 0 and first_window[1].overlap_out == 6, "first window only has trailing overlap")
+make last_window := generation["dind_temporal_window_plan"](48, 24, 6, 2)
+assert(last_window[0] == "OK", "last temporal window exists")
+assert(last_window[1].frame_in == 36 and last_window[1].frame_out == 48, "last window is clipped to sequence end")
+assert(last_window[1].overlap_in == 6 and last_window[1].overlap_out == 0, "last window only has leading overlap")
+assert(generation["dind_temporal_window_seed"](424242, 2, "locked_anchor") == 424242, "locked anchor seed remains fixed across windows")
+assert(generation["dind_temporal_window_seed"](424242, 2, "controlled_jitter") != 424242, "controlled jitter is deterministic per window")
+
+# Model-host admission follows the same explicit capability grant convention as rendering.
+make required_generation_capabilities := generation["dind_generation_required_capabilities"](job)
+make blocked_generation := generation["dind_generation_plan"](job, [], true)
+assert(blocked_generation[0] == "BLOCKED", "generation is blocked without an actual model host")
+assert(blocked_generation[2].admission_status == "BLOCKED", "blocked host preflight cannot later be treated as an authorized dispatch")
+make ready_without_confirmation := generation["dind_generation_plan"](job, required_generation_capabilities, false)
+assert(ready_without_confirmation[0] == "AWAITING_CONFIRMATION", "model dispatch requires explicit confirmation")
+assert(ready_without_confirmation[2].admission_status == "AWAITING_CONFIRMATION", "unconfirmed model plan remains non-dispatchable")
+make generation_plan := generation["dind_generation_plan"](job, required_generation_capabilities, true)
+assert(generation_plan[0] == "READY_TO_SUBMIT", "explicit host grants permit submission planning")
+assert(generation_plan[2].dispatch_started == false and generation_plan[2].state == "plan-only", "a preflight plan never claims inference has run")
+assert(generation_plan[2].admission_status == "READY_TO_SUBMIT", "only confirmed, capability-complete model plans are dispatchable")
+
+# A host completion must match the requested frame contract and pass a caller-defined QA policy.
+make quality_policy := {
+    "schema": "dind.generation-quality-policy.v1",
+    "version": 1,
+    "min_character_identity_score": 0.9,
+    "min_silhouette_stability_score": 0.9,
+    "min_pose_consistency_score": 0.85,
+    "max_flicker_score": 0.12,
+    "max_window_seam_score": 0.15,
+    "min_reference_similarity_score": 0.85
+}
+make quality_report := {
+    "schema": "dind.generation-quality.v1",
+    "version": 1,
+    "frame_count": 48,
+    "character_identity_score": 0.95,
+    "silhouette_stability_score": 0.94,
+    "pose_consistency_score": 0.91,
+    "flicker_score": 0.03,
+    "window_seam_score": 0.08,
+    "reference_similarity_score": 0.92
+}
+assert(generation["dind_generation_quality_report_valid"](quality_report, 48), "quality report is tied to the full rendered frame span")
+assert(generation["dind_generation_quality_gate"](quality_report, quality_policy, 48)[0] == "PASS", "all configured temporal quality thresholds pass")
+make weak_quality_report := {
+    "schema": "dind.generation-quality.v1",
+    "version": 1,
+    "frame_count": 48,
+    "character_identity_score": 0.55,
+    "silhouette_stability_score": 0.6,
+    "pose_consistency_score": 0.5,
+    "flicker_score": 0.8,
+    "window_seam_score": 0.7,
+    "reference_similarity_score": 0.4
+}
+make weak_quality_gate := generation["dind_generation_quality_gate"](weak_quality_report, quality_policy, 48)
+assert(weak_quality_gate[0] == "BLOCKED" and size(weak_quality_gate[1]) == 6, "identity, silhouette, pose, flicker, seam and reference thresholds fail closed")
+make host_result := {
+    "state": "completed",
+    "job_id": "anime-shot-001",
+    "frame_sequence_uri": "renders/scene-001/frame-%06d.png",
+    "manifest_uri": "renders/scene-001/manifest.json",
+    "produced_frame_count": 48,
+    "fps_num": 24,
+    "fps_den": 1,
+    "width": 1920,
+    "height": 1080,
+    "quality_report": quality_report
+}
+make accepted_host_result := generation["dind_generation_execution_result"](generation_plan[2], host_result, quality_policy)
+assert(accepted_host_result[0] == "OK", "complete host result is accepted")
+assert(accepted_host_result[1].status == "completed_quality_pass", "completed output is admitted only after its quality report passes")
+assert(accepted_host_result[1].metadata_complete == true, "frame metadata and artifact references are complete")
+make short_host_result := {
+    "state": "completed",
+    "job_id": "anime-shot-001",
+    "frame_sequence_uri": "renders/scene-001/frame-%06d.png",
+    "manifest_uri": "renders/scene-001/manifest.json",
+    "produced_frame_count": 47,
+    "fps_num": 24,
+    "fps_den": 1,
+    "width": 1920,
+    "height": 1080,
+    "quality_report": quality_report
+}
+assert(generation["dind_generation_execution_result"](generation_plan[2], short_host_result, quality_policy)[0] == "ERR", "partial frame sequence cannot be reported as a completed shot")
+
+
+# Sequence metadata and a padded sprite atlas.
+make manifest := {
+    "schema": "dind.frame-sequence.v1",
+    "version": 1,
+    "id": "sequence-scene-001",
+    "frame_start": 0,
+    "frame_count": 48,
+    "total_frames": 48,
+    "fps_num": 24,
+    "fps_den": 1,
+    "width": 1920,
+    "height": 1080,
+    "image_format": "png",
+    "color_space": "Rec.709",
+    "bit_depth": 16,
+    "alpha": true,
+    "sequence_uri": "renders/scene-001/frame-%06d.png",
+    "manifest_uri": "renders/scene-001/manifest.json"
+}
+assert(sequence["dind_sequence_manifest_valid"](manifest), "frame sequence manifest validates")
+make atlas := {
+    "schema": "dind.spritesheet-profile.v1",
+    "version": 1,
+    "frame_count": 48,
+    "columns": 8,
+    "rows": 6,
+    "cell_width": 320,
+    "cell_height": 180,
+    "padding": 4,
+    "max_texture_size": 8192,
+    "image_format": "png",
+    "alpha": true
+}
+assert(sequence["dind_spritesheet_profile_valid"](atlas), "sprite atlas dimensions fit texture budget")
+make atlas_dimensions := sequence["dind_spritesheet_dimensions"](atlas)
+assert(atlas_dimensions[0] == "OK", "sprite atlas dimensions calculate")
+assert(atlas_dimensions[1].width == 2596 and atlas_dimensions[1].height == 1108, "atlas dimensions include border and cell padding")
+
+make export_profile := {
+    "id": "anime-review-package",
+    "sequence_format": "png",
+    "include_alpha": true,
+    "include_manifest": true,
+    "include_spritesheet": true,
+    "include_exr": true,
+    "include_webp": true,
+    "include_audio": false,
+    "color_space": "Rec.709",
+    "bit_depth": 16
+}
+assert(sequence["dind_export_profile_valid"](export_profile), "frame and atlas package profile validates")
+make export_capabilities := [
+    "image.png_sequence", "image.alpha", "manifest.json",
+    "atlas.packer", "image.exr_sequence", "image.webp_sequence"
+]
+make blocked_export := sequence["dind_export_plan"](manifest, export_profile, atlas, [], true)
+assert(blocked_export[0] == "BLOCKED", "export is blocked without real frame/atlas writers")
+assert(blocked_export[2].admission_status == "BLOCKED", "missing writers keep export plan blocked")
+make export_awaiting := sequence["dind_export_plan"](manifest, export_profile, atlas, export_capabilities, false)
+assert(export_awaiting[0] == "AWAITING_CONFIRMATION", "export requires explicit confirmation")
+assert(export_awaiting[2].admission_status == "AWAITING_CONFIRMATION", "export plan is not authorized before confirmation")
+make export_plan := sequence["dind_export_plan"](manifest, export_profile, atlas, export_capabilities, true)
+assert(export_plan[0] == "READY_TO_SUBMIT", "valid export capabilities permit submission planning")
+assert(contains(export_plan[2].artifacts, "sprite_atlas") and contains(export_plan[2].artifacts, "json_manifest"), "package includes sprite atlas and JSON manifest")
+assert(export_plan[2].export_started == false, "export plan never claims files were written")
+assert(export_plan[2].admission_status == "READY_TO_SUBMIT", "export only becomes dispatchable after host and confirmation checks")
+make export_host_result := {
+    "state": "completed",
+    "sequence_id": "sequence-scene-001",
+    "frame_count": 48,
+    "fps_num": 24,
+    "fps_den": 1,
+    "width": 1920,
+    "height": 1080,
+    "artifact_refs": {
+        "frame_sequence": "renders/scene-001/frames/frame-%06d.png",
+        "json_manifest": "renders/scene-001/manifest.json",
+        "sprite_atlas": "renders/scene-001/atlas.png",
+        "exr_sequence": "renders/scene-001/exr/frame-%06d.exr",
+        "webp_sequence": "renders/scene-001/webp/frame-%06d.webp"
+    },
+    "round_trip_verified": true,
+    "integrity_verified": true
+}
+make accepted_export := sequence["dind_export_execution_result"](export_plan[2], export_host_result)
+assert(accepted_export[0] == "OK" and accepted_export[1].status == "completed_verified", "export completion requires every artifact reference and host verification")
+make incomplete_export_result := {
+    "state": "completed",
+    "sequence_id": "sequence-scene-001",
+    "frame_count": 48,
+    "fps_num": 24,
+    "fps_den": 1,
+    "width": 1920,
+    "height": 1080,
+    "artifact_refs": {
+        "frame_sequence": "renders/scene-001/frames/frame-%06d.png",
+        "json_manifest": "renders/scene-001/manifest.json",
+        "sprite_atlas": "renders/scene-001/atlas.png",
+        "exr_sequence": "renders/scene-001/exr/frame-%06d.exr"
+    },
+    "round_trip_verified": true,
+    "integrity_verified": true
+}
+assert(sequence["dind_export_execution_result"](export_plan[2], incomplete_export_result)[0] == "ERR", "incomplete export packages cannot be reported as verified")
+
+# Anime-specific line-art and cel-shading operators share the existing compositor DAG.
+make anime_nodes := [
+    ["source", "image-source", "frames/anime", true, "final"],
+    ["line", "line-art", "ink-profile", true, "final"],
+    ["cel", "cel-shading", "three-tone", true, "final"],
+    ["output", "output", "anime-master", true, "final"]
+]
+make anime_edges := [[0, 1], [1, 2], [2, 3]]
+make anime_graph := compositor["dind_graph_validate"](anime_nodes, anime_edges)
+assert(anime_graph[0] == "OK", "anime finishing graph is acyclic and valid")
+make anime_profile := render["dind_render_profile_create"](1920, 1080, 24, 1, 16, "exr_sequence", "ACEScg", false, 90)
+assert(anime_profile[0] == "OK", "anime finishing profile is valid")
+make anime_requirements := render["dind_render_requirements"](anime_profile[1], anime_nodes)
+assert(anime_requirements[0] == "OK", "anime graph render requirements resolve")
+assert(contains(anime_requirements[1], "render.anime.line-art"), "line-art host capability is explicit")
+assert(contains(anime_requirements[1], "render.anime.cel-shading"), "cel-shading host capability is explicit")
+
+emit "DIND_AI_ANIME_GENERATION_CONFORMANCE_OK"

@@ -1,0 +1,63 @@
+import "../frameworks/native_ui_scene_v1.rpr" as ui
+
+export craft scene() {
+    yield [
+        "reaper.native-ui.scene.v1", "web.dak.index", "Mora — рабочее пространство", "web", 360, 560, "dak-noir-yellow", "document",
+        [
+            ["p.index.root", "", "window", "root", "Mora — рабочее пространство", "", "visible", 0, "p.index.session"],
+            ["p.index.header", "p.index.root", "header", "topbar", "Mora — рабочее пространство", "", "visible", 0, ""],
+            ["p.index.main", "p.index.root", "workspace_grid", "content", "Content area for Mora — рабочее пространство", "", "visible", 0, ""],
+            ["p.index.heading.1", "p.index.main", "article", "primary", "Подключённые проекты — рядом.", "", "visible", 0, ""],
+            ["p.index.heading.2", "p.index.main", "article", "secondary", "Подключённые проекты", "", "visible", 0, ""],
+            ["p.index.heading.3", "p.index.main", "article", "secondary", "'+escapeHtml(app.name)+'", "", "visible", 0, ""],
+            ["p.index.control.1", "p.index.main", "link", "navigation", "← Mora", "p.index.action.1", "visible", 1, ""],
+            ["p.index.control.2", "p.index.main", "button", "toolbar", "◐", "p.index.action.2", "visible", 2, ""],
+            ["p.index.control.3", "p.index.main", "button", "toolbar", "↻", "p.index.action.3", "visible", 3, ""],
+            ["p.index.control.4", "p.index.main", "button", "toolbar", "⌂ Главная", "p.index.action.4", "visible", 4, ""],
+            ["p.index.control.5", "p.index.main", "button", "toolbar", "⌘ Разработка", "p.index.action.5", "visible", 5, ""],
+            ["p.index.control.6", "p.index.main", "button", "toolbar", "▦ Система", "p.index.action.6", "visible", 6, ""],
+            ["p.index.control.7", "p.index.main", "button", "toolbar", "♫ Звук", "p.index.action.7", "visible", 7, ""],
+            ["p.index.control.8", "p.index.main", "button", "toolbar", "◈ Вычисления", "p.index.action.8", "visible", 8, ""],
+            ["p.index.control.9", "p.index.main", "text_input", "primary", "input", "p.index.action.9", "visible", 9, ""],
+            ["p.index.control.10", "p.index.main", "button", "toolbar", "⌘", "p.index.action.10", "visible", 10, ""],
+            ["p.index.control.11", "p.index.main", "button", "toolbar", "▦", "p.index.action.11", "visible", 11, ""],
+            ["p.index.control.12", "p.index.main", "button", "toolbar", "♫", "p.index.action.12", "visible", 12, ""],
+            ["p.index.control.13", "p.index.main", "button", "toolbar", "◈", "p.index.action.13", "visible", 13, ""],
+            ["p.index.control.14", "p.index.main", "button", "toolbar", "×", "p.index.action.14", "visible", 14, ""],
+            ["p.index.control.15", "p.index.main", "button", "toolbar", "Запустить", "p.index.action.15", "visible", 15, ""],
+            ["p.index.control.16", "p.index.main", "link", "navigation", "Репозиторий", "p.index.action.16", "visible", 16, ""],
+            ["p.index.control.17", "p.index.main", "button", "toolbar", "'+(app.running?\"Уже открыто\":\"Запустить\")+'", "p.index.action.17", "visible", 17, ""],
+            ["p.index.control.18", "p.index.main", "button", "toolbar", "Подробнее", "p.index.action.18", "visible", 18, ""],
+            ["p.index.control.19", "p.index.main", "link", "navigation", "Исходники ↗", "p.index.action.19", "visible", 19, ""]
+        ],
+        [
+            ["p.index.action.1", "navigate", "ui.navigate", false, "", "p.index.control.1"],
+            ["p.index.action.2", "command", "ui.write", false, "", "p.index.control.2"],
+            ["p.index.action.3", "command", "ui.write", false, "", "p.index.control.3"],
+            ["p.index.action.4", "command", "ui.write", false, "", "p.index.control.4"],
+            ["p.index.action.5", "command", "ui.write", false, "", "p.index.control.5"],
+            ["p.index.action.6", "command", "ui.write", false, "", "p.index.control.6"],
+            ["p.index.action.7", "command", "ui.write", false, "", "p.index.control.7"],
+            ["p.index.action.8", "command", "ui.write", false, "", "p.index.control.8"],
+            ["p.index.action.9", "adjust", "ui.write", false, "", "p.index.control.9"],
+            ["p.index.action.10", "command", "ui.write", false, "", "p.index.control.10"],
+            ["p.index.action.11", "command", "ui.write", false, "", "p.index.control.11"],
+            ["p.index.action.12", "command", "ui.write", false, "", "p.index.control.12"],
+            ["p.index.action.13", "command", "ui.write", false, "", "p.index.control.13"],
+            ["p.index.action.14", "command", "ui.write", false, "", "p.index.control.14"],
+            ["p.index.action.15", "submit", "ui.write", false, "", "p.index.control.15"],
+            ["p.index.action.16", "navigate", "ui.navigate", false, "", "p.index.control.16"],
+            ["p.index.action.17", "open", "ui.navigate", false, "", "p.index.control.17"],
+            ["p.index.action.18", "command", "ui.write", false, "", "p.index.control.18"],
+            ["p.index.action.19", "navigate", "ui.navigate", false, "", "p.index.control.19"]
+        ]
+    ]
+}
+
+export craft provenance() {
+    yield ["reaper.web-source.v1", "Ivan-VHS/DAK", "index.html", "9925f3c8b4ddbe74efc0f21dd7124ab557741927", "Mora — рабочее пространство"]
+}
+
+export craft validate() { yield ui["ui_scene_valid"](scene()) }
+export craft component_count() { yield size(scene()[8]) }
+export craft action_count() { yield size(scene()[9]) }

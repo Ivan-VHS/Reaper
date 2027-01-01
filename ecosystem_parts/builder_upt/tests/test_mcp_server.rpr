@@ -1,0 +1,51 @@
+# Converted from Python: tests/test_mcp_server.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: from builder_upt import mcp_server
+# class ProtocolTests(unittest.TestCase)
+craft ProtocolTests__test_initialize_and_tool_catalog(self) {
+    make initialized := mcp_server["handle_message"]({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-11-25"}})
+    make _ := self["assertEqual"](initialized["result"]["serverInfo"]["name"], "builder-upt")
+    make listed := mcp_server["handle_message"]({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+    make names := "{item['name'] for item in listed['result']['tools']}"
+    make _ := self["assertEqual"](names, ["builder_upt_doctor", "builder_upt_inspect", "builder_upt_plan", "builder_upt_build", "builder_upt_package"])
+}
+
+craft ProtocolTests__test_unknown_tool_is_rejected(self) {
+    make response := mcp_server["handle_message"]({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "run_shell", "arguments": {"command": "whoami"}}})
+    make _ := self["assertEqual"](response["error"]["code"], (-32602))
+}
+
+# class BoundaryTests(unittest.TestCase)
+craft BoundaryTests__test_project_paths_are_confined(self) {
+    # py-with: tempfile.TemporaryDirectory(), tempfile.TemporaryDirectory()
+    make project := (Path(allowed) / "project")
+    make _ := project["mkdir"]()
+    # py-with: patch.dict(os.environ, {'BUILDER_UPT_ALLOWED_ROOTS': allowed})
+    make _ := self["assertEqual"](mcp_server["_project_path"](str(project)), project["resolve"]())
+    # py-with: self.assertRaisesRegex(ValueError, 'outside configured')
+    make _ := mcp_server["_project_path"](outside)
+}
+
+craft BoundaryTests__test_build_and_package_require_confirmation(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'confirmed=true')
+    make _ := mcp_server["_build"]({"path": "not-used", "confirmed": false})
+    # py-with: self.assertRaisesRegex(ValueError, 'confirmed=true')
+    make _ := mcp_server["_package"]({"source": "not-used", "output": "not-used", "confirmed": false})
+}
+
+craft BoundaryTests__test_plan_is_read_only(self) {
+    make tools := "{item['name']: item for item in mcp_server.TOOLS}"
+    make _ := self["assertIn"]("does not execute", tools["builder_upt_plan"]["description"])
+    make _ := self["assertIn"]("confirmed=true", tools["builder_upt_build"]["description"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

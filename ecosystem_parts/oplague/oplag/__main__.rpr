@@ -1,0 +1,6 @@
+# Converted from Python: oplag/__main__.py
+# Target language: Reaper (.rpr)
+
+# Run the OPLAG v1/v2 static manifest compiler.
+# py-import: from .compiler import main
+# py-stmt: raise SystemExit(main())

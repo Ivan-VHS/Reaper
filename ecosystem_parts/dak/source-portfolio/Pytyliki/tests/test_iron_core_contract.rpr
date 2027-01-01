@@ -1,0 +1,132 @@
+# Converted from Python: source-portfolio/Pytyliki/tests/test_iron_core_contract.py
+# Target language: Reaper (.rpr)
+
+# Contract-level regression tests for Pytyliki IRON CORE.
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import json
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str((ROOT / "tools")))
+# py-import: from validate_iron_core import validate_contract, validate_data
+# class IronCoreContractTests(unittest.TestCase)
+# @classmethod
+craft IronCoreContractTests__setUpClass(cls) {
+    # py-assign: errors, data = validate_contract(ROOT)
+    vary _tmp_assign := validate_contract(ROOT)
+    make errors := _tmp_assign[0]
+    make data := _tmp_assign[1]
+    if errors {
+        # py-stmt: raise AssertionError('\n'.join(errors))
+    }
+    # py-stmt: assert data is not None
+    # py-assign: cls.data = data
+    change _tmp_assign := data
+}
+
+craft IronCoreContractTests__test_exactly_one_hundred_ordered_rules(self) {
+    make ids := "[rule['id'] for rule in self.data['rules']]"
+    make _ := self["assertEqual"](ids, "[f'IRON-{number:03d}' for number in range(1, 101)]")
+}
+
+craft IronCoreContractTests__test_rule_and_module_references_are_unique_and_valid(self) {
+    make module_ids := "[module['id'] for module in self.data['modules']]"
+    make _ := self["assertEqual"](len(module_ids), len(set(module_ids)))
+    make known_modules := set(module_ids)
+    make _ := self["assertTrue"](all("(rule['module'] in known_modules for rule in self.data['rules'])"))
+}
+
+craft IronCoreContractTests__test_every_rule_has_a_testable_acceptance_condition(self) {
+    each rule in self["data"]["rules"] {
+        # py-with: self.subTest(rule=rule['id'])
+        make _ := self["assertGreaterEqual"](len(rule["requirement"]), 20)
+        make _ := self["assertGreaterEqual"](len(rule["acceptance"]), 20)
+    }
+}
+
+craft IronCoreContractTests__test_open_pr_is_not_mislabeled_as_merged_implementation(self) {
+    make pr_ids := "{item['pr'] for item in self.data['open_work']}"
+    each rule in self["data"]["rules"] {
+        if (rule["status"] == "open_pr") {
+            make _ := self["assertTrue"](rule["tracking_prs"])
+            make _ := self["assertTrue"](set(rule["tracking_prs"])["issubset"](pr_ids))
+        }
+    }
+}
+
+craft IronCoreContractTests__test_partial_and_implemented_statuses_have_existing_evidence(self) {
+    make errors := validate_data(copy["deepcopy"](self["data"]), ROOT)
+    make _ := self["assertEqual"](errors, [])
+    each rule in self["data"]["rules"] {
+        if (rule["status"] in ["partial", "implemented"]) {
+            make _ := self["assertTrue"](rule["evidence"])
+        }
+    }
+}
+
+craft IronCoreContractTests__test_privileged_and_physical_writes_are_denied_by_default(self) {
+    make model := self["data"]["access_model"]
+    make _ := self["assertEqual"](model["default_mode"], "inspect")
+    make _ := self["assertTrue"](model["deny_by_default"])
+    make _ := self["assertFalse"](model["physical_writes_default_allowed"])
+    make _ := self["assertFalse"](model["hidden_network_allowed"])
+    make _ := self["assertFalse"](model["automatic_driver_or_firmware_install"])
+}
+
+craft IronCoreContractTests__test_unknown_module_is_rejected(self) {
+    make broken := copy["deepcopy"](self["data"])
+    # py-assign: broken['rules'][0]['module'] = 'pyty.unknown'
+    vary _tmp_assign := "pyty.unknown"
+    make _ := self["assertTrue"](any("('unknown module' in error for error in validate_data(broken, ROOT))"))
+}
+
+craft IronCoreContractTests__test_open_pr_without_tracking_is_rejected(self) {
+    make broken := copy["deepcopy"](self["data"])
+    # py-assign: broken['rules'][0]['status'] = 'open_pr'
+    vary _tmp_assign := "open_pr"
+    # py-assign: broken['rules'][0]['tracking_prs'] = []
+    change _tmp_assign := []
+    make _ := self["assertTrue"](any("('open_pr status requires' in error for error in validate_data(broken, ROOT))"))
+}
+
+craft IronCoreContractTests__test_maturity_ladders_are_complete(self) {
+    make ids := "[item['id'] for item in self.data['maturity_levels']]"
+    make _ := self["assertEqual"](ids, "[f'IRON-{number}' for number in range(10)]")
+}
+
+craft IronCoreContractTests__test_low_level_contract_is_reused_as_the_target_boundary(self) {
+    make related := self["data"]["related_contracts"]["low_level_contract"]
+    make _ := self["assertEqual"](related["schema"], "pytyliki.low-level-rules.v1")
+    make _ := self["assertEqual"](related["status"], "merged_in_main")
+    make _ := self["assertEqual"](related["rule_count"], 100)
+    make _ := self["assertTrue"]((ROOT / related["path"])["is_file"]())
+    make _ := self["assertTrue"]((ROOT / related["schema_path"])["is_file"]())
+    make _ := self["assertTrue"](all("((ROOT / path).is_file() for path in related['implementation'])"))
+}
+
+craft IronCoreContractTests__test_stacked_pull_requests_keep_explicit_dependencies(self) {
+    make work := "{item['pr']: item for item in self.data['open_work']}"
+    make _ := self["assertIn"](299, work[302]["depends_on"])
+    make _ := self["assertIn"](299, work[304]["depends_on"])
+    make _ := self["assertIn"](286, work[290]["depends_on"])
+    make _ := self["assertIn"](286, work[297]["depends_on"])
+    make _ := self["assertEqual"](work[302]["state"], "merged-to-open-branch")
+}
+
+craft IronCoreContractTests__test_crosswalk_references_existing_iron_and_pll_rules(self) {
+    make related := self["data"]["related_contracts"]
+    make iron_ids := "{rule['id'] for rule in self.data['rules']}"
+    make low_level := json["loads"]((ROOT / related["low_level_contract"]["path"])["read_text"]("utf-8"))
+    make pll_ids := "{rule['id'] for rule in low_level['rules']}"
+    make _ := self["assertGreaterEqual"](len(related["coverage_crosswalk"]), 20)
+    each mapping in related["coverage_crosswalk"] {
+        make _ := self["assertIn"](mapping["iron_rule"], iron_ids)
+        make _ := self["assertTrue"](set(mapping["low_level_rules"])["issubset"](pll_ids))
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,99 @@
+# Converted from Python: integrated/Reaper/tests/test_pattern_matching.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter, ParseError, ReaperRuntimeError
+# py-import: from reaper.lexer import tokenize
+# py-import: from reaper.parser import parse
+# py-import: from reaper.typecheck import check_source
+# class PatternMatchingLexerTests(unittest.TestCase)
+craft PatternMatchingLexerTests__test_match_case_and_if_are_canonical_keywords(self) {
+    make tokens := tokenize("match value { case item if item > 0 { yield true } }")
+    make _ := self["assertEqual"]("[token.kind for token in tokens if token.kind != 'NEWLINE']", ["MATCH", "IDENT", "{", "CASE", "IDENT", "IF", "IDENT", ">", "NUMBER", "{", "YIELD", "TRUE", "}", "}", "EOF"])
+}
+
+# class PatternMatchingParserTests(unittest.TestCase)
+craft PatternMatchingParserTests__test_parses_literal_binding_guard_and_wildcard_patterns(self) {
+    make tree := parse("\ncraft classify(value) {\n    match value {\n        case 0 { yield \"zero\" }\n        case positive if positive > 0 { yield \"positive\" }\n        case _ { yield \"negative\" }\n    }\n}\n")
+    make match_node := tree["children"][0]["children"][0]["children"][0]
+    make _ := self["assertEqual"](match_node["kind"], "match")
+    make _ := self["assertEqual"]("[case.value[0] for case in match_node.children[1:]]", ["literal", "bind", "wildcard"])
+}
+
+craft PatternMatchingParserTests__test_pattern_depth_counter_is_initialized_and_restored(self) {
+    make tree := parse("match [1] { case [value] { emit value } }")
+    make _ := self["assertEqual"](tree["children"][0]["kind"], "match")
+}
+
+craft PatternMatchingParserTests__test_duplicate_pattern_bindings_are_rejected(self) {
+    # py-with: self.assertRaisesRegex(ParseError, 'binding names must be unique')
+    make _ := parse("match [1, 2] { case [value, value] { emit value } }")
+}
+
+craft PatternMatchingParserTests__test_match_requires_at_least_one_case(self) {
+    # py-with: self.assertRaisesRegex(ParseError, 'needs at least one case')
+    make _ := parse("match 1 { }")
+}
+
+# class PatternMatchingRuntimeTests(unittest.TestCase)
+# @staticmethod
+craft PatternMatchingRuntimeTests__run_source(source) {
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, "treewalk")
+    yield output
+}
+
+craft PatternMatchingRuntimeTests__test_literal_binding_guard_and_first_accepted_arm(self) {
+    make _ := self["assertEqual"](self["run_source"]("\ncraft classify(value) {\n    match value {\n        case 0 { yield \"zero\" }\n        case positive if positive > 0 { yield \"positive\" }\n        case _ { yield \"negative\" }\n    }\n}\nemit classify(7)\nemit classify(0)\nemit classify(-4)\n"), ["positive", "zero", "negative"])
+}
+
+craft PatternMatchingRuntimeTests__test_list_pattern_requires_exact_arity(self) {
+    make _ := self["assertEqual"](self["run_source"]("\ncraft describe(value) {\n    match value {\n        case [left, right] { yield left + right }\n        case _ { yield -1 }\n    }\n}\nemit describe([20, 22])\nemit describe([1, 2, 3])\n"), ["42", "-1"])
+}
+
+craft PatternMatchingRuntimeTests__test_map_pattern_matches_required_keys_and_ignores_extras(self) {
+    make _ := self["assertEqual"](self["run_source"]("\ncraft user_label(value) {\n    match value {\n        case {\"id\": user_id, \"active\": true} { yield \"user-\" ++ text(user_id) }\n        case _ { yield \"unavailable\" }\n    }\n}\nemit user_label({\"id\": 7, \"active\": true, \"theme\": \"noir\"})\nemit user_label({\"id\": 8, \"active\": false})\n"), ["user-7", "unavailable"])
+}
+
+craft PatternMatchingRuntimeTests__test_option_and_result_variants_are_destructured(self) {
+    make _ := self["assertEqual"](self["run_source"]("\ncraft option_label(value) {\n    match value {\n        case Some(item) if item > 10 { yield \"large\" }\n        case Some(item) { yield \"small\" }\n        case None { yield \"empty\" }\n    }\n}\ncraft result_label(value) {\n    match value {\n        case Ok(item) { yield \"ok-\" ++ text(item) }\n        case Err(problem) { yield \"error-\" ++ text(problem) }\n    }\n}\nemit option_label(some(11))\nemit option_label(some(3))\nemit option_label(none())\nemit result_label(ok(42))\nemit result_label(err(\"offline\"))\n"), ["large", "small", "empty", "ok-42", "error-offline"])
+}
+
+craft PatternMatchingRuntimeTests__test_idea_matrix_workbench_example_runs_end_to_end(self) {
+    make example := ((Path(__file__)["resolve"]()["parents"][1] / "examples") / "pattern_matching_workbench.rpr")
+    make output := []
+    make _ := Interpreter(output["append"])["run"](example["read_text"]("utf-8"), str(example), "treewalk")
+    make _ := self["assertEqual"](output[0], "=== REAPER IDEA MATRIX ===")
+    make _ := self["assertIn"]("combinations: 18", output[2])
+    make _ := self["assertIn"]("sampled: 7", output[3])
+    make _ := self["assertIn"]("must-build", output[7])
+}
+
+craft PatternMatchingRuntimeTests__test_no_matching_arm_fails_explicitly(self) {
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'no match case accepted')
+    make _ := self["run_source"]("\nmatch 5 {\n    case 1 { emit \"one\" }\n    case 2 { emit \"two\" }\n}\n")
+}
+
+# class PatternMatchingTypecheckTests(unittest.TestCase)
+craft PatternMatchingTypecheckTests__test_exhaustive_option_match_is_accepted(self) {
+    make result := check_source("\n@mode flow\ncraft unwrap(value: Option<Int>) -> Int {\n    match value {\n        case Some(item) { yield item }\n        case None { yield 0 }\n    }\n}\n")
+    make _ := self["assertTrue"](result["ok"], result["as_dict"]())
+}
+
+craft PatternMatchingTypecheckTests__test_non_exhaustive_option_match_is_rejected(self) {
+    make result := check_source("\n@mode flow\ncraft unwrap(value: Option<Int>) -> Int {\n    match value {\n        case Some(item) { yield item }\n    }\n}\n")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertIn"]("RPR-T0021", "[item.code for item in result.diagnostics]")
+}
+
+craft PatternMatchingTypecheckTests__test_non_boolean_guard_is_rejected_when_type_is_known(self) {
+    make result := check_source("\n@mode flow\ncraft classify(value: Int) -> Text {\n    match value {\n        case item if \"always\" { yield \"yes\" }\n        case _ { yield \"no\" }\n    }\n}\n")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertIn"]("RPR-T0019", "[item.code for item in result.diagnostics]")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

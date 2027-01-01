@@ -1,0 +1,409 @@
+# Converted from Python: integrated/DAK/tools/federate_repositories.py
+# Target language: Reaper (.rpr)
+
+# Validate and initialize DAK's pinned Ivan-VHS project submodules.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import configparser
+# py-import: import json
+# py-import: import re
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from typing import Any, Mapping, Sequence
+make SCHEMA := "DAK.repository-federation.v1"
+make EXPECTED_PROJECTS := {"pytyliki": ["Ivan-VHS/Pytyliki", "MIT"], "reaper": ["Ivan-VHS/Reaper", "Apache-2.0"], "oplague": ["Ivan-VHS/OPlague", "Apache-2.0"], "ventusample": ["Ivan-VHS/VentuSample", "Apache-2.0"]}
+make PIN := re["compile"]("^[0-9a-f]{40}$")
+make DEFAULT_ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class FederationError(ValueError)
+# Invalid repository pin, checkout or federation contract.
+craft _is_text(value, limit) {
+    yield (isinstance(value, str) and bool(value["strip"]()) and (len(value) <= limit))
+}
+
+craft validate_manifest(data) {
+    # Return validation errors without requiring a Git checkout.
+    if (not isinstance(data, dict)) {
+        yield ["repository registry must be a JSON object"]
+    }
+    make required := {"schema": SCHEMA, "version": 1, "owner": "Ivan-VHS", "integration_host": "DAK", "checkout_strategy": "git-submodules", "projects_root": "projects"}
+    make errors := "[f'{key}: expected {value!r}, got {data.get(key)!r}' for key, value in required.items() if data.get(key) != value]"
+    make projects := data["get"]("repositories")
+    if ((not isinstance(projects, list)) or (len(projects) != len(EXPECTED_PROJECTS))) {
+        yield (errors + ["repositories must contain exactly " ++ text(len(EXPECTED_PROJECTS)) ++ " projects"])
+    }
+    make seen_ids := set()
+    make seen_paths := set()
+    make by_id := {}
+    each item in projects {
+        if (not isinstance(item, dict)) {
+            make _ := errors["append"]("each repository entry must be an object")
+            continue
+        }
+        make project_id := item["get"]("id")
+        if ((not isinstance(project_id, str)) or (not re["fullmatch"]("[a-z][a-z0-9-]{0,31}", project_id))) {
+            make _ := errors["append"]("repository id must be a lowercase identifier")
+            continue
+        }
+        if (project_id in seen_ids) {
+            make _ := errors["append"]("duplicate repository id: " ++ text(project_id))
+        }
+        make _ := seen_ids["add"](project_id)
+        # py-assign: by_id[project_id] = item
+        vary _tmp_assign := item
+        make expected := EXPECTED_PROJECTS["get"](project_id)
+        if (expected == nothing) {
+            make _ := errors["append"]("unexpected repository id: " ++ text(project_id))
+        } else {
+            if (item["get"]("repository") != expected[0]) {
+                make _ := errors["append"](text(project_id) ++ ": repository must be " ++ text(expected[0]))
+            }
+            if (item["get"]("license") != expected[1]) {
+                make _ := errors["append"](text(project_id) ++ ": expected upstream license " ++ text(expected[1]))
+            }
+        }
+        make expected_path := "projects/" ++ text(project_id)
+        make path := item["get"]("path")
+        if (path != expected_path) {
+            make _ := errors["append"](text(project_id) ++ ": path must be " ++ text(expected_path))
+        }
+        if ((not isinstance(path, str)) or (path in seen_paths)) {
+            make _ := errors["append"](text(project_id) ++ ": duplicate or invalid submodule path")
+        } else {
+            make _ := seen_paths["add"](path)
+            make parsed := PurePosixPath(path)
+            if (parsed["is_absolute"]() or (".." in parsed["parts"]) or ("\\" in path)) {
+                make _ := errors["append"](text(project_id) ++ ": submodule path is not safe relative text")
+            }
+        }
+        make expected_url := pick(expected, "https://github.com/" ++ text(expected[0]) ++ ".git", "")
+        if (item["get"]("url") != expected_url) {
+            make _ := errors["append"](text(project_id) ++ ": clone URL must be the canonical HTTPS GitHub URL")
+        }
+        if (item["get"]("default_branch") != "main") {
+            make _ := errors["append"](text(project_id) ++ ": default_branch must be main")
+        }
+        if ((not isinstance(item["get"]("pinned_commit"), str)) or (not PIN["fullmatch"](item["pinned_commit"]))) {
+            make _ := errors["append"](text(project_id) ++ ": pinned_commit must be a 40-character lowercase Git SHA")
+        }
+        if (item["get"]("license_file") != "LICENSE") {
+            make _ := errors["append"](text(project_id) ++ ": license_file must preserve upstream LICENSE")
+        }
+        each field in ["domain", "responsibility", "runtime_boundary", "build_system"] {
+            if (not _is_text(item["get"](field))) {
+                make _ := errors["append"](text(project_id) ++ ": " ++ text(field) ++ " must be non-empty text")
+            }
+        }
+        make modes := item["get"]("integration_mode")
+        if ((not isinstance(modes, list)) or (not modes) or (not all("(_is_text(value) for value in modes)"))) {
+            make _ := errors["append"](text(project_id) ++ ": integration_mode must be a non-empty text array")
+        }
+        each field in ["depends_on", "optional_dependencies"] {
+            make values := item["get"](field)
+            if ((not isinstance(values, list)) or (not all("(isinstance(x, str) for x in values)"))) {
+                make _ := errors["append"](text(project_id) ++ ": " ++ text(field) ++ " must be an array of repository IDs")
+            } else {
+                if (len(set(values)) != len(values)) {
+                    make _ := errors["append"](text(project_id) ++ ": " ++ text(field) ++ " contains duplicate IDs")
+                }
+            }
+        }
+        make expected_status := pick((project_id == "reaper"), "native-workbench", "source-pinned-only")
+        if (item["get"]("integration_status") != expected_status) {
+            make _ := errors["append"](text(project_id) ++ ": integration_status must be " ++ text(expected_status))
+        }
+        if ((item["get"]("auto_build") != false) or (item["get"]("auto_execute") != false)) {
+            make _ := errors["append"](text(project_id) ++ ": automatic build and execution must remain disabled")
+        }
+    }
+    make missing := (set(EXPECTED_PROJECTS) - seen_ids)
+    if missing {
+        make _ := errors["append"]("missing repositories: " ++ text(", "["join"](sorted(missing))))
+    }
+    each _item in by_id["items"]() {
+        each field in ["depends_on", "optional_dependencies"] {
+            make dependencies := item["get"](field, [])
+            if (not isinstance(dependencies, list)) {
+                continue
+            }
+            each dependency in dependencies {
+                if (dependency == project_id) {
+                    make _ := errors["append"](text(project_id) ++ ": a repository cannot depend on itself")
+                } else {
+                    if (not (dependency in EXPECTED_PROJECTS)) {
+                        make _ := errors["append"](text(project_id) ++ ": unknown dependency " ++ text(dependency))
+                    }
+                }
+            }
+        }
+    }
+    make rules := data["get"]("shared_rules")
+    if ((not isinstance(rules, list)) or (not rules) or (not all("(_is_text(rule) for rule in rules)"))) {
+        make _ := errors["append"]("shared_rules must be a non-empty array of non-empty strings")
+    }
+    if (len(seen_ids) == len(EXPECTED_PROJECTS)) {
+        make state := {}
+        craft visit(project_id) {
+            make marker := state["get"](project_id, 0)
+            if (marker == 1) {
+                make _ := errors["append"]("dependency cycle detected at " ++ text(project_id))
+                yield nothing
+            }
+            if (marker == 2) {
+                yield nothing
+            }
+            # py-assign: state[project_id] = 1
+            vary _tmp_assign := 1
+            make item := by_id["get"](project_id, {})
+            make required := item["get"]("depends_on", [])
+            make optional := item["get"]("optional_dependencies", [])
+            make dependencies := []
+            if isinstance(required, list) {
+                make _ := dependencies["extend"](required)
+            }
+            if isinstance(optional, list) {
+                make _ := dependencies["extend"](optional)
+            }
+            each dependency in dependencies {
+                if (dependency in by_id) {
+                    make _ := visit(dependency)
+                }
+            }
+            # py-assign: state[project_id] = 2
+            change _tmp_assign := 2
+        }
+
+        each project_id in sorted(by_id) {
+            make _ := visit(project_id)
+        }
+    }
+    yield errors
+}
+
+craft load_registry(root) {
+    make path := ((root / "federation") / "repositories.v1.json")
+    # py-try
+    if (path["stat"]()["st_size"] > ((2 * 1024) * 1024)) {
+        # py-stmt: raise FederationError('repository registry exceeds the 2 MiB limit')
+    }
+    make data := json["loads"](path["read_text"]("utf-8"))
+    # py-except OSError
+    # py-stmt: raise FederationError(f'cannot read {path}: {error}') from error
+    # py-except json.JSONDecodeError
+    # py-stmt: raise FederationError(f'invalid JSON in {path}: {error}') from error
+    make errors := validate_manifest(data)
+    if errors {
+        # py-stmt: raise FederationError('\n'.join(errors))
+    }
+    yield data
+}
+
+craft parse_gitmodules(content) {
+    make parser := configparser["ConfigParser"](nothing)
+    # py-assign: parser.optionxform = str.lower
+    vary _tmp_assign := str["lower"]
+    # py-try
+    make _ := parser["read_string"](content)
+    # py-except configparser.Error
+    # py-stmt: raise FederationError(f'invalid .gitmodules: {error}') from error
+    make result := {}
+    each section in parser["sections"]() {
+        make match_py := re["fullmatch"]("submodule \"([^\"]+)\"", section)
+        if (not match_py) {
+            # py-stmt: raise FederationError(f'unexpected .gitmodules section: {section}')
+        }
+        make path := match_py["group"](1)
+        if (path in result) {
+            # py-stmt: raise FederationError(f'duplicate .gitmodules entry: {path}')
+        }
+        # py-assign: result[path] = {'path': parser.get(section, 'path', fallback=''), 'url': parser.get(section, 'url', fallback=''), 'branch': parser.get(section, 'branch', fallback='')}
+        change _tmp_assign := {"path": parser["get"](section, "path", ""), "url": parser["get"](section, "url", ""), "branch": parser["get"](section, "branch", "")}
+    }
+    yield result
+}
+
+craft validate_gitmodules(root, projects) {
+    # py-try
+    make found := parse_gitmodules((root / ".gitmodules")["read_text"]("utf-8"))
+    # py-except OSError
+    yield ["cannot read .gitmodules: " ++ text(error)]
+    # py-except FederationError
+    yield [str(error)]
+    make errors := []
+    make expected := "{item['path']: item for item in projects}"
+    if (set(found) != set(expected)) {
+        make _ := errors["append"](".gitmodules entries do not exactly match the pinned repository registry")
+    }
+    each _item in expected["items"]() {
+        make entry := found["get"](project_path)
+        if (entry == nothing) {
+            make _ := errors["append"]("missing .gitmodules entry for " ++ text(project_path))
+            continue
+        }
+        if (entry["path"] != project_path) {
+            make _ := errors["append"](text(project_path) ++ ": .gitmodules path does not match")
+        }
+        if (entry["url"] != project["url"]) {
+            make _ := errors["append"](text(project_path) ++ ": .gitmodules URL differs from the registry")
+        }
+        if (not (entry["branch"] in ["", project["default_branch"]])) {
+            make _ := errors["append"](text(project_path) ++ ": .gitmodules branch differs from the registry")
+        }
+    }
+    yield errors
+}
+
+craft _git(root) {
+    # py-try
+    make result := subprocess["run"](["git", "-C", str(root), args], true, true, "utf-8", "replace", 300, false)
+    # py-except FileNotFoundError
+    # py-stmt: raise FederationError('Git is required to validate or initialize repository submodules') from error
+    # py-except subprocess.TimeoutExpired
+    # py-stmt: raise FederationError(f"Git command timed out: {' '.join(args)}") from error
+    if (check and result["returncode"]) {
+        make detail := (result["stderr"] or result["stdout"] or "unknown Git error")["strip"]()
+        # py-stmt: raise FederationError(f"git {' '.join(args)} failed: {detail[:2000]}")
+    }
+    yield result
+}
+
+craft validate_gitlinks(root, projects) {
+    if _git(root, "rev-parse", "--show-toplevel", false)["returncode"] {
+        yield ["DAK source directory is not a Git working tree"]
+    }
+    make errors := []
+    each project in projects {
+        make result := _git(root, "ls-tree", "HEAD", project["path"], false)
+        if result["returncode"] {
+            make _ := errors["append"]("cannot inspect pinned Git entry for " ++ text(project["path"]))
+            continue
+        }
+        make fields := result["stdout"]["strip"]()["split"](nothing, 3)
+        if (len(fields) < 4) {
+            make _ := errors["append"]("missing submodule Git entry: " ++ text(project["path"]))
+            continue
+        }
+        # py-assign: mode, object_type, sha, path = fields
+        vary _tmp_assign := fields
+        make mode := _tmp_assign[0]
+        make object_type := _tmp_assign[1]
+        make sha := _tmp_assign[2]
+        make path := _tmp_assign[3]
+        if ((mode != "160000") or (object_type != "commit")) {
+            make _ := errors["append"](text(project["path"]) ++ " must be a Git submodule entry (mode 160000)")
+        }
+        if (sha != project["pinned_commit"]) {
+            make _ := errors["append"](text(project["path"]) ++ " pin differs: registry=" ++ text(project["pinned_commit"]) ++ " Git tree=" ++ text(sha))
+        }
+        if (path != project["path"]) {
+            make _ := errors["append"]("unexpected Git tree path for " ++ text(project["path"]))
+        }
+    }
+    yield errors
+}
+
+craft _submodule_states(root, projects) {
+    make result := _git(root, "submodule", "status", "--recursive", false)
+    make lines := pick((result["returncode"] == 0), result["stdout"]["splitlines"](), [])
+    make by_path := {}
+    each line in lines {
+        if (len(line) < 42) {
+            continue
+        }
+        make marker := line[0]
+        make parts := line[slice_range(1, nothing)]["split"](nothing, 2)
+        if (len(parts) >= 2) {
+            # py-assign: by_path[parts[1]] = (marker, parts[0])
+            vary _tmp_assign := [marker, parts[0]]
+        }
+    }
+    make states := []
+    each project in projects {
+        # py-assign: marker, actual = by_path.get(project['path'], ('-', ''))
+        vary _tmp_assign := by_path["get"](project["path"], ["-", ""])
+        make marker := _tmp_assign[0]
+        make actual := _tmp_assign[1]
+        make label := {" ": "ready", "-": "not_initialized", "+": "checkout_differs_from_pin", "U": "merge_conflict"}["get"](marker, "unknown")
+        make _ := states["append"]({"id": project["id"], "path": project["path"], "repository": project["repository"], "expected_commit": project["pinned_commit"], "actual_commit": (actual or nothing), "state": label})
+    }
+    yield states
+}
+
+craft status_report(root, registry) {
+    make result := _git(root, "submodule", "status", "--recursive", false)
+    yield {"schema": "DAK.repository-federation-status.v1", "root": str(root), "repositories": _submodule_states(root, registry["repositories"]), "recursive_submodule_status": result["stdout"]["splitlines"]()}
+}
+
+craft _refuse_dirty_submodules(root, projects) {
+    each project in projects {
+        make checkout := (root / project["path"])
+        if (not checkout["exists"]()) {
+            continue
+        }
+        make probe := _git(checkout, "rev-parse", "--show-toplevel", false)
+        if (probe["returncode"] or (Path(probe["stdout"]["strip"]())["resolve"]() != checkout["resolve"]())) {
+            continue
+        }
+        make dirty := _git(checkout, "status", "--porcelain", "--untracked-files=all", false)
+        if dirty["stdout"]["strip"]() {
+            # py-stmt: raise FederationError(f"{project['path']} has local changes. Commit or move them before syncing; no submodule was updated.")
+        }
+    }
+}
+
+craft run_action(root, action) {
+    change root := root["expanduser"]()["resolve"]()
+    make registry := load_registry(root)
+    make projects := registry["repositories"]
+    make errors := (validate_gitmodules(root, projects) + validate_gitlinks(root, projects))
+    if errors {
+        # py-stmt: raise FederationError('\n'.join(errors))
+    }
+    if (action == "sync") {
+        if (not ((1 <= jobs) and (jobs <= 16))) {
+            # py-stmt: raise FederationError('jobs must be between 1 and 16')
+        }
+        make _ := _refuse_dirty_submodules(root, projects)
+        make _ := _git(root, "submodule", "sync", "--recursive")
+        make _ := _git(root, "submodule", "update", "--init", "--recursive", "--jobs", str(jobs))
+    }
+    make report := status_report(root, registry)
+    # py-assign: report['validated'] = True
+    vary _tmp_assign := true
+    # py-assign: report['action'] = action
+    change _tmp_assign := action
+    yield report
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("action", ["validate", "status", "sync"])
+    make _ := parser["add_argument"]("--root", Path, DEFAULT_ROOT, "DAK checkout root")
+    make _ := parser["add_argument"]("--jobs", int, 4, "parallel submodule jobs for sync (1..16)")
+    make _ := parser["add_argument"]("--json", "store_true", "emit machine-readable JSON")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make report := run_action(args["root"], args["action"], args["jobs"])
+    if args["json"] {
+        emit json["dumps"](report, false, 2)
+    } else {
+        emit "DAK repository federation: " ++ text(args["action"])
+        each item in report["repositories"] {
+            emit text(item["state"]) ++ " " ++ text(item["id"]) ++ " " ++ text((item["actual_commit"] or "not cloned"))
+        }
+        emit "Pinned-source validation: passed"
+    }
+    make incomplete := any("(item['state'] != 'ready' for item in report['repositories'])")
+    yield pick(((args["action"] == "status") and incomplete), 1, 0)
+    # py-except (FederationError, OSError, ValueError)
+    if args["json"] {
+        emit json["dumps"]({"schema": "DAK.repository-federation-error.v1", "error": str(error)}, false, 2)
+    } else {
+        emit "DAK repository federation: " ++ text(error)
+    }
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

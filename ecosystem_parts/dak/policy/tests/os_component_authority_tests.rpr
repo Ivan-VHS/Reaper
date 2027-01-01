@@ -1,0 +1,68 @@
+# DAK OS component authority policy conformance v1.
+# Pure Reaper checks. No privileged kernel operation or hardware access is performed.
+
+import "policy/specs/kernel/os_component_authority.rpr" as os_policy
+
+make kernel_memory := [391, "kernel_mechanism", "kernel", "privileged-mechanism", "memory.manage", 4096]
+make kernel_syscall := [388, "kernel_mechanism", "kernel", "privileged-mechanism", "syscall.dispatch", 65536]
+make vfs_service := [400, "kernel_service", "system-service", "capability-mediated-service", "fs.read", 65536]
+make desktop_shell := [1, "desktop_shell", "desktop-session", "user-session", "none", 0]
+make control_surface := [1853, "ui_control", "ui_toolkit", "not-kernel", "none", 0]
+make app_tool := [950, "system_app_or_utility", "application", "not-kernel", "none", 0]
+
+assert(os_policy["component_id_valid"](1), "first source entry receives a stable id")
+assert(os_policy["component_id_valid"](1853), "last source entry receives a stable id")
+assert(not os_policy["component_id_valid"](0), "zero is not a component id")
+assert(not os_policy["component_id_valid"](1854), "component ids are bounded to the source inventory")
+
+assert(os_policy["component_descriptor_valid"](kernel_memory), "kernel mechanism descriptor is valid")
+assert(os_policy["component_descriptor_valid"](vfs_service), "capability-mediated system service descriptor is valid")
+assert(os_policy["component_descriptor_valid"](desktop_shell), "desktop session is explicitly user space")
+assert(os_policy["component_descriptor_valid"](control_surface), "UI controls are explicitly toolkit-owned")
+assert(os_policy["component_descriptor_valid"](app_tool), "applications remain user-space components")
+assert(not os_policy["component_descriptor_valid"]([388, "desktop_shell", "kernel", "not-kernel", "none", 0]), "kernel ownership cannot be paired with a desktop domain")
+assert(not os_policy["component_descriptor_valid"]([388, "kernel_mechanism", "kernel", "privileged-mechanism", "", 4096]), "kernel descriptors require a named capability")
+assert(not os_policy["component_descriptor_valid"]([388, "kernel_mechanism", "kernel", "privileged-mechanism", "memory.manage", 1048577]), "descriptor transfer ceiling is bounded")
+
+assert(os_policy["kernel_effect_decision"](kernel_memory, "running", "reserve", ["memory.manage"], "memory.manage", 1, 4096, 4096) == ["admit-policy-only", 391, "reserve", 1, 4096], "authorized memory request receives policy-only admission")
+assert(os_policy["kernel_effect_decision"](kernel_memory, "running", "reserve", [], "memory.manage", 1, 4096, 4096)[0] == "deny", "missing capability fails closed")
+assert(os_policy["kernel_effect_decision"](kernel_memory, "running", "reserve", ["memory.manage"], "process.manage", 1, 4096, 4096)[0] == "deny", "capability substitution is rejected")
+assert(os_policy["kernel_effect_decision"](kernel_memory, "running", "reserve", ["memory.manage"], "memory.manage", 0, 4096, 4096)[0] == "deny", "stale zero generation is rejected")
+assert(os_policy["kernel_effect_decision"](kernel_memory, "running", "reserve", ["memory.manage"], "memory.manage", 1, 8192, 4096)[0] == "deny", "oversized transfer is rejected")
+assert(os_policy["kernel_effect_decision"](desktop_shell, "running", "reserve", ["memory.manage"], "memory.manage", 1, 1, 1)[0] == "deny", "desktop shell cannot enter kernel mechanism path")
+assert(os_policy["kernel_effect_decision"](control_surface, "running", "commit", ["ui.draw"], "ui.draw", 1, 0, 0)[0] == "deny", "UI toolkit cannot invoke kernel effects")
+
+assert(os_policy["service_lifecycle_decision"](vfs_service, "kernel-supervisor", "restart", ["service.manage"], 4, 1, 3) == ["admit-policy-only", 400, "restart", 5], "supervisor can request a bounded service generation transition")
+assert(os_policy["service_lifecycle_decision"](vfs_service, "user-process", "restart", ["service.manage"], 4, 1, 3)[0] == "deny", "service lifecycle is supervisor-owned")
+assert(os_policy["service_lifecycle_decision"](vfs_service, "kernel-supervisor", "restart", [], 4, 1, 3)[0] == "deny", "service lifecycle requires capability")
+assert(os_policy["service_lifecycle_decision"](vfs_service, "kernel-supervisor", "restart", ["service.manage"], 4, 4, 4)[0] == "deny", "restart budget cannot be exhausted and then reused")
+assert(os_policy["service_lifecycle_decision"](vfs_service, "kernel-supervisor", "stop", ["service.manage"], 4, 1, 3) == ["admit-policy-only", 400, "stop", 4], "stop does not invent a new service generation")
+
+assert(os_policy["user_surface_decision"](desktop_shell, "draw") == ["delegate-to-user-space", 1, "draw"], "desktop drawing is delegated to the session")
+assert(os_policy["user_surface_decision"](app_tool, "launch") == ["delegate-to-user-space", 950, "launch"], "application launch stays in user space")
+assert(os_policy["user_surface_decision"](control_surface, "interact") == ["delegate-to-user-space", 1853, "interact"], "UI controls stay in the UI toolkit")
+assert(os_policy["user_surface_decision"](kernel_memory, "draw")[0] == "deny", "kernel memory mechanism is not a UI surface")
+
+assert(os_policy["memory_region_admission"](4096, 8192, 16384, 4096), "aligned bounded memory region is admitted by policy")
+assert(not os_policy["memory_region_admission"](4097, 8192, 16384, 4096), "misaligned memory region is rejected")
+assert(os_policy["capability_attenuation_admission"](["fs.read", "fs.write"], ["fs.read"]), "child grants are attenuated")
+assert(not os_policy["capability_attenuation_admission"](["fs.read"], ["fs.read", "fs.write"]), "child capability amplification is rejected")
+
+make parent_process := [1, 0, 0, 1, 100, "running", ["fs.read"]]
+make child_process := [2, 1, 0, 1, 50, "created", ["fs.read"]]
+assert(os_policy["process_spawn_admission"](parent_process, child_process) == "admit-policy-only", "process policy admits a bounded child descriptor")
+make syscall_descriptor := [1, "read", 2, 2, "fs.read", 4096, true]
+assert(os_policy["syscall_request_admission"](syscall_descriptor, [1, 2], 16, "running", ["fs.read"]) == "dispatch-to-kernel-handler", "syscall contract admits a capability-backed request to the native handler")
+make writable_mount := [1, "fat32", "ram0", true, 1]
+assert(os_policy["filesystem_request_admission"](writable_mount, "write", ["fs.write"]) == "allow-policy-only", "filesystem policy admits only the capability-gated mount request")
+
+assert(os_policy["service_state_transition_valid"]("running", "stopping"), "running service may enter stopping")
+assert(not os_policy["service_state_transition_valid"]("stopped", "running"), "stopped service must pass through ready")
+
+make maturity := os_policy["maturity_boundary"]()
+assert(maturity[0] == ["inventory", "1853 catalogued source entries; not implementation evidence"], "inventory is not presented as implementation")
+assert(maturity[4] == ["process-ring3", "missing"], "Ring 3 remains gated until native evidence exists")
+assert(maturity[8] == ["native-network-stack", "missing"], "network stack remains gated until native evidence exists")
+assert(maturity[11] == ["desktop-and-applications", "user-space-not-kernel"], "desktop and applications are not kernel code")
+
+emit "DAK_OS_COMPONENT_AUTHORITY_V1:PASS"

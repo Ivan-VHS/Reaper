@@ -1,0 +1,35 @@
+import "../frameworks/native_ui_scene_v1.rpr" as ui
+
+export craft scene() {
+    yield [
+        "reaper.native-ui.scene.v1", "web.dak.desktop-newsroom-index", "Вечерний курьер · DAK", "desktop", 760, 560, "paper-edition", "document",
+        [
+            ["p.desktop.newsroom.index.root", "", "window", "root", "Вечерний курьер · DAK", "", "visible", 0, "p.desktop.newsroom.index.session"],
+            ["p.desktop.newsroom.index.header", "p.desktop.newsroom.index.root", "header", "topbar", "Вечерний курьер · DAK", "", "visible", 0, ""],
+            ["p.desktop.newsroom.index.main", "p.desktop.newsroom.index.root", "workspace_grid", "content", "Content area for Вечерний курьер · DAK", "", "visible", 0, ""],
+            ["p.desktop.newsroom.index.heading.1", "p.desktop.newsroom.index.main", "article", "primary", "Вечерний курьер", "", "visible", 0, ""],
+            ["p.desktop.newsroom.index.control.1", "p.desktop.newsroom.index.main", "text_input", "primary", "input", "p.desktop.newsroom.index.action.1", "visible", 1, ""],
+            ["p.desktop.newsroom.index.control.2", "p.desktop.newsroom.index.main", "button", "toolbar", "Непрочитанные", "p.desktop.newsroom.index.action.2", "visible", 2, ""],
+            ["p.desktop.newsroom.index.control.3", "p.desktop.newsroom.index.main", "button", "toolbar", "★ Сохранённые", "p.desktop.newsroom.index.action.3", "visible", 3, ""],
+            ["p.desktop.newsroom.index.control.4", "p.desktop.newsroom.index.main", "button", "toolbar", "↻ Обновить", "p.desktop.newsroom.index.action.4", "visible", 4, ""],
+            ["p.desktop.newsroom.index.control.5", "p.desktop.newsroom.index.main", "button", "toolbar", "Закрыть ×", "p.desktop.newsroom.index.action.5", "visible", 5, ""],
+            ["p.desktop.newsroom.index.control.6", "p.desktop.newsroom.index.main", "link", "navigation", "Читать оригинал у издателя ↗", "p.desktop.newsroom.index.action.6", "visible", 6, ""]
+        ],
+        [
+            ["p.desktop.newsroom.index.action.1", "adjust", "ui.write", false, "", "p.desktop.newsroom.index.control.1"],
+            ["p.desktop.newsroom.index.action.2", "command", "ui.write", false, "", "p.desktop.newsroom.index.control.2"],
+            ["p.desktop.newsroom.index.action.3", "save", "filesystem.write", true, "", "p.desktop.newsroom.index.control.3"],
+            ["p.desktop.newsroom.index.action.4", "refresh", "ui.read", false, "", "p.desktop.newsroom.index.control.4"],
+            ["p.desktop.newsroom.index.action.5", "command", "ui.write", false, "", "p.desktop.newsroom.index.control.5"],
+            ["p.desktop.newsroom.index.action.6", "navigate", "ui.navigate", false, "", "p.desktop.newsroom.index.control.6"]
+        ]
+    ]
+}
+
+export craft provenance() {
+    yield ["reaper.web-source.v1", "Ivan-VHS/DAK", "desktop/newsroom/index.html", "c8dfe102f49f5a5d85423bd90db877db122d4ea7", "Вечерний курьер · DAK"]
+}
+
+export craft validate() { yield ui["ui_scene_valid"](scene()) }
+export craft component_count() { yield size(scene()[8]) }
+export craft action_count() { yield size(scene()[9]) }

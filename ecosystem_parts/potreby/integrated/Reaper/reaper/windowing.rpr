@@ -1,0 +1,124 @@
+# Converted from Python: integrated/Reaper/reaper/windowing.py
+# Target language: Reaper (.rpr)
+
+# Cross-platform desktop window geometry and focus helpers.
+#
+# The geometry functions are pure and use Tk's virtual-root coordinate space.
+# They deliberately avoid platform-specific window-manager calls so the same
+# placement contract is testable on Windows, macOS and Linux.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: import tkinter as tk
+# class Rect
+# py-ann: x: int
+# py-ann: y: int
+# py-ann: width: int
+# py-ann: height: int
+# @property
+craft Rect__right(self) {
+    yield (self["x"] + self["width"])
+}
+
+# @property
+craft Rect__bottom(self) {
+    yield (self["y"] + self["height"])
+}
+
+craft place_popup(anchor, requested_size, work_area) {
+    # Place a popup, flip it when needed, and clamp it to the work area.
+    make values := [anchor, requested_size, work_area["x"], work_area["y"], work_area["width"], work_area["height"], gap]
+    if any("(isinstance(value, bool) or not isinstance(value, int) for value in values)") {
+        # py-stmt: raise TypeError('popup geometry values must be integers')
+    }
+    if ((work_area["width"] <= 0) or (work_area["height"] <= 0)) {
+        # py-stmt: raise ValueError('work area must have positive dimensions')
+    }
+    if ((requested_size[0] <= 0) or (requested_size[1] <= 0)) {
+        # py-stmt: raise ValueError('popup dimensions must be positive')
+    }
+    if (gap < 0) {
+        # py-stmt: raise ValueError('popup gap cannot be negative')
+    }
+    if ((not isinstance(prefer_below, bool)) or (not isinstance(center_horizontally, bool))) {
+        # py-stmt: raise TypeError('placement flags must be booleans')
+    }
+    # py-assign: anchor_x, anchor_y = anchor
+    vary _tmp_assign := anchor
+    make anchor_x := _tmp_assign[0]
+    make anchor_y := _tmp_assign[1]
+    make width := min(requested_size[0], work_area["width"])
+    make height := min(requested_size[1], work_area["height"])
+    vary x := pick(center_horizontally, (anchor_x - (width // 2)), (anchor_x + gap))
+    vary y := pick(prefer_below, (anchor_y + gap), ((anchor_y - gap) - height))
+    if (prefer_below and ((y + height) > work_area["bottom"])) {
+        change y := ((anchor_y - gap) - height)
+    } else {
+        if ((not prefer_below) and (y < work_area["y"])) {
+            change y := (anchor_y + gap)
+        }
+    }
+    if (((x + width) > work_area["right"]) and (not center_horizontally)) {
+        change x := ((anchor_x - gap) - width)
+    }
+    change x := min(max(x, work_area["x"]), (work_area["right"] - width))
+    change y := min(max(y, work_area["y"]), (work_area["bottom"] - height))
+    yield Rect(x, y, width, height)
+}
+
+craft virtual_work_area(widget) {
+    # Return Tk's virtual desktop bounds, with a primary-screen fallback.
+    make _ := widget["update_idletasks"]()
+    # py-try
+    vary x := int(widget["winfo_vrootx"]())
+    vary y := int(widget["winfo_vrooty"]())
+    vary width := int(widget["winfo_vrootwidth"]())
+    vary height := int(widget["winfo_vrootheight"]())
+    # py-except tk.TclError
+    # py-assign: x = y = 0
+    vary _tmp_assign := 0
+    change x := _tmp_assign
+    change y := _tmp_assign
+    change width := int(widget["winfo_screenwidth"]())
+    change height := int(widget["winfo_screenheight"]())
+    if ((width <= 0) or (height <= 0)) {
+        change width := int(widget["winfo_screenwidth"]())
+        change height := int(widget["winfo_screenheight"]())
+    }
+    yield Rect(x, y, width, height)
+}
+
+craft place_popup_window(window, owner, width, height) {
+    # Apply a tested geometry policy to a real Tk toplevel.
+    make _ := owner["update_idletasks"]()
+    if (anchor == nothing) {
+        make anchor := [owner["winfo_rootx"](), owner["winfo_rooty"]()]
+    }
+    make bounds := place_popup(anchor, [width, height], virtual_work_area(owner), gap, center_horizontally)
+    make _ := window["geometry"](text(bounds["width"]) ++ "x" ++ text(bounds["height"]) ++ text(bounds["x"]) ++ text(bounds["y"]))
+    yield bounds
+}
+
+craft release_popup(window, restore) {
+    # Release a modal grab before destruction and restore the prior editor.
+    # py-try
+    make current_grab := window["grab_current"]()
+    if ((current_grab != nothing) and (current_grab["winfo_toplevel"]() == window)) {
+        make _ := window["grab_release"]()
+    }
+    # py-except tk.TclError
+    # pass
+    # py-try
+    if window["winfo_exists"]() {
+        make _ := window["destroy"]()
+    }
+    # py-except tk.TclError
+    # pass
+    if (restore != nothing) {
+        # py-try
+        if restore["winfo_exists"]() {
+            make _ := restore["after_idle"](restore["focus_set"])
+        }
+        # py-except tk.TclError
+        # pass
+    }
+}

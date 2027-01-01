@@ -1,0 +1,17 @@
+# Converted from Swift: source-portfolio/Pytyliki/adapters/swift/Package.swift
+# Target language: Reaper (.rpr)
+
+# swift-tools-version: 6.0
+# swift: import PackageDescription
+
+vary package := Package(
+    # swift: name: "PTFRPlatform",
+    # swift: platforms: [.macOS(.v13), .iOS(.v16)],
+    # swift: products: [
+        # swift: .library(name: "PTFRPlatform", targets: ["PTFRPlatform"])
+    # swift: ],
+    # swift: targets: [
+        # swift: .target(name: "PTFRPlatform"),
+        # swift: .testTarget(name: "PTFRPlatformTests", dependencies: ["PTFRPlatform"])
+    # swift: ]
+# swift: )

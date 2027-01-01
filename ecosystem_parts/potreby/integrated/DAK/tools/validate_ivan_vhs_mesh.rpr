@@ -1,0 +1,215 @@
+# Converted from JavaScript Module: integrated/DAK/tools/validate_ivan_vhs_mesh.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: #!/usr/bin/env node
+# mjs: import { readFileSync } from "node:fs";
+# mjs: import { resolve } from "node:path";
+# mjs: import { pathToFileURL } from "node:url";
+
+make PROJECTS := [
+  # mjs: "dak", "reaper", "pytyliki", "oplague",
+  # mjs: "ventusample", "kaskad", "ynifed", "memento"
+# mjs: ];
+
+make REPOSITORIES := {
+  # mjs: dak: "Ivan-VHS/DAK",
+  # mjs: reaper: "Ivan-VHS/Reaper",
+  # mjs: pytyliki: "Ivan-VHS/Pytyliki",
+  # mjs: oplague: "Ivan-VHS/OPlague",
+  # mjs: ventusample: "Ivan-VHS/VentuSample",
+  # mjs: kaskad: "Ivan-VHS/Kaskad",
+  # mjs: ynifed: "Ivan-VHS/Ynifed",
+  # mjs: memento: "Ivan-VHS/MEMENTO"
+}
+
+make BASELINE_STATUS := "specified_not_runtime_certified"
+
+craft isRecord(value) {
+  yield value !== nothing && typeof value === "object" && !Array.isArray(value)
+}
+
+craft nonEmpty(value) {
+  yield typeof value === "string" && value.trim().length > 0
+}
+
+craft equalSet(actual, expected) {
+  yield actual.length === expected.length
+    # mjs: && new Set(actual).size === actual.length
+    # mjs: && expected.every(value => actual.includes(value));
+}
+
+craft validateMesh(mesh) {
+  make errors := []
+  # mjs: if (!isRecord(mesh)) return ["registry must be a JSON object"];
+
+  # mjs: if (mesh.schema !== "ivan-vhs.ecosystem-mesh.v1") errors.push("unsupported mesh schema");
+  # mjs: if (mesh.version !== 1) errors.push("mesh version must be 1");
+  # mjs: if (mesh.status !== "integration_baseline") errors.push("mesh status must remain integration_baseline");
+  # mjs: if (!nonEmpty(mesh.authority)) errors.push("registry authority is required");
+
+  make policy := mesh.policy
+  # mjs: if (!isRecord(policy)) {
+    # mjs: errors.push("policy must be an object");
+  # mjs: } else {
+    make requiredTrue := ["repositories_remain_independent", "pin_exact_commits_before_reproducible_build"]
+    make requiredFalse := [
+      # mjs: "floating_branch_consumption",
+      # mjs: "automatic_peer_code_execution",
+      # mjs: "kernel_loads_peer_code",
+      # mjs: "background_polling",
+      # mjs: "implicit_network_access",
+      # mjs: "hardware_or_driver_mutation"
+    # mjs: ];
+    # mjs: for (const key of requiredTrue) {
+      # mjs: if (policy[key] !== true) errors.push("policy." + key + " must be true");
+    }
+    # mjs: for (const key of requiredFalse) {
+      # mjs: if (policy[key] !== false) errors.push("policy." + key + " must be false");
+    }
+    # mjs: if (policy.source_of_truth !== "owning_repository") errors.push("source_of_truth must remain owning_repository");
+    # mjs: if (policy.audio_implementation_owner !== "VentuSample only") errors.push("audio implementation must remain owned by VentuSample");
+    # mjs: if (policy.mathematical_authority !== "Kaskad") errors.push("mathematical authority must remain Kaskad");
+    # mjs: if (!nonEmpty(policy.partial_failure)) errors.push("partial failure behavior must be explicit");
+  }
+
+  make projects := Array.isArray(mesh.projects) ? mesh.projects : []
+  # mjs: if (!Array.isArray(mesh.projects)) errors.push("projects must be an array");
+  make projectIds := projects.filter(isRecord).map(item => item.id)
+  # mjs: if (projects.length !== PROJECTS.length || !equalSet(projectIds, PROJECTS)) {
+    # mjs: errors.push("projects must contain each of the eight canonical repositories exactly once");
+  }
+  make projectById := new Map()
+  # mjs: for (const project of projects) {
+    # mjs: if (!isRecord(project)) {
+      # mjs: errors.push("project entries must be objects");
+      # mjs: continue;
+    }
+    make id := project.id
+    # mjs: if (!PROJECTS.includes(id)) {
+      # mjs: errors.push("unknown project id: " + String(id));
+      # mjs: continue;
+    }
+    # mjs: if (projectById.has(id)) errors.push("duplicate project id: " + id);
+    # mjs: projectById.set(id, project);
+    # mjs: if (project.repository !== REPOSITORIES[id]) errors.push(id + ": repository owner/name does not match canonical identity");
+    # mjs: if (!nonEmpty(project.role) || !nonEmpty(project.ownership) || !nonEmpty(project.integration_boundary)) {
+      # mjs: errors.push(id + ": role, ownership and integration boundary are required");
+    }
+    # mjs: if (!Array.isArray(project.exports) || project.exports.length === 0) {
+      # mjs: errors.push(id + ": at least one exported capability is required");
+    # mjs: } else {
+      make exportIds := []
+      # mjs: for (const item of project.exports) {
+        # mjs: if (!isRecord(item) || !nonEmpty(item.id) || !nonEmpty(item.description) || !nonEmpty(item.reference)) {
+          # mjs: errors.push(id + ": each export needs id, description and owner reference");
+        # mjs: } else {
+          # mjs: exportIds.push(item.id);
+        }
+      }
+      # mjs: if (new Set(exportIds).size !== exportIds.length) errors.push(id + ": export IDs must be unique");
+    }
+    make expectedConsumers := PROJECTS.filter(peer => peer !== id)
+    # mjs: if (!Array.isArray(project.consumes) || !equalSet(project.consumes, expectedConsumers)) {
+      # mjs: errors.push(id + ": consumes must list every other repository exactly once");
+    }
+  }
+
+  make links := Array.isArray(mesh.peer_links) ? mesh.peer_links : []
+  # mjs: if (!Array.isArray(mesh.peer_links)) errors.push("peer_links must be an array");
+  # mjs: if (links.length !== 28) errors.push("peer_links must contain 28 directed links");
+  make pairKeys := new Set()
+  # mjs: for (const link of links) {
+    # mjs: if (!isRecord(link)) {
+      # mjs: errors.push("peer link entries must be objects");
+      # mjs: continue;
+    }
+    make from := link.from
+    make to := link.to
+    # mjs: if (!PROJECTS.includes(from) || !PROJECTS.includes(to)) {
+      # mjs: errors.push("peer link has an unknown endpoint");
+      # mjs: continue;
+    }
+    # mjs: if (from === to) {
+      # mjs: errors.push("self-links are not allowed: " + from);
+      # mjs: continue;
+    }
+    make key := from + "->" + to
+    # mjs: if (pairKeys.has(key)) errors.push("duplicate directed link: " + key);
+    # mjs: pairKeys.add(key);
+    # mjs: for (const field of ["from_to", "to_from", "channel", "guardrail"]) {
+      # mjs: if (!nonEmpty(link[field])) errors.push(key + ": " + field + " must not be empty");
+    }
+    # mjs: if (link.status !== BASELINE_STATUS) {
+      # mjs: errors.push(key + ": runtime status cannot be promoted without a new evidence-bearing contract revision");
+    }
+  }
+  # mjs: for (const from of PROJECTS) {
+    # mjs: for (const to of PROJECTS) {
+      # mjs: if (from !== to && !pairKeys.has(from + "->" + to)) {
+        # mjs: errors.push("missing directed link: " + from + "->" + to);
+      }
+    }
+  }
+
+  make contracts := Array.isArray(mesh.shared_contracts) ? mesh.shared_contracts : []
+  # mjs: if (!Array.isArray(mesh.shared_contracts) || contracts.length === 0) {
+    # mjs: errors.push("shared_contracts must be a non-empty array");
+  }
+  make contractIds := []
+  # mjs: for (const contract of contracts) {
+    # mjs: if (!isRecord(contract) || !nonEmpty(contract.id) || !PROJECTS.includes(contract.owner)
+      # mjs: || !nonEmpty(contract.authority) || !nonEmpty(contract.purpose) || !nonEmpty(contract.reference)) {
+      # mjs: errors.push("each shared contract needs a known owner, unique id, authority, purpose and reference");
+    # mjs: } else {
+      # mjs: contractIds.push(contract.id);
+    }
+  }
+  # mjs: if (new Set(contractIds).size !== contractIds.length) errors.push("shared contract IDs must be unique");
+
+  make flows := Array.isArray(mesh.end_to_end_flows) ? mesh.end_to_end_flows : []
+  # mjs: if (!Array.isArray(mesh.end_to_end_flows) || flows.length < 4) errors.push("at least four end-to-end flows are required");
+  make flowIds := []
+  # mjs: for (const flow of flows) {
+    # mjs: if (!isRecord(flow) || !nonEmpty(flow.id) || !nonEmpty(flow.result)
+      # mjs: || !Array.isArray(flow.steps) || flow.steps.length < 2 || flow.steps.some(step => !nonEmpty(step))) {
+      # mjs: errors.push("each end-to-end flow needs an id, at least two non-empty steps and a result");
+    # mjs: } else {
+      # mjs: flowIds.push(flow.id);
+    }
+  }
+  # mjs: if (new Set(flowIds).size !== flowIds.length) errors.push("end-to-end flow IDs must be unique");
+  # mjs: if (!Array.isArray(mesh.implementation_gates) || mesh.implementation_gates.length < 4
+    # mjs: || mesh.implementation_gates.some(gate => !nonEmpty(gate))) {
+    # mjs: errors.push("implementation gates must be explicit and non-empty");
+  }
+  # mjs: if (!Array.isArray(mesh.non_goals) || mesh.non_goals.length === 0
+    # mjs: || mesh.non_goals.some(item => !nonEmpty(item))) {
+    # mjs: errors.push("non-goals must be explicit and non-empty");
+  }
+  yield errors
+}
+
+craft main() {
+  make registryPath := resolve(process.cwd(), "federation/ivan-vhs-ecosystem-mesh.v1.json")
+  # mjs: let mesh;
+  # mjs: try {
+    # mjs: mesh = JSON.parse(readFileSync(registryPath, "utf8"));
+  # mjs: } catch (error) {
+    # mjs: console.error("Cannot load ecosystem mesh registry:", error.message);
+    yield 2
+  }
+  make errors := validateMesh(mesh)
+  # mjs: if (errors.length > 0) {
+    # mjs: for (const error of errors) console.error("ERROR:", error);
+    yield 1
+  }
+  # mjs: console.log("Ivan-VHS mesh contract valid: 8 repositories, 28 directed links, "
+    # mjs: + mesh.shared_contracts.length + " shared contracts, "
+    # mjs: + mesh.end_to_end_flows.length + " end-to-end flows.");
+  emit "Runtime status remains explicitly uncertified until pair-level tests pass."
+  yield 0
+}
+
+# mjs: if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  # mjs: process.exitCode = main();
+}

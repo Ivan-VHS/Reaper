@@ -1,0 +1,30 @@
+# Converted from Python: tests/test_device_inventory_boundaries.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from oplague.device_inventory import _id_values, validate_inventory_timeout
+# class DeviceInventoryBoundaryTests(unittest.TestCase)
+craft DeviceInventoryBoundaryTests__test_timeout_accepts_bounded_integer(self) {
+    make _ := self["assertEqual"](validate_inventory_timeout(1), 1)
+    make _ := self["assertEqual"](validate_inventory_timeout(30), 30)
+    make _ := self["assertEqual"](validate_inventory_timeout(300), 300)
+}
+
+craft DeviceInventoryBoundaryTests__test_timeout_rejects_bool_float_zero_negative_and_unbounded(self) {
+    each value in [true, false, 0, (-1), 301, 30.0, "30", nothing] {
+        # py-with: self.subTest(value=value)
+        # py-with: self.assertRaises(ValueError)
+        make _ := validate_inventory_timeout(value)
+    }
+}
+
+craft DeviceInventoryBoundaryTests__test_hardware_id_lists_are_normalized_without_inventing_values(self) {
+    make _ := self["assertEqual"](_id_values(nothing), [])
+    make _ := self["assertEqual"](_id_values(" PCI\\VEN_1234 "), ["PCI\\VEN_1234"])
+    make _ := self["assertEqual"](_id_values([" PCI\\VEN_1234 ", "", nothing, 12]), ["PCI\\VEN_1234"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

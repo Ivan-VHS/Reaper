@@ -1,0 +1,41 @@
+# DAK Reaper application layer.
+# DAK remains the owner of kernel, boot, process and memory enforcement.
+# Pytyliki owns bounded generic native mechanisms; Reaper requests policy only.
+import "../../dak/kernel/core.rpr" as dak_core
+
+export craft process_admission(process_descriptor, capability_granted) {
+    when kind(capability_granted) != "boolean" { yield "deny-invalid-capability-state" }
+    when capability_granted != true { yield "deny-missing-capability" }
+    when dak_core["process_admit"](process_descriptor) != "allow-policy-only" { yield "deny-dak-process-policy" }
+    yield "admit-reaper-application-policy-only"
+}
+
+export craft memory_mapping_admission(virtual_base, physical_base, byte_count, permissions, capability_granted) {
+    when kind(capability_granted) != "boolean" or capability_granted != true { yield "deny-missing-capability" }
+    when dak_core["page_mapping_admit"](virtual_base, physical_base, byte_count, permissions) != "allow-policy-only" { yield "deny-dak-memory-policy" }
+    yield "admit-reaper-memory-request-only"
+}
+
+export craft task_selection(ready_tasks) {
+    when kind(ready_tasks) != "list" or size(ready_tasks) > 4096 { yield "deny-invalid-ready-queue" }
+    yield dak_core["choose_ready_task"](ready_tasks)
+}
+
+export craft atomic_order_admission(success_order, failure_order) {
+    when dak_core["atomic_admit"](success_order, failure_order) != true { yield "deny-invalid-atomic-order" }
+    yield "admit-dak-atomic-contract-only"
+}
+
+# Pointer-free envelope matching DAK_REAPER_APP_REQUEST_V1 in app_request.h.
+# The native C validator checks size, version, capability, range, alignment and W^X.
+export craft process_request_envelope(request_id, capability_id) {
+    when kind(request_id) != "number" or kind(capability_id) != "number" { yield ["DENY_INVALID_REQUEST"] }
+    when request_id < 1 or capability_id < 1 or request_id % 1 != 0 or capability_id % 1 != 0 { yield ["DENY_INVALID_REQUEST"] }
+    yield ["DAK_REAPER_APP_REQUEST_V1", 1, 1, request_id, capability_id, 0, 0, 0, 0, 0, 0, 0]
+}
+
+export craft memory_map_request_envelope(request_id, capability_id, virtual_base, physical_base, byte_count, page_size, permissions) {
+    when kind(request_id) != "number" or kind(capability_id) != "number" or kind(virtual_base) != "number" or kind(physical_base) != "number" or kind(byte_count) != "number" or kind(page_size) != "number" or kind(permissions) != "number" { yield ["DENY_INVALID_REQUEST"] }
+    when request_id < 1 or capability_id < 1 or virtual_base < 0 or physical_base < 0 or byte_count < 1 or page_size < 1 { yield ["DENY_INVALID_REQUEST"] }
+    yield ["DAK_REAPER_APP_REQUEST_V1", 1, 2, request_id, capability_id, virtual_base, physical_base, byte_count, page_size, permissions, 0, 0]
+}

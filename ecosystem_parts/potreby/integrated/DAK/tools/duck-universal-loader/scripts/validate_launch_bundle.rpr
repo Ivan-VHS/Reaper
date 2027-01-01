@@ -1,0 +1,10 @@
+# Converted from Python: integrated/DAK/tools/duck-universal-loader/scripts/validate_launch_bundle.py
+# Target language: Reaper (.rpr)
+
+# Convenience entry point for the loader's offline verification command.
+# py-import: from __future__ import annotations
+# py-import: import sys
+# py-import: from duck_loader import main
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main(['verify', *sys.argv[1:]]))
+}

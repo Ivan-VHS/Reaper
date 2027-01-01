@@ -1,0 +1,302 @@
+# Converted from Python: 02-Current-Source/v0.4.0/tools/sprite_forge.py
+# Target language: Reaper (.rpr)
+
+# Build Potreby's authored, per-fighter frame atlases and C++ AnimationCatalog bindings.
+#
+# Authoring layout:
+#   <source-root>/<fighter-id>/<clip-id>/clip.json
+#   <source-root>/<fighter-id>/<clip-id>/right/000.png
+#   <source-root>/<fighter-id>/<clip-id>/left/000.png
+#
+# clip.json requires source, license, loop and duration_ticks. Only complete
+# right/left sequences that satisfy the canonical frame contract are imported.
+# All missing or unlicensed clips remain on the existing procedural fallback.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import math
+# py-import: import re
+# py-import: import sys
+# py-import: import zlib
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from build_directional_fighter_atlases import decode_png_rgba, encode_png_rgba
+make FRAME_WIDTH := 128
+make FRAME_HEIGHT := 128
+make ATLAS_COLUMNS := 8
+make MAX_ATLAS_ROWS := 256
+make CLIP_ENUM := {"ready_pose": "ReadyPose", "idle": "Idle", "walk": "Walk", "run": "Run", "dash": "Dash", "jump_start": "JumpStart", "jump_flight": "JumpFlight", "jump_land": "JumpLand", "backstep": "Backstep", "punch_hand": "PunchHand", "kick_foot": "KickFoot", "guard": "Guard", "combo_03": "Combo03", "combo_04": "Combo04", "combo_05": "Combo05", "combo_06": "Combo06", "combo_07": "Combo07", "combo_08": "Combo08", "combo_09": "Combo09", "combo_10": "Combo10", "special": "Special", "ultimate": "Ultimate", "hit_react": "HitReact", "combo_react": "ComboReact", "fall": "Fall", "defeat": "Defeat", "taunt": "Taunt", "mockery": "Mockery", "greeting": "Greeting", "reaction": "Reaction", "random_pose": "RandomPose"}
+make DEFAULT_LOOPS := ["idle", "walk", "run", "guard", "random_pose"]
+craft natural_key(path) {
+    yield "[int(part) if part.isdigit() else part.casefold() for part in re.split('(\\\\d+)', path.name)]"
+}
+
+craft load_object(path) {
+    make value := json["loads"](path["read_text"]("utf-8"))
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise ValueError(f'{path}: expected a JSON object')
+    }
+    yield value
+}
+
+craft load_roster(path) {
+    make payload := load_object(path)
+    make fighters := (list(payload["get"]("original_fighters", [])) + list(payload["get"]("added_fighters", [])))
+    if (len(fighters) != 29) {
+        # py-stmt: raise ValueError('canonical roster must contain exactly 29 named fighters')
+    }
+    make ids := "[fighter.get('id') for fighter in fighters]"
+    make slots := "[fighter.get('slot') for fighter in fighters]"
+    if ((len(set(ids)) != 29) or any("(not isinstance(item, str) or not item for item in ids)")) {
+        # py-stmt: raise ValueError('fighter IDs must be unique non-empty strings')
+    }
+    if (slots != list(range(1, 30))) {
+        # py-stmt: raise ValueError('fighter slots must be ordered and contiguous from 1 to 29')
+    }
+    yield fighters
+}
+
+craft read_rgba(path, require_opencv) {
+    make data := path["read_bytes"]()
+    # py-assign: width, height, rgba = decode_png_rgba(data)
+    vary _tmp_assign := decode_png_rgba(data)
+    make width := _tmp_assign[0]
+    make height := _tmp_assign[1]
+    make rgba := _tmp_assign[2]
+    if ([width, height] != [FRAME_WIDTH, FRAME_HEIGHT]) {
+        # py-stmt: raise ValueError(f'{path}: frame must be {FRAME_WIDTH}x{FRAME_HEIGHT}, got {width}x{height}')
+    }
+    if (not any("(rgba[offset] < 255 for offset in range(3, len(rgba), 4))")) {
+        # py-stmt: raise ValueError(f'{path}: PNG has no transparent pixels')
+    }
+    # py-try
+    # py-import: import cv2
+    # py-except ImportError
+    if require_opencv {
+        # py-stmt: raise ValueError('--require-opencv was set, but cv2 is not installed')
+    }
+    yield [width, height, rgba]
+}
+
+craft load_clip(fighter_id, clip_id, clip_root, required_frames, require_opencv) {
+    make metadata_path := (clip_root / "clip.json")
+    if (not metadata_path["is_file"]()) {
+        yield [nothing, "missing_clip_metadata"]
+    }
+    make metadata := load_object(metadata_path)
+    make source := metadata["get"]("source")
+    make license_id := metadata["get"]("license")
+    if ((not isinstance(source, str)) or (not source["strip"]())) {
+        yield [nothing, "missing_source_provenance"]
+    }
+    if ((not isinstance(license_id, str)) or (not license_id["strip"]())) {
+        yield [nothing, "missing_license_provenance"]
+    }
+    vary right_paths := sorted((clip_root / "right")["glob"]("*.png"), natural_key)
+    vary left_paths := sorted((clip_root / "left")["glob"]("*.png"), natural_key)
+    if ((len(right_paths) < required_frames) or (len(left_paths) < required_frames)) {
+        yield [nothing, "incomplete_directional_sequences"]
+    }
+    change right_paths := right_paths[slice_range(0, required_frames)]
+    change left_paths := left_paths[slice_range(0, required_frames)]
+    make right_frames := "[read_rgba(path, require_opencv)[2] for path in right_paths]"
+    make left_frames := "[read_rgba(path, require_opencv)[2] for path in left_paths]"
+    make frame_durations := metadata["get"]("frame_durations")
+    if (frame_durations == nothing) {
+        make duration := metadata["get"]("duration_ticks", 6)
+        if ((not isinstance(duration, int)) or (not ((1 <= duration) and (duration <= 65535)))) {
+            yield [nothing, "invalid_duration_ticks"]
+        }
+        vary durations := ([duration] * required_frames)
+    } else {
+        if ((not isinstance(frame_durations, list)) or (len(frame_durations) < required_frames) or any("(not isinstance(value, int) or value < 1 or value > 65535 for value in frame_durations[:required_frames])")) {
+            yield [nothing, "invalid_frame_durations"]
+        }
+        vary durations := frame_durations[slice_range(0, required_frames)]
+    }
+    make loop := metadata["get"]("loop", (clip_id in DEFAULT_LOOPS))
+    if (not isinstance(loop, bool)) {
+        yield [nothing, "invalid_loop_flag"]
+    }
+    yield [{"fighter_id": fighter_id, "clip_id": clip_id, "source": source["strip"](), "license": license_id["strip"](), "loop": loop, "durations": durations, "right": right_frames, "left": left_frames, "source_files": [str(metadata_path), map(str, right_paths), map(str, left_paths)]}, "complete"]
+}
+
+craft blank_page() {
+    yield [FRAME_WIDTH, FRAME_HEIGHT, bytes(((FRAME_WIDTH * FRAME_HEIGHT) * 4))]
+}
+
+craft build_fighter_page(fighter_index, fighter_id, complete_clips, output_dir) {
+    make page_rgba := bytearray()
+    make clip_records := []
+    make provenance := []
+    vary frame_cursor := 0
+    each clip in complete_clips {
+        make frame_records := []
+        each _item in enumerate(zip(clip["right"], clip["left"], clip["durations"], true)) {
+            make right_slot := frame_cursor
+            make left_slot := (frame_cursor + 1)
+            change frame_cursor := (frame_cursor + 2)
+            make _ := frame_records["append"]({"right_slot": right_slot, "left_slot": left_slot, "duration_ticks": duration, "width": FRAME_WIDTH, "height": FRAME_HEIGHT})
+            make _ := page_rgba["extend"](right_rgba)
+            make _ := page_rgba["extend"](left_rgba)
+        }
+        make _ := clip_records["append"]({"clip_id": clip["clip_id"], "loop": clip["loop"], "frames": frame_records})
+        make _ := provenance["append"]({"clip_id": clip["clip_id"], "source": clip["source"], "license": clip["license"]})
+    }
+    if (frame_cursor == 0) {
+        # py-assign: page_width, page_height, rgba = blank_page()
+        vary _tmp_assign := blank_page()
+        make page_width := _tmp_assign[0]
+        make page_height := _tmp_assign[1]
+        make rgba := _tmp_assign[2]
+    } else {
+        make rows := math["ceil"]((frame_cursor / ATLAS_COLUMNS))
+        if (rows > MAX_ATLAS_ROWS) {
+            # py-stmt: raise ValueError(f'{fighter_id}: {frame_cursor} frames exceed the per-fighter atlas limit')
+        }
+        make page_width := (ATLAS_COLUMNS * FRAME_WIDTH)
+        make page_height := (rows * FRAME_HEIGHT)
+        make rgba_buffer := bytearray(((page_width * page_height) * 4))
+        each slot in range(frame_cursor) {
+            make column := (slot % ATLAS_COLUMNS)
+            make row := (slot // ATLAS_COLUMNS)
+            make source_start := (((slot * FRAME_WIDTH) * FRAME_HEIGHT) * 4)
+            make source_end := (source_start + ((FRAME_WIDTH * FRAME_HEIGHT) * 4))
+            make frame := page_rgba[slice_range(source_start, source_end)]
+            each y in range(FRAME_HEIGHT) {
+                make source_row := ((y * FRAME_WIDTH) * 4)
+                make target := (((((row * FRAME_HEIGHT) + y) * page_width) + (column * FRAME_WIDTH)) * 4)
+                # py-assign: rgba_buffer[target:target + FRAME_WIDTH * 4] = frame[source_row:source_row + FRAME_WIDTH * 4]
+                vary _tmp_assign := frame[slice_range(source_row, (source_row + (FRAME_WIDTH * 4)))]
+            }
+        }
+        make rgba := bytes(rgba_buffer)
+    }
+    make filename := "fighter-" ++ text((fighter_index + 1)) ++ "-" ++ text(fighter_id) ++ ".png"
+    make path := (output_dir / filename)
+    make _ := path["write_bytes"](encode_png_rgba(page_width, page_height, rgba))
+    yield [filename, clip_records, provenance]
+}
+
+craft generate_cpp(fighters, fighter_clips, output_path) {
+    make lines := ["#include \"animation_content_registry.hpp\"", "", "#include <string>", "#include <vector>", "", "namespace potreby {", "", "void register_potreby_authored_animation_content(AnimationCatalog& catalog)", "{", "    std::string error;"]
+    each _item in enumerate(fighter_clips) {
+        each clip in clips {
+            make enum_name := CLIP_ENUM[clip["clip_id"]]
+            make frame_values := []
+            each frame in clip["frames"] {
+                make right_slot := frame["right_slot"]
+                make left_slot := frame["left_slot"]
+                make page_width := (ATLAS_COLUMNS * FRAME_WIDTH)
+                vary right_x := ((right_slot % ATLAS_COLUMNS) * FRAME_WIDTH)
+                vary right_y := ((right_slot // ATLAS_COLUMNS) * FRAME_HEIGHT)
+                vary left_x := ((left_slot % ATLAS_COLUMNS) * FRAME_WIDTH)
+                vary left_y := ((left_slot // ATLAS_COLUMNS) * FRAME_HEIGHT)
+                make _ := frame_values["append"]((((("        SpriteFrame{" + text(right_x) ++ ", " ++ text(right_y) ++ ", " ++ text(FRAME_WIDTH) ++ ", " ++ text(FRAME_HEIGHT) ++ ", ") + text(frame["duration_ticks"]) ++ ", " ++ text((fighter_index + 1)) ++ ", ") + text(left_x) ++ ", " ++ text(left_y)) + "}"))
+            }
+            make frames_source := ",\n"["join"](frame_values)
+            make _ := lines["extend"](["    (void)catalog.defineClip(", "        " ++ text(fighter_index) ++ ", AnimationClip::" ++ text(enum_name) ++ ",", "        std::vector<SpriteFrame>{", frames_source, "        }, " ++ text(str(clip["loop"])["lower"]()) ++ ", &error);"])
+        }
+        make idle := next("(clip for clip in clips if clip['clip_id'] == 'idle')", nothing)
+        if ((idle != nothing) and idle["frames"]) {
+            make first := idle["frames"][0]
+            vary right_x := ((first["right_slot"] % ATLAS_COLUMNS) * FRAME_WIDTH)
+            vary right_y := ((first["right_slot"] // ATLAS_COLUMNS) * FRAME_HEIGHT)
+            vary left_x := ((first["left_slot"] % ATLAS_COLUMNS) * FRAME_WIDTH)
+            vary left_y := ((first["left_slot"] // ATLAS_COLUMNS) * FRAME_HEIGHT)
+            make _ := lines["extend"](["    (void)catalog.defineClip(", "        " ++ text(fighter_index) ++ ", AnimationClip::ReadyPose,", "        std::vector<SpriteFrame>{", ((("            SpriteFrame{" + text(right_x) ++ ", " ++ text(right_y) ++ ", " ++ text(FRAME_WIDTH) ++ ", " ++ text(FRAME_HEIGHT) ++ ", 60, ") + text((fighter_index + 1)) ++ ", " ++ text(left_x) ++ ", " ++ text(left_y)) + "}"), "        }, false, &error);"])
+        }
+    }
+    make _ := lines["extend"](["}", "", "} // namespace potreby", ""])
+    make _ := output_path["parent"]["mkdir"](true, true)
+    make _ := output_path["write_text"]("\n"["join"](lines), "utf-8")
+}
+
+craft build(source_root, roster_path, contract_path, output_dir, generated_cpp, page_list, require_opencv) {
+    make fighters := load_roster(roster_path)
+    make contract := load_object(contract_path)
+    make clip_contract := contract["get"]("clip_contract")
+    if ((not isinstance(clip_contract, dict)) or (not clip_contract)) {
+        # py-stmt: raise ValueError('animation manifest must contain a clip_contract object')
+    }
+    make required := {}
+    each _item in clip_contract["items"]() {
+        if (not (clip_id in CLIP_ENUM)) {
+            continue
+        }
+        if ((not isinstance(count, int)) or (count < 1)) {
+            # py-stmt: raise ValueError(f'invalid frame count for clip {clip_id}')
+        }
+        # py-assign: required[clip_id] = count
+        vary _tmp_assign := count
+    }
+    if (not required) {
+        # py-stmt: raise ValueError('animation manifest has no clips supported by AnimationPlayer')
+    }
+    make _ := output_dir["mkdir"](true, true)
+    make fighter_clips := []
+    make report_fighters := []
+    make page_names := []
+    each _item in enumerate(fighters) {
+        make fighter_id := fighter["id"]
+        make complete := []
+        make missing := []
+        each _item in required["items"]() {
+            make clip_root := ((source_root / fighter_id) / clip_id)
+            if (not clip_root["exists"]()) {
+                make _ := missing["append"]({"clip": clip_id, "reason": "not_authored"})
+                continue
+            }
+            # py-assign: clip, status = load_clip(fighter_id, clip_id, clip_root, required_frames, require_opencv)
+            vary _tmp_assign := load_clip(fighter_id, clip_id, clip_root, required_frames, require_opencv)
+            make clip := _tmp_assign[0]
+            make status := _tmp_assign[1]
+            if (clip == nothing) {
+                make _ := missing["append"]({"clip": clip_id, "reason": status})
+                continue
+            }
+            make _ := complete["append"](clip)
+        }
+        # py-assign: filename, clip_records, provenance = build_fighter_page(fighter_index, fighter_id, complete, output_dir)
+        vary _tmp_assign := build_fighter_page(fighter_index, fighter_id, complete, output_dir)
+        make filename := _tmp_assign[0]
+        make clip_records := _tmp_assign[1]
+        make provenance := _tmp_assign[2]
+        make _ := page_names["append"](filename)
+        make _ := fighter_clips["append"](clip_records)
+        make _ := report_fighters["append"]({"fighter_id": fighter_id, "game_slot": fighter["slot"], "atlas_page": (fighter_index + 1), "atlas_file": filename, "complete_clips": "[item['clip_id'] for item in complete]", "missing_clips": missing, "production_ready": (len(complete) == len(required)), "provenance": provenance})
+    }
+    make _ := page_list["parent"]["mkdir"](true, true)
+    make _ := page_list["write_text"](("\n"["join"](page_names) + "\n"), "utf-8")
+    make _ := generate_cpp(fighters, fighter_clips, generated_cpp)
+    make manifest := {"schema": "potreby.sprite-forge-build.v1", "fighter_count": len(fighters), "clip_contract": required, "atlas_layout": {"columns": ATLAS_COLUMNS, "frame_size": [FRAME_WIDTH, FRAME_HEIGHT], "page_index_zero": "legacy combat_pose_atlas.png", "additional_pages": page_names, "lazy_loading": true}, "opencv_qa": pick(require_opencv, "required", "used_when_installed"), "status": {"complete_clip_count": sum("(len(fighter['complete_clips']) for fighter in report_fighters)"), "production_ready_fighters": sum("(bool(fighter['production_ready']) for fighter in report_fighters)")}, "fighters": report_fighters}
+    make manifest_path := (output_dir / "sprite-forge-build.v1.json")
+    make _ := manifest_path["write_text"]((json["dumps"](manifest, false, 2) + "\n"), "utf-8")
+    make digest := hashlib["sha256"](manifest_path["read_bytes"]())["hexdigest"]()
+    make _ := (output_dir / "sprite-forge-build.sha256")["write_text"](text(digest) ++ "  sprite-forge-build.v1.json\n", "ascii")
+    yield manifest
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--source-root", Path, true)
+    make _ := parser["add_argument"]("--roster", Path, true)
+    make _ := parser["add_argument"]("--contract", Path, true)
+    make _ := parser["add_argument"]("--output-dir", Path, true)
+    make _ := parser["add_argument"]("--generated-cpp", Path, true)
+    make _ := parser["add_argument"]("--page-list", Path, true)
+    make _ := parser["add_argument"]("--require-opencv", "store_true")
+    make args := parser["parse_args"]()
+    # py-try
+    make result := build(args["source_root"], args["roster"], args["contract"], args["output_dir"], args["generated_cpp"], args["page_list"], args["require_opencv"])
+    # py-except (OSError, ValueError, json.JSONDecodeError, zlib.error)
+    emit "sprite_forge: " ++ text(error)
+    yield 1
+    emit "Sprite Forge: " ++ text(result["status"]["complete_clip_count"]) ++ " complete clip sequences, " ++ text(result["status"]["production_ready_fighters"]) ++ "/29 production-ready fighters"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,117 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-core.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import {
+  # mjs: APP_IDS,
+  # mjs: buildIntentPlan,
+  # mjs: createDefaultPreferences,
+  # mjs: createRecoverySnapshot,
+  # mjs: inspectExecutable,
+  # mjs: loadPreferences,
+  # mjs: normalizePreferences,
+  # mjs: savePreferences,
+  # mjs: validateRecoverySnapshot
+# mjs: } from "../mora/core.js";
+
+# mjs: class MemoryStorage {
+  # mjs: constructor() {
+    # mjs: this.values = new Map();
+  }
+  # mjs: getItem(key) {
+    yield this.values.has(key) ? this.values.get(key) : nothing
+  }
+  # mjs: setItem(key, value) {
+    # mjs: this.values.set(key, String(value));
+  }
+}
+
+# mjs: test("the shell registry exposes 21 user apps and seven system tools", () => {
+  # mjs: assert.equal(APP_IDS.length, 28);
+  # mjs: for (const id of ["sestem", "setupup", "orriganize", "abriganza", "olaab", "concrete-thump", "seu-beu", "love-il", "poi", "poi-2", "po-2", "gamecharager", "exedotexe", "red-sparrow"]) {
+    # mjs: assert.ok(APP_IDS.includes(id), id + " must be registered");
+  }
+  # mjs: assert.ok(APP_IDS.includes("mora-ai"));
+  # mjs: assert.ok(APP_IDS.includes("security"));
+  # mjs: assert.ok(APP_IDS.includes("runtime"));
+# mjs: });
+
+# mjs: test("intent plans only describe whitelisted local actions", () => {
+  make plan := buildIntentPlan("включи режим фокуса и экономию энергии")
+  # mjs: assert.equal(plan.ok, true);
+  # mjs: assert.deepEqual(plan.actions.map((item) => item.setting), ["focusMode", "powerProfile"]);
+  # mjs: assert.equal(buildIntentPlan("удали все системные файлы").ok, false);
+  # mjs: assert.equal(buildIntentPlan("x".repeat(321)).ok, false);
+# mjs: });
+
+# mjs: test("opening an app is restricted to the built-in application list", () => {
+  make plan := buildIntentPlan("открой безопасность")
+  # mjs: assert.equal(plan.ok, true);
+  # mjs: assert.equal(plan.actions[0].type, "open-app");
+  # mjs: assert.equal(plan.actions[0].appId, "security");
+  # mjs: assert.equal(buildIntentPlan("запусти powershell").ok, false);
+# mjs: });
+
+# mjs: test("Mora Boost can be opened through the bounded intent allowlist", () => {
+  make plan := buildIntentPlan("открой Mora Boost")
+  # mjs: assert.equal(plan.ok, true);
+  # mjs: assert.deepEqual(plan.actions.map((action) => action.appId), ["mora-boost"]);
+# mjs: });
+
+# mjs: test("preferences are validated and saved without trusting arbitrary values", () => {
+  make storage := new MemoryStorage()
+  make settings := createDefaultPreferences()
+  # mjs: settings.powerProfile = "performance";
+  # mjs: settings.permissions.camera = true;
+  # mjs: settings.permissions.shell = true;
+  # mjs: assert.equal(savePreferences(settings, storage), true);
+
+  make loaded := loadPreferences(storage)
+  # mjs: assert.equal(loaded.powerProfile, "performance");
+  # mjs: assert.equal(loaded.permissions.camera, true);
+  # mjs: assert.equal("shell" in loaded.permissions, false);
+
+  make normalized := normalizePreferences({ powerProfile: "root", focusMode: "yes" })
+  # mjs: assert.equal(normalized.powerProfile, "balanced");
+  # mjs: assert.equal(normalized.focusMode, false);
+# mjs: });
+
+# mjs: test("recovery snapshots preserve only normalized shell preferences", () => {
+  make snapshot := createRecoverySnapshot({
+    # mjs: focusMode: true,
+    # mjs: powerProfile: "saver",
+    # mjs: permissions: { microphone: true, unknown: true }
+  # mjs: }, "2026-11-23T12:00:00.000Z");
+
+  make restored := validateRecoverySnapshot(snapshot)
+  # mjs: assert.equal(restored.preferences.focusMode, true);
+  # mjs: assert.equal(restored.preferences.powerProfile, "saver");
+  # mjs: assert.equal("unknown" in restored.preferences.permissions, false);
+  # mjs: assert.equal(validateRecoverySnapshot({ schemaVersion: 7 }), null);
+# mjs: });
+
+# mjs: test("PE inspection recognises a 64-bit image without attempting to launch it", async () => {
+  make bytes := new Uint8Array(128)
+  # mjs: bytes[0] = 0x4d;
+  # mjs: bytes[1] = 0x5a;
+  # mjs: new DataView(bytes.buffer).setUint32(0x3c, 64, true);
+  # mjs: bytes[64] = 0x50;
+  # mjs: bytes[65] = 0x45;
+  # mjs: new DataView(bytes.buffer).setUint16(68, 0x8664, true);
+
+  make result := await inspectExecutable(new Blob([bytes]))
+  # mjs: assert.equal(result.valid, true);
+  # mjs: assert.equal(result.format, "Windows PE");
+  # mjs: assert.equal(result.architecture, "x86-64 · 64-bit");
+  # mjs: assert.match(result.detail, /запуск не выполнялся/);
+# mjs: });
+
+
+# mjs: test("legacy appearance settings migrate to the fixed DAK palette", () => {
+  make defaults := createDefaultPreferences()
+  # mjs: assert.equal(defaults.appearance.theme, "DAK");
+  # mjs: for (const theme of ["amber", "dark", "light", "system", "custom", null]) {
+    # mjs: assert.equal(normalizePreferences({ appearance: { theme } }).appearance.theme, "DAK");
+  }
+# mjs: });

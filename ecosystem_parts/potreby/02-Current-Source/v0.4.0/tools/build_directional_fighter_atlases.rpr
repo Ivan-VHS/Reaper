@@ -1,0 +1,349 @@
+# Converted from Python: 02-Current-Source/v0.4.0/tools/build_directional_fighter_atlases.py
+# Target language: Reaper (.rpr)
+
+# Export one transparent left/right pose atlas per canonical Potreby fighter.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import struct
+# py-import: import sys
+# py-import: import zlib
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make PNG_SIGNATURE := "b'\\x89PNG\\r\\n\\x1a\\n'"
+make SOURCE_SIZE := [640, 384]
+make CELL_SIZE := [128, 128]
+make COLUMNS := 5
+make ROWS := 3
+craft paeth(a, b, c) {
+    make p := ((a + b) - c)
+    # py-assign: pa, pb, pc = (abs(p - a), abs(p - b), abs(p - c))
+    vary _tmp_assign := [abs((p - a)), abs((p - b)), abs((p - c))]
+    make pa := _tmp_assign[0]
+    make pb := _tmp_assign[1]
+    make pc := _tmp_assign[2]
+    if ((pa <= pb) and (pa <= pc)) {
+        yield a
+    }
+    if (pb <= pc) {
+        yield b
+    }
+    yield c
+}
+
+craft decode_png_rgba(data) {
+    if (not data["startswith"](PNG_SIGNATURE)) {
+        # py-stmt: raise ValueError('source image is not a PNG')
+    }
+    vary offset := len(PNG_SIGNATURE)
+    # py-assign: width = height = depth = color_type = interlace = None
+    vary _tmp_assign := nothing
+    make width := _tmp_assign
+    make height := _tmp_assign
+    make depth := _tmp_assign
+    make color_type := _tmp_assign
+    make interlace := _tmp_assign
+    vary palette := "b''"
+    vary transparency := "b''"
+    make idat := []
+    while ((offset + 12) <= len(data)) {
+        make length := struct["unpack_from"](">I", data, offset)[0]
+        make kind := data[slice_range((offset + 4), (offset + 8))]
+        # py-assign: start, end = (offset + 8, offset + 8 + length)
+        change _tmp_assign := [(offset + 8), ((offset + 8) + length)]
+        make start := _tmp_assign[0]
+        make end := _tmp_assign[1]
+        if ((end + 4) > len(data)) {
+            # py-stmt: raise ValueError('truncated PNG chunk')
+        }
+        make payload := data[slice_range(start, end)]
+        if (kind == "b'IHDR'") {
+            # py-assign: width, height, depth, color_type, compression, filtering, interlace = struct.unpack('>IIBBBBB', payload)
+            change _tmp_assign := struct["unpack"](">IIBBBBB", payload)
+            change width := _tmp_assign[0]
+            change height := _tmp_assign[1]
+            change depth := _tmp_assign[2]
+            change color_type := _tmp_assign[3]
+            make compression := _tmp_assign[4]
+            make filtering := _tmp_assign[5]
+            change interlace := _tmp_assign[6]
+            if ((compression != 0) or (filtering != 0)) {
+                # py-stmt: raise ValueError('unsupported PNG compression/filter method')
+            }
+        } else {
+            if (kind == "b'PLTE'") {
+                change palette := payload
+            } else {
+                if (kind == "b'tRNS'") {
+                    change transparency := payload
+                } else {
+                    if (kind == "b'IDAT'") {
+                        make _ := idat["append"](payload)
+                    } else {
+                        if (kind == "b'IEND'") {
+                            break
+                        }
+                    }
+                }
+            }
+        }
+        change offset := (end + 4)
+    }
+    if (nothing in [width, height, depth, color_type, interlace]) {
+        # py-stmt: raise ValueError('PNG is missing IHDR')
+    }
+    if ((interlace != 0) or (depth != 8)) {
+        # py-stmt: raise ValueError('only non-interlaced 8-bit PNGs are supported')
+    }
+    make channels := {text(2): 3, text(3): 1, text(6): 4}["get"](color_type)
+    if (channels == nothing) {
+        # py-stmt: raise ValueError(f'unsupported PNG color type {color_type}')
+    }
+    if ((color_type == 3) and ((not palette) or (len(palette) % 3))) {
+        # py-stmt: raise ValueError('indexed PNG is missing a valid PLTE palette')
+    }
+    make raw := zlib["decompress"]("b''"["join"](idat))
+    make stride := (width * channels)
+    if (len(raw) != (height * (stride + 1))) {
+        # py-stmt: raise ValueError('unexpected decompressed PNG size')
+    }
+    make decoded := bytearray((height * stride))
+    vary cursor := 0
+    each y in range(height) {
+        make filter_type := raw[cursor]
+        change cursor := (cursor + 1)
+        make row := bytearray(raw[slice_range(cursor, (cursor + stride))])
+        change cursor := (cursor + stride)
+        make previous := ((y - 1) * stride)
+        make current := (y * stride)
+        each x in range(stride) {
+            make left := pick((x >= channels), row[(x - channels)], 0)
+            make up := pick(y, decoded[(previous + x)], 0)
+            make upper_left := pick((y and (x >= channels)), decoded[((previous + x) - channels)], 0)
+            if (filter_type == 0) {
+                vary predictor := 0
+            } else {
+                if (filter_type == 1) {
+                    vary predictor := left
+                } else {
+                    if (filter_type == 2) {
+                        vary predictor := up
+                    } else {
+                        if (filter_type == 3) {
+                            vary predictor := ((left + up) // 2)
+                        } else {
+                            if (filter_type == 4) {
+                                vary predictor := paeth(left, up, upper_left)
+                            } else {
+                                # py-stmt: raise ValueError(f'unsupported PNG filter type {filter_type}')
+                            }
+                        }
+                    }
+                }
+            }
+            # py-assign: row[x] = row[x] + predictor & 255
+            change _tmp_assign := bin_op("BitAnd", (row[x] + predictor), 255)
+        }
+        # py-assign: decoded[current:current + stride] = row
+        change _tmp_assign := row
+    }
+    make rgba := bytearray(((width * height) * 4))
+    if (color_type == 6) {
+        # py-assign: rgba[:] = decoded
+        change _tmp_assign := decoded
+    } else {
+        if (color_type == 2) {
+            each index in range((width * height)) {
+                # py-assign: src, dst = (index * 3, index * 4)
+                change _tmp_assign := [(index * 3), (index * 4)]
+                make src := _tmp_assign[0]
+                make dst := _tmp_assign[1]
+                # py-assign: rgba[dst:dst + 3] = decoded[src:src + 3]
+                change _tmp_assign := decoded[slice_range(src, (src + 3))]
+                # py-assign: rgba[dst + 3] = 255
+                change _tmp_assign := 255
+            }
+        } else {
+            make palette_count := (len(palette) // 3)
+            each _item in enumerate(decoded) {
+                if (palette_index >= palette_count) {
+                    # py-stmt: raise ValueError('palette index is outside PLTE')
+                }
+                # py-assign: src, dst = (palette_index * 3, index * 4)
+                change _tmp_assign := [(palette_index * 3), (index * 4)]
+                make src := _tmp_assign[0]
+                make dst := _tmp_assign[1]
+                # py-assign: rgba[dst:dst + 3] = palette[src:src + 3]
+                change _tmp_assign := palette[slice_range(src, (src + 3))]
+                # py-assign: rgba[dst + 3] = transparency[palette_index] if palette_index < len(transparency) else 255
+                change _tmp_assign := pick((palette_index < len(transparency)), transparency[palette_index], 255)
+            }
+        }
+    }
+    yield [width, height, bytes(rgba)]
+}
+
+craft chunk(kind, payload) {
+    make crc := bin_op("BitAnd", zlib["crc32"]((kind + payload)), 4294967295)
+    yield (((struct["pack"](">I", len(payload)) + kind) + payload) + struct["pack"](">I", crc))
+}
+
+craft encode_png_rgba(width, height, rgba) {
+    if ((width <= 0) or (height <= 0) or (len(rgba) != ((width * height) * 4))) {
+        # py-stmt: raise ValueError('invalid RGBA dimensions/data')
+    }
+    make rows := "b''"["join"]("(b'\\x00' + rgba[y * width * 4:(y + 1) * width * 4] for y in range(height))")
+    make header := struct["pack"](">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    yield (((PNG_SIGNATURE + chunk("b'IHDR'", header)) + chunk("b'IDAT'", zlib["compress"](rows, 9))) + chunk("b'IEND'", "b''"))
+}
+
+craft crop_rgba(rgba, image_width, x, y, width, height) {
+    make result := bytearray(((width * height) * 4))
+    # py-assign: source_stride, crop_stride = (image_width * 4, width * 4)
+    vary _tmp_assign := [(image_width * 4), (width * 4)]
+    make source_stride := _tmp_assign[0]
+    make crop_stride := _tmp_assign[1]
+    each row in range(height) {
+        make src := (((y + row) * source_stride) + (x * 4))
+        make dst := (row * crop_stride)
+        # py-assign: result[dst:dst + crop_stride] = rgba[src:src + crop_stride]
+        change _tmp_assign := rgba[slice_range(src, (src + crop_stride))]
+    }
+    yield bytes(result)
+}
+
+craft flip_horizontal(rgba, width, height) {
+    make result := bytearray(len(rgba))
+    make stride := (width * 4)
+    each y in range(height) {
+        make source := rgba[slice_range((y * stride), ((y + 1) * stride))]
+        make target := bytearray(stride)
+        each x in range(width) {
+            # py-assign: target[x * 4:x * 4 + 4] = source[(width - 1 - x) * 4:(width - x) * 4]
+            vary _tmp_assign := source[slice_range((((width - 1) - x) * 4), ((width - x) * 4))]
+        }
+        # py-assign: result[y * stride:(y + 1) * stride] = target
+        vary _tmp_assign := target
+    }
+    yield bytes(result)
+}
+
+craft combine_directions(pose) {
+    make mirrored := flip_horizontal(pose)
+    make result := bytearray(((256 * 128) * 4))
+    # py-assign: source_stride, target_stride = (128 * 4, 256 * 4)
+    vary _tmp_assign := [(128 * 4), (256 * 4)]
+    make source_stride := _tmp_assign[0]
+    make target_stride := _tmp_assign[1]
+    each y in range(128) {
+        # py-assign: src, dst = (y * source_stride, y * target_stride)
+        change _tmp_assign := [(y * source_stride), (y * target_stride)]
+        make src := _tmp_assign[0]
+        make dst := _tmp_assign[1]
+        # py-assign: result[dst:dst + source_stride] = pose[src:src + source_stride]
+        change _tmp_assign := pose[slice_range(src, (src + source_stride))]
+        # py-assign: result[dst + source_stride:dst + target_stride] = mirrored[src:src + source_stride]
+        change _tmp_assign := mirrored[slice_range(src, (src + source_stride))]
+    }
+    yield bytes(result)
+}
+
+craft load_roster(path) {
+    make payload := json["loads"](path["read_text"]("utf-8"))
+    make fighters := payload["get"]("fighters")
+    if ((not isinstance(fighters, list)) or (len(fighters) != 14)) {
+        # py-stmt: raise ValueError('canonical roster must contain exactly 14 named fighters')
+    }
+    make ids := "[fighter.get('id') for fighter in fighters]"
+    if (any("(not isinstance(value, str) or not value for value in ids)") or (len(set(ids)) != 14)) {
+        # py-stmt: raise ValueError('fighter IDs must be non-empty and unique')
+    }
+    yield fighters
+}
+
+craft verify(roster_path, output_dir) {
+    make fighters := load_roster(roster_path)
+    make manifest_path := (output_dir / "manifest.json")
+    if (not manifest_path["is_file"]()) {
+        # py-stmt: raise ValueError('directional atlas manifest is missing')
+    }
+    make manifest := json["loads"](manifest_path["read_text"]("utf-8"))
+    make entries := manifest["get"]("fighters", [])
+    if ((manifest["get"]("fighter_count") != 14) or (len(entries) != 14)) {
+        # py-stmt: raise ValueError('directional atlas must contain exactly 14 fighters')
+    }
+    each _item in zip(fighters, entries) {
+        if (entry["get"]("id") != fighter["id"]) {
+            # py-stmt: raise ValueError('manifest order does not match canonical roster')
+        }
+        # py-assign: width, height, rgba = decode_png_rgba((output_dir / f"{fighter['id']}.png").read_bytes())
+        vary _tmp_assign := decode_png_rgba((output_dir / text(fighter["id"]) ++ ".png")["read_bytes"]())
+        make width := _tmp_assign[0]
+        make height := _tmp_assign[1]
+        make rgba := _tmp_assign[2]
+        if ([width, height] != [256, 128]) {
+            # py-stmt: raise ValueError(f"{fighter['id']}.png must be 256x128")
+        }
+        if (not any("(rgba[i] < 255 for i in range(3, len(rgba), 4))")) {
+            # py-stmt: raise ValueError(f"{fighter['id']}.png lost transparency")
+        }
+        if (entry["get"]("frame_order") != ["right", "left"]) {
+            # py-stmt: raise ValueError(f"{fighter['id']}.png has invalid direction order")
+        }
+    }
+}
+
+craft build(source, roster_path, output_dir) {
+    # py-assign: width, height, rgba = decode_png_rgba(source.read_bytes())
+    vary _tmp_assign := decode_png_rgba(source["read_bytes"]())
+    make width := _tmp_assign[0]
+    make height := _tmp_assign[1]
+    make rgba := _tmp_assign[2]
+    if ([width, height] != SOURCE_SIZE) {
+        # py-stmt: raise ValueError(f'expected 640x384 source atlas, got {width}x{height}')
+    }
+    make fighters := load_roster(roster_path)
+    if (len(fighters) > ((COLUMNS * ROWS) - 1)) {
+        # py-stmt: raise ValueError('roster would consume the unassigned fifteenth source slot')
+    }
+    make _ := output_dir["mkdir"](true, true)
+    make entries := []
+    each _item in enumerate(fighters) {
+        # py-assign: x, y = (index % COLUMNS * 128, index // COLUMNS * 128)
+        change _tmp_assign := [((index % COLUMNS) * 128), ((index // COLUMNS) * 128)]
+        make x := _tmp_assign[0]
+        make y := _tmp_assign[1]
+        make pose := crop_rgba(rgba, width, x, y, 128, 128)
+        make _ := (output_dir / text(fighter["id"]) ++ ".png")["write_bytes"](encode_png_rgba(256, 128, combine_directions(pose)))
+        make _ := entries["append"]({"id": fighter["id"], "fighter_id": fighter["get"]("fighter_id", (index + 1)), "name": fighter["get"]("name", fighter["id"]), "file": text(fighter["id"]) ++ ".png", "size": [256, 128], "frame_size": [128, 128], "frame_order": ["right", "left"], "frames": {"right": {"index": 0, "x": 0, "y": 0, "width": 128, "height": 128, "source": "authored_pose"}, "left": {"index": 1, "x": 128, "y": 0, "width": 128, "height": 128, "source": "horizontal_mirror_of_right"}}})
+    }
+    make manifest := {"schema": "potreby.directional-pose-atlas.v1", "source": "combat_pose_atlas.png", "source_size": [640, 384], "cell_size": [128, 128], "layout": "two horizontal frames: original right-facing pose, then horizontal mirror for left-facing play", "fighter_count": 14, "reserve_slot": {"source_slot": 15, "assigned": false}, "animation_limit": "One authored pose per fighter is currently available. The left-facing frame is mirrored; full movement and attack clips remain procedural.", "fighters": entries}
+    make _ := (output_dir / "manifest.json")["write_text"]((json["dumps"](manifest, false, 2) + "\n"), "utf-8")
+    yield manifest
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--source", Path, true)
+    make _ := parser["add_argument"]("--roster", Path, true)
+    make _ := parser["add_argument"]("--output-dir", Path, true)
+    make _ := parser["add_argument"]("--verify", "store_true")
+    make args := parser["parse_args"]()
+    # py-try
+    if args["verify"] {
+        make _ := verify(args["roster"], args["output_dir"])
+        emit "verified 14 directional fighter atlases"
+    } else {
+        make manifest := build(args["source"], args["roster"], args["output_dir"])
+        make _ := verify(args["roster"], args["output_dir"])
+        emit "generated " ++ text(manifest["fighter_count"]) ++ " fighter atlases in " ++ text(args["output_dir"])
+    }
+    # py-except (OSError, ValueError, json.JSONDecodeError, zlib.error)
+    emit "build_directional_fighter_atlases: " ++ text(error)
+    yield 1
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

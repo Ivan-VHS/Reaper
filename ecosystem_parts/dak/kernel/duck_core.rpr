@@ -1,0 +1,87 @@
+# Duck Core: boot, process, scheduling, memory policy, devices, services,
+# identity, IPC, logging, diagnostics, power, virtualization, desktop and config.
+# Native effects are executed only through the DAK ReaperSystem host adapter.
+
+import "process.rpr" as process
+import "memory.rpr" as memory
+import "scheduler.rpr" as scheduler
+import "services.rpr" as services
+import "devices.rpr" as devices
+import "security.rpr" as security
+import "clock.rpr" as clock
+
+export craft program_id() { yield "DUCK-CORE" }
+export craft program_name() { yield "Duck Core" }
+export craft catalogue_records() { yield 361 }
+export craft abi_version() { yield 1 }
+
+export craft categories() {
+    yield [
+        "boot-recovery",
+        "configuration-environment",
+        "desktop-input",
+        "developer-build",
+        "hardware-device",
+        "memory-management",
+        "process-job-control",
+        "resource-power",
+        "service-ipc",
+        "system-diagnostics",
+        "system-management",
+        "user-session",
+        "virtualization-isolation"
+    ]
+}
+
+export craft owns_category(category) {
+    yield contains(categories(), category)
+}
+
+export craft process_record_valid(record) {
+    yield process["is_valid"](record)
+}
+
+export craft ready_queue(process_records) {
+    when not process["all_valid"](process_records) { yield [] }
+    yield process["schedule"](process_records)
+}
+
+export craft scheduler_queue(process_records, quantum_ticks) {
+    assert(process["all_valid"](process_records), "invalid process record in queue")
+    yield scheduler["create_queue"](process_records, quantum_ticks)
+}
+
+export craft memory_reservation_allowed(pool, byte_count) {
+    yield memory["can_allocate"](pool, byte_count)
+}
+
+export craft service_transition(service, action) {
+    assert(services["service_is_valid"](service), "invalid service descriptor")
+    when action == "start" { yield services["start"](service) }
+    when action == "stop" { yield services["stop"](service) }
+    when action == "restart" { yield services["restart"](service) }
+    yield ["denied-unknown-service-action", service]
+}
+
+export craft device_inventory_valid(device_records) {
+    yield devices["all_valid"](device_records)
+}
+
+export craft capability_admission(granted, required) {
+    yield security["deny_by_default"](granted, required)
+}
+
+export craft deadline_expired(now_tick, deadline_tick) {
+    yield clock["deadline_reached"](now_tick, deadline_tick)
+}
+
+export craft native_effect_boundary() {
+    yield "reaper-system-host-v1; requires explicit capability and platform adapter"
+}
+
+export craft maturity(operation_class) {
+    when operation_class == "scheduler-policy" { yield "policy-implemented" }
+    when operation_class == "memory-accounting" { yield "policy-implemented" }
+    when operation_class == "service-state" { yield "policy-implemented" }
+    yield "native-host-adapter-required"
+}

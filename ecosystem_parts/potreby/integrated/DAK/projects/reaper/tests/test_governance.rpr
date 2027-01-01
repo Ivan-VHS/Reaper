@@ -1,0 +1,80 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_governance.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.audit import AuditLog
+# py-import: from reaper.governance import MAX_CONSENT_TTL_SECONDS, ConsentAuthority, ConsentError
+# py-import: from reaper.runtime import Builtin, Interpreter
+# class ConsentAuthorityTests(unittest.TestCase)
+craft ConsentAuthorityTests__setUp(self) {
+    # py-assign: self.authority = ConsentAuthority(b'k' * 32)
+    vary _tmp_assign := ConsentAuthority(("b'k'" * 32))
+    # py-assign: self.token = self.authority.issue('local-user', 'report-export', ['read-summary', 'write-json'], 3600, now=1000)
+    change _tmp_assign := self["authority"]["issue"]("local-user", "report-export", ["read-summary", "write-json"], 3600, 1000)
+}
+
+craft ConsentAuthorityTests__test_valid_grant_is_scoped_and_time_bounded(self) {
+    make _ := self["assertTrue"](self["authority"]["verify"](self["token"], "local-user", "report-export", "write-json", 1001))
+    make _ := self["assertFalse"](self["authority"]["verify"](self["token"], "other-user", "report-export", "write-json", 1001))
+    make _ := self["assertFalse"](self["authority"]["verify"](self["token"], "local-user", "marketing", "write-json", 1001))
+    make _ := self["assertFalse"](self["authority"]["verify"](self["token"], "local-user", "report-export", "telemetry", 1001))
+}
+
+craft ConsentAuthorityTests__test_expired_not_yet_valid_tampered_and_unknown_grants_fail_closed(self) {
+    make arguments := dict("local-user", "report-export", "write-json")
+    make _ := self["assertFalse"](self["authority"]["verify"](self["token"], 4600))
+    make _ := self["assertFalse"](self["authority"]["verify"](self["token"], 999))
+    make changed := dict(self["token"], 999999)
+    make _ := self["assertFalse"](self["authority"]["verify"](changed, 1001))
+    make _ := self["assertFalse"](self["authority"]["verify"](nothing, 1001))
+}
+
+craft ConsentAuthorityTests__test_ttl_is_finite_and_bounded(self) {
+    # py-with: self.assertRaises(ConsentError)
+    make _ := self["authority"]["issue"]("user", "purpose", ["scope"], 0, 10)
+    # py-with: self.assertRaises(ConsentError)
+    make _ := self["authority"]["issue"]("user", "purpose", ["scope"], (MAX_CONSENT_TTL_SECONDS + 1), 10)
+}
+
+craft ConsentAuthorityTests__test_revoke_is_immediate_and_survives_restart_with_audit_log(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "governance.jsonl")
+    make first := ConsentAuthority(("b'z'" * 32), AuditLog(path))
+    make token := first["issue"]("user", "export", ["summary"], 60, 100)
+    make _ := self["assertTrue"](first["verify"](token, "user", "export", "summary", 101))
+    make _ := self["assertTrue"](first["revoke"](token))
+    make second := ConsentAuthority(("b'z'" * 32), AuditLog(path))
+    make _ := self["assertFalse"](second["verify"](token, "user", "export", "summary", 101))
+}
+
+craft ConsentAuthorityTests__test_wrong_key_cannot_verify_or_revoke(self) {
+    make other := ConsentAuthority(("b'x'" * 32))
+    make _ := self["assertFalse"](other["verify"](self["token"], "local-user", "report-export", "write-json", 1001))
+    make _ := self["assertFalse"](other["revoke"](self["token"]))
+}
+
+craft ConsentAuthorityTests__test_runtime_exposes_host_controlled_consent_builtins(self) {
+    make runtime_token := self["authority"]["issue"]("local-user", "report-export", ["write-json"], 3600)
+    make interpreter := Interpreter(self["authority"])
+    make check := interpreter["globals"]["get"]("consent_check")
+    make revoke := interpreter["globals"]["get"]("consent_revoke")
+    make _ := self["assertIsInstance"](check, Builtin)
+    make _ := self["assertIsInstance"](revoke, Builtin)
+    make _ := self["assertTrue"](check["callback"](runtime_token, "local-user", "report-export", "write-json"))
+    make _ := self["assertTrue"](revoke["callback"](runtime_token))
+    make _ := self["assertFalse"](check["callback"](runtime_token, "local-user", "report-export", "write-json"))
+}
+
+craft ConsentAuthorityTests__test_runtime_never_treats_missing_authority_as_allow(self) {
+    make interpreter := Interpreter()
+    make check := interpreter["globals"]["get"]("consent_check")
+    # py-with: self.assertRaisesRegex(Exception, 'host-injected ConsentAuthority')
+    make _ := check["callback"](self["token"], "local-user", "report-export", "write-json")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

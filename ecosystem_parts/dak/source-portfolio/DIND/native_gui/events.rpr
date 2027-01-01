@@ -1,0 +1,67 @@
+import "actions.rpr" as actions
+import "../studio/shortcuts.rpr" as shortcuts
+
+# Event envelope emitted by the native adapter after RGUI hit testing.
+# JSON fields: schema, surface_id, sequence, event, target_id, action_id,
+# message, width, height and key_chord.
+export craft native_event_record(raw_json, surface_id, previous_sequence) {
+    when kind(raw_json) != "text" or size(trim(raw_json)) == 0 { yield [] }
+    make event := json_decode(raw_json)
+    when kind(event) != "map" { yield [] }
+    when get(event, "schema", "") != "dind.native-ui.event.v1" { yield [] }
+    when get(event, "surface_id", "") != surface_id { yield [] }
+    when kind(get(event, "sequence", 0)) != "number" { yield [] }
+    when get(event, "sequence", 0) <= previous_sequence or get(event, "sequence", 0) % 1 != 0 { yield [] }
+    make event_kind := get(event, "event", "")
+    when event_kind != "activate" and event_kind != "close" and event_kind != "resize" and event_kind != "key" and event_kind != "focus" and event_kind != "idle" { yield [] }
+    make target_id := get(event, "target_id", 0)
+    make action_id := get(event, "action_id", "")
+    make message := get(event, "message", "")
+    make width := get(event, "width", 0)
+    make height := get(event, "height", 0)
+    make key_chord := upper(trim(get(event, "key_chord", "")))
+    when kind(target_id) != "number" or target_id < 0 or target_id % 1 != 0 { yield [] }
+    when kind(action_id) != "text" or kind(message) != "text" or kind(key_chord) != "text" { yield [] }
+    when event_kind == "activate" and (target_id < 1 or not actions.native_action_known(action_id)) { yield [] }
+    when event_kind == "close" and action_id != "native.window.close" { yield [] }
+    when event_kind == "resize" {
+        when kind(width) != "number" or kind(height) != "number" { yield [] }
+        when width < 640 or height < 480 or width > 16384 or height > 16384 { yield [] }
+    }
+    yield [
+        "dind.native-ui.event.v1",
+        surface_id,
+        get(event, "sequence", 0),
+        event_kind,
+        target_id,
+        action_id,
+        message,
+        width,
+        height,
+        key_chord
+    ]
+}
+
+export craft native_event_decision(event) {
+    when kind(event) != "list" or size(event) != 10 or event[0] != "dind.native-ui.event.v1" { yield ["deny", "invalid-event"] }
+    when event[3] == "idle" or event[3] == "focus" { yield ["ignore", event[3]] }
+    when event[3] == "close" { yield ["close-request", "native.window.close"] }
+    when event[3] == "resize" { yield ["resize-view", event[7], event[8]] }
+    when event[3] == "activate" {
+        when not actions.native_action_known(event[5]) { yield ["deny", "unregistered-action"] }
+        when actions.native_action_requires_confirmation(event[5]) { yield ["confirmation-required", event[5], event[4], event[6]] }
+        yield ["action-request", event[5], event[4], event[6]]
+    }
+    when event[3] == "key" {
+        each shortcut in shortcuts.shortcut_catalog() {
+            when shortcut[0] == event[9] and actions.native_action_known(shortcut[1]) {
+                when actions.native_action_requires_confirmation(shortcut[1]) {
+                    yield ["confirmation-required", shortcut[1], 0, "keyboard:" ++ event[9]]
+                }
+                yield ["action-request", shortcut[1], 0, "keyboard:" ++ event[9]]
+            }
+        }
+        yield ["ignore", "unmapped-shortcut"]
+    }
+    yield ["deny", "unsupported-event"]
+}

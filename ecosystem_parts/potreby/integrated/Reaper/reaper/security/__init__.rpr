@@ -1,0 +1,10 @@
+# Converted from Python: integrated/Reaper/reaper/security/__init__.py
+# Target language: Reaper (.rpr)
+
+# Public capability controls and repository-security policy package.
+#
+# Host capability grants are re-exported here for compatibility with the established
+# `reaper.security` import path. The Beelzebul repository scanner remains isolated
+# under :mod:`reaper.security.beelzebul`.
+# py-import: from .capabilities import CapabilityAuthority, CapabilityError, CapabilityToken, capability_scope, require_capability
+make __all__ := ["CapabilityAuthority", "CapabilityError", "CapabilityToken", "capability_scope", "require_capability"]

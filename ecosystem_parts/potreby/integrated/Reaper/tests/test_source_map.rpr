@@ -1,0 +1,40 @@
+# Converted from Python: integrated/Reaper/tests/test_source_map.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.source import SourceBuffer, SourceMap, SourceSpan
+# class SourceBufferTests(unittest.TestCase)
+craft SourceBufferTests__test_utf8_byte_offsets_resolve_to_lsp_utf16_positions(self) {
+    make source := "a😀b\nnext"
+    make buffer := SourceBuffer["from_text"](source, "fixture.rpr")
+    make start := SourceSpan(1, 2, 1, 2, 1, 3, 1, 5, "fixture.rpr")
+    make _ := self["assertEqual"](buffer["line_index"]["lsp_position"](start["start_offset"]), [0, 1])
+    make _ := self["assertEqual"](buffer["line_index"]["lsp_position"](start["end_offset"]), [0, 3])
+}
+
+craft SourceBufferTests__test_source_map_resolves_imported_buffers_by_identity(self) {
+    make root := SourceBuffer["from_text"]("emit 1", "root.rpr")
+    make imported := SourceBuffer["from_text"]("export make value := 7", "lib.rpr")
+    make source_map := SourceMap["from_buffers"]([root])
+    make _ := source_map["add"](imported)
+    make span := SourceSpan(7, 12, 1, 8, 1, 13, 7, 12, "lib.rpr")
+    # py-assign: resolved_buffer, line, column = source_map.resolve(span)
+    vary _tmp_assign := source_map["resolve"](span)
+    make resolved_buffer := _tmp_assign[0]
+    make line := _tmp_assign[1]
+    make column := _tmp_assign[2]
+    make _ := self["assertIs"](resolved_buffer, imported)
+    make _ := self["assertEqual"]([line, column], [1, 8])
+    make _ := self["assertEqual"](resolved_buffer["excerpt"](span), "export make value := 7")
+}
+
+craft SourceBufferTests__test_source_map_rejects_ambiguous_reused_identity(self) {
+    make source_map := SourceMap["from_buffers"]([SourceBuffer["from_text"]("a", "same.rpr")])
+    # py-with: self.assertRaisesRegex(ValueError, 'different text')
+    make _ := source_map["add"](SourceBuffer["from_text"]("b", "same.rpr"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

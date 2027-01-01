@@ -1,0 +1,61 @@
+# POTREBY — data-only multi-layer stage profiles.
+# Layer row: [asset_key, depth_order, parallax_x_q16, parallax_y_q16,
+#             opacity_u16, blend_mode]. Blend: 0=normal, 1=additive.
+# Asset keys are contracts; this module does not claim that final art is shipped.
+
+export craft scene_profiles() {
+    yield ["helios", "industar"]
+}
+
+export craft scene_layers(profile_id) {
+    when profile_id == "helios" {
+        yield [
+            ["helios_sky", 0, 8192, 4096, 65535, 0],
+            ["helios_far_horizon", 10, 16384, 8192, 65535, 0],
+            ["helios_architecture", 20, 32768, 16384, 65535, 0],
+            ["helios_solar_frames", 30, 49152, 24576, 58000, 1],
+            ["helios_combat_plane", 40, 65536, 65536, 65535, 0],
+            ["helios_foreground", 50, 98304, 65536, 52000, 0]
+        ]
+    }
+
+    when profile_id == "industar" {
+        yield [
+            ["industar_sky", 0, 8192, 4096, 65535, 0],
+            ["industar_smokestacks", 10, 16384, 8192, 65535, 0],
+            ["industar_factory_back", 20, 32768, 16384, 65535, 0],
+            ["industar_catwalks", 30, 49152, 32768, 65535, 0],
+            ["industar_combat_plane", 40, 65536, 65536, 65535, 0],
+            ["industar_foreground_belts", 50, 98304, 65536, 56000, 0]
+        ]
+    }
+
+    yield []
+}
+
+export craft layer_offset(camera_x, camera_y, layer) {
+    yield [
+        (camera_x * layer[2]) // 65536,
+        (camera_y * layer[3]) // 65536
+    ]
+}
+
+export craft layers_valid(layers) {
+    when (layers :: size()) == 0 { yield false }
+    vary last_depth := -1
+    vary valid := true
+    each layer in layers {
+        when (layer :: size()) != 6 {
+            change valid := false
+        }
+        when valid {
+            when layer[1] <= last_depth or layer[2] < 0 or layer[2] > 196608 or
+                 layer[3] < 0 or layer[3] > 196608 or layer[4] < 0 or
+                 layer[4] > 65535 or layer[5] < 0 or layer[5] > 1 {
+                change valid := false
+            }
+            change last_depth := layer[1]
+        }
+    }
+    yield valid
+}

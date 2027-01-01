@@ -1,0 +1,17 @@
+# Drawing exposure metadata; pixel buffers belong to the native drawing host.
+export craft drawing_record_valid(drawing) {
+    when kind(drawing) != "list" or size(drawing) != 6 { yield false }
+    when kind(drawing[0]) != "text" or kind(drawing[1]) != "text" { yield false }
+    when kind(drawing[2]) != "number" or kind(drawing[3]) != "number" { yield false }
+    when drawing[2] < 1 or drawing[3] < 1 { yield false }
+    when kind(drawing[4]) != "text" or kind(drawing[5]) != "text" { yield false }
+    yield true
+}
+
+export craft drawing_resolution_allowed(width, height) {
+    yield width >= 1 and height >= 1 and width <= 16384 and height <= 16384
+}
+
+export craft raster_buffer_capability() {
+    yield ["backend-required", "Native drawing surface, pixel buffer, brush engine and undo storage."]
+}

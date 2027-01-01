@@ -1,0 +1,178 @@
+# Converted from Python: integrated/DAK/projects/oplague/tools/multisyntax_source_audit.py
+# Target language: Reaper (.rpr)
+
+# Read-only audit of Reaper multi-syntax validation reports.
+#
+# OPlague verifies that a Reaper syntax-only report belongs to the exact source
+# file and checks declared capability requirements against the selected frontend.
+# It never executes or rewrites source code.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make REPORT_SCHEMAS := ["reaper.syntax-validation.v1", "reaper.polyglot-validation.v1"]
+make SUPPORTED_SYNTAXES := ["reaper", "python", "pipeline", "lisp", "forth", "brainfuck", "befunge93"]
+make SOURCE_EXTENSIONS := {".rpr": ["reaper"], ".most": ["reaper"], ".py": ["python"], ".pipe": ["pipeline"], ".ppl": ["pipeline"], ".lisp": ["lisp"], ".lsp": ["lisp"], ".scm": ["lisp"], ".forth": ["forth"], ".fs": ["forth"], ".bf": ["brainfuck"], ".b": ["brainfuck"], ".bf93": ["befunge93"], ".befunge": ["befunge93"]}
+make CAPABILITY_ALLOWLISTS := {"reaper": ["pure", "console_output", "filesystem_io", "resource_management", "modules"], "python": ["pure", "console_output"], "pipeline": ["pure", "console_output"], "lisp": ["pure", "console_output"], "forth": ["pure", "console_output", "byte_input", "byte_output", "stack_memory"], "brainfuck": ["pure", "byte_input", "byte_output", "tape_memory"], "befunge93": ["pure", "byte_input", "byte_output", "two_dimensional_grid", "stack_memory"]}
+make MAX_SOURCE_BYTES := (1024 * 1024)
+make MAX_REPORT_BYTES := (1024 * 1024)
+make MAX_CAPABILITIES := 64
+make CAPABILITY_PATTERN := re["compile"]("^[a-z][a-z0-9_]{0,63}$")
+# class SyntaxAuditError(ValueError)
+# Invalid source file or Reaper validation evidence.
+craft _load_json(path, maximum, label) {
+    if (path["is_symlink"]() or (not path["is_file"]())) {
+        # py-stmt: raise SyntaxAuditError(f'{label} must be a regular, non-symlink file')
+    }
+    if (path["stat"]()["st_size"] > maximum) {
+        # py-stmt: raise SyntaxAuditError(f'{label} exceeds the {maximum}-byte input limit')
+    }
+    # py-try
+    yield json["loads"](path["read_text"]("utf-8"))
+    # py-except OSError
+    # py-stmt: raise SyntaxAuditError(f'cannot read {label}: {error}') from error
+    # py-except json.JSONDecodeError
+    # py-stmt: raise SyntaxAuditError(f'{label} is not valid JSON: {error}') from error
+}
+
+craft audit_validation_report(source_path, report, requested_capabilities) {
+    make source := Path(source_path)["expanduser"]()
+    if (source["is_symlink"]() or (not source["is_file"]())) {
+        # py-stmt: raise SyntaxAuditError('source must be a regular, non-symlink file')
+    }
+    if (source["stat"]()["st_size"] > MAX_SOURCE_BYTES) {
+        # py-stmt: raise SyntaxAuditError('source exceeds the 1 MiB input limit')
+    }
+    make digest := hashlib["sha256"](source["read_bytes"]())["hexdigest"]()
+    if ((not isinstance(report, dict)) or (not (report["get"]("schema") in REPORT_SCHEMAS))) {
+        # py-stmt: raise SyntaxAuditError('unsupported Reaper syntax validation report schema')
+    }
+    if (report["get"]("execution_performed") != false) {
+        # py-stmt: raise SyntaxAuditError('source evidence must come from a non-executing syntax check')
+    }
+    if (report["get"]("valid") != true) {
+        # py-stmt: raise SyntaxAuditError('Reaper did not report valid syntax')
+    }
+    if (report["get"]("source_sha256") != digest) {
+        # py-stmt: raise SyntaxAuditError('source SHA-256 does not match the Reaper validation report')
+    }
+    make schema := report["schema"]
+    make suffix := source["suffix"]["casefold"]()
+    if (schema == "reaper.syntax-validation.v1") {
+        vary syntax := report["get"]("syntax")
+        if (not (syntax in SUPPORTED_SYNTAXES)) {
+            # py-stmt: raise SyntaxAuditError('validation report names an unknown syntax frontend')
+        }
+        make allowed_extensions := SOURCE_EXTENSIONS["get"](suffix)
+        if (allowed_extensions == nothing) {
+            # py-stmt: raise SyntaxAuditError(f"source extension {suffix or '<none>'!r} is not registered")
+        }
+        if (not (syntax in allowed_extensions)) {
+            # py-stmt: raise SyntaxAuditError('source extension does not match the validated syntax')
+        }
+    } else {
+        if (suffix != ".polyglot") {
+            # py-stmt: raise SyntaxAuditError('polyglot validation evidence must reference a .polyglot source file')
+        }
+    }
+    # py-ann: blocks: list[dict[str, Any]]
+    if (schema == "reaper.syntax-validation.v1") {
+        vary syntax := report["get"]("syntax")
+        if (not (syntax in SUPPORTED_SYNTAXES)) {
+            # py-stmt: raise SyntaxAuditError('validation report names an unknown syntax frontend')
+        }
+        vary blocks := [{"syntax": syntax, "valid": report["get"]("valid"), "analysis": report["get"]("analysis", {})}]
+    } else {
+        make raw_blocks := report["get"]("blocks")
+        if ((not isinstance(raw_blocks, list)) or (not raw_blocks) or (len(raw_blocks) > 128) or (report["get"]("block_count") != len(raw_blocks))) {
+            # py-stmt: raise SyntaxAuditError('polyglot validation report has an invalid block inventory')
+        }
+        vary blocks := []
+        each _item in enumerate(raw_blocks) {
+            if ((not isinstance(block, dict)) or (block["get"]("valid") != true)) {
+                # py-stmt: raise SyntaxAuditError(f'polyglot block {index + 1} is not validated')
+            }
+            if (block["get"]("execution_performed") != false) {
+                # py-stmt: raise SyntaxAuditError(f'polyglot block {index + 1} is not marked non-executing')
+            }
+            if (not (block["get"]("syntax") in SUPPORTED_SYNTAXES)) {
+                # py-stmt: raise SyntaxAuditError(f'polyglot block {index + 1} names an unknown syntax')
+            }
+            make _ := blocks["append"](block)
+        }
+    }
+    vary requested := (requested_capabilities or [])
+    if ((not isinstance(requested, list)) or (len(requested) > MAX_CAPABILITIES)) {
+        # py-stmt: raise SyntaxAuditError(f'requested_capabilities must contain at most {MAX_CAPABILITIES} values')
+    }
+    if any("(not isinstance(item, str) or not CAPABILITY_PATTERN.fullmatch(item) for item in requested)") {
+        # py-stmt: raise SyntaxAuditError('requested capabilities must use canonical lowercase identifiers')
+    }
+    change requested := list(dict["fromkeys"](requested))
+    make syntaxes := list(dict["fromkeys"]("(block['syntax'] for block in blocks)"))
+    make shared := set["intersection"]()
+    make unsupported := sorted((set(requested) - shared))
+    make findings := []
+    if unsupported {
+        make _ := findings["append"]({"code": "OPL-SYNTAX-CAPABILITY", "severity": "blocker", "message": ("The selected syntax frontend does not provide: " + ", "["join"](unsupported)), "next_step": "Remove the undeclared dependency or select an explicitly reviewed host-side bridge."})
+    }
+    each _item in enumerate(blocks) {
+        make analysis := block["get"]("analysis", {})
+        if (not isinstance(analysis, dict)) {
+            continue
+        }
+        make warnings := analysis["get"]("pointer_balance_warnings", [])
+        if (not isinstance(warnings, list)) {
+            continue
+        }
+        each warning in warnings {
+            if isinstance(warning, dict) {
+                make _ := findings["append"]({"code": str((warning["get"]("code") or "OPL-SYNTAX-WARNING")), "severity": "warning", "message": "Block " ++ text((index + 1)) ++ ": " ++ text(str((warning["get"]("message") or "syntax analyzer warning"))), "next_step": "Review the loop pointer invariant before relying on the program's tape layout."})
+            }
+        }
+    }
+    make status := pick(unsupported, "blocked", pick(findings, "attention_required", "reviewed"))
+    yield {"schema": "oplague.multisyntax-source-audit.v1", "status": status, "source": str(source["resolve"]()), "source_sha256": digest, "validation_schema": schema, "validated_syntaxes": syntaxes, "block_count": len(blocks), "requested_capabilities": requested, "supported_capabilities": sorted(shared), "unsupported_capabilities": unsupported, "findings": findings, "source_execution_performed": false, "host_settings_changed": false}
+}
+
+craft audit_files(source_path, report_path, requested_capabilities) {
+    make report := _load_json(Path(report_path)["expanduser"](), MAX_REPORT_BYTES, "validation report")
+    yield audit_validation_report(source_path, report, requested_capabilities)
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Verify Reaper syntax-only evidence and audit declared frontend capabilities.")
+    make _ := parser["add_argument"]("source", Path)
+    make _ := parser["add_argument"]("report", Path, "JSON result from reaper syntax --check --json")
+    make _ := parser["add_argument"]("--require-capability", "append", [])
+    make _ := parser["add_argument"]("--output", Path)
+    make args := parser["parse_args"](argv)
+    # py-try
+    make result := audit_files(args["source"], args["report"], args["require_capability"])
+    make encoded := (json["dumps"](result, false, 2, false) + "\n")
+    if args["output"] {
+        make output := args["output"]["expanduser"]()
+        if output["is_symlink"]() {
+            # py-stmt: raise SyntaxAuditError('audit output must not be a symbolic link')
+        }
+        if (output["resolve"]() in [args["source"]["resolve"](), args["report"]["resolve"]()]) {
+            # py-stmt: raise SyntaxAuditError('audit output must not overwrite an input file')
+        }
+        make _ := output["parent"]["mkdir"](true, true)
+        make _ := output["write_text"](encoded, "utf-8", "\n")
+    } else {
+        emit encoded
+    }
+    yield pick((result["status"] == "blocked"), 1, 0)
+    # py-except (SyntaxAuditError, OSError, ValueError, TypeError)
+    emit "oplague-multisyntax-audit: " ++ text(error)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

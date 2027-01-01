@@ -1,0 +1,75 @@
+# Mora as a separately scheduled, signed session process with finite recovery.
+
+export craft mora_digest_valid(digest) {
+    when kind(digest) != "text" or size(digest) != 64 { yield false }
+    each character in digest {
+        when not ((character >= "0" and character <= "9") or
+                  (character >= "a" and character <= "f")) { yield false }
+    }
+    yield true
+}
+
+export craft mora_process_valid(process) {
+    when kind(process) != "list" or size(process) != 8 { yield false }
+    when kind(process[0]) != "number" or kind(process[1]) != "number" or
+         kind(process[2]) != "text" or kind(process[3]) != "text" or
+         kind(process[4]) != "boolean" or kind(process[5]) != "list" or
+         kind(process[6]) != "number" or kind(process[7]) != "text" { yield false }
+    when process[0] % 1 != 0 or process[1] % 1 != 0 or process[6] % 1 != 0 { yield false }
+    when process[0] < 1 or process[1] < 1 or size(process[2]) == 0 { yield false }
+    when not mora_digest_valid(process[3]) or process[4] != true { yield false }
+    when kind(process[5]) != "list" or size(process[5]) == 0 or size(process[5]) > 16 { yield false }
+    when process[6] < 0 or process[6] > 15 { yield false }
+    when process[7] != "ready" and process[7] != "running" and
+         process[7] != "suspended" and process[7] != "failed" { yield false }
+    each capability in process[5] {
+        when kind(capability) != "text" or size(capability) == 0 or capability == "*" or
+             capability == "kernel.raw" or capability == "mmio.raw" or
+             capability == "session.unlock" {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft mora_launch_admission(process, image_verified, broker_ready) {
+    when not mora_process_valid(process) { yield "deny-invalid-mora-process" }
+    when image_verified != true { yield "deny-image-verification" }
+    when broker_ready != true { yield "deny-capability-broker" }
+    yield "eligible-for-separate-session-process"
+}
+
+export craft recovery_policy_valid(policy) {
+    when kind(policy) != "list" or size(policy) != 8 { yield false }
+    when kind(policy[0]) != "text" or kind(policy[1]) != "number" or
+         kind(policy[2]) != "number" or kind(policy[3]) != "number" or
+         kind(policy[4]) != "number" or kind(policy[5]) != "number" or
+         kind(policy[6]) != "number" or kind(policy[7]) != "boolean" { yield false }
+    when policy[1] % 1 != 0 or policy[2] % 1 != 0 or policy[3] % 1 != 0 or
+         policy[4] % 1 != 0 or policy[5] % 1 != 0 or policy[6] % 1 != 0 { yield false }
+    when size(policy[0]) == 0 { yield false }
+    when policy[1] < 1 or policy[1] > 8 or policy[2] < 0 or policy[2] > policy[1] { yield false }
+    when policy[3] < 1 or policy[3] > 60000000 or policy[4] < 0 { yield false }
+    when policy[5] < 1 or policy[6] < policy[5] or policy[6] > 60000000 { yield false }
+    yield policy[7] == true or policy[7] == false
+}
+
+export craft recovery_decision(policy, exit_code, now_us) {
+    when not recovery_policy_valid(policy) or kind(now_us) != "number" or
+         kind(exit_code) != "number" or now_us < policy[4] { yield ["invalid"] }
+    when exit_code == 0 { yield ["stopped", policy[2]] }
+    when policy[7] == true or policy[2] >= policy[1] { yield ["quarantined", policy[2]] }
+    when now_us - policy[4] > policy[3] { yield ["quarantined", policy[2]] }
+    vary delay := policy[5]
+    vary attempt := 0
+    loop while attempt < policy[2] {
+        when delay > policy[6] // 2 {
+            change delay := policy[6]
+        } otherwise {
+            change delay := delay * 2
+        }
+        change attempt := attempt + 1
+    }
+    when delay > policy[6] { change delay := policy[6] }
+    yield ["restart", delay, policy[2] + 1]
+}

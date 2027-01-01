@@ -1,0 +1,104 @@
+# DAK Beelzebub AV quiet-defense policy v1.
+# Reaper owns the policy decision; Java BAV supplies unprivileged scan evidence.
+# This contract does not implement a kernel file filter or process-execution hook.
+
+export make BAV_GUARD_SCHEMA := "dak.bav.quiet-defense.v1"
+export make BAV_GUARD_VERSION := 1
+
+export craft valid_verdict(verdict) {
+    yield verdict == "no-finding" or verdict == "test-signal" or
+        verdict == "suspicious" or verdict == "malicious" or
+        verdict == "indeterminate"
+}
+
+export craft valid_evidence(evidence) {
+    yield evidence == "none" or evidence == "eicar-test" or
+        evidence == "heuristic" or evidence == "unsigned-local-indicator" or
+        evidence == "signed-feed-match" or evidence == "engine-confirmed"
+}
+
+# Return [action, stable_reason_code]. A no-match result is deliberately not
+# named "clean": coverage and configured detection sources remain bounded.
+export craft evaluate(verdict, evidence, coverage_complete, policy_valid, evidence_fresh) {
+    when not valid_verdict(verdict) or not valid_evidence(evidence) {
+        yield ["review-required", "BAV-QD-001"]
+    }
+    when not coverage_complete {
+        yield ["review-required", "BAV-QD-002"]
+    }
+    when not policy_valid {
+        yield ["review-required", "BAV-QD-003"]
+    }
+    when verdict == "indeterminate" {
+        yield ["review-required", "BAV-QD-004"]
+    }
+    when verdict == "no-finding" and evidence == "none" {
+        yield ["no-local-match", "BAV-QD-100"]
+    }
+    when verdict == "test-signal" and evidence == "eicar-test" {
+        yield ["test-signal", "BAV-QD-101"]
+    }
+    when verdict == "suspicious" and
+        (evidence == "heuristic" or evidence == "unsigned-local-indicator") {
+        yield ["review-required", "BAV-QD-110"]
+    }
+    when verdict == "malicious" and
+        (evidence == "signed-feed-match" or evidence == "engine-confirmed") {
+        when not evidence_fresh {
+            yield ["review-required", "BAV-QD-120"]
+        }
+        yield ["confirmed-threat-review", "BAV-QD-121"]
+    }
+    yield ["review-required", "BAV-QD-199"]
+}
+
+# Capability must come from DAK's capability authority, not from Java input.
+# "user-space-quarantine-ready" is still subject to BAV's own safe move/restore
+# checks; it is not a grant to mutate protected OS files or block execution.
+export craft authorize_quarantine(decision, evidence_fresh, policy_valid,
+                                  requested, operator_approved, capability_granted) {
+    when decision != "confirmed-threat-review" {
+        yield "deny-no-confirmed-verdict"
+    }
+    when not evidence_fresh {
+        yield "deny-stale-evidence"
+    }
+    when not policy_valid {
+        yield "deny-invalid-policy"
+    }
+    when not requested {
+        yield "review-no-response-requested"
+    }
+    when not operator_approved {
+        yield "require-operator-approval"
+    }
+    when not capability_granted {
+        yield "deny-missing-capability"
+    }
+    yield "user-space-quarantine-ready"
+}
+
+export craft may_quarantine_without_approval() {
+    yield false
+}
+
+export craft may_grant_execution_from_scan() {
+    yield false
+}
+
+assert(evaluate("no-finding", "none", true, true, true)[0] == "no-local-match",
+    "a complete no-match scan remains advisory")
+assert(evaluate("no-finding", "none", false, true, true)[0] == "review-required",
+    "incomplete coverage requires review")
+assert(evaluate("suspicious", "heuristic", true, true, true)[0] == "review-required",
+    "heuristics cannot confirm malware")
+assert(evaluate("test-signal", "eicar-test", true, true, true)[0] == "test-signal",
+    "EICAR remains a test signal")
+assert(authorize_quarantine("confirmed-threat-review", true, true, true, false, true) == "require-operator-approval",
+    "quarantine requires operator approval")
+assert(authorize_quarantine("confirmed-threat-review", true, true, true, true, false) == "deny-missing-capability",
+    "quarantine requires an explicit capability")
+assert(may_quarantine_without_approval() == false, "silent quarantine must remain disabled")
+assert(may_grant_execution_from_scan() == false, "a scan result must not grant execution")
+
+emit "DAK_BAV_QUIET_DEFENSE_POLICY:PASS"

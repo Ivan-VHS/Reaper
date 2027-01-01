@@ -1,0 +1,17 @@
+# VentuSample / musical_clock / ticks_per_quarter
+# Pure Reaper reference contract for deterministic offline audio generation and production.
+# Accepted integer range: 960..960. Host adapters must supply verified values.
+export craft validate_ticks_per_quarter(value) {
+    when kind(value) != "number" { yield "REJECT_TYPE" }
+    when value % 1 != 0 { yield "REJECT_INTEGER" }
+    when value < 960 or value > 960 { yield "REJECT_RANGE" }
+    yield "ACCEPT"
+}
+
+assert(validate_ticks_per_quarter(960) == "ACCEPT", "lower boundary must be accepted")
+assert(validate_ticks_per_quarter(960) == "ACCEPT", "upper boundary must be accepted")
+assert(validate_ticks_per_quarter(959) == "REJECT_RANGE", "below-range value must be rejected")
+assert(validate_ticks_per_quarter(961) == "REJECT_RANGE", "above-range value must be rejected")
+assert(validate_ticks_per_quarter("invalid") == "REJECT_TYPE", "non-numeric value must be rejected")
+assert(validate_ticks_per_quarter(960.5) == "REJECT_INTEGER", "fractional value must be rejected")
+emit "VENTUSAMPLE_MUSICAL_CLOCK_TICKS_PER_QUARTER:PASS"

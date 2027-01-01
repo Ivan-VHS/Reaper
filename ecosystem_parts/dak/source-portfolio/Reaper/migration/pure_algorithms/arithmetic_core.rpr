@@ -1,0 +1,76 @@
+# Reaper arithmetic API — reference-language conformance slice.
+# Mirrors the deterministic scalar/vector operations exposed by reaper.arithmetic.
+# The Python implementation is retained as the host-runtime implementation
+# until differential tests are executed by the Reaper runtime in CI.
+
+export craft reaper_vector_sum(values) {
+    when kind(values) != "list" {
+        yield nothing
+    }
+    vary total := 0
+    each value in values {
+        when kind(value) != "number" or not is_finite(value) {
+            yield nothing
+        }
+        change total := total + value
+    }
+    when not is_finite(total) {
+        yield nothing
+    }
+    yield total
+}
+
+export craft reaper_vector_dot(left, right) {
+    when kind(left) != "list" or kind(right) != "list" or size(left) != size(right) {
+        yield nothing
+    }
+    vary total := 0
+    each index in range(0, size(left)) {
+        when kind(left[index]) != "number" or kind(right[index]) != "number" or
+             not is_finite(left[index]) or not is_finite(right[index]) {
+            yield nothing
+        }
+        change total := total + left[index] * right[index]
+    }
+    when not is_finite(total) {
+        yield nothing
+    }
+    yield total
+}
+
+export craft reaper_vector_scale(values, factor) {
+    when kind(values) != "list" or kind(factor) != "number" or not is_finite(factor) {
+        yield nothing
+    }
+    vary output := []
+    each value in values {
+        when kind(value) != "number" or not is_finite(value) {
+            yield nothing
+        }
+        make scaled := value * factor
+        when not is_finite(scaled) {
+            yield nothing
+        }
+        change output := push(output, scaled)
+    }
+    yield output
+}
+
+export craft reaper_vector_mean(values) {
+    when kind(values) != "list" or size(values) == 0 {
+        yield nothing
+    }
+    make total := reaper_vector_sum(values)
+    when total == nothing {
+        yield nothing
+    }
+    yield total / size(values)
+}
+
+assert(reaper_vector_sum([1, 2, 3, 4]) == 10, "vector sum parity")
+assert(reaper_vector_dot([1, 2, 3], [4, 5, 6]) == 32, "dot product parity")
+assert(reaper_vector_scale([1, 2, 3], 2) == [2, 4, 6], "vector scale parity")
+assert(reaper_vector_mean([2, 4, 6]) == 4, "vector mean parity")
+assert(reaper_vector_dot([1], [1, 2]) == nothing, "dimension mismatch must fail closed")
+
+emit "REAPER_ARITHMETIC_CORE:PASS"

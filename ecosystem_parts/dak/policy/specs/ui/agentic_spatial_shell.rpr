@@ -1,0 +1,247 @@
+# DAK Agentic & Spatial Experience Shell v1.
+# Reaper validates deterministic intent and presentation contracts.
+# Native services own rendering, sensor access, persistence and execution.
+
+export craft ephemeral_surface_valid(surface) {
+    when kind(surface) != "list" or size(surface) != 6 { yield false }
+    when kind(surface[0]) != "text" or kind(surface[1]) != "text" or kind(surface[2]) != "number" or kind(surface[3]) != "number" or kind(surface[4]) != "text" or kind(surface[5]) != "boolean" { yield false }
+    when surface[0] == "" or surface[1] == "" or surface[2] < 1 or surface[2] > 8 { yield false }
+    when surface[3] < 1 or surface[3] > 3600 or surface[4] != "user_session" { yield false }
+    yield surface[5] == true
+}
+
+export craft entropy_surface_disposition(last_used_days, pinned, critical, discoverable) {
+    when kind(last_used_days) != "number" or kind(pinned) != "boolean" or kind(critical) != "boolean" or kind(discoverable) != "boolean" { yield "retain-visible" }
+    when pinned == true or critical == true or discoverable != true { yield "retain-visible" }
+    when last_used_days < 0 { yield "retain-visible" }
+    when last_used_days >= 30 { yield "quiet-with-search-access" }
+    when last_used_days >= 7 { yield "reduce-visual-weight" }
+    yield "normal-weight"
+}
+
+export craft intent_plan_valid(plan) {
+    when kind(plan) != "list" or size(plan) != 7 { yield false }
+    when plan[0] != "dak.intent-plan.v1" { yield false }
+    when kind(plan[1]) != "text" or kind(plan[2]) != "number" or kind(plan[3]) != "boolean" or kind(plan[4]) != "boolean" or kind(plan[5]) != "boolean" or kind(plan[6]) != "number" { yield false }
+    when plan[1] == "" or plan[2] < 1 or plan[2] > 8 or plan[6] < 0 { yield false }
+    yield true
+}
+
+export craft intent_plan_decision(plan, current_revision, same_session) {
+    when not intent_plan_valid(plan) { yield "deny-invalid-plan" }
+    when kind(current_revision) != "number" or kind(same_session) != "boolean" { yield "deny-invalid-context" }
+    when plan[3] != true { yield "deny-plan-not-previewed" }
+    when plan[4] != true { yield "deny-nonlocal-plan" }
+    when same_session != true { yield "deny-session-mismatch" }
+    when plan[6] != current_revision { yield "deny-stale-plan" }
+    when plan[5] != true { yield "deny-nonreversible-plan" }
+    yield "require-explicit-human-approval"
+}
+
+export craft intent_approval_decision(plan, current_revision, same_session, approved) {
+    make decision := intent_plan_decision(plan, current_revision, same_session)
+    when decision != "require-explicit-human-approval" { yield decision }
+    when kind(approved) != "boolean" or approved != true { yield "deny-user-approval" }
+    yield "dispatch-approved-local-plan"
+}
+
+export craft semantic_snapshot_valid(snapshot) {
+    when kind(snapshot) != "list" or size(snapshot) != 7 { yield false }
+    when snapshot[0] != "dak.semantic-workspace.v1" { yield false }
+    when kind(snapshot[1]) != "text" or kind(snapshot[2]) != "text" or kind(snapshot[3]) != "number" or kind(snapshot[4]) != "number" or kind(snapshot[5]) != "boolean" or kind(snapshot[6]) != "boolean" { yield false }
+    when snapshot[1] == "" or snapshot[2] == "" or snapshot[3] < 0 or snapshot[4] < 0 { yield false }
+    yield snapshot[5] == false and snapshot[6] == false
+}
+
+export craft semantic_restore_decision(snapshot, expected_owner, same_workspace, confirmed) {
+    when not semantic_snapshot_valid(snapshot) { yield "deny-invalid-snapshot" }
+    when kind(expected_owner) != "text" or snapshot[1] != expected_owner { yield "deny-owner-mismatch" }
+    when kind(same_workspace) != "boolean" or same_workspace != true { yield "deny-workspace-mismatch" }
+    when kind(confirmed) != "boolean" or confirmed != true { yield "deny-user-approval" }
+    yield "restore-local-semantic-state"
+}
+
+export craft universal_rollback_decision(operation_reversible, checkpoint_valid, same_owner, confirmed) {
+    when kind(operation_reversible) != "boolean" or kind(checkpoint_valid) != "boolean" or kind(same_owner) != "boolean" or kind(confirmed) != "boolean" { yield "deny-invalid-rollback-request" }
+    when operation_reversible != true { yield "deny-nonreversible-operation" }
+    when checkpoint_valid != true { yield "deny-missing-checkpoint" }
+    when same_owner != true { yield "deny-owner-mismatch" }
+    when confirmed != true { yield "deny-user-approval" }
+    yield "dispatch-rollback-to-owning-service"
+}
+
+export craft privacy_flow_decision(flow) {
+    when kind(flow) != "list" or size(flow) != 6 { yield "deny-invalid-flow" }
+    when kind(flow[0]) != "text" or kind(flow[1]) != "text" or kind(flow[2]) != "boolean" or kind(flow[3]) != "boolean" or kind(flow[4]) != "boolean" or kind(flow[5]) != "text" { yield "deny-invalid-flow" }
+    when flow[0] == "" or flow[1] == "" { yield "deny-invalid-flow" }
+    when flow[1] == "remote-network" or flow[1] == "third-party" { yield "deny-external-transfer" }
+    when flow[2] != true or flow[3] != true or flow[4] != true { yield "deny-by-default" }
+    when flow[5] != "user_session" { yield "deny-scope" }
+    yield "allow-declared-local-flow"
+}
+
+export craft gaze_activation_decision(sample) {
+    when kind(sample) != "list" or size(sample) != 6 { yield "deny-invalid-gaze-sample" }
+    when kind(sample[0]) != "boolean" or kind(sample[1]) != "text" or kind(sample[2]) != "number" or kind(sample[3]) != "number" or kind(sample[4]) != "boolean" or kind(sample[5]) != "boolean" { yield "deny-invalid-gaze-sample" }
+    when sample[0] != true { yield "deny-no-consent" }
+    when sample[1] == "" or sample[4] != true { yield "deny-nonlocal-or-missing-target" }
+    when sample[2] < 700 or sample[2] > 5000 { yield "deny-dwell-threshold" }
+    when sample[3] < 0.85 or sample[3] > 1 { yield "deny-low-confidence" }
+    # Gaze can focus; it never activates a destructive or privileged action by itself.
+    when sample[5] != true { yield "require-independent-confirmation" }
+    yield "allow-focused-target-only"
+}
+
+export craft ambient_anchor_valid(anchor) {
+    when kind(anchor) != "list" or size(anchor) != 5 { yield false }
+    when kind(anchor[0]) != "text" or kind(anchor[1]) != "text" or kind(anchor[2]) != "text" or kind(anchor[3]) != "boolean" or kind(anchor[4]) != "boolean" { yield false }
+    when anchor[0] == "" or anchor[2] == "" { yield false }
+    when anchor[1] != "display-output" and anchor[1] != "physical-object" { yield false }
+    yield anchor[3] == true and anchor[4] == true
+}
+
+export craft haptic_feedback_decision(adapter_available, user_opted_in, intensity, scope) {
+    when kind(adapter_available) != "boolean" or kind(user_opted_in) != "boolean" or kind(intensity) != "number" or kind(scope) != "text" { yield "deny-invalid-haptic-request" }
+    when adapter_available != true { yield "fallback-visual-feedback" }
+    when user_opted_in != true { yield "deny-no-consent" }
+    when intensity < 0 or intensity > 1 { yield "deny-intensity-out-of-range" }
+    when scope != "user_session" { yield "deny-scope" }
+    yield "dispatch-bounded-haptic-feedback"
+}
+
+export craft pipeline_descriptor_valid(pipeline) {
+    when kind(pipeline) != "list" or size(pipeline) != 7 { yield false }
+    when kind(pipeline[0]) != "text" or kind(pipeline[1]) != "text" or kind(pipeline[2]) != "text" or kind(pipeline[3]) != "text" or kind(pipeline[4]) != "boolean" or kind(pipeline[5]) != "boolean" or kind(pipeline[6]) != "boolean" { yield false }
+    when pipeline[0] == "" or pipeline[2] == "" or pipeline[1] == "" or pipeline[3] == "" { yield false }
+    when pipeline[1] != pipeline[3] { yield false }
+    yield true
+}
+
+export craft pipeline_execution_decision(pipeline) {
+    when not pipeline_descriptor_valid(pipeline) { yield "deny-invalid-typed-pipeline" }
+    when pipeline[4] != true { yield "deny-nonlocal-pipeline" }
+    when pipeline[5] != true { yield "deny-user-approval" }
+    when pipeline[6] != true { yield "deny-nonreversible-pipeline" }
+    yield "dispatch-approved-local-pipeline"
+}
+
+export craft process_capsule_valid(capsule) {
+    when kind(capsule) != "list" or size(capsule) != 6 { yield false }
+    when kind(capsule[0]) != "text" or kind(capsule[1]) != "text" or kind(capsule[2]) != "number" or kind(capsule[3]) != "boolean" or kind(capsule[4]) != "boolean" or kind(capsule[5]) != "boolean" { yield false }
+    when capsule[0] == "" or capsule[2] < 0 or capsule[2] > 100 { yield false }
+    when capsule[1] != "queued" and capsule[1] != "running" and capsule[1] != "paused" and capsule[1] != "completed" and capsule[1] != "failed" and capsule[1] != "cancelled" { yield false }
+    yield true
+}
+
+export craft process_capsule_action(capsule, action, same_owner, confirmed) {
+    when not process_capsule_valid(capsule) { yield "deny-invalid-capsule" }
+    when kind(action) != "text" or kind(same_owner) != "boolean" or kind(confirmed) != "boolean" { yield "deny-invalid-action" }
+    when same_owner != true { yield "deny-owner-mismatch" }
+    when action == "pause" and capsule[1] == "running" and capsule[4] == true { yield "dispatch-pause-to-process-owner" }
+    when action == "resume" and capsule[1] == "paused" { yield "dispatch-resume-to-process-owner" }
+    when action == "cancel" and capsule[1] == "running" and capsule[5] == true and confirmed == true { yield "dispatch-cancel-to-process-owner" }
+    yield "deny-invalid-capsule-transition"
+}
+
+export craft adaptive_render_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 5 { yield false }
+    when kind(profile[0]) != "boolean" or kind(profile[1]) != "boolean" or kind(profile[2]) != "number" or kind(profile[3]) != "boolean" or kind(profile[4]) != "number" { yield false }
+    when profile[2] < 1 or profile[2] > 120 or profile[4] < 0 or profile[4] > 1 { yield false }
+    when profile[0] == true and profile[2] > 30 { yield false }
+    when profile[1] == true and profile[2] > 30 { yield false }
+    yield true
+}
+
+export craft optical_surface_decision(surface) {
+    when kind(surface) != "list" or size(surface) != 4 { yield "deny-invalid-surface" }
+    when kind(surface[0]) != "text" or kind(surface[1]) != "boolean" or kind(surface[2]) != "boolean" or kind(surface[3]) != "number" { yield "deny-invalid-surface" }
+    when surface[0] == "" or surface[3] < 4.5 { yield "deny-contrast" }
+    when surface[1] != true { yield "deny-no-opaque-fallback" }
+    when surface[2] == true { yield "render-opaque-reduced-effect" }
+    yield "allow-bounded-optical-material"
+}
+
+
+export craft liquid_app_surface_decision(app_id, task_action_count, context_match, local_only, confirmed) {
+    when kind(app_id) != "text" or kind(task_action_count) != "number" or kind(context_match) != "boolean" or kind(local_only) != "boolean" or kind(confirmed) != "boolean" { yield "deny-invalid-surface-request" }
+    when app_id == "" or task_action_count < 1 or task_action_count > 8 { yield "deny-invalid-task-surface" }
+    when context_match != true { yield "deny-context-mismatch" }
+    when local_only != true { yield "deny-nonlocal-surface" }
+    when confirmed != true { yield "require-explicit-action-selection" }
+    yield "show-task-scoped-application-surface"
+}
+
+export craft semantic_binding_valid(binding) {
+    when kind(binding) != "list" or size(binding) != 5 { yield false }
+    when kind(binding[0]) != "text" or kind(binding[1]) != "text" or kind(binding[2]) != "text" or kind(binding[3]) != "boolean" or kind(binding[4]) != "boolean" { yield false }
+    when binding[0] == "" or binding[1] == "" or binding[2] == "" { yield false }
+    yield binding[3] == true and binding[4] == true
+}
+
+export craft anticipatory_clipboard_decision(item, same_user, destination_local, explicit_paste) {
+    when kind(item) != "list" or size(item) != 5 { yield "deny-invalid-clipboard-item" }
+    when kind(item[0]) != "text" or kind(item[1]) != "boolean" or kind(item[2]) != "boolean" or kind(item[3]) != "number" or kind(item[4]) != "boolean" { yield "deny-invalid-clipboard-item" }
+    when item[0] == "" or item[3] < 0 { yield "deny-invalid-clipboard-item" }
+    when item[1] == true or item[4] == false { yield "deny-sensitive-clipboard-item" }
+    when same_user != true { yield "deny-user-mismatch" }
+    when destination_local != true { yield "deny-external-destination" }
+    when explicit_paste != true { yield "suggestion-only-no-autopaste" }
+    yield "allow-explicit-local-paste"
+}
+
+export craft cross_device_handoff_decision(handoff, same_owner, encrypted, confirmed) {
+    when kind(handoff) != "list" or size(handoff) != 5 { yield "deny-invalid-handoff" }
+    when kind(handoff[0]) != "text" or kind(handoff[1]) != "text" or kind(handoff[2]) != "boolean" or kind(handoff[3]) != "boolean" or kind(handoff[4]) != "boolean" { yield "deny-invalid-handoff" }
+    when handoff[0] == "" or handoff[1] == "" or handoff[2] != true or handoff[3] != false or handoff[4] != false { yield "deny-unsafe-handoff-payload" }
+    when same_owner != true { yield "deny-owner-mismatch" }
+    when encrypted != true { yield "deny-unencrypted-channel" }
+    when confirmed != true { yield "deny-user-approval" }
+    yield "dispatch-minimal-state-handoff"
+}
+
+export craft quiet_mode_decision(focus_active, user_opted_in, secondary_notification, critical_notification) {
+    when kind(focus_active) != "boolean" or kind(user_opted_in) != "boolean" or kind(secondary_notification) != "boolean" or kind(critical_notification) != "boolean" { yield "deny-invalid-focus-state" }
+    when critical_notification == true { yield "deliver-critical-notification" }
+    when focus_active == true and user_opted_in == true and secondary_notification == true { yield "defer-secondary-notification" }
+    yield "deliver-notification"
+}
+
+export craft ambient_light_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 5 { yield false }
+    when kind(profile[0]) != "number" or kind(profile[1]) != "number" or kind(profile[2]) != "number" or kind(profile[3]) != "number" or kind(profile[4]) != "boolean" { yield false }
+    when profile[0] < 0 or profile[0] > 200000 or profile[1] < 1800 or profile[1] > 10000 { yield false }
+    when profile[2] < 4.5 or profile[2] > 21 or profile[3] < 20 or profile[3] > 100 { yield false }
+    yield profile[4] == true
+}
+
+export craft agent_ghost_state_valid(agent) {
+    when kind(agent) != "list" or size(agent) != 7 { yield false }
+    when kind(agent[0]) != "text" or kind(agent[1]) != "text" or kind(agent[2]) != "number" or kind(agent[3]) != "number" or kind(agent[4]) != "boolean" or kind(agent[5]) != "boolean" or kind(agent[6]) != "boolean" { yield false }
+    when agent[0] == "" or agent[2] < 1 or agent[2] > 8 or agent[3] < 0 or agent[3] > agent[2] { yield false }
+    when agent[1] != "preview" and agent[1] != "running" and agent[1] != "paused" and agent[1] != "completed" and agent[1] != "failed" and agent[1] != "cancelled" { yield false }
+    yield agent[4] == true and agent[5] == true and agent[6] == true
+}
+
+export craft live_data_flow_aura_decision(adapter_available, source_verified, sample_current, declaration_count) {
+    when kind(adapter_available) != "boolean" or kind(source_verified) != "boolean" or kind(sample_current) != "boolean" or kind(declaration_count) != "number" { yield "unknown-unverifiable-flow" }
+    when adapter_available != true { yield "show-declared-flows-only" }
+    when source_verified != true or sample_current != true or declaration_count < 0 or declaration_count > 128 { yield "unknown-unverifiable-flow" }
+    yield "show-verified-live-flow"
+}
+
+export craft perceptual_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 5 { yield false }
+    when kind(profile[0]) != "number" or kind(profile[1]) != "number" or kind(profile[2]) != "number" or kind(profile[3]) != "boolean" or kind(profile[4]) != "boolean" { yield false }
+    when profile[0] < 75 or profile[0] > 200 or profile[1] < 0 or profile[1] > 100 or profile[2] < 0 or profile[2] > 100 { yield false }
+    when profile[3] == true and profile[2] > 30 { yield false }
+    yield true
+}
+
+export craft temporal_depth_decision(snapshot_valid, same_owner, confirmed, depth) {
+    when kind(snapshot_valid) != "boolean" or kind(same_owner) != "boolean" or kind(confirmed) != "boolean" or kind(depth) != "number" { yield "deny-invalid-timeline-request" }
+    when snapshot_valid != true { yield "deny-missing-snapshot" }
+    when same_owner != true { yield "deny-owner-mismatch" }
+    when depth < 0 or depth > 128 { yield "deny-depth-budget" }
+    when confirmed != true { yield "preview-time-layer-only" }
+    yield "restore-confirmed-time-layer"
+}

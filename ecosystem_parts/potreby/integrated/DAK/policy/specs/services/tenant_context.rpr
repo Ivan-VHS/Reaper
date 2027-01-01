@@ -1,0 +1,48 @@
+# DAK Reaper service policy: tenant-bound process and object context.
+# The kernel remains the final authority and revalidates capabilities natively.
+export craft dak_tenant_principal_valid(principal) {
+    when kind(principal) != "list" or size(principal) != 6 { yield false }
+    when kind(principal[0]) != "text" or kind(principal[1]) != "text" { yield false }
+    when size(trim(principal[0])) == 0 or size(trim(principal[1])) == 0 { yield false }
+    when kind(principal[2]) != "number" or kind(principal[3]) != "number" { yield false }
+    when principal[2] % 1 != 0 or principal[3] % 1 != 0 or principal[2] < 1 or principal[3] < 1 { yield false }
+    when principal[4] != "owner" and principal[4] != "admin" and principal[4] != "service" and principal[4] != "viewer" and principal[4] != "auditor" { yield false }
+    yield principal[5] == "active" or principal[5] == "suspended"
+}
+
+export craft dak_tenant_resource_valid(resource) {
+    when kind(resource) != "list" or size(resource) != 5 { yield false }
+    when kind(resource[0]) != "text" or kind(resource[1]) != "text" or kind(resource[2]) != "number" { yield false }
+    when size(trim(resource[0])) == 0 or size(trim(resource[1])) == 0 or resource[2] % 1 != 0 or resource[2] < 1 { yield false }
+    when resource[3] != "active" and resource[3] != "suspended" and resource[3] != "deleted" { yield false }
+    yield resource[4] == "process" or resource[4] == "workspace" or resource[4] == "service" or resource[4] == "storage"
+}
+
+export craft dak_tenant_role_allows(role, action) {
+    when role == "owner" or role == "admin" { yield action == "read" or action == "write" or action == "submit_job" or action == "audit.read" }
+    when role == "service" { yield action == "read" or action == "write" or action == "submit_job" }
+    when role == "viewer" { yield action == "read" }
+    when role == "auditor" { yield action == "read" or action == "audit.read" }
+    yield false
+}
+
+export craft dak_tenant_access_decision(principal, resource, action, capability_granted, current_task_generation) {
+    when not dak_tenant_principal_valid(principal) { yield "deny-invalid-principal" }
+    when not dak_tenant_resource_valid(resource) { yield "deny-invalid-resource" }
+    when kind(capability_granted) != "boolean" or kind(current_task_generation) != "number" or kind(action) != "text" { yield "deny-invalid-authority" }
+    when current_task_generation % 1 != 0 or current_task_generation < 1 { yield "deny-invalid-authority" }
+    when principal[5] != "active" { yield "deny-principal-inactive" }
+    when principal[2] != current_task_generation { yield "deny-stale-task-generation" }
+    when principal[0] != resource[0] { yield "deny-tenant-scope" }
+    when resource[3] != "active" { yield "deny-resource-inactive" }
+    when capability_granted != true { yield "deny-capability" }
+    when not dak_tenant_role_allows(principal[4], action) { yield "deny-role-action" }
+    yield "admit-policy-only"
+}
+
+export craft dak_tenant_effect_decision(effect) {
+    when kind(effect) != "text" { yield "deny-invalid-effect" }
+    when effect == "mmio.write" or effect == "dma.submit" or effect == "driver.load" or effect == "firmware.write" or effect == "kernel.map" or effect == "network.raw" { yield "deny-privileged-effect" }
+    when effect == "service.dispatch" or effect == "job.submit" or effect == "vfs.read" or effect == "audit.append" { yield "admit-service-effect-policy-only" }
+    yield "deny-unknown-effect"
+}

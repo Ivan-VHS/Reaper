@@ -1,0 +1,299 @@
+# Converted from Python: integrated/DAK/tools/ivhs_sovereign.py
+# Target language: Reaper (.rpr)
+
+# Local-first repository audit, offline bundle and guarded mirror operations.
+#
+# The mirror command is dry-run by default. A write requires both explicit
+# repository confirmation and an explicit acknowledgement that --mirror deletes
+# destination refs which do not exist in the source repository.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import tempfile
+# py-import: from pathlib import Path
+# py-import: from urllib.parse import urlsplit
+make MANIFEST_RELATIVE := (Path(".ivhs") / "sovereign.json")
+make REPOSITORY_RE := re["compile"]("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+# class SovereignError(RuntimeError)
+# An expected validation or Git operation failure.
+craft repository_root() {
+    yield Path(__file__)["resolve"]()["parents"][1]
+}
+
+craft load_manifest(root) {
+    make path := (root / MANIFEST_RELATIVE)
+    # py-try
+    make manifest := json["loads"](path["read_text"]("utf-8"))
+    # py-except FileNotFoundError
+    # py-stmt: raise SovereignError(f'missing manifest: {MANIFEST_RELATIVE.as_posix()}') from exc
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise SovereignError(f'cannot read manifest: {MANIFEST_RELATIVE.as_posix()}') from exc
+    if (not isinstance(manifest, dict)) {
+        # py-stmt: raise SovereignError('manifest root must be a JSON object')
+    }
+    make required := {"schema_version": int, "repository": str, "primary_remote": str, "primary_host": str, "mirror_remote_env": str, "mirror_host_env": str, "mirror_mode": str, "backup_format": str}
+    each _item in required["items"]() {
+        make value := manifest["get"](key)
+        if (isinstance(value, bool) or (not isinstance(value, expected_type))) {
+            # py-stmt: raise SovereignError(f'manifest field {key!r} has the wrong type')
+        }
+    }
+    if (manifest["schema_version"] != 1) {
+        # py-stmt: raise SovereignError('unsupported sovereign manifest schema')
+    }
+    if (not REPOSITORY_RE["fullmatch"](manifest["repository"])) {
+        # py-stmt: raise SovereignError('manifest repository must use owner/name form')
+    }
+    if (manifest["primary_remote"] != "origin") {
+        # py-stmt: raise SovereignError('primary_remote must be origin')
+    }
+    if (not re["fullmatch"]("[A-Za-z0-9.-]+", manifest["primary_host"])) {
+        # py-stmt: raise SovereignError('primary_host must be a valid DNS hostname')
+    }
+    if (manifest["mirror_remote_env"] != "IVHS_MIRROR_URL") {
+        # py-stmt: raise SovereignError('mirror_remote_env must be IVHS_MIRROR_URL')
+    }
+    if (manifest["mirror_host_env"] != "IVHS_MIRROR_HOST") {
+        # py-stmt: raise SovereignError('mirror_host_env must be IVHS_MIRROR_HOST')
+    }
+    if (manifest["mirror_mode"] != "git-mirror") {
+        # py-stmt: raise SovereignError('unsupported mirror mode')
+    }
+    if (manifest["backup_format"] != "git-bundle") {
+        # py-stmt: raise SovereignError('unsupported backup format')
+    }
+    yield manifest
+}
+
+craft remote_parts(remote) {
+    # Return (host, owner/repo, scheme) without exposing credentials.
+    make value := remote["strip"]()
+    if (not value) {
+        # py-stmt: raise SovereignError('remote URL is empty')
+    }
+    vary host := ""
+    vary path := ""
+    vary scheme := "scp"
+    if ("://" in value) {
+        make parsed := urlsplit(value)
+        change scheme := parsed["scheme"]["lower"]()
+        if (not (scheme in ["https", "http", "ssh", "git", "file"])) {
+            # py-stmt: raise SovereignError('remote URL uses an unsupported scheme')
+        }
+        if ((scheme in ["http", "https"]) and (parsed["username"] or parsed["password"])) {
+            # py-stmt: raise SovereignError('do not embed HTTP credentials in a remote URL')
+        }
+        if parsed["password"] {
+            # py-stmt: raise SovereignError('do not embed credentials in a remote URL')
+        }
+        change host := (parsed["hostname"] or "")["lower"]()
+        change path := parsed["path"]
+    } else {
+        make match_py := re["match"]("^(?:[^@/:]+@)?([^:/]+):(.+)$", value)
+        if match_py {
+            change host := match_py["group"](1)["lower"]()
+            change path := match_py["group"](2)
+        } else {
+            change path := value
+        }
+    }
+    change path := path["rstrip"]("/")
+    if path["endswith"](".git") {
+        change path := path[slice_range(0, (-4))]
+    }
+    make segments := "[segment for segment in path.split('/') if segment]"
+    if (len(segments) < 2) {
+        # py-stmt: raise SovereignError('remote URL must identify an owner and repository')
+    }
+    make slug := "/"["join"](segments[slice_range((-2), nothing)])
+    yield [(host or pick((scheme == "file"), "local", "unknown")), slug, scheme]
+}
+
+craft validate_mirror_target(origin, target, expected_repository, expected_host) {
+    # py-assign: origin_host, origin_slug, _ = remote_parts(origin)
+    vary _tmp_assign := remote_parts(origin)
+    make origin_host := _tmp_assign[0]
+    make origin_slug := _tmp_assign[1]
+    make _ := _tmp_assign[2]
+    # py-assign: target_host, target_slug, target_scheme = remote_parts(target)
+    change _tmp_assign := remote_parts(target)
+    make target_host := _tmp_assign[0]
+    make target_slug := _tmp_assign[1]
+    make target_scheme := _tmp_assign[2]
+    if (not (target_scheme in ["https", "ssh", "scp"])) {
+        # py-stmt: raise SovereignError('mirror target must use HTTPS or SSH, not plaintext/local transport')
+    }
+    if ((not expected_host) or (target_host != expected_host["strip"]()["lower"]())) {
+        # py-stmt: raise SovereignError('mirror target host does not match IVHS_MIRROR_HOST')
+    }
+    if (target_slug["casefold"]() != expected_repository["casefold"]()) {
+        # py-stmt: raise SovereignError('mirror target owner/repository does not match this repository')
+    }
+    if (target_host == origin_host) {
+        # py-stmt: raise SovereignError('mirror target must use a different host from the primary remote')
+    }
+    yield target_host
+}
+
+craft require_mirror_confirmation(apply, confirmation, allow_deletions, expected_repository) {
+    if (not apply) {
+        yield nothing
+    }
+    if (confirmation != expected_repository) {
+        # py-stmt: raise SovereignError('write requires --confirm-repository with the exact owner/name from the manifest')
+    }
+    if (not allow_deletions) {
+        # py-stmt: raise SovereignError('git push --mirror can delete destination refs; pass --allow-destination-deletions')
+    }
+}
+
+craft run_git(root, arguments, timeout) {
+    make env := os["environ"]["copy"]()
+    # py-assign: env['GIT_TERMINAL_PROMPT'] = '0'
+    vary _tmp_assign := "0"
+    # py-try
+    make result := subprocess["run"](["git", arguments], root, env, true, subprocess["PIPE"], subprocess["PIPE"], timeout, false)
+    # py-except (OSError, subprocess.TimeoutExpired)
+    # py-stmt: raise SovereignError(f'Git operation {arguments[0]!r} could not complete') from exc
+    if (result["returncode"] != 0) {
+        # py-stmt: raise SovereignError(f'Git operation {arguments[0]!r} failed with exit code {result.returncode}')
+    }
+    yield result["stdout"]["strip"]()
+}
+
+craft audit(root) {
+    make manifest := load_manifest(root)
+    make top := Path(run_git(root, ["rev-parse", "--show-toplevel"]))["resolve"]()
+    if (top != root["resolve"]()) {
+        # py-stmt: raise SovereignError('tool location does not match the Git working-tree root')
+    }
+    make origin := run_git(root, ["remote", "get-url", manifest["primary_remote"]])
+    # py-assign: origin_host, origin_slug, origin_scheme = remote_parts(origin)
+    vary _tmp_assign := remote_parts(origin)
+    make origin_host := _tmp_assign[0]
+    make origin_slug := _tmp_assign[1]
+    make origin_scheme := _tmp_assign[2]
+    if (not (origin_scheme in ["https", "ssh", "scp"])) {
+        # py-stmt: raise SovereignError('Git origin must use HTTPS or SSH transport')
+    }
+    if (origin_slug["casefold"]() != manifest["repository"]["casefold"]()) {
+        # py-stmt: raise SovereignError('Git origin identity does not match the sovereign manifest')
+    }
+    if (origin_host != manifest["primary_host"]["lower"]()) {
+        # py-stmt: raise SovereignError('Git origin host does not match the sovereign manifest')
+    }
+    make shallow := (run_git(root, ["rev-parse", "--is-shallow-repository"]) == "true")
+    make dirty := bool(run_git(root, ["status", "--porcelain", "--untracked-files=all"]))
+    yield {"schema_version": 1, "repository": manifest["repository"], "primary_host": origin_host, "shallow_clone": shallow, "working_tree_clean": (not dirty), "mirror_remote_env": manifest["mirror_remote_env"], "mirror_mode": manifest["mirror_mode"], "backup_format": manifest["backup_format"]}
+}
+
+craft create_bundle(root, output) {
+    change output := output["expanduser"]()["resolve"]()
+    make checksum_path := output["with_name"]((output["name"] + ".sha256"))
+    if (output["exists"]() or checksum_path["exists"]()) {
+        # py-stmt: raise SovereignError('bundle or checksum already exists; refusing to overwrite')
+    }
+    if (run_git(root, ["rev-parse", "--is-shallow-repository"]) == "true") {
+        # py-stmt: raise SovereignError('cannot create a full bundle from a shallow clone; fetch complete history first')
+    }
+    if run_git(root, ["status", "--porcelain", "--untracked-files=all"]) {
+        # py-stmt: raise SovereignError('cannot create a complete bundle from a dirty working tree; commit or move untracked work first')
+    }
+    make _ := output["parent"]["mkdir"](true, true)
+    # py-assign: fd, temporary_name = tempfile.mkstemp(prefix=f'.{output.name}.', suffix='.tmp', dir=output.parent)
+    vary _tmp_assign := tempfile["mkstemp"]("." ++ text(output["name"]) ++ ".", ".tmp", output["parent"])
+    make fd := _tmp_assign[0]
+    make temporary_name := _tmp_assign[1]
+    make _ := os["close"](fd)
+    make temporary := Path(temporary_name)
+    make _ := temporary["unlink"]()
+    make checksum_temporary := checksum_path["with_name"]("." ++ text(checksum_path["name"]) ++ ".tmp")
+    # py-try
+    make _ := run_git(root, ["bundle", "create", str(temporary), "--all"], 300)
+    make _ := run_git(root, ["bundle", "verify", str(temporary)], 120)
+    make digest := hashlib["sha256"]()
+    # py-with: temporary.open('rb')
+    each chunk in iter("lambda: stream.read(1024 * 1024)", "b''") {
+        make _ := digest["update"](chunk)
+    }
+    make hexdigest := digest["hexdigest"]()
+    make _ := temporary["replace"](output)
+    make _ := checksum_temporary["write_text"](text(hexdigest) ++ "  " ++ text(output["name"]) ++ "\n", "ascii")
+    make _ := checksum_temporary["replace"](checksum_path)
+    yield [output, hexdigest]
+    # py-except Exception
+    make _ := temporary["unlink"](true)
+    make _ := checksum_temporary["unlink"](true)
+    # py-stmt: raise
+}
+
+craft mirror(root, manifest, target, apply, confirmation, allow_deletions) {
+    make origin := run_git(root, ["remote", "get-url", manifest["primary_remote"]])
+    make expected_host := os["environ"]["get"](manifest["mirror_host_env"], "")
+    if (not expected_host) {
+        # py-stmt: raise SovereignError(f"set {manifest['mirror_host_env']} to the approved internal Git hostname")
+    }
+    make target_host := validate_mirror_target(origin, target, manifest["repository"], expected_host)
+    make _ := require_mirror_confirmation(apply, confirmation, allow_deletions, manifest["repository"])
+    make arguments := ["push", "--mirror"]
+    if (not apply) {
+        make _ := arguments["append"]("--dry-run")
+    }
+    make _ := arguments["append"](target)
+    make _ := run_git(root, arguments, 300)
+    yield {"repository": manifest["repository"], "target_host": target_host, "mode": pick(apply, "write", "dry-run"), "destination_deletions_acknowledged": bool((apply and allow_deletions))}
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("Audit, snapshot and safely mirror an Ivan-VHS repository.")
+    make subparsers := parser["add_subparsers"]("command", true)
+    make _ := subparsers["add_parser"]("audit", "validate repository identity and local metadata")
+    make bundle_parser := subparsers["add_parser"]("bundle", "create and verify an offline Git bundle")
+    make _ := bundle_parser["add_argument"]("--output", true, Path)
+    make mirror_parser := subparsers["add_parser"]("mirror", "dry-run a mirror push (write requires explicit guards)")
+    make _ := mirror_parser["add_argument"]("--remote", nothing, "target URL; defaults to IVHS_MIRROR_URL")
+    make _ := mirror_parser["add_argument"]("--apply", "store_true", "perform the mirror write")
+    make _ := mirror_parser["add_argument"]("--confirm-repository", nothing)
+    make _ := mirror_parser["add_argument"]("--allow-destination-deletions", "store_true")
+    yield parser
+}
+
+craft main(argv) {
+    make parser := build_parser()
+    make args := parser["parse_args"](argv)
+    make root := repository_root()
+    # py-try
+    if (args["command"] == "audit") {
+        vary result := audit(root)
+    } else {
+        if (args["command"] == "bundle") {
+            vary manifest := load_manifest(root)
+            # py-assign: output, digest = create_bundle(root, args.output)
+            vary _tmp_assign := create_bundle(root, args["output"])
+            make output := _tmp_assign[0]
+            make digest := _tmp_assign[1]
+            vary result := {"repository": manifest["repository"], "bundle": str(output), "sha256": digest, "checksum_file": str(output["with_name"]((output["name"] + ".sha256")))}
+        } else {
+            vary manifest := load_manifest(root)
+            make target := (args["remote"] or os["environ"]["get"](manifest["mirror_remote_env"]))
+            if (not target) {
+                # py-stmt: raise SovereignError(f"set {manifest['mirror_remote_env']} or provide --remote")
+            }
+            vary result := mirror(root, manifest, target, args["apply"], args["confirm_repository"], args["allow_destination_deletions"])
+        }
+    }
+    emit json["dumps"]({"ok": true}, false, true)
+    yield 0
+    # py-except SovereignError
+    emit json["dumps"]({"ok": false, "error": str(exc)}, false)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

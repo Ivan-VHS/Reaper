@@ -1,0 +1,58 @@
+# Converted from Python: tests/test_polyglot_nexus.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import asyncio
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str((ROOT / "tools")))
+# py-import: import polyglot_nexus as nexus
+# class ParserTests(unittest.TestCase)
+craft ParserTests__test_parses_mixed_language_cells(self) {
+    make source := "%% nexus 1\n%% cell id=native lang=c11 deps=-\nint main(void) { return 0; }\n%% end\n%% cell id=glue lang=python3 deps=native\nprint('{}')\n%% end\n"
+    make cells := nexus["parse_text"](source)
+    make _ := self["assertEqual"]("[cell.language for cell in cells]", ["c11", "python3"])
+    make _ := self["assertEqual"](cells[1]["dependencies"], ["native"])
+}
+
+craft ParserTests__test_rejects_unknown_dependency(self) {
+    make source := "%% nexus 1\n%% cell id=app lang=python3 deps=missing\nprint('{}')\n%% end\n"
+    # py-with: self.assertRaises(nexus.NexusError)
+    make _ := nexus["parse_text"](source)
+    make _ := self["assertEqual"](raised["exception"]["code"], "PNX-E0105")
+}
+
+craft ParserTests__test_rejects_dependency_cycle(self) {
+    make source := "%% nexus 1\n%% cell id=left lang=python3 deps=right\nprint('{}')\n%% end\n%% cell id=right lang=python3 deps=left\nprint('{}')\n%% end\n"
+    # py-with: self.assertRaises(nexus.NexusError)
+    make _ := nexus["parse_text"](source)
+    make _ := self["assertEqual"](raised["exception"]["code"], "PNX-E0106")
+}
+
+craft ParserTests__test_rejects_duplicate_ids(self) {
+    make source := "%% nexus 1\n%% cell id=app lang=python3\nprint('{}')\n%% end\n%% cell id=app lang=python3\nprint('{}')\n%% end\n"
+    # py-with: self.assertRaises(nexus.NexusError)
+    make _ := nexus["parse_text"](source)
+    make _ := self["assertEqual"](raised["exception"]["code"], "PNX-E0103")
+}
+
+# class ExecutionTests(unittest.TestCase)
+craft ExecutionTests__test_python_cells_exchange_json_and_follow_dependencies(self) {
+    make source := "%% nexus 1\n%% cell id=seed lang=python3 deps=-\nimport json\nprint(json.dumps({'value': 21}))\n%% end\n%% cell id=double lang=python3 deps=seed\nimport json, os\ninputs = json.loads(os.environ['NEXUS_INPUTS_JSON'])\nprint(json.dumps({'value': inputs['seed']['value'] * 2}))\n%% end\n"
+    make cells := nexus["parse_text"](source)
+    make results := asyncio["run"](nexus["execute_cells"](cells, 2, 10))
+    make _ := self["assertEqual"](results["double"], {"value": 42})
+}
+
+craft ExecutionTests__test_process_output_limit_is_enforced(self) {
+    make command := [sys["executable"], "-c", "import sys; sys.stdout.write('x' * " ++ text((nexus["MAX_OUTPUT_BYTES"] + 1024)) ++ ")"]
+    # py-with: self.assertRaises(nexus.NexusError)
+    make _ := asyncio["run"](nexus["_run_process"](command, ROOT, {}, 10, "large-output", "test"))
+    make _ := self["assertEqual"](raised["exception"]["code"], "PNX-E0203")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

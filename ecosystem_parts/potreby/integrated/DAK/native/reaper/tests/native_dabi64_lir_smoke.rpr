@@ -1,0 +1,40 @@
+# Converted from Python: integrated/DAK/native/reaper/tests/native_dabi64_lir_smoke.py
+# Target language: Reaper (.rpr)
+
+# Compile a complete scalar Reaper program for the DAK DABI64 v1 ABI.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: from pathlib import Path
+make CALLER := "\n#include \"dabi64_lir_abi.h\"\n\n#include <stdint.h>\n#include <string.h>\n\nint dak_program(void);\nint dak_fn_2(void);\nint dak_fn_3(void);\nint dak_fn_4(void);\n\nstatic int invoke_program(const DakCallFrame *frame, DakCallResult *result) {\n    long status;\n    __asm__ volatile(\n        \"movq %%rsp, %%rbx\\n\\t\"\n        \"andq $-32, %%rsp\\n\\t\"\n        \"movq %1, %%r10\\n\\t\"\n        \"movq %2, %%r11\\n\\t\"\n        \"call dak_program\\n\\t\"\n        \"movq %%rbx, %%rsp\\n\\t\"\n        : \"=a\"(status)\n        : \"r\"(frame), \"r\"(result)\n        : \"rbx\", \"rcx\", \"rdx\", \"rsi\", \"rdi\",\n          \"r8\", \"r9\", \"r10\", \"r11\", \"memory\", \"cc\"\n    );\n    return (int)status;\n}\n\nstatic int invoke_calculate(const DakCallFrame *frame, DakCallResult *result) {\n    long status;\n    __asm__ volatile(\n        \"movq %%rsp, %%rbx\\n\\t\"\n        \"andq $-32, %%rsp\\n\\t\"\n        \"movq %1, %%r10\\n\\t\"\n        \"movq %2, %%r11\\n\\t\"\n        \"call dak_fn_2\\n\\t\"\n        \"movq %%rbx, %%rsp\\n\\t\"\n        : \"=a\"(status)\n        : \"r\"(frame), \"r\"(result)\n        : \"rbx\", \"rcx\", \"rdx\", \"rsi\", \"rdi\",\n          \"r8\", \"r9\", \"r10\", \"r11\", \"memory\", \"cc\"\n    );\n    return (int)status;\n}\n\nstatic int invoke_overflow(const DakCallFrame *frame, DakCallResult *result) {\n    long status;\n    __asm__ volatile(\n        \"movq %%rsp, %%rbx\\n\\t\"\n        \"andq $-32, %%rsp\\n\\t\"\n        \"movq %1, %%r10\\n\\t\"\n        \"movq %2, %%r11\\n\\t\"\n        \"call dak_fn_3\\n\\t\"\n        \"movq %%rbx, %%rsp\\n\\t\"\n        : \"=a\"(status)\n        : \"r\"(frame), \"r\"(result)\n        : \"rbx\", \"rcx\", \"rdx\", \"rsi\", \"rdi\",\n          \"r8\", \"r9\", \"r10\", \"r11\", \"memory\", \"cc\"\n    );\n    return (int)status;\n}\n\nstatic int invoke_divide(const DakCallFrame *frame, DakCallResult *result) {\n    long status;\n    __asm__ volatile(\n        \"movq %%rsp, %%rbx\\n\\t\"\n        \"andq $-32, %%rsp\\n\\t\"\n        \"movq %1, %%r10\\n\\t\"\n        \"movq %2, %%r11\\n\\t\"\n        \"call dak_fn_4\\n\\t\"\n        \"movq %%rbx, %%rsp\\n\\t\"\n        : \"=a\"(status)\n        : \"r\"(frame), \"r\"(result)\n        : \"rbx\", \"rcx\", \"rdx\", \"rsi\", \"rdi\",\n          \"r8\", \"r9\", \"r10\", \"r11\", \"memory\", \"cc\"\n    );\n    return (int)status;\n}\n\nstatic void init_frame(\n    DakCallFrame *frame,\n    uint32_t argument_count,\n    const DakValue *arguments\n) {\n    memset(frame, 0, sizeof *frame);\n    frame->magic = DAK_ABI_MAGIC;\n    frame->abi_major = DAK_ABI_MAJOR;\n    frame->abi_minor = DAK_ABI_MINOR;\n    frame->byte_size = sizeof *frame;\n    frame->argument_count = argument_count;\n    frame->arguments = arguments;\n}\n\nstatic void init_result(DakCallResult *result) {\n    result->value.payload = UINT64_C(0x123456789abcdef);\n    result->value.kind = DAK_VALUE_UNIT;\n    result->value.flags = 0;\n}\n\nint main(void) {\n    DakCallFrame frame __attribute__((aligned(16)));\n    DakCallResult result __attribute__((aligned(16)));\n    DakValue argument __attribute__((aligned(16))) = {3, DAK_VALUE_I64, 0};\n\n    init_frame(&frame, 0, 0);\n    init_result(&result);\n    if (invoke_program(&frame, &result) != DAK_STATUS_OK) return 20;\n    if (result.value.kind != DAK_VALUE_UNIT || result.value.flags != 0) return 21;\n\n    init_frame(&frame, 1, &argument);\n    init_result(&result);\n    if (invoke_calculate(&frame, &result) != DAK_STATUS_OK) return 22;\n    if (result.value.payload != 50 || result.value.kind != DAK_VALUE_I64 ||\n        result.value.flags != 0) return 23;\n\n    argument.payload = INT64_MAX;\n    init_frame(&frame, 1, &argument);\n    init_result(&result);\n    uint64_t untouched = result.value.payload;\n    if (invoke_overflow(&frame, &result) != 16) return 24;\n    if (result.value.payload != untouched) return 25;\n\n    argument.payload = 0;\n    init_frame(&frame, 1, &argument);\n    init_result(&result);\n    untouched = result.value.payload;\n    if (invoke_divide(&frame, &result) != 17) return 26;\n    if (result.value.payload != untouched) return 27;\n\n    argument.kind = 2;\n    init_frame(&frame, 1, &argument);\n    init_result(&result);\n    untouched = result.value.payload;\n    if (invoke_calculate(&frame, &result) != DAK_STATUS_BAD_ARGUMENT_LAYOUT) return 28;\n    if (result.value.payload != untouched) return 29;\n\n    init_frame(&frame, 0, 0);\n    init_result(&result);\n    frame.magic = 0;\n    if (invoke_program(&frame, &result) != 2) return 30;\n\n    frame.magic = DAK_ABI_MAGIC;\n    frame.abi_major = 2;\n    if (invoke_program(&frame, &result) != 3) return 31;\n\n    frame.abi_major = DAK_ABI_MAJOR;\n    frame.byte_size = 47;\n    if (invoke_program(&frame, &result) != 4) return 32;\n\n    return 0;\n}\n"
+craft run(command) {
+    make result := subprocess["run"](command, true, true, false)
+    if result["returncode"] {
+        # py-stmt: raise RuntimeError(f"command failed ({result.returncode}): {' '.join(command)}\n{result.stdout}{result.stderr}")
+    }
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--compiler", Path, true)
+    make _ := parser["add_argument"]("--cc", true)
+    make _ := parser["add_argument"]("--source", Path, true)
+    make _ := parser["add_argument"]("--test-include", Path, true)
+    make args := parser["parse_args"]()
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-dabi64-lir-')
+    make work := Path(directory)
+    make assembly := (work / "program.s")
+    make caller := (work / "caller.c")
+    make executable := (work / "program")
+    make _ := caller["write_text"](CALLER, "utf-8")
+    make _ := run([str(args["compiler"]), "--emit-asm", "--target", "dak-dabi64-v1", str(args["source"]), "-o", str(assembly)])
+    make _ := run([args["cc"], "-std=c11", "-O0", "-I", str(args["test_include"]), str(assembly), str(caller), "-o", str(executable)])
+    make _ := run([str(executable)])
+    emit "DAK DABI64 LIR smoke: functions, locals, calls, branches and while loops executed"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

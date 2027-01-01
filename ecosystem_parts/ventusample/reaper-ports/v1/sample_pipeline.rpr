@@ -1,0 +1,159 @@
+# Audio policy and deterministic plans; PCM buffers and DSP remain native.
+export craft integer_in_range(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and value >= minimum and value <= maximum
+}
+
+export craft sample_format_valid(sample_rate, channels, bit_depth) {
+    when not (sample_rate == 44100 or sample_rate == 48000 or sample_rate == 88200 or sample_rate == 96000 or sample_rate == 176400 or sample_rate == 192000) { yield false }
+    when not (channels == 1 or channels == 2 or channels == 4 or channels == 6 or channels == 8) { yield false }
+    yield bit_depth == 16 or bit_depth == 24 or bit_depth == 32
+}
+
+export craft sample_extent_valid(frame_count, duration_ms, max_duration_ms) {
+    yield frame_count > 0 and duration_ms > 0 and duration_ms <= max_duration_ms
+}
+
+export craft peak_is_safe(peak_milli) {
+    yield peak_milli >= 0 and peak_milli <= 1000
+}
+
+export craft gain_milli(current_peak_milli, target_peak_milli) {
+    when current_peak_milli <= 0 or target_peak_milli <= 0 { yield 0 }
+    when current_peak_milli > 1000000 or target_peak_milli > 1000 { yield 0 }
+    yield (target_peak_milli * 1000) / current_peak_milli
+}
+
+export craft deterministic_render_allowed(seed_valid, format_valid, extent_valid, memory_budget_ok, output_scope_ok) {
+    yield seed_valid == true and format_valid == true and extent_valid == true and memory_budget_ok == true and output_scope_ok == true
+}
+
+export craft export_allowed(render_complete, peak_safe, metadata_valid, checksum_valid) {
+    yield render_complete == true and peak_safe == true and metadata_valid == true and checksum_valid == true
+}
+
+export craft audio_route_allowed(source_is_local, destination_is_local, route_declared) {
+    yield source_is_local == true and destination_is_local == true and route_declared == true
+}
+
+# VRA-26 sample-pack profile tuple:
+# [profile_id, sample_rate, bit_depth, encoding, container,
+#  max_inter_sample_peak_estimate_dbtp, max_dc_offset, min_bpm, max_bpm, require_rights_clearance]
+# This is a versioned VentuSample house profile, not a claim that one universal sample-pack standard exists.
+export craft industry_sample_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 10 { yield false }
+    when kind(profile[0]) != "text" or kind(profile[1]) != "number" or kind(profile[2]) != "number" { yield false }
+    when kind(profile[3]) != "text" or kind(profile[4]) != "text" { yield false }
+    when profile[0] != "sample-pack-2026" { yield false }
+    when profile[1] != 44100 and profile[1] != 48000 { yield false }
+    when profile[2] != 24 or profile[3] != "pcm" or profile[4] != "wav" { yield false }
+    when kind(profile[5]) != "number" or profile[5] < -12 or profile[5] > -1 { yield false }
+    when kind(profile[6]) != "number" or profile[6] < 0 or profile[6] > 0.005 { yield false }
+    when not integer_in_range(profile[7], 20, 400) { yield false }
+    when not integer_in_range(profile[8], 20, 400) or profile[7] > profile[8] { yield false }
+    when kind(profile[9]) != "boolean" or profile[9] != true { yield false }
+    yield true
+}
+
+# Asset evidence tuple (v1):
+# [file_name, kind, sample_rate, channels, bit_depth, encoding, container,
+#  frames, sample_peak_dbfs, inter_sample_peak_estimate_dbtp, clipped_samples,
+#  dc_offset, bpm, key_or_atonal, bars, beats_per_bar, expected_loop_frames,
+#  sha256, checksum_verified, rights_cleared, human_audition_passed,
+#  native_quality_gate_passed, mono_fold_down_rms_ratio,
+#  edit_integrity_passed, provenance_ref]
+export craft industry_asset_evidence_valid(asset) {
+    when kind(asset) != "list" or size(asset) != 25 { yield false }
+    when kind(asset[0]) != "text" or asset[0] == "" or kind(asset[1]) != "text" { yield false }
+    when not contains(["one-shot", "loop", "stem", "fx"], asset[1]) { yield false }
+    when kind(asset[4]) != "number" or kind(asset[5]) != "text" or kind(asset[6]) != "text" { yield false }
+    when not integer_in_range(asset[2], 44100, 48000) or (asset[2] != 44100 and asset[2] != 48000) { yield false }
+    when not integer_in_range(asset[3], 1, 2) { yield false }
+    when asset[4] != 24 or asset[5] != "pcm" or asset[6] != "wav" { yield false }
+    when not integer_in_range(asset[7], 1, 20000000) { yield false }
+    when kind(asset[8]) != "number" or asset[8] < -120 or asset[8] > 0 { yield false }
+    when kind(asset[9]) != "number" or asset[9] < -120 or asset[9] > 6 { yield false }
+    when not integer_in_range(asset[10], 0, 20000000) { yield false }
+    when kind(asset[11]) != "number" or asset[11] < 0 or asset[11] > 1 { yield false }
+    when kind(asset[12]) != "number" or asset[12] < 0 or asset[12] > 400 { yield false }
+    when kind(asset[13]) != "text" { yield false }
+    when not integer_in_range(asset[14], 0, 16) or not integer_in_range(asset[15], 0, 12) { yield false }
+    when not integer_in_range(asset[16], 0, 20000000) { yield false }
+    when kind(asset[17]) != "text" or size(asset[17]) != 64 { yield false }
+    when kind(asset[18]) != "boolean" or kind(asset[19]) != "boolean" or kind(asset[20]) != "boolean" or kind(asset[21]) != "boolean" { yield false }
+    when kind(asset[22]) != "number" or asset[22] < 0 or asset[22] > 1 { yield false }
+    when kind(asset[23]) != "boolean" or kind(asset[24]) != "text" or asset[24] == "" { yield false }
+    when (asset[1] == "loop" or asset[1] == "stem") {
+        when asset[12] < 20 or asset[13] == "" or asset[14] < 1 or asset[15] < 1 or asset[16] < 1 { yield false }
+        when asset[7] < asset[16] - 1 or asset[7] > asset[16] + 1 { yield false }
+    }
+    when asset[1] != "loop" and asset[1] != "stem" {
+        when asset[14] != 0 or asset[15] != 0 or asset[16] != 0 { yield false }
+    }
+    yield true
+}
+
+export craft industry_asset_admission(asset, profile) {
+    when not industry_sample_profile_valid(profile) { yield "deny-invalid-industry-profile" }
+    when not industry_asset_evidence_valid(asset) { yield "deny-invalid-asset-evidence" }
+    when asset[2] != profile[1] { yield "deny-sample-rate-mismatch" }
+    when asset[3] == 2 and asset[22] < 0.10 { yield "deny-mono-fold-down-risk" }
+    when asset[3] == 1 and asset[22] < 0.999 { yield "deny-invalid-mono-fold-down-evidence" }
+    when asset[8] > 0 or asset[9] > profile[5] { yield "deny-peak-headroom" }
+    when asset[10] != 0 { yield "deny-clipped-samples" }
+    when asset[11] > profile[6] { yield "deny-dc-offset" }
+    when asset[18] != true { yield "deny-checksum-not-verified" }
+    when profile[9] == true and asset[19] != true { yield "deny-rights-not-cleared" }
+    when asset[20] != true { yield "deny-human-audition" }
+    when asset[21] != true { yield "deny-native-quality-gate" }
+    when asset[23] != true { yield "deny-edit-integrity" }
+    when (asset[1] == "loop" or asset[1] == "stem") {
+        when asset[12] < profile[7] or asset[12] > profile[8] { yield "deny-bpm-out-of-profile" }
+    }
+    yield "admit-industry-asset-2026"
+}
+
+# Pack evidence tuple:
+# [schema_id, profile_id, asset_count, manifest_entry_count, missing_file_count,
+#  unlisted_file_count, duplicate_name_count, checksum_failure_count,
+#  rights_failure_count, audition_failure_count, license_present, readme_present,
+#  preview_present, deterministic_replay_pass, cross_daw_import_pass,
+#  provenance_manifest_complete]
+export craft industry_pack_evidence_valid(pack) {
+    when kind(pack) != "list" or size(pack) != 16 { yield false }
+    when kind(pack[0]) != "text" or kind(pack[1]) != "text" { yield false }
+    when not integer_in_range(pack[2], 1, 256) or not integer_in_range(pack[3], 1, 256) { yield false }
+    when not integer_in_range(pack[4], 0, 256) or not integer_in_range(pack[5], 0, 256) { yield false }
+    when not integer_in_range(pack[6], 0, 256) or not integer_in_range(pack[7], 0, 256) { yield false }
+    when not integer_in_range(pack[8], 0, 256) or not integer_in_range(pack[9], 0, 256) { yield false }
+    when kind(pack[10]) != "boolean" or kind(pack[11]) != "boolean" { yield false }
+    when kind(pack[12]) != "boolean" or kind(pack[13]) != "boolean" { yield false }
+    when kind(pack[14]) != "boolean" or kind(pack[15]) != "boolean" { yield false }
+    yield true
+}
+
+export craft industry_pack_release_admission(profile, assets, pack) {
+    when not industry_sample_profile_valid(profile) { yield "deny-invalid-industry-profile" }
+    when kind(assets) != "list" or size(assets) < 1 or size(assets) > 256 { yield "deny-invalid-asset-set" }
+    when not industry_pack_evidence_valid(pack) { yield "deny-invalid-pack-evidence" }
+    when pack[0] != "ventusample.industry-release-evidence.v1" or pack[1] != profile[0] { yield "deny-pack-schema-or-profile" }
+    when pack[2] != size(assets) or pack[3] != pack[2] { yield "deny-pack-manifest-count" }
+
+    each asset in assets {
+        when industry_asset_admission(asset, profile) != "admit-industry-asset-2026" {
+            yield "deny-pack-contains-nonconforming-asset"
+        }
+    }
+
+    when pack[4] != 0 or pack[5] != 0 { yield "deny-missing-or-unlisted-files" }
+    when pack[6] != 0 { yield "deny-duplicate-file-names" }
+    when pack[7] != 0 { yield "deny-checksum-failures" }
+    when pack[8] != 0 { yield "deny-rights-failures" }
+    when pack[9] != 0 { yield "deny-audition-failures" }
+    when kind(pack[10]) != "boolean" or pack[10] != true { yield "deny-license-file" }
+    when kind(pack[11]) != "boolean" or pack[11] != true { yield "deny-readme" }
+    when kind(pack[12]) != "boolean" or pack[12] != true { yield "deny-preview" }
+    when kind(pack[13]) != "boolean" or pack[13] != true { yield "deny-nondeterministic-replay" }
+    when kind(pack[14]) != "boolean" or pack[14] != true { yield "deny-daw-compatibility" }
+    when kind(pack[15]) != "boolean" or pack[15] != true { yield "deny-provenance-manifest" }
+    yield "admit-industry-pack-2026"
+}

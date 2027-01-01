@@ -1,0 +1,128 @@
+# Converted from Python: growth/search_visibility_audit.py
+# Target language: Reaper (.rpr)
+
+# Offline Markdown visibility and repository-link audit using only Python's standard library.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from urllib.parse import unquote, urlsplit
+make SKIP_DIRS := [".git", ".venv", "venv", "build", "dist", "node_modules"]
+make LINK_RE := re["compile"]("!?\\[([^\\]]*)\\]\\(([^)]+)\\)")
+make RAW_HTML_RE := re["compile"]("</?[A-Za-z][^>]*>")
+make FORBIDDEN_WEB_SUFFIXES := [".html", ".htm", ".css", ".js", ".mjs", ".cjs", ".jsx"]
+craft markdown_links(text) {
+    each match_py in LINK_RE["finditer"](text) {
+        make label := match_py["group"](1)["strip"]()
+        make destination := match_py["group"](2)["strip"]()["split"]()[0]["strip"]("<>")
+        make _ := "(yield (label, destination, match.start(), match.group(0).startswith('!')))"
+    }
+}
+
+craft audit(path, root) {
+    make issues := []
+    # py-try
+    make text := path["read_text"]("utf-8")
+    # py-except (OSError, UnicodeError)
+    yield [text(path) ++ ": unable to read Markdown: " ++ text(exc)]
+    make label := path["relative_to"](root)["as_posix"]()
+    make headings := "[line for line in text.splitlines() if line.lstrip().startswith('#')]"
+    if (not headings) {
+        make _ := issues["append"](text(label) ++ ": missing a Markdown title heading")
+    } else {
+        if (not headings[0]["lstrip"]()["startswith"]("# ")) {
+            make _ := issues["append"](text(label) ++ ": first heading should be a level-one title")
+        }
+    }
+    make opening := "\n"["join"](text["splitlines"]()[slice_range(0, 18)])["strip"]()
+    if (len(re["sub"]("[#>*_\\-\\s]", "", opening)) < 80) {
+        make _ := issues["append"](text(label) ++ ": opening summary is too short for useful repository context")
+    }
+    each match_py in RAW_HTML_RE["finditer"](text) {
+        vary line := (text["count"]("\n", 0, match_py["start"]()) + 1)
+        make _ := issues["append"](text(label) ++ ":" ++ text(line) ++ ": raw HTML is not allowed in native-first documentation")
+    }
+    each _item in markdown_links(text) {
+        vary line := (text["count"]("\n", 0, offset) + 1)
+        if destination["startswith"](["#", "https://", "http://", "mailto:", "tel:"]) {
+            continue
+        }
+        make parsed := urlsplit(destination)
+        make relative := unquote(parsed["path"])
+        if (not relative) {
+            continue
+        }
+        make target := (path["parent"] / relative)["resolve"]()
+        if ((not (root["resolve"]() in target["parents"])) and (target != root["resolve"]())) {
+            make _ := issues["append"](text(label) ++ ":" ++ text(line) ++ ": link escapes repository root: " ++ text(destination))
+            continue
+        }
+        if (target["suffix"]["lower"]() in FORBIDDEN_WEB_SUFFIXES) {
+            make _ := issues["append"](text(label) ++ ":" ++ text(line) ++ ": link points to retired browser file: " ++ text(destination))
+            continue
+        }
+        if (not target["exists"]()) {
+            make _ := issues["append"](text(label) ++ ":" ++ text(line) ++ ": linked repository resource does not exist: " ++ text(destination))
+        }
+        if (is_image and (not link_label)) {
+            make _ := issues["append"](text(label) ++ ":" ++ text(line) ++ ": image reference is missing descriptive alt text")
+        }
+    }
+    yield issues
+}
+
+craft discover(root, requested) {
+    if requested {
+        vary candidates := "[Path(item) if Path(item).is_absolute() else root / item for item in requested]"
+    } else {
+        vary candidates := [(root / "README.md"), (root / "PROJECT_ATLAS.md"), ((root / "product-site") / "README.md"), (((root / "ui") / "2027") / "README.md")]
+    }
+    make files := []
+    each candidate in candidates {
+        if (candidate["is_file"]() and (candidate["suffix"]["lower"]() == ".md")) {
+            make _ := files["append"](candidate)
+        } else {
+            if candidate["is_dir"]() {
+                each path in candidate["rglob"]("*.md") {
+                    if any("(part in SKIP_DIRS for part in path.parts)") {
+                        continue
+                    }
+                    make _ := files["append"](path)
+                }
+            }
+        }
+    }
+    yield sorted(set(files))
+}
+
+craft main() {
+    make cli := argparse["ArgumentParser"](__doc__)
+    make _ := cli["add_argument"]("paths", "*", "Markdown files or directories; defaults to core product guides")
+    make _ := cli["add_argument"]("--strict", "store_true", "return exit code 1 when any issue is found")
+    make args := cli["parse_args"]()
+    make root := Path["cwd"]()["resolve"]()
+    make files := discover(root, args["paths"])
+    if (not files) {
+        emit "No Markdown documentation files selected."
+        yield 0
+    }
+    make issues := []
+    each path in files {
+        make _ := issues["extend"](audit(path, root))
+    }
+    emit "Audited " ++ text(len(files)) ++ " Markdown file(s)."
+    if issues {
+        each issue in issues {
+            emit "WARNING: " ++ text(issue)
+        }
+        emit "Found " ++ text(len(issues)) ++ " issue(s)."
+        yield pick(args["strict"], 1, 0)
+    }
+    emit "Markdown visibility and local-link checks passed."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    make _ := sys["exit"](main())
+}

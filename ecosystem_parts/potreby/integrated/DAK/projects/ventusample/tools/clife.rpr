@@ -1,0 +1,359 @@
+# Converted from Python: integrated/DAK/projects/ventusample/tools/clife.py
+# Target language: Reaper (.rpr)
+
+# CLife v1: bounded, integrity-checked project snapshots.
+#
+# Snapshots are ZIP containers with a SHA-256 manifest. Restore always creates a
+# new directory; it never overwrites the source tree or an existing destination.
+# This is a software-data lifecycle tool, not a physical/biological simulator.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: import stat
+# py-import: import sys
+# py-import: import tempfile
+# py-import: from datetime import datetime, timezone
+# py-import: from typing import Any
+# py-import: import zipfile
+make SCHEMA := "clife.snapshot.v1"
+make CHUNK_SIZE := (1024 * 1024)
+make MAX_FILES := 20000
+make MAX_FILE_BYTES := ((128 * 1024) * 1024)
+make MAX_TOTAL_BYTES := ((1024 * 1024) * 1024)
+make MAX_MANIFEST_BYTES := ((16 * 1024) * 1024)
+make EXCLUDED_DIRS := [".git", ".hg", ".svn", ".venv", "venv", "node_modules", "__pycache__", ".pytest_cache", ".mypy_cache", ".tox", "build", "dist", ".clife"]
+# class ClifeError(Exception)
+# A validation, integrity, or filesystem error in the CLife workflow.
+craft _relative_name(value) {
+    if ((not isinstance(value, str)) or (not value) or ("\\" in value)) {
+        # py-stmt: raise ClifeError('snapshot contains an invalid path')
+    }
+    make path := PurePosixPath(value)
+    if (path["is_absolute"]() or any("(part in ('', '.', '..') for part in path.parts)")) {
+        # py-stmt: raise ClifeError(f'unsafe snapshot path: {value!r}')
+    }
+    if (path["parts"] and (":" in path["parts"][0])) {
+        # py-stmt: raise ClifeError(f'drive-qualified snapshot path is not allowed: {value!r}')
+    }
+    yield path["as_posix"]()
+}
+
+craft _walk(root, excluded) {
+    make result := []
+    vary total := 0
+    each _item in os["walk"](root, true, false) {
+        make base_path := Path(base)
+        make kept := []
+        each name in sorted(dirs) {
+            if (name in EXCLUDED_DIRS) {
+                continue
+            }
+            make candidate := (base_path / name)
+            # py-try
+            if (candidate["is_symlink"]() or (excluded and (candidate["resolve"]() == excluded))) {
+                continue
+            }
+            # py-except OSError
+            continue
+            make _ := kept["append"](name)
+        }
+        # py-assign: dirs[:] = kept
+        vary _tmp_assign := kept
+        each name in sorted(names) {
+            make path := (base_path / name)
+            # py-try
+            if (path["is_symlink"]() or (excluded and (path["resolve"]() == excluded))) {
+                continue
+            }
+            make info := path["stat"](false)
+            # py-except OSError
+            # py-stmt: raise ClifeError(f'cannot inspect {path}: {exc}') from exc
+            if (not stat["S_ISREG"](info["st_mode"])) {
+                continue
+            }
+            make rel := path["relative_to"](root)["as_posix"]()
+            make _ := _relative_name(rel)
+            if (info["st_size"] > MAX_FILE_BYTES) {
+                # py-stmt: raise ClifeError(f'file exceeds the {MAX_FILE_BYTES}-byte per-file limit: {rel}')
+            }
+            change total := (total + info["st_size"])
+            if (total > MAX_TOTAL_BYTES) {
+                # py-stmt: raise ClifeError(f'snapshot exceeds the {MAX_TOTAL_BYTES}-byte total limit')
+            }
+            make _ := result["append"]([path, rel, info])
+            if (len(result) > MAX_FILES) {
+                # py-stmt: raise ClifeError(f'snapshot exceeds the {MAX_FILES}-file limit')
+            }
+        }
+    }
+    make _ := result["sort"]("lambda item: item[1]")
+    yield result
+}
+
+craft snapshot(root, output) {
+    make source := Path(root)["expanduser"]()["resolve"](true)
+    if (not source["is_dir"]()) {
+        # py-stmt: raise ClifeError('snapshot root must be a directory')
+    }
+    if (output == nothing) {
+        make stamp := datetime["now"](timezone["utc"])["strftime"]("%Y%m%dT%H%M%SZ")
+        vary destination := (((source / ".clife") / "snapshots") / "clife-" ++ text(stamp) ++ ".clife")
+    } else {
+        vary destination := Path(output)["expanduser"]()["absolute"]()
+    }
+    make _ := destination["parent"]["mkdir"](true, true)
+    if os["path"]["lexists"](destination) {
+        # py-stmt: raise ClifeError(f'snapshot destination already exists: {destination}')
+    }
+    make excluded := destination["resolve"](false)
+    make files := _walk(source, excluded)
+    vary temp_path := nothing
+    make entries := []
+    vary total := 0
+    # py-try
+    # py-with: tempfile.NamedTemporaryFile(prefix='.clife-', suffix='.tmp', dir=destination.parent, delete=False)
+    change temp_path := temp["name"]
+    # py-with: zipfile.ZipFile(temp_path, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=6, allowZip64=True)
+    each _item in files {
+        make digest := hashlib["sha256"]()
+        vary bytes_written := 0
+        make info := zipfile["ZipInfo"](("files/" + relative))
+        # py-assign: info.compress_type = zipfile.ZIP_DEFLATED
+        vary _tmp_assign := zipfile["ZIP_DEFLATED"]
+        # py-assign: info.external_attr = (stat.S_IMODE(before.st_mode) & 511) << 16
+        change _tmp_assign := bin_op("LShift", bin_op("BitAnd", stat["S_IMODE"](before["st_mode"]), 511), 16)
+        # py-with: path.open('rb'), archive.open(info, 'w', force_zip64=True)
+        while true {
+            make chunk := source_file["read"](CHUNK_SIZE)
+            if (not chunk) {
+                break
+            }
+            change bytes_written := (bytes_written + len(chunk))
+            if (bytes_written > MAX_FILE_BYTES) {
+                # py-stmt: raise ClifeError(f'file grew beyond the configured limit while snapshotting: {relative}')
+            }
+            make _ := digest["update"](chunk)
+            make _ := member["write"](chunk)
+        }
+        make after := path["stat"](false)
+        if (([before["st_size"], before["st_mtime_ns"], before["st_ino"]] != [after["st_size"], after["st_mtime_ns"], after["st_ino"]]) or (bytes_written != before["st_size"])) {
+            # py-stmt: raise ClifeError(f'file changed while snapshotting: {relative}')
+        }
+        change total := (total + bytes_written)
+        if (total > MAX_TOTAL_BYTES) {
+            # py-stmt: raise ClifeError('snapshot exceeded the total-size limit while reading')
+        }
+        make _ := entries["append"]({"path": relative, "size": bytes_written, "sha256": digest["hexdigest"](), "mode": bin_op("BitAnd", stat["S_IMODE"](before["st_mode"]), 511)})
+    }
+    make manifest := {"schema": SCHEMA, "created_at": datetime["now"](timezone["utc"])["isoformat"](), "root_name": source["name"], "file_count": len(entries), "total_bytes": total, "entries": entries}
+    make _ := archive["writestr"]("manifest.json", json["dumps"](manifest, false, true, [",", ":"]))
+    make _ := os["replace"](temp_path, destination)
+    change temp_path := nothing
+    yield {"archive": str(destination), "schema": SCHEMA, "file_count": len(entries), "total_bytes": total, "manifest_sha256": hashlib["sha256"](json["dumps"](manifest, true, [",", ":"])["encode"]("utf-8"))["hexdigest"]()}
+    # py-except (OSError, zipfile.BadZipFile)
+    # py-stmt: raise ClifeError(f'snapshot failed: {exc}') from exc
+    # py-finally
+    if (temp_path and os["path"]["exists"](temp_path)) {
+        # py-try
+        make _ := os["unlink"](temp_path)
+        # py-except OSError
+        # pass
+    }
+}
+
+craft _load_manifest(archive) {
+    # py-try
+    make names := archive["namelist"]()
+    if ((len(names) > (MAX_FILES + 1)) or (len(names) != len(set(names)))) {
+        # py-stmt: raise ClifeError('snapshot has too many or duplicate archive members')
+    }
+    if (not ("manifest.json" in names)) {
+        # py-stmt: raise ClifeError('snapshot manifest is missing')
+    }
+    make info := archive["getinfo"]("manifest.json")
+    if (info["file_size"] > MAX_MANIFEST_BYTES) {
+        # py-stmt: raise ClifeError('snapshot manifest is too large')
+    }
+    make manifest := json["loads"](archive["read"]("manifest.json")["decode"]("utf-8"))
+    # py-except (KeyError, UnicodeDecodeError, json.JSONDecodeError, zipfile.BadZipFile)
+    # py-stmt: raise ClifeError(f'snapshot manifest is invalid: {exc}') from exc
+    if ((not isinstance(manifest, dict)) or (manifest["get"]("schema") != SCHEMA)) {
+        # py-stmt: raise ClifeError('unsupported CLife snapshot schema')
+    }
+    make entries := manifest["get"]("entries")
+    if ((not isinstance(entries, list)) or (len(entries) > MAX_FILES)) {
+        # py-stmt: raise ClifeError('snapshot entry list is invalid')
+    }
+    if (manifest["get"]("file_count") != len(entries)) {
+        # py-stmt: raise ClifeError('snapshot file count does not match its manifest')
+    }
+    make seen := set()
+    vary total := 0
+    make expected := ["manifest.json"]
+    each entry in entries {
+        if (not isinstance(entry, dict)) {
+            # py-stmt: raise ClifeError('snapshot entry is not an object')
+        }
+        make rel := _relative_name(entry["get"]("path"))
+        if (rel in seen) {
+            # py-stmt: raise ClifeError(f'duplicate snapshot path: {rel}')
+        }
+        make _ := seen["add"](rel)
+        make size := entry["get"]("size")
+        make mode := entry["get"]("mode", 420)
+        make digest := entry["get"]("sha256")
+        if (isinstance(size, bool) or (not isinstance(size, int)) or (not ((0 <= size) and (size <= MAX_FILE_BYTES)))) {
+            # py-stmt: raise ClifeError(f'invalid size for snapshot entry: {rel}')
+        }
+        if (isinstance(mode, bool) or (not isinstance(mode, int)) or (not ((0 <= mode) and (mode <= 511)))) {
+            # py-stmt: raise ClifeError(f'invalid mode for snapshot entry: {rel}')
+        }
+        if ((not isinstance(digest, str)) or (len(digest) != 64) or any("(c not in '0123456789abcdef' for c in digest)")) {
+            # py-stmt: raise ClifeError(f'invalid SHA-256 for snapshot entry: {rel}')
+        }
+        change total := (total + size)
+        if (total > MAX_TOTAL_BYTES) {
+            # py-stmt: raise ClifeError('snapshot manifest exceeds the total-size limit')
+        }
+        make _ := expected["add"](("files/" + rel))
+    }
+    if (manifest["get"]("total_bytes") != total) {
+        # py-stmt: raise ClifeError('snapshot total size does not match its manifest')
+    }
+    if (set(names) != expected) {
+        # py-stmt: raise ClifeError('archive members do not exactly match the manifest')
+    }
+    yield manifest
+}
+
+craft verify(archive_path) {
+    make path := Path(archive_path)["expanduser"]()["resolve"](true)
+    if (not path["is_file"]()) {
+        # py-stmt: raise ClifeError('snapshot archive must be a regular file')
+    }
+    # py-try
+    # py-with: zipfile.ZipFile(path, 'r')
+    make manifest := _load_manifest(archive)
+    each entry in manifest["entries"] {
+        make name := ("files/" + entry["path"])
+        make digest := hashlib["sha256"]()
+        vary count := 0
+        # py-with: archive.open(name, 'r')
+        while true {
+            make chunk := member["read"](CHUNK_SIZE)
+            if (not chunk) {
+                break
+            }
+            change count := (count + len(chunk))
+            if (count > entry["size"]) {
+                # py-stmt: raise ClifeError(f"snapshot member is larger than declared: {entry['path']}")
+            }
+            make _ := digest["update"](chunk)
+        }
+        if ((count != entry["size"]) or (digest["hexdigest"]() != entry["sha256"])) {
+            # py-stmt: raise ClifeError(f"integrity check failed: {entry['path']}")
+        }
+    }
+    # py-except (OSError, zipfile.BadZipFile, RuntimeError)
+    if isinstance(exc, ClifeError) {
+        # py-stmt: raise
+    }
+    # py-stmt: raise ClifeError(f'cannot verify snapshot: {exc}') from exc
+    yield {"verified": true, "schema": SCHEMA, "file_count": manifest["file_count"], "total_bytes": manifest["total_bytes"], "created_at": manifest["get"]("created_at"), "root_name": manifest["get"]("root_name")}
+}
+
+craft restore(archive_path, destination) {
+    make checked := verify(archive_path)
+    make archive_file := Path(archive_path)["expanduser"]()["resolve"](true)
+    make target := Path(destination)["expanduser"]()["absolute"]()
+    if os["path"]["lexists"](target) {
+        # py-stmt: raise ClifeError(f'restore destination already exists; refusing to overwrite: {target}')
+    }
+    make _ := target["parent"]["mkdir"](true, true)
+    make staging := Path(tempfile["mkdtemp"](".clife-restore-", target["parent"]))
+    # py-try
+    # py-with: zipfile.ZipFile(archive_file, 'r')
+    make manifest := _load_manifest(archive)
+    each entry in manifest["entries"] {
+        make relative := _relative_name(entry["path"])
+        make output := staging["joinpath"]()
+        make _ := output["parent"]["mkdir"](true, true)
+        make digest := hashlib["sha256"]()
+        vary count := 0
+        # py-with: archive.open('files/' + relative, 'r'), output.open('xb')
+        while true {
+            make chunk := member["read"](CHUNK_SIZE)
+            if (not chunk) {
+                break
+            }
+            change count := (count + len(chunk))
+            if (count > entry["size"]) {
+                # py-stmt: raise ClifeError(f'restore member is larger than declared: {relative}')
+            }
+            make _ := digest["update"](chunk)
+            make _ := target_file["write"](chunk)
+        }
+        if ((count != entry["size"]) or (digest["hexdigest"]() != entry["sha256"])) {
+            # py-stmt: raise ClifeError(f'restore integrity check failed: {relative}')
+        }
+        make _ := os["chmod"](output, bin_op("BitAnd", entry["get"]("mode", 420), 511))
+    }
+    if os["path"]["lexists"](target) {
+        # py-stmt: raise ClifeError(f'restore destination appeared during operation: {target}')
+    }
+    make _ := os["replace"](staging, target)
+    yield {"restored_to": str(target), "overwrote_existing_files": false}
+    # py-except Exception
+    if staging["exists"]() {
+        # py-import: import shutil
+        make _ := shutil["rmtree"](staging, true)
+    }
+    # py-stmt: raise
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("CLife v1 project snapshot and recovery utility")
+    make sub := parser["add_subparsers"]("command", true)
+    make create := sub["add_parser"]("snapshot", "create a bounded project snapshot")
+    make _ := create["add_argument"]("root", "?", ".")
+    make _ := create["add_argument"]("--output")
+    make check := sub["add_parser"]("verify", "verify every file against its SHA-256 manifest")
+    make _ := check["add_argument"]("archive")
+    make info := sub["add_parser"]("inspect", "print the verified snapshot metadata")
+    make _ := info["add_argument"]("archive")
+    make recovery := sub["add_parser"]("restore", "restore into a new directory without overwriting")
+    make _ := recovery["add_argument"]("archive")
+    make _ := recovery["add_argument"]("--to", true, "destination")
+    yield parser
+}
+
+craft main(argv) {
+    make parser := build_parser()
+    make args := parser["parse_args"](argv)
+    # py-try
+    if (args["command"] == "snapshot") {
+        vary result := snapshot(args["root"], args["output"])
+    } else {
+        if (args["command"] == "verify") {
+            vary result := verify(args["archive"])
+        } else {
+            if (args["command"] == "inspect") {
+                vary result := verify(args["archive"])
+            } else {
+                vary result := restore(args["archive"], args["destination"])
+            }
+        }
+    }
+    emit json["dumps"](result, false, 2)
+    yield 0
+    # py-except (ClifeError, OSError, ValueError)
+    emit "CLife error: " ++ text(exc)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

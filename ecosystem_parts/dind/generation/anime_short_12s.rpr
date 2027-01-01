@@ -1,0 +1,254 @@
+# Rain Over Kanda — 12-second Reaper-native anime production preset.
+# Reaper owns all application logic, creative decisions and job orchestration.
+# Trusted adapters perform inference, reference I/O, rendering, audio DSP and encoding.
+
+import "../src/ai_video_v4/dind_main.rpr" as dind
+import "../src/ai_video_v4/dind_quality.rpr" as quality
+import "production_mesh.rpr" as mesh
+
+export craft anime_short_project() {
+    yield {
+        "project_id": "rain-over-kanda-12s",
+        "title": "Rain Over Kanda",
+        "kind": "anime",
+        "style_id": "anime",
+        "global_look": "premium hand-authored 2D cinematic anime, precise linework, controlled cel shading, expressive restrained acting, wet Tokyo rooftops at blue hour, cool indigo shadows and restrained amber practical lights, atmospheric depth, consistent perspective and clean silhouettes",
+        "fps": 24,
+        "width": 1920,
+        "height": 1080,
+        "duration_seconds": 12,
+        "color_space": "ACEScg",
+        "hdr": false,
+        "seed": 271828
+    }
+}
+
+export craft anime_short_shots() {
+    make character_lock := "courier-v1: young adult courier, short dark hair, warm brown eyes, mustard-yellow rain jacket with fixed seam layout, charcoal trousers, cream scarf, single dark canvas shoulder bag; preserve identical face, hairline, proportions, costume, accessories and palette in every frame"
+    make references := ["character_sheet://rain-over-kanda/courier-v1", "location_sheet://rain-over-kanda/kanda-rooftop-v1"]
+    yield [
+        {
+            "id": "kanda-establishing-001",
+            "prompt": "Wide cinematic establishing shot. The same young courier stands alone on a rain-soaked rooftop above the Kanda railway district at blue hour. Wet roof tiles catch distant amber station lights; the city recedes into layered atmospheric perspective. The courier is a clear readable silhouette, looking toward a train line below. Premium hand-drawn 2D anime background painting, stable geometry, fine ink contours, restrained cel shading, rich but controlled color separation.",
+            "duration_seconds": 4,
+            "style_id": "anime",
+            "seed": 271828,
+            "camera_id": "dolly_in",
+            "lighting": "cool indigo blue-hour ambience, warm amber station practicals, consistent soft rain reflections, no lighting discontinuity",
+            "composition": "16:9 wide establishing frame, courier on left third, railway lines lead into the distant city, unobstructed silhouette",
+            "motion": "slow controlled camera push-in, continuous rain, subtle jacket and scarf movement in the wind, restrained breathing only",
+            "lens_profile": "helios_44_2",
+            "negative_prompt": "no costume changes, no extra bag, no duplicate people, no distorted hands, no face drift, no broken roof geometry, no random cuts, no captions, no logos, no watermarks, no flicker",
+            "character_lock": character_lock,
+            "reference_images": references,
+            "guidance": 6.0,
+            "keyframes": [[0, "wide_rooftop_silhouette"], [48, "slow_push_midpoint"], [95, "courier_looks_to_train_line"]],
+            "inbetween_mode": "model_temporal_with_optical_flow_review",
+            "timing_curve": "smoothstep",
+            "exposure_mode": "on_twos",
+            "model_id": "anime-video-model-selected-in-host",
+            "sampler": "provider_default",
+            "steps": 28,
+            "denoise": 0.72,
+            "simulate_cloth": true,
+            "simulate_hair": true,
+            "simulate_particles": true,
+            "simulate_fluid": false,
+            "simulate_destruction": false
+        },
+        {
+            "id": "kanda-signal-closeup-002",
+            "prompt": "Medium close-up of the exact same courier, same face and mustard rain jacket, as a small amber signal light from an approaching train slides across the raindrops on the cream scarf. The courier turns their head toward the light; expression shifts from tired concentration to quiet recognition. Maintain the identical character sheet, eye spacing, hair silhouette, jacket stitching and bag strap. Hand-drawn 2D anime key animation, expressive facial acting, crisp line art, controlled two-tone cel shadows, cinematic background bokeh without losing the railway environment.",
+            "duration_seconds": 4,
+            "style_id": "anime",
+            "seed": 271829,
+            "camera_id": "tracking",
+            "lighting": "same cool indigo fill and amber train-light sweep, physically motivated highlight across the existing face and scarf, no palette reset",
+            "composition": "medium close-up, face on right third, shoulder bag strap visible, shallow background separation, preserve screen direction from shot one",
+            "motion": "measured head turn and one natural blink, scarf and hair continue the previous wind direction, amber light moves smoothly across the face",
+            "lens_profile": "helios_44_2",
+            "negative_prompt": "no identity drift, no new accessories, no changed eye color, no hair length change, no jacket redesign, no extra fingers, no facial asymmetry, no jerky motion, no exposure pumping, no flicker, no text or watermark",
+            "character_lock": character_lock,
+            "reference_images": references,
+            "guidance": 6.0,
+            "keyframes": [[0, "three_quarter_waiting_expression"], [48, "eyes_follow_amber_light"], [95, "recognition_expression_hold"]],
+            "inbetween_mode": "model_temporal_with_optical_flow_review",
+            "timing_curve": "smoothstep",
+            "exposure_mode": "on_twos",
+            "model_id": "anime-video-model-selected-in-host",
+            "sampler": "provider_default",
+            "steps": 28,
+            "denoise": 0.70,
+            "simulate_cloth": true,
+            "simulate_hair": true,
+            "simulate_particles": true,
+            "simulate_fluid": false,
+            "simulate_destruction": false
+        },
+        {
+            "id": "kanda-first-light-003",
+            "prompt": "Return to a wide cinematic frame of the same rooftop and same courier. A local train passes through the distant Kanda line; its warm windows travel across the wet city and briefly illuminate the rooftop. The courier takes one deliberate step toward the roof edge and looks up as the rain begins to thin. End on a calm, hopeful composition with the courier still recognizably identical to the character reference. Premium hand-drawn 2D anime film finish, layered painted city, clear silhouette, elegant linework, stable architecture and restrained cel animation.",
+            "duration_seconds": 4,
+            "style_id": "anime",
+            "seed": 271830,
+            "camera_id": "tracking",
+            "lighting": "continuous blue-hour ambience, warm train-window highlights passing from frame left to right, same exposure and palette as previous shots",
+            "composition": "wide 16:9, preserve railway screen direction and rooftop geography, courier foreground silhouette, train in deep background, clear negative space",
+            "motion": "train passes smoothly in the distance, courier takes one grounded step and lifts gaze, rain tapers naturally, camera settles without a sudden zoom",
+            "lens_profile": "helios_44_2",
+            "negative_prompt": "no character redesign, no costume variation, no duplicate train, no warped rails, no implausible foot sliding, no anatomy errors, no camera jump, no flicker, no random weather transition, no text or watermark",
+            "character_lock": character_lock,
+            "reference_images": references,
+            "guidance": 6.0,
+            "keyframes": [[0, "same_rooftop_reestablish"], [48, "courier_steps_forward"], [95, "first_light_final_hold"]],
+            "inbetween_mode": "model_temporal_with_optical_flow_review",
+            "timing_curve": "smoothstep",
+            "exposure_mode": "on_twos",
+            "model_id": "anime-video-model-selected-in-host",
+            "sampler": "provider_default",
+            "steps": 28,
+            "denoise": 0.70,
+            "simulate_cloth": true,
+            "simulate_hair": true,
+            "simulate_particles": true,
+            "simulate_fluid": false,
+            "simulate_destruction": false
+        }
+    ]
+}
+
+export craft anime_short_provider_settings() {
+    yield {
+        "provider_id": "comfyui.local.server.v1",
+        "capabilities": ["text_to_video", "image_to_video", "reference_images", "temporal_consistency"],
+        "max_frames_per_job": 48
+    }
+}
+
+export craft anime_short_workflow_template() {
+    yield {
+        "workflow_id": "rain-over-kanda-anime-v1",
+        "format": "comfyui_api_prompt_graph",
+        "workflow_payload": {}
+    }
+}
+
+export craft anime_short_generation_plan() {
+    make project := anime_short_project()
+    make shots := anime_short_shots()
+    make provider := anime_short_provider_settings()
+    make workflow := anime_short_workflow_template()
+    yield dind["prepare_video_generation"](project, shots, provider, workflow)
+}
+
+export craft anime_short_edit_plan() {
+    yield dind["prepare_edit_plan"](anime_short_project(), anime_short_shots())
+}
+
+export craft anime_short_delivery_plan() {
+    yield dind["prepare_delivery_plan"](anime_short_project(), "h264")
+}
+
+export craft anime_short_shot_finishing_plans() {
+    vary plans := []
+    each shot in anime_short_shots() {
+        change plans := push(plans, {
+            "shot_id": shot["id"],
+            "anime_keying": dind["prepare_anime_keying_plan"](shot),
+            "compositing": dind["prepare_composite_plan"](shot),
+            "quality_gate": quality["build_quality_gate"](anime_short_project(), shot)
+        })
+    }
+    yield plans
+}
+
+export craft anime_short_production_mesh() {
+    yield mesh.production_mesh_manifest("rain-over-kanda-12s", true)
+}
+
+export craft anime_short_audio_handoff() {
+    yield {
+        "schema": "dind.ventusample-audio-exchange.v1",
+        "project_id": "rain-over-kanda-12s",
+        "generator": "VentuSample CINEFORGE",
+        "scene_description": "Rain ambience beneath the Kanda railway line, distant train accents and restrained cinematic transition impacts. This description is stored as pack metadata; CINEFORGE uses its deterministic procedural generator rather than a neural text-to-audio model.",
+        "bpm": 80,
+        "key": "D minor",
+        "bars": 4,
+        "expected_duration_seconds": 12,
+        "pack_size": 8,
+        "seed": 271831,
+        "sample_rate_hz": 48000,
+        "expected_sample_frames": 576000,
+        "sample_format": "pcm_s24le",
+        "channels": 2,
+        "asset_families": ["SubBoom", "TitanImpact", "BrassPulse", "MetalHit", "Ostinato", "PercussionLoop", "Riser", "Atmosphere"],
+        "exchange_stem_variants": ["dry", "wet", "attack", "body", "tail"],
+        "timeline_mapping": {
+            "project_fps_numerator": 24,
+            "project_fps_denominator": 1,
+            "duration_frames": 288,
+            "source_offset_unit": "audio_samples",
+            "sync_policy": "preserve_source_sample_rate_and_explicit_start_frame_mapping"
+        },
+        "provenance": ["generator_seed", "cineforge.pack.v1_manifest", "exported_file_names", "source_hash_when_available"],
+        "status": "VENTUSAMPLE_EXPORT_REQUIRED"
+    }
+}
+
+export craft anime_short_pipeline_manifest() {
+    make project := anime_short_project()
+    make generation := anime_short_generation_plan()
+    make edit := anime_short_edit_plan()
+    make delivery := anime_short_delivery_plan()
+    make audio := anime_short_audio_handoff()
+    make mesh_result := anime_short_production_mesh()
+    yield {
+        "schema": "dind.anime-short-production.v1",
+        "project": project,
+        "shot_count": len(anime_short_shots()),
+        "total_frames": 288,
+        "generation_plan": generation[1],
+        "edit_plan": edit,
+        "shot_finishing": anime_short_shot_finishing_plans(),
+        "audio_handoff": audio,
+        "delivery_plan": delivery,
+        "peer_mesh": mesh_result[1],
+        "delivery": {
+            "path": "deliveries/rain_over_kanda_12s.mp4",
+            "container": delivery["container"],
+            "codec": delivery["codec"],
+            "fps": delivery["fps"],
+            "width": delivery["width"],
+            "height": delivery["height"],
+            "expected_video_frames": 288,
+            "expected_audio_samples": 576000,
+            "required_host_checks": ["provider_provenance", "reference_provenance", "frame_count", "fps", "resolution", "decode_integrity", "temporal_identity", "anatomy", "ACES_transform", "audio_sync", "container_probe", "sha256"]
+        },
+        "execution_state": "PLAN_READY_HOST_ADAPTERS_AND_REAL_WORKFLOW_REQUIRED",
+        "plan_is_not_execution": true,
+        "publish_policy": "never_auto_publish; require artist_approval_and_SAM_release_evidence"
+    }
+}
+
+export craft anime_short_summary() {
+    yield {
+        "project_id": "rain-over-kanda-12s",
+        "duration_seconds": 12,
+        "fps": 24,
+        "frame_count": 288,
+        "resolution": [1920, 1080],
+        "shot_count": 3,
+        "frames_per_shot": 96,
+        "max_frames_per_provider_chunk": 48,
+        "provider_chunk_count": 6,
+        "video_provider": "comfyui.local.server.v1",
+        "container": "mp4",
+        "video_codec": "h264",
+        "audio_owner": "Ivan-VHS/VentuSample",
+        "audio_exchange": "48kHz stereo PCM WAV stems",
+        "source_of_truth": "Reaper .rpr",
+        "actual_inference": "trusted_host_and_nonempty_comfyui_api_workflow_required",
+        "actual_encoding": "trusted_media_host_required"
+    }
+}

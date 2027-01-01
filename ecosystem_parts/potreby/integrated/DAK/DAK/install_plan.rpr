@@ -1,0 +1,175 @@
+# Converted from Python: integrated/DAK/DAK/install_plan.py
+# Target language: Reaper (.rpr)
+
+# Non-destructive DAK installation preflight and reproducible slot plan.
+#
+# This module decides whether a target host meets a declared install profile. It
+# does not partition disks, write boot sectors, change firmware, or erase data.
+# Run it with: python -m DAK.install_plan PROFILE.json HOST.json
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SCHEMA := "DAK.install-profile.v1"
+make HOST_SCHEMA := "DAK.install-host.v1"
+make GIB := (1024 ** 3)
+# class InstallPlanError(ValueError)
+# Invalid input contract or unsafe installation request.
+craft _canonical(value) {
+    yield (json["dumps"](value, false, true, [",", ":"], false) + "\n")["encode"]("utf-8")
+}
+
+craft _positive_int(value, field) {
+    if (isinstance(value, bool) or (not isinstance(value, int)) or (value < 1)) {
+        # py-stmt: raise InstallPlanError(f'{field} must be a positive integer')
+    }
+    yield value
+}
+
+craft validate_profile(profile) {
+    make required := ["schema", "product", "version", "architectures", "minimum_memory_bytes", "minimum_free_bytes", "firmware_modes", "require_secure_boot", "require_tpm", "preserve_existing_data", "offline_media_supported"]
+    if ((not isinstance(profile, dict)) or (set(profile) != required)) {
+        # py-stmt: raise InstallPlanError(f'profile fields must be exactly {sorted(required)}')
+    }
+    if (profile["schema"] != SCHEMA) {
+        # py-stmt: raise InstallPlanError(f'profile schema must be {SCHEMA}')
+    }
+    each field in ["product", "version"] {
+        if ((not isinstance(profile[field], str)) or (not profile[field]["strip"]())) {
+            # py-stmt: raise InstallPlanError(f'{field} must be non-empty text')
+        }
+    }
+    make architectures := profile["architectures"]
+    make firmware := profile["firmware_modes"]
+    if ((not isinstance(architectures, list)) or (not architectures) or any("(item not in {'x86_64', 'aarch64', 'riscv64'} for item in architectures)")) {
+        # py-stmt: raise InstallPlanError('architectures contains an unsupported or empty value')
+    }
+    if ((not isinstance(firmware, list)) or (not firmware) or any("(item not in {'uefi', 'bios'} for item in firmware)")) {
+        # py-stmt: raise InstallPlanError('firmware_modes must contain uefi and/or bios')
+    }
+    make _ := _positive_int(profile["minimum_memory_bytes"], "minimum_memory_bytes")
+    make _ := _positive_int(profile["minimum_free_bytes"], "minimum_free_bytes")
+    each field in ["require_secure_boot", "require_tpm", "preserve_existing_data", "offline_media_supported"] {
+        if (not isinstance(profile[field], bool)) {
+            # py-stmt: raise InstallPlanError(f'{field} must be boolean')
+        }
+    }
+    yield profile
+}
+
+craft validate_host(host) {
+    make required := ["schema", "architecture", "memory_bytes", "free_storage_bytes", "firmware_mode", "secure_boot", "tpm_present", "has_existing_data", "backup_confirmed", "network_available"]
+    if ((not isinstance(host, dict)) or (set(host) != required)) {
+        # py-stmt: raise InstallPlanError(f'host fields must be exactly {sorted(required)}')
+    }
+    if (host["schema"] != HOST_SCHEMA) {
+        # py-stmt: raise InstallPlanError(f'host schema must be {HOST_SCHEMA}')
+    }
+    if (not (host["architecture"] in ["x86_64", "aarch64", "riscv64"])) {
+        # py-stmt: raise InstallPlanError('unsupported host architecture')
+    }
+    if (not (host["firmware_mode"] in ["uefi", "bios", "unknown"])) {
+        # py-stmt: raise InstallPlanError('firmware_mode must be uefi, bios or unknown')
+    }
+    each field in ["memory_bytes", "free_storage_bytes"] {
+        if (host[field] != nothing) {
+            make _ := _positive_int(host[field], field)
+        }
+    }
+    each field in ["secure_boot", "tpm_present", "has_existing_data", "backup_confirmed", "network_available"] {
+        if ((host[field] != nothing) and (not isinstance(host[field], bool))) {
+            # py-stmt: raise InstallPlanError(f'{field} must be boolean or null')
+        }
+    }
+    yield host
+}
+
+craft create_install_plan(profile_data, host_data) {
+    make profile := validate_profile(profile_data)
+    make host := validate_host(host_data)
+    make checks := []
+    craft check(name, result, detail) {
+        make _ := checks["append"]({"name": name, "status": result, "detail": detail})
+    }
+
+    make _ := check("architecture", pick((host["architecture"] in profile["architectures"]), "pass", "fail"), "host=" ++ text(host["architecture"]) ++ "; supported=" ++ text(","["join"](profile["architectures"])))
+    each _item in [["memory_bytes", profile["minimum_memory_bytes"]], ["free_storage_bytes", profile["minimum_free_bytes"]]] {
+        vary actual := host[field]
+        vary state := pick((actual == nothing), "unknown", pick((actual >= minimum), "pass", "fail"))
+        make _ := check(field, state, "actual=" ++ text(actual) ++ "; required_at_least=" ++ text(minimum))
+    }
+    make firmware := host["firmware_mode"]
+    make firmware_state := pick((firmware == "unknown"), "unknown", pick((firmware in profile["firmware_modes"]), "pass", "fail"))
+    make _ := check("firmware_mode", firmware_state, "host=" ++ text(firmware) ++ "; supported=" ++ text(","["join"](profile["firmware_modes"])))
+    each _item in [["secure_boot", profile["require_secure_boot"]], ["tpm_present", profile["require_tpm"]]] {
+        vary actual := host[field]
+        vary state := pick((not required), "pass", pick((actual == nothing), "unknown", pick(actual, "pass", "fail")))
+        make _ := check(field, state, pick(required, "required", "optional"))
+    }
+    if (host["has_existing_data"] == nothing) {
+        make _ := check("existing_data", "unknown", "target data state was not inspected")
+    } else {
+        if (host["has_existing_data"] and profile["preserve_existing_data"]) {
+            if (host["backup_confirmed"] == true) {
+                make _ := check("data_backup", "pass", "existing data is marked for preservation")
+            } else {
+                if (host["backup_confirmed"] == false) {
+                    make _ := check("data_backup", "fail", "existing data exists but backup was declined")
+                } else {
+                    make _ := check("data_backup", "unknown", "backup confirmation is required")
+                }
+            }
+        } else {
+            make _ := check("data_backup", "pass", "no preservation backup is required by this profile")
+        }
+    }
+    make failures := "[item for item in checks if item['status'] == 'fail']"
+    make unknowns := "[item for item in checks if item['status'] == 'unknown']"
+    make status := pick(failures, "blocked", pick(unknowns, "incomplete", "ready"))
+    make plan := {"schema": "DAK.install-plan.v1", "product": profile["product"], "version": profile["version"], "status": status, "checks": checks, "install_sequence": pick((status == "ready"), ["verify-install-media", "confirm-target-device", "review-partition-plan", "prepare-encrypted-target-if-selected", "stage-boot-and-root-components", "verify-staged-component-hashes", "register-first-boot-entry", "run-first-boot-health-check", "retain-previous-deployment-for-rollback"], []), "boot_chain": ["UEFI/BIOS", "DAKBoot", "DAKKernel", "DABI64", "Mora"], "network_required": (not profile["offline_media_supported"]), "disk_writes_performed": false, "firmware_changes_performed": false}
+    # py-assign: plan['plan_sha256'] = hashlib.sha256(_canonical(plan)).hexdigest()
+    vary _tmp_assign := hashlib["sha256"](_canonical(plan))["hexdigest"]()
+    yield plan
+}
+
+craft _read(path) {
+    # py-try
+    yield json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise InstallPlanError(f'cannot read JSON file {path}: {error}') from error
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("profile", Path, "?")
+    make _ := parser["add_argument"]("host", Path, "?")
+    make _ := parser["add_argument"]("--self-test", "store_true")
+    make args := parser["parse_args"](argv)
+    if args["self_test"] {
+        make profile := {"schema": SCHEMA, "product": "DAK", "version": "2027-preview", "architectures": ["x86_64"], "minimum_memory_bytes": (4 * GIB), "minimum_free_bytes": (32 * GIB), "firmware_modes": ["uefi"], "require_secure_boot": false, "require_tpm": false, "preserve_existing_data": true, "offline_media_supported": true}
+        make host := {"schema": HOST_SCHEMA, "architecture": "x86_64", "memory_bytes": (8 * GIB), "free_storage_bytes": (64 * GIB), "firmware_mode": "uefi", "secure_boot": false, "tpm_present": nothing, "has_existing_data": false, "backup_confirmed": nothing, "network_available": false}
+        # py-stmt: assert create_install_plan(profile, host)['status'] == 'ready'
+        # py-assign: host['memory_bytes'] = None
+        vary _tmp_assign := nothing
+        # py-stmt: assert create_install_plan(profile, host)['status'] == 'incomplete'
+        emit "DAK installer preflight self-test: PASS"
+        yield 0
+    }
+    if ((not args["profile"]) or (not args["host"])) {
+        make _ := parser["error"]("profile and host JSON files are required")
+    }
+    # py-try
+    make plan := create_install_plan(_read(args["profile"]), _read(args["host"]))
+    # py-except InstallPlanError
+    emit "DAK installer: " ++ text(error)
+    yield 2
+    emit json["dumps"](plan, false, 2)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

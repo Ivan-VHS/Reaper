@@ -1,0 +1,22 @@
+# Static audit only: this does not load or execute the VST3 module.
+# Run from an OPlague workspace containing the selected Windows VST3 binary.
+
+oplague 1;
+
+workspace "ventu-vst3-static-audit" {
+    root ".";
+    max_files 16;
+    max_file_bytes 536870912;
+}
+
+policy "vst3-static-binary-review" {
+    mode read_only;
+    allowed_architectures ["x86_64", "arm64"];
+    require_signature false;
+}
+
+inspect dll "plugins/VentuEffect.vst3/Contents/x86_64-win/VentuEffect.vst3" as effect;
+require effect.is_dll == true;
+require effect.architecture in ["x86_64", "arm64"];
+require effect.size_bytes > 0;
+report json;

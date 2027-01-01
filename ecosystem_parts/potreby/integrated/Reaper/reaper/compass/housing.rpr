@@ -1,0 +1,102 @@
+# Converted from Python: integrated/Reaper/reaper/compass/housing.py
+# Target language: Reaper (.rpr)
+
+# Housing, protection and mounting components of the compass.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from .common import CompassError, finite_number
+# class CompassCase
+make maximum_depth_m := 0.0
+make minimum_temperature_c := (-20.0)
+make maximum_temperature_c := 60.0
+craft CompassCase__accepts_environment(self, depth_m, temperature_c, dusty) {
+    make depth := finite_number(depth_m, "depth", 0.0, 11000.0)
+    make temperature := finite_number(temperature_c, "temperature", (-100.0), 150.0)
+    yield ((depth <= self["maximum_depth_m"]) and ((self["minimum_temperature_c"] <= temperature) and (temperature <= self["maximum_temperature_c"])))
+}
+
+# class CompassPlatform
+make width_mm := 80.0
+make height_mm := 120.0
+craft CompassPlatform__contains(self, x_mm, y_mm, margin_mm) {
+    make x := finite_number(x_mm, "x")
+    make y := finite_number(y_mm, "y")
+    make margin := finite_number(margin_mm, "margin", 0.0, (min(self["width_mm"], self["height_mm"]) / 2.0))
+    yield (((margin <= x) and (x <= (self["width_mm"] - margin))) and ((margin <= y) and (y <= (self["height_mm"] - margin))))
+}
+
+# class CompassCover
+make is_open := false
+craft CompassCover__open(self) {
+    # py-assign: self.is_open = True
+    vary _tmp_assign := true
+}
+
+craft CompassCover__close(self) {
+    # py-assign: self.is_open = False
+    vary _tmp_assign := false
+}
+
+# @property
+craft CompassCover__protects_face(self) {
+    yield (not self["is_open"])
+}
+
+# class CompassMirror
+make angular_offset_degrees := 0.0
+craft CompassMirror__transfer_bearing(self, observed_bearing) {
+    # py-import: from .common import normalize_degrees
+    make offset := finite_number(self["angular_offset_degrees"], "mirror offset")
+    yield normalize_degrees((finite_number(observed_bearing, "observed bearing") + offset))
+}
+
+# class SealRing
+make rated_depth_m := 0.0
+make dust_protected := false
+craft SealRing__seals(self, depth_m, dusty) {
+    make depth := finite_number(depth_m, "depth", 0.0, 11000.0)
+    yield ((depth <= self["rated_depth_m"]) and ((not dusty) or self["dust_protected"]))
+}
+
+# class CoverGlass
+make light_transmission := 0.94
+make scratch_wear := 0.0
+craft CoverGlass__visibility(self) {
+    make transmission := finite_number(self["light_transmission"], "light transmission", 0.0, 1.0)
+    make wear := finite_number(self["scratch_wear"], "scratch wear", 0.0, 1.0)
+    yield (transmission * (1.0 - (wear * 0.65)))
+}
+
+# class LanyardLoop
+make maximum_cord_diameter_mm := 4.0
+craft LanyardLoop__accepts(self, cord_diameter_mm) {
+    make diameter := finite_number(cord_diameter_mm, "cord diameter", 0.0, 100.0)
+    yield ((diameter > 0.0) and (diameter <= self["maximum_cord_diameter_mm"]))
+}
+
+# class Lanyard
+make safe_working_load_n := 40.0
+craft Lanyard__supports_load(self, load_n, safety_factor) {
+    make load := finite_number(load_n, "load", 0.0, 100000.0)
+    make factor := finite_number(safety_factor, "safety factor", 1.0, 20.0)
+    yield ((load * factor) <= self["safe_working_load_n"])
+}
+
+# class WristStrap
+make minimum_circumference_mm := 140.0
+make maximum_circumference_mm := 230.0
+craft WristStrap__fits(self, wrist_circumference_mm) {
+    make circumference := finite_number(wrist_circumference_mm, "wrist circumference", 1.0, 2000.0)
+    yield ((self["minimum_circumference_mm"] <= circumference) and (circumference <= self["maximum_circumference_mm"]))
+}
+
+# class GimbalMount
+make maximum_tilt_degrees := 35.0
+craft GimbalMount__leveling_correction(self, pitch_degrees, roll_degrees) {
+    make pitch := finite_number(pitch_degrees, "pitch", (-90.0), 90.0)
+    make roll := finite_number(roll_degrees, "roll", (-90.0), 90.0)
+    if (max(abs(pitch), abs(roll)) > self["maximum_tilt_degrees"]) {
+        # py-stmt: raise CompassError('gimbal tilt exceeds its declared travel')
+    }
+    yield [(-pitch), (-roll)]
+}

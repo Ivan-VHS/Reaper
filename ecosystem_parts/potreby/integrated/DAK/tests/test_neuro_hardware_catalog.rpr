@@ -1,0 +1,46 @@
+# Converted from Python: integrated/DAK/tests/test_neuro_hardware_catalog.py
+# Target language: Reaper (.rpr)
+
+# py-import: import copy
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.validate_neuro_hardware_catalog import CATALOG_PATH, validate_catalog
+# class NeuroHardwareCatalogTests(unittest.TestCase)
+craft NeuroHardwareCatalogTests__setUp(self) {
+    # py-assign: self.catalog = json.loads(CATALOG_PATH.read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](CATALOG_PATH["read_text"]("utf-8"))
+}
+
+craft NeuroHardwareCatalogTests__test_canonical_catalog_is_valid(self) {
+    make _ := self["assertEqual"](validate_catalog(self["catalog"]), [])
+}
+
+craft NeuroHardwareCatalogTests__test_duplicate_function_id_is_rejected(self) {
+    make changed := copy["deepcopy"](self["catalog"])
+    # py-assign: changed['functions'][1]['id'] = changed['functions'][0]['id']
+    vary _tmp_assign := changed["functions"][0]["id"]
+    make _ := self["assertIn"]("function identifiers must be unique", validate_catalog(changed))
+}
+
+craft NeuroHardwareCatalogTests__test_privileged_or_electrical_effects_are_rejected(self) {
+    make changed := copy["deepcopy"](self["catalog"])
+    # py-assign: changed['effect_policy']['clock_write'] = True
+    vary _tmp_assign := true
+    # py-assign: changed['effect_policy']['cross_rail_power_transfer'] = True
+    change _tmp_assign := true
+    make errors := validate_catalog(changed)
+    make _ := self["assertIn"]("effect clock_write must remain disabled", errors)
+    make _ := self["assertIn"]("effect cross_rail_power_transfer must remain disabled", errors)
+}
+
+craft NeuroHardwareCatalogTests__test_missing_native_binding_is_rejected_for_native_status(self) {
+    make changed := copy["deepcopy"](self["catalog"])
+    # py-assign: changed['functions'][0]['native'] = None
+    vary _tmp_assign := nothing
+    make _ := self["assertTrue"](any("('native binding is required' in error for error in validate_catalog(changed))"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

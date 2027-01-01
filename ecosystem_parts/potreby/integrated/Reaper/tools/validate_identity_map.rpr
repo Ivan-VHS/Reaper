@@ -1,0 +1,46 @@
+# Converted from Python: integrated/Reaper/tools/validate_identity_map.py
+# Target language: Reaper (.rpr)
+
+# Validate Reaper brand tokens, design map and visual assets.
+# py-import: import json, re
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make HEX := re["compile"]("^#[0-9A-Fa-f]{6}$")
+craft lum(h) {
+    vary rgb := "[int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]"
+    change rgb := "[v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in rgb]"
+    yield (((0.2126 * rgb[0]) + (0.7152 * rgb[1])) + (0.0722 * rgb[2]))
+}
+
+craft ratio(a, b) {
+    # py-assign: x, y = (lum(a), lum(b))
+    vary _tmp_assign := [lum(a), lum(b)]
+    make x := _tmp_assign[0]
+    make y := _tmp_assign[1]
+    yield ((max(x, y) + 0.05) / (min(x, y) + 0.05))
+}
+
+craft load(p) {
+    yield json["loads"]((ROOT / p)["read_text"]("utf-8"))
+}
+
+craft main() {
+    make b := load("docs/brand-system.v1.json")
+    make d := load("docs/design-map.v1.json")
+    # py-stmt: assert b['schema'] == 'ivhs.brand-system.v1' and d['schema'] == 'ivhs.design-map.v1' and (b['project'] == d['project'] == 'Reaper')
+    each mode in ["dark", "light"] {
+        make p := b["palette"][mode]
+        # py-stmt: assert all((HEX.fullmatch(v) for v in p.values()))
+        # py-stmt: assert ratio(p['text'], p['canvas']) >= 4.5 and ratio(p['text'], p['surface']) >= 4.5 and (ratio(p['onBrand'], p['brand']) >= 4.5) and (ratio(p['focus'], p['canvas']) >= 3)
+    }
+    # py-stmt: assert len(d['surfaceMap']) >= 4 and len(d['primaryJourney']['steps']) >= 4 and (len(d['componentFamilies']) >= 6)
+    each p in ["assets/identity/brand-lockup.svg", "assets/identity/design-map.svg", "assets/identity/tokens.css"] {
+        # py-stmt: assert (ROOT / p).is_file()
+    }
+    # py-stmt: assert (ROOT / 'docs/BRAND_IDENTITY_V1.md').is_file() and (ROOT / 'docs/DESIGN_MAP_V1.md').is_file()
+    emit "identity-map: PASS"
+}
+
+if (__name__ == "__main__") {
+    make _ := main()
+}

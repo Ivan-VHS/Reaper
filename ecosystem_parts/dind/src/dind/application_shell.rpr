@@ -1,0 +1,117 @@
+import "project.rpr" as dind_project
+
+craft dind_text_valid(value) {
+    yield dind_project["dind_text_valid"](value)
+}
+
+# DIND studio shell model v1.
+# The native window host owns pixels, input, accessibility and OS integration.
+
+export make DIND_APP_ID := "dind"
+export make DIND_APP_NAME := "DIND — Digital Image & Narrative Director"
+export make DIND_APP_VERSION := "0.1.0"
+export make DIND_SHELL_SCHEMA := "dind.studio-shell.v1"
+
+export craft dind_workspace_catalog() {
+    yield [
+        ["home", "Studio Overview", "overview"],
+        ["project", "Project Setup", "project"],
+        ["media", "Media & Assets", "media"],
+        ["storyboard", "Storyboard / Animatic", "animation"],
+        ["layout", "Layout & Camera", "animation"],
+        ["genga", "Key Animation", "animation"],
+        ["douga", "In-between & Clean-up", "animation"],
+        ["backgrounds", "Background Art", "animation"],
+        ["timeline", "Multitrack Timeline", "timeline"],
+        ["compositing", "Node Compositing", "compositing"],
+        ["color", "Color & DI", "color"],
+        ["audio", "Dialogue / Foley / Mix", "audio"],
+        ["render", "Render & Delivery", "render"],
+        ["review", "Shot Review & Approvals", "review"],
+        ["settings", "Studio Settings", "settings"]
+    ]
+}
+
+export craft dind_workspace_exists(workspace_id) {
+    each workspace in dind_workspace_catalog() {
+        when workspace[0] == workspace_id { yield true }
+    }
+    yield false
+}
+
+export craft dind_workspace_valid(workspace) {
+    when kind(workspace) != "list" or size(workspace) != 3 { yield false }
+    when not dind_text_valid(workspace[0]) or not dind_text_valid(workspace[1]) { yield false }
+    when not dind_workspace_exists(workspace[0]) { yield false }
+    yield true
+}
+
+export craft dind_theme() {
+    yield ["dind.theme.v1", "#050505", "#FFFFFF", "#FFD700", "#111111"]
+}
+
+export craft dind_feature_matrix() {
+    yield [
+        ["project-contract", "implemented", "Reaper source validation"],
+        ["frame-timeline-model", "implemented", "Reaper source validation; no media decoder"],
+        ["numeric-keyframe-evaluation", "implemented", "Reference-runtime evaluator"],
+        ["storyboard-animatic-timing", "implemented", "Frame-domain validation; no thumbnail renderer"],
+        ["shot-task-review-workflow", "implemented", "Revision-bound decisions; persistence adapter required"],
+        ["compositing-graph-validation", "implemented", "Graph policy only; no pixel compositor"],
+        ["studio-navigation-model", "implemented", "Semantic shell only; native renderer required"],
+        ["native-desktop-ui", "host-required", "Native window, input and accessibility host"],
+        ["media-decode-and-playback", "backend-required", "Qualified video and image decoder"],
+        ["audio-capture-and-mix", "backend-required", "Audio device and DSP engine"],
+        ["gpu-vfx-and-cgi", "backend-required", "GPU renderer and verified effect operators"],
+        ["aces-and-ocio-transforms", "backend-required", "Color-management implementation and test vectors"],
+        ["prores-and-dnxhr-export", "backend-required", "Licensed/qualified codec and muxer implementation"],
+        ["project-persistence", "host-required", "Filesystem resource adapter and recovery tests"],
+        ["render-farm", "backend-required", "Distributed worker protocol and artifact verification"]
+    ]
+}
+
+export craft dind_action_valid(workspace_id, action) {
+    when not dind_workspace_exists(workspace_id) { yield false }
+    yield contains(["open", "inspect", "validate", "plan", "create", "edit", "save", "preview", "render", "export", "approve"], action)
+}
+
+# This function only decides whether a request may be delegated. It performs no host effect.
+export craft dind_action_decision(workspace_id, action, read_granted, write_granted, render_ready, confirmed) {
+    when not dind_action_valid(workspace_id, action) { yield "deny-unknown-action" }
+    when kind(read_granted) != "boolean" or kind(write_granted) != "boolean" or kind(render_ready) != "boolean" or kind(confirmed) != "boolean" {
+        yield "deny-invalid-authority"
+    }
+    when action == "open" or action == "inspect" or action == "validate" {
+        when read_granted == true { yield "allow-read-only" }
+        yield "deny-read-capability"
+    }
+    when action == "plan" or action == "preview" { yield "allow-preview-only" }
+    when action == "create" or action == "edit" or action == "save" {
+        when write_granted != true { yield "deny-write-capability" }
+        when confirmed != true { yield "deny-confirmation-required" }
+        yield "host-persistence-adapter-required"
+    }
+    when action == "render" or action == "export" {
+        when render_ready != true { yield "deny-render-backend-required" }
+        when confirmed != true { yield "deny-confirmation-required" }
+        yield "host-render-admission-required"
+    }
+    when action == "approve" {
+        when confirmed == true and write_granted == true { yield "host-review-adapter-required" }
+        yield "deny-confirmation-required"
+    }
+    yield "deny-unknown-action"
+}
+
+export craft dind_application_manifest() {
+    yield [
+        DIND_SHELL_SCHEMA,
+        DIND_APP_ID,
+        DIND_APP_NAME,
+        DIND_APP_VERSION,
+        "reaper-rpr-only-domain-source",
+        "black-white-signal-yellow",
+        size(dind_workspace_catalog()),
+        "native-host-and-media-backends-are-separate"
+    ]
+}

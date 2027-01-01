@@ -1,0 +1,70 @@
+# Converted from JavaScript Module: tests/framework-mathematics.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFileSync } from "node:fs";
+# mjs: import { validateFrameworkSystem } from "../scripts/validate-framework-mathematics.mjs";
+
+make registry := JSON.parse(readFileSync(new URL("../docs/FRAMEWORK_SYSTEM.v1.json", import.meta.url), "utf8"))
+make clone := () => structuredClone(registry)
+
+# mjs: test("validates the complete KFW registry", () => {
+  make result := validateFrameworkSystem(registry)
+  # mjs: assert.deepEqual(result.errors, []);
+  # mjs: assert.equal(result.sourceOccurrences, 60);
+  # mjs: assert.equal(result.uniqueSourceTerms, 59);
+  # mjs: assert.equal(result.termCount, 59);
+# mjs: });
+
+# mjs: test("preserves all 20 source rows and all 60 occurrences", () => {
+  make result := validateFrameworkSystem(registry)
+  # mjs: assert.equal(registry.source_vocabulary.rows.length, 20);
+  # mjs: assert.equal(result.sourceOccurrences, 60);
+  # mjs: assert.equal(result.uniqueSourceTerms, 59);
+# mjs: });
+
+# mjs: test("records only the actual repeated source term", () => {
+  # mjs: assert.deepEqual(registry.source_vocabulary.duplicate_counts, [
+    # mjs: { surface: "фреймпакет", occurrences: 2 }
+  # mjs: ]);
+# mjs: });
+
+# mjs: test("rejects an omitted source term", () => {
+  make changed := clone()
+  # mjs: changed.terms = changed.terms.filter((item) => item.surface !== "фреймоматрица");
+  # mjs: assert.ok(validateFrameworkSystem(changed).errors.some((message) => message.includes("every unique source term")));
+# mjs: });
+
+# mjs: test("rejects duplicate canonical identifiers and surfaces", () => {
+  make changed := clone()
+  # mjs: changed.terms[1].id = changed.terms[0].id;
+  # mjs: changed.terms[1].surface = changed.terms[0].surface;
+  make result := validateFrameworkSystem(changed)
+  # mjs: assert.ok(result.errors.some((message) => message.includes("duplicate term id")));
+  # mjs: assert.ok(result.errors.some((message) => message.includes("duplicate canonical surface term")));
+# mjs: });
+
+# mjs: test("rejects dangling term relations", () => {
+  make changed := clone()
+  # mjs: changed.relations.push({ from: "kfw-term-missing", to: "kfw-term-frame", kind: "invalid" });
+  # mjs: assert.ok(validateFrameworkSystem(changed).errors.some((message) => message.includes("unknown source term")));
+# mjs: });
+
+# mjs: test("rejects unregistered theorem dependencies", () => {
+  make changed := clone()
+  # mjs: changed.theorems[0].depends_on.push("KFW-A-DOES-NOT-EXIST");
+  # mjs: assert.ok(validateFrameworkSystem(changed).errors.some((message) => message.includes("unknown axiom/law")));
+# mjs: });
+
+# mjs: test("rejects accidental coupling to K3 axioms or radix", () => {
+  make changed := clone()
+  # mjs: changed.boundaries.k3_radix_changed = true;
+  # mjs: assert.ok(validateFrameworkSystem(changed).errors.some((message) => message.includes("KFW/K3 separation")));
+# mjs: });
+
+# mjs: test("rejects removal of explicit open proof obligations", () => {
+  make changed := clone()
+  # mjs: changed.open_obligations = [];
+  # mjs: assert.ok(validateFrameworkSystem(changed).errors.some((message) => message.includes("open proof obligations")));
+# mjs: });

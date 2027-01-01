@@ -1,0 +1,13 @@
+# Layer: [layer_id, kind, visible, opacity, blend_mode, source_id].
+export craft blend_mode_valid(mode) {
+    yield mode == "normal" or mode == "add" or mode == "multiply" or mode == "screen" or mode == "overlay" or mode == "difference"
+}
+
+export craft layer_valid(layer) {
+    when kind(layer) != "list" or size(layer) != 6 { yield false }
+    when kind(layer[0]) != "text" or kind(layer[1]) != "text" { yield false }
+    when kind(layer[2]) != "boolean" or kind(layer[3]) != "number" { yield false }
+    when layer[3] < 0 or layer[3] > 1 { yield false }
+    when not blend_mode_valid(layer[4]) or kind(layer[5]) != "text" { yield false }
+    yield true
+}

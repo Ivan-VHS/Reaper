@@ -1,0 +1,88 @@
+# Converted from JavaScript: source-portfolio/Potreby/tests/runtime.test.js
+# Target language: Reaper (.rpr)
+
+# js: import test from "node:test";
+# js: import assert from "node:assert/strict";
+# js: import { AnimationPlayer } from "../src/animation-player.js";
+# js: import { ComboRecognizer } from "../src/combo-recognizer.js";
+# js: import { validateAtlasManifest } from "../src/atlas.js";
+
+make goodManifest := {
+  # js: schemaVersion: 1,
+  # js: image: "atlas.png",
+  # js: width: 256,
+  # js: height: 256,
+  # js: frames: {
+    # js: idle0: { x: 0, y: 0, w: 64, h: 96, pivotX: 0.5, pivotY: 1 },
+    # js: idle1: { x: 64, y: 0, w: 64, h: 96, pivotX: 0.5, pivotY: 1 }
+  # js: },
+  # js: characters: [{
+    # js: id: "fighter-01",
+    # js: animations: {
+      # js: idle: { frames: ["idle0", "idle1"], fps: 10, loop: true },
+      # js: punch: { frames: ["idle0", "idle1"], fps: 10, loop: false }
+    }
+  # js: }]
+}
+
+# js: test("validates an atlas manifest and catches out-of-bounds rectangles", () => {
+  # js: assert.deepEqual(validateAtlasManifest(goodManifest), []);
+  make broken := structuredClone(goodManifest)
+  # js: broken.frames.idle0.x = 250;
+  # js: assert.ok(validateAtlasManifest(broken).some((message) => message.includes("exceeds atlas bounds")));
+# js: });
+
+# js: test("animation player advances, loops and stops on a one-shot action", () => {
+  make atlas := {
+    # js: getAnimation: (_characterId, id) => goodManifest.characters[0].animations[id],
+    # js: drawFrame: () => ({ width: 64, height: 96 })
+  }
+  make player := new AnimationPlayer({ atlas, characterId: "fighter-01" })
+
+  # js: player.play("idle");
+  # js: player.update(100);
+  # js: assert.equal(player.getSnapshot().frameIndex, 1);
+  # js: player.update(100);
+  # js: assert.equal(player.getSnapshot().frameIndex, 0);
+
+  # js: player.play("punch");
+  make completed := player.update(250)
+  # js: assert.equal(completed, true);
+  # js: assert.equal(player.getSnapshot().finished, true);
+  # js: assert.equal(player.getSnapshot().frameIndex, 1);
+# js: });
+
+# js: test("combo recognizer matches a 3-input suffix and enforces timing", () => {
+  make recognizer := new ComboRecognizer([
+    # js: { id: "combo-test", inputs: ["lp", "lp", "hk"], animation: "combo_01" }
+  # js: ], { maxGapMs: 300, bufferMs: 900 });
+
+  # js: assert.equal(recognizer.push("lp", 0), null);
+  # js: assert.equal(recognizer.push("lp", 120), null);
+  make matched := recognizer.push("hk", 250)
+  # js: assert.equal(matched.id, "combo-test");
+  # js: assert.equal(recognizer.buffer.length, 0);
+
+  # js: recognizer.push("lp", 1000);
+  # js: recognizer.push("lp", 1400);
+  # js: assert.equal(recognizer.push("hk", 1450), null);
+# js: });
+
+# js: test("fighter runtime blocks input during hit stun", async () => {
+  # js: const { FighterRuntime } = await import("../src/fighter-runtime.js");
+  make animations := {
+    # js: idle: { frames: ["idle0"], fps: 10, loop: true },
+    # js: attack_hand_light: { frames: ["idle0"], fps: 10, loop: false },
+    # js: hit_heavy: { frames: ["idle0"], fps: 10, loop: false }
+  }
+  make atlas := {
+    # js: getCharacter: () => ({ id: "fighter-01" }),
+    # js: getAnimation: (_id, animationId) => animations[animationId],
+    # js: drawFrame: () => ({ width: 64, height: 96 })
+  }
+  make fighter := new FighterRuntime({ atlas, characterId: "fighter-01", combos: [] })
+  # js: fighter.receiveHit("heavy", 300);
+  # js: assert.equal(fighter.handleInput("lp", 100).type, "blocked");
+  # js: fighter.update(301);
+  # js: assert.equal(fighter.getSnapshot().hitStunMs, 0);
+# js: });

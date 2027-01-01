@@ -1,0 +1,11 @@
+# Converted from Swift: source-portfolio/OPlague/native/embedded/Sources/RepoBridgeSwift/RepoBridge.swift
+# Target language: Reaper (.rpr)
+
+# swift: import RepoBridgeC
+
+# / Checks evidence bytes before they enter a terminal-oriented report. It never executes a payload.
+# swift: public enum OPlagueEvidenceBridge {
+    craft isSafeReportText(_) {
+        # swift: bytes.withUnsafeBufferPointer { opl_evidence_text_is_safe($0.baseAddress, $0.count) != 0 }
+    }
+}

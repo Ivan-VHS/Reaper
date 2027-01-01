@@ -1,0 +1,394 @@
+# Converted from Python: integrated/DAK/projects/duckid/src/duckid/oidc_server.py
+# Target language: Reaper (.rpr)
+
+# Loopback-only DuckID OpenID Provider with PKCE, approval, and rotating refresh tokens.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import html
+# py-import: import json
+# py-import: import re
+# py-import: import secrets
+# py-import: import threading
+# py-import: import time
+# py-import: from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+# py-import: from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
+# py-import: from typing import Any
+# py-import: from duckid.errors import DuckIDError
+# py-import: from duckid.identity_store import IdentityStore
+# py-import: from duckid.oidc_issuer import OIDCIssuer, REFRESH_TOKEN_TTL, b64url
+make _MAX_BODY := (32 * 1024)
+craft _pkce_challenge(verifier) {
+    yield b64url(hashlib["sha256"](verifier["encode"]("ascii"))["digest"]())
+}
+
+# class DuckIDOIDCServer
+# A local OIDC authority. It never binds to a LAN or public interface.
+craft DuckIDOIDCServer____init__(self, store, host, port) {
+    if (host != "127.0.0.1") {
+        # py-stmt: raise DuckIDError("DuckID's local issuer must bind to 127.0.0.1 only.")
+    }
+    # py-assign: self.store = store or IdentityStore()
+    vary _tmp_assign := (store or IdentityStore())
+    make _ := self["store"]["profile"]()
+    # py-assign: self.issuer = OIDCIssuer(self.store, port)
+    change _tmp_assign := OIDCIssuer(self["store"], port)
+    # py-assign: self.host = host
+    change _tmp_assign := host
+    # py-assign: self.port = port
+    change _tmp_assign := port
+    # py-ann: self._pending: dict[str, dict[str, Any]] = {}
+    # py-ann: self._codes: dict[str, dict[str, Any]] = {}
+    make stored_revocations := (self["store"]["vault"]["get"]("oidc-revoked-jtis") or {"items": {}})
+    make now := int(time["time"]())
+    make raw_items := stored_revocations["get"]("items", {})
+    make items := pick(isinstance(raw_items, dict), raw_items, {})
+    # py-ann: self._revoked_jtis: set[str] = {jti for jti, expiry in items.items() if isinstance(jti, str) and isinstance(expiry, int) and (expiry > now)}
+    if ((len(self["_revoked_jtis"]) != len(items)) or (not isinstance(raw_items, dict))) {
+        make _ := self["store"]["vault"]["put"]("oidc-revoked-jtis", {"items": "{jti: expiry for jti, expiry in items.items() if isinstance(jti, str) and isinstance(expiry, int) and (expiry > now)}"})
+    }
+    # py-assign: self._lock = threading.RLock()
+    change _tmp_assign := threading["RLock"]()
+    make owner := self
+    # class Handler(BaseHTTPRequestHandler)
+    make server_version := "DuckID/0.3"
+    make sys_version := ""
+    craft Handler__log_message(self, _format) {
+        yield nothing
+    }
+
+    craft Handler___local_host_ok(self) {
+        make host_header := (self["headers"]["get"]("Host") or "")["lower"]()
+        make expected := ["127.0.0.1:" ++ text(owner["port"]), "localhost:" ++ text(owner["port"])]
+        yield (host_header in expected)
+    }
+
+    craft Handler___headers(self, content_type) {
+        make _ := self["send_header"]("Content-Type", content_type)
+        make _ := self["send_header"]("Cache-Control", "no-store")
+        make _ := self["send_header"]("Pragma", "no-cache")
+        make _ := self["send_header"]("X-Content-Type-Options", "nosniff")
+        make _ := self["send_header"]("Referrer-Policy", "no-referrer")
+        make _ := self["send_header"]("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+    }
+
+    craft Handler___json(self, status, payload) {
+        make body := json["dumps"](payload, false, [",", ":"])["encode"]("utf-8")
+        make _ := self["send_response"](status)
+        make _ := self["_headers"]()
+        make _ := self["send_header"]("Content-Length", str(len(body)))
+        make _ := self["end_headers"]()
+        make _ := self["wfile"]["write"](body)
+    }
+
+    craft Handler___page(self, status, title, message, challenge_id, app_name) {
+        vary content := ""
+        if challenge_id {
+            make safe_id := html["escape"](challenge_id, true)
+            make safe_app := html["escape"](app_name)
+            change content := "<p><strong>" ++ text(safe_app) ++ "</strong> requests access to your Duck identity.</p><p>Permissions: " ++ text(html["escape"](owner["_approval_description"](challenge_id))) ++ "</p><form method='post' action='/approve'><input type='hidden' name='challenge_id' value='" ++ text(safe_id) ++ "'><button name='decision' value='approve'>Allow</button> <button name='decision' value='deny'>Deny</button></form>"
+        }
+        make page := "<!doctype html><html lang='en'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>DuckID approval</title><body style='font:16px system-ui;max-width:680px;margin:10vh auto;padding:28px;background:#101010;color:#eee'><h1>" ++ text(html["escape"](title)) ++ "</h1><p>" ++ text(html["escape"](message)) ++ "</p>" ++ text(content) ++ "</body></html>"["encode"]("utf-8")
+        make _ := self["send_response"](status)
+        make _ := self["_headers"]("text/html; charset=utf-8")
+        make _ := self["send_header"]("Content-Length", str(len(page)))
+        make _ := self["end_headers"]()
+        make _ := self["wfile"]["write"](page)
+    }
+
+    craft Handler___form(self) {
+        make content_type := (self["headers"]["get"]("Content-Type") or "")["split"](";", 1)[0]["strip"]()["lower"]()
+        if (content_type != "application/x-www-form-urlencoded") {
+            # py-stmt: raise DuckIDError('Requests must use application/x-www-form-urlencoded.')
+        }
+        # py-try
+        make length := int(self["headers"]["get"]("Content-Length", "0"))
+        # py-except ValueError
+        # py-stmt: raise DuckIDError('Invalid request length.') from exc
+        if ((length <= 0) or (length > _MAX_BODY)) {
+            # py-stmt: raise DuckIDError('Request body is empty or too large.')
+        }
+        make raw := self["rfile"]["read"](length)["decode"]("utf-8")
+        make values := parse_qs(raw, true, true)
+        yield "{key: items[0] for key, items in values.items() if items}"
+    }
+
+    craft Handler__do_GET(self) {
+        if (not self["_local_host_ok"]()) {
+            make _ := self["_json"](421, {"error": "misdirected_request"})
+            yield nothing
+        }
+        make parsed := urlsplit(self["path"])
+        if (parsed["path"] == "/.well-known/openid-configuration") {
+            make _ := self["_json"](200, owner["issuer"]["metadata"]())
+            yield nothing
+        }
+        if (parsed["path"] == "/jwks.json") {
+            make _ := self["_json"](200, owner["issuer"]["jwks"]())
+            yield nothing
+        }
+        if (parsed["path"] == "/healthz") {
+            make _ := self["_json"](200, {"service": "DuckID", "ready": true, "issuer": owner["issuer"]["issuer"]})
+            yield nothing
+        }
+        if (parsed["path"] == "/authorize") {
+            make query := "{key: values[0] for key, values in parse_qs(parsed.query).items() if values}"
+            make _ := owner["_authorize"](self, query)
+            yield nothing
+        }
+        if (parsed["path"] == "/userinfo") {
+            make _ := owner["_userinfo"](self)
+            yield nothing
+        }
+        make _ := self["_json"](404, {"error": "not_found"})
+    }
+
+    craft Handler__do_POST(self) {
+        if (not self["_local_host_ok"]()) {
+            make _ := self["_json"](421, {"error": "misdirected_request"})
+            yield nothing
+        }
+        # py-try
+        if (self["path"] == "/approve") {
+            make _ := owner["_approve"](self, self["_form"]())
+        } else {
+            if (self["path"] == "/token") {
+                make _ := owner["_token"](self, self["_form"]())
+            } else {
+                if (self["path"] == "/revoke") {
+                    make _ := owner["_revoke"](self, self["_form"]())
+                } else {
+                    make _ := self["_json"](404, {"error": "not_found"})
+                }
+            }
+        }
+        # py-except (DuckIDError, UnicodeDecodeError, ValueError)
+        make _ := self["_json"](400, {"error": "invalid_request", "error_description": str(exc)})
+    }
+
+    # py-assign: self.httpd = ThreadingHTTPServer((host, port), Handler)
+    change _tmp_assign := ThreadingHTTPServer([host, port], Handler)
+    # py-assign: self.httpd.daemon_threads = True
+    change _tmp_assign := true
+    # py-assign: self.port = int(self.httpd.server_address[1])
+    change _tmp_assign := int(self["httpd"]["server_address"][1])
+    if (self["issuer"]["issuer"] != "http://127.0.0.1:" ++ text(self["port"])) {
+        # py-assign: self.issuer = OIDCIssuer(self.store, self.port)
+        change _tmp_assign := OIDCIssuer(self["store"], self["port"])
+    }
+}
+
+craft DuckIDOIDCServer___approval_description(self, challenge_id) {
+    make pending := self["_pending"]["get"](challenge_id, {})
+    make descriptions := []
+    if ("profile" in pending["get"]("scope", [])) {
+        make _ := descriptions["append"]("read your local display name")
+    }
+    if ("offline_access" in pending["get"]("scope", [])) {
+        make _ := descriptions["append"]("keep this app signed in with a rotating session for up to 30 days")
+    }
+    yield ("sign in" + pick(descriptions, (" and " + " and "["join"](descriptions)), ""))
+}
+
+craft DuckIDOIDCServer___authorize(self, handler, query) {
+    make required := ["client_id", "redirect_uri", "response_type", "scope", "state", "nonce", "code_challenge", "code_challenge_method"]
+    if any("(not query.get(key) for key in required)") {
+        make _ := handler["_page"](400, "Invalid authorization request", "Required OIDC and PKCE parameters are missing.")
+        yield nothing
+    }
+    make client := self["store"]["get_client"](query["client_id"])
+    if ((client == nothing) or (query["redirect_uri"] != client["get"]("redirect_uri"))) {
+        make _ := handler["_page"](400, "Unknown application", "This application is not registered or its callback does not match.")
+        yield nothing
+    }
+    make scopes := sorted(set(query["scope"]["split"]()))
+    if ((query["response_type"] != "code") or (query["code_challenge_method"] != "S256") or (not set(scopes)["issubset"](set(client["get"]("scope", [])))) or (not ("openid" in scopes))) {
+        make _ := handler["_page"](400, "Unsupported authorization request", "DuckID requires authorization code flow with PKCE S256 and registered scopes.")
+        yield nothing
+    }
+    if ((len(query["state"]) > 256) or (len(query["nonce"]) > 256) or (not re["fullmatch"]("[A-Za-z0-9_-]{43}", query["code_challenge"]))) {
+        make _ := handler["_page"](400, "Invalid authorization request", "State, nonce or PKCE challenge has an invalid format.")
+        yield nothing
+    }
+    make challenge_id := secrets["token_urlsafe"](32)
+    # py-with: self._lock
+    make now := time["time"]()
+    # py-assign: self._pending = {key: value for key, value in self._pending.items() if value['expires_at'] > now}
+    vary _tmp_assign := "{key: value for key, value in self._pending.items() if value['expires_at'] > now}"
+    # py-assign: self._codes = {key: value for key, value in self._codes.items() if value['expires_at'] > now}
+    change _tmp_assign := "{key: value for key, value in self._codes.items() if value['expires_at'] > now}"
+    if ((len(self["_pending"]) >= 256) or (len(self["_codes"]) >= 256)) {
+        make _ := handler["_page"](429, "Too many sign-in requests", "Close unused approval pages and try again.")
+        yield nothing
+    }
+    # py-assign: self._pending[challenge_id] = {'client_id': client['client_id'], 'redirect_uri': client['redirect_uri'], 'scope': scopes, 'state': query['state'], 'nonce': query['nonce'], 'code_challenge': query['code_challenge'], 'expires_at': time.time() + 180}
+    change _tmp_assign := {"client_id": client["client_id"], "redirect_uri": client["redirect_uri"], "scope": scopes, "state": query["state"], "nonce": query["nonce"], "code_challenge": query["code_challenge"], "expires_at": (time["time"]() + 180)}
+    make _ := handler["_page"](200, "Approve DuckID sign-in", "A local application is asking to use your Duck identity. Review the name and permissions below.", challenge_id, client["client_name"])
+}
+
+craft DuckIDOIDCServer___approve(self, handler, form) {
+    make origin := handler["headers"]["get"]("Origin")
+    if (origin and (origin["rstrip"]("/") != self["issuer"]["issuer"])) {
+        make _ := handler["_json"](403, {"error": "access_denied"})
+        yield nothing
+    }
+    make challenge_id := form["get"]("challenge_id", "")
+    make decision := form["get"]("decision", "")
+    # py-with: self._lock
+    make pending := self["_pending"]["pop"](challenge_id, nothing)
+    if ((not pending) or (pending["expires_at"] < time["time"]())) {
+        make _ := handler["_page"](400, "Request expired", "Start sign-in again from the application.")
+        yield nothing
+    }
+    if (decision != "approve") {
+        vary params := {"error": "access_denied", "state": pending["state"]}
+    } else {
+        make code := secrets["token_urlsafe"](32)
+        # py-with: self._lock
+        # py-assign: self._codes[hashlib.sha256(code.encode()).hexdigest()] = {**pending, 'expires_at': time.time() + 90}
+        vary _tmp_assign := {"expires_at": (time["time"]() + 90)}
+        vary params := {"code": code, "state": pending["state"]}
+    }
+    make redirect := urlsplit(pending["redirect_uri"])
+    make callback := urlunsplit([redirect["scheme"], redirect["netloc"], redirect["path"], urlencode(params), ""])
+    make _ := handler["send_response"](302)
+    make _ := handler["send_header"]("Location", callback)
+    make _ := handler["send_header"]("Cache-Control", "no-store")
+    make _ := handler["send_header"]("Referrer-Policy", "no-referrer")
+    make _ := handler["send_header"]("Content-Length", "0")
+    make _ := handler["end_headers"]()
+}
+
+craft DuckIDOIDCServer___token(self, handler, form) {
+    make grant_type := form["get"]("grant_type")
+    if (grant_type == "authorization_code") {
+        make code := form["get"]("code", "")
+        make code_hash := hashlib["sha256"](code["encode"]())["hexdigest"]()
+        # py-with: self._lock
+        vary record := self["_codes"]["pop"](code_hash, nothing)
+        if ((not record) or (record["expires_at"] < time["time"]())) {
+            # py-stmt: raise DuckIDError('Authorization code is invalid or expired.')
+        }
+        vary client := self["store"]["get_client"](form["get"]("client_id", ""))
+        make verifier := form["get"]("code_verifier", "")
+        if ((not client) or (record["client_id"] != client["client_id"]) or (form["get"]("redirect_uri") != record["redirect_uri"]) or (not re["fullmatch"]("[A-Za-z0-9._~-]{43,128}", verifier))) {
+            # py-stmt: raise DuckIDError('Client, redirect URI or PKCE verifier does not match.')
+        }
+        if (not secrets["compare_digest"](_pkce_challenge(verifier), record["code_challenge"])) {
+            # py-stmt: raise DuckIDError('PKCE verification failed.')
+        }
+        make profile := self["store"]["profile"]()
+        vary tokens := self["issuer"]["issue_pair"](client, profile, record["scope"], record["nonce"])
+        if ("offline_access" in record["scope"]) {
+            # py-assign: tokens['refresh_token'] = self._new_refresh_token(client['client_id'], profile['sub'], record['scope'])
+            vary _tmp_assign := self["_new_refresh_token"](client["client_id"], profile["sub"], record["scope"])
+        }
+        make _ := handler["_json"](200, tokens)
+        yield nothing
+    }
+    if (grant_type == "refresh_token") {
+        make refresh_token := form["get"]("refresh_token", "")
+        make refresh_hash := hashlib["sha256"](refresh_token["encode"]())["hexdigest"]()
+        # py-with: self._lock
+        make stored := self["store"]["get_refresh_tokens"]()
+        vary record := stored["get"]("items", {})["pop"](refresh_hash, nothing)
+        if ((record == nothing) or (record["get"]("expires_at", 0) < time["time"]()) or (record["get"]("client_id") != form["get"]("client_id"))) {
+            make _ := handler["_json"](400, {"error": "invalid_grant"})
+            yield nothing
+        }
+        make _ := self["store"]["save_refresh_tokens"](stored)
+        vary client := self["store"]["get_client"](record["client_id"])
+        if ((client == nothing) or (not ("offline_access" in record["get"]("scope", [])))) {
+            make _ := handler["_json"](400, {"error": "invalid_client"})
+            yield nothing
+        }
+        vary tokens := self["issuer"]["issue_pair"](client, self["store"]["profile"](), record["scope"])
+        # py-assign: tokens['refresh_token'] = self._new_refresh_token(client['client_id'], record['sub'], record['scope'])
+        vary _tmp_assign := self["_new_refresh_token"](client["client_id"], record["sub"], record["scope"])
+        make _ := handler["_json"](200, tokens)
+        yield nothing
+    }
+    make _ := handler["_json"](400, {"error": "unsupported_grant_type"})
+}
+
+craft DuckIDOIDCServer___new_refresh_token(self, client_id, subject, scopes) {
+    make token := secrets["token_urlsafe"](48)
+    make token_hash := hashlib["sha256"](token["encode"]())["hexdigest"]()
+    # py-with: self._lock
+    make stored := self["store"]["get_refresh_tokens"]()
+    make items := stored["setdefault"]("items", {})
+    make now := int(time["time"]())
+    # py-assign: stored['items'] = {key: value for key, value in items.items() if value.get('expires_at', 0) > now}
+    vary _tmp_assign := "{key: value for key, value in items.items() if value.get('expires_at', 0) > now}"
+    # py-assign: stored['items'][token_hash] = {'client_id': client_id, 'sub': subject, 'scope': scopes, 'created_at': now, 'expires_at': now + REFRESH_TOKEN_TTL}
+    change _tmp_assign := {"client_id": client_id, "sub": subject, "scope": scopes, "created_at": now, "expires_at": (now + REFRESH_TOKEN_TTL)}
+    make _ := self["store"]["save_refresh_tokens"](stored)
+    yield token
+}
+
+craft DuckIDOIDCServer___userinfo(self, handler) {
+    make authorization := handler["headers"]["get"]("Authorization", "")
+    if (not authorization["startswith"]("Bearer ")) {
+        make _ := handler["_json"](401, {"error": "invalid_token"})
+        yield nothing
+    }
+    # py-try
+    make claims := self["issuer"]["decode_access_token"](authorization[slice_range(7, nothing)])
+    # py-except DuckIDError
+    make _ := handler["_json"](401, {"error": "invalid_token"})
+    yield nothing
+    if (claims["get"]("jti") in self["_revoked_jtis"]) {
+        make _ := handler["_json"](401, {"error": "invalid_token"})
+        yield nothing
+    }
+    make profile := self["store"]["profile"]()
+    make result := {"sub": profile["sub"]}
+    if ("profile" in str(claims["get"]("scope", ""))["split"]()) {
+        make _ := result["update"]({"name": profile["display_name"], "preferred_username": profile["preferred_username"]})
+    }
+    make _ := handler["_json"](200, result)
+}
+
+craft DuckIDOIDCServer___revoke(self, handler, form) {
+    make token := form["get"]("token", "")
+    if (not token) {
+        make _ := handler["_json"](200, {})
+        yield nothing
+    }
+    make token_hash := hashlib["sha256"](token["encode"]())["hexdigest"]()
+    # py-with: self._lock
+    make stored := self["store"]["get_refresh_tokens"]()
+    if (stored["get"]("items", {})["pop"](token_hash, nothing) != nothing) {
+        make _ := self["store"]["save_refresh_tokens"](stored)
+        make _ := handler["_json"](200, {})
+        yield nothing
+    }
+    # py-try
+    make claims := self["issuer"]["decode_access_token"](token)
+    make jti := claims["get"]("jti")
+    make expires_at := claims["get"]("exp")
+    if (isinstance(jti, str) and isinstance(expires_at, int) and (expires_at > int(time["time"]()))) {
+        # py-with: self._lock
+        make saved := (self["store"]["vault"]["get"]("oidc-revoked-jtis") or {"items": {}})
+        vary items := "{key: expiry for key, expiry in saved.get('items', {}).items() if isinstance(key, str) and isinstance(expiry, int) and (expiry > int(time.time()))}"
+        # py-assign: items[jti] = expires_at
+        vary _tmp_assign := expires_at
+        change items := dict(sorted(items["items"](), "lambda item: item[1]", true)[slice_range(0, 5000)])
+        make _ := self["store"]["vault"]["put"]("oidc-revoked-jtis", {"items": items})
+        # py-assign: self._revoked_jtis = set(items)
+        change _tmp_assign := set(items)
+    }
+    # py-except DuckIDError
+    # pass
+    make _ := handler["_json"](200, {})
+}
+
+craft DuckIDOIDCServer__serve_forever(self) {
+    emit "DuckID local OpenID Provider listening at " ++ text(self["issuer"]["issuer"])
+    emit "Bound to loopback only. Press Ctrl+C to stop."
+    # py-try
+    make _ := self["httpd"]["serve_forever"](0.25)
+    # py-except KeyboardInterrupt
+    # pass
+    # py-finally
+    make _ := self["httpd"]["server_close"]()
+}

@@ -1,0 +1,692 @@
+# Converted from Python: integrated/Reaper/reaper/gui_builder_project.py
+# Target language: Reaper (.rpr)
+
+# Validated RGUI project documents, editing history and native application generation.
+#
+# This module is independent of Tk so project persistence and code generation can be
+# tested on headless build agents. The Studio window is a thin interactive client.
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import json
+# py-import: import math
+# py-import: import os
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Iterable
+make SCHEMA_ID := "reaper.gui-builder.v1"
+make MAX_NODES := 128
+make MAX_TEXT := 127
+make MAX_ACTION_MESSAGE := 512
+make MAX_GAP := 256.0
+make ALLOWED_LAYOUTS := ["absolute", "horizontal", "vertical", "grid", "dock", "flow"]
+make ALLOWED_DOCK_EDGES := ["none", "left", "right", "top", "bottom", "fill"]
+make ALLOWED_ACTIONS := ["", "show-message", "close-window"]
+make COMPONENT_NAMES := frozenset(["button", "icon_button", "toggle_button", "label", "rich_text", "text_field", "password_field", "number_field", "search_field", "checkbox", "radio_button", "switch", "combo_box", "slider", "range_slider", "progress_bar", "progress_ring", "spinner", "calendar", "time_picker", "color_picker", "panel", "card", "group_box", "stack", "split_view", "scroll_view", "tabs", "breadcrumbs", "pagination", "navigation_rail", "list_view", "tree_view", "table_view", "grid_view", "command_bar", "toolbar", "menu", "context_menu", "dialog", "modal_dialog", "desktop", "application_window", "desktop_shell", "taskbar", "dock", "start_menu", "app_launcher", "system_tray", "notification_center", "quick_settings", "widget_panel", "lock_screen", "login_screen", "window_switcher", "virtual_desktop", "snap_layout", "status_bar", "window_titlebar", "control_panel", "file_browser", "directory_tree", "file_grid", "file_table", "file_preview", "file_properties", "file_search", "file_filter", "file_transfer_queue", "archive_manager", "storage_usage", "settings_page", "settings_group", "settings_row", "settings_card", "settings_search", "settings_action", "theme_picker", "accessibility_panel", "process_table", "process_tree", "resource_chart", "event_log", "service_list", "performance_dashboard", "hardware_tree", "sensor_dashboard", "gpu_information", "battery_monitor", "driver_properties", "firewall_rules", "permission_matrix", "certificate_viewer", "security_dashboard", "network_interface_list", "wifi_network_list", "ip_configuration", "routing_table", "vpn_connection_list", "port_monitor", "disk_list", "partition_table", "backup_browser", "snapshot_browser", "terminal_view", "terminal_tabs", "code_editor", "diagnostic_list", "screen_reader_settings", "magnifier_settings", "caption_editor", "color_filter_settings", "image_viewer", "video_player", "audio_player", "waveform_viewer", "screen_recorder", "clock_widget", "calendar_widget", "calculator", "unit_converter", "task_list"])
+make COMPONENT_DIMENSIONS := {"button": [112.0, 36.0], "icon_button": [36.0, 36.0], "toggle_button": [112.0, 36.0], "label": [80.0, 24.0], "rich_text": [240.0, 120.0], "text_field": [220.0, 36.0], "password_field": [220.0, 36.0], "number_field": [120.0, 36.0], "search_field": [240.0, 36.0], "checkbox": [180.0, 28.0], "radio_button": [180.0, 28.0], "switch": [72.0, 32.0], "combo_box": [180.0, 36.0], "slider": [200.0, 28.0], "range_slider": [220.0, 28.0], "progress_bar": [200.0, 12.0], "progress_ring": [32.0, 32.0], "spinner": [24.0, 24.0], "calendar": [280.0, 260.0], "time_picker": [160.0, 36.0], "color_picker": [240.0, 180.0], "panel": [320.0, 220.0], "card": [280.0, 160.0], "group_box": [280.0, 160.0], "stack": [240.0, 180.0], "split_view": [480.0, 320.0], "scroll_view": [320.0, 240.0], "tabs": [360.0, 240.0], "breadcrumbs": [320.0, 32.0], "pagination": [240.0, 36.0], "navigation_rail": [72.0, 320.0], "list_view": [240.0, 240.0], "tree_view": [240.0, 280.0], "table_view": [520.0, 300.0], "grid_view": [420.0, 300.0], "command_bar": [480.0, 40.0], "toolbar": [480.0, 40.0], "menu": [220.0, 280.0], "context_menu": [200.0, 220.0], "dialog": [480.0, 320.0], "modal_dialog": [480.0, 320.0], "desktop": [1280.0, 800.0], "application_window": [960.0, 640.0], "desktop_shell": [1280.0, 800.0], "taskbar": [1280.0, 48.0], "dock": [720.0, 72.0], "start_menu": [520.0, 620.0], "app_launcher": [720.0, 540.0], "system_tray": [240.0, 36.0], "notification_center": [380.0, 640.0], "quick_settings": [360.0, 420.0], "widget_panel": [420.0, 640.0], "lock_screen": [1280.0, 800.0], "login_screen": [1280.0, 800.0], "window_switcher": [720.0, 420.0], "virtual_desktop": [1280.0, 800.0], "snap_layout": [640.0, 420.0], "status_bar": [640.0, 28.0], "window_titlebar": [640.0, 40.0], "control_panel": [960.0, 640.0], "file_browser": [960.0, 640.0], "directory_tree": [240.0, 420.0], "file_grid": [640.0, 480.0], "file_table": [640.0, 480.0], "file_preview": [320.0, 360.0], "file_properties": [360.0, 420.0], "file_search": [280.0, 36.0], "file_filter": [220.0, 36.0], "file_transfer_queue": [420.0, 280.0], "archive_manager": [640.0, 420.0], "storage_usage": [320.0, 220.0], "settings_page": [800.0, 600.0], "settings_group": [640.0, 260.0], "settings_row": [640.0, 56.0], "settings_card": [360.0, 160.0], "settings_search": [360.0, 36.0], "settings_action": [180.0, 36.0], "theme_picker": [360.0, 240.0], "accessibility_panel": [640.0, 420.0], "process_table": [680.0, 360.0], "process_tree": [520.0, 360.0], "resource_chart": [360.0, 220.0], "event_log": [680.0, 420.0], "service_list": [620.0, 360.0], "performance_dashboard": [960.0, 640.0], "hardware_tree": [320.0, 480.0], "sensor_dashboard": [800.0, 520.0], "gpu_information": [360.0, 240.0], "battery_monitor": [320.0, 220.0], "driver_properties": [420.0, 320.0], "firewall_rules": [680.0, 420.0], "permission_matrix": [640.0, 420.0], "certificate_viewer": [640.0, 420.0], "security_dashboard": [840.0, 580.0], "network_interface_list": [520.0, 300.0], "wifi_network_list": [420.0, 360.0], "ip_configuration": [440.0, 360.0], "routing_table": [640.0, 320.0], "vpn_connection_list": [480.0, 320.0], "port_monitor": [620.0, 360.0], "disk_list": [520.0, 300.0], "partition_table": [680.0, 360.0], "backup_browser": [640.0, 420.0], "snapshot_browser": [640.0, 420.0], "terminal_view": [720.0, 420.0], "terminal_tabs": [720.0, 460.0], "code_editor": [720.0, 480.0], "diagnostic_list": [520.0, 240.0], "screen_reader_settings": [420.0, 300.0], "magnifier_settings": [420.0, 300.0], "caption_editor": [520.0, 320.0], "color_filter_settings": [420.0, 280.0], "image_viewer": [640.0, 480.0], "video_player": [720.0, 480.0], "audio_player": [420.0, 180.0], "waveform_viewer": [640.0, 220.0], "screen_recorder": [420.0, 280.0], "clock_widget": [180.0, 80.0], "calendar_widget": [280.0, 280.0], "calculator": [280.0, 360.0], "unit_converter": [360.0, 240.0], "task_list": [320.0, 360.0]}
+make CONTAINER_COMPONENTS := frozenset(["panel", "card", "group_box", "stack", "split_view", "scroll_view", "tabs", "navigation_rail", "command_bar", "toolbar", "menu", "context_menu", "dialog", "modal_dialog", "desktop", "application_window", "desktop_shell", "taskbar", "dock", "start_menu", "app_launcher", "system_tray", "notification_center", "quick_settings", "widget_panel", "lock_screen", "login_screen", "window_switcher", "virtual_desktop", "snap_layout", "status_bar", "window_titlebar", "control_panel", "file_browser", "settings_page", "settings_group", "settings_card", "accessibility_panel", "performance_dashboard", "sensor_dashboard", "security_dashboard", "terminal_tabs"])
+make DEFAULT_THEME := {"canvas": "#111820", "surface": "#1B2732", "text": "#F3F5F7", "muted": "#AAB6C2", "accent": "#B9E46D", "border": "#344453", "button_text": "#182012"}
+# class GuiBuilderProjectError(ValueError)
+# Invalid or unsupported RGUI project data.
+# class BuildResult
+# py-ann: executable: Path
+# py-ann: compiler: str
+# py-ann: command: tuple[str, ...]
+# py-ann: stdout: str
+# py-ann: stderr: str
+craft _finite_number(value, field, minimum, maximum) {
+    if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+        # py-stmt: raise GuiBuilderProjectError(f'{field} must be a number')
+    }
+    make result := float(value)
+    if ((not math["isfinite"](result)) or (result < minimum) or (result > maximum)) {
+        # py-stmt: raise GuiBuilderProjectError(f'{field} must be between {minimum:g} and {maximum:g}')
+    }
+    yield result
+}
+
+craft _integer(value, field, minimum, maximum) {
+    if (isinstance(value, bool) or (not isinstance(value, int)) or (not ((minimum <= value) and (value <= maximum)))) {
+        # py-stmt: raise GuiBuilderProjectError(f'{field} must be an integer from {minimum} to {maximum}')
+    }
+    yield value
+}
+
+craft _unique_object(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise GuiBuilderProjectError(f'duplicate JSON property: {key}')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft _hex_color(value, field) {
+    if ((not isinstance(value, str)) or (len(value) != 7) or (value[0] != "#")) {
+        # py-stmt: raise GuiBuilderProjectError(f'{field} must be a #RRGGBB color')
+    }
+    # py-try
+    make _ := int(value[slice_range(1, nothing)], 16)
+    # py-except ValueError
+    # py-stmt: raise GuiBuilderProjectError(f'{field} must be a #RRGGBB color') from exc
+    yield value["upper"]()
+}
+
+craft new_project(title, width, height) {
+    make root := {"id": 1, "parent_id": 0, "component": "application_window", "layout": "absolute", "frame": {"x": 0, "y": 0, "width": width, "height": height}, "min_width": 320, "min_height": 240, "max_width": 1000000, "max_height": 1000000, "gap": 0, "grid_columns": 0, "dock_edge": "none", "visible": true, "enabled": true, "text": "", "on_click": "", "event_message": ""}
+    make project := {"schema": SCHEMA_ID, "document_id": "rgui-app", "root_id": 1, "viewport": {"width": width, "height": height}, "nodes": [root], "metadata": {"title": title, "description": "", "locale": "en", "theme": "custom", "version": "1.0.0"}, "theme": copy["deepcopy"](DEFAULT_THEME)}
+    make _ := validate_project(project)
+    yield project
+}
+
+craft _validate_node(node, index) {
+    make prefix := "nodes[" ++ text(index) ++ "]"
+    if (not isinstance(node, dict)) {
+        # py-stmt: raise GuiBuilderProjectError(f'{prefix} must be an object')
+    }
+    make required := ["id", "parent_id", "component", "layout", "frame", "min_width", "min_height", "max_width", "max_height"]
+    make allowed := bin_op("BitOr", required, ["gap", "grid_columns", "dock_edge", "visible", "enabled", "text", "on_click", "event_message"])
+    make missing := (required - node["keys"]())
+    make extra := (node["keys"]() - allowed)
+    if missing {
+        # py-stmt: raise GuiBuilderProjectError(f"{prefix} misses: {', '.join(sorted(missing))}")
+    }
+    if extra {
+        # py-stmt: raise GuiBuilderProjectError(f"{prefix} contains unknown properties: {', '.join(sorted(extra))}")
+    }
+    make _ := _integer(node["id"], text(prefix) ++ ".id", 1, 4294967295)
+    make _ := _integer(node["parent_id"], text(prefix) ++ ".parent_id", 0, 4294967295)
+    make component := node["component"]
+    if ((not isinstance(component, str)) or (not (component in COMPONENT_NAMES))) {
+        # py-stmt: raise GuiBuilderProjectError(f'{prefix}.component is not in the RGUI component catalogue')
+    }
+    if ((not isinstance(node["layout"], str)) or (not (node["layout"] in ALLOWED_LAYOUTS))) {
+        # py-stmt: raise GuiBuilderProjectError(f'{prefix}.layout is unsupported')
+    }
+    if ((not isinstance(node["frame"], dict)) or (set(node["frame"]) != ["x", "y", "width", "height"])) {
+        # py-stmt: raise GuiBuilderProjectError(f'{prefix}.frame must contain x, y, width and height only')
+    }
+    make frame := node["frame"]
+    make _ := _finite_number(frame["x"], text(prefix) ++ ".frame.x", (-1000000), 1000000)
+    make _ := _finite_number(frame["y"], text(prefix) ++ ".frame.y", (-1000000), 1000000)
+    make _ := _finite_number(frame["width"], text(prefix) ++ ".frame.width", 0, 1000000)
+    make _ := _finite_number(frame["height"], text(prefix) ++ ".frame.height", 0, 1000000)
+    each key in ["min_width", "min_height", "max_width", "max_height"] {
+        make _ := _finite_number(node[key], text(prefix) ++ "." ++ text(key), 0, 1000000)
+    }
+    if ((node["min_width"] > node["max_width"]) or (node["min_height"] > node["max_height"])) {
+        # py-stmt: raise GuiBuilderProjectError(f'{prefix} has inverted size constraints')
+    }
+    make _ := _finite_number(node["get"]("gap", 0), text(prefix) ++ ".gap", 0, MAX_GAP)
+    make _ := _integer(node["get"]("grid_columns", 0), text(prefix) ++ ".grid_columns", 0, MAX_NODES)
+    if ((not isinstance(node["get"]("dock_edge", "none"), str)) or (not (node["get"]("dock_edge", "none") in ALLOWED_DOCK_EDGES))) {
+        # py-stmt: raise GuiBuilderProjectError(f'{prefix}.dock_edge is unsupported')
+    }
+    each key in ["visible", "enabled"] {
+        if ((key in node) and (not isinstance(node[key], bool))) {
+            # py-stmt: raise GuiBuilderProjectError(f'{prefix}.{key} must be boolean')
+        }
+    }
+    make text := node["get"]("text", "")
+    if ((not isinstance(text, str)) or (len(text) > MAX_TEXT)) {
+        # py-stmt: raise GuiBuilderProjectError(f'{prefix}.text must be text up to {MAX_TEXT} characters')
+    }
+    make action := node["get"]("on_click", "")
+    if ((not isinstance(action, str)) or (not (action in ALLOWED_ACTIONS))) {
+        # py-stmt: raise GuiBuilderProjectError(f'{prefix}.on_click is not an allowed action')
+    }
+    make message := node["get"]("event_message", "")
+    if ((not isinstance(message, str)) or (len(message) > MAX_ACTION_MESSAGE)) {
+        # py-stmt: raise GuiBuilderProjectError(f'{prefix}.event_message must be text up to {MAX_ACTION_MESSAGE} characters')
+    }
+    if (action and (not (component in ["button", "icon_button", "toggle_button", "checkbox", "radio_button", "switch", "settings_action", "pagination", "menu", "context_menu"]))) {
+        # py-stmt: raise GuiBuilderProjectError(f'{prefix}.component does not support click actions')
+    }
+}
+
+craft validate_project(project) {
+    if (not isinstance(project, dict)) {
+        # py-stmt: raise GuiBuilderProjectError('project must be an object')
+    }
+    make required := ["schema", "document_id", "root_id", "viewport", "nodes"]
+    make allowed := bin_op("BitOr", required, ["metadata", "theme"])
+    make missing := (required - project["keys"]())
+    make extra := (project["keys"]() - allowed)
+    if missing {
+        # py-stmt: raise GuiBuilderProjectError(f"project misses: {', '.join(sorted(missing))}")
+    }
+    if extra {
+        # py-stmt: raise GuiBuilderProjectError(f"project has unknown properties: {', '.join(sorted(extra))}")
+    }
+    if (project["schema"] != SCHEMA_ID) {
+        # py-stmt: raise GuiBuilderProjectError('unsupported RGUI document schema')
+    }
+    make document_id := project["document_id"]
+    if ((not isinstance(document_id, str)) or (not document_id) or (len(document_id) > 96)) {
+        # py-stmt: raise GuiBuilderProjectError('document_id must contain 1–96 characters')
+    }
+    if ((not isinstance(project["viewport"], dict)) or (set(project["viewport"]) != ["width", "height"])) {
+        # py-stmt: raise GuiBuilderProjectError('viewport must contain width and height')
+    }
+    make width := _finite_number(project["viewport"]["width"], "viewport.width", 1, 1000000)
+    make height := _finite_number(project["viewport"]["height"], "viewport.height", 1, 1000000)
+    make nodes := project["nodes"]
+    if ((not isinstance(nodes, list)) or (not ((1 <= len(nodes)) and (len(nodes) <= MAX_NODES)))) {
+        # py-stmt: raise GuiBuilderProjectError(f'nodes must contain 1–{MAX_NODES} entries')
+    }
+    each _item in enumerate(nodes) {
+        make _ := _validate_node(node, index)
+    }
+    make by_id := {}
+    each node in nodes {
+        if (node["id"] in by_id) {
+            # py-stmt: raise GuiBuilderProjectError(f"duplicate component id: {node['id']}")
+        }
+        # py-assign: by_id[node['id']] = node
+        vary _tmp_assign := node
+    }
+    make root_id := _integer(project["root_id"], "root_id", 1, 4294967295)
+    make root := by_id["get"](root_id)
+    if ((root == nothing) or (root["parent_id"] != 0) or (not (root["component"] in CONTAINER_COMPONENTS))) {
+        # py-stmt: raise GuiBuilderProjectError('root_id must identify a root container with parent_id 0')
+    }
+    each node in nodes {
+        if (node["id"] == root_id) {
+            continue
+        }
+        vary parent := by_id["get"](node["parent_id"])
+        if (parent == nothing) {
+            # py-stmt: raise GuiBuilderProjectError(f"component {node['id']} references missing parent {node['parent_id']}")
+        }
+        if (not (parent["component"] in CONTAINER_COMPONENTS)) {
+            # py-stmt: raise GuiBuilderProjectError(f"component {node['id']} has a non-container parent")
+        }
+        if (node["id"] == node["parent_id"]) {
+            # py-stmt: raise GuiBuilderProjectError(f"component {node['id']} cannot parent itself")
+        }
+    }
+    make seen_ids := [root_id]
+    each node in nodes {
+        if (node["id"] == root_id) {
+            continue
+        }
+        if (not (node["parent_id"] in seen_ids)) {
+            # py-stmt: raise GuiBuilderProjectError(f"parent {node['parent_id']} must be serialized before child {node['id']}")
+        }
+        make _ := seen_ids["add"](node["id"])
+        vary parent := by_id[node["parent_id"]]
+        make edge := node["get"]("dock_edge", "none")
+        if (parent["layout"] == "dock") {
+            if (edge == "none") {
+                # py-stmt: raise GuiBuilderProjectError(f"component {node['id']} needs a dock edge")
+            }
+        } else {
+            if (edge != "none") {
+                # py-stmt: raise GuiBuilderProjectError(f"component {node['id']} has a dock edge outside a dock parent")
+            }
+        }
+    }
+    each parent in nodes {
+        if (parent["layout"] != "dock") {
+            continue
+        }
+        make children := "[node for node in nodes if node['parent_id'] == parent['id']]"
+        make fill := "[index for index, node in enumerate(children) if node.get('dock_edge') == 'fill']"
+        if ((len(fill) > 1) or (fill and (fill[0] != (len(children) - 1)))) {
+            # py-stmt: raise GuiBuilderProjectError(f"dock container {parent['id']} permits one final fill child")
+        }
+    }
+    each node in nodes {
+        make visited := set()
+        vary current := node
+        while current["parent_id"] {
+            make current_id := current["id"]
+            if (current_id in visited) {
+                # py-stmt: raise GuiBuilderProjectError(f'parent cycle detected at component {current_id}')
+            }
+            make _ := visited["add"](current_id)
+            vary parent := by_id["get"](current["parent_id"])
+            if (parent == nothing) {
+                # py-stmt: raise GuiBuilderProjectError(f'component {current_id} references a missing ancestor')
+            }
+            change current := parent
+        }
+    }
+    make metadata := project["get"]("metadata", {})
+    if (not isinstance(metadata, dict)) {
+        # py-stmt: raise GuiBuilderProjectError('metadata must be an object')
+    }
+    if (set(metadata) - ["title", "description", "locale", "theme", "version"]) {
+        # py-stmt: raise GuiBuilderProjectError('metadata contains an unknown property')
+    }
+    each _item in [["title", 160], ["description", 2000], ["locale", 32], ["theme", 96], ["version", 32]] {
+        make value := metadata["get"](key, "")
+        if ((not isinstance(value, str)) or (len(value) > maximum)) {
+            # py-stmt: raise GuiBuilderProjectError(f'metadata.{key} must be text up to {maximum} characters')
+        }
+    }
+    make theme := project["get"]("theme", DEFAULT_THEME)
+    if ((not isinstance(theme, dict)) or (set(theme) != set(DEFAULT_THEME))) {
+        # py-stmt: raise GuiBuilderProjectError('theme must define every RGUI semantic color token')
+    }
+    each _item in theme["items"]() {
+        make _ := _hex_color(value, "theme." ++ text(key))
+    }
+    if ((root["frame"]["width"] <= 0) or (root["frame"]["height"] <= 0)) {
+        # py-stmt: raise GuiBuilderProjectError('root frame dimensions must be positive')
+    }
+    if ((root["frame"]["width"] > width) or (root["frame"]["height"] > height)) {
+        # py-stmt: raise GuiBuilderProjectError('root frame cannot exceed the declared viewport')
+    }
+    yield project
+}
+
+craft load_project(path) {
+    make source := Path(path)
+    # py-try
+    make raw := source["read_text"]("utf-8")
+    make project := json["loads"](raw, _unique_object)
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise GuiBuilderProjectError(f'cannot read RGUI project {source}: {exc}') from exc
+    make _ := validate_project(project)
+    make _ := resolve_project_layout(project)
+    yield project
+}
+
+craft save_project(project, path) {
+    make _ := validate_project(project)
+    make _ := resolve_project_layout(project)
+    make destination := Path(path)
+    make _ := destination["parent"]["mkdir"](true, true)
+    make encoded := (json["dumps"](project, false, 2, true) + "\n")
+    vary temporary_name := nothing
+    # py-try
+    # py-with: tempfile.NamedTemporaryFile('w', encoding='utf-8', newline='\n', dir=destination.parent, prefix=f'.{destination.name}.', suffix='.tmp', delete=False)
+    change temporary_name := stream["name"]
+    make _ := stream["write"](encoded)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary_name, destination)
+    # py-except OSError
+    if temporary_name {
+        # py-try
+        make _ := os["unlink"](temporary_name)
+        # py-except OSError
+        # pass
+    }
+    # py-stmt: raise
+    yield destination
+}
+
+craft _resolve_dimension(preferred, minimum, maximum, available, field) {
+    if (available < minimum) {
+        # py-stmt: raise GuiBuilderProjectError(f'{field} cannot meet its minimum size in this layout')
+    }
+    vary resolved := pick((preferred > 0), preferred, available)
+    change resolved := max(minimum, min(maximum, resolved))
+    if (resolved > available) {
+        # py-stmt: raise GuiBuilderProjectError(f'{field} exceeds the available layout space')
+    }
+    yield resolved
+}
+
+craft resolve_project_layout(project) {
+    # Resolve all nodes using the same six layout rules as the C17 core.
+    make _ := validate_project(project)
+    make nodes := project["nodes"]
+    make by_id := "{node['id']: node for node in nodes}"
+    make root_id := project["root_id"]
+    make viewport := project["viewport"]
+    make frames := {text(root_id): [0.0, 0.0, float(viewport["width"]), float(viewport["height"])]}
+    each parent in nodes {
+        make parent_id := parent["id"]
+        make available := frames["get"](parent_id)
+        if (available == nothing) {
+            continue
+        }
+        make children := "[node for node in nodes if node['parent_id'] == parent_id]"
+        if (not children) {
+            continue
+        }
+        # py-assign: x, y, width, height = available
+        vary _tmp_assign := available
+        make x := _tmp_assign[0]
+        make y := _tmp_assign[1]
+        make width := _tmp_assign[2]
+        make height := _tmp_assign[3]
+        make layout := parent["layout"]
+        make gap := float(parent["get"]("gap", 0))
+        if (layout == "absolute") {
+            each child in children {
+                vary frame := child["frame"]
+                vary child_width := float(frame["width"])
+                vary child_height := float(frame["height"])
+                if (not ((child["min_width"] <= child_width) and (child_width <= child["max_width"]))) {
+                    # py-stmt: raise GuiBuilderProjectError(f"component {child['id']} violates its absolute width limits")
+                }
+                if (not ((child["min_height"] <= child_height) and (child_height <= child["max_height"]))) {
+                    # py-stmt: raise GuiBuilderProjectError(f"component {child['id']} violates its absolute height limits")
+                }
+                # py-assign: frames[child['id']] = (x + float(frame['x']), y + float(frame['y']), child_width, child_height)
+                change _tmp_assign := [(x + float(frame["x"])), (y + float(frame["y"])), child_width, child_height]
+            }
+            continue
+        }
+        if (layout in ["horizontal", "vertical"]) {
+            make horizontal := (layout == "horizontal")
+            make main_available := pick(horizontal, width, height)
+            make cross_available := pick(horizontal, height, width)
+            make total_gaps := (gap * max(0, (len(children) - 1)))
+            vary fixed_total := 0.0
+            vary flexible_count := 0
+            each child in children {
+                make preferred := float(child["frame"][pick(horizontal, "width", "height")])
+                make minimum := float(child[pick(horizontal, "min_width", "min_height")])
+                make maximum := float(child[pick(horizontal, "max_width", "max_height")])
+                if (preferred <= 0) {
+                    change flexible_count := (flexible_count + 1)
+                } else {
+                    change fixed_total := (fixed_total + max(minimum, min(maximum, preferred)))
+                }
+            }
+            if ((fixed_total + total_gaps) > main_available) {
+                # py-stmt: raise GuiBuilderProjectError(f'{layout} container {parent_id} overflows its main axis')
+            }
+            make flexible_size := pick(flexible_count, (((main_available - fixed_total) - total_gaps) / flexible_count), 0.0)
+            vary cursor := pick(horizontal, x, y)
+            each child in children {
+                vary frame := child["frame"]
+                make preferred_main := float(frame[pick(horizontal, "width", "height")])
+                make min_main := float(child[pick(horizontal, "min_width", "min_height")])
+                make max_main := float(child[pick(horizontal, "max_width", "max_height")])
+                make preferred_cross := float(frame[pick(horizontal, "height", "width")])
+                make min_cross := float(child[pick(horizontal, "min_height", "min_width")])
+                make max_cross := float(child[pick(horizontal, "max_height", "max_width")])
+                make main_size := _resolve_dimension(preferred_main, min_main, max_main, pick((preferred_main > 0), main_available, flexible_size), "component " ++ text(child["id"]) ++ " main axis")
+                make cross_size := _resolve_dimension(preferred_cross, min_cross, max_cross, cross_available, "component " ++ text(child["id"]) ++ " cross axis")
+                if horizontal {
+                    # py-assign: frames[child['id']] = (cursor, y, main_size, cross_size)
+                    change _tmp_assign := [cursor, y, main_size, cross_size]
+                } else {
+                    # py-assign: frames[child['id']] = (x, cursor, cross_size, main_size)
+                    change _tmp_assign := [x, cursor, cross_size, main_size]
+                }
+                change cursor := (cursor + (main_size + gap))
+            }
+            continue
+        }
+        if (layout in ["grid", "flow"]) {
+            vary columns := int(parent["get"]("grid_columns", 0))
+            if (columns == 0) {
+                if (layout == "flow") {
+                    make minimum_width := max([160.0, "(float(child['min_width']) for child in children)"])
+                    vary columns := max(1, math["floor"](((width + gap) / (minimum_width + gap))))
+                } else {
+                    vary columns := max(1, math["ceil"](math["sqrt"](len(children))))
+                }
+            }
+            vary columns := min(columns, len(children))
+            make rows := math["ceil"]((len(children) / columns))
+            make horizontal_gaps := (gap * max(0, (columns - 1)))
+            make vertical_gaps := (gap * max(0, (rows - 1)))
+            if ((horizontal_gaps > width) or (vertical_gaps > height)) {
+                # py-stmt: raise GuiBuilderProjectError(f'{layout} container {parent_id} overflows its gap budget')
+            }
+            make cell_width := ((width - horizontal_gaps) / columns)
+            make cell_height := ((height - vertical_gaps) / rows)
+            each _item in enumerate(children) {
+                vary frame := child["frame"]
+                vary child_width := _resolve_dimension(float(frame["width"]), float(child["min_width"]), float(child["max_width"]), cell_width, "component " ++ text(child["id"]) ++ " width")
+                vary child_height := _resolve_dimension(float(frame["height"]), float(child["min_height"]), float(child["max_height"]), cell_height, "component " ++ text(child["id"]) ++ " height")
+                make column := (index % columns)
+                make row := (index // columns)
+                # py-assign: frames[child['id']] = (x + column * (cell_width + gap), y + row * (cell_height + gap), child_width, child_height)
+                change _tmp_assign := [(x + (column * (cell_width + gap))), (y + (row * (cell_height + gap))), child_width, child_height]
+            }
+            continue
+        }
+        if (layout == "dock") {
+            # py-assign: remaining_x, remaining_y = (x, y)
+            change _tmp_assign := [x, y]
+            vary remaining_x := _tmp_assign[0]
+            vary remaining_y := _tmp_assign[1]
+            # py-assign: remaining_width, remaining_height = (width, height)
+            change _tmp_assign := [width, height]
+            vary remaining_width := _tmp_assign[0]
+            vary remaining_height := _tmp_assign[1]
+            each _item in enumerate(children) {
+                make edge := child["dock_edge"]
+                vary frame := child["frame"]
+                make result := [remaining_x, remaining_y, remaining_width, remaining_height]
+                if (edge in ["left", "right"]) {
+                    vary size := _resolve_dimension(float(frame["width"]), float(child["min_width"]), float(child["max_width"]), remaining_width, "component " ++ text(child["id"]) ++ " dock width")
+                    vary cross := _resolve_dimension(0.0, float(child["min_height"]), float(child["max_height"]), remaining_height, "component " ++ text(child["id"]) ++ " dock height")
+                    # py-assign: result[2], result[3] = (size, cross)
+                    change _tmp_assign := [size, cross]
+                    if (edge == "right") {
+                        # py-assign: result[0] = remaining_x + remaining_width - size
+                        change _tmp_assign := ((remaining_x + remaining_width) - size)
+                    }
+                    change remaining_width := (remaining_width - size)
+                    if (edge == "left") {
+                        change remaining_x := (remaining_x + size)
+                    }
+                } else {
+                    if (edge in ["top", "bottom"]) {
+                        vary size := _resolve_dimension(float(frame["height"]), float(child["min_height"]), float(child["max_height"]), remaining_height, "component " ++ text(child["id"]) ++ " dock height")
+                        vary cross := _resolve_dimension(0.0, float(child["min_width"]), float(child["max_width"]), remaining_width, "component " ++ text(child["id"]) ++ " dock width")
+                        # py-assign: result[2], result[3] = (cross, size)
+                        change _tmp_assign := [cross, size]
+                        if (edge == "bottom") {
+                            # py-assign: result[1] = remaining_y + remaining_height - size
+                            change _tmp_assign := ((remaining_y + remaining_height) - size)
+                        }
+                        change remaining_height := (remaining_height - size)
+                        if (edge == "top") {
+                            change remaining_y := (remaining_y + size)
+                        }
+                    } else {
+                        if (edge == "fill") {
+                            # py-assign: result[2] = _resolve_dimension(0.0, float(child['min_width']), float(child['max_width']), remaining_width, f"component {child['id']} fill width")
+                            change _tmp_assign := _resolve_dimension(0.0, float(child["min_width"]), float(child["max_width"]), remaining_width, "component " ++ text(child["id"]) ++ " fill width")
+                            # py-assign: result[3] = _resolve_dimension(0.0, float(child['min_height']), float(child['max_height']), remaining_height, f"component {child['id']} fill height")
+                            change _tmp_assign := _resolve_dimension(0.0, float(child["min_height"]), float(child["max_height"]), remaining_height, "component " ++ text(child["id"]) ++ " fill height")
+                        } else {
+                            # py-stmt: raise GuiBuilderProjectError(f"component {child['id']} has no dock edge")
+                        }
+                    }
+                }
+                # py-assign: frames[child['id']] = tuple(result)
+                change _tmp_assign := tuple(result)
+                if (((index + 1) < len(children)) and (edge != "fill")) {
+                    if (edge in ["left", "right"]) {
+                        if (remaining_width < gap) {
+                            # py-stmt: raise GuiBuilderProjectError(f'dock container {parent_id} has no horizontal gap space')
+                        }
+                        if (edge == "left") {
+                            change remaining_x := (remaining_x + gap)
+                        }
+                        change remaining_width := (remaining_width - gap)
+                    } else {
+                        if (remaining_height < gap) {
+                            # py-stmt: raise GuiBuilderProjectError(f'dock container {parent_id} has no vertical gap space')
+                        }
+                        if (edge == "top") {
+                            change remaining_y := (remaining_y + gap)
+                        }
+                        change remaining_height := (remaining_height - gap)
+                    }
+                }
+            }
+            continue
+        }
+        # py-stmt: raise GuiBuilderProjectError(f'unsupported layout mode: {layout}')
+    }
+    if (len(frames) != len(nodes)) {
+        make missing := sorted((set(by_id) - set(frames)))
+        # py-stmt: raise GuiBuilderProjectError(f'layout could not resolve component IDs: {missing}')
+    }
+    yield frames
+}
+
+# class ProjectHistory
+# Bounded snapshot history. Mutations are recorded before they are applied.
+craft ProjectHistory____init__(self, initial, limit) {
+    if (limit < 1) {
+        # py-stmt: raise ValueError('history limit must be positive')
+    }
+    # py-assign: self.limit = limit
+    vary _tmp_assign := limit
+    # py-ann: self._undo: list[dict[str, Any]] = []
+    # py-ann: self._redo: list[dict[str, Any]] = []
+    make _ := validate_project(initial)
+    make _ := resolve_project_layout(initial)
+    # py-assign: self._current = copy.deepcopy(initial)
+    change _tmp_assign := copy["deepcopy"](initial)
+}
+
+# @property
+craft ProjectHistory__can_undo(self) {
+    yield bool(self["_undo"])
+}
+
+# @property
+craft ProjectHistory__can_redo(self) {
+    yield bool(self["_redo"])
+}
+
+craft ProjectHistory__record(self) {
+    make _ := self["_undo"]["append"](copy["deepcopy"](self["_current"]))
+    if (len(self["_undo"]) > self["limit"]) {
+        # py-stmt: del self._undo[0]
+    }
+    make _ := self["_redo"]["clear"]()
+}
+
+craft ProjectHistory__replace(self, project) {
+    make _ := validate_project(project)
+    make _ := resolve_project_layout(project)
+    make candidate := copy["deepcopy"](project)
+    if record {
+        make _ := self["record"]()
+    }
+    # py-assign: self._current = candidate
+    vary _tmp_assign := candidate
+}
+
+craft ProjectHistory__snapshot(self) {
+    yield copy["deepcopy"](self["_current"])
+}
+
+craft ProjectHistory__undo(self) {
+    if (not self["_undo"]) {
+        yield nothing
+    }
+    make _ := self["_redo"]["append"](copy["deepcopy"](self["_current"]))
+    # py-assign: self._current = self._undo.pop()
+    vary _tmp_assign := self["_undo"]["pop"]()
+    yield self["snapshot"]()
+}
+
+craft ProjectHistory__redo(self) {
+    if (not self["_redo"]) {
+        yield nothing
+    }
+    make _ := self["_undo"]["append"](copy["deepcopy"](self["_current"]))
+    # py-assign: self._current = self._redo.pop()
+    vary _tmp_assign := self["_redo"]["pop"]()
+    yield self["snapshot"]()
+}
+
+craft _c_string(value) {
+    make encoded := value["encode"]("utf-8")
+    make pieces := ["\""]
+    each byte in encoded {
+        if (byte == 34) {
+            make _ := pieces["append"]("\\\"")
+        } else {
+            if (byte == 92) {
+                make _ := pieces["append"]("\\\\")
+            } else {
+                if ((32 <= byte) and (byte <= 126)) {
+                    make _ := pieces["append"](chr(byte))
+                } else {
+                    make _ := pieces["append"]("\\" ++ text(byte))
+                }
+            }
+        }
+    }
+    make _ := pieces["append"]("\"")
+    yield ""["join"](pieces)
+}
+
+craft _enum_name(component) {
+    yield ("RGUI_COMPONENT_" + component["upper"]())
+}
+
+craft generate_app_source(project) {
+    # Generate a self-contained Win32 entry point using the supported RGUI C ABI.
+    make _ := validate_project(project)
+    make nodes := project["nodes"]
+    make root_id := project["root_id"]
+    make root := next("(node for node in nodes if node['id'] == root_id)")
+    make theme := project["get"]("theme", DEFAULT_THEME)
+    make title := project["get"]("metadata", {})["get"]("title", "Reaper Application")
+    make lines := ["/* Generated by Reaper GUI Builder v1. This file is deterministic. */", "#include \"reaper/gui_builder.h\"", "#include \"reaper/gui_builder_win32.h\"", "#include <windows.h>", "#include <stdio.h>", "#include <string.h>", "", "static const RguiNativeThemeV1 APP_THEME = {", "    (uint32_t)sizeof(RguiNativeThemeV1), RGUI_NATIVE_HOST_ABI_V1, 0u,", "    0x" ++ text(theme["canvas"][slice_range(1, nothing)]) ++ "u, 0x" ++ text(theme["surface"][slice_range(1, nothing)]) ++ "u, 0x" ++ text(theme["text"][slice_range(1, nothing)]) ++ "u,", "    0x" ++ text(theme["muted"][slice_range(1, nothing)]) ++ "u, 0x" ++ text(theme["accent"][slice_range(1, nothing)]) ++ "u, 0x" ++ text(theme["border"][slice_range(1, nothing)]) ++ "u,", "    0x" ++ text(theme["button_text"][slice_range(1, nothing)]) ++ "u", "};", "", "static int app_action(void *context, uint32_t node_id, const char *action, const char *message) {", "    (void)context;", "    (void)node_id;", "    if (strcmp(action, \"show-message\") == 0) {", "        MessageBoxA(NULL, message[0] ? message : " ++ text(_c_string(title)) ++ ", " ++ text(_c_string(title)) ++ ", MB_OK | MB_ICONINFORMATION);", "        return 0;", "    }", "    if (strcmp(action, \"close-window\") == 0) {", "        PostQuitMessage(0);", "        return 0;", "    }", "    return 1;", "}", "", "int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, int show_command) {", "    RguiDocument document;", "    RguiNode node;", "    RguiWin32Options options;", "    (void)instance; (void)previous; (void)command_line; (void)show_command;", "    if (rgui_document_init(&document, " ++ text(root_id) ++ "u, " ++ text(_enum_name(root["component"])) ++ ",", "                          " ++ text(float(project["viewport"]["width"])) ++ ", " ++ text(float(project["viewport"]["height"])) ++ ") != RGUI_STATUS_OK) return 2;", "    document.nodes[0].child_layout = RGUI_LAYOUT_" ++ text(root["layout"]["upper"]()) ++ ";", "    document.nodes[0].gap = " ++ text(float(root["get"]("gap", 0))) ++ ";", "    document.nodes[0].grid_columns = " ++ text(int(root["get"]("grid_columns", 0))) ++ "u;"]
+    each node in nodes {
+        if (node["id"] == root_id) {
+            continue
+        }
+        make frame := node["frame"]
+        make _ := lines["extend"](["    if (rgui_node_init(&node, " ++ text(node["id"]) ++ "u, " ++ text(node["parent_id"]) ++ "u, " ++ text(_enum_name(node["component"])) ++ ") != RGUI_STATUS_OK) return 3;", "    node.child_layout = RGUI_LAYOUT_" ++ text(node["layout"]["upper"]()) ++ ";", "    node.frame = (RguiRect){" ++ text(float(frame["x"])) ++ ", " ++ text(float(frame["y"])) ++ ", " ++ text(float(frame["width"])) ++ ", " ++ text(float(frame["height"])) ++ "};", "    node.min_width = " ++ text(float(node["min_width"])) ++ "; node.min_height = " ++ text(float(node["min_height"])) ++ ";", "    node.max_width = " ++ text(float(node["max_width"])) ++ "; node.max_height = " ++ text(float(node["max_height"])) ++ ";", "    node.gap = " ++ text(float(node["get"]("gap", 0))) ++ "; node.grid_columns = " ++ text(int(node["get"]("grid_columns", 0))) ++ "u;", "    node.dock_edge = RGUI_DOCK_" ++ text(node["get"]("dock_edge", "none")["upper"]()) ++ ";", "    node.flags = " ++ text(bin_op("BitOr", pick(node["get"]("visible", true), 1, 0), pick(node["get"]("enabled", true), 2, 0))) ++ "u;", "    (void)snprintf(node.text, sizeof(node.text), \"%s\", " ++ text(_c_string(node["get"]("text", ""))) ++ ");", "    (void)snprintf(node.on_click, sizeof(node.on_click), \"%s\", " ++ text(_c_string(node["get"]("on_click", ""))) ++ ");", "    (void)snprintf(node.event_message, sizeof(node.event_message), \"%s\", " ++ text(_c_string(node["get"]("event_message", ""))) ++ ");", "    if (rgui_document_add(&document, &node) != RGUI_STATUS_OK) return 4;"])
+    }
+    make _ := lines["extend"](["    memset(&options, 0, sizeof(options));", "    options.struct_size = (uint32_t)sizeof(options);", "    options.title = " ++ text(_c_string(title)) ++ ";", "    options.theme = APP_THEME;", "    options.on_action = app_action;", "    options.resizable = 1u;", "    return rgui_win32_run(&document, &options);", "}", ""])
+    yield "\n"["join"](lines)
+}
+
+craft build_windows_executable(project, output_path) {
+    # Compile a generated app with MSVC or a MinGW-w64 compiler; never invokes a shell.
+    make _ := validate_project(project)
+    if (os["name"] == "nt") {
+        vary candidates := pick(compiler, [compiler], ["cl", "gcc", "clang"])
+    } else {
+        vary candidates := pick(compiler, [compiler], ["x86_64-w64-mingw32-gcc"])
+    }
+    make selected := next("(candidate for candidate in candidates if candidate and shutil.which(candidate))", nothing)
+    if (selected == nothing) {
+        make target_hint := pick((os["name"] == "nt"), "MSVC or MinGW-w64", "x86_64-w64-mingw32-gcc")
+        # py-stmt: raise GuiBuilderProjectError(f'Windows executable generation needs {target_hint}; use Export C to create the source on this host')
+    }
+    make root := Path(repository_root)["resolve"]()
+    make output := Path(output_path)["resolve"]()
+    make _ := output["parent"]["mkdir"](true, true)
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-rgui-')
+    make source := (Path(temporary) / "rgui_generated_app.c")
+    make _ := source["write_text"](generate_app_source(project), "utf-8", "\n")
+    make include_dir := (root / "include")
+    make core := ((root / "src") / "gui_builder.c")
+    make win32 := ((root / "src") / "gui_builder_win32.c")
+    if ((not core["is_file"]()) or (not win32["is_file"]())) {
+        # py-stmt: raise GuiBuilderProjectError('the native RGUI sources are missing from this Reaper checkout')
+    }
+    make compiler_name := Path(selected)["name"]["casefold"]()
+    if (compiler_name in ["cl", "cl.exe"]) {
+        vary command := [selected, "/nologo", "/std:c17", "/W4", "/O2", "/I" ++ text(include_dir), str(source), str(core), str(win32), "/Fe:" ++ text(output), "/link", "user32.lib", "gdi32.lib", "/SUBSYSTEM:WINDOWS"]
+    } else {
+        vary command := [selected, "-std=c17", "-O2", "-Wall", "-Wextra", "-Wpedantic", "-D_WIN32_WINNT=0x0601", "-I", str(include_dir), str(source), str(core), str(win32), "-o", str(output), "-mwindows", "-luser32", "-lgdi32", "-lm"]
+    }
+    make completed := subprocess["run"](command, root, true, true, 180, false)
+    if (completed["returncode"] != 0) {
+        make details := (completed["stderr"]["strip"]() or completed["stdout"]["strip"]() or "compiler returned a non-zero exit code")
+        # py-stmt: raise GuiBuilderProjectError(f'native app build failed ({completed.returncode}): {details}')
+    }
+    if (not output["is_file"]()) {
+        # py-stmt: raise GuiBuilderProjectError('compiler reported success but no executable was produced')
+    }
+    yield BuildResult(output, selected, tuple(command), completed["stdout"], completed["stderr"])
+}

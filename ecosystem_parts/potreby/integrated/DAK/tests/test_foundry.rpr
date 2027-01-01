@@ -1,0 +1,105 @@
+# Converted from Python: integrated/DAK/tests/test_foundry.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: from duckos.foundry import build_runbook, collect_foundry_snapshot, write_snapshot
+craft desktop_fixture(memory, cpu) {
+    yield {"schema": "duckos.desktop-audit.v1", "desktop": {"count": 2, "items": []}, "startup": {"count": 1, "entries": []}, "resources": {"memory_used_percent": memory, "cpu_percent": cpu, "memory_total_bytes": 16000, "memory_available_bytes": 8000}, "recommendations": []}
+}
+
+# class FoundrySnapshotTests(unittest.TestCase)
+# @patch('duckos.foundry.detect_runtimes', return_value={'schema': 'duckos.duckbridge-runtimes.v1', 'runtimes': [{'id': 'wine', 'available': True}]})
+# @patch('duckos.foundry.collect_host_inventory', return_value={'schema': 'duckos.hardware-inventory.v1', 'summary': {'total_devices': 3, 'driver_bound': 2, 'driver_missing': 1, 'device_problem': 0}, 'devices': [{'identity_sha256': 'a' * 64, 'status': 'driver_missing'}]})
+# @patch('duckos.foundry.DesktopService')
+craft FoundrySnapshotTests__test_snapshot_correlates_existing_read_only_sources(self, desktop, _inventory, _runtimes) {
+    # py-assign: desktop.return_value.audit.return_value = desktop_fixture()
+    vary _tmp_assign := desktop_fixture()
+    make snapshot := collect_foundry_snapshot()
+    make _ := self["assertEqual"](snapshot["schema"], "duckos.foundry.snapshot.v1")
+    make _ := self["assertEqual"](snapshot["state"], "nominal")
+    make _ := self["assertEqual"](snapshot["metrics"]["devices_total"], 3)
+    make _ := self["assertEqual"](snapshot["metrics"]["compatibility_runtimes"], 1)
+    make _ := self["assertTrue"](snapshot["execution_policy"]["read_only"])
+    make _ := self["assertFalse"](snapshot["execution_policy"]["network_access"])
+    make _ := self["assertFalse"](snapshot["execution_policy"]["arbitrary_user_commands_started"])
+    make _ := self["assertFalse"](snapshot["execution_policy"]["processes_terminated"])
+    make _ := self["assertFalse"](snapshot["execution_policy"]["drivers_changed"])
+    make _ := self["assertFalse"](snapshot["execution_policy"]["external_machinery_control"])
+}
+
+# @patch('duckos.foundry.detect_runtimes', return_value={'runtimes': []})
+# @patch('duckos.foundry.collect_host_inventory', return_value={'summary': {'total_devices': 1, 'driver_missing': 0, 'device_problem': 1}, 'devices': []})
+# @patch('duckos.foundry.DesktopService')
+craft FoundrySnapshotTests__test_snapshot_raises_attention_for_pressure_and_device_faults(self, desktop, _inventory, _runtimes) {
+    # py-assign: desktop.return_value.audit.return_value = desktop_fixture(memory=96.0, cpu=99.0)
+    vary _tmp_assign := desktop_fixture(96.0, 99.0)
+    make snapshot := collect_foundry_snapshot()
+    make _ := self["assertEqual"](snapshot["state"], "critical")
+    make ids := "{item['id'] for item in snapshot['findings']}"
+    make _ := self["assertIn"]("memory-pressure", ids)
+    make _ := self["assertIn"]("cpu-pressure", ids)
+    make _ := self["assertIn"]("device-problems", ids)
+}
+
+# @patch('duckos.foundry.detect_runtimes', side_effect=OSError('not available'))
+# @patch('duckos.foundry.collect_host_inventory', side_effect=OSError('no sysfs'))
+# @patch('duckos.foundry.DesktopService')
+craft FoundrySnapshotTests__test_unavailable_optional_sources_are_reported_without_failing(self, desktop, _inventory, _runtimes) {
+    # py-assign: desktop.return_value.audit.return_value = desktop_fixture()
+    vary _tmp_assign := desktop_fixture()
+    make snapshot := collect_foundry_snapshot()
+    make _ := self["assertEqual"](snapshot["state"], "nominal")
+    make _ := self["assertEqual"](len(snapshot["collection_errors"]), 2)
+    make _ := self["assertEqual"](snapshot["modules"][2]["state"], "unavailable")
+    make _ := self["assertEqual"](snapshot["modules"][3]["state"], "unavailable")
+}
+
+# @patch('duckos.foundry.detect_runtimes', side_effect=AssertionError('must not run'))
+# @patch('duckos.foundry.collect_host_inventory', side_effect=AssertionError('must not run'))
+# @patch('duckos.foundry.DesktopService')
+craft FoundrySnapshotTests__test_optional_collectors_can_be_skipped(self, desktop, _inventory, _runtimes) {
+    # py-assign: desktop.return_value.audit.return_value = desktop_fixture()
+    vary _tmp_assign := desktop_fixture()
+    make snapshot := collect_foundry_snapshot(false, false)
+    make _ := self["assertEqual"](snapshot["modules"][2]["state"], "not_requested")
+    make _ := self["assertEqual"](snapshot["modules"][3]["state"], "not_requested")
+}
+
+craft FoundrySnapshotTests__test_runbook_is_a_manual_checklist_not_an_execution_plan(self) {
+    make runbook := build_runbook("incident", {"captured_at": "2026-11-23T21:00:00Z", "findings": [{"id": "memory-pressure"}]})
+    make _ := self["assertEqual"](runbook["schema"], "duckos.foundry.runbook.v1")
+    make _ := self["assertEqual"](runbook["linked_snapshot"], "2026-11-23T21:00:00Z")
+    make _ := self["assertIn"]("memory-pressure", runbook["open_findings"])
+    make _ := self["assertTrue"](all("(step['execution'] == 'manual_only' for step in runbook['steps'])"))
+    make _ := self["assertTrue"](all("(step['destructive'] is False for step in runbook['steps'])"))
+    make _ := self["assertFalse"](runbook["execution_policy"]["automatic_execution"])
+    # py-with: self.assertRaises(ValueError)
+    make _ := build_runbook("unknown")
+}
+
+craft FoundrySnapshotTests__test_report_export_uses_exclusive_create_and_never_overwrites(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make target := (Path(temporary) / "report.json")
+    make snapshot := {"schema": "duckos.foundry.snapshot.v1", "value": 7}
+    make result := write_snapshot(target, snapshot)
+    make _ := self["assertEqual"](result["overwritten"], false)
+    make _ := self["assertEqual"](json["loads"](target["read_text"]("utf-8")), snapshot)
+    # py-with: self.assertRaises(FileExistsError)
+    make _ := write_snapshot(target, snapshot)
+    if hasattr(target, "symlink_to") {
+        make link := (Path(temporary) / "report-link.json")
+        # py-try
+        make _ := link["symlink_to"](target)
+        # py-except (OSError, NotImplementedError)
+        # pass
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

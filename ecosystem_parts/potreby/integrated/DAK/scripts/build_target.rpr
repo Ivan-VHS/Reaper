@@ -1,0 +1,128 @@
+# Converted from Python: integrated/DAK/scripts/build_target.py
+# Target language: Reaper (.rpr)
+
+# Run only a validated, enabled, repository-local DAK OS target builder.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from validate_targets import DEFAULT_MATRIX, DEFAULT_SCHEMA, ValidationFailure, load_json_compatible_yaml, load_schema, safe_repo_path, sha256_file, validate_matrix
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--target-id", true)
+    make _ := parser["add_argument"]("--matrix", Path, DEFAULT_MATRIX)
+    make _ := parser["add_argument"]("--schema", Path, DEFAULT_SCHEMA)
+    make args := parser["parse_args"](argv)
+    # py-try
+    make matrix := load_json_compatible_yaml(args["matrix"])
+    make schema := load_schema(args["schema"])
+    make toolchain_lock := json["loads"](((ROOT / "devices") / "toolchain.lock.json")["read_text"]("utf-8"))
+    make evidence_raw := os["environ"]["get"]("DAK_TOOLCHAIN_EVIDENCE")
+    if (not evidence_raw) {
+        # py-stmt: raise ValidationFailure('DAK_TOOLCHAIN_EVIDENCE is required; run verify_toolchain.py --write-evidence first')
+    }
+    make toolchain_evidence_path := Path(evidence_raw)["resolve"]()
+    make toolchain_evidence := json["loads"](toolchain_evidence_path["read_text"]("utf-8"))
+    # py-except (ValidationFailure, OSError, json.JSONDecodeError)
+    emit "ERROR: cannot load build contract/toolchain evidence: " ++ text(exc)
+    yield 2
+    # py-assign: errors, warnings = validate_matrix(matrix, schema, ROOT)
+    vary _tmp_assign := validate_matrix(matrix, schema, ROOT)
+    make errors := _tmp_assign[0]
+    make warnings := _tmp_assign[1]
+    each warning in warnings {
+        emit "WARNING: " ++ text(warning)
+    }
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    make matches := "[item for item in matrix['targets'] if item['id'] == args.target_id]"
+    if (len(matches) != 1) {
+        emit "ERROR: target " ++ text(args["target_id"]) ++ " is not present exactly once"
+        yield 2
+    }
+    make target := matches[0]
+    if ((target["get"]("enabled") != true) or (target["get"]("support_status") != "supported")) {
+        emit "ERROR: target " ++ text(args["target_id"]) ++ " is disabled or not qualified; refusing to build"
+        yield 2
+    }
+    make build := target["build"]
+    make output_dir := safe_repo_path(ROOT, build["output_directory"])
+    make entrypoint := safe_repo_path(ROOT, build["entrypoint"])
+    if (output_dir == ROOT) {
+        emit "ERROR: target output directory cannot be the repository root"
+        yield 1
+    }
+    if output_dir["exists"]() {
+        if output_dir["is_dir"]() {
+            make _ := shutil["rmtree"](output_dir)
+        } else {
+            make _ := output_dir["unlink"]()
+        }
+    }
+    make _ := output_dir["mkdir"](true, false)
+    make command := pick((build["entrypoint_type"] == "python"), [sys["executable"], str(entrypoint)], ["bash", str(entrypoint)])
+    make _ := command["extend"](["--target-id", target["id"], "--output-dir", str(output_dir)])
+    make profile_digest := hashlib["sha256"](json["dumps"](target, true, [",", ":"])["encode"]("utf-8"))["hexdigest"]()
+    make environment := os["environ"]["copy"]()
+    make _ := environment["update"]({"DAK_TARGET_ID": target["id"], "DAK_TARGET_OUTPUT_DIR": str(output_dir), "DAK_TARGET_PROFILE_SHA256": profile_digest, "DAK_SOURCE_COMMIT": os["environ"]["get"]("GITHUB_SHA", "local-uncommitted")})
+    make result := subprocess["run"](command, ROOT, environment, false)
+    if result["returncode"] {
+        emit "ERROR: target builder exited with status " ++ text(result["returncode"])
+        yield result["returncode"]
+    }
+    make artifacts := []
+    each raw in build["expected_outputs"] {
+        make relative := PurePosixPath(raw)
+        if (relative["is_absolute"]() or (".." in relative["parts"])) {
+            emit "ERROR: unsafe expected output path " ++ text(raw)
+            yield 1
+        }
+        make unresolved := (output_dir / Path())
+        if unresolved["is_symlink"]() {
+            emit "ERROR: expected output cannot be a symlink: " ++ text(unresolved)
+            yield 1
+        }
+        make output := unresolved["resolve"]()
+        # py-try
+        make _ := output["relative_to"](output_dir["resolve"]())
+        # py-except ValueError
+        emit "ERROR: output path escapes target output directory: " ++ text(raw)
+        yield 1
+        if (not output["is_file"]()) {
+            emit "ERROR: expected output missing or not a regular file: " ++ text(output)
+            yield 1
+        }
+        make _ := artifacts["append"]({"path": relative["as_posix"](), "size_bytes": output["stat"]()["st_size"], "sha256": sha256_file(output)})
+    }
+    make flashable := (target["flash_prerequisites"]["installable"] == true)
+    make provenance := {"schema": "dak.os-build-provenance.v1", "product": "DAK ANTHEM", "target": {"id": target["id"], "device": target["device"], "support_status": target["support_status"], "flashable": flashable, "signing_policy": target["boot"]["signing_policy"]}, "source": {"repository": os["environ"]["get"]("GITHUB_REPOSITORY", "local"), "commit": environment["DAK_SOURCE_COMMIT"], "ref": os["environ"]["get"]("GITHUB_REF", "local"), "workflow": os["environ"]["get"]("GITHUB_WORKFLOW", "local"), "run_id": os["environ"]["get"]("GITHUB_RUN_ID", "local"), "target_profile_sha256": profile_digest, "toolchain_lock_sha256": sha256_file(((ROOT / "devices") / "toolchain.lock.json"))}, "toolchain": {"evidence_file_sha256": sha256_file(toolchain_evidence_path), "evidence": toolchain_evidence, "locked_versions": toolchain_lock["tools"], "pinned_actions": "{name: {'version': item['version'], 'commit': item['commit']} for name, item in toolchain_lock['actions'].items()}", "runner": toolchain_lock["runner"], "builder": build["entrypoint"], "builder_sha256": sha256_file(entrypoint)}, "inputs": {"required_blobs": target["required_blobs"], "manifest_files": target["manifest_files"]}, "artifacts": artifacts, "release_channel": pick(flashable, "device-release", "development-only")}
+    make provenance_path := (output_dir / "BUILD_PROVENANCE.json")
+    make _ := provenance_path["write_text"]((json["dumps"](provenance, 2, true) + "\n"), "utf-8")
+    vary marker_path := nothing
+    if (not flashable) {
+        change marker_path := (output_dir / "FLASHING_DISABLED.txt")
+        make _ := marker_path["write_text"]("DEVELOPMENT-ONLY. NOT FLASHABLE. Device-specific boot, partition, signing and recovery gates are not satisfied.\n", "utf-8")
+    }
+    make checksum_paths := ("[output_dir / item['path'] for item in artifacts]" + [provenance_path])
+    if (marker_path != nothing) {
+        make _ := checksum_paths["append"](marker_path)
+    }
+    make lines := "[f'{sha256_file(path)}  {path.relative_to(output_dir).as_posix()}' for path in checksum_paths]"
+    make _ := (output_dir / "SHA256SUMS")["write_text"](("\n"["join"](lines) + "\n"), "utf-8")
+    emit "Built and audited " ++ text(len(artifacts)) ++ " output(s) for " ++ text(target["id"]) ++ "."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

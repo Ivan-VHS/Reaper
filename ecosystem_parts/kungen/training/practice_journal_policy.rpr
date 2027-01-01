@@ -1,0 +1,75 @@
+# KUNGEN practice journal — pure session policy.
+# The host adapter remains responsible for current-date acquisition, UUIDs,
+# JSONL serialization, filesystem permissions, append-only writes and reads.
+
+export make KUNGEN_PRACTICE_SCHEMA := "kungen.practice-session.v1"
+export make KUNGEN_PRACTICE_MAX_MINUTES := 360
+export make KUNGEN_PRACTICE_FOCUS_AREAS := [
+    "kihon", "kata", "bunkai", "kumite", "footwork",
+    "mobility", "conditioning", "reflection", "other"
+]
+export make KUNGEN_PRACTICE_MODES := ["solo", "supervised"]
+
+export craft kungen_practice_digits_valid(value) {
+    when kind(value) != "text" or size(value) == 0 { yield false }
+    make digits := "0123456789"
+    vary index := 0
+    loop while index < size(value) {
+        when not contains(digits, value[index]) { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft kungen_practice_leap_year(year) {
+    yield year % 400 == 0 or (year % 4 == 0 and year % 100 != 0)
+}
+
+export craft kungen_practice_date_valid(value) {
+    when kind(value) != "text" or trim(value) != value { yield false }
+    make parts := split(value, "-")
+    when size(parts) != 3 { yield false }
+    when size(parts[0]) != 4 or size(parts[1]) != 2 or size(parts[2]) != 2 {
+        yield false
+    }
+    when not kungen_practice_digits_valid(parts[0]) or
+         not kungen_practice_digits_valid(parts[1]) or
+         not kungen_practice_digits_valid(parts[2]) { yield false }
+
+    make year := to_int(parts[0])
+    make month := to_int(parts[1])
+    make day := to_int(parts[2])
+    when year < 1 or year > 9999 or month < 1 or month > 12 or day < 1 {
+        yield false
+    }
+
+    make month_days := [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+    vary maximum_day := month_days[month - 1]
+    when month == 2 and kungen_practice_leap_year(year) {
+        change maximum_day := 29
+    }
+    yield day <= maximum_day
+}
+
+export craft kungen_practice_session_decision(duration_minutes, focus, notes, session_date, mode) {
+    when kind(duration_minutes) != "number" or duration_minutes % 1 != 0 {
+        yield [false, "KUNGEN-PRACTICE-E001: duration must be an integer"]
+    }
+    when duration_minutes < 1 or duration_minutes > KUNGEN_PRACTICE_MAX_MINUTES {
+        yield [false, "KUNGEN-PRACTICE-E002: duration must be between 1 and 360 minutes"]
+    }
+    when kind(focus) != "text" or
+         not contains(KUNGEN_PRACTICE_FOCUS_AREAS, focus) {
+        yield [false, "KUNGEN-PRACTICE-E003: unknown focus area"]
+    }
+    when kind(mode) != "text" or not contains(KUNGEN_PRACTICE_MODES, mode) {
+        yield [false, "KUNGEN-PRACTICE-E004: mode must be solo or supervised"]
+    }
+    when kind(notes) != "text" or size(notes) > 2000 {
+        yield [false, "KUNGEN-PRACTICE-E005: notes must be text of at most 2000 characters"]
+    }
+    when not kungen_practice_date_valid(session_date) {
+        yield [false, "KUNGEN-PRACTICE-E006: date must be a valid YYYY-MM-DD calendar date"]
+    }
+    yield [true, session_date]
+}

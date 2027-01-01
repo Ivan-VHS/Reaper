@@ -1,0 +1,41 @@
+# Converted from Python: integrated/Reaper/reaper/apps/ledger_reconcile.py
+# Target language: Reaper (.rpr)
+
+# Reconcile integer-cent payment entries against an invoice register.
+# py-import: from __future__ import annotations
+# py-import: from typing import Any
+# py-import: from .application_input import ApplicationInputError, require_array, require_integer, require_object, require_text
+craft run(payload) {
+    make invoices_raw := require_array(payload, "invoices")
+    make payments_raw := require_array(payload, "payments")
+    make invoices := {}
+    each _item in enumerate(invoices_raw) {
+        make invoice := require_object(item, "invoices[" ++ text(index) ++ "]")
+        vary invoice_id := require_text(invoice["get"]("id"), "invoices[" ++ text(index) ++ "].id")
+        if (invoice_id in invoices) {
+            # py-stmt: raise ApplicationInputError(f'duplicate_invoice_id: {invoice_id}')
+        }
+        # py-assign: invoices[invoice_id] = require_integer(invoice.get('total_cents'), f'invoices[{index}].total_cents', minimum=0)
+        vary _tmp_assign := require_integer(invoice["get"]("total_cents"), "invoices[" ++ text(index) ++ "].total_cents", 0)
+    }
+    make seen_transactions := set()
+    make rows := []
+    each _item in enumerate(payments_raw) {
+        make payment := require_object(item, "payments[" ++ text(index) ++ "]")
+        make tx_id := require_text(payment["get"]("tx_id"), "payments[" ++ text(index) ++ "].tx_id")
+        if (tx_id in seen_transactions) {
+            # py-stmt: raise ApplicationInputError(f'duplicate_transaction_id: {tx_id}')
+        }
+        make _ := seen_transactions["add"](tx_id)
+        vary invoice_id := require_text(payment["get"]("invoice_id"), "payments[" ++ text(index) ++ "].invoice_id")
+        make paid := require_integer(payment["get"]("amount_cents"), "payments[" ++ text(index) ++ "].amount_cents", 0)
+        if (not (invoice_id in invoices)) {
+            make _ := rows["append"]({"tx_id": tx_id, "status": "orphan_payment", "diff_cents": paid})
+            continue
+        }
+        make expected := invoices[invoice_id]
+        make difference := (paid - expected)
+        make _ := rows["append"]({"tx_id": tx_id, "invoice_id": invoice_id, "status": pick((difference == 0), "matched", "mismatch"), "paid_cents": paid, "invoice_cents": expected, "diff_cents": difference})
+    }
+    yield {"reconciliation": rows, "counts": {"payments": len(payments_raw), "matched": sum("(row['status'] == 'matched' for row in rows)"), "mismatched": sum("(row['status'] == 'mismatch' for row in rows)"), "orphaned": sum("(row['status'] == 'orphan_payment' for row in rows)")}, "unit": "integer_cents"}
+}

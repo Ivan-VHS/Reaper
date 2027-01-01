@@ -1,0 +1,270 @@
+# Converted from Python: integrated/Reaper/reaper/modniy.py
+# Target language: Reaper (.rpr)
+
+# Validation primitives for the Modniy local service fabric.
+#
+# This module validates contracts only. It does not open transports, start peer
+# processes, grant capabilities, access repositories or invoke domain operations.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make REGISTRY_SCHEMA := "ivan-vhs.modniy.registry/v1"
+make MESSAGE_SCHEMA := "ivan-vhs.modniy.message/v1"
+make MAX_MESSAGE_BYTES := 1048576
+make MAX_REGISTRY_BYTES := ((4 * 1024) * 1024)
+make _ALLOWED_TRANSPORTS := ["stdio", "unix-domain-socket", "windows-named-pipe"]
+make _ALLOWED_EFFECTS := ["filesystem.read", "filesystem.write", "process.spawn", "network.connect", "device.read", "device.write", "package.install"]
+make _ALLOWED_MATURITY := ["planned", "specified_only", "implemented", "verified"]
+make _ID := re["compile"]("^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$")
+make _CONTRACT := re["compile"]("^org\\.ivanvhs\\.modniy\\.[a-z0-9.-]+/[0-9]+\\.[0-9]+$")
+make _SHA := re["compile"]("^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
+make _SHA256 := re["compile"]("^[0-9a-f]{64}$")
+make _REPOSITORY := re["compile"]("^Ivan-VHS/[A-Za-z0-9_.-]+$")
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make DEFAULT_REGISTRY := (((ROOT / "platform") / "modniy") / "registry.v1.json")
+# class ModniyValidationError(ValueError)
+# Raised when a Modniy registry or message violates its v1 contract.
+craft _require(condition, message) {
+    if (not condition) {
+        # py-stmt: raise ModniyValidationError(message)
+    }
+}
+
+craft _is_int(value) {
+    yield (isinstance(value, int) and (not isinstance(value, bool)))
+}
+
+craft _load_json(path) {
+    # py-try
+    if (path["is_symlink"]() or (not path["is_file"]())) {
+        # py-stmt: raise ValueError('registry must be a regular non-symlink file')
+    }
+    make raw := path["read_bytes"]()
+    if (len(raw) > MAX_REGISTRY_BYTES) {
+        # py-stmt: raise ValueError(f'registry exceeds {MAX_REGISTRY_BYTES} bytes')
+    }
+    yield json["loads"](raw["decode"]("utf-8"), _unique_object, _reject_constant)
+    # py-except (OSError, UnicodeError, json.JSONDecodeError, ValueError)
+    # py-stmt: raise ModniyValidationError(f'cannot load JSON from {path}: {error}') from error
+}
+
+craft _unique_object(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise ValueError(f'duplicate JSON key: {key}')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft _reject_constant(value) {
+    # py-stmt: raise ValueError(f'non-finite JSON constant is not permitted: {value}')
+}
+
+craft load_registry(path) {
+    make value := _load_json(Path(path))
+    make _ := _require(isinstance(value, dict), "registry root must be an object")
+    make _ := validate_registry(value)
+    yield value
+}
+
+craft validate_registry(registry) {
+    # Validate the full registry, including provider uniqueness and dependency cycles.
+    make _ := _require(isinstance(registry, dict), "registry root must be an object")
+    make required_root := ["schema", "version", "coordinator", "repositories", "policy", "limits", "modules"]
+    make _ := _require((set(registry) == required_root), "registry contains missing or unknown top-level fields")
+    make _ := _require((registry["schema"] == REGISTRY_SCHEMA), "unsupported registry schema: " ++ text(registry["schema"]))
+    make _ := _require((registry["version"] == "1.0.0"), "unsupported Modniy registry version")
+    make coordinator := registry["coordinator"]
+    make _ := _require(isinstance(coordinator, dict), "coordinator must be an object")
+    make _ := _require((coordinator == {"project": "Reaper", "repository": "Ivan-VHS/Reaper", "role": "shared-contract-and-policy-coordinator"}), "Reaper must remain the shared-contract and policy coordinator")
+    make repositories := registry["repositories"]
+    make _ := _require((isinstance(repositories, list) and repositories), "repositories must be a non-empty array")
+    make _ := _require(all("(isinstance(item, str) and _REPOSITORY.fullmatch(item) for item in repositories)"), "invalid repository identifier")
+    make _ := _require((len(repositories) == len(set(repositories))), "duplicate repository identifier")
+    make allowed_repositories := ["Ivan-VHS/DAK", "Ivan-VHS/Reaper", "Ivan-VHS/Pytyliki", "Ivan-VHS/VentuSample", "Ivan-VHS/OPlague", "Ivan-VHS/Kaskad", "Ivan-VHS/Ynifed", "Ivan-VHS/MEMENTO", "Ivan-VHS/SAM", "Ivan-VHS/Kungen"]
+    make _ := _require((set(repositories) == allowed_repositories), "Modniy repository inventory differs from the approved ten-repository portfolio")
+    make policy := registry["policy"]
+    make _ := _require(isinstance(policy, dict), "policy must be an object")
+    make expected_policy := {"local_only": true, "remote_transport": false, "automatic_start": false, "dynamic_code_loading": false, "unknown_contracts": "reject", "default_effects": [], "explicit_host_grants_required": true, "durable_delivery_guaranteed": false, "hidden_telemetry": false}
+    make _ := _require((policy == expected_policy), "unsafe or unsupported Modniy security policy")
+    make global_limits := registry["limits"]
+    make _ := _require(isinstance(global_limits, dict), "global limits must be an object")
+    make _ := _require((set(global_limits) == ["max_message_bytes", "max_queue_capacity", "max_inflight"]), "unknown global limit")
+    make _ := _check_int_range(global_limits["max_message_bytes"], 1, MAX_MESSAGE_BYTES, "max_message_bytes")
+    make _ := _check_int_range(global_limits["max_queue_capacity"], 1, 4096, "max_queue_capacity")
+    make _ := _check_int_range(global_limits["max_inflight"], 1, 256, "max_inflight")
+    make modules := registry["modules"]
+    make _ := _require((isinstance(modules, list) and modules), "modules must be a non-empty array")
+    make allowed_fields := ["id", "repository", "role", "maturity", "provides", "requires", "transports", "effects", "enabled_by_default", "approval_required", "limits", "evidence", "summary"]
+    make modules_by_id := {}
+    make provider_by_contract := {}
+    each module in modules {
+        make _ := _require(isinstance(module, dict), "every module descriptor must be an object")
+        make _ := _require((set(module) == allowed_fields), "module fields mismatch for " ++ text(module["get"]("id", "<unknown>")))
+        make module_id := module["id"]
+        make _ := _require((isinstance(module_id, str) and _ID["fullmatch"](module_id)), "invalid module id: " ++ text(module_id))
+        make _ := _require((not (module_id in modules_by_id)), "duplicate module id: " ++ text(module_id))
+        # py-assign: modules_by_id[module_id] = module
+        vary _tmp_assign := module
+        make repository := module["repository"]
+        make _ := _require((isinstance(repository, str) and (repository in allowed_repositories)), text(module_id) ++ ": unknown repository owner")
+        make _ := _require((isinstance(module["role"], str) and ((1 <= len(module["role"])) and (len(module["role"]) <= 64))), text(module_id) ++ ": invalid role")
+        make _ := _require((module["maturity"] in _ALLOWED_MATURITY), text(module_id) ++ ": invalid maturity")
+        make _ := _require((module["enabled_by_default"] == false), text(module_id) ++ ": services must remain disabled by default")
+        make _ := _require(isinstance(module["approval_required"], bool), text(module_id) ++ ": approval_required must be boolean")
+        each field in ["provides", "requires"] {
+            make values := module[field]
+            make _ := _require(isinstance(values, list), text(module_id) ++ ": " ++ text(field) ++ " must be an array")
+            make _ := _require(all("(isinstance(value, str) and _CONTRACT.fullmatch(value) for value in values)"), text(module_id) ++ ": invalid contract in " ++ text(field))
+            make _ := _require((len(values) == len(set(values))), text(module_id) ++ ": duplicate contract in " ++ text(field))
+        }
+        each contract in module["provides"] {
+            make _ := _require((not (contract in provider_by_contract)), "contract has multiple owners: " ++ text(contract))
+            # py-assign: provider_by_contract[contract] = module_id
+            change _tmp_assign := module_id
+        }
+        make transports := module["transports"]
+        make _ := _require((isinstance(transports, list) and transports), text(module_id) ++ ": at least one transport is required")
+        make _ := _require(all("(item in _ALLOWED_TRANSPORTS for item in transports)"), text(module_id) ++ ": unsupported or remote transport")
+        make _ := _require((len(transports) == len(set(transports))), text(module_id) ++ ": duplicate transport")
+        make effects := module["effects"]
+        make _ := _require(isinstance(effects, list), text(module_id) ++ ": effects must be an array")
+        make _ := _require(all("(item in _ALLOWED_EFFECTS for item in effects)"), text(module_id) ++ ": unknown host effect")
+        make _ := _require((len(effects) == len(set(effects))), text(module_id) ++ ": duplicate host effect")
+        if effects {
+            make _ := _require((module["approval_required"] == true), text(module_id) ++ ": host effects require explicit approval")
+        }
+        make limits := module["limits"]
+        make _ := _require(isinstance(limits, dict), text(module_id) ++ ": limits must be an object")
+        make _ := _require((set(limits) == ["max_message_bytes", "queue_capacity", "max_inflight"]), text(module_id) ++ ": unknown limit")
+        make _ := _check_int_range(limits["max_message_bytes"], 1, global_limits["max_message_bytes"], text(module_id) ++ ".max_message_bytes")
+        make _ := _check_int_range(limits["queue_capacity"], 1, global_limits["max_queue_capacity"], text(module_id) ++ ".queue_capacity")
+        make _ := _check_int_range(limits["max_inflight"], 1, global_limits["max_inflight"], text(module_id) ++ ".max_inflight")
+        make _ := _validate_evidence(module)
+    }
+    each module in modules {
+        each contract in module["requires"] {
+            make _ := _require((contract in provider_by_contract), text(module["id"]) ++ ": unresolved required contract " ++ text(contract))
+            make _ := _require((provider_by_contract[contract] != module["id"]), text(module["id"]) ++ ": module cannot require its own contract")
+        }
+    }
+    make _ := _validate_dependency_graph(modules_by_id, provider_by_contract)
+}
+
+craft _check_int_range(value, minimum, maximum, name) {
+    make _ := _require((_is_int(value) and ((minimum <= value) and (value <= maximum))), text(name) ++ " must be an integer in [" ++ text(minimum) ++ ", " ++ text(maximum) ++ "]")
+}
+
+craft _validate_evidence(module) {
+    make evidence := module["evidence"]
+    make maturity := module["maturity"]
+    if (maturity in ["planned", "specified_only"]) {
+        make _ := _require((evidence == nothing), text(module["id"]) ++ ": planned/specification-only modules cannot claim implementation evidence")
+        yield nothing
+    }
+    make _ := _require(isinstance(evidence, dict), text(module["id"]) ++ ": implementation maturity requires evidence")
+    make required := ["source_path", "test_path", "checks", "source_commit", "artifact_sha256"]
+    make _ := _require((set(evidence) == required), text(module["id"]) ++ ": evidence fields mismatch")
+    make _ := _require((isinstance(evidence["source_path"], str) and evidence["source_path"]), text(module["id"]) ++ ": source_path is required")
+    make _ := _require((isinstance(evidence["test_path"], str) and evidence["test_path"]), text(module["id"]) ++ ": test_path is required")
+    make checks := evidence["checks"]
+    make _ := _require((isinstance(checks, list) and checks and all("(isinstance(item, str) and item for item in checks)")), text(module["id"]) ++ ": executed check identifiers are required")
+    if (maturity == "verified") {
+        make _ := _require((isinstance(evidence["source_commit"], str) and _SHA["fullmatch"](evidence["source_commit"])), text(module["id"]) ++ ": verified maturity requires an immutable source commit")
+        make _ := _require((isinstance(evidence["artifact_sha256"], str) and _SHA256["fullmatch"](evidence["artifact_sha256"])), text(module["id"]) ++ ": verified maturity requires an artifact digest")
+    }
+}
+
+craft _validate_dependency_graph(modules_by_id, provider_by_contract) {
+    make graph := "{module_id: set() for module_id in modules_by_id}"
+    each _item in modules_by_id["items"]() {
+        each contract in module["requires"] {
+            make _ := graph[module_id]["add"](provider_by_contract[contract])
+        }
+    }
+    make visiting := set()
+    make visited := set()
+    craft visit(module_id) {
+        make _ := _require((not (module_id in visiting)), "service dependency cycle detected at " ++ text(module_id))
+        if (module_id in visited) {
+            yield nothing
+        }
+        make _ := visiting["add"](module_id)
+        each dependency in graph[module_id] {
+            make _ := visit(dependency)
+        }
+        make _ := visiting["remove"](module_id)
+        make _ := visited["add"](module_id)
+    }
+
+    each module_id in graph {
+        make _ := visit(module_id)
+    }
+}
+
+craft validate_message(message) {
+    # Validate one JSON message envelope without dispatching it.
+    make _ := _require(isinstance(message, dict), "message must be an object")
+    make allowed := ["schema", "message_id", "kind", "source", "target", "contract", "correlation_id", "trace_id", "created_ms", "deadline_ms", "payload"]
+    make required := ["schema", "message_id", "kind", "source", "target", "contract", "created_ms", "payload"]
+    make _ := _require(required["issubset"](message), "message is missing required fields")
+    make _ := _require(set(message)["issubset"](allowed), "message contains unknown fields")
+    make _ := _require((message["schema"] == MESSAGE_SCHEMA), "unsupported message schema")
+    make _ := _require((isinstance(message["message_id"], str) and ((1 <= len(message["message_id"])) and (len(message["message_id"]) <= 128))), "invalid message_id")
+    make _ := _require(bool(re["fullmatch"]("[A-Za-z0-9][A-Za-z0-9._:-]*", message["message_id"])), "invalid message_id")
+    make _ := _require((message["kind"] in ["request", "response", "event", "progress", "cancel"]), "unsupported message kind")
+    make _ := _require((isinstance(message["source"], str) and _ID["fullmatch"](message["source"])), "invalid source service id")
+    make _ := _require((isinstance(message["target"], str) and _ID["fullmatch"](message["target"])), "invalid target service id")
+    make _ := _require((isinstance(message["contract"], str) and _CONTRACT["fullmatch"](message["contract"])), "invalid contract id")
+    make _ := _require((_is_int(message["created_ms"]) and (message["created_ms"] >= 0)), "created_ms must be a non-negative integer")
+    if ("deadline_ms" in message) {
+        make _ := _require((_is_int(message["deadline_ms"]) and (message["deadline_ms"] >= message["created_ms"])), "deadline_ms must be an integer not earlier than created_ms")
+    }
+    if (message["kind"] in ["response", "progress", "cancel"]) {
+        make _ := _require(("correlation_id" in message), text(message["kind"]) ++ " message requires correlation_id")
+    }
+    each field in ["correlation_id", "trace_id"] {
+        if (field in message) {
+            make value := message[field]
+            make _ := _require((isinstance(value, str) and ((1 <= len(value)) and (len(value) <= 128))), "invalid " ++ text(field))
+            make _ := _require(bool(re["fullmatch"]("[A-Za-z0-9][A-Za-z0-9._:-]*", value)), "invalid " ++ text(field))
+        }
+    }
+    make _ := _require(isinstance(message["payload"], dict), "payload must be a JSON object")
+    make _ := _require((len(message["payload"]) <= 128), "payload contains too many top-level properties")
+    # py-try
+    make encoded := json["dumps"](message, false, [",", ":"], false)["encode"]("utf-8")
+    # py-except (TypeError, ValueError, UnicodeError)
+    # py-stmt: raise ModniyValidationError(f'message is not valid bounded JSON: {error}') from error
+    make _ := _require((_is_int(max_bytes) and (max_bytes > 0)), "max_bytes must be a positive integer")
+    make _ := _require((len(encoded) <= max_bytes), "message exceeds the " ++ text(max_bytes) ++ "-byte limit")
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Validate the Modniy local service registry.")
+    make _ := parser["add_argument"]("command", ["validate"], "read-only validation command")
+    make _ := parser["add_argument"]("--registry", Path, DEFAULT_REGISTRY, "path to registry.v1.json")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make registry := load_registry(args["registry"])
+    # py-except ModniyValidationError
+    emit "Modniy validation failed: " ++ text(error)
+    yield 2
+    make module_count := len(registry["modules"])
+    make contract_count := sum("(len(module['provides']) for module in registry['modules'])")
+    emit "Modniy registry valid: " ++ text(module_count) ++ " modules, " ++ text(contract_count) ++ " provided contracts."
+    emit "Validation only; no peer process was started and no capability was granted."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

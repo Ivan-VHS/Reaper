@@ -1,0 +1,77 @@
+# Converted from Python: integrated/Reaper/tests/test_resource_runtime_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from jsonschema import Draft202012Validator, validate
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SCHEMAS := (ROOT / "schemas")
+make CATALOG := ((ROOT / "contracts") / "resource-runtime.v1.json")
+make IR_SCHEMA := (SCHEMAS / "reaper.resource-ir.v2.schema.json")
+# class ResourceRuntimeContractTests(unittest.TestCase)
+# @classmethod
+craft ResourceRuntimeContractTests__setUpClass(cls) {
+    # py-assign: cls.runtime_schema = json.loads((SCHEMAS / 'reaper.resource-runtime.v1.schema.json').read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"]((SCHEMAS / "reaper.resource-runtime.v1.schema.json")["read_text"]("utf-8"))
+    # py-assign: cls.ir_schema = json.loads(IR_SCHEMA.read_text(encoding='utf-8'))
+    change _tmp_assign := json["loads"](IR_SCHEMA["read_text"]("utf-8"))
+    # py-assign: cls.runtime = json.loads(CATALOG.read_text(encoding='utf-8'))
+    change _tmp_assign := json["loads"](CATALOG["read_text"]("utf-8"))
+}
+
+craft ResourceRuntimeContractTests__test_schemas_are_valid_draft_2020_12(self) {
+    make _ := Draft202012Validator["check_schema"](self["runtime_schema"])
+    make _ := Draft202012Validator["check_schema"](self["ir_schema"])
+}
+
+craft ResourceRuntimeContractTests__test_canonical_runtime_catalog_matches_schema(self) {
+    make _ := validate(self["runtime"], self["runtime_schema"])
+}
+
+craft ResourceRuntimeContractTests__test_resource_tags_are_unique_and_linear(self) {
+    make resources := self["runtime"]["resource_types"]
+    make tags := "[resource['type_tag'] for resource in resources]"
+    make _ := self["assertEqual"](len(tags), len(set(tags)))
+    make _ := self["assertTrue"](all("(resource['linear'] for resource in resources)"))
+}
+
+craft ResourceRuntimeContractTests__test_ir_opcode_catalog_covers_resource_file_and_database_paths(self) {
+    make opcodes := set(self["runtime"]["ir_opcodes"])
+    make _ := self["assertTrue"]((["HANDLE_ACQUIRE", "HANDLE_RELEASE", "HANDLE_CHECK"] <= opcodes))
+    make _ := self["assertTrue"]((["PATH_VALIDATE", "STREAM_READ_BLOCKING", "STREAM_WRITE_BLOCKING", "MAP_REGION"] <= opcodes))
+    make _ := self["assertTrue"]((["DB_PREPARE", "DB_BIND", "DB_STEP", "DB_FINALIZE", "TX_BEGIN", "TX_COMMIT", "TX_ROLLBACK"] <= opcodes))
+}
+
+craft ResourceRuntimeContractTests__test_vertical_slices_are_ordered_and_complete(self) {
+    make phases := "[item['phase'] for item in self.runtime['vertical_slices']]"
+    make _ := self["assertEqual"](phases, ["Alpha", "Beta", "Gamma"])
+    make _ := self["assertTrue"](all("(item['deliverables'] and item['acceptance'] for item in self.runtime['vertical_slices'])"))
+}
+
+craft ResourceRuntimeContractTests__test_old_ir_v1_schema_is_kept_separate(self) {
+    make old_schema := json["loads"](((ROOT / "language") / "reaper_ir.v1.schema.json")["read_text"]("utf-8"))
+    make _ := self["assertEqual"](old_schema["get"]("title"), "Reaper basic-block IR v1")
+    make _ := self["assertEqual"](self["ir_schema"]["properties"]["schema"]["const"], "reaper.resource-ir.v2")
+}
+
+craft ResourceRuntimeContractTests__test_resources_extend_the_existing_memory_lifetime_foundation(self) {
+    make foundations := ((ROOT / "backend") / "foundations.rpr")["read_text"]("utf-8")
+    make _ := self["assertIn"]("\"RPR-BE-002\"", foundations)
+    make _ := self["assertIn"]("\"memory.lifetime\"", foundations)
+    make _ := self["assertIn"]("\"resource.acquire\"", foundations)
+    make _ := self["assertIn"]("\"resource.release\"", foundations)
+}
+
+craft ResourceRuntimeContractTests__test_existing_generic_type_and_coarse_effect_contracts_remain_available(self) {
+    make type_system := ((ROOT / "selfhost") / "type_system.rpr")["read_text"]("utf-8")
+    make _ := self["assertIn"]("export craft type_generic(name, arguments)", type_system)
+    make _ := self["assertIn"]("name == \"Stream\"", type_system)
+    make _ := self["assertIn"]("name == \"Region\"", type_system)
+    make _ := self["assertIn"]("effect_name == \"filesystem\"", type_system)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,214 @@
+# Converted from JavaScript: integrated/DAK/desktop/mora-catalog.js
+# Target language: Reaper (.rpr)
+
+
+# js: (() => {
+  # js: "use strict";
+  make DATA := {"apps":[{"id":"cockos","name":"Cockos","group":"Аудио","icon":"◒","description":"Аудиопроекты, треки, микшер, маршрутизация, эффекты и экспорт.","pages":["tracks","arrangement","mixer","routing","effects","samples","exports","settings"]},{"id":"kavun","name":"Kavun","group":"Медиа","icon":"▧","description":"Фотобиблиотека, альбомы, таймлайн, редактор и метаданные.","pages":["albums","timeline","editor","metadata","search","export","settings"]},{"id":"kabon","name":"Ka-bon","group":"Финансы","icon":"₴","description":"Счета, транзакции, бюджеты, категории и отчёты.","pages":["accounts","transactions","budgets","categories","reports","settings"]},{"id":"gloverty","name":"Gloverty","group":"Автоматизация","icon":"⌘","description":"Потоки, жесты, триггеры, разрешённые действия и история.","pages":["gestures","triggers","actions","history","permissions","settings"]},{"id":"po","name":"Po","group":"Навигация","icon":"⌖","description":"Места, маршруты, закладки, компас и поиск.","pages":["places","routes","bookmarks","compass","search","settings"]},{"id":"illidia","name":"Illidia","group":"Игры","icon":"▣","description":"Игровая библиотека, совместимость, контроллеры и профили запуска.","pages":["compatibility","launch-options","controllers","sessions","benchmarks","settings"]},{"id":"unify","name":"Unify","group":"Система","icon":"⛓","description":"Устройства, сопряжение, профили, соединения и диагностика.","pages":["pairing","profiles","connections","permissions","diagnostics","settings"]},{"id":"sestem","name":"Sestem","group":"Система","icon":"◈","description":"Процессы, службы, автозапуск, ресурсы и события.","pages":["processes","services","startup","resources","devices","events","settings"]},{"id":"setupup","name":"SetupUP","group":"Система","icon":"⚙","description":"Оформление, дисплей, аудио, сеть, ввод и доступность.","pages":["appearance","display","audio","network","input","accessibility","settings"]},{"id":"orriganize","name":"Orriganize","group":"Продуктивность","icon":"▦","description":"Проекты, задачи, календарь, коллекции и отчёты.","pages":["tasks","calendar","collections","reports","settings"]},{"id":"abriganza","name":"Abriganza","group":"Медиа","icon":"▤","description":"Библиотека ассетов, папки, теги, поиск и план переименования.","pages":["folders","tags","search","preview","rename-plan","settings"]},{"id":"olaab","name":"Olaab","group":"Медиа","icon":"♫","description":"Медиатека, аудио, видео, плейлисты и экспорт.","pages":["audio","video","playlists","metadata","export","settings"]},{"id":"concrete-thump","name":"Concrete Thump","group":"Аудио","icon":"▥","description":"Сэмпл-паки, чопы, паттерны, аранжировка и экспорт.","pages":["packs","samples","chops","patterns","arrangement","export","settings"]},{"id":"seu-beu","name":"Seu-Beu","group":"Безопасность","icon":"⬡","description":"Разрешения, privacy score, аудит и политики.","pages":["permissions","privacy-score","audit","policies","settings"]},{"id":"love-il","name":"Love-IL","group":"Заметки","icon":"♡","description":"Личная временная шкала, записи, вложения, поиск и экспорт.","pages":["entries","prompts","attachments","search","export","settings"]},{"id":"poi","name":"Poi","group":"Заметки","icon":"✎","description":"Входящие, заметки, коллекции, теги и поиск.","pages":["notes","search","collections","tags","settings"]},{"id":"poi-2","name":"Poi-2","group":"Знания","icon":"⌘","description":"Граф знаний, источники, коллекции и цитирования.","pages":["sources","collections","search","citations","settings"]},{"id":"po-2","name":"Po-2","group":"Навигация","icon":"➤","description":"Маршруты, места, закладки и навигационные настройки.","pages":["places","routes","bookmarks","compass","search","settings"]},{"id":"gamecharager","name":"GameCharager","group":"Игры","icon":"⚑","description":"Игровая библиотека, совместимость, профили и бенчмарки.","pages":["compatibility","launch-options","controllers","sessions","benchmarks","settings"]},{"id":"exedotexe","name":"EXEdotEXE","group":"Совместимость","icon":".EXE","description":"Инспекция Windows-приложений, runtime и планов запуска.","pages":["runtimes","prefixes","compatibility","logs","launch-plan","settings"]},{"id":"red-sparrow","name":"Red Sparrow","group":"Творчество","icon":"✳","description":"Проекты, canvas, ассеты, палитра, таймлайн и экспорт.","pages":["canvas","assets","palette","timeline","export","settings"]},{"id":"mora-ai","name":"Mora AI","group":"ИИ","icon":"✧","description":"Локальные модели, сессии, контекст, приватность и бюджеты.","pages":["sessions","context","privacy","capabilities","history","settings"]},{"id":"security","name":"Security","group":"Безопасность","icon":"⬢","description":"Защита, сканирования, события и карантинные сценарии.","pages":["scans","quarantine","allowlist","events","protection","settings"]},{"id":"updates","name":"Updates","group":"Система","icon":"↻","description":"Обновления, история, откат и восстановление.","pages":["available","history","rollback-plan","recovery","settings"]},{"id":"runtime","name":"Runtime","group":"Совместимость","icon":"⌁","description":"Runtime, префиксы, совместимость, логи и launch-plan.","pages":["runtimes","prefixes","compatibility","logs","launch-plan","settings"]},{"id":"workspace","name":"Workspace","group":"Рабочее место","icon":"▣","description":"Рабочие пространства, раскладки, сочетания и предпочтения.","pages":["layout","workspaces","shortcuts","preferences","settings"]},{"id":"provenance","name":"Provenance","group":"Доверие","icon":"⌑","description":"Источники, артефакты, хэши и проверка происхождения.","pages":["artifacts","hashes","sources","verification","reports","settings"]},{"id":"continuity","name":"Continuity","group":"Система","icon":"◷","description":"Службы, события, состояние и история непрерывности.","pages":["events","services","health","history","reports","settings"]},{"id":"mora-boost","name":"Mora Boost","group":"Игры","icon":"⚡","description":"Профили производительности и игровые бенчмарки.","pages":["compatibility","launch-options","controllers","sessions","benchmarks","settings"]},{"id":"desktop","name":"Desktop","group":"Рабочее место","icon":"▦","description":"Taskbar, dock, системный трей, snap, виджеты и виртуальные столы.","pages":["taskbar","dock","menu-bar","system-tray","quick-settings","notifications","virtual-desktops","window-management","widgets","search","accessibility","settings"]},{"id":"mora-commons","name":"Mora Commons","group":"Рабочее место","icon":"▤","description":"Каталог, категории, workbench-модули и зрелость интеграций.","pages":["categories","workbenches","maturity","search","settings"]},{"id":"jora","name":"Jora","group":"Автоматизация","icon":"⟲","description":"Проекты, workflow, шаблоны, runbooks и диагностика.","pages":["workflows","templates","runbooks","diagnostics","settings"]},{"id":"beelzebub-av","name":"Beelzebub AV","group":"Безопасность","icon":"◉","description":"Сканирование, карантин, allowlist, события и защита.","pages":["scans","quarantine","allowlist","events","protection","settings"]}],"services":[{"id":"hardware-monitor","name":"Монитор оборудования","group":"Нативные службы","icon":"◉","description":"CPU, память, температура, батарея, вентиляторы и история.","pages":["cpu","memory","thermal","battery","fans","history","settings"],"type":"service"},{"id":"driver-manager","name":"Инспектор драйверов","group":"Нативные службы","icon":"⌑","description":"Инвентаризация устройств, драйверы, подписи и диагностика. Только чтение.","pages":["devices","drivers","signatures","updates","diagnostics","settings"],"type":"service"},{"id":"gamepad-hardware","name":"Контроллеры","group":"Нативные службы","icon":"⌁","description":"Контроллеры, кнопки, оси, калибровочные профили. Изменения требуют хоста.","pages":["controllers","buttons","axes","calibration","profiles","settings"],"type":"service"},{"id":"audio-routing","name":"Маршрутизация аудио","group":"Нативные службы","icon":"♫","description":"Входы, выходы, маршруты, уровни, задержка и устройства.","pages":["inputs","outputs","routes","levels","latency","devices","settings"],"type":"service"},{"id":"ai-inference","name":"AI inference","group":"Нативные службы","icon":"✧","description":"Модели, провайдеры, сессии, память, приватность и бюджеты.","pages":["models","providers","sessions","memory","privacy","budgets","settings"],"type":"service"}],"workbenches":[{"id":"reaper-workbench","name":"Reaper Studio","group":"Экосистема","icon":"R","description":"Язык, компилятор, reference runtime, графический builder и инструменты разработки.","pages":["overview","open-confirmation"],"type":"workbench"},{"id":"pytyliki-workbench","name":"Pytyliki Workbench","group":"Экосистема","icon":"P","description":"Процессорная лаборатория: CPU, память, ISA, ABI, telemetry и диагностика.","pages":["overview","open-confirmation"],"type":"workbench"},{"id":"oplague-workbench","name":"OPlague Inspector","group":"Экосистема","icon":"O","description":"Read-only инспекция устройств, доказательства состояния и сведения о драйверах.","pages":["overview","open-confirmation"],"type":"workbench"},{"id":"ventusample-workbench","name":"VentuSample Studio","group":"Экосистема","icon":"V","description":"Аудиопроекты, сэмплы, паки, аранжировка и офлайн-рендер.","pages":["overview","open-confirmation"],"type":"workbench"},{"id":"kaskad-k3-workbench","name":"Kaskad K3","group":"Экосистема","icon":"K","description":"Общий workbench для гармонии, цветовых связей и интеграционных профилей.","pages":["overview","open-confirmation"],"type":"workbench"}],"counts":{"apps":33,"services":5,"workbenches":5}}
+  make grid := document.getElementById("moraCatalogGrid")
+  # js: if (!grid) return;
+
+  make entries := [
+    # js: ...DATA.apps.map(item => ({...item,type:"app"})),
+    # js: ...DATA.services,
+    # js: ...DATA.workbenches
+  # js: ];
+  make search := document.getElementById("moraCatalogSearch")
+  make count := document.getElementById("moraResultsCount")
+  make detailDialog := document.getElementById("moraDetailDialog")
+  make detailBody := document.getElementById("moraDetailBody")
+  make windowsDialog := document.getElementById("moraWindowsDialog")
+  make windowsList := document.getElementById("moraWindowsList")
+  make windowCount := document.getElementById("moraWindowCount")
+  vary activeFilter := "all"
+  vary opened := []
+  vary selectedRoute := "overview"
+  vary currentWorkspace := "01"
+
+  make typeLabel := {app:"MORA PANEL",service:"NATIVE SERVICE",workbench:"ECOSYSTEM WORKBENCH"}
+  make typeState := {app:"PANEL ONLY",service:"READ ONLY",workbench:"HOST HANDOFF"}
+  make typeNotice := {
+    # js: app:"Маршрут открывается как внутренняя панель Mora. Этот HTML-preview не запускает нативный исполняемый файл.",
+    # js: service:"Предпросмотр службы ограничен интерфейсом. Доступ к устройствам, драйверам, аудиомаршрутам и системным данным требует DAK host adapter.",
+    # js: workbench:"Передача в рабочую среду требует allowlist и отдельного подтверждения нативного хоста. Здесь доступен только просмотр маршрута."
+  }
+
+  craft make(tag, className, value) {
+    make el := document.createElement(tag)
+    # js: if (className) el.className = className;
+    # js: if (value !== undefined) el.textContent = value;
+    yield el
+  }
+
+  craft render() {
+    make query := (search?.value || "").trim().toLocaleLowerCase("ru")
+    make visible := entries.filter(item => {
+      make typeMatch := activeFilter === "all" || item.type === activeFilter
+      make haystack := [item.id,item.name,item.group,item.description,...(item.pages||[])].join(" ").toLocaleLowerCase("ru")
+      yield typeMatch && (!query || haystack.includes(query))
+    # js: });
+    # js: grid.replaceChildren();
+    # js: if (!visible.length) {
+      make empty := make("div","mora-empty-state","Ничего не найдено. Попробуйте изменить поисковый запрос.")
+      # js: grid.append(empty);
+    # js: } else {
+      # js: for (const item of visible) grid.append(makeCard(item));
+    }
+    # js: if (count) count.textContent = visible.length + " / " + entries.length + " маршрутов";
+  }
+
+  craft makeCard(item) {
+    make card := make("button","mora-app-card")
+    # js: card.type = "button";
+    # js: card.dataset.moraId = item.id;
+    # js: card.setAttribute("aria-label", item.name + ": открыть маршрут предпросмотра");
+    make top := make("span","mora-app-card-top")
+    # js: top.append(make("span","mora-app-icon",item.icon),make("span","mora-app-type",typeState[item.type]));
+    make title := make("h3","",item.name)
+    make desc := make("p","",item.description)
+    make foot := make("span","mora-app-card-foot")
+    # js: foot.append(make("b","",item.group),make("span","",item.id));
+    # js: card.append(top,title,desc,foot);
+    # js: card.addEventListener("click",()=>openEntry(item));
+    yield card
+  }
+
+  craft openEntry(item) {
+    # js: selectedRoute = (item.pages && item.pages[0]) || "overview";
+    # js: document.getElementById("moraDetailIcon").textContent = item.icon;
+    # js: document.getElementById("moraDetailType").textContent = typeLabel[item.type];
+    # js: document.getElementById("moraDetailTitle").textContent = item.name;
+    # js: detailBody.replaceChildren();
+
+    make description := make("p","mora-detail-description",item.description)
+    make meta := make("div","mora-detail-meta")
+    # js: meta.append(make("span","",item.id.toUpperCase()),make("span","",item.group.toUpperCase()),make("span","",typeState[item.type]));
+    make routeLabel := make("div","mora-route-label","ДОСТУПНЫЕ РАЗДЕЛЫ")
+    make routes := make("div","mora-route-list")
+    make routePages := item.pages && item.pages.length ? item.pages : ["overview"]
+    make routeStatus := make("p","mora-detail-status","Выбран маршрут: "+routePages[0])
+    # js: routePages.forEach((page,index)=>{
+      make button := make("button","",page.replace(/-/g," "))
+      # js: button.type="button";
+      # js: if(index===0) button.classList.add("is-active");
+      # js: button.addEventListener("click",()=>{
+        # js: routes.querySelectorAll("button").forEach(x=>x.classList.remove("is-active"));
+        # js: button.classList.add("is-active");
+        # js: selectedRoute=page;
+        # js: routeStatus.textContent="Выбран маршрут: "+page+" · открыт только локальный preview";
+      # js: });
+      # js: routes.append(button);
+    # js: });
+    make notice := make("div","mora-detail-notice",typeNotice[item.type])
+    make actions := make("div","mora-detail-actions")
+    make action := make("button","",item.type==="service"?"Обновить preview":item.type==="workbench"?"Предпросмотр передачи":"Открыть панель preview")
+    # js: action.type="button";
+    # js: action.addEventListener("click",()=>{
+      make note := item.type==="service"
+        # js: ? "Локальная карточка обновлена. Системный снимок службы не запрашивался."
+        # js: : item.type==="workbench"
+          # js: ? "Маршрут "+item.name+" / "+selectedRoute+" подготовлен для просмотра. Нативный процесс не запускался."
+          # js: : "Панель "+item.name+" / "+selectedRoute+" показана в режиме preview. Нативный процесс не запускался.";
+      # js: routeStatus.textContent=note;
+      # js: trackWindow(item);
+    # js: });
+    # js: actions.append(action);
+    # js: detailBody.append(description,meta,routeLabel,routes,notice,routeStatus,actions);
+    # js: trackWindow(item);
+    # js: if (!detailDialog.open) detailDialog.showModal();
+  }
+
+  craft trackWindow(item) {
+    # js: opened = [item,...opened.filter(x=>x.id!==item.id)].slice(0,12);
+    # js: if (windowCount) windowCount.textContent = String(opened.length);
+  }
+
+  craft showWindows() {
+    # js: windowsList.replaceChildren();
+    # js: if (!opened.length) {
+      # js: windowsList.append(make("div","mora-empty-state","Окна предпросмотра ещё не открывались."));
+    # js: } else {
+      # js: opened.forEach(item=>{
+        make button := make("button","mora-window-entry")
+        # js: button.type="button";
+        make title := make("strong","",item.name)
+        make meta := make("small","",typeState[item.type]+" · "+item.id)
+        # js: button.append(title,meta);
+        # js: button.addEventListener("click",()=>{
+          # js: if(windowsDialog.open) windowsDialog.close();
+          # js: openEntry(item);
+        # js: });
+        # js: windowsList.append(button);
+      # js: });
+    }
+    # js: if(!windowsDialog.open) windowsDialog.showModal();
+  }
+
+  # js: document.querySelectorAll("[data-mora-filter]").forEach(button=>{
+    # js: button.addEventListener("click",()=>{
+      # js: activeFilter=button.dataset.moraFilter;
+      # js: document.querySelectorAll("[data-mora-filter]").forEach(item=>{
+        make active := item===button
+        # js: item.classList.toggle("is-active",active);
+        # js: item.setAttribute("aria-pressed",String(active));
+      # js: });
+      # js: render();
+    # js: });
+  # js: });
+  # js: search?.addEventListener("input",render);
+  # js: document.getElementById("moraStartButton")?.addEventListener("click",()=>search?.focus());
+  # js: document.getElementById("moraWindowsButton")?.addEventListener("click",showWindows);
+  # js: document.getElementById("moraDetailClose")?.addEventListener("click",()=>detailDialog.close());
+  # js: document.getElementById("moraWindowsClose")?.addEventListener("click",()=>windowsDialog.close());
+
+  make snapButton := document.getElementById("moraSnapButton")
+  vary snapMode := 0
+  make snapModes := ["wide","compact","two"]
+  # js: snapButton?.addEventListener("click",()=>{
+    # js: snapMode=(snapMode+1)%snapModes.length;
+    make mode := snapModes[snapMode]
+    # js: grid.dataset.snapMode=mode;
+    # js: snapButton.setAttribute("aria-pressed",String(snapMode!==0));
+    # js: snapButton.innerHTML="<span>▦</span> Snap: "+({wide:"широкий",compact:"компактный",two:"2 колонки"}[mode]);
+    # js: if(mode==="wide") snapButton.innerHTML="<span>▦</span> Snap preview";
+  # js: });
+
+  make accessibility := document.getElementById("moraAccessibilityButton")
+  # js: accessibility?.addEventListener("click",()=>{
+    make active := document.documentElement.classList.toggle("mora-accessible")
+    # js: document.documentElement.classList.toggle("mora-reduced-motion",active);
+    # js: accessibility.setAttribute("aria-pressed",String(active));
+    # js: accessibility.textContent=active?"◉ Доступность: усилено":"◉ Доступность";
+  # js: });
+
+  make trayButton := document.getElementById("moraTrayButton")
+  make trayPanel := document.getElementById("moraTrayPanel")
+  # js: trayButton?.addEventListener("click",()=>{
+    make open := trayPanel.hasAttribute("hidden")
+    # js: if(open) trayPanel.removeAttribute("hidden"); else trayPanel.setAttribute("hidden","");
+    # js: trayButton.setAttribute("aria-expanded",String(open));
+  # js: });
+  # js: document.querySelectorAll("[data-mora-quick]").forEach(button=>{
+    # js: button.addEventListener("click",()=>{
+      make on := button.getAttribute("aria-pressed")!=="true"
+      # js: button.setAttribute("aria-pressed",String(on));
+      make state := button.querySelector("b")
+      # js: if(state) state.textContent=on?"Вкл.":"Выкл.";
+    # js: });
+  # js: });
+
+  # js: document.querySelectorAll("[data-mora-workspace]").forEach(button=>{
+    # js: button.addEventListener("click",()=>{
+      # js: currentWorkspace=button.dataset.moraWorkspace;
+      # js: document.querySelectorAll("[data-mora-workspace]").forEach(item=>{
+        make active := item===button
+        # js: item.classList.toggle("is-active",active);
+        # js: item.setAttribute("aria-pressed",String(active));
+      # js: });
+      make label := document.querySelector(".top-context strong")
+      # js: if(label) label.textContent="Рабочий стол "+currentWorkspace;
+    # js: });
+  # js: });
+
+  # js: render();
+# js: })();

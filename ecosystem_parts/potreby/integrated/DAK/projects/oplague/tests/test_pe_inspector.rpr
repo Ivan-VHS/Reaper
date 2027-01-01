@@ -1,0 +1,65 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_pe_inspector.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: from pathlib import Path
+# py-import: import struct
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from tools.pe_inspector import PEFormatError, inspect_pe, inspect_pe_bytes
+craft make_pe() {
+    make header := bytearray((512 + 40))
+    # py-assign: header[:2] = b'MZ'
+    vary _tmp_assign := "b'MZ'"
+    make _ := struct["pack_into"]("<I", header, 60, 128)
+    # py-assign: header[128:132] = b'PE\x00\x00'
+    change _tmp_assign := "b'PE\\x00\\x00'"
+    make _ := struct["pack_into"]("<HHIIIHH", header, 132, 34404, 1, 1234, 0, 0, 240, 34)
+    make optional := 152
+    make _ := struct["pack_into"]("<H", header, optional, 523)
+    make _ := struct["pack_into"]("<I", header, (optional + 16), 4096)
+    make _ := struct["pack_into"]("<Q", header, (optional + 24), 5368709120)
+    make _ := struct["pack_into"]("<II", header, (optional + 32), 4096, 512)
+    make _ := struct["pack_into"]("<H", header, (optional + 68), 3)
+    make _ := struct["pack_into"]("<I", header, (optional + 108), 16)
+    make _ := struct["pack_into"]("<II", header, ((optional + 112) + (4 * 8)), 1024, 256)
+    make section := (optional + 240)
+    # py-assign: header[section:section + 8] = b'.text\x00\x00\x00'
+    change _tmp_assign := "b'.text\\x00\\x00\\x00'"
+    make _ := struct["pack_into"]("<IIII", header, (section + 8), 256, 4096, 256, 512)
+    make _ := struct["pack_into"]("<I", header, (section + 36), 1610612768)
+    yield (bytes(header) + bytes((1280 - len(header))))
+}
+
+# class PEInspectorTests(unittest.TestCase)
+craft PEInspectorTests__test_reads_headers_and_sections_without_a_signature_verdict(self) {
+    make report := inspect_pe_bytes(make_pe(), 1280)
+    make _ := self["assertEqual"](report["machine"], "x64")
+    make _ := self["assertEqual"](report["format"], "PE32+")
+    make _ := self["assertEqual"](report["entry_point_rva"], 4096)
+    make _ := self["assertEqual"](report["sections"][0]["name"], ".text")
+    make _ := self["assertTrue"](report["certificate_table"]["present"])
+    make _ := self["assertFalse"](report["certificate_table"]["verified"])
+    make _ := self["assertEqual"](report["signature_verdict"], "not-checked")
+    make _ := self["assertFalse"](report["execution_performed"])
+}
+
+craft PEInspectorTests__test_rejects_bad_signature_and_out_of_file_sections(self) {
+    # py-with: self.assertRaises(PEFormatError)
+    make _ := inspect_pe_bytes("b'not-pe'")
+    make data := bytearray(make_pe())
+    make _ := struct["pack_into"]("<I", data, ((152 + 240) + 20), 36864)
+    # py-with: self.assertRaises(PEFormatError)
+    make _ := inspect_pe_bytes(bytes(data), 1280)
+}
+
+craft PEInspectorTests__test_reads_regular_file_only(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(folder) / "fixture.exe")
+    make _ := path["write_bytes"](make_pe())
+    make _ := self["assertEqual"](inspect_pe(path)["machine"], "x64")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

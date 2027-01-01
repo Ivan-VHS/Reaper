@@ -1,0 +1,17 @@
+# Converted from Python: integrated/Reaper/tests/mora/test_iconography.py
+# Target language: Reaper (.rpr)
+
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make _ := sys["path"]["insert"](0, str(((Path(__file__)["resolve"]()["parents"][2] / "scripts") / "mora")))
+# py-import: from validate_icons import validate_sprite
+# class MoraIconographyTests(unittest.TestCase)
+craft MoraIconographyTests__test_repository_svg_sprite_has_all_canonical_symbols(self) {
+    make sprite := (((Path(__file__)["resolve"]()["parents"][2] / "assets") / "identity") / "mora-icons.svg")
+    make _ := self["assertEqual"](validate_sprite(sprite), [])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

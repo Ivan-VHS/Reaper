@@ -1,0 +1,38 @@
+# Converted from Python: integrated/Reaper/tests/test_dak_cross_platform_shell.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SOURCE := ((ROOT / "examples") / "dak_cross_platform_shell.rpr")
+make EXPECTED := "dak-cross-platform-policy=OK\n"
+# class DAKCrossPlatformShellTests(unittest.TestCase)
+craft DAKCrossPlatformShellTests__test_desktop_and_mobile_contracts_match_across_reference_engines(self) {
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        make result := subprocess["run"]([sys["executable"], "-m", "reaper", "--engine", engine, str(SOURCE)], ROOT, true, true, "utf-8", 30, false)
+        make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+        make _ := self["assertEqual"](result["stdout"], EXPECTED)
+    }
+}
+
+craft DAKCrossPlatformShellTests__test_policy_modules_are_individually_parseable(self) {
+    make modules := [(((ROOT / "targets") / "dak") / "ui_contract_v1.rpr"), (((ROOT / "targets") / "dak") / "desktop_shell_v1.rpr"), (((ROOT / "targets") / "dak") / "mobile_shell_v1.rpr"), (((ROOT / "targets") / "dak") / "mora_adaptive_layout_v1.rpr")]
+    each module in modules {
+        # py-with: self.subTest(module=module.name)
+        make result := subprocess["run"]([sys["executable"], "-m", "reaper", "--check", "--syntax-only", str(module)], ROOT, true, true, "utf-8", 30, false)
+        make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+    }
+}
+
+craft DAKCrossPlatformShellTests__test_source_is_parseable(self) {
+    make result := subprocess["run"]([sys["executable"], "-m", "reaper", "--check", "--syntax-only", str(SOURCE)], ROOT, true, true, "utf-8", 30, false)
+    make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

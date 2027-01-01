@@ -1,0 +1,36 @@
+# Converted from Zig: zig/src/root.zig
+# Target language: Reaper (.rpr)
+
+make std := @import("std")
+
+# zig: export fn ivhs_builder_upt_zig_abi_version() callconv(.c) u32 {
+    yield 1
+}
+
+# / Validates a half-open artifact section against the containing file size.
+# / Status: 0 success, 1 null output, 2 invalid or out-of-bounds extent.
+# zig: export fn ivhs_builder_upt_validate_artifact_extent(
+    # zig: offset: u64,
+    # zig: length: u64,
+    # zig: artifact_size: u64,
+    # zig: out_end: ?*u64,
+# zig: ) callconv(.c) u8 {
+    make destination := out_end orelse return 1
+    # zig: if (offset > artifact_size) return 2;
+    # zig: if (length > artifact_size - offset) return 2;
+    # zig: destination.* = offset + length;
+    yield 0
+}
+
+# zig: test "artifact extent returns an exclusive end for a valid section" {
+    vary end := 0
+    # zig: try std.testing.expectEqual(@as(u8, 0), ivhs_builder_upt_validate_artifact_extent(4096, 1024, 8192, &end));
+    # zig: try std.testing.expectEqual(@as(u64, 5120), end);
+}
+
+# zig: test "artifact extent rejects invalid sections before addition" {
+    vary end := 0
+    # zig: try std.testing.expectEqual(@as(u8, 2), ivhs_builder_upt_validate_artifact_extent(8190, 4, 8192, &end));
+    # zig: try std.testing.expectEqual(@as(u8, 2), ivhs_builder_upt_validate_artifact_extent(std.math.maxInt(u64), 1, std.math.maxInt(u64), &end));
+    # zig: try std.testing.expectEqual(@as(u8, 1), ivhs_builder_upt_validate_artifact_extent(0, 0, 0, null));
+}

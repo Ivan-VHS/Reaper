@@ -1,0 +1,45 @@
+# Workspace resource domains. Native scheduler, VM, IPC and surface providers
+# must enforce these limits; a workspace label alone is not isolation.
+
+export craft workspace_descriptor_valid(workspace) {
+    when kind(workspace) != "list" or size(workspace) != 11 { yield false }
+    vary index := 0
+    loop while index < 11 {
+        when index != 2 and index != 10 {
+            when kind(workspace[index]) != "number" or workspace[index] % 1 != 0 { yield false }
+        }
+        change index := index + 1
+    }
+    when kind(workspace[2]) != "text" or kind(workspace[10]) != "text" { yield false }
+    when workspace[0] < 0 or workspace[0] > 15 or workspace[1] < 1 or size(workspace[2]) == 0 { yield false }
+    when workspace[3] < 1 or workspace[3] > 68719476736 or workspace[4] < 0 or workspace[4] > workspace[3] { yield false }
+    when workspace[5] < 1 or workspace[5] > 4096 or workspace[6] < 0 or workspace[6] > workspace[5] { yield false }
+    when workspace[7] < 1 or workspace[7] > 256 or workspace[8] < 0 or workspace[8] > workspace[7] { yield false }
+    when workspace[9] < 1 { yield false }
+    yield workspace[10] == "active" or workspace[10] == "suspended" or workspace[10] == "closed"
+}
+
+export craft workspace_resource_admission(workspace, requested_memory, requested_processes, requested_surfaces) {
+    when not workspace_descriptor_valid(workspace) or workspace[10] != "active" {
+        yield "deny-inactive-workspace"
+    }
+    when kind(requested_memory) != "number" or kind(requested_processes) != "number" or
+         kind(requested_surfaces) != "number" { yield "deny-invalid-resource-request" }
+    when requested_memory < 0 or requested_processes < 0 or requested_surfaces < 0 {
+        yield "deny-invalid-resource-request"
+    }
+    when requested_memory > workspace[3] - workspace[4] { yield "deny-memory-quota" }
+    when requested_processes > workspace[5] - workspace[6] { yield "deny-process-quota" }
+    when requested_surfaces > workspace[7] - workspace[8] { yield "deny-surface-quota" }
+    yield "admit-within-workspace-quota"
+}
+
+export craft workspace_object_access(workspace, target_workspace, broker_authorized) {
+    when not workspace_descriptor_valid(workspace) or kind(target_workspace) != "number" or
+         kind(broker_authorized) != "boolean" or target_workspace < 0 or target_workspace > 15 {
+        yield "deny-invalid-workspace"
+    }
+    when target_workspace == workspace[0] { yield "allow-local-workspace-object" }
+    when broker_authorized == true { yield "broker-mediated-transfer" }
+    yield "deny-cross-workspace-access"
+}

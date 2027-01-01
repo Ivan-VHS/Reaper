@@ -1,0 +1,831 @@
+# DIND Studio Frame Workstation 2027 — canonical Reaper implementation.
+# Deterministic editor state and host-neutral work orders. No browser or foreign
+# application runtime is embedded here. Native pixels and media processing are
+# supplied only by a separately qualified DIND Host Adapter.
+
+import "../security/path_policy.rpr" as path_policy
+import "../core/capabilities.rpr" as capabilities
+
+export craft workstation_version() {
+    yield "1.0.0"
+}
+
+craft workstation_default_track_state() {
+    yield [
+        ["genga", [[0, "BLOCKING"], [24, "TURN"], [48, "IMPACT"], [72, "HOLD"], [96, "RESOLVE"], [119, "END POSE"]]],
+        ["inbetween", [[6, "PLANNED"], [18, "PLANNED"], [30, "PLANNED"], [42, "PLANNED"], [54, "PLANNED"], [66, "PLANNED"], [78, "PLANNED"], [90, "PLANNED"], [102, "PLANNED"], [114, "PLANNED"]]],
+        ["foil", [[0, 1.35], [60, 1.5], [119, 1.35]]],
+        ["stem", [[0, "KICK"], [24, "BRASS"], [48, "KICK"], [72, "BRASS"], [96, "VOX"]]],
+        ["markers", [[0, "START"], [119, "END"]]]
+    ]
+}
+
+craft workstation_track_state_valid(tracks, frame_count) {
+    when kind(tracks) != "list" or len(tracks) != 5 { yield false }
+    make expected_ids := ["genga", "inbetween", "foil", "stem", "markers"]
+    each track_index in range(0, 5) {
+        make track := tracks[track_index]
+        when kind(track) != "list" or len(track) != 2 { yield false }
+        when track[0] != expected_ids[track_index] or kind(track[1]) != "list" { yield false }
+        vary previous_frame := -1
+        each event in track[1] {
+            when kind(event) != "list" or len(event) != 2 { yield false }
+            when kind(event[0]) != "number" or event[0] < 0 or event[0] >= frame_count { yield false }
+            when event[0] % 1 != 0 or event[0] <= previous_frame { yield false }
+            when kind(event[1]) != "text" and kind(event[1]) != "number" and kind(event[1]) != "list" and kind(event[1]) != "map" { yield false }
+            change previous_frame := event[0]
+        }
+    }
+    yield true
+}
+
+craft workstation_track_index(track_id) {
+    when track_id == "genga" { yield 0 }
+    when track_id == "inbetween" { yield 1 }
+    when track_id == "foil" { yield 2 }
+    when track_id == "stem" { yield 3 }
+    when track_id == "markers" { yield 4 }
+    yield -1
+}
+
+craft workstation_event_insert(events, frame, payload) {
+    vary output := []
+    vary inserted := false
+    each event in events {
+        when not inserted and frame < event[0] {
+            change output := push(output, [frame, payload])
+            change inserted := true
+        }
+        change output := push(output, event)
+    }
+    when not inserted { change output := push(output, [frame, payload]) }
+    yield output
+}
+
+craft workstation_event_upsert(events, frame, payload) {
+    vary output := []
+    vary replaced := false
+    each event in events {
+        when event[0] == frame {
+            change output := push(output, [frame, payload])
+            change replaced := true
+        } otherwise {
+            change output := push(output, event)
+        }
+    }
+    when not replaced { yield workstation_event_insert(events, frame, payload) }
+    yield output
+}
+
+export craft workstation_add_track_event(state, track_id, frame, payload) {
+    when not workstation_state_valid(state) { yield ["error", "DIND-WS-TRACK-001", "Workstation state is invalid."] }
+    make track_index := workstation_track_index(track_id)
+    when track_index < 0 { yield ["error", "DIND-WS-TRACK-002", "Unknown timeline track."] }
+    when kind(frame) != "number" or frame < 0 or frame >= state[22] or frame % 1 != 0 {
+        yield ["error", "DIND-WS-TRACK-003", "Timeline event frame is outside the integer frame range."]
+    }
+    when kind(payload) != "text" and kind(payload) != "number" and kind(payload) != "list" and kind(payload) != "map" {
+        yield ["error", "DIND-WS-TRACK-004", "Timeline payload must be a text, number, list or map value."]
+    }
+    make events := state[27][track_index][1]
+    each event in events {
+        when event[0] == frame { yield ["error", "DIND-WS-TRACK-005", "A track event already exists at this frame."] }
+    }
+    when len(events) >= 512 { yield ["error", "DIND-WS-TRACK-013", "Track event limit reached."] }
+    make tracks := replace_at(state[27], track_index, [track_id, workstation_event_insert(events, frame, payload)])
+    make core := workstation_core(state)
+    change core := replace_at(core, 21, tracks)
+    yield ["ok", commit_core_edit(state, core, "TRACK EVENT " ++ track_id)]
+}
+
+export craft workstation_upsert_track_event(state, track_id, frame, payload) {
+    when not workstation_state_valid(state) { yield ["error", "DIND-WS-TRACK-006", "Workstation state is invalid."] }
+    make track_index := workstation_track_index(track_id)
+    when track_index < 0 { yield ["error", "DIND-WS-TRACK-007", "Unknown timeline track."] }
+    when kind(frame) != "number" or frame < 0 or frame >= state[22] or frame % 1 != 0 {
+        yield ["error", "DIND-WS-TRACK-008", "Timeline event frame is outside the integer frame range."]
+    }
+    when kind(payload) != "text" and kind(payload) != "number" and kind(payload) != "list" and kind(payload) != "map" {
+        yield ["error", "DIND-WS-TRACK-009", "Timeline payload must be a text, number, list or map value."]
+    }
+    make events := state[27][track_index][1]
+    make exists := false
+    each event in events {
+        when event[0] == frame { change exists := true }
+    }
+    when not exists and len(events) >= 512 { yield ["error", "DIND-WS-TRACK-014", "Track event limit reached."] }
+    make tracks := replace_at(state[27], track_index, [track_id, workstation_event_upsert(events, frame, payload)])
+    make core := workstation_core(state)
+    change core := replace_at(core, 21, tracks)
+    yield ["ok", commit_core_edit(state, core, "TRACK EVENT UPSERT " ++ track_id)]
+}
+
+export craft workstation_add_keyframe(state, pose_payload) {
+    yield workstation_upsert_track_event(state, "genga", state[2], pose_payload)
+}
+
+export craft workstation_remove_track_event(state, track_id, frame) {
+    when not workstation_state_valid(state) { yield ["error", "DIND-WS-TRACK-010", "Workstation state is invalid."] }
+    make track_index := workstation_track_index(track_id)
+    when track_index < 0 { yield ["error", "DIND-WS-TRACK-011", "Unknown timeline track."] }
+    vary output_events := []
+    vary removed := false
+    each event in state[27][track_index][1] {
+        when event[0] == frame {
+            change removed := true
+        } otherwise {
+            change output_events := push(output_events, event)
+        }
+    }
+    when not removed { yield ["error", "DIND-WS-TRACK-012", "No event exists at the requested frame."] }
+    make tracks := replace_at(state[27], track_index, [track_id, output_events])
+    make core := workstation_core(state)
+    change core := replace_at(core, 21, tracks)
+    yield ["ok", commit_core_edit(state, core, "TRACK EVENT REMOVED " ++ track_id)]
+}
+
+export craft workstation_track_event_count(state, track_id) {
+    make track_index := workstation_track_index(track_id)
+    when track_index < 0 { yield 0 }
+    yield len(state[27][track_index][1])
+}
+
+# State tuple, deliberately bounded and serializable:
+#  0 schema, 1 revision, 2 frame, 3 playing, 4 split, 5 split ratio,
+#  6 onion, 7 wireframe, 8 depth, 9 foil, 10 diff heat, 11 coherence,
+# 12 theme, 13 five layer flags, 14 three bus flags, 15 prompt,
+# 16 snapshot sequence, 17 snapshots, 18 undo, 19 redo,
+# 20 fps numerator, 21 fps denominator, 22 frame count,
+# 23 rational clock remainder, 24 selected layer, 25 export queue, 26 status,
+# 27 editable event payloads for the five timeline tracks.
+export craft workstation_default_state() {
+    yield [
+        "dind.frame-workstation.state.v1", 0, 0, false, true, 0.52,
+        true, false, 1.0, 1.35, 0.35, 0.991, "dipset",
+        [true, true, true, true, false],
+        [true, true, false],
+        "Neo-Diplomat metallic crown monolith, liquid gold foil bevels, crisp 2px Genga cel, ACEScg specular glint, MPC bounce",
+        0, [], [], [], 24, 1, 120, 0, 0, [], "READY", workstation_default_track_state()
+    ]
+}
+
+export craft workstation_state_valid(state) {
+    when kind(state) != "list" or len(state) != 28 { yield false }
+    when state[0] != "dind.frame-workstation.state.v1" { yield false }
+    when kind(state[1]) != "number" or state[1] < 0 { yield false }
+    when kind(state[2]) != "number" or state[2] < 0 or state[2] >= state[22] { yield false }
+    when kind(state[3]) != "boolean" or kind(state[4]) != "boolean" { yield false }
+    when kind(state[5]) != "number" or state[5] < 0 or state[5] > 1 { yield false }
+    when kind(state[6]) != "boolean" or kind(state[7]) != "boolean" { yield false }
+    when kind(state[8]) != "number" or state[8] < 0 or state[8] > 2 { yield false }
+    when kind(state[9]) != "number" or state[9] < 0 or state[9] > 2 { yield false }
+    when kind(state[10]) != "number" or state[10] < 0 or state[10] > 1 { yield false }
+    when kind(state[11]) != "number" or state[11] < 0.6 or state[11] > 1 { yield false }
+    when state[12] != "dipset" and state[12] != "cobalt" and state[12] != "emerald" and state[12] != "noir" { yield false }
+    when kind(state[13]) != "list" or len(state[13]) != 5 { yield false }
+    when kind(state[14]) != "list" or len(state[14]) != 3 { yield false }
+    when kind(state[15]) != "text" or kind(state[17]) != "list" { yield false }
+    when kind(state[18]) != "list" or kind(state[19]) != "list" { yield false }
+    when state[20] <= 0 or state[21] <= 0 or state[22] < 1 { yield false }
+    when state[24] < 0 or state[24] > 4 { yield false }
+    when kind(state[25]) != "list" or kind(state[26]) != "text" { yield false }
+    when not workstation_track_state_valid(state[27], state[22]) { yield false }
+    each flag in state[13] {
+        when kind(flag) != "boolean" { yield false }
+    }
+    each flag in state[14] {
+        when kind(flag) != "boolean" { yield false }
+    }
+    yield true
+}
+
+craft replace_at(items, index, value) {
+    when kind(items) != "list" or index < 0 or index >= len(items) { yield items }
+    vary output := []
+    each i in range(0, len(items)) {
+        when i == index {
+            change output := push(output, value)
+        } otherwise {
+            change output := push(output, items[i])
+        }
+    }
+    yield output
+}
+
+export craft workstation_core(state) {
+    yield [
+        state[0], state[1], state[2], state[3], state[4], state[5],
+        state[6], state[7], state[8], state[9], state[10], state[11],
+        state[12], state[13], state[14], state[15],
+        state[20], state[21], state[22], state[23], state[24], state[27]
+    ]
+}
+
+craft apply_core(state, core) {
+    when kind(core) != "list" or len(core) != 22 { yield state }
+    vary output := state
+    each i in range(0, 16) {
+        change output := replace_at(output, i, core[i])
+    }
+    each i in range(16, 21) {
+        change output := replace_at(output, i + 4, core[i])
+    }
+    change output := replace_at(output, 27, core[21])
+    yield output
+}
+
+craft bounded_history(stack, item) {
+    vary output := []
+    when len(stack) >= 64 {
+        each i in range(1, len(stack)) {
+            change output := push(output, stack[i])
+        }
+    } otherwise {
+        change output := stack
+    }
+    yield push(output, item)
+}
+
+craft commit_core_edit(state, core, label) {
+    when not workstation_state_valid(state) or kind(core) != "list" or len(core) != 22 {
+        yield state
+    }
+    make previous := workstation_core(state)
+    make undo_stack := bounded_history(state[18], previous)
+    make prepared := replace_at(state, 18, undo_stack)
+    change prepared := replace_at(prepared, 19, [])
+    change prepared := apply_core(prepared, core)
+    change prepared := replace_at(prepared, 1, state[1] + 1)
+    change prepared := replace_at(prepared, 26, label)
+    yield prepared
+}
+
+export craft workstation_undo(state) {
+    when len(state[18]) == 0 { yield ["error", "DIND-WS-UNDO-001", "Nothing to undo."] }
+    make stack := state[18]
+    make prior_core := stack[len(stack) - 1]
+    vary shorter := []
+    each i in range(0, len(stack) - 1) {
+        change shorter := push(shorter, stack[i])
+    }
+    make output := replace_at(state, 18, shorter)
+    change output := replace_at(output, 19, bounded_history(state[19], workstation_core(state)))
+    change output := apply_core(output, prior_core)
+    change output := replace_at(output, 1, state[1] + 1)
+    change output := replace_at(output, 26, "UNDO")
+    yield ["ok", output]
+}
+
+export craft workstation_redo(state) {
+    when len(state[19]) == 0 { yield ["error", "DIND-WS-REDO-001", "Nothing to redo."] }
+    make stack := state[19]
+    make next_core := stack[len(stack) - 1]
+    vary shorter := []
+    each i in range(0, len(stack) - 1) {
+        change shorter := push(shorter, stack[i])
+    }
+    make output := replace_at(state, 19, shorter)
+    change output := replace_at(output, 18, bounded_history(state[18], workstation_core(state)))
+    change output := apply_core(output, next_core)
+    change output := replace_at(output, 1, state[1] + 1)
+    change output := replace_at(output, 26, "REDO")
+    yield ["ok", output]
+}
+
+export craft workstation_set_frame(state, frame) {
+    when kind(frame) != "number" or frame < 0 or frame >= state[22] {
+        yield ["error", "DIND-WS-FRAME-001", "Frame is outside the project range."]
+    }
+    make core := workstation_core(state)
+    change core := replace_at(core, 2, int(frame))
+    yield ["ok", commit_core_edit(state, core, "FRAME " ++ str(int(frame) + 1))]
+}
+
+export craft workstation_step_frame(state, direction) {
+    when direction != -1 and direction != 1 { yield ["error", "DIND-WS-FRAME-002", "Direction must be -1 or 1."] }
+    make next_frame := (state[2] + state[22] + direction) % state[22]
+    make core := workstation_core(state)
+    change core := replace_at(core, 2, next_frame)
+    change core := replace_at(core, 3, false)
+    yield ["ok", commit_core_edit(state, core, "FRAME STEP")]
+}
+
+export craft workstation_rollback_eight(state) {
+    make core := workstation_core(state)
+    vary rollback_frame := 0
+    when state[2] >= 8 {
+        change rollback_frame := state[2] - 8
+    }
+    change core := replace_at(core, 2, rollback_frame)
+    change core := replace_at(core, 3, false)
+    yield commit_core_edit(state, core, "ROLLBACK 8 FRAMES")
+}
+
+export craft workstation_toggle_playback(state) {
+    make core := workstation_core(state)
+    change core := replace_at(core, 3, not state[3])
+    vary label := "PLAYING"
+    when state[3] { change label := "PAUSED" }
+    yield commit_core_edit(state, core, label)
+}
+
+# Integer nanosecond accumulator: no floating-point frame drift at 24/1 fps.
+# A caller supplies a bounded elapsed duration from the trusted host clock.
+export craft workstation_advance_clock(state, elapsed_ns) {
+    when kind(elapsed_ns) != "number" or elapsed_ns < 0 or elapsed_ns > 10000000000 {
+        yield ["error", "DIND-WS-CLOCK-001", "Clock delta must be between 0 and 10 seconds."]
+    }
+    when not state[3] { yield ["ok", state] }
+    make threshold := 1000000000 * state[21]
+    make accumulated := state[23] + int(elapsed_ns) * state[20]
+    make steps := int(accumulated / threshold)
+    make remainder := accumulated - steps * threshold
+    make output := replace_at(state, 2, (state[2] + steps) % state[22])
+    change output := replace_at(output, 23, remainder)
+    yield ["ok", output]
+}
+
+export craft workstation_toggle_split(state) {
+    make core := workstation_core(state)
+    change core := replace_at(core, 4, not state[4])
+    yield commit_core_edit(state, core, "A/B DIFF TOGGLED")
+}
+
+export craft workstation_toggle_onion(state) {
+    make core := workstation_core(state)
+    change core := replace_at(core, 6, not state[6])
+    yield commit_core_edit(state, core, "ONION SKIN TOGGLED")
+}
+
+export craft workstation_toggle_wireframe(state) {
+    make core := workstation_core(state)
+    change core := replace_at(core, 7, not state[7])
+    yield commit_core_edit(state, core, "3D CAGE TOGGLED")
+}
+
+export craft workstation_toggle_layer(state, layer_index) {
+    when kind(layer_index) != "number" or layer_index < 0 or layer_index > 4 {
+        yield ["error", "DIND-WS-LAYER-001", "Layer index must be 0..4."]
+    }
+    make layers := state[13]
+    make core := workstation_core(state)
+    change layers := replace_at(layers, layer_index, not layers[layer_index])
+    change core := replace_at(core, 13, layers)
+    change core := replace_at(core, 20, layer_index)
+    yield ["ok", commit_core_edit(state, core, "LAYER " ++ str(layer_index + 1))]
+}
+
+export craft workstation_select_theme(state, theme_id) {
+    when theme_id != "dipset" and theme_id != "cobalt" and theme_id != "emerald" and theme_id != "noir" {
+        yield ["error", "DIND-WS-THEME-001", "Unknown theme."]
+    }
+    make core := workstation_core(state)
+    change core := replace_at(core, 12, theme_id)
+    yield ["ok", commit_core_edit(state, core, "THEME " ++ upper(theme_id))]
+}
+
+craft workstation_clamp(value, minimum, maximum) {
+    when value < minimum { yield minimum }
+    when value > maximum { yield maximum }
+    yield value
+}
+
+export craft workstation_set_parameter(state, parameter_id, value) {
+    when kind(value) != "number" { yield ["error", "DIND-WS-PARAM-001", "Parameter value must be numeric."] }
+    make core := workstation_core(state)
+    when parameter_id == "split_ratio" {
+        change core := replace_at(core, 5, workstation_clamp(value, 0.0, 1.0))
+    } otherwise {
+        when parameter_id == "depth" {
+            change core := replace_at(core, 8, workstation_clamp(value, 0.0, 2.0))
+        } otherwise {
+            when parameter_id == "foil" {
+                change core := replace_at(core, 9, workstation_clamp(value, 0.0, 2.0))
+            } otherwise {
+                when parameter_id == "diff_heat" {
+                    change core := replace_at(core, 10, workstation_clamp(value, 0.0, 1.0))
+                } otherwise {
+                    when parameter_id == "coherence" {
+                        change core := replace_at(core, 11, workstation_clamp(value, 0.6, 1.0))
+                    } otherwise {
+                        yield ["error", "DIND-WS-PARAM-002", "Unknown parameter."]
+                    }
+                }
+            }
+        }
+    }
+    yield ["ok", commit_core_edit(state, core, "PARAMETER " ++ parameter_id)]
+}
+
+export craft workstation_toggle_bus(state, bus_index) {
+    when kind(bus_index) != "number" or bus_index < 0 or bus_index > 2 {
+        yield ["error", "DIND-WS-BUS-001", "Bus index must be 0..2."]
+    }
+    make buses := state[14]
+    make core := workstation_core(state)
+    change buses := replace_at(buses, bus_index, not buses[bus_index])
+    change core := replace_at(core, 14, buses)
+    yield ["ok", commit_core_edit(state, core, "STEM BUS " ++ str(bus_index + 1))]
+}
+
+export craft workstation_dispatch_action(state, action_id, target_id, message) {
+    when not workstation_state_valid(state) { yield ["error", "DIND-WS-ACTION-001", "Workstation state is invalid."] }
+    when action_id == "workstation.frame.previous" { yield workstation_step_frame(state, -1) }
+    when action_id == "workstation.frame.next" { yield workstation_step_frame(state, 1) }
+    when action_id == "timeline.play" or action_id == "workstation.play.toggle" {
+        yield ["ok", workstation_toggle_playback(state)]
+    }
+    when action_id == "workstation.split.toggle" { yield ["ok", workstation_toggle_split(state)] }
+    when action_id == "workstation.onion.toggle" { yield ["ok", workstation_toggle_onion(state)] }
+    when action_id == "workstation.wire.toggle" { yield ["ok", workstation_toggle_wireframe(state)] }
+    when action_id == "workstation.snapshot.commit" { yield workstation_commit_snapshot(state) }
+    when action_id == "workstation.rollback.8" { yield ["ok", workstation_rollback_eight(state)] }
+    when action_id == "workstation.keyframe.add" { yield workstation_add_keyframe(state, message) }
+    when action_id == "workstation.undo" { yield workstation_undo(state) }
+    when action_id == "workstation.redo" { yield workstation_redo(state) }
+    when action_id == "workstation.layer.monolith" { yield ["ok", workstation_toggle_layer(state, 0)] }
+    when action_id == "workstation.layer.genga" { yield ["ok", workstation_toggle_layer(state, 1)] }
+    when action_id == "workstation.layer.doga" { yield ["ok", workstation_toggle_layer(state, 2)] }
+    when action_id == "workstation.layer.glint" { yield ["ok", workstation_toggle_layer(state, 3)] }
+    when action_id == "workstation.layer.vhs" { yield ["ok", workstation_toggle_layer(state, 4)] }
+    when action_id == "workstation.bus.kick" { yield workstation_toggle_bus(state, 0) }
+    when action_id == "workstation.bus.brass" { yield workstation_toggle_bus(state, 1) }
+    when action_id == "workstation.bus.vox" { yield workstation_toggle_bus(state, 2) }
+    when action_id == "workstation.theme.select" {
+        when message == "dipset" or message == "cobalt" or message == "emerald" or message == "noir" {
+            yield ["ok", workstation_select_theme(state, message)]
+        }
+        yield ["input-required", state, "Choose dipset, cobalt, emerald or noir."]
+    }
+    when action_id == "workstation.prompt.edit" {
+        yield workstation_set_prompt(state, message)
+    }
+    when action_id == "workstation.parameter.change" {
+        yield ["value-required", state, target_id, "Use workstation_set_parameter with a numeric value."]
+    }
+    when action_id == "workstation.timeline.scrub" {
+        yield ["frame-required", state, target_id, "Use workstation_set_frame with an integer frame value."]
+    }
+    when action_id == "workstation.export.exr" { yield ["output-picker-required", state, "exr"] }
+    when action_id == "workstation.export.prores" { yield ["output-picker-required", state, "prores4444"] }
+    when action_id == "workstation.command.open" { yield ["command-palette", state, workstation_command_catalog()] }
+    yield ["error", "DIND-WS-ACTION-002", "The action is not implemented by the frame workstation."]
+}
+
+export craft workstation_set_prompt(state, prompt) {
+    when kind(prompt) != "text" or len(trim(prompt)) == 0 or len(prompt) > 12000 {
+        yield ["error", "DIND-WS-PROMPT-001", "Prompt must contain 1..12000 characters."]
+    }
+    make core := workstation_core(state)
+    change core := replace_at(core, 15, trim(prompt))
+    yield ["ok", commit_core_edit(state, core, "PROMPT UPDATED")]
+}
+
+export craft workstation_commit_snapshot(state) {
+    when not workstation_state_valid(state) { yield ["error", "DIND-WS-SNAP-001", "Cannot snapshot an invalid workstation state."] }
+    make sequence := state[16] + 1
+    make snapshot_id := "DIND-SNAP-" ++ str(sequence)
+    make record := [
+        snapshot_id,
+        workstation_core(state),
+        state[1],
+        state[2],
+        "committed-in-session",
+        "persistent-host-storage-required"
+    ]
+    when len(state[17]) >= 128 { yield ["error", "DIND-WS-SNAP-003", "The in-session snapshot limit (128) has been reached."] }
+    make snapshots := push(state[17], record)
+    make output := replace_at(state, 16, sequence)
+    change output := replace_at(output, 17, snapshots)
+    change output := replace_at(output, 26, "SNAPSHOT " ++ snapshot_id)
+    yield ["ok", output, record]
+}
+
+export craft workstation_restore_snapshot(state, snapshot_id) {
+    vary matched := []
+    each snapshot in state[17] {
+        when snapshot[0] == snapshot_id { change matched := snapshot }
+    }
+    when len(matched) == 0 { yield ["error", "DIND-WS-SNAP-002", "Snapshot does not exist in this session."] }
+    make core := matched[1]
+    yield ["ok", commit_core_edit(state, core, "RESTORED " ++ snapshot_id)]
+}
+
+export craft workstation_snapshot_catalog(state) {
+    make rows := []
+    each snapshot in state[17] {
+        change rows := push(rows, [snapshot[0], snapshot[2], snapshot[3], snapshot[4]])
+    }
+    yield rows
+}
+
+craft workstation_pad2(value) {
+    when value < 10 { yield "0" ++ str(value) }
+    yield str(value)
+}
+
+export craft workstation_timecode(frame, fps_num, fps_den) {
+    make whole_seconds := int((frame * fps_den) / fps_num)
+    make frame_in_second := frame - int((whole_seconds * fps_num) / fps_den)
+    make minutes := int(whole_seconds / 60)
+    make seconds := whole_seconds - minutes * 60
+    make hours := int(minutes / 60)
+    make minute_part := minutes - hours * 60
+    yield workstation_pad2(hours) ++ ":" ++ workstation_pad2(minute_part) ++ ":" ++ workstation_pad2(seconds) ++ ":" ++ workstation_pad2(frame_in_second)
+}
+
+export craft workstation_track_catalog() {
+    yield [
+        ["01 GENGA KEYS", "genga", "keyframes", "diamond", "keyframe-policy"],
+        ["02 AI INBETWEEN", "inbetween", "generated-cels", "circle", "animation.frame_generation"],
+        ["03 FOIL RIM", "foil", "material-keys", "triangle", "compositing.graph"],
+        ["04 STEM / MPC", "stem", "audio-cues", "bar", "audio.playback"],
+        ["05 CUE MARKERS", "markers", "review-markers", "flag", "project-model"]
+    ]
+}
+
+export craft workstation_timeline_spec(state) {
+    yield {
+        "schema": "dind.workstation.timeline.v1",
+        "frame_count": state[22],
+        "fps": [state[20], state[21]],
+        "frame": state[2],
+        "timecode": workstation_timecode(state[2], state[20], state[21]),
+        "playing": state[3],
+        "tracks": workstation_track_catalog(),
+        "track_data": state[27],
+        "selection": [state[2], state[2]],
+        "scrub_policy": "integer-frame-only",
+        "clock_policy": "rational-nanosecond-accumulator"
+    }
+}
+
+export craft workstation_crown_geometry() {
+    yield [
+        [-145, 130], [-165, -75], [-85, -15], [0, -175],
+        [85, -15], [165, -75], [145, 130]
+    ]
+}
+
+export craft workstation_theme_palette(theme_id) {
+    when theme_id == "dipset" { yield ["#E3BC6A", "#FFF0C2", "#3B82F6", "#080B12"] }
+    when theme_id == "cobalt" { yield ["#60A5FA", "#EFF6FF", "#E3BC6A", "#060C18"] }
+    when theme_id == "emerald" { yield ["#19C383", "#D1FAE5", "#E3BC6A", "#06110D"] }
+    yield ["#E2E8F0", "#FFFFFF", "#94A3B8", "#050608"]
+}
+
+export craft workstation_stage_spec(state) {
+    yield {
+        "schema": "dind.workstation.stage.v1",
+        "frame": state[2],
+        "frame_count": state[22],
+        "fps": [state[20], state[21]],
+        "geometry": workstation_crown_geometry(),
+        "extrusion_steps": 9,
+        "extrusion_depth": state[8],
+        "foil_strength": state[9],
+        "layers": state[13],
+        "theme": state[12],
+        "palette": workstation_theme_palette(state[12]),
+        "wireframe": state[7],
+        "onion_skin": state[6],
+        "onion_reference_frame": (state[2] + state[22] - 3) % state[22],
+        "ab_diff": state[4],
+        "ab_split_ratio": state[5],
+        "diff_heat": state[10],
+        "temporal_coherence_target": state[11],
+        "renderer_state": "native-renderer-host-required"
+    }
+}
+
+export craft workstation_scope_catalog() {
+    yield [
+        ["luma", "LUMA WAVEFORM", "PQ", "video.measurement.luma"],
+        ["vectorscope", "VECTORSCOPE", "2020", "video.measurement.chroma"],
+        ["histogram", "RGB HISTOGRAM", "RGB", "video.measurement.histogram"],
+        ["lufs", "LUFS METER", "LUFS", "audio.measurement.loudness"],
+        ["jitter", "FRAME JITTER", "ms", "video.measurement.frame_pacing"]
+    ]
+}
+
+export craft workstation_scope_measurement_valid(record) {
+    when kind(record) != "map" { yield false }
+    when get(record, "schema", "") != "dind.scope.measurement.v1" { yield false }
+    when get(record, "source", "") != "qualified-host" { yield false }
+    when kind(get(record, "scope_id", "")) != "text" { yield false }
+    when kind(get(record, "samples", [])) != "list" or len(get(record, "samples", [])) == 0 { yield false }
+    when kind(get(record, "measured_at_ns", -1)) != "number" or get(record, "measured_at_ns", -1) < 0 { yield false }
+    make scope_id := get(record, "scope_id", "")
+    vary known := false
+    each scope in workstation_scope_catalog() {
+        when scope[0] == scope_id { change known := true }
+    }
+    when not known { yield false }
+    each sample in get(record, "samples", []) {
+        when kind(sample) != "number" { yield false }
+    }
+    yield true
+}
+
+export craft workstation_scope_status(record) {
+    when workstation_scope_measurement_valid(record) {
+        yield ["measured", record["scope_id"], len(record["samples"]), record["measured_at_ns"]]
+    }
+    yield ["no-host-data", "A qualified media host must provide measured samples; synthetic values are not displayed."]
+}
+
+export craft workstation_graph_catalog() {
+    yield [
+        ["EXR_IN", [], "codec-decode", "16-bit EXR input", "image"],
+        ["OPTICAL_FLOW_V4", ["EXR_IN"], "temporal-cinematic-qc", "Motion vector estimation", "vector-field"],
+        ["GENGA_DIFFUSION", ["EXR_IN"], "image.keyframe_generation", "Approved keyframe generation", "image-sequence"],
+        ["ACES_CG_LUT_3D", ["OPTICAL_FLOW_V4", "GENGA_DIFFUSION"], "aces-ocio-finishing", "ACEScg 3D transform", "linear-rgb"],
+        ["PRORES_4444_OUT", ["ACES_CG_LUT_3D"], "codec-encode", "ProRes 4444 output", "mov"]
+    ]
+}
+
+craft graph_node_prior(nodes, dependency_id, current_index) {
+    vary found := false
+    each i in range(0, current_index) {
+        when nodes[i][0] == dependency_id { change found := true }
+    }
+    yield found
+}
+
+export craft workstation_graph_valid(nodes) {
+    when kind(nodes) != "list" or len(nodes) < 1 or len(nodes) > 64 { yield false }
+    each i in range(0, len(nodes)) {
+        make node := nodes[i]
+        when kind(node) != "list" or len(node) != 5 { yield false }
+        when kind(node[0]) != "text" or kind(node[1]) != "list" or kind(node[2]) != "text" { yield false }
+        each dependency in node[1] {
+            when not graph_node_prior(nodes, dependency, i) { yield false }
+        }
+        each other in range(i + 1, len(nodes)) {
+            when node[0] == nodes[other][0] { yield false }
+        }
+    }
+    yield true
+}
+
+export craft workstation_graph_manifest() {
+    make nodes := workstation_graph_catalog()
+    when not workstation_graph_valid(nodes) {
+        yield ["error", "DIND-WS-DAG-001", "Render graph is invalid or contains a forward/cyclic dependency."]
+    }
+    yield {
+        "schema": "dind.workstation.graph-plan.v1",
+        "nodes": nodes,
+        "execution_status": "host-required",
+        "required_capabilities": ["codec-decode", "temporal-cinematic-qc", "image.keyframe_generation", "aces-ocio-finishing", "codec-encode"],
+        "claim_policy": "a planned node is not an executed node"
+    }
+}
+
+export craft workstation_export_request(state, format_id, relative_path, is_relative, has_parent_segment, inside_workspace) {
+    when not workstation_state_valid(state) {
+        yield ["error", "DIND-WS-EXPORT-000", "Cannot export from an invalid workstation state."]
+    }
+    when len(state[25]) >= 64 {
+        yield ["error", "DIND-WS-EXPORT-004", "The export request queue limit (64) has been reached."]
+    }
+    when format_id != "exr" and format_id != "prores4444" {
+        yield ["error", "DIND-WS-EXPORT-001", "Export must be EXR or ProRes 4444."]
+    }
+    make path_check := path_policy.workspace_path_policy(relative_path, is_relative, has_parent_segment, inside_workspace)
+    when path_check[0] != "allow-host-check" {
+        yield ["error", "DIND-WS-EXPORT-002", path_check[1]]
+    }
+    vary profile := "prores-4444-mov"
+    vary capability := "codec-encode"
+    vary color_pipeline := "ACES-display-transform-host-configured"
+    when format_id == "exr" {
+        change profile := "openexr-sequence-16bit"
+        change capability := "codec-encode"
+        change color_pipeline := "ACEScg-linear"
+    }
+    make job_id := "DIND-EXPORT-" ++ str(len(state[25]) + 1)
+    make job := {
+        "schema": "dind.render.request.v1",
+        "job_id": job_id,
+        "operation": "render.export",
+        "format": format_id,
+        "profile": profile,
+        "output_path": relative_path,
+        "frame_range": [0, state[22] - 1],
+        "fps": [state[20], state[21]],
+        "resolution_source": "validated-project-manifest-required",
+        "project_manifest_required": true,
+        "color_pipeline": color_pipeline,
+        "required_capabilities": ["codec-encode", "render-engine", "filesystem.write", "aces-ocio-finishing"],
+        "requires_confirmation": true,
+        "execution_status": "HOST_ACTION_REQUIRED",
+        "status": "queued-plan-only",
+        "evidence_required": ["output-file", "container-or-sequence-validation", "frame-count", "checksum", "decode-verification"]
+    }
+    make output := replace_at(state, 25, push(state[25], job))
+    change output := replace_at(output, 26, "EXPORT PLAN QUEUED — HOST REQUIRED")
+    yield ["ok", output, job]
+}
+
+export craft workstation_export_queue(state) {
+    yield state[25]
+}
+
+export craft workstation_command_catalog() {
+    yield [
+        ["workstation.keyframe.add", "Add or update Genga keyframe at playhead"],
+        ["workstation.frame.previous", "Previous frame"],
+        ["workstation.frame.next", "Next frame"],
+        ["workstation.split.toggle", "Toggle A/B Diff"],
+        ["workstation.onion.toggle", "Toggle onion skin"],
+        ["workstation.wire.toggle", "Toggle 3D cage"],
+        ["workstation.snapshot.commit", "Commit deterministic snapshot"],
+        ["workstation.rollback.8", "Rollback eight frames"],
+        ["workstation.export.exr", "Create EXR export request"],
+        ["workstation.export.prores", "Create ProRes 4444 export request"],
+        ["workstation.undo", "Undo workstation edit"],
+        ["workstation.redo", "Redo workstation edit"]
+    ]
+}
+
+export craft workstation_command_find(query) {
+    make needle := query :: trim() :: lower()
+    make matches := []
+    each command in workstation_command_catalog() {
+        make command_id := command[0] :: lower()
+        make command_label := command[1] :: lower()
+        when needle == "" or contains(command_id, needle) or contains(command_label, needle) {
+            change matches := push(matches, command)
+        }
+    }
+    yield matches
+}
+
+# Hook policy deliberately replaces the misleading "Lua/Python hooks ready" badge.
+# Reaper source hooks are allow-listed; foreign script runtimes are not embedded.
+export craft workstation_hook_policy() {
+    yield {
+        "schema": "dind.workstation.hooks.v1",
+        "language": "Reaper",
+        "foreign_runtimes": ["Lua", "Python"],
+        "foreign_runtime_state": "not-embedded",
+        "default_permission": "deny",
+        "registered_hooks": ["workstation.on_project_open", "workstation.on_frame_change", "workstation.on_export_plan"],
+        "filesystem": "host-capability-and-project-root-required",
+        "network": "host-capability-required"
+    }
+}
+
+export craft workstation_hook_known(hook_id) {
+    each hook in workstation_hook_policy()["registered_hooks"] {
+        when hook == hook_id { yield true }
+    }
+    yield false
+}
+
+export craft workstation_host_requirements() {
+    yield [
+        ["native-window-renderer", "native-window-host", "external-adapter-required"],
+        ["viewer-raster-and-media-decode", "codec-decode", "external-adapter-required"],
+        ["GPU-compositor", "gpu-compositor", "external-adapter-required"],
+        ["EXR-and-ProRes-encoding", "codec-encode", "external-adapter-required"],
+        ["AI-inference-and-image-generation", "generation-inference", "external-provider-required"],
+        ["audio-device-and-analysis", "audio-playback", "external-adapter-required"],
+        ["atomic-project-storage", "project-persistence", "external-adapter-required"]
+    ]
+}
+
+export craft workstation_runtime_report(state) {
+    make graph := workstation_graph_valid(workstation_graph_catalog())
+    make timeline := workstation_timeline_spec(state)
+    yield {
+        "schema": "dind.workstation.runtime-report.v1",
+        "source": "Reaper",
+        "version": workstation_version(),
+        "state_valid": workstation_state_valid(state),
+        "frame": state[2],
+        "frame_count": state[22],
+        "fps": [state[20], state[21]],
+        "timeline_tracks": len(workstation_track_catalog()),
+        "timeline_events": len(state[27][0][1]) + len(state[27][1][1]) + len(state[27][2][1]) + len(state[27][3][1]) + len(state[27][4][1]),
+        "scope_count": len(workstation_scope_catalog()),
+        "graph_valid": graph,
+        "snapshot_count": len(state[17]),
+        "undo_depth": len(state[18]),
+        "redo_depth": len(state[19]),
+        "export_requests": len(state[25]),
+        "host_requirements": workstation_host_requirements(),
+        "timecode": timeline["timecode"]
+    }
+}
+
+export craft workstation_contract_valid() {
+    make state := workstation_default_state()
+    yield workstation_state_valid(state)
+        and len(workstation_track_catalog()) == 5
+        and len(workstation_scope_catalog()) == 5
+        and workstation_graph_valid(workstation_graph_catalog())
+        and len(workstation_crown_geometry()) == 7
+        and len(workstation_command_catalog()) == 12
+}

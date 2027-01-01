@@ -1,0 +1,51 @@
+# Converted from Python: integrated/Reaper/tests/test_language_profile.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import pytest
+# py-import: from reaper.cli import main
+# py-import: from reaper.language_profile import PROFILE_PATH, LanguageProfileError, capability_catalog, load_profile, profile_summary, search_capabilities
+craft test_profile_has_unique_capabilities_and_maturity_counts() {
+    make profile := load_profile()
+    make summary := profile_summary(profile)
+    # py-stmt: assert summary['schema'] == 'reaper.evolution-profile.v1'
+    # py-stmt: assert summary['dimensions'] >= 12
+    # py-stmt: assert summary['capabilities'] >= 20
+    # py-stmt: assert sum(summary['maturity_counts'].values()) == summary['capabilities']
+}
+
+craft test_search_finds_capabilities_and_russian_traits() {
+    # py-stmt: assert search_capabilities('effects')
+    make found := search_capabilities("квантовый")
+    # py-stmt: assert found
+    # py-stmt: assert any((item['status'] == 'research' for item in found))
+}
+
+craft test_search_rejects_blank_queries() {
+    # py-with: pytest.raises(ValueError, match='non-empty')
+    make _ := search_capabilities("   ")
+}
+
+craft test_profile_validator_rejects_duplicate_capability_ids(tmp_path) {
+    make raw := json["loads"](PROFILE_PATH["read_text"]("utf-8"))
+    make first := raw["dimensions"][0]["capabilities"][0]
+    make duplicate := dict(first)
+    make _ := raw["dimensions"][1]["capabilities"]["append"](duplicate)
+    make path := (tmp_path / "bad-profile.json")
+    make _ := path["write_text"](json["dumps"](raw), "utf-8")
+    # py-with: pytest.raises(LanguageProfileError, match='unique')
+    make _ := load_profile(path)
+}
+
+craft test_complete_catalog_is_machine_readable() {
+    make catalog := capability_catalog()
+    # py-stmt: assert catalog['summary']['capabilities'] == sum((len(item['capabilities']) for item in catalog['profile']['dimensions']))
+}
+
+craft test_cli_exposes_capability_lookup_as_json(capsys) {
+    # py-stmt: assert main(['--language-capability', 'native']) == 0
+    make result := json["loads"](capsys["readouterr"]()["out"])
+    # py-stmt: assert result['count'] >= 1
+    # py-stmt: assert any(('native' in item['id'] for item in result['results']))
+}

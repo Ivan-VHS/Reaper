@@ -1,0 +1,27 @@
+import "../desktop/workbench_shell.rpr" as shell
+
+assert(shell["page_valid"]("processor"), "processor page is available")
+assert(shell["page_valid"]("measurements"), "measurement page is available")
+assert(not shell["page_valid"]("firmware-flash"), "unowned system page is rejected")
+assert(shell["dispatch_decision"]("measurements", "run-measurement", "pytyliki_workbench", true, true) == "dispatch-read-only-workbench", "confirmed bounded measurement is dispatched")
+assert(shell["dispatch_decision"]("measurements", "run-measurement", "pytyliki_workbench", true, false) == "deny-confirmation", "measurement start requires confirmation")
+assert(shell["dispatch_decision"]("devices", "list-read-only", "pytyliki_workbench", true, false) == "dispatch-read-only-workbench", "device view is read-only")
+assert(not shell["action_valid"]("devices", "install-driver"), "driver installation is not a workbench action")
+assert(shell["host_mutation_decision"]("change-voltage") == "deny-out-of-scope", "host tuning is denied")
+assert(shell["measurement_profile_valid"]([3, 10000, 4, 500, true]), "bounded measurement profile is valid")
+assert(not shell["measurement_profile_valid"]([0, 10000, 4, 500, true]), "zero repetitions are rejected")
+assert(shell["shell_component_valid"]("accessible-chart"), "accessible chart component is registered")
+assert(not shell["shell_component_valid"]("kernel-terminal"), "unowned system component is rejected")
+assert(shell["layout_profile_valid"]([1440, 900, 1, 12, 44, false]), "desktop layout profile is valid")
+assert(not shell["layout_profile_valid"]([320, 200, 1, 12, 24, false]), "small layout target is rejected")
+assert(shell["motion_duration"](200, true, false) == 0, "reduced motion disables animation")
+assert(shell["motion_duration"](220, false, true) == 80, "eco motion is bounded")
+assert(shell["search_query_valid"]("cache topology"), "bounded search query is accepted")
+assert(not shell["search_query_valid"]("  "), "empty search query is rejected")
+emit "PYTYLIKI_WORKBENCH_REAPER_SHELL:PASS"
+
+make manifest := shell["shell_manifest"]()
+assert(manifest["schema"] == "vhs.application-shell.v1", "Workbench shell manifest schema")
+assert(manifest["layout"] == "measurement-workbench", "Workbench layout is specialized")
+assert(size(manifest["navigation"]) == 9, "Workbench navigation is complete")
+assert(manifest["panels"][0]["role"] == "read-only-processor-map", "processor topology is read-only")

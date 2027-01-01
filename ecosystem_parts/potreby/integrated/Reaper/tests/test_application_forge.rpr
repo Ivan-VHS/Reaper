@@ -1,0 +1,249 @@
+# Converted from Python: integrated/Reaper/tests/test_application_forge.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import unittest
+# py-import: from reaper.apps.common import ApplicationInputError
+# py-import: from reaper.apps.application_forge import run
+make HEAD := "0123456789abcdef0123456789abcdef01234567"
+craft request() {
+    yield {"task": task, "project": {"id": "visual-workbench", "name": "Visual Workbench", "domain": domain, "version": "0.1.0", "targets": ["windows-x86_64", "linux-x86_64"]}, "requirements": pick((requirements != nothing), requirements, [{"id": "svg-export", "title": "Export safe SVG assets", "description": "Create deterministic, escaped SVG assets from declarative primitives.", "capability_id": "visual.svg-primitives", "acceptance": ["Produces valid SVG", "Escapes untrusted text"]}]), "inventory": (inventory or {})}
+}
+
+# class ApplicationForgeTests(unittest.TestCase)
+craft ApplicationForgeTests__test_catalog_exposes_five_domains_and_bounded_recipes(self) {
+    make result := run({"task": "catalog"})
+    make _ := self["assertEqual"](result["schema"], "reaper.application-forge.catalog.v1")
+    make _ := self["assertEqual"]("[item['id'] for item in result['domains']]", ["publish", "visual", "audio", "motion", "foundry"])
+    make recipes := "{item['id']: item for item in result['registered_capability_recipes']}"
+    make _ := self["assertEqual"](recipes["visual.svg-primitives"]["maturity"], "bounded")
+    make _ := self["assertEqual"](recipes["motion.ffmpeg-render-plan"]["maturity"], "plan_only")
+    make _ := self["assertNotIn"]("audio.ui-sfx-wav", recipes)
+}
+
+craft ApplicationForgeTests__test_empty_inventory_finds_source_test_ci_and_contract_gaps(self) {
+    make result := run(request())
+    make _ := self["assertEqual"](result["summary"]["blocked"], 1)
+    make _ := self["assertEqual"](result["requirements"][0]["status"], "blocked")
+    make gaps := "{item['code']: item['action'] for item in result['requirements'][0]['gaps']}"
+    make _ := self["assertEqual"](gaps["missing-source"], "generate-bounded-adapter")
+    make _ := self["assertIn"]("missing-test", gaps)
+    make _ := self["assertIn"]("missing-current-passing-build-check", gaps)
+    make _ := self["assertEqual"](result["release_decision"], "not-certified")
+    make _ := self["assertEqual"](result["trust_level"], "caller-reported-unattested")
+}
+
+craft ApplicationForgeTests__test_candidate_requires_artifacts_and_current_passing_checks_for_every_target(self) {
+    make artifacts := [{"path": "contracts/svg.json", "kind": "contract", "sha256": ("a" * 64), "requirement_ids": ["svg-export"]}, {"path": "src/svg.rpr", "kind": "source", "sha256": ("b" * 64), "requirement_ids": ["svg-export"]}, {"path": "tests/test_svg.py", "kind": "test", "sha256": ("c" * 64), "requirement_ids": ["svg-export"]}, {"path": "docs/svg.md", "kind": "docs", "sha256": ("d" * 64), "requirement_ids": ["svg-export"]}]
+    make checks := []
+    each kind in ["test", "build", "security"] {
+        each target in ["windows-x86_64", "linux-x86_64"] {
+            make _ := checks["append"]({"id": text(kind) ++ "-" ++ text(target), "kind": kind, "outcome": "passed", "commit_sha": HEAD, "targets": [target], "requirement_ids": ["svg-export"]})
+        }
+    }
+    make result := run(request({"head_commit": HEAD, "artifacts": artifacts, "checks": checks}))
+    make _ := self["assertEqual"](result["requirements"][0]["status"], "candidate-for-independent-review")
+    make _ := self["assertEqual"](result["summary"]["evidence_slot_coverage_percent"], 100.0)
+    make _ := self["assertEqual"](result["release_decision"], "not-certified")
+}
+
+craft ApplicationForgeTests__test_one_target_check_cannot_certify_a_multi_target_requirement(self) {
+    make checks := [{"id": "test-linux", "kind": "test", "outcome": "passed", "commit_sha": HEAD, "targets": ["linux-x86_64"], "requirement_ids": ["svg-export"]}, {"id": "build-linux", "kind": "build", "outcome": "passed", "commit_sha": HEAD, "targets": ["linux-x86_64"], "requirement_ids": ["svg-export"]}, {"id": "security-linux", "kind": "security", "outcome": "passed", "commit_sha": HEAD, "targets": ["linux-x86_64"], "requirement_ids": ["svg-export"]}]
+    make result := run(request({"head_commit": HEAD, "checks": checks}))
+    make report := result["requirements"][0]
+    make _ := self["assertEqual"](report["status"], "blocked")
+    make gaps := "{item['code']: item for item in report['gaps']}"
+    make _ := self["assertEqual"](gaps["missing-current-passing-test-check"]["missing_targets"], ["windows-x86_64"])
+}
+
+craft ApplicationForgeTests__test_stale_and_failed_checks_do_not_count(self) {
+    make result := run(request({"head_commit": HEAD, "checks": [{"id": "stale", "kind": "test", "outcome": "passed", "commit_sha": ("f" * 40), "targets": ["windows-x86_64"], "requirement_ids": ["svg-export"]}, {"id": "failed", "kind": "build", "outcome": "failed", "commit_sha": HEAD, "targets": ["windows-x86_64"], "requirement_ids": ["svg-export"]}]}))
+    make check_ids := result["requirements"][0]["checks"]
+    make _ := self["assertEqual"](check_ids["test"], [])
+    make _ := self["assertEqual"](check_ids["build"], [])
+}
+
+craft ApplicationForgeTests__test_dependency_graph_is_ordered_and_cycles_rejected(self) {
+    make requirements := [{"id": "export", "title": "Export", "description": "Export files", "acceptance": ["valid output"], "depends_on": ["document"]}, {"id": "document", "title": "Document", "description": "Create document", "acceptance": ["valid model"]}]
+    make result := run(request("plan", requirements))
+    make order := result["plan"]["execution_order"]
+    make first_document := next("(i for i, item in enumerate(order) if item.startswith('document.'))")
+    make first_export := next("(i for i, item in enumerate(order) if item.startswith('export.'))")
+    make _ := self["assertLess"](first_document, first_export)
+    make cyclic := [{"id": "a", "title": "A", "depends_on": ["b"]}, {"id": "b", "title": "B", "depends_on": ["a"]}]
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'cycle')
+    make _ := run(request(cyclic))
+}
+
+craft ApplicationForgeTests__test_scaffold_includes_an_empty_workspace_evidence_manifest(self) {
+    make result := run(request("scaffold"))
+    make files := "{item['path']: item for item in result['files']}"
+    make path := ".reaper/application-forge-evidence.json"
+    make _ := self["assertIn"](path, files)
+    make evidence := json["loads"](files[path]["content"])
+    make _ := self["assertEqual"](evidence, {"schema": "reaper.application-forge.evidence.v1", "version": 1, "artifacts": [], "checks": []})
+    make _ := self["assertEqual"](files[path]["sha256"], hashlib["sha256"](files[path]["content"]["encode"]("utf-8"))["hexdigest"]())
+}
+
+craft ApplicationForgeTests__test_scaffold_returns_hashed_files_and_only_registered_adapter_code(self) {
+    make result := run(request("scaffold"))
+    make files := "{item['path']: item for item in result['files']}"
+    make _ := self["assertIn"]("README.md", files)
+    make _ := self["assertIn"]("application.json", files)
+    make _ := self["assertIn"]("docs/requirements.md", files)
+    make _ := self["assertIn"]("tests/acceptance-matrix.json", files)
+    make _ := self["assertIn"]("src/adapters/svg-export.rpr", files)
+    make _ := self["assertIn"]("examples/svg-export.json", files)
+    make adapter := files["src/adapters/svg-export.rpr"]["content"]
+    make _ := self["assertIn"]("app_run(\"content_foundry\", payload)", adapter)
+    make _ := self["assertNotIn"]("exec(", adapter)
+    each item in result["files"] {
+        make digest := hashlib["sha256"](item["content"]["encode"]("utf-8"))["hexdigest"]()
+        make _ := self["assertEqual"](item["sha256"], digest)
+    }
+    make _ := self["assertIn"]("no-write-performed", result["write_policy"])
+}
+
+craft ApplicationForgeTests__test_unknown_capability_does_not_receive_generated_source_stub(self) {
+    make req := [{"id": "raw-development", "title": "Develop RAW photos", "description": "Non-destructive RAW pipeline", "acceptance": ["roundtrip fixture"], "capability_id": "visual.raw-development"}]
+    make result := run(request("scaffold", req))
+    make paths := "{item['path'] for item in result['files']}"
+    make _ := self["assertNotIn"]("src/adapters/raw-development.rpr", paths)
+    make actions := "{item['action'] for item in result['plan']['steps']}"
+    make _ := self["assertIn"]("implement-domain-engine", actions)
+}
+
+craft ApplicationForgeTests__test_path_traversal_and_duplicate_evidence_are_rejected(self) {
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'unsafe')
+    make _ := run(request({"artifacts": [{"path": "../escape", "kind": "source", "requirement_ids": ["svg-export"]}]}))
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'duplicate artifact path')
+    make _ := run(request({"artifacts": [{"path": "src/main.rpr", "kind": "source", "requirement_ids": ["svg-export"]}, {"path": "src/main.rpr", "kind": "test", "requirement_ids": ["svg-export"]}]}))
+}
+
+craft ApplicationForgeTests__test_unknown_requirement_references_and_target_mismatch_are_rejected(self) {
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'unknown requirement')
+    make _ := run(request({"artifacts": [{"path": "src/a.rpr", "kind": "source", "requirement_ids": ["ghost"]}]}))
+    make bad := [{"id": "svg-export", "title": "SVG", "targets": ["macos-arm64"]}]
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'outside the project matrix')
+    make _ := run(request(bad))
+}
+
+craft ApplicationForgeTests__test_empty_acceptance_criteria_blocks_implementation(self) {
+    make result := run(request([{"id": "missing-spec", "title": "Unspecified feature"}]))
+    make gap_codes := "{item['code'] for item in result['requirements'][0]['gaps']}"
+    make _ := self["assertIn"]("missing-description", gap_codes)
+    make _ := self["assertIn"]("missing-acceptance-criteria", gap_codes)
+}
+
+craft ApplicationForgeTests__test_request_limits_and_unknown_task_fail_closed(self) {
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'task must be')
+    make _ := run({"task": "run-shell"})
+    # py-with: self.assertRaises(ApplicationInputError)
+    make _ := run(request("[{'id': f'r{i}', 'title': 'too many'} for i in range(513)]"))
+}
+
+craft ApplicationForgeTests__test_minimum_evidence_gates_cannot_be_disabled_by_request(self) {
+    make req := [{"id": "bare-feature", "title": "Bare feature", "description": "A fully described feature.", "acceptance": ["measurable outcome"], "required_artifacts": [], "required_checks": []}]
+    make result := run(request(req))
+    make codes := "{item['code'] for item in result['requirements'][0]['gaps']}"
+    make _ := self["assertTrue"](["missing-contract", "missing-source", "missing-test", "missing-docs"]["issubset"](codes))
+    make _ := self["assertTrue"](["missing-current-passing-test-check", "missing-current-passing-build-check", "missing-current-passing-security-check"]["issubset"](codes))
+}
+
+craft ApplicationForgeTests__test_adapter_generation_waits_for_complete_requirement_specification(self) {
+    make req := [{"id": "svg-export", "title": "SVG export", "capability_id": "visual.svg-primitives"}]
+    make result := run(request("scaffold", req))
+    make paths := "{item['path'] for item in result['files']}"
+    make _ := self["assertNotIn"]("src/adapters/svg-export.rpr", paths)
+    make actions := "{item['action'] for item in result['plan']['steps']}"
+    make _ := self["assertIn"]("defer-implementation-until-specification", actions)
+}
+
+craft ApplicationForgeTests__test_unhashable_or_malformed_values_return_contract_errors(self) {
+    make bad_domain := request()
+    # py-assign: bad_domain['project']['domain'] = []
+    vary _tmp_assign := []
+    # py-with: self.assertRaises(ApplicationInputError)
+    make _ := run(bad_domain)
+    make bad_kind := request({"artifacts": [{"path": "src/a.rpr", "kind": [], "requirement_ids": []}]})
+    # py-with: self.assertRaises(ApplicationInputError)
+    make _ := run(bad_kind)
+    make bad_priority := request([{"id": "x", "title": "X", "priority": []}])
+    # py-with: self.assertRaises(ApplicationInputError)
+    make _ := run(bad_priority)
+}
+
+craft ApplicationForgeTests__test_request_contract_rejects_unknown_fields_and_duplicate_list_values(self) {
+    make extra := request()
+    # py-assign: extra['untrusted_mode'] = True
+    vary _tmp_assign := true
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'unsupported field')
+    make _ := run(extra)
+    make duplicate_targets := request()
+    # py-assign: duplicate_targets['project']['targets'] = ['linux-x86_64', 'linux-x86_64']
+    change _tmp_assign := ["linux-x86_64", "linux-x86_64"]
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'duplicate value')
+    make _ := run(duplicate_targets)
+}
+
+craft ApplicationForgeTests__test_catalog_contains_the_50_source_profiles_and_feature_inventory(self) {
+    make result := run({"task": "catalog"})
+    make source := result["offline_content_source_catalog"]
+    make _ := self["assertEqual"](source["schema"], "reaper.offline-content-source-catalog.v1")
+    make _ := self["assertEqual"](len(source["tools"]), 50)
+    make _ := self["assertEqual"]("{item['id'] for item in source['domains']}", ["publish", "visual", "audio", "motion", "foundry"])
+    make _ := self["assertGreaterEqual"](sum("(len(item['capabilities']) for item in source['tools'])"), 180)
+    make _ := self["assertIn"]("blender-3d", "{item['id'] for item in source['tools']}")
+    make _ := self["assertIn"]("blender-grease-pencil", "{item['id'] for item in source['tools']}")
+    make _ := self["assertIn"]("audacity-plugin-stack", "{item['id'] for item in source['tools']}")
+}
+
+craft ApplicationForgeTests__test_decompose_creates_traceable_visual_requirements_and_follow_on_request(self) {
+    make result := run({"task": "decompose", "project": {"id": "visual-suite", "name": "Visual Suite", "domain": "visual", "version": "0.1.0", "targets": ["windows-x86_64", "linux-x86_64"]}, "source_tool_ids": ["gimp", "krita"]})
+    make _ := self["assertEqual"](result["schema"], "reaper.application-forge.decomposition.v1")
+    make _ := self["assertEqual"]("{item['id'] for item in result['selected_tools']}", ["gimp", "krita"])
+    make _ := self["assertEqual"](result["requirement_count"], 9)
+    make _ := self["assertTrue"](all("(item['source_tool_id'] in {'gimp', 'krita'} for item in result['requirements'])"))
+    make _ := self["assertTrue"](all("(item['source_feature_id'].startswith('cap-') for item in result['requirements'])"))
+    make _ := self["assertEqual"](result["follow_on_request"]["task"], "analyze")
+    make analysis := run(result["follow_on_request"])
+    make _ := self["assertEqual"](analysis["summary"]["requirement_count"], result["requirement_count"])
+    make _ := self["assertEqual"](analysis["requirements"][0]["source_tool_id"], result["requirements"][0]["source_tool_id"])
+}
+
+craft ApplicationForgeTests__test_decompose_defaults_to_all_tool_profiles_in_the_selected_domain(self) {
+    make result := run({"task": "decompose", "project": {"id": "audio-suite", "name": "Audio Suite", "domain": "audio"}})
+    make _ := self["assertEqual"](result["domain"], "audio")
+    make _ := self["assertGreaterEqual"](len(result["selected_tools"]), 6)
+    make _ := self["assertEqual"](len(result["requirements"]), sum("(item['capability_count'] for item in result['selected_tools'])"))
+}
+
+craft ApplicationForgeTests__test_source_requirements_are_verified_against_catalog_and_digest(self) {
+    make decomposed := run({"task": "decompose", "project": {"id": "visual-suite", "name": "Visual", "domain": "visual"}, "source_tool_ids": ["gimp"]})["follow_on_request"]
+    make bad_profile := json["loads"](json["dumps"](decomposed))
+    # py-assign: bad_profile['requirements'][0]['source_tool_id'] = 'not-a-profile'
+    vary _tmp_assign := "not-a-profile"
+    # py-assign: bad_profile['requirements'][0]['id'] = 'not-a-profile.cap-01'
+    change _tmp_assign := "not-a-profile.cap-01"
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'unknown source tool profile')
+    make _ := run(bad_profile)
+    make bad_digest := json["loads"](json["dumps"](decomposed))
+    # py-assign: bad_digest['project']['source_catalog_sha256'] = 'f' * 64
+    change _tmp_assign := ("f" * 64)
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'exact source_catalog_sha256')
+    make _ := run(bad_digest)
+}
+
+craft ApplicationForgeTests__test_decompose_rejects_unknown_or_wrong_domain_source_profiles(self) {
+    make base := {"task": "decompose", "project": {"id": "visual-suite", "name": "Visual", "domain": "visual"}}
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'unknown source tool')
+    make _ := run({"source_tool_ids": ["not-a-tool"]})
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'do not belong to project domain')
+    make _ := run({"source_tool_ids": ["audacity-editor"]})
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

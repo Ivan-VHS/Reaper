@@ -1,0 +1,26 @@
+import "window.rpr" as window
+import "theme.rpr" as theme
+import "scene.rpr" as scene
+import "host_contract.rpr" as host
+import "session.rpr" as session
+
+export craft native_gui_report() {
+    make checks := [
+        ["window", window.window_spec_valid(window.main_window_spec())],
+        ["theme", theme.native_theme_valid(theme.native_theme())],
+        ["scene", scene.scene_contract_valid()],
+        ["host-protocol", size(host.host_protocol()) == 7],
+        ["session", size(session.session_create("dind-ui-0001")) == 5]
+    ]
+    make passed := len(checks :: filter(check_passed))
+    yield ["DIND-NGUI-QA-1", passed, len(checks), checks]
+}
+
+craft check_passed(item) {
+    yield item[1] == true
+}
+
+export craft native_gui_ready_for_host() {
+    make report := native_gui_report()
+    yield report[1] == report[2]
+}

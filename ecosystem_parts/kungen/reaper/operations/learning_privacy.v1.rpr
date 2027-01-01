@@ -1,0 +1,33 @@
+# Kungen learning progress privacy and publishing policy v1.
+# No biometric, medical, partner-identifying or covert behavioral tracking is collected.
+
+export craft progress_analytics_permitted(consent_granted, purpose_declared, local_only, aggregate_only, anonymous_only, opted_out, biometric_data_included, partner_identifiers_included, retention_days, maximum_retention_days) {
+    yield consent_granted == true and purpose_declared == true and
+        local_only == true and aggregate_only == true and anonymous_only == true and
+        opted_out == false and biometric_data_included == false and
+        partner_identifiers_included == false and retention_days > 0 and
+        maximum_retention_days > 0 and retention_days <= maximum_retention_days
+}
+
+export craft learning_export_permitted(user_requested, redacted, personal_notes_included, partner_data_included, export_bytes, maximum_bytes) {
+    yield user_requested == true and redacted == true and
+        personal_notes_included == false and partner_data_included == false and
+        export_bytes > 0 and maximum_bytes > 0 and export_bytes <= maximum_bytes
+}
+
+export craft content_release_permitted(editorial_reviewed, citations_checked, safety_reviewed, localization_checked, package_verified, release_approved) {
+    yield editorial_reviewed == true and citations_checked == true and
+        safety_reviewed == true and localization_checked == true and
+        package_verified == true and release_approved == true
+}
+
+export craft retention_permitted(record_age_days, retention_days, deletion_requested) {
+    yield record_age_days >= 0 and retention_days > 0 and
+        deletion_requested == false and record_age_days <= retention_days
+}
+
+export craft deletion_required(record_age_days, retention_days, deletion_requested) {
+    yield deletion_requested == true or retention_days <= 0 or record_age_days > retention_days
+}
+
+emit "KUNGEN_LEARNING_PRIVACY_V1:READY"

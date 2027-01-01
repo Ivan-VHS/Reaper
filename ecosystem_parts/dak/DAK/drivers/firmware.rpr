@@ -1,0 +1,33 @@
+# Device firmware admission policy.
+# This module validates candidate metadata only; it never writes firmware,
+# resets a device or changes persistent device state.
+# Firmware: [device_key, digest, bytes, architecture, revision,
+#            signature_valid, compatibility_valid, admin_approved,
+#            device_quiescent, rollback_available].
+
+export craft descriptor_valid(firmware) {
+    when size(firmware) != 10 { yield false }
+    when firmware[0] == "" or firmware[1] == "" or firmware[3] == "" { yield false }
+    when firmware[2] <= 0 or firmware[2] > 33554432 or firmware[4] < 0 { yield false }
+    vary index := 5
+    loop while index < 10 {
+        when firmware[index] != true and firmware[index] != false { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft admission_decision(firmware) {
+    when not descriptor_valid(firmware) { yield "reject-invalid-descriptor" }
+    when not firmware[5] { yield "reject-signature" }
+    when not firmware[6] { yield "reject-device-or-architecture-mismatch" }
+    when not firmware[7] { yield "deny-explicit-administrator-approval-required" }
+    when not firmware[8] { yield "defer-device-not-quiescent" }
+    when not firmware[9] { yield "deny-no-known-good-recovery-image" }
+    yield "eligible-for-reviewed-trusted-backend-only"
+}
+
+export craft backend_mutation_allowed(decision, reviewed_backend, maintenance_window) {
+    when decision != "eligible-for-reviewed-trusted-backend-only" { yield false }
+    yield reviewed_backend == true and maintenance_window == true
+}

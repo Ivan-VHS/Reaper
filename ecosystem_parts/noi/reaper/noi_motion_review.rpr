@@ -1,0 +1,14 @@
+# NOI MOTION & FRAME REVIEW — Reaper-owned review boundary
+export craft motion_review_function(media, timeline) {
+    make fps := media["fps"]
+    make frame := timeline["frame"]
+    make cadence := timeline["cadence"]
+    yield {
+        "schema": "noi.motion-review-function.v1",
+        "timebase": {"fps": fps, "frame": frame, "cadence": cadence},
+        "keyframes": timeline["keyframes"],
+        "interpolation": timeline["interpolation"],
+        "review": {"markers": "local", "ab_compare": true, "frame_step": 1},
+        "subtitles": {"timing_owner": "playback_host"}
+    }
+}

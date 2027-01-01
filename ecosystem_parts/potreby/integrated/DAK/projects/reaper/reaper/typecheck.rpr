@@ -1,0 +1,563 @@
+# Converted from Python: integrated/DAK/projects/reaper/reaper/typecheck.py
+# Target language: Reaper (.rpr)
+
+# Conservative static type analysis for the existing Reaper language.
+#
+# The checker infers types from the current .rpr grammar. It does not add syntax
+# or change runtime semantics; unknown values remain Any so modules and explicit
+# FFI boundaries can be checked without pretending to know their host contracts.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from .errors import ReaperError
+# py-import: from .parser import Node, parse
+make ANY := "Any"
+make NOTHING := "Nothing"
+make NUMERIC := ["Int", "Float"]
+make SUPPORTED_EFFECTS := frozenset(["bridge", "clock", "console", "ffi", "filesystem", "hardware", "memory", "network", "process", "random", "security", "ui"])
+make BUILTIN_EFFECTS := {"say": "console", "ask": "console", "file_open": "filesystem", "file_read": "filesystem", "file_write": "filesystem", "file_close": "filesystem", "with_file": "filesystem", "read_json": "filesystem", "write_json": "filesystem", "resource_stats": "memory", "heap_stats": "memory", "heap_collect": "memory", "region_begin": "memory", "region_end": "memory", "ffi_open": "ffi", "ffi_bind": "ffi", "ffi_close": "ffi", "app_run": "process", "pytyliki_open": "bridge", "maza_status": "bridge", "maza_links": "bridge", "maza_refresh": "bridge", "maza_detach": "bridge", "consent_check": "security", "consent_revoke": "security"}
+make BUILTIN_ARITY := {"divmod_euclidean": [2, 2], "euclidean_divmod": [2, 2], "quotient": [2, 2], "remainder": [2, 2], "is_divisible": [2, 2], "partition": [2, 2], "distribute": [2, 2], "proportional_split": [2, 2], "size": [1, 1], "text": [1, 1], "number": [1, 1], "kind": [1, 1], "range": [1, 3], "push": [2, 2], "first": [1, 1], "rest": [1, 1], "sum": [1, 1], "sorted": [1, 3], "sort_by": [2, 3], "map": [2, 2], "keep": [2, 2], "filter": [2, 2], "fold": [3, 3], "reduce": [3, 3], "chunk": [2, 2], "take": [2, 2], "drop": [2, 2], "flatten": [1, 1], "reverse": [1, 1], "unique": [1, 1], "split": [2, 2], "join": [2, 2], "trim": [1, 1], "lower": [1, 1], "upper": [1, 1], "replace": [3, 4], "contains": [2, 2], "starts_with": [2, 2], "ends_with": [2, 2], "say": [1, nothing], "ask": [1, 1], "assert": [1, 2], "token_catalog": [0, 1], "token_info": [1, 1], "token_is_reserved": [1, 1], "consent_check": [4, 4], "consent_revoke": [1, 1], "file_open": [1, 2], "file_read": [1, 1], "file_write": [2, 2], "file_close": [1, 1], "with_file": [3, 3], "resource_stats": [0, 0], "heap_stats": [0, 0], "heap_collect": [0, 0], "region_begin": [0, 0], "region_end": [1, 1], "ffi_open": [1, 1], "ffi_bind": [3, 4], "ffi_close": [1, 1], "pytyliki_open": [1, 1]}
+make BUILTIN_RETURN := {"divmod_euclidean": "List[Int]", "euclidean_divmod": "List[Int]", "quotient": "Int", "remainder": "Int", "is_divisible": "Bool", "partition": "List[Any]", "distribute": "List[Int]", "proportional_split": "List[Int]", "size": "Int", "text": "Text", "number": "Number", "kind": "Text", "range": "List[Int]", "push": "List[Any]", "first": ANY, "rest": "List[Any]", "sum": "Number", "sorted": "List[Any]", "sort_by": "List[Any]", "map": "List[Any]", "keep": "List[Any]", "filter": "List[Any]", "fold": ANY, "reduce": ANY, "chunk": "List[Any]", "take": "List[Any]", "drop": "List[Any]", "flatten": "List[Any]", "reverse": ANY, "unique": "List[Any]", "split": "List[Text]", "join": "Text", "trim": "Text", "lower": "Text", "upper": "Text", "replace": "Text", "contains": "Bool", "starts_with": "Bool", "ends_with": "Bool", "say": "Nothing", "ask": "Text", "assert": "Nothing", "token_catalog": "List[Any]", "token_info": "Any", "token_is_reserved": "Bool", "consent_check": "Bool", "consent_revoke": "Bool", "file_open": "Resource", "file_read": "Text", "file_write": "Nothing", "file_close": "Nothing", "with_file": ANY, "resource_stats": "Map", "heap_stats": "Map", "heap_collect": "Int", "region_begin": "Region", "region_end": "Nothing", "ffi_open": "Library", "ffi_bind": "Function", "ffi_close": "Nothing", "pytyliki_open": "Bridge"}
+# class TypeDiagnostic
+# py-ann: code: str
+# py-ann: message: str
+# py-ann: line: int
+# py-ann: column: int
+make severity := "error"
+craft TypeDiagnostic__as_dict(self) {
+    yield {"code": self["code"], "message": self["message"], "line": self["line"], "column": self["column"], "severity": self["severity"]}
+}
+
+# class Binding
+# py-ann: type_name: str
+# py-ann: mutable: bool
+# class FunctionInfo
+# py-ann: arity: int
+make return_type := ANY
+# class TypeCheckResult
+# py-ann: filename: str
+# py-ann: diagnostics: tuple[TypeDiagnostic, ...]
+# @property
+craft TypeCheckResult__ok(self) {
+    yield (not any("(item.severity == 'error' for item in self.diagnostics)"))
+}
+
+craft TypeCheckResult__as_dict(self) {
+    yield {"ok": self["ok"], "file": self["filename"], "diagnostics": "[item.as_dict() for item in self.diagnostics]", "summary": {"errors": sum("(item.severity == 'error' for item in self.diagnostics)"), "warnings": sum("(item.severity == 'warning' for item in self.diagnostics)")}}
+}
+
+# class TypeChecker
+# Infer a conservative type model without rejecting unknown host values.
+craft TypeChecker____init__(self, filename) {
+    # py-assign: self.filename = filename
+    vary _tmp_assign := filename
+    # py-ann: self.scopes: list[dict[str, Binding]] = [{}]
+    # py-ann: self.functions: dict[str, FunctionInfo] = {}
+    # py-ann: self.diagnostics: list[TypeDiagnostic] = []
+    # py-ann: self.return_types: list[list[str]] = []
+}
+
+craft TypeChecker__check(self, tree) {
+    make _ := self["_collect_functions"](tree)
+    each statement in (tree["children"] or []) {
+        if (statement["kind"] == "function") {
+            make _ := self["_check_function"](statement)
+        }
+    }
+    make _ := self["_visit_block_contents"](tree)
+    yield TypeCheckResult(self["filename"], tuple(self["diagnostics"]))
+}
+
+craft TypeChecker___collect_functions(self, node) {
+    each child in (node["children"] or []) {
+        if (child["kind"] == "function") {
+            # py-assign: name, parameters = child.value
+            vary _tmp_assign := child["value"]
+            make name := _tmp_assign[0]
+            make parameters := _tmp_assign[1]
+            # py-assign: self.functions[name] = FunctionInfo(len(parameters))
+            vary _tmp_assign := FunctionInfo(len(parameters))
+        }
+    }
+}
+
+craft TypeChecker___check_function(self, node) {
+    # py-assign: name, parameters = node.value
+    vary _tmp_assign := node["value"]
+    make name := _tmp_assign[0]
+    make parameters := _tmp_assign[1]
+    make previous_scope := self["scopes"]
+    # py-assign: self.scopes = [{}]
+    change _tmp_assign := [{}]
+    each parameter in parameters {
+        # py-assign: self.scopes[-1][parameter] = Binding(ANY, False)
+        change _tmp_assign := Binding(ANY, false)
+    }
+    make _ := self["return_types"]["append"]([])
+    make _ := self["_visit_block_contents"](node["children"][0])
+    make returned := self["return_types"]["pop"]()
+    make inferred := pick(returned, self["_unify_all"](returned), NOTHING)
+    # py-assign: self.functions[name].return_type = inferred
+    change _tmp_assign := inferred
+    # py-assign: self.scopes = previous_scope
+    change _tmp_assign := previous_scope
+}
+
+craft TypeChecker___visit_block_contents(self, block) {
+    each statement in (block["children"] or []) {
+        make _ := self["_statement"](statement)
+    }
+}
+
+craft TypeChecker___statement(self, node) {
+    make children := (node["children"] or [])
+    if (node["kind"] == "function") {
+        yield nothing
+    }
+    if (node["kind"] == "declare") {
+        # py-assign: name, mutable = node.value
+        vary _tmp_assign := node["value"]
+        make name := _tmp_assign[0]
+        make mutable := _tmp_assign[1]
+        vary value_type := self["_expression"](children[0])
+        # py-assign: self.scopes[-1][name] = Binding(value_type, mutable)
+        vary _tmp_assign := Binding(value_type, mutable)
+        yield nothing
+    }
+    if (node["kind"] == "change") {
+        make actual := self["_expression"](children[0])
+        make binding := self["_find_binding"](node["value"])
+        if (binding == nothing) {
+            yield nothing
+        }
+        if (not binding["mutable"]) {
+            make _ := self["_report"](node, "RPR-T0002", "'" ++ text(node["value"]) ++ "' is immutable and cannot be reassigned")
+        } else {
+            if (not self["_assignable"](binding["type_name"], actual)) {
+                make _ := self["_report"](node, "RPR-T0001", "cannot assign " ++ text(actual) ++ " to '" ++ text(node["value"]) ++ "' declared as " ++ text(binding["type_name"]))
+            }
+        }
+        yield nothing
+    }
+    if (node["kind"] in ["emit", "expression"]) {
+        if children {
+            make _ := self["_expression"](children[0])
+        }
+        yield nothing
+    }
+    if (node["kind"] == "yield") {
+        vary value_type := pick(children, self["_expression"](children[0]), NOTHING)
+        if self["return_types"] {
+            make _ := self["return_types"][(-1)]["append"](value_type)
+        }
+        yield nothing
+    }
+    if (node["kind"] == "export") {
+        if children {
+            make _ := self["_statement"](children[0])
+        }
+        yield nothing
+    }
+    if (node["kind"] == "import") {
+        yield nothing
+    }
+    if (node["kind"] == "when") {
+        make _ := self["_expression"](children[0])
+        make _ := self["_nested_block"](children[1])
+        if (len(children) == 3) {
+            make _ := self["_nested_block"](children[2])
+        }
+        yield nothing
+    }
+    if (node["kind"] == "each") {
+        make iterable_type := self["_expression"](children[0])
+        make element_type := self["_element_type"](iterable_type, node)
+        make _ := self["scopes"]["append"]({text(node["value"]): Binding(element_type, false)})
+        make _ := self["_visit_block_contents"](children[1])
+        make _ := self["scopes"]["pop"]()
+        yield nothing
+    }
+    if (node["kind"] == "while") {
+        make _ := self["_expression"](children[0])
+        make _ := self["_nested_block"](children[1])
+        yield nothing
+    }
+    if (node["kind"] == "block") {
+        make _ := self["_nested_block"](node)
+        yield nothing
+    }
+}
+
+craft TypeChecker___nested_block(self, node) {
+    make _ := self["scopes"]["append"]({})
+    make _ := self["_visit_block_contents"](node)
+    make _ := self["scopes"]["pop"]()
+}
+
+craft TypeChecker___expression(self, node) {
+    make children := (node["children"] or [])
+    if (node["kind"] == "literal") {
+        if (node["value"] == nothing) {
+            yield NOTHING
+        }
+        if isinstance(node["value"], bool) {
+            yield "Bool"
+        }
+        if isinstance(node["value"], int) {
+            yield "Int"
+        }
+        if isinstance(node["value"], float) {
+            yield "Float"
+        }
+        if isinstance(node["value"], str) {
+            yield "Text"
+        }
+        yield ANY
+    }
+    if (node["kind"] == "name") {
+        make binding := self["_find_binding"](node["value"])
+        yield pick(binding, binding["type_name"], ANY)
+    }
+    if (node["kind"] == "list") {
+        yield "List[" ++ text(self["_unify_all"]("[self._expression(item) for item in children]")) ++ "]"
+    }
+    if (node["kind"] == "index") {
+        make collection_type := self["_expression"](children[0])
+        make index_type := self["_expression"](children[1])
+        if (collection_type["startswith"]("List[") or (collection_type == "Text")) {
+            if (not (index_type in ["Int", ANY])) {
+                make _ := self["_report"](node, "RPR-T0003", "sequence index must be Int, not " ++ text(index_type))
+            }
+        } else {
+            if (not (collection_type in ["Map", ANY])) {
+                make _ := self["_report"](node, "RPR-T0008", "cannot index a value of type " ++ text(collection_type))
+                yield ANY
+            }
+        }
+        yield self["_element_type"](collection_type, node)
+    }
+    if (node["kind"] == "unary") {
+        make operand := self["_expression"](children[0])
+        if ((node["value"] == "-") and (not (operand in bin_op("BitOr", NUMERIC, [ANY, "Number"])))) {
+            make _ := self["_report"](node, "RPR-T0004", "unary '-' requires a number, not " ++ text(operand))
+            yield ANY
+        }
+        yield pick((node["value"] == "NOT"), "Bool", operand)
+    }
+    if (node["kind"] == "call") {
+        yield self["_call"](node)
+    }
+    if (node["kind"] == "binary") {
+        make operator := node["value"]
+        make left := self["_expression"](children[0])
+        if (operator in ["AND", "OR"]) {
+            vary right := self["_expression"](children[1])
+            yield self["_unify"](left, right)
+        }
+        if (operator == "::") {
+            yield self["_flow_type"](children[0], children[1], left)
+        }
+        vary right := self["_expression"](children[1])
+        if (operator in ["+", "-", "*", "/", "//", "%", "**"]) {
+            if ((not self["_numeric"](left)) or (not self["_numeric"](right))) {
+                make _ := self["_report"](node, "RPR-T0004", "operator '" ++ text(operator) ++ "' requires numeric operands, got " ++ text(left) ++ " and " ++ text(right))
+                yield ANY
+            }
+            if (ANY in [left, right]) {
+                yield "Number"
+            }
+            yield pick((("Float" in [left, right]) or (operator == "/")), "Float", "Int")
+        }
+        if (operator == "++") {
+            if ((not (left in ["Text", ANY])) or (not (right in ["Text", ANY]))) {
+                make _ := self["_report"](node, "RPR-T0005", "operator '++' requires Text operands, got " ++ text(left) ++ " and " ++ text(right))
+            }
+            yield "Text"
+        }
+        if (operator in ["<", "<=", ">", ">="]) {
+            make compatible := ((self["_numeric"](left) and self["_numeric"](right)) or ((left == right) and (right == "Text")) or (ANY in [left, right]))
+            if (not compatible) {
+                make _ := self["_report"](node, "RPR-T0006", "operator '" ++ text(operator) ++ "' cannot compare " ++ text(left) ++ " with " ++ text(right))
+            }
+            yield "Bool"
+        }
+        if (operator in ["==", "!="]) {
+            yield "Bool"
+        }
+    }
+    yield ANY
+}
+
+craft TypeChecker___call(self, node) {
+    make children := (node["children"] or [])
+    make callee := children[0]
+    make arguments := children[slice_range(1, nothing)]
+    make argument_types := "[self._expression(argument) for argument in arguments]"
+    if (callee["kind"] != "name") {
+        make _ := self["_expression"](callee)
+        yield ANY
+    }
+    make name := callee["value"]
+    if (name in BUILTIN_ARITY) {
+        # py-assign: minimum, maximum = BUILTIN_ARITY[name]
+        vary _tmp_assign := BUILTIN_ARITY[name]
+        make minimum := _tmp_assign[0]
+        make maximum := _tmp_assign[1]
+        if ((len(arguments) < minimum) or ((maximum != nothing) and (len(arguments) > maximum))) {
+            make expected := pick((minimum == maximum), str(minimum), pick((maximum == nothing), "at least " ++ text(minimum), text(minimum) ++ ".." ++ text(maximum)))
+            make _ := self["_report"](node, "RPR-T0007", text(name) ++ "() expects " ++ text(expected) ++ " arguments, got " ++ text(len(arguments)))
+        }
+        make _ := self["_check_builtin_arguments"](node, name, argument_types)
+        if ((name == "push") and argument_types) {
+            make item_type := pick((len(argument_types) > 1), argument_types[1], ANY)
+            make element_type := self["_element_type"](argument_types[0], node)
+            yield "List[" ++ text(self["_unify"](element_type, item_type)) ++ "]"
+        }
+        if ((name == "map") and (len(arguments) > 1)) {
+            make callback := arguments[1]
+            if ((callback["kind"] == "name") and (callback["value"] in self["functions"])) {
+                yield "List[" ++ text(self["functions"][callback["value"]]["return_type"]) ++ "]"
+            }
+            yield "List[Any]"
+        }
+        if ((name in ["keep", "filter"]) and argument_types) {
+            yield argument_types[0]
+        }
+        if ((name in ["sorted", "sort_by", "rest", "take", "drop", "unique", "partition"]) and argument_types) {
+            yield pick(argument_types[0]["startswith"]("List["), argument_types[0], "List[Any]")
+        }
+        if ((name == "first") and argument_types) {
+            yield self["_element_type"](argument_types[0], node)
+        }
+        if ((name == "reverse") and argument_types) {
+            yield pick(((argument_types[0] == "Text") or argument_types[0]["startswith"]("List[")), argument_types[0], "List[Any]")
+        }
+        if ((name == "flatten") and argument_types) {
+            make nested_type := self["_element_type"](argument_types[0], node)
+            yield pick(nested_type["startswith"]("List["), nested_type, "List[Any]")
+        }
+        if (name == "chunk") {
+            yield "List[Any]"
+        }
+        if (name in ["map", "keep", "filter", "sorted", "sort_by", "push", "rest", "take", "drop", "chunk", "unique", "flatten", "partition", "distribute", "proportional_split", "range", "divmod_euclidean", "euclidean_divmod", "split"]) {
+            if ((name == "range") or (name in ["distribute", "proportional_split", "divmod_euclidean", "euclidean_divmod"])) {
+                yield "List[Int]"
+            }
+            if (name == "split") {
+                yield "List[Text]"
+            }
+            yield "List[Any]"
+        }
+        yield BUILTIN_RETURN["get"](name, ANY)
+    }
+    make function := self["functions"]["get"](name)
+    if (function != nothing) {
+        if (len(arguments) != function["arity"]) {
+            make _ := self["_report"](node, "RPR-T0007", text(name) ++ "() expects " ++ text(function["arity"]) ++ " arguments, got " ++ text(len(arguments)))
+        }
+        yield function["return_type"]
+    }
+    yield ANY
+}
+
+craft TypeChecker___flow_type(self, left_node, right_node, left_type) {
+    if (right_node["kind"] != "call") {
+        yield ANY
+    }
+    make children := (right_node["children"] or [])
+    make callee := children[0]
+    make extra_nodes := children[slice_range(1, nothing)]
+    make extra_types := "[self._expression(item) for item in extra_nodes]"
+    if (callee["kind"] != "name") {
+        yield ANY
+    }
+    make name := callee["value"]
+    if (name in BUILTIN_ARITY) {
+        # py-assign: minimum, maximum = BUILTIN_ARITY[name]
+        vary _tmp_assign := BUILTIN_ARITY[name]
+        make minimum := _tmp_assign[0]
+        make maximum := _tmp_assign[1]
+        vary supplied := (1 + len(extra_nodes))
+        if ((supplied < minimum) or ((maximum != nothing) and (supplied > maximum))) {
+            make expected := pick((minimum == maximum), str(minimum), pick((maximum == nothing), "at least " ++ text(minimum), text(minimum) ++ ".." ++ text(maximum)))
+            make _ := self["_report"](right_node, "RPR-T0007", text(name) ++ "() expects " ++ text(expected) ++ " arguments, got " ++ text(supplied))
+        }
+        make _ := self["_check_builtin_arguments"](right_node, name, [left_type, extra_types])
+        if (name == "map") {
+            make callback := pick(extra_nodes, extra_nodes[0], nothing)
+            if ((callback != nothing) and (callback["kind"] == "name") and (callback["value"] in self["functions"])) {
+                yield "List[" ++ text(self["functions"][callback["value"]]["return_type"]) ++ "]"
+            }
+            yield "List[Any]"
+        }
+        if (name in ["keep", "filter", "sorted", "sort_by", "take", "drop", "unique", "rest"]) {
+            yield left_type
+        }
+        if (name == "sum") {
+            yield "Number"
+        }
+        if (name in ["size", "length"]) {
+            yield "Int"
+        }
+        if (name in ["text", "join", "trim", "lower", "upper"]) {
+            yield "Text"
+        }
+        if (name == "reverse") {
+            yield left_type
+        }
+        if (name in BUILTIN_RETURN) {
+            yield BUILTIN_RETURN[name]
+        }
+    }
+    make function := self["functions"]["get"](name)
+    if (function != nothing) {
+        vary supplied := (1 + len(extra_nodes))
+        if (supplied != function["arity"]) {
+            make _ := self["_report"](right_node, "RPR-T0007", text(name) ++ "() expects " ++ text(function["arity"]) ++ " arguments, got " ++ text(supplied))
+        }
+        yield function["return_type"]
+    }
+    yield ANY
+}
+
+craft TypeChecker___check_builtin_arguments(self, node, name, types) {
+    if (not types) {
+        yield nothing
+    }
+    make sequence_builtins := ["size", "first", "rest", "sum", "sorted", "sort_by", "map", "keep", "filter", "fold", "reduce", "chunk", "take", "drop", "flatten", "reverse", "unique", "join", "contains"]
+    if (name in sequence_builtins) {
+        make sequence_type := types[0]
+        if ((sequence_type != ANY) and (not (sequence_type["startswith"]("List[") or (sequence_type in ["Text", "Map"])))) {
+            make _ := self["_report"](node, "RPR-T0008", text(name) ++ "() expects a collection or Text, got " ++ text(sequence_type))
+        }
+    }
+    if (name in ["quotient", "remainder", "is_divisible", "divmod_euclidean", "euclidean_divmod"]) {
+        each value_type in types[slice_range(0, 2)] {
+            if (not (value_type in ["Int", ANY])) {
+                make _ := self["_report"](node, "RPR-T0009", text(name) ++ "() expects Int arguments, got " ++ text(value_type))
+            }
+        }
+    }
+}
+
+craft TypeChecker___element_type(self, type_name, node) {
+    if (type_name["startswith"]("List[") and type_name["endswith"]("]")) {
+        yield type_name[slice_range(5, (-1))]
+    }
+    if (type_name == "Text") {
+        yield "Text"
+    }
+    if (type_name in [ANY, "Map"]) {
+        yield ANY
+    }
+    if (node != nothing) {
+        make _ := self["_report"](node, "RPR-T0008", "cannot iterate or index a value of type " ++ text(type_name))
+    }
+    yield ANY
+}
+
+craft TypeChecker___find_binding(self, name) {
+    each scope in reversed(self["scopes"]) {
+        if (name in scope) {
+            yield scope[name]
+        }
+    }
+    yield nothing
+}
+
+craft TypeChecker___numeric(self, type_name) {
+    yield (type_name in bin_op("BitOr", NUMERIC, ["Number", ANY]))
+}
+
+craft TypeChecker___assignable(self, expected, actual) {
+    if ((expected == ANY) or (actual == ANY) or (expected == actual)) {
+        yield true
+    }
+    if ((expected == "Float") and (actual == "Int")) {
+        yield true
+    }
+    if ((expected == "Number") and (actual in NUMERIC)) {
+        yield true
+    }
+    if (expected["startswith"]("List[") and actual["startswith"]("List[")) {
+        yield ((expected == "List[Any]") or (expected == actual))
+    }
+    yield false
+}
+
+craft TypeChecker___unify_all(self, types) {
+    if (not types) {
+        yield ANY
+    }
+    vary result := types[0]
+    each item in types[slice_range(1, nothing)] {
+        change result := self["_unify"](result, item)
+    }
+    yield result
+}
+
+craft TypeChecker___unify(self, left, right) {
+    if (left == right) {
+        yield left
+    }
+    if ((left == ANY) or (right == ANY)) {
+        yield ANY
+    }
+    if ((left in NUMERIC) and (right in NUMERIC)) {
+        yield "Float"
+    }
+    if ((left == "Number") and (right in bin_op("BitOr", NUMERIC, ["Number"]))) {
+        yield "Number"
+    }
+    if ((right == "Number") and (left in bin_op("BitOr", NUMERIC, ["Number"]))) {
+        yield "Number"
+    }
+    if (left == NOTHING) {
+        yield "Optional[" ++ text(right) ++ "]"
+    }
+    if (right == NOTHING) {
+        yield "Optional[" ++ text(left) ++ "]"
+    }
+    yield "Union[" ++ text(left) ++ "," ++ text(right) ++ "]"
+}
+
+craft TypeChecker___report(self, node, code, message) {
+    make _ := self["diagnostics"]["append"](TypeDiagnostic(code, message, node["token"]["line"], node["token"]["column"]))
+}
+
+craft check_source(source, filename) {
+    make tree := parse(source, filename)
+    yield TypeChecker(filename)["check"](tree)
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Run conservative static type analysis on a Reaper .rpr source file.")
+    make _ := parser["add_argument"]("source", Path, "Reaper source file")
+    make _ := parser["add_argument"]("--json", "store_true", "emit machine-readable diagnostics")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make source := args["source"]["read_text"]("utf-8")
+    make result := check_source(source, str(args["source"]))
+    # py-except (OSError, UnicodeError, ReaperError, ValueError)
+    make payload := {"ok": false, "file": str(args["source"]), "error": str(error)}
+    emit pick(args["json"], json["dumps"](payload, false, 2), "reaper typecheck: " ++ text(error))
+    yield 2
+    if args["json"] {
+        emit json["dumps"](result["as_dict"](), false, 2)
+    } else {
+        each diagnostic in result["diagnostics"] {
+            emit text(args["source"]) ++ ":" ++ text(diagnostic["line"]) ++ ":" ++ text(diagnostic["column"]) ++ ": " ++ text(diagnostic["severity"]) ++ " " ++ text(diagnostic["code"]) ++ ": " ++ text(diagnostic["message"])
+        }
+        make errors := result["as_dict"]()["summary"]["errors"]
+        make warnings := result["as_dict"]()["summary"]["warnings"]
+        emit "Reaper typecheck: " ++ text(pick(result["ok"], "PASS", "FAIL")) ++ " (" ++ text(errors) ++ " error(s), " ++ text(warnings) ++ " warning(s))"
+    }
+    yield pick(result["ok"], 0, 1)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

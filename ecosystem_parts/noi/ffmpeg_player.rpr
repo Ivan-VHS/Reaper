@@ -1,0 +1,1386 @@
+# Converted from Python: ffmpeg_player.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import ctypes
+# py-import: import ctypes.util
+# py-import: import json
+# py-import: import logging
+# py-import: import math
+# py-import: import os
+# py-import: import secrets
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import threading
+# py-import: import time
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make LOG := logging["getLogger"](__name__)
+craft _initialize_x11_threads() {
+    # Enable Xlib's thread safety before Tk creates its first X connection.
+    if (not sys["platform"]["startswith"]("linux")) {
+        yield nothing
+    }
+    # py-try
+    make name := ctypes["util"]["find_library"]("X11")
+    if name {
+        make library := ctypes["CDLL"](name)
+        make init_threads := getattr(library, "XInitThreads", nothing)
+        if ((init_threads != nothing) and (not init_threads())) {
+            make _ := LOG["debug"]("XInitThreads reported that Xlib threading was already initialized")
+        }
+    }
+    # py-except Exception
+    make _ := LOG["debug"]("Xlib thread initialization is unavailable", true)
+}
+
+make _ZIG_FRAME_LAYOUT := nothing
+craft _validate_viewport_dimensions(width, height) {
+    # Bound an RGBA viewport through Zig when the opt-in native guard is enabled.
+    change width := max(320, int(width))
+    change height := max(180, int(height))
+    if (os["environ"]["get"]("NOI_USE_ZIG_FRAME_LAYOUT") != "1") {
+        yield [width, height]
+    }
+    # py-stmt: global _ZIG_FRAME_LAYOUT
+    if (_ZIG_FRAME_LAYOUT == nothing) {
+        make root := Path(__file__)["resolve"]()["parent"]
+        make libdir := (((root / "zig") / "zig-out") / "lib")
+        if (os["name"] == "nt") {
+            vary library_path := (libdir / "ivhs_noi_zig.dll")
+        } else {
+            if (sys["platform"] == "darwin") {
+                vary library_path := (libdir / "libivhs_noi_zig.dylib")
+            } else {
+                vary library_path := (libdir / "libivhs_noi_zig.so")
+            }
+        }
+        if (not library_path["is_file"]()) {
+            # py-stmt: raise RuntimeError(f'Zig frame-layout guard is enabled but missing: {library_path}')
+        }
+        make _ZIG_FRAME_LAYOUT := ctypes["CDLL"](str(library_path))
+        # py-assign: _ZIG_FRAME_LAYOUT.ivhs_noi_zig_abi_version.argtypes = []
+        vary _tmp_assign := []
+        # py-assign: _ZIG_FRAME_LAYOUT.ivhs_noi_zig_abi_version.restype = ctypes.c_uint32
+        vary _tmp_assign := ctypes["c_uint32"]
+        # py-assign: _ZIG_FRAME_LAYOUT.ivhs_noi_frame_bytes.argtypes = [ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64)]
+        vary _tmp_assign := [ctypes["c_uint32"], ctypes["c_uint32"], ctypes["c_uint32"], ctypes["c_uint32"], ctypes["c_uint64"], ctypes["POINTER"](ctypes["c_uint64"])]
+        # py-assign: _ZIG_FRAME_LAYOUT.ivhs_noi_frame_bytes.restype = ctypes.c_uint8
+        vary _tmp_assign := ctypes["c_uint8"]
+        if (_ZIG_FRAME_LAYOUT["ivhs_noi_zig_abi_version"]() != 1) {
+            # py-stmt: raise RuntimeError('Unsupported Noi Zig frame-layout ABI version')
+        }
+    }
+    make maximum_bytes := ((256 * 1024) * 1024)
+    make required := ctypes["c_uint64"]()
+    vary status := _ZIG_FRAME_LAYOUT["ivhs_noi_frame_bytes"](width, height, width, 4, maximum_bytes, ctypes["byref"](required))
+    if (status == 0) {
+        yield [width, height]
+    }
+    if (status != 3) {
+        # py-stmt: raise ValueError(f'Zig rejected the requested viewport layout (status {status})')
+    }
+    make scale := math["sqrt"]((maximum_bytes / ((width * height) * 4)))
+    vary bounded := [max(320, int((width * scale))), max(180, int((height * scale)))]
+    change status := _ZIG_FRAME_LAYOUT["ivhs_noi_frame_bytes"](bounded[0], bounded[1], bounded[0], 4, maximum_bytes, ctypes["byref"](required))
+    if (status != 0) {
+        change bounded := [320, 180]
+        change status := _ZIG_FRAME_LAYOUT["ivhs_noi_frame_bytes"](bounded[0], bounded[1], bounded[0], 4, maximum_bytes, ctypes["byref"](required))
+    }
+    if (status != 0) {
+        # py-stmt: raise RuntimeError('Zig could not validate the minimum Noi preview viewport')
+    }
+    yield bounded
+}
+
+make _ := _initialize_x11_threads()
+make REMOTE_PREFIXES := ["http://", "https://", "rtsp://", "rtmp://", "udp://", "tcp://"]
+craft _application_roots() {
+    make roots := []
+    make override := os["environ"]["get"]("NOI_FFMPEG_DIR")
+    if override {
+        make _ := roots["append"](Path(override)["expanduser"]())
+    }
+    make meipass := getattr(sys, "_MEIPASS", nothing)
+    if meipass {
+        make _ := roots["append"](Path(meipass))
+    }
+    make executable_dir := Path(sys["executable"])["resolve"]()["parent"]
+    make _ := roots["extend"]([executable_dir, (executable_dir / "bin"), (executable_dir / "ffmpeg"), ((executable_dir["parent"] / "Resources") / "bin")])
+    make module_dir := Path(__file__)["resolve"]()["parent"]
+    make _ := roots["extend"]([(module_dir / "bin"), (module_dir["parent"] / "bin")])
+    make unique := []
+    make seen := set()
+    each root in roots {
+        make marker := str(root)
+        if (not (marker in seen)) {
+            make _ := seen["add"](marker)
+            make _ := unique["append"](root)
+        }
+    }
+    yield unique
+}
+
+craft find_ffplay() {
+    # Find the FFmpeg SDL player, preferring a private application bundle.
+    make executable := pick((os["name"] == "nt"), "ffplay.exe", "ffplay")
+    each root in _application_roots() {
+        make candidate := (root / executable)
+        if candidate["is_file"]() {
+            yield str(candidate)
+        }
+    }
+    yield shutil["which"](executable)
+}
+
+craft find_ffmpeg() {
+    make executable := pick((os["name"] == "nt"), "ffmpeg.exe", "ffmpeg")
+    each root in _application_roots() {
+        make candidate := (root / executable)
+        if candidate["is_file"]() {
+            yield str(candidate)
+        }
+    }
+    yield shutil["which"](executable)
+}
+
+craft find_ffprobe() {
+    make executable := pick((os["name"] == "nt"), "ffprobe.exe", "ffprobe")
+    each root in _application_roots() {
+        make candidate := (root / executable)
+        if candidate["is_file"]() {
+            yield str(candidate)
+        }
+    }
+    yield shutil["which"](executable)
+}
+
+craft _filter_text(value) {
+    # Convert the old lavfi wrapper to FFmpeg's native filter-graph syntax.
+    make text := str((value or ""))["strip"]()
+    if (text["startswith"]("lavfi=[") and text["endswith"]("]")) {
+        yield text[slice_range(7, (-1))]
+    }
+    yield text
+}
+
+craft _probe_media(path, ffprobe) {
+    if (not ffprobe) {
+        yield [0.0, []]
+    }
+    # py-try
+    make result := subprocess["run"]([ffprobe, "-v", "error", "-show_format", "-show_streams", "-of", "json", path], true, true, 12, false)
+    if (result["returncode"] != 0) {
+        yield [0.0, []]
+    }
+    make payload := json["loads"]((result["stdout"] or "{}"))
+    make duration := float(((payload["get"]("format") or {})["get"]("duration") or 0.0))
+    make tracks := []
+    each stream in payload["get"]("streams", []) {
+        make kind := stream["get"]("codec_type")
+        if (not (kind in ["video", "audio", "subtitle"])) {
+            continue
+        }
+        make tags := (stream["get"]("tags") or {})
+        make _ := tracks["append"]({"id": stream["get"]("index"), "type": pick((kind == "subtitle"), "sub", kind), "lang": (tags["get"]("language") or "und"), "title": (tags["get"]("title") or stream["get"]("codec_name") or "Track " ++ text(stream["get"]("index"))), "codec": stream["get"]("codec_name", "—"), "default": bool((stream["get"]("disposition") or {})["get"]("default", 0))})
+    }
+    yield [max(0.0, duration), tracks]
+    # py-except (OSError, subprocess.SubprocessError, ValueError, json.JSONDecodeError)
+    make _ := LOG["debug"]("Could not probe %s", path, true)
+    yield [0.0, []]
+}
+
+# class _XKeyEvent(ctypes.Structure)
+make _fields_ := [["type", ctypes["c_int"]], ["serial", ctypes["c_ulong"]], ["send_event", ctypes["c_int"]], ["display", ctypes["c_void_p"]], ["window", ctypes["c_ulong"]], ["root", ctypes["c_ulong"]], ["subwindow", ctypes["c_ulong"]], ["time", ctypes["c_ulong"]], ["x", ctypes["c_int"]], ["y", ctypes["c_int"]], ["x_root", ctypes["c_int"]], ["y_root", ctypes["c_int"]], ["state", ctypes["c_uint"]], ["keycode", ctypes["c_uint"]], ["same_screen", ctypes["c_int"]]]
+# class _XEvent(ctypes.Union)
+make _fields_ := [["xkey", _XKeyEvent], ["pad", (ctypes["c_long"] * 24)]]
+# class _XErrorEvent(ctypes.Structure)
+make _fields_ := [["type", ctypes["c_int"]], ["display", ctypes["c_void_p"]], ["resourceid", ctypes["c_ulong"]], ["serial", ctypes["c_ulong"]], ["error_code", ctypes["c_ubyte"]], ["request_code", ctypes["c_ubyte"]], ["minor_code", ctypes["c_ubyte"]]]
+make _XErrorHandler := ctypes["CFUNCTYPE"](ctypes["c_int"], ctypes["c_void_p"], ctypes["POINTER"](_XErrorEvent))
+# class _X11Embed
+# Embed an SDL/FFplay X11 window into a Tk native child window.
+make KEY_SYMBOLS := {"space": 32, "9": 57, "0": 48, "m": 109, "f": 102, "s": 115, "q": 113, "c": 99, "v": 118, "t": 116, "left": 65361, "up": 65362, "right": 65363, "down": 65364, "pageup": 65365, "pagedown": 65366}
+craft _X11Embed____init__(self) {
+    make library := ctypes["util"]["find_library"]("X11")
+    if (not library) {
+        # py-stmt: raise RuntimeError('X11 client library is unavailable')
+    }
+    # py-assign: self.x11 = ctypes.CDLL(library)
+    vary _tmp_assign := ctypes["CDLL"](library)
+    craft handle_x_error(_display, event_ptr) {
+        make event := event_ptr["contents"]
+        if (not (event["error_code"] in [3, 8, 9])) {
+            make _ := LOG["debug"]("X11 error %d on request %d", event["error_code"], event["request_code"])
+        }
+        yield 0
+    }
+
+    # py-assign: self._x_error_callback = _XErrorHandler(handle_x_error)
+    change _tmp_assign := _XErrorHandler(handle_x_error)
+    # py-assign: self.x11.XSetErrorHandler.argtypes = [ctypes.c_void_p]
+    change _tmp_assign := [ctypes["c_void_p"]]
+    # py-assign: self.x11.XSetErrorHandler.restype = ctypes.c_void_p
+    change _tmp_assign := ctypes["c_void_p"]
+    # py-assign: self._previous_error_handler = self.x11.XSetErrorHandler(ctypes.cast(self._x_error_callback, ctypes.c_void_p))
+    change _tmp_assign := self["x11"]["XSetErrorHandler"](ctypes["cast"](self["_x_error_callback"], ctypes["c_void_p"]))
+    # py-assign: self.x11.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    change _tmp_assign := [ctypes["c_void_p"], ctypes["c_int"]]
+    # py-assign: self.x11.XOpenDisplay.argtypes = [ctypes.c_char_p]
+    change _tmp_assign := [ctypes["c_char_p"]]
+    # py-assign: self.x11.XOpenDisplay.restype = ctypes.c_void_p
+    change _tmp_assign := ctypes["c_void_p"]
+    # py-assign: self.display = self.x11.XOpenDisplay(None)
+    change _tmp_assign := self["x11"]["XOpenDisplay"](nothing)
+    if (not self["display"]) {
+        # py-stmt: raise RuntimeError('Could not open the X11 display')
+    }
+    # py-assign: self.x11.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+    change _tmp_assign := [ctypes["c_void_p"]]
+    # py-assign: self.x11.XDefaultRootWindow.restype = ctypes.c_ulong
+    change _tmp_assign := ctypes["c_ulong"]
+    # py-assign: self.x11.XQueryTree.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.POINTER(ctypes.c_ulong)), ctypes.POINTER(ctypes.c_uint)]
+    change _tmp_assign := [ctypes["c_void_p"], ctypes["c_ulong"], ctypes["POINTER"](ctypes["c_ulong"]), ctypes["POINTER"](ctypes["c_ulong"]), ctypes["POINTER"](ctypes["POINTER"](ctypes["c_ulong"])), ctypes["POINTER"](ctypes["c_uint"])]
+    # py-assign: self.x11.XFetchName.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(ctypes.c_void_p)]
+    change _tmp_assign := [ctypes["c_void_p"], ctypes["c_ulong"], ctypes["POINTER"](ctypes["c_void_p"])]
+    # py-assign: self.x11.XFetchName.restype = ctypes.c_int
+    change _tmp_assign := ctypes["c_int"]
+    # py-assign: self.x11.XFree.argtypes = [ctypes.c_void_p]
+    change _tmp_assign := [ctypes["c_void_p"]]
+    # py-assign: self.x11.XReparentWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_int, ctypes.c_int]
+    change _tmp_assign := [ctypes["c_void_p"], ctypes["c_ulong"], ctypes["c_ulong"], ctypes["c_int"], ctypes["c_int"]]
+    # py-assign: self.x11.XMoveResizeWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_int, ctypes.c_uint, ctypes.c_uint]
+    change _tmp_assign := [ctypes["c_void_p"], ctypes["c_ulong"], ctypes["c_int"], ctypes["c_int"], ctypes["c_uint"], ctypes["c_uint"]]
+    # py-assign: self.x11.XMapRaised.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+    change _tmp_assign := [ctypes["c_void_p"], ctypes["c_ulong"]]
+    # py-assign: self.x11.XSetWindowBorderWidth.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_uint]
+    change _tmp_assign := [ctypes["c_void_p"], ctypes["c_ulong"], ctypes["c_uint"]]
+    # py-assign: self.x11.XKeysymToKeycode.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+    change _tmp_assign := [ctypes["c_void_p"], ctypes["c_ulong"]]
+    # py-assign: self.x11.XKeysymToKeycode.restype = ctypes.c_uint
+    change _tmp_assign := ctypes["c_uint"]
+    # py-assign: self.x11.XSendEvent.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_long, ctypes.POINTER(_XEvent)]
+    change _tmp_assign := [ctypes["c_void_p"], ctypes["c_ulong"], ctypes["c_int"], ctypes["c_long"], ctypes["POINTER"](_XEvent)]
+    # py-assign: self.x11.XFlush.argtypes = [ctypes.c_void_p]
+    change _tmp_assign := [ctypes["c_void_p"]]
+    # py-assign: self.root_window = self.x11.XDefaultRootWindow(self.display)
+    change _tmp_assign := self["x11"]["XDefaultRootWindow"](self["display"])
+    # py-ann: self.child_window: int | None = None
+}
+
+craft _X11Embed___window_name(self, window) {
+    make raw := ctypes["c_void_p"]()
+    if ((not self["x11"]["XFetchName"](self["display"], window, ctypes["byref"](raw))) or (not raw["value"])) {
+        yield ""
+    }
+    # py-try
+    yield ctypes["string_at"](raw["value"])["decode"]("utf-8", "replace")
+    # py-finally
+    make _ := self["x11"]["XFree"](raw)
+}
+
+craft _X11Embed___find_window(self, parent, title, depth) {
+    if (depth > 12) {
+        yield nothing
+    }
+    make root := ctypes["c_ulong"]()
+    make parent_out := ctypes["c_ulong"]()
+    make children := ctypes["POINTER"](ctypes["c_ulong"])()
+    make count := ctypes["c_uint"]()
+    if (not self["x11"]["XQueryTree"](self["display"], parent, ctypes["byref"](root), ctypes["byref"](parent_out), ctypes["byref"](children), ctypes["byref"](count))) {
+        make _ := self["x11"]["XSync"](self["display"], 0)
+        yield nothing
+    }
+    # py-try
+    each index in range(count["value"]) {
+        make child := int(children[index])
+        if (self["_window_name"](child) == title) {
+            yield child
+        }
+        make nested := self["_find_window"](child, title, (depth + 1))
+        if nested {
+            yield nested
+        }
+    }
+    # py-finally
+    if children {
+        make _ := self["x11"]["XFree"](children)
+    }
+    yield nothing
+}
+
+craft _X11Embed__attach(self, title, parent, width, height, timeout) {
+    make deadline := (time["monotonic"]() + timeout)
+    while (time["monotonic"]() < deadline) {
+        make window := self["_find_window"](self["root_window"], title)
+        if window {
+            # py-assign: self.child_window = window
+            vary _tmp_assign := window
+            make _ := self["x11"]["XReparentWindow"](self["display"], window, parent, 0, 0)
+            make _ := self["x11"]["XSetWindowBorderWidth"](self["display"], window, 0)
+            make _ := self["resize"](width, height)
+            make _ := self["x11"]["XMapRaised"](self["display"], window)
+            make _ := self["x11"]["XFlush"](self["display"])
+            yield true
+        }
+        make _ := time["sleep"](0.04)
+    }
+    yield false
+}
+
+craft _X11Embed__resize(self, width, height) {
+    if self["child_window"] {
+        make _ := self["x11"]["XMoveResizeWindow"](self["display"], self["child_window"], 0, 0, max(1, width), max(1, height))
+        make _ := self["x11"]["XFlush"](self["display"])
+    }
+}
+
+craft _X11Embed__send_key(self, key) {
+    if (not self["child_window"]) {
+        yield false
+    }
+    make keysym := self["KEY_SYMBOLS"]["get"](key["lower"]())
+    if (keysym == nothing) {
+        yield false
+    }
+    make keycode := self["x11"]["XKeysymToKeycode"](self["display"], keysym)
+    if (not keycode) {
+        yield false
+    }
+    each _item in [[2, 1], [3, 2]] {
+        make event := _XEvent()
+        # py-assign: event.xkey.type = event_type
+        vary _tmp_assign := event_type
+        # py-assign: event.xkey.display = self.display
+        change _tmp_assign := self["display"]
+        # py-assign: event.xkey.window = self.child_window
+        change _tmp_assign := self["child_window"]
+        # py-assign: event.xkey.root = self.root_window
+        change _tmp_assign := self["root_window"]
+        # py-assign: event.xkey.keycode = keycode
+        change _tmp_assign := keycode
+        # py-assign: event.xkey.same_screen = 1
+        change _tmp_assign := 1
+        make _ := self["x11"]["XSendEvent"](self["display"], self["child_window"], 0, event_mask, ctypes["byref"](event))
+    }
+    make _ := self["x11"]["XFlush"](self["display"])
+    yield true
+}
+
+craft _X11Embed__forget_child(self) {
+    # py-assign: self.child_window = None
+    vary _tmp_assign := nothing
+}
+
+craft _X11Embed__close(self) {
+    if self["display"] {
+        # py-try
+        make _ := self["x11"]["XSetErrorHandler"](self["_previous_error_handler"])
+        make _ := self["x11"]["XSync"](self["display"], 0)
+        # py-except Exception
+        make _ := LOG["debug"]("Could not restore the original X11 error handler", true)
+        # py-assign: self.x11.XCloseDisplay.argtypes = [ctypes.c_void_p]
+        vary _tmp_assign := [ctypes["c_void_p"]]
+        make _ := self["x11"]["XCloseDisplay"](self["display"])
+        # py-assign: self.display = None
+        vary _tmp_assign := nothing
+    }
+    # py-assign: self._x_error_callback = None
+    vary _tmp_assign := nothing
+}
+
+# class _WindowsEmbed
+make KEY_CODES := {"space": 32, "9": 57, "0": 48, "m": 77, "f": 70, "s": 83, "q": 81, "c": 67, "v": 86, "t": 84, "left": 37, "up": 38, "right": 39, "down": 40, "pageup": 33, "pagedown": 34}
+craft _WindowsEmbed____init__(self) {
+    # py-assign: self.user32 = ctypes.WinDLL('user32', use_last_error=True)
+    vary _tmp_assign := ctypes["WinDLL"]("user32", true)
+    # py-assign: self.user32.FindWindowW.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p]
+    change _tmp_assign := [ctypes["c_wchar_p"], ctypes["c_wchar_p"]]
+    # py-assign: self.user32.FindWindowW.restype = ctypes.c_void_p
+    change _tmp_assign := ctypes["c_void_p"]
+    # py-assign: self.user32.SetParent.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    change _tmp_assign := [ctypes["c_void_p"], ctypes["c_void_p"]]
+    # py-assign: self.user32.SetParent.restype = ctypes.c_void_p
+    change _tmp_assign := ctypes["c_void_p"]
+    # py-assign: self.user32.SetWindowLongPtrW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_ssize_t]
+    change _tmp_assign := [ctypes["c_void_p"], ctypes["c_int"], ctypes["c_ssize_t"]]
+    # py-assign: self.user32.SetWindowLongPtrW.restype = ctypes.c_ssize_t
+    change _tmp_assign := ctypes["c_ssize_t"]
+    # py-assign: self.user32.SetWindowPos.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_uint]
+    change _tmp_assign := [ctypes["c_void_p"], ctypes["c_void_p"], ctypes["c_int"], ctypes["c_int"], ctypes["c_int"], ctypes["c_int"], ctypes["c_uint"]]
+    # py-assign: self.user32.PostMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t]
+    change _tmp_assign := [ctypes["c_void_p"], ctypes["c_uint"], ctypes["c_size_t"], ctypes["c_ssize_t"]]
+    # py-ann: self.window: int | None = None
+}
+
+craft _WindowsEmbed__attach(self, title, parent, width, height, timeout) {
+    make deadline := (time["monotonic"]() + timeout)
+    while (time["monotonic"]() < deadline) {
+        make hwnd := self["user32"]["FindWindowW"](nothing, title)
+        if hwnd {
+            # py-assign: self.window = int(hwnd)
+            vary _tmp_assign := int(hwnd)
+            make _ := self["user32"]["SetParent"](hwnd, ctypes["c_void_p"](parent))
+            make _ := self["user32"]["SetWindowLongPtrW"](hwnd, (-16), bin_op("BitOr", bin_op("BitOr", 1073741824, 268435456), 67108864))
+            make _ := self["resize"](width, height)
+            yield true
+        }
+        make _ := time["sleep"](0.04)
+    }
+    yield false
+}
+
+craft _WindowsEmbed__resize(self, width, height) {
+    if self["window"] {
+        make _ := self["user32"]["SetWindowPos"](self["window"], nothing, 0, 0, max(1, width), max(1, height), bin_op("BitOr", bin_op("BitOr", bin_op("BitOr", 4, 16), 32), 64))
+    }
+}
+
+craft _WindowsEmbed__send_key(self, key) {
+    if ((not self["window"]) or (not (key["lower"]() in self["KEY_CODES"]))) {
+        yield false
+    }
+    make virtual_key := self["KEY_CODES"][key["lower"]()]
+    make _ := self["user32"]["PostMessageW"](self["window"], 256, virtual_key, 1)
+    make _ := self["user32"]["PostMessageW"](self["window"], 257, virtual_key, 3221225473)
+    yield true
+}
+
+craft _WindowsEmbed__forget_child(self) {
+    # py-assign: self.window = None
+    vary _tmp_assign := nothing
+}
+
+craft _WindowsEmbed__close(self) {
+    # py-assign: self.window = None
+    vary _tmp_assign := nothing
+}
+
+# class FFmpegPlayer
+# Noi's playback control plane, backed by FFplay/FFmpeg rather than MPV.
+#
+#     FFplay owns decoding, audio output, A/V sync and the native video surface.
+#     Noi embeds that SDL surface into its viewport and owns its lifecycle, queue,
+#     seek state, filter graph, track catalogue and user-facing controls.
+#
+craft FFmpegPlayer____init__(self, video_widget_id, on_event) {
+    # py-assign: self.video_widget_id = video_widget_id
+    vary _tmp_assign := video_widget_id
+    # py-assign: self.on_event = on_event
+    change _tmp_assign := on_event
+    # py-ann: self.binary: str | None = None
+    # py-assign: self.ffprobe = find_ffprobe()
+    change _tmp_assign := find_ffprobe()
+    # py-ann: self.process: subprocess.Popen | None = None
+    # py-assign: self.running = False
+    change _tmp_assign := false
+    # py-ann: self.events: Any = __import__('queue').Queue()
+    # py-assign: self.path = ''
+    change _tmp_assign := ""
+    # py-assign: self.duration = 0.0
+    change _tmp_assign := 0.0
+    # py-assign: self.position = 0.0
+    change _tmp_assign := 0.0
+    # py-assign: self.volume = 70.0
+    change _tmp_assign := 70.0
+    # py-assign: self.muted = False
+    change _tmp_assign := false
+    # py-assign: self.speed = 1.0
+    change _tmp_assign := 1.0
+    # py-assign: self.paused = False
+    change _tmp_assign := false
+    # py-assign: self.scaler = 'bicubic'
+    change _tmp_assign := "bicubic"
+    # py-assign: self.interpolation = False
+    change _tmp_assign := false
+    # py-assign: self.frame_rate = 24.0
+    change _tmp_assign := 24.0
+    # py-assign: self.hwaccel = 'software'
+    change _tmp_assign := "software"
+    # py-ann: self.video_filters: list[str] = []
+    # py-ann: self.audio_filters: list[str] = []
+    # py-ann: self.audio_track: int | str = 'auto'
+    # py-ann: self.subtitle_track: int | str = 'auto'
+    # py-ann: self.subtitle_path: str | None = None
+    # py-ann: self.audio_path: str | None = None
+    # py-assign: self.audio_delay = 0.0
+    change _tmp_assign := 0.0
+    # py-assign: self.subtitle_delay = 0.0
+    change _tmp_assign := 0.0
+    # py-assign: self.subtitle_visible = True
+    change _tmp_assign := true
+    # py-ann: self.aspect_ratio: float | None = None
+    # py-assign: self.rotation = 0
+    change _tmp_assign := 0
+    # py-assign: self.zoom = 0.0
+    change _tmp_assign := 0.0
+    # py-ann: self.ab_loop_a: float | None = None
+    # py-ann: self.ab_loop_b: float | None = None
+    # py-ann: self.track_list: list[dict[str, Any]] = []
+    # py-assign: self._started_at = 0.0
+    change _tmp_assign := 0.0
+    # py-assign: self._position_base = 0.0
+    change _tmp_assign := 0.0
+    # py-assign: self._title = ''
+    change _tmp_assign := ""
+    # py-ann: self._embed: Any = None
+    # py-ann: self._monitor_thread: threading.Thread | None = None
+    # py-ann: self._stderr_thread: threading.Thread | None = None
+    # py-assign: self._lock = threading.RLock()
+    change _tmp_assign := threading["RLock"]()
+    # py-assign: self._embed_lock = threading.RLock()
+    change _tmp_assign := threading["RLock"]()
+    # py-assign: self._embed_generation = 0
+    change _tmp_assign := 0
+    # py-assign: self._stopping = False
+    change _tmp_assign := false
+    # py-ann: self._restart_timer: threading.Timer | None = None
+    # py-assign: self._restart_generation = 0
+    change _tmp_assign := 0
+    # py-ann: self._last_exit_code: int | None = None
+    # py-assign: self._last_error = ''
+    change _tmp_assign := ""
+    # py-assign: self._volume_applied = 70.0
+    change _tmp_assign := 70.0
+}
+
+craft FFmpegPlayer__start(self, ffplay_path) {
+    make binary := (ffplay_path or find_ffplay())
+    if (not binary) {
+        # py-stmt: raise FileNotFoundError('FFplay was not found. Install FFmpeg or bundle ffplay beside Noi.')
+    }
+    # py-assign: self.binary = str(binary)
+    vary _tmp_assign := str(binary)
+    # py-assign: self.ffprobe = find_ffprobe()
+    change _tmp_assign := find_ffprobe()
+    # py-assign: self.running = True
+    change _tmp_assign := true
+    # py-assign: self._stopping = False
+    change _tmp_assign := false
+    if (os["name"] == "nt") {
+        # py-assign: self._embed = _WindowsEmbed()
+        change _tmp_assign := _WindowsEmbed()
+    } else {
+        if (sys["platform"]["startswith"]("linux") and os["environ"]["get"]("DISPLAY")) {
+            # py-try
+            # py-assign: self._embed = _X11Embed()
+            change _tmp_assign := _X11Embed()
+            # py-except Exception
+            make _ := LOG["debug"]("X11 embedding unavailable; FFplay will use its native window", true)
+            # py-assign: self._embed = None
+            change _tmp_assign := nothing
+        }
+    }
+}
+
+craft FFmpegPlayer__set_video_filters(self, filters) {
+    # Replace the active graph atomically and restart only when it changed.
+    #
+    #         Reapplying the same metadata-derived graph must not reopen FFplay. This
+    #         matters at startup, where the asynchronous rich probe can finish shortly
+    #         after the first frame has already been presented.
+    #
+    make normalized := []
+    each raw in filters {
+        make value := _filter_text(raw)
+        if ((not value) or (len(value) > 4096) or ("\n" in value) or ("\r" in value)) {
+            continue
+        }
+        make _ := normalized["append"](value)
+    }
+    # py-with: self._lock
+    make scale_stages := "[item for item in self.video_filters if item.startswith('scale=iw:ih:flags=')]"
+    make desired := (normalized + "[item for item in scale_stages if item not in normalized]")
+    if (desired == self["video_filters"]) {
+        yield false
+    }
+    # py-assign: self.video_filters = desired
+    vary _tmp_assign := desired
+    if self["path"] {
+        make _ := self["_schedule_restart"]()
+    }
+    yield true
+}
+
+craft FFmpegPlayer__load(self, path) {
+    if (not self["running"]) {
+        # py-stmt: raise RuntimeError('Noi FFmpeg playback core has not been started')
+    }
+    # py-with: self._lock
+    make _ := self["_stop_process"]()
+    # py-assign: self.path = path
+    vary _tmp_assign := path
+    # py-assign: self.position = 0.0
+    change _tmp_assign := 0.0
+    # py-assign: self._position_base = 0.0
+    change _tmp_assign := 0.0
+    # py-assign: self.paused = False
+    change _tmp_assign := false
+    # py-assign: self._last_error = ''
+    change _tmp_assign := ""
+    # py-assign: self.duration, self.track_list = _probe_media(path, self.ffprobe) if not path.startswith(REMOTE_PREFIXES) else (0.0, [])
+    change _tmp_assign := pick((not path["startswith"](REMOTE_PREFIXES)), _probe_media(path, self["ffprobe"]), [0.0, []])
+    # py-assign: self.frame_rate = self._probe_frame_rate(path) or 24.0
+    change _tmp_assign := (self["_probe_frame_rate"](path) or 24.0)
+    make _ := self["_spawn"](0.0)
+}
+
+craft FFmpegPlayer___probe_frame_rate(self, path) {
+    if ((not self["ffprobe"]) or path["startswith"](REMOTE_PREFIXES)) {
+        yield nothing
+    }
+    # py-try
+    make result := subprocess["run"]([self["ffprobe"], "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=avg_frame_rate,r_frame_rate", "-of", "json", path], true, true, 8, false)
+    make payload := json["loads"]((result["stdout"] or "{}"))
+    make streams := payload["get"]("streams", [])
+    if (not streams) {
+        yield nothing
+    }
+    make rate := (streams[0]["get"]("avg_frame_rate") or streams[0]["get"]("r_frame_rate") or "24/1")
+    # py-assign: numerator, denominator = rate.split('/', 1)
+    vary _tmp_assign := rate["split"]("/", 1)
+    make numerator := _tmp_assign[0]
+    make denominator := _tmp_assign[1]
+    make value := (float(numerator) / max(1.0, float(denominator)))
+    yield pick(((1.0 <= value) and (value <= 240.0)), value, nothing)
+    # py-except (OSError, subprocess.SubprocessError, ValueError, ZeroDivisionError, json.JSONDecodeError)
+    yield nothing
+}
+
+# @staticmethod
+craft FFmpegPlayer___atempo_filters(speed) {
+    vary remaining := max(0.25, min(4.0, float(speed)))
+    make result := []
+    while (remaining < 0.5) {
+        make _ := result["append"]("atempo=0.5")
+        change remaining := (remaining / 0.5)
+    }
+    while (remaining > 2.0) {
+        make _ := result["append"]("atempo=2.0")
+        change remaining := (remaining / 2.0)
+    }
+    if (abs((remaining - 1.0)) > 0.001) {
+        make _ := result["append"]("atempo=" ++ text(remaining))
+    }
+    yield result
+}
+
+craft FFmpegPlayer___build_args(self, start_at) {
+    if ((not self["binary"]) or (not self["path"])) {
+        # py-stmt: raise RuntimeError('No FFmpeg media source is loaded')
+    }
+    # py-assign: self._title = f'Noi Playback {os.getpid()} {secrets.token_hex(4)}'
+    vary _tmp_assign := "Noi Playback " ++ text(os["getpid"]()) ++ " " ++ text(secrets["token_hex"](4))
+    make args := [self["binary"], "-hide_banner", "-loglevel", "error", "-nostats", "-window_title", self["_title"], "-noborder", "-autoexit", "-autorotate", "-x", str(max(320, self["_widget_width"]())), "-y", str(max(180, self["_widget_height"]())), "-left", "80", "-top", "80", "-volume", str(max(0, min(100, int(round(pick(self["muted"], 0, self["volume"]))))))]
+    if (not (self["hwaccel"] in ["", "no", "none", "disabled", "software", "auto-safe"])) {
+        make _ := args["extend"](["-hwaccel", pick((self["hwaccel"] == "auto"), "auto", self["hwaccel"])])
+    }
+    if (start_at > 0.05) {
+        make _ := args["extend"](["-ss", text(start_at)])
+    }
+    make video_filters := list(self["video_filters"])
+    if (self["subtitle_path"] and self["subtitle_visible"]) {
+        make subtitle_path := self["subtitle_path"]["replace"]("\\", "/")["replace"](":", "\\:")["replace"]("'", "\\'")
+        make _ := video_filters["append"]("subtitles='" ++ text(subtitle_path) ++ "'")
+    }
+    if (self["rotation"] in [90, 180, 270]) {
+        make rotation_filter := {text(90): "transpose=1", text(180): "hflip,vflip", text(270): "transpose=2"}[self["rotation"]]
+        make _ := video_filters["append"](rotation_filter)
+    }
+    if (self["aspect_ratio"] and (self["aspect_ratio"] > 0)) {
+        make _ := video_filters["append"]("setdar=" ++ text(self["aspect_ratio"]))
+    }
+    if (self["speed"] != 1.0) {
+        make _ := video_filters["append"]("setpts=PTS/" ++ text(self["speed"]))
+    }
+    if self["interpolation"] {
+        make _ := video_filters["append"]("minterpolate=fps=60:mi_mode=mci:mc_mode=aobmc:me_mode=bidir")
+    }
+    if video_filters {
+        make _ := args["extend"](["-vf", ","["join"](video_filters)])
+    }
+    vary audio_filters := list(self["audio_filters"])
+    if (self["audio_delay"] > 0) {
+        make _ := audio_filters["insert"](0, "adelay=" ++ text(int(round((self["audio_delay"] * 1000)))) ++ "|" ++ text(int(round((self["audio_delay"] * 1000)))))
+    } else {
+        if (self["audio_delay"] < 0) {
+            make _ := audio_filters["insert"](0, "atrim=start=" ++ text(abs(self["audio_delay"])) ++ ",asetpts=PTS-STARTPTS")
+        }
+    }
+    if (self["speed"] != 1.0) {
+        change audio_filters := (self["_atempo_filters"](self["speed"]) + audio_filters)
+    }
+    if audio_filters {
+        make _ := args["extend"](["-af", ","["join"](audio_filters)])
+    }
+    if (not (self["audio_track"] in ["auto", nothing, ""])) {
+        make _ := args["extend"](["-ast", str(self["audio_track"])])
+    }
+    if (not (self["subtitle_track"] in ["auto", nothing, ""])) {
+        make _ := args["extend"](["-sst", str(self["subtitle_track"])])
+    }
+    make _ := args["extend"](["-i", self["path"]])
+    yield args
+}
+
+craft FFmpegPlayer___widget_width(self) {
+    yield max(320, int(getattr(self, "_viewport_size", [1280, 720])[0]))
+}
+
+craft FFmpegPlayer___widget_height(self) {
+    yield max(180, int(getattr(self, "_viewport_size", [1280, 720])[1]))
+}
+
+craft FFmpegPlayer__set_viewport_size(self, width, height) {
+    # py-assign: self._viewport_size = _validate_viewport_dimensions(width, height)
+    vary _tmp_assign := _validate_viewport_dimensions(width, height)
+    if (not self["_embed_lock"]["acquire"](false)) {
+        yield nothing
+    }
+    # py-try
+    if self["_embed"] {
+        make _ := self["_embed"]["resize"]()
+    }
+    # py-except Exception
+    make _ := LOG["debug"]("Could not resize the embedded FFplay surface", true)
+    # py-finally
+    make _ := self["_embed_lock"]["release"]()
+}
+
+craft FFmpegPlayer___spawn(self, start_at) {
+    if ((not self["binary"]) or (not self["path"])) {
+        yield nothing
+    }
+    # py-with: self._embed_lock
+    # py-aug: self._embed_generation += 1
+    make embed_generation := self["_embed_generation"]
+    if self["_embed"] {
+        # py-try
+        make _ := self["_embed"]["forget_child"]()
+        # py-except Exception
+        make _ := LOG["debug"]("Could not detach the previous FFplay surface", true)
+    }
+    make args := self["_build_args"](start_at)
+    make env := os["environ"]["copy"]()
+    if sys["platform"]["startswith"]("linux") {
+        make _ := env["setdefault"]("SDL_RENDER_DRIVER", "software")
+        if os["environ"]["get"]("DISPLAY") {
+            make _ := env["setdefault"]("SDL_VIDEODRIVER", "x11")
+        }
+    } else {
+        if (os["name"] == "nt") {
+            make _ := env["setdefault"]("SDL_RENDER_DRIVER", "direct3d11")
+        } else {
+            if (sys["platform"] == "darwin") {
+                make _ := env["setdefault"]("SDL_RENDER_DRIVER", "metal")
+            }
+        }
+    }
+    vary creationflags := 0
+    vary startupinfo := nothing
+    if (os["name"] == "nt") {
+        change creationflags := getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        change startupinfo := subprocess["STARTUPINFO"]()
+        # py-aug: startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    }
+    make _ := LOG["info"]("Starting Noi FFmpeg playback core: %s", args)
+    # py-assign: self._started_at = time.monotonic()
+    vary _tmp_assign := time["monotonic"]()
+    # py-assign: self._position_base = max(0.0, start_at)
+    change _tmp_assign := max(0.0, start_at)
+    # py-assign: self._volume_applied = 0.0 if self.muted else self.volume
+    change _tmp_assign := pick(self["muted"], 0.0, self["volume"])
+    # py-assign: self.process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env=env, creationflags=creationflags, startupinfo=startupinfo)
+    change _tmp_assign := subprocess["Popen"](args, subprocess["DEVNULL"], subprocess["DEVNULL"], subprocess["PIPE"], env, creationflags, startupinfo)
+    # py-assign: self._last_exit_code = None
+    change _tmp_assign := nothing
+    # py-assign: self._stopping = False
+    change _tmp_assign := false
+    # py-assign: self._stderr_thread = threading.Thread(target=self._drain_stderr, args=(self.process,), name='Noi-ffplay-log', daemon=True)
+    change _tmp_assign := threading["Thread"](self["_drain_stderr"], [self["process"]], "Noi-ffplay-log", true)
+    make _ := self["_stderr_thread"]["start"]()
+    # py-assign: self._monitor_thread = threading.Thread(target=self._monitor, args=(self.process,), name='Noi-ffplay-monitor', daemon=True)
+    change _tmp_assign := threading["Thread"](self["_monitor"], [self["process"]], "Noi-ffplay-monitor", true)
+    make _ := self["_monitor_thread"]["start"]()
+    if (self["_embed"] and self["video_widget_id"]) {
+        # py-assign: width, height = getattr(self, '_viewport_size', (1280, 720))
+        change _tmp_assign := getattr(self, "_viewport_size", [1280, 720])
+        make width := _tmp_assign[0]
+        make height := _tmp_assign[1]
+        make embed_thread := threading["Thread"](self["_attach_window"], [self["_title"], int(self["video_widget_id"]), width, height, self["process"], embed_generation], "Noi-ffplay-embed", true)
+        make _ := embed_thread["start"]()
+    }
+    make _ := self["events"]["put"]({"event": "file-loaded"})
+    make _ := self["events"]["put"]({"event": "playback-restart"})
+}
+
+craft FFmpegPlayer___attach_window(self, title, parent, width, height, process, generation) {
+    # py-try
+    # py-with: self._embed_lock
+    if ((generation != self["_embed_generation"]) or (process != self["process"]) or (process["poll"]() != nothing)) {
+        yield nothing
+    }
+    make embed := self["_embed"]
+    if (embed == nothing) {
+        yield nothing
+    }
+    # py-assign: current_width, current_height = getattr(self, '_viewport_size', (width, height))
+    vary _tmp_assign := getattr(self, "_viewport_size", [width, height])
+    make current_width := _tmp_assign[0]
+    make current_height := _tmp_assign[1]
+    make attached := embed["attach"](title, parent, current_width, current_height, 3.0)
+    if attached {
+        # py-assign: latest_width, latest_height = getattr(self, '_viewport_size', (current_width, current_height))
+        change _tmp_assign := getattr(self, "_viewport_size", [current_width, current_height])
+        make latest_width := _tmp_assign[0]
+        make latest_height := _tmp_assign[1]
+        make _ := embed["resize"](latest_width, latest_height)
+    }
+    if ((generation != self["_embed_generation"]) or (process != self["process"]) or (process["poll"]() != nothing)) {
+        make _ := embed["forget_child"]()
+        yield nothing
+    }
+    if attached {
+        make _ := LOG["info"]("FFplay video surface embedded in Noi")
+    } else {
+        make _ := LOG["warning"]("FFplay window could not be embedded; keeping its native video window")
+    }
+    # py-except Exception
+    make _ := LOG["exception"]("FFplay surface embedding failed")
+}
+
+craft FFmpegPlayer___drain_stderr(self, process) {
+    if (process["stderr"] == nothing) {
+        yield nothing
+    }
+    # py-try
+    each raw in iter(process["stderr"]["readline"], "b''") {
+        make line := raw["decode"]("utf-8", "replace")["strip"]()
+        if line {
+            # py-assign: self._last_error = line
+            vary _tmp_assign := line
+            make _ := LOG["warning"]("FFplay: %s", line)
+        }
+    }
+    # py-except (OSError, ValueError)
+    # pass
+}
+
+craft FFmpegPlayer___monitor(self, process) {
+    while (process["poll"]() == nothing) {
+        if ((self["ab_loop_b"] != nothing) and (self["ab_loop_a"] != nothing) and (not self["paused"])) {
+            if (self["get_property"]("time-pos", 0.0) >= self["ab_loop_b"]) {
+                make _ := self["seek"](self["ab_loop_a"], true)
+                yield nothing
+            }
+        }
+        make _ := time["sleep"](0.15)
+    }
+    make code := process["returncode"]
+    # py-with: self._lock
+    if ((process != self["process"]) or self["_stopping"]) {
+        yield nothing
+    }
+    # py-assign: self._last_exit_code = code
+    vary _tmp_assign := code
+    if (not self["paused"]) {
+        make elapsed := (max(0.0, (time["monotonic"]() - self["_started_at"])) * self["speed"])
+        vary final_position := (self["_position_base"] + elapsed)
+        if (self["duration"] > 0) {
+            vary final_position := min(self["duration"], final_position)
+        }
+        # py-assign: self.position = max(0.0, final_position)
+        change _tmp_assign := max(0.0, final_position)
+    }
+    make reason := pick(((self["duration"] > 0) and (self["position"] >= (self["duration"] - 0.8))), "eof", "error")
+    if ((not (code in [0, nothing])) and self["_last_error"]) {
+        make _ := LOG["error"]("FFplay exited with %s: %s", code, self["_last_error"])
+    }
+    make _ := self["events"]["put"]({"event": "end-file", "reason": reason, "code": code, "error": self["_last_error"]})
+}
+
+craft FFmpegPlayer___stop_process(self) {
+    # py-aug: self._restart_generation += 1
+    if (self["_restart_timer"] != nothing) {
+        make _ := self["_restart_timer"]["cancel"]()
+        # py-assign: self._restart_timer = None
+        vary _tmp_assign := nothing
+    }
+    # py-with: self._embed_lock
+    # py-aug: self._embed_generation += 1
+    if self["_embed"] {
+        # py-try
+        make _ := self["_embed"]["forget_child"]()
+        # py-except Exception
+        make _ := LOG["debug"]("Could not detach FFplay child window", true)
+    }
+    if self["_restart_timer"] {
+        make _ := self["_restart_timer"]["cancel"]()
+        # py-assign: self._restart_timer = None
+        vary _tmp_assign := nothing
+    }
+    make process := self["process"]
+    if (process and (process["poll"]() == nothing)) {
+        # py-assign: self._stopping = True
+        vary _tmp_assign := true
+        # py-try
+        make _ := process["terminate"]()
+        make _ := process["wait"](1.5)
+        # py-except subprocess.TimeoutExpired
+        make _ := process["kill"]()
+        make _ := process["wait"](1.0)
+        # py-except OSError
+        # pass
+    }
+    # py-assign: self.process = None
+    vary _tmp_assign := nothing
+}
+
+craft FFmpegPlayer__stop(self) {
+    # py-with: self._lock
+    make _ := self["_stop_process"]()
+    # py-assign: self.running = False
+    vary _tmp_assign := false
+    # py-assign: self.path = ''
+    change _tmp_assign := ""
+    # py-assign: self.paused = False
+    change _tmp_assign := false
+    # py-assign: self._last_exit_code = None
+    change _tmp_assign := nothing
+    # py-with: self._embed_lock
+    if self["_embed"] {
+        # py-try
+        make _ := self["_embed"]["close"]()
+        # py-except Exception
+        make _ := LOG["debug"]("Could not close the FFplay embedding backend", true)
+        # py-assign: self._embed = None
+        change _tmp_assign := nothing
+    }
+}
+
+craft FFmpegPlayer__loadfile(self, path) {
+    make _ := self["load"](path)
+}
+
+craft FFmpegPlayer___send_key(self, key) {
+    if ((not self["process"]) or (self["process"]["poll"]() != nothing) or (not self["_embed"])) {
+        yield false
+    }
+    # py-try
+    if (not self["_embed_lock"]["acquire"](false)) {
+        yield false
+    }
+    # py-try
+    yield bool(self["_embed"]["send_key"](key))
+    # py-finally
+    make _ := self["_embed_lock"]["release"]()
+    # py-except Exception
+    make _ := LOG["debug"]("Could not send FFplay key %s", key, true)
+    yield false
+}
+
+craft FFmpegPlayer___restart_at(self, position) {
+    if ((not self["path"]) or (not self["running"])) {
+        yield nothing
+    }
+    # py-with: self._lock
+    make was_paused := self["paused"]
+    make _ := self["_stop_process"]()
+    make _ := self["_spawn"](max(0.0, min(float(position), pick((self["duration"] > 0), self["duration"], float(position)))))
+    if was_paused {
+        # py-assign: self.paused = False
+        vary _tmp_assign := false
+        make timer := threading["Timer"](0.45, self["_send_key"], ["space"])
+        # py-assign: timer.daemon = True
+        vary _tmp_assign := true
+        make _ := timer["start"]()
+        # py-assign: self.paused = True
+        vary _tmp_assign := true
+    }
+}
+
+craft FFmpegPlayer___schedule_restart_at(self, position, delay) {
+    # Queue a decoder restart off the UI thread and coalesce rapid changes.
+    if ((not self["path"]) or (not self["running"])) {
+        yield nothing
+    }
+    make target := max(0.0, min(float(position), pick((self["duration"] > 0), self["duration"], float(position))))
+    # py-with: self._lock
+    # py-aug: self._restart_generation += 1
+    make generation := self["_restart_generation"]
+    if (self["_restart_timer"] != nothing) {
+        make _ := self["_restart_timer"]["cancel"]()
+    }
+    make timer := threading["Timer"](max(0.0, delay), self["_run_scheduled_restart"], [generation, target])
+    # py-assign: timer.daemon = True
+    vary _tmp_assign := true
+    # py-assign: self._restart_timer = timer
+    change _tmp_assign := timer
+    make _ := timer["start"]()
+}
+
+craft FFmpegPlayer___run_scheduled_restart(self, generation, position) {
+    # py-with: self._lock
+    if ((generation != self["_restart_generation"]) or (not self["running"]) or (not self["path"])) {
+        yield nothing
+    }
+    # py-assign: self._restart_timer = None
+    vary _tmp_assign := nothing
+    # py-try
+    make _ := self["_restart_at"](position)
+    # py-except Exception
+    make _ := LOG["exception"]("Asynchronous FFplay restart failed")
+    make _ := self["events"]["put"]({"event": "end-file", "reason": "error", "error": self["_last_error"]})
+}
+
+craft FFmpegPlayer___schedule_restart(self) {
+    if (not self["path"]) {
+        yield nothing
+    }
+    make _ := self["_schedule_restart_at"](float((self["get_property"]("time-pos", self["position"]) or 0.0)), 0.28)
+}
+
+craft FFmpegPlayer__command(self, payload, wait, timeout) {
+    if (not payload) {
+        yield nothing
+    }
+    make action := str(payload[0])
+    if ((action == "loadfile") and (len(payload) > 1)) {
+        make _ := self["load"](str(payload[1]))
+    } else {
+        if (action == "stop") {
+            # py-with: self._lock
+            make _ := self["_stop_process"]()
+            # py-assign: self.path = ''
+            vary _tmp_assign := ""
+            # py-assign: self.position = 0.0
+            change _tmp_assign := 0.0
+            # py-assign: self.paused = False
+            change _tmp_assign := false
+        } else {
+            if ((action == "seek") and (len(payload) > 1)) {
+                make mode := pick((len(payload) > 2), str(payload[2]), "relative")
+                make _ := self["seek"](float(payload[1]), (mode == "absolute"))
+            } else {
+                if ((action == "cycle") and (len(payload) > 1) and (payload[1] == "pause")) {
+                    make _ := self["toggle_pause"]()
+                } else {
+                    if (action == "frame-step") {
+                        make _ := self["_send_key"]("s")
+                    } else {
+                        if (action == "frame-back-step") {
+                            make _ := self["seek"](max(0.0, (self["get_property"]("time-pos", 0.0) - (1.0 / max(1.0, self["frame_rate"])))), true)
+                        } else {
+                            if (action == "screenshot") {
+                                make _ := self["_save_screenshot"]()
+                            } else {
+                                if ((action == "vf") and (len(payload) > 1)) {
+                                    vary operation := str(payload[1])
+                                    if (operation in ["clr", "clear"]) {
+                                        make _ := self["video_filters"]["clear"]()
+                                        make _ := self["_schedule_restart"]()
+                                    } else {
+                                        if ((operation == "add") and (len(payload) > 2)) {
+                                            vary value := _filter_text(payload[2])
+                                            if value {
+                                                make _ := self["video_filters"]["append"](value)
+                                                make _ := self["_schedule_restart"]()
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    if ((action == "af") and (len(payload) > 1)) {
+                                        vary operation := str(payload[1])
+                                        if (operation in ["clr", "clear"]) {
+                                            make _ := self["audio_filters"]["clear"]()
+                                            make _ := self["_schedule_restart"]()
+                                        } else {
+                                            if ((operation == "add") and (len(payload) > 2)) {
+                                                vary value := _filter_text(payload[2])
+                                                if value {
+                                                    make _ := self["audio_filters"]["append"](value)
+                                                    make _ := self["_schedule_restart"]()
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        if ((action == "sub-add") and (len(payload) > 1)) {
+                                            # py-assign: self.subtitle_path = str(payload[1])
+                                            vary _tmp_assign := str(payload[1])
+                                            make _ := self["_schedule_restart"]()
+                                        } else {
+                                            if ((action == "audio-add") and (len(payload) > 1)) {
+                                                # py-assign: self.audio_path = str(payload[1])
+                                                vary _tmp_assign := str(payload[1])
+                                                # py-assign: self._last_error = 'External audio sources are not supported by the current FFplay backend.'
+                                                vary _tmp_assign := "External audio sources are not supported by the current FFplay backend."
+                                            } else {
+                                                if ((action == "set_property") and (len(payload) > 2)) {
+                                                    make _ := self["set_property"](str(payload[1]), payload[2])
+                                                } else {
+                                                    if (action == "observe_property") {
+                                                        # pass
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    yield {"error": "success"}
+}
+
+craft FFmpegPlayer__seek(self, value, absolute) {
+    # Update the visible playhead immediately; reopen FFplay asynchronously.
+    #
+    #         FFplay's SDL child-window attach/detach is serialized with an X11/Win32
+    #         lock. A seek must never wait for that lock on Tk's input thread.
+    #
+    make current := self["get_property"]("time-pos", self["position"])
+    vary target := max(0.0, pick(absolute, float(value), (float(current) + float(value))))
+    if (self["duration"] > 0) {
+        change target := min(target, self["duration"])
+    }
+    # py-assign: self.position = target
+    vary _tmp_assign := target
+    # py-assign: self._position_base = target
+    change _tmp_assign := target
+    # py-assign: self._started_at = time.monotonic()
+    change _tmp_assign := time["monotonic"]()
+    make _ := self["_schedule_restart_at"](target, 0.08)
+}
+
+craft FFmpegPlayer__toggle_pause(self) {
+    if ((not self["process"]) or (self["process"]["poll"]() != nothing)) {
+        yield nothing
+    }
+    make current := self["get_property"]("time-pos", self["position"])
+    if (not self["paused"]) {
+        # py-assign: self.position = current
+        vary _tmp_assign := current
+        # py-assign: self.paused = True
+        vary _tmp_assign := true
+        make _ := self["_send_key"]("space")
+    } else {
+        # py-assign: self._started_at = time.monotonic()
+        vary _tmp_assign := time["monotonic"]()
+        # py-assign: self._position_base = self.position
+        vary _tmp_assign := self["position"]
+        # py-assign: self.paused = False
+        vary _tmp_assign := false
+        make _ := self["_send_key"]("space")
+    }
+    make _ := self["events"]["put"]({"event": "property-change", "name": "pause", "data": self["paused"]})
+}
+
+craft FFmpegPlayer__get_property(self, name, default) {
+    make process_alive := bool((self["process"] and (self["process"]["poll"]() == nothing)))
+    if (self["paused"] or (not process_alive)) {
+        vary time_position := self["position"]
+    } else {
+        vary time_position := (self["_position_base"] + (max(0.0, (time["monotonic"]() - self["_started_at"])) * self["speed"]))
+        if (self["duration"] > 0) {
+            vary time_position := min(self["duration"], time_position)
+        }
+    }
+    make aliases := {"pause": self["paused"], "time-pos": max(0.0, time_position), "duration": self["duration"], "volume": self["volume"], "mute": self["muted"], "speed": self["speed"], "track-list": self["track_list"], "path": self["path"], "hwdec-current": pick((not (self["hwaccel"] in ["no", "none", "disabled", "software"])), "FFmpeg auto", "software"), "estimated-vf-fps": nothing, "decoder-frame-drop-count": 0, "video-params": {}, "aid": self["audio_track"], "sid": self["subtitle_track"], "audio-delay": self["audio_delay"], "sub-delay": self["subtitle_delay"], "sub-visibility": self["subtitle_visible"], "video-zoom": self["zoom"], "video-rotate": self["rotation"], "video-aspect-override": pick((self["aspect_ratio"] == nothing), "no", self["aspect_ratio"]), "ab-loop-a": pick((self["ab_loop_a"] == nothing), "no", self["ab_loop_a"]), "ab-loop-b": pick((self["ab_loop_b"] == nothing), "no", self["ab_loop_b"])}
+    if (name in aliases) {
+        make value := aliases[name]
+        yield pick(((value == nothing) and (default != nothing)), default, value)
+    }
+    yield default
+}
+
+craft FFmpegPlayer__set_property(self, name, value, wait) {
+    if (name in ["pause"]) {
+        make desired := bool(value)
+        if (desired != self["paused"]) {
+            make _ := self["toggle_pause"]()
+        }
+    } else {
+        if (name in ["volume"]) {
+            vary target := max(0.0, min(100.0, float(value)))
+            if (self["process"] and (self["process"]["poll"]() == nothing)) {
+                # py-import: import math
+                make previous := max(0.01, self["_volume_applied"])
+                make next_value := max(0.01, target)
+                make delta_db := (20.0 * math["log10"]((next_value / previous)))
+                make steps := max((-24), min(24, int(round((delta_db / 0.75)))))
+                make key := pick((steps > 0), "0", "9")
+                each _ in range(abs(steps)) {
+                    make _ := self["_send_key"](key)
+                }
+                if steps {
+                    # py-assign: self._volume_applied = max(0.0, min(100.0, previous * 10.0 ** (steps * 0.75 / 20.0)))
+                    vary _tmp_assign := max(0.0, min(100.0, (previous * (10.0 ** ((steps * 0.75) / 20.0)))))
+                }
+            } else {
+                # py-assign: self._volume_applied = target
+                vary _tmp_assign := target
+            }
+            # py-assign: self.volume = target
+            vary _tmp_assign := target
+        } else {
+            if (name == "mute") {
+                vary target := bool(value)
+                if (target != self["muted"]) {
+                    make _ := self["_send_key"]("m")
+                }
+                # py-assign: self.muted = target
+                vary _tmp_assign := target
+            } else {
+                if (name == "speed") {
+                    vary target := max(0.25, min(4.0, float(value)))
+                    if (abs((target - self["speed"])) > 0.001) {
+                        # py-assign: self.position = float(self.get_property('time-pos', 0.0) or 0.0)
+                        vary _tmp_assign := float((self["get_property"]("time-pos", 0.0) or 0.0))
+                        # py-assign: self._position_base = self.position
+                        vary _tmp_assign := self["position"]
+                        # py-assign: self._started_at = time.monotonic()
+                        vary _tmp_assign := time["monotonic"]()
+                        # py-assign: self.speed = target
+                        vary _tmp_assign := target
+                        make _ := self["_schedule_restart_at"](self["position"], 0.12)
+                    }
+                } else {
+                    if (name in ["aid", "sid"]) {
+                        if (name == "aid") {
+                            # py-assign: self.audio_track = value
+                            vary _tmp_assign := value
+                        } else {
+                            # py-assign: self.subtitle_track = value
+                            vary _tmp_assign := value
+                        }
+                        make _ := self["_schedule_restart"]()
+                    } else {
+                        if (name == "audio-delay") {
+                            # py-assign: self.audio_delay = float(value)
+                            vary _tmp_assign := float(value)
+                            make _ := self["_schedule_restart"]()
+                        } else {
+                            if (name == "sub-delay") {
+                                # py-assign: self.subtitle_delay = float(value)
+                                vary _tmp_assign := float(value)
+                            } else {
+                                if (name == "sub-visibility") {
+                                    # py-assign: self.subtitle_visible = bool(value)
+                                    vary _tmp_assign := bool(value)
+                                    make _ := self["_schedule_restart"]()
+                                } else {
+                                    if (name == "video-aspect-override") {
+                                        # py-assign: self.aspect_ratio = None if value in (None, 'no', 'auto') else float(value)
+                                        vary _tmp_assign := pick((value in [nothing, "no", "auto"]), nothing, float(value))
+                                        make _ := self["_schedule_restart"]()
+                                    } else {
+                                        if (name == "video-zoom") {
+                                            # py-assign: self.zoom = float(value)
+                                            vary _tmp_assign := float(value)
+                                            make _ := self["_schedule_restart"]()
+                                        } else {
+                                            if (name == "video-rotate") {
+                                                # py-assign: self.rotation = int(value) % 360
+                                                vary _tmp_assign := (int(value) % 360)
+                                                make _ := self["_schedule_restart"]()
+                                            } else {
+                                                if (name in ["ab-loop-a", "ab-loop-b"]) {
+                                                    if (value in [nothing, "no", ""]) {
+                                                        if (name == "ab-loop-a") {
+                                                            # py-assign: self.ab_loop_a = None
+                                                            vary _tmp_assign := nothing
+                                                        } else {
+                                                            # py-assign: self.ab_loop_b = None
+                                                            vary _tmp_assign := nothing
+                                                        }
+                                                    } else {
+                                                        make current := pick((value == "current"), self["get_property"]("time-pos", 0.0), float(value))
+                                                        if (name == "ab-loop-a") {
+                                                            # py-assign: self.ab_loop_a = current
+                                                            vary _tmp_assign := current
+                                                        } else {
+                                                            # py-assign: self.ab_loop_b = current
+                                                            vary _tmp_assign := current
+                                                        }
+                                                    }
+                                                } else {
+                                                    if (name == "options/interpolation") {
+                                                        # py-assign: self.interpolation = bool(value)
+                                                        vary _tmp_assign := bool(value)
+                                                        # py-assign: self.video_filters = [item for item in self.video_filters if not item.startswith('minterpolate=')]
+                                                        vary _tmp_assign := "[item for item in self.video_filters if not item.startswith('minterpolate=')]"
+                                                        make _ := self["_schedule_restart"]()
+                                                    } else {
+                                                        if (name in ["options/hwdec", "hwdec"]) {
+                                                            make selected := str(value)
+                                                            vary target := pick((selected == "auto-safe"), "software", selected)
+                                                            if (target != self["hwaccel"]) {
+                                                                # py-assign: self.hwaccel = target
+                                                                vary _tmp_assign := target
+                                                                make _ := self["_schedule_restart"]()
+                                                            }
+                                                        } else {
+                                                            if (name == "options/scale") {
+                                                                make scaler := str(value)["lower"]()
+                                                                make mapping := {"spline36": "spline", "lanczos": "lanczos", "bicubic": "bicubic", "ewa_lanczos": "lanczos", "ewa_lanczossharp": "lanczos", "mitchell": "bicubic", "bilinear": "bilinear"}
+                                                                vary target := mapping["get"](scaler, "bicubic")
+                                                                make scale_filter := "scale=iw:ih:flags=" ++ text(target)
+                                                                make has_target := (scale_filter in self["video_filters"])
+                                                                if ((target != self["scaler"]) or (not has_target)) {
+                                                                    # py-assign: self.scaler = target
+                                                                    vary _tmp_assign := target
+                                                                    # py-assign: self.video_filters = [item for item in self.video_filters if not item.startswith('scale=iw:ih:flags=')]
+                                                                    vary _tmp_assign := "[item for item in self.video_filters if not item.startswith('scale=iw:ih:flags=')]"
+                                                                    make _ := self["video_filters"]["append"](scale_filter)
+                                                                    make _ := self["_schedule_restart"]()
+                                                                }
+                                                            } else {
+                                                                if name["startswith"]("options/") {
+                                                                    make _ := LOG["debug"]("Playback backend does not expose MPV-only property: %s", name)
+                                                                } else {
+                                                                    make _ := LOG["debug"]("Ignoring unsupported FFplay property: %s", name)
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    yield pick(wait, {"error": "success"}, nothing)
+}
+
+craft FFmpegPlayer___save_screenshot(self) {
+    if ((not self["path"]) or self["path"]["startswith"](REMOTE_PREFIXES)) {
+        yield nothing
+    }
+    make ffmpeg_path := find_ffmpeg()
+    if (not ffmpeg_path) {
+        # py-assign: self._last_error = 'FFmpeg command-line binary is required for clean screenshots.'
+        vary _tmp_assign := "FFmpeg command-line binary is required for clean screenshots."
+        yield nothing
+    }
+    make destination := ((Path["home"]() / "Pictures") / "Noi Screenshots")
+    # py-try
+    make _ := destination["mkdir"](true, true)
+    make filename := (destination / "Noi-" ++ text(time["strftime"]("%Y%m%d-%H%M%S")) ++ ".png")
+    make _ := subprocess["Popen"]([ffmpeg_path, "-hide_banner", "-loglevel", "error", "-ss", text(self["get_property"]("time-pos", 0.0)), "-i", self["path"], "-frames:v", "1", "-y", str(filename)], subprocess["DEVNULL"], subprocess["DEVNULL"], subprocess["DEVNULL"])
+    # py-except OSError
+    make _ := LOG["exception"]("Could not save a clean screenshot")
+}
+
+craft FFmpegPlayer__close(self) {
+    make _ := self["stop"]()
+}

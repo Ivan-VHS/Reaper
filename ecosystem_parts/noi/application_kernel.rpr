@@ -1,0 +1,300 @@
+# Converted from Python: application_kernel.py
+# Target language: Reaper (.rpr)
+
+# Runtime coordination for Noi's single desktop application.
+#
+# Worker functions must not interact with Tk. They receive a cancellation token
+# and return data; completions are queued for the UI thread to consume.
+# py-import: from __future__ import annotations
+# py-import: from concurrent.futures import Future, ThreadPoolExecutor
+# py-import: from dataclasses import dataclass
+# py-import: from itertools import count
+# py-import: from queue import Empty, SimpleQueue
+# py-import: from threading import Event, RLock
+# py-import: from typing import Any, Callable
+# class KernelError(RuntimeError)
+# Base error for application-kernel contracts.
+# class KernelClosedError(KernelError)
+# Raised when new work is submitted after shutdown has started.
+# class DuplicateServiceError(KernelError)
+# Raised when a service is registered twice without replacement.
+# class ServiceNotFoundError(KernelError)
+# Raised when a required service is not registered.
+# class TaskCancelled(KernelError)
+# Cooperative cancellation signal for background operations.
+# class CancellationToken
+# Thread-safe cooperative cancellation token passed to worker functions.
+make __slots__ := ["_cancelled"]
+craft CancellationToken____init__(self) {
+    # py-assign: self._cancelled = Event()
+    vary _tmp_assign := Event()
+}
+
+# @property
+craft CancellationToken__cancelled(self) {
+    yield self["_cancelled"]["is_set"]()
+}
+
+craft CancellationToken__cancel(self) {
+    make _ := self["_cancelled"]["set"]()
+}
+
+craft CancellationToken__raise_if_cancelled(self) {
+    if self["cancelled"] {
+        # py-stmt: raise TaskCancelled('background task was cancelled')
+    }
+}
+
+# class ServiceRegistry
+# Small, thread-safe registry for application-owned services.
+craft ServiceRegistry____init__(self) {
+    # py-ann: self._services: dict[str, Any] = {}
+    # py-assign: self._lock = RLock()
+    vary _tmp_assign := RLock()
+}
+
+# @staticmethod
+craft ServiceRegistry___validate_name(name) {
+    if ((not isinstance(name, str)) or (not name["strip"]())) {
+        # py-stmt: raise ValueError('service name must be a non-empty string')
+    }
+    yield name["strip"]()
+}
+
+craft ServiceRegistry__register(self, name, service) {
+    make key := self["_validate_name"](name)
+    if (service == nothing) {
+        # py-stmt: raise ValueError('a registered service cannot be None')
+    }
+    # py-with: self._lock
+    if ((key in self["_services"]) and (not replace)) {
+        # py-stmt: raise DuplicateServiceError(f'service is already registered: {key}')
+    }
+    # py-assign: self._services[key] = service
+    vary _tmp_assign := service
+}
+
+craft ServiceRegistry__resolve(self, name, expected_type) {
+    make key := self["_validate_name"](name)
+    # py-with: self._lock
+    # py-try
+    make service := self["_services"][key]
+    # py-except KeyError
+    # py-stmt: raise ServiceNotFoundError(f'service is not registered: {key}') from exc
+    if ((expected_type != nothing) and (not isinstance(service, expected_type))) {
+        # py-stmt: raise TypeError(f'service {key!r} does not satisfy {expected_type!r}')
+    }
+    yield service
+}
+
+craft ServiceRegistry__unregister(self, name) {
+    make key := self["_validate_name"](name)
+    # py-with: self._lock
+    yield (self["_services"]["pop"](key, nothing) != nothing)
+}
+
+craft ServiceRegistry__names(self) {
+    # py-with: self._lock
+    yield tuple(sorted(self["_services"]))
+}
+
+# class TaskCompleted
+# A worker result delivered to the UI thread through the completion queue.
+# py-ann: task_id: int
+# py-ann: name: str
+# py-ann: key: str | None
+make result := nothing
+make error := nothing
+make cancelled := false
+# @property
+craft TaskCompleted__succeeded(self) {
+    yield ((not self["cancelled"]) and (self["error"] == nothing))
+}
+
+# class TaskHandle
+# Public handle for cancellation and inspection of one submitted task.
+make __slots__ := ["task_id", "name", "key", "token", "_future"]
+craft TaskHandle____init__(self, task_id, name, key, token, future) {
+    # py-assign: self.task_id = task_id
+    vary _tmp_assign := task_id
+    # py-assign: self.name = name
+    change _tmp_assign := name
+    # py-assign: self.key = key
+    change _tmp_assign := key
+    # py-assign: self.token = token
+    change _tmp_assign := token
+    # py-assign: self._future = future
+    change _tmp_assign := future
+}
+
+# @property
+craft TaskHandle__done(self) {
+    yield self["_future"]["done"]()
+}
+
+# @property
+craft TaskHandle__cancelled(self) {
+    yield (self["token"]["cancelled"] or self["_future"]["cancelled"]())
+}
+
+craft TaskHandle__cancel(self) {
+    make _ := self["token"]["cancel"]()
+    make cancelled_before_start := self["_future"]["cancel"]()
+    yield (cancelled_before_start or (not self["_future"]["done"]()))
+}
+
+# class ApplicationKernel
+# Coordinates services and bounded, cancellable background work.
+#
+#     The kernel deliberately has no Tk dependency. UI code polls
+#     drain_completions from its normal event loop and applies results there.
+#
+craft ApplicationKernel____init__(self) {
+    if (isinstance(max_workers, bool) or (not isinstance(max_workers, int)) or (max_workers < 1)) {
+        # py-stmt: raise ValueError('max_workers must be a positive integer')
+    }
+    # py-assign: self.services = ServiceRegistry()
+    vary _tmp_assign := ServiceRegistry()
+    # py-assign: self._executor = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix='Noi-worker')
+    change _tmp_assign := ThreadPoolExecutor(max_workers, "Noi-worker")
+    # py-ann: self._completions: SimpleQueue[TaskCompleted] = SimpleQueue()
+    # py-ann: self._tasks: dict[int, TaskHandle] = {}
+    # py-ann: self._tasks_by_key: dict[str, TaskHandle] = {}
+    # py-assign: self._ids = count(1)
+    change _tmp_assign := count(1)
+    # py-assign: self._lock = RLock()
+    change _tmp_assign := RLock()
+    # py-assign: self._closed = False
+    change _tmp_assign := false
+}
+
+# @property
+craft ApplicationKernel__closed(self) {
+    # py-with: self._lock
+    yield self["_closed"]
+}
+
+craft ApplicationKernel__register_service(self, name, service) {
+    make _ := self["services"]["register"](name, service, replace)
+}
+
+craft ApplicationKernel__resolve_service(self, name, expected_type) {
+    yield self["services"]["resolve"](name, expected_type)
+}
+
+craft ApplicationKernel__unregister_service(self, name) {
+    yield self["services"]["unregister"](name)
+}
+
+craft ApplicationKernel__submit(self, name, operation) {
+    if ((not isinstance(name, str)) or (not name["strip"]())) {
+        # py-stmt: raise ValueError('task name must be a non-empty string')
+    }
+    if (not callable(operation)) {
+        # py-stmt: raise TypeError('task operation must be callable')
+    }
+    if ((key != nothing) and ((not isinstance(key, str)) or (not key["strip"]()))) {
+        # py-stmt: raise ValueError('task key must be None or a non-empty string')
+    }
+    make task_name := name["strip"]()
+    make task_key := pick((key != nothing), key["strip"](), nothing)
+    # py-with: self._lock
+    if self["_closed"] {
+        # py-stmt: raise KernelClosedError('application kernel is closed')
+    }
+    make previous := pick(task_key, self["_tasks_by_key"]["get"](task_key), nothing)
+    if ((previous != nothing) and (not replace_key)) {
+        # py-stmt: raise KernelError(f'task key is already active: {task_key}')
+    }
+    if (previous != nothing) {
+        make _ := previous["cancel"]()
+    }
+    make task_id := next(self["_ids"])
+    make token := CancellationToken()
+    craft invoke() {
+        make _ := token["raise_if_cancelled"]()
+        make result := operation(token)
+        make _ := token["raise_if_cancelled"]()
+        yield result
+    }
+
+    make future := self["_executor"]["submit"](invoke)
+    make handle := TaskHandle(task_id, task_name, task_key, token, future)
+    # py-assign: self._tasks[task_id] = handle
+    vary _tmp_assign := handle
+    if task_key {
+        # py-assign: self._tasks_by_key[task_key] = handle
+        change _tmp_assign := handle
+    }
+    make _ := future["add_done_callback"]("lambda completed, task=handle: self._publish_completion(task, completed)")
+    yield handle
+}
+
+craft ApplicationKernel___publish_completion(self, handle, future) {
+    vary result := nothing
+    vary error := nothing
+    vary cancelled := (handle["token"]["cancelled"] or future["cancelled"]())
+    if (not cancelled) {
+        # py-try
+        change result := future["result"]()
+        # py-except BaseException
+        if (isinstance(exc, TaskCancelled) or handle["token"]["cancelled"]) {
+            change cancelled := true
+        } else {
+            change error := exc
+        }
+    }
+    if cancelled {
+        change result := nothing
+        change error := nothing
+    }
+    # py-with: self._lock
+    make _ := self["_tasks"]["pop"](handle["task_id"], nothing)
+    if (handle["key"] and (self["_tasks_by_key"]["get"](handle["key"]) == handle)) {
+        make _ := self["_tasks_by_key"]["pop"](handle["key"], nothing)
+    }
+    make _ := self["_completions"]["put"](TaskCompleted(handle["task_id"], handle["name"], handle["key"], result, error, cancelled))
+}
+
+craft ApplicationKernel__cancel(self, key) {
+    if ((not isinstance(key, str)) or (not key["strip"]())) {
+        # py-stmt: raise ValueError('task key must be a non-empty string')
+    }
+    # py-with: self._lock
+    make handle := self["_tasks_by_key"]["get"](key["strip"]())
+    yield pick((handle != nothing), handle["cancel"](), false)
+}
+
+craft ApplicationKernel__cancel_all(self) {
+    # py-with: self._lock
+    make handles := tuple(self["_tasks"]["values"]())
+    yield sum("(1 for handle in handles if handle.cancel())")
+}
+
+craft ApplicationKernel__drain_completions(self) {
+    if (isinstance(limit, bool) or (not isinstance(limit, int)) or (limit < 1)) {
+        # py-stmt: raise ValueError('limit must be a positive integer')
+    }
+    make completed := []
+    each _ in range(limit) {
+        # py-try
+        make _ := completed["append"](self["_completions"]["get_nowait"]())
+        # py-except Empty
+        break
+    }
+    yield completed
+}
+
+craft ApplicationKernel__close(self) {
+    # py-with: self._lock
+    if self["_closed"] {
+        yield nothing
+    }
+    # py-assign: self._closed = True
+    vary _tmp_assign := true
+    make handles := tuple(self["_tasks"]["values"]())
+    each handle in handles {
+        make _ := handle["cancel"]()
+    }
+    make _ := self["_executor"]["shutdown"](wait, true)
+}

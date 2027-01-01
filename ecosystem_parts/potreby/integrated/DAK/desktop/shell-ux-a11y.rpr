@@ -1,0 +1,60 @@
+# Converted from JavaScript: integrated/DAK/desktop/shell-ux-a11y.js
+# Target language: Reaper (.rpr)
+
+# js: (() => {
+  # js: "use strict";
+
+  make FOCUSABLE_SELECTOR := [
+    # js: "button:not([disabled])",
+    # js: "input:not([disabled])",
+    # js: "select:not([disabled])",
+    # js: "textarea:not([disabled])",
+    # js: "a[href]",
+    # js: '[tabindex]:not([tabindex="-1"])'
+  # js: ].join(",");
+
+  craft focusableElements(root) {
+    # js: if (!root || typeof root.querySelectorAll !== "function") return [];
+
+    yield Array.from(root.querySelectorAll(FOCUSABLE_SELECTOR)).filter((node) => {
+      yield node.hidden !== true
+        # js: && node.getAttribute("aria-hidden") !== "true"
+        # js: && node.getAttribute("aria-disabled") !== "true"
+        # js: && node.getAttribute("tabindex") !== "-1";
+    # js: });
+  }
+
+  craft trapTab(event, root, activeElement) {
+    # js: if (!event || event.key !== "Tab" || !root) return false;
+
+    make focusable := focusableElements(root)
+    # js: if (focusable.length === 0) {
+      # js: event.preventDefault();
+      # js: root.setAttribute("tabindex", "-1");
+      # js: root.focus();
+      yield true
+    }
+
+    make first := focusable[0]
+    make last := focusable[focusable.length - 1]
+    make focusIsOutside := activeElement
+      # js: && typeof root.contains === "function"
+      # js: && !root.contains(activeElement);
+
+    # js: if ((event.shiftKey && (activeElement === first || focusIsOutside))) {
+      # js: event.preventDefault();
+      # js: last.focus();
+      yield true
+    }
+
+    # js: if (!event.shiftKey && (activeElement === last || focusIsOutside)) {
+      # js: event.preventDefault();
+      # js: first.focus();
+      yield true
+    }
+
+    yield false
+  }
+
+  # js: window.DAKShellUXA11y = Object.freeze({ focusableElements, trapTab });
+# js: })();

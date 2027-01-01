@@ -1,0 +1,368 @@
+# Converted from Python: integrated/Reaper/reaper/source_profile.py
+# Target language: Reaper (.rpr)
+
+# Per-source syntax and locale directives for mixed-style Reaper files.
+#
+# Directive lines are replaced with same-length whitespace, so all token offsets
+# continue to refer to the original UTF-8-decoded source string.
+# py-import: from __future__ import annotations
+# py-import: from bisect import bisect_right
+# py-import: from dataclasses import dataclass, field
+# py-import: from .errors import ParseError
+make SUPPORTED_MODES := frozenset(["classic", "flow"])
+make SUPPORTED_LOCALES := frozenset(["en", "ru", "uk", "most"])
+# class SourceSpan
+# py-ann: file: str
+# py-ann: line: int
+# py-ann: col: int
+# py-ann: start: int
+# py-ann: end: int
+# class SourceSegment
+# py-ann: start: int
+# py-ann: end: int
+# py-ann: syntax_mode: str
+# py-ann: locale: str
+# class PreparedSource
+# py-ann: text: str
+# py-ann: segments: tuple[SourceSegment, ...]
+make final_mode := "classic"
+make final_locale := "en"
+make _starts := field([], false, false)
+craft PreparedSource____post_init__(self) {
+    if ((not self["_starts"]) and self["segments"]) {
+        make _ := object["__setattr__"](self, "_starts", tuple("(item.start for item in self.segments)"))
+    }
+}
+
+craft PreparedSource__profile_at(self, offset) {
+    if (not self["segments"]) {
+        yield [self["final_mode"], self["final_locale"]]
+    }
+    vary index := (bisect_right(self["_starts"], max(0, offset)) - 1)
+    if (index < 0) {
+        change index := 0
+    }
+    if (index >= len(self["segments"])) {
+        yield [self["final_mode"], self["final_locale"]]
+    }
+    make segment := self["segments"][index]
+    if ((offset >= segment["end"]) and (index == (len(self["segments"]) - 1))) {
+        yield [self["final_mode"], self["final_locale"]]
+    }
+    yield [segment["syntax_mode"], segment["locale"]]
+}
+
+# class SourceProfileError(ParseError)
+# Invalid source directive with a precise, locale-aware source span.
+craft SourceProfileError____init__(self, message, span, syntax_mode, locale) {
+    make _ := super()["__init__"](text(span["file"]) ++ ":" ++ text(span["line"]) ++ ":" ++ text(span["col"]) ++ ": " ++ text(message), span, syntax_mode, locale)
+    # py-assign: self.message = message
+    vary _tmp_assign := message
+}
+
+make _DIRECTIVE_MESSAGES := {"en": {"unknown": "unknown source directive; use @use, @mode, or @locale", "empty": "@use requires mode= or locale=", "syntax": "invalid directive syntax", "duplicate": "directive key '{key}' is repeated", "key": "unsupported directive key '{key}'", "mode": "unsupported syntax mode '{value}'; expected classic or flow", "locale": "unsupported locale '{value}'; expected en, ru, uk, or most", "value": "directive value is missing"}, "ru": {"unknown": "неизвестная директива; используйте @use, @mode или @locale", "empty": "для @use требуется mode= или locale=", "syntax": "неверный синтаксис директивы", "duplicate": "ключ директивы '{key}' указан повторно", "key": "неподдерживаемый ключ директивы '{key}'", "mode": "неподдерживаемый режим '{value}'; допустимы classic и flow", "locale": "неподдерживаемая локаль '{value}'; допустимы en, ru, uk и most", "value": "не указано значение директивы"}, "uk": {"unknown": "невідома директива; використовуйте @use, @mode або @locale", "empty": "для @use потрібен mode= або locale=", "syntax": "неправильний синтаксис директиви", "duplicate": "ключ директиви '{key}' указано повторно", "key": "непідтримуваний ключ директиви '{key}'", "mode": "непідтримуваний режим '{value}'; дозволені classic і flow", "locale": "непідтримувана локаль '{value}'; дозволені en, ru, uk і most", "value": "не вказано значення директиви"}}
+craft _language(locale) {
+    yield pick((locale == "most"), "ru", pick((locale in ["ru", "uk"]), locale, "en"))
+}
+
+craft _span(text, filename, start, end) {
+    change start := max(0, min(start, len(text)))
+    change end := max(start, min(end, len(text)))
+    make line := (text["count"]("\n", 0, start) + 1)
+    make line_start := (text["rfind"]("\n", 0, start) + 1)
+    yield SourceSpan(filename, line, ((start - line_start) + 1), start, end)
+}
+
+craft _fail(text, filename, line_start, body, marker_offset, mode, locale, key) {
+    make language := _language(locale)
+    make message := _DIRECTIVE_MESSAGES[language][key]["format"]()
+    make span := _span(text, filename, (line_start + marker_offset), (line_start + len(body)))
+    # py-stmt: raise SourceProfileError(message, span, mode, locale)
+}
+
+craft _validate(text, filename, line_start, body, marker_offset, mode, locale, updates) {
+    # py-assign: next_mode, next_locale = (mode, locale)
+    vary _tmp_assign := [mode, locale]
+    make next_mode := _tmp_assign[0]
+    make next_locale := _tmp_assign[1]
+    each _item in updates["items"]() {
+        make normalized := value["lower"]()
+        if (key == "mode") {
+            if (not (normalized in SUPPORTED_MODES)) {
+                make _ := _fail(text, filename, line_start, body, marker_offset, mode, locale, "mode", value)
+            }
+            change next_mode := normalized
+        } else {
+            if (key == "locale") {
+                if (not (normalized in SUPPORTED_LOCALES)) {
+                    make _ := _fail(text, filename, line_start, body, marker_offset, mode, locale, "locale", value)
+                }
+                change next_locale := normalized
+            }
+        }
+    }
+    yield [next_mode, next_locale]
+}
+
+craft _parse_directive(text, filename, line_start, body, mode, locale) {
+    make leading := (len(body) - len(body["lstrip"](" \t")))
+    make command := body[slice_range(leading, nothing)]["split"]("#", 1)[0]["strip"]()
+    if (not command) {
+        yield [mode, locale]
+    }
+    make updates := {}
+    if ((command == "@use") or command["startswith"](["@use ", "@use\t"])) {
+        make fields := command[slice_range(4, nothing)]["split"]()
+        if (not fields) {
+            make _ := _fail(text, filename, line_start, body, leading, mode, locale, "empty")
+        }
+        each field in fields {
+            if (not ("=" in field)) {
+                make _ := _fail(text, filename, line_start, body, leading, mode, locale, "syntax")
+            }
+            # py-assign: key, value = field.split('=', 1)
+            vary _tmp_assign := field["split"]("=", 1)
+            make key := _tmp_assign[0]
+            make value := _tmp_assign[1]
+            if (not (key in ["mode", "locale"])) {
+                make _ := _fail(text, filename, line_start, body, leading, mode, locale, "key", key)
+            }
+            if (key in updates) {
+                make _ := _fail(text, filename, line_start, body, leading, mode, locale, "duplicate", key)
+            }
+            if (not value) {
+                make _ := _fail(text, filename, line_start, body, leading, mode, locale, "value")
+            }
+            # py-assign: updates[key] = value
+            change _tmp_assign := value
+        }
+    } else {
+        if command["startswith"]("@mode") {
+            vary remainder := command[slice_range(len("@mode"), nothing)]["strip"]()
+            if remainder["startswith"]("=") {
+                vary remainder := remainder[slice_range(1, nothing)]["strip"]()
+            }
+            if ((not remainder) or (len(remainder["split"]()) != 1)) {
+                make _ := _fail(text, filename, line_start, body, leading, mode, locale, "syntax")
+            }
+            # py-assign: updates['mode'] = remainder
+            vary _tmp_assign := remainder
+        } else {
+            if command["startswith"]("@locale") {
+                vary remainder := command[slice_range(len("@locale"), nothing)]["strip"]()
+                if remainder["startswith"]("=") {
+                    vary remainder := remainder[slice_range(1, nothing)]["strip"]()
+                }
+                if ((not remainder) or (len(remainder["split"]()) != 1)) {
+                    make _ := _fail(text, filename, line_start, body, leading, mode, locale, "syntax")
+                }
+                # py-assign: updates['locale'] = remainder
+                vary _tmp_assign := remainder
+            } else {
+                make _ := _fail(text, filename, line_start, body, leading, mode, locale, "unknown")
+            }
+        }
+    }
+    yield _validate(text, filename, line_start, body, leading, mode, locale, updates)
+}
+
+craft prepare_source(source, filename) {
+    # Mask source directives without changing offsets or line endings.
+    #
+    #     Supported forms:
+    #       @use mode=flow locale=ru
+    #       @use locale=uk mode=classic
+    #       @mode flow / @mode=flow
+    #       @locale ru / @locale=ru
+    #
+    #     The default syntax mode remains classic. The locale is selected by the
+    #     resolved file profile and can be overridden by an explicit source directive.
+    #
+    if (not isinstance(default_locale, str)) {
+        # py-stmt: raise TypeError('default_locale must be text')
+    }
+    make default_locale := default_locale["strip"]()["lower"]()
+    if (not (default_locale in SUPPORTED_LOCALES)) {
+        # py-stmt: raise ValueError(f'unsupported default locale: {default_locale!r}')
+    }
+    if (not source) {
+        yield PreparedSource("", [], "classic", default_locale)
+    }
+    make output := []
+    make segments := []
+    vary cursor := 0
+    # py-assign: mode, locale = ('classic', default_locale)
+    vary _tmp_assign := ["classic", default_locale]
+    make mode := _tmp_assign[0]
+    make locale := _tmp_assign[1]
+    each raw_line in source["splitlines"](true) {
+        make body := raw_line["rstrip"]("\r\n")
+        make ending := raw_line[slice_range(len(body), nothing)]
+        make leading := (len(body) - len(body["lstrip"](" \t")))
+        make candidate := body[slice_range(leading, nothing)]
+        if candidate["startswith"]("@") {
+            # py-assign: mode, locale = _parse_directive(source, filename, cursor, body, mode, locale)
+            change _tmp_assign := _parse_directive(source, filename, cursor, body, mode, locale)
+            change mode := _tmp_assign[0]
+            change locale := _tmp_assign[1]
+            make _ := output["append"](((" " * len(body)) + ending))
+        } else {
+            make _ := output["append"](raw_line)
+        }
+        make end := (cursor + len(raw_line))
+        make _ := segments["append"](SourceSegment(cursor, end, mode, locale))
+        change cursor := end
+    }
+    yield PreparedSource(""["join"](output), tuple(segments), mode, locale, tuple("(item.start for item in segments)"))
+}
+
+craft span_from_offsets(text, filename, start, end) {
+    # Convert original-source half-open offsets into a line/column span.
+    yield _span(text, filename, start, end)
+}
+
+craft localize_lex_message(locale, message) {
+    # Localize stable lexer failures without translating source lexemes.
+    make language := _language(locale)
+    if (language == "en") {
+        yield message
+    }
+    # py-import: import re
+    make templates := {"ru": {"string literal cannot span lines": "строковый литерал не может занимать несколько строк", "unterminated string literal": "незакрытый строковый литерал"}, "uk": {"string literal cannot span lines": "рядковий літерал не може займати кілька рядків", "unterminated string literal": "незакритий рядковий літерал"}}
+    if (message in templates[language]) {
+        yield templates[language][message]
+    }
+    make patterns := {"ru": [["unknown escape sequence (.+)", "неизвестная escape-последовательность {0}"], ["unexpected character (.+)", "неожиданный символ {0}"], ["'(.+)' requires @mode flow", "оператор '{0}' доступен только в режиме @mode flow"], ["source exceeds the (.+)-character limit", "исходный текст превышает ограничение в {0} символов"], ["token limit \\\\((.+)\\\\) exceeded", "превышен предел количества токенов: {0}"]], "uk": [["unknown escape sequence (.+)", "невідома escape-послідовність {0}"], ["unexpected character (.+)", "неочікуваний символ {0}"], ["'(.+)' requires @mode flow", "оператор '{0}' доступний лише в режимі @mode flow"], ["source exceeds the (.+)-character limit", "вихідний текст перевищує обмеження у {0} символів"], ["token limit \\\\((.+)\\\\) exceeded", "перевищено межу кількості токенів: {0}"]]}
+    each _item in patterns[language] {
+        make match_py := re["fullmatch"](pattern, message)
+        if match_py {
+            yield replacement["format"]()
+        }
+    }
+    yield message
+}
+
+craft span_for_token(token, filename) {
+    # Return a half-open source span for a lexer/parser token.
+    vary start := getattr(token, "start", nothing)
+    vary end := getattr(token, "end", nothing)
+    if (start == nothing) {
+        change start := 0
+    }
+    if (end == nothing) {
+        change end := start
+    }
+    yield SourceSpan(filename, int(getattr(token, "line", 1)), int(getattr(token, "column", 1)), int(start), int(end))
+}
+
+make _PARSE_MESSAGES := {"ru": {"expected an expression": "ожидалось выражение", "expected a new line after this statement": "ожидался перевод строки после инструкции", "expected ')' after arguments": "ожидалась ')' после аргументов", "expected ']' after list": "ожидалась ']' после списка", "expected ']' after index": "ожидалась ']' после индекса", "expected '}' after block": "ожидалась '}' после блока", "expected '{' to start a block": "ожидалась '{' в начале блока", "catalogue operator is reserved; executable semantics are not registered": "оператор зарезервирован; исполняемая семантика ещё не зарегистрирована"}, "uk": {"expected an expression": "очікувався вираз", "expected a new line after this statement": "очікувався перехід рядка після інструкції", "expected ')' after arguments": "очікувалася ')' після аргументів", "expected ']' after list": "очікувалася ']' після списку", "expected ']' after index": "очікувалася ']' після індексу", "expected '}' after block": "очікувалася '}' після блоку", "expected '{' to start a block": "очікувалася '{' на початку блоку", "catalogue operator is reserved; executable semantics are not registered": "оператор зарезервовано; виконувану семантику ще не зареєстровано"}}
+make _ := _PARSE_MESSAGES["ru"]["update"]({"flow step requires a preceding expression": "шаг потока требует предшествующего выражения", "expected a quoted .rpr path after 'import'": "ожидался путь к файлу .rpr в кавычках после 'import'", "expected an import alias after 'as'": "ожидался псевдоним импорта после 'as'", "inline export must declare a name or craft": "встроенный export должен объявлять имя или функцию craft", "expected a name after 'export'": "ожидалось имя после 'export'", "expected a name after declaration": "ожидалось имя после объявления", "expected ':=' after the name": "ожидался оператор ':=' после имени", "expected a mutable name after 'change'": "после 'change' ожидалось имя изменяемой переменной", "expected a function name after 'craft'": "после 'craft' ожидалось имя функции", "expected '(' after function name": "после имени функции ожидалась '('", "expected a parameter name": "ожидалось имя параметра", "expected ')' after parameters": "после параметров ожидалась ')'", "expected 'while' after 'loop'": "после 'loop' ожидалось 'while'", "expected an iteration variable after 'each'": "после 'each' ожидалось имя переменной цикла", "expected 'in' after iteration variable": "после переменной цикла ожидалось 'in'", "expected ')' after expression": "после выражения ожидалась ')'"})
+make _ := _PARSE_MESSAGES["uk"]["update"]({"flow step requires a preceding expression": "крок потоку потребує попереднього виразу", "expected a quoted .rpr path after 'import'": "після 'import' очікувався шлях до файлу .rpr у лапках", "expected an import alias after 'as'": "після 'as' очікувався псевдонім імпорту", "inline export must declare a name or craft": "вбудований export має оголошувати ім'я або функцію craft", "expected a name after 'export'": "після 'export' очікувалося ім'я", "expected a name after declaration": "після оголошення очікувалося ім'я", "expected ':=' after the name": "після імені очікувався оператор ':='", "expected a mutable name after 'change'": "після 'change' очікувалося ім'я змінної", "expected a function name after 'craft'": "після 'craft' очікувалося ім'я функції", "expected '(' after function name": "після імені функції очікувалася '('", "expected a parameter name": "очікувалося ім'я параметра", "expected ')' after parameters": "після параметрів очікувалася ')'", "expected 'while' after 'loop'": "після 'loop' очікувалося 'while'", "expected an iteration variable after 'each'": "після 'each' очікувалося ім'я змінної циклу", "expected 'in' after iteration variable": "після змінної циклу очікувалося 'in'", "expected ')' after expression": "після виразу очікувалася ')'"})
+craft localize_parse_message(locale, message) {
+    # Translate stable parser diagnostics while retaining unknown detail verbatim.
+    make language := _language(locale)
+    if (language == "en") {
+        yield message
+    }
+    make known := _PARSE_MESSAGES[language]["get"](message)
+    if known {
+        yield known
+    }
+    if (message["startswith"]("expression nesting limit (") and message["endswith"](") exceeded")) {
+        vary limit := message[slice_range(len("expression nesting limit ("), (-len(") exceeded")))]
+        if limit["isdecimal"]() {
+            yield pick((language == "uk"), "перевищено межу вкладеності виразів (" ++ text(limit) ++ ")", "превышен предел вложенности выражений (" ++ text(limit) ++ ")")
+        }
+    }
+    if (message["startswith"]("block nesting limit (") and message["endswith"](") exceeded")) {
+        vary limit := message[slice_range(len("block nesting limit ("), (-len(") exceeded")))]
+        if limit["isdecimal"]() {
+            yield pick((language == "uk"), "перевищено межу вкладеності блоків (" ++ text(limit) ++ ")", "превышен предел вложенности блоков (" ++ text(limit) ++ ")")
+        }
+    }
+    if message["startswith"]("expected ") {
+        vary prefix := pick((language == "ru"), "ожидалось: ", "очікувалося: ")
+        yield (prefix + message[slice_range(len("expected "), nothing)])
+    }
+    if message["startswith"]("unexpected ") {
+        vary prefix := pick((language == "ru"), "неожиданный элемент: ", "неочікуваний елемент: ")
+        yield (prefix + message[slice_range(len("unexpected "), nothing)])
+    }
+    yield message
+}
+
+craft span_for_node(node, filename) {
+    # Return the complete half-open source range of an AST node.
+    #
+    #     Parser nodes expose token, optional end_token and children. Duck typing
+    #     avoids a source_profile -> parser import cycle and also supports compatible
+    #     tooling ASTs.
+    #
+    make candidates := []
+    craft visit(current) {
+        make start_token := getattr(current, "start_token", nothing)
+        if (start_token != nothing) {
+            make _ := candidates["append"](start_token)
+        }
+        make token := getattr(current, "token", nothing)
+        if (token != nothing) {
+            make _ := candidates["append"](token)
+        }
+        make end_token := getattr(current, "end_token", nothing)
+        if (end_token != nothing) {
+            make _ := candidates["append"](end_token)
+        }
+        each child in (getattr(current, "children", nothing) or []) {
+            if (child != nothing) {
+                make _ := visit(child)
+            }
+        }
+    }
+
+    make _ := visit(node)
+    if (not candidates) {
+        yield SourceSpan(filename, 1, 1, 0, 0)
+    }
+    make positioned := "[token for token in candidates if getattr(token, 'start', None) is not None]"
+    if (not positioned) {
+        yield span_for_token(candidates[0], filename)
+    }
+    make first := min(positioned, "lambda item: int(getattr(item, 'start'))")
+    make start := min("(int(getattr(item, 'start')) for item in positioned)")
+    make ends := "[int(getattr(item, 'end')) for item in positioned if getattr(item, 'end', None) is not None]"
+    make end := max(ends, start)
+    yield SourceSpan(filename, int(getattr(first, "line", 1)), int(getattr(first, "column", 1)), start, max(start, end))
+}
+
+craft localize_type_message(locale, code, message) {
+    # Localize the current conservative type-checker diagnostic catalogue.
+    #
+    #     Type names, identifiers, operators and arity values remain canonical so
+    #     messages can be compared across locales and consumed by editor tooling.
+    #
+    make language := _language(locale)
+    if (language == "en") {
+        yield message
+    }
+    # py-import: import re
+    make patterns := {"ru": {"RPR-T0001": ["cannot assign (.+) to '(.+)' declared as (.+)", "нельзя присвоить значение типа {0} переменной '{1}', объявленной как {2}"], "RPR-T0002": ["'(.+)' is immutable and cannot be reassigned", "'{0}' неизменяема и не может быть переназначена"], "RPR-T0003": ["sequence index must be Int, not (.+)", "индекс последовательности должен иметь тип Int, а не {0}"], "RPR-T0004-unary": ["unary '-' requires a number, not (.+)", "унарный '-' требует число, получен тип {0}"], "RPR-T0004-binary": ["operator '(.+)' requires numeric operands, got (.+) and (.+)", "оператор '{0}' требует числовые операнды, получены {1} и {2}"], "RPR-T0005": ["operator '(.+)' requires Text operands, got (.+) and (.+)", "оператор '{0}' требует операнды Text, получены {1} и {2}"], "RPR-T0006": ["operator '(.+)' cannot compare (.+) with (.+)", "оператор '{0}' не может сравнивать типы {1} и {2}"], "RPR-T0007": ["(.+?)\\(\\) expects (.+) arguments, got (.+)", "вызов {0}() ожидает аргументы: {1}; получено: {2}"], "RPR-T0008-collection": ["(.+?)\\(\\) expects a collection or Text, got (.+)", "вызов {0}() ожидает коллекцию или Text, получен тип {1}"], "RPR-T0008-index": ["cannot index a value of type (.+)", "нельзя индексировать значение типа {0}"], "RPR-T0008-iterate": ["cannot iterate or index a value of type (.+)", "нельзя перебирать или индексировать значение типа {0}"], "RPR-T0009": ["(.+?)\\(\\) expects Int arguments, got (.+)", "вызов {0}() ожидает аргументы Int, получен тип {1}"]}, "uk": {"RPR-T0001": ["cannot assign (.+) to '(.+)' declared as (.+)", "не можна присвоїти значення типу {0} змінній '{1}', оголошеній як {2}"], "RPR-T0002": ["'(.+)' is immutable and cannot be reassigned", "'{0}' незмінна й не може бути перепризначена"], "RPR-T0003": ["sequence index must be Int, not (.+)", "індекс послідовності повинен мати тип Int, а не {0}"], "RPR-T0004-unary": ["unary '-' requires a number, not (.+)", "унарний '-' потребує число, отримано тип {0}"], "RPR-T0004-binary": ["operator '(.+)' requires numeric operands, got (.+) and (.+)", "оператор '{0}' потребує числові операнди, отримано {1} і {2}"], "RPR-T0005": ["operator '(.+)' requires Text operands, got (.+) and (.+)", "оператор '{0}' потребує операнди Text, отримано {1} і {2}"], "RPR-T0006": ["operator '(.+)' cannot compare (.+) with (.+)", "оператор '{0}' не може порівнювати типи {1} і {2}"], "RPR-T0007": ["(.+?)\\(\\) expects (.+) arguments, got (.+)", "виклик {0}() очікує аргументи: {1}; отримано: {2}"], "RPR-T0008-collection": ["(.+?)\\(\\) expects a collection or Text, got (.+)", "виклик {0}() очікує колекцію або Text, отримано тип {1}"], "RPR-T0008-index": ["cannot index a value of type (.+)", "не можна індексувати значення типу {0}"], "RPR-T0008-iterate": ["cannot iterate or index a value of type (.+)", "не можна перебирати або індексувати значення типу {0}"], "RPR-T0009": ["(.+?)\\(\\) expects Int arguments, got (.+)", "виклик {0}() очікує аргументи Int, отримано тип {1}"]}}
+    vary candidates := [code]
+    if (code == "RPR-T0004") {
+        change candidates := ["RPR-T0004-unary", "RPR-T0004-binary"]
+    } else {
+        if (code == "RPR-T0008") {
+            change candidates := ["RPR-T0008-collection", "RPR-T0008-index", "RPR-T0008-iterate"]
+        }
+    }
+    each candidate in candidates {
+        make definition := patterns[language]["get"](candidate)
+        if (definition == nothing) {
+            continue
+        }
+        make match_py := re["fullmatch"](definition[0], message)
+        if match_py {
+            yield definition[1]["format"]()
+        }
+    }
+    yield message
+}

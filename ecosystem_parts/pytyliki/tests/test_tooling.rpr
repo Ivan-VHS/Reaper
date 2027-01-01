@@ -1,0 +1,24 @@
+# Converted from Python: tests/test_tooling.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from scripts.meta.analyze_telemetry import load_records, shannon_entropy
+# class TelemetryTests(unittest.TestCase)
+craft TelemetryTests__test_entropy_single_outcome(self) {
+    make _ := self["assertEqual"](shannon_entropy({"success": 3}), 0.0)
+}
+
+craft TelemetryTests__test_load_records_ignores_invalid_json(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(tmp)
+    make _ := (root / "valid.json")["write_text"](json["dumps"]({"schema_version": 1, "checks": {}, "result": "success"}), "utf-8")
+    make _ := (root / "invalid.json")["write_text"]("{", "utf-8")
+    make _ := self["assertEqual"](len(load_records(root)), 1)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

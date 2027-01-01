@@ -1,0 +1,68 @@
+# Converted from Python: tests/test_budget_planner.py
+# Target language: Reaper (.rpr)
+
+# py-import: import unittest
+# py-import: from desktop.budget_planner import CAP, CATEGORIES, PRESETS, calculate_totals
+# class BudgetPlannerTests(unittest.TestCase)
+craft BudgetPlannerTests__test_balanced_preset_uses_full_cap(self) {
+    make values := "{row[0]: row[3] for row in CATEGORIES}"
+    make totals := calculate_totals(values)
+    make _ := self["assertEqual"](totals["total"], CAP)
+    make _ := self["assertEqual"](totals["remaining"], 0)
+    make _ := self["assertTrue"](totals["within_budget"])
+}
+
+craft BudgetPlannerTests__test_all_scenarios_have_six_categories_and_fit_cap(self) {
+    make _ := self["assertEqual"](len(CATEGORIES), 6)
+    each _item in PRESETS["items"]() {
+        # py-with: self.subTest(name=name)
+        make values := "{row[0]: amount for row, amount in zip(CATEGORIES, amounts, strict=True)}"
+        make totals := calculate_totals(values)
+        make _ := self["assertEqual"](totals["total"], 500)
+        make _ := self["assertTrue"](totals["within_budget"])
+    }
+}
+
+craft BudgetPlannerTests__test_overage_is_explicit_and_not_clamped(self) {
+    make values := "{row[0]: row[3] for row in CATEGORIES}"
+    # py-assign: values['groceries_core'] = 400
+    vary _tmp_assign := 400
+    make totals := calculate_totals(values)
+    make _ := self["assertEqual"](totals["total"], 620)
+    make _ := self["assertEqual"](totals["overage"], 120)
+    make _ := self["assertFalse"](totals["within_budget"])
+}
+
+craft BudgetPlannerTests__test_missing_or_extra_categories_are_rejected(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := calculate_totals({"groceries_core": 100})
+    make values := "{row[0]: row[3] for row in CATEGORIES}"
+    # py-assign: values['unexpected'] = 0
+    vary _tmp_assign := 0
+    # py-with: self.assertRaises(ValueError)
+    make _ := calculate_totals(values)
+}
+
+craft BudgetPlannerTests__test_invalid_increments_and_negative_amounts_are_rejected(self) {
+    make values := "{row[0]: row[3] for row in CATEGORIES}"
+    # py-assign: values['groceries_core'] = 111
+    vary _tmp_assign := 111
+    # py-with: self.assertRaises(ValueError)
+    make _ := calculate_totals(values)
+    # py-assign: values['groceries_core'] = -10
+    change _tmp_assign := (-10)
+    # py-with: self.assertRaises(ValueError)
+    make _ := calculate_totals(values)
+}
+
+craft BudgetPlannerTests__test_invalid_cap_is_rejected(self) {
+    make values := "{row[0]: row[3] for row in CATEGORIES}"
+    each cap in [(-1), true, 1.5] {
+        # py-with: self.subTest(cap=cap), self.assertRaises(ValueError)
+        make _ := calculate_totals(values, cap)
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,104 @@
+# POTREBY — deterministic input replay records.
+# Header: [format_version, tick_rate_hz, seed, stage_id, player1_id, player2_id].
+# Frame:  [tick, player1_input, player2_input, post_step_checksum].
+# Input packet: [horizontal_axis(-1/0/1), guard_held(bool), button_edge(0/1/2/3)].
+# The host persists frames in order; the simulation module owns validation and playback.
+
+import "potreby_engine.rpr" as engine
+
+export craft input_packet_valid(packet) {
+    when (packet :: size()) != 3 { yield false }
+    when packet[0] != -1 and packet[0] != 0 and packet[0] != 1 { yield false }
+    when packet[1] != true and packet[1] != false { yield false }
+    when packet[2] != 0 and packet[2] != 1 and packet[2] != 2 and packet[2] != 3 {
+        yield false
+    }
+    yield true
+}
+
+export craft state_code(state) {
+    when state == "idle" { yield 0 }
+    when state == "walk" { yield 1 }
+    when state == "block" { yield 2 }
+    when state == "attack" { yield 3 }
+    when state == "hitstun" { yield 4 }
+    when state == "blockstun" { yield 5 }
+    when state == "ko" { yield 6 }
+    yield 255
+}
+
+export craft phase_code(phase) {
+    when phase == "fight" { yield 0 }
+    when phase == "round_over" { yield 1 }
+    when phase == "match_over" { yield 2 }
+    yield 255
+}
+
+export craft bool_code(value) {
+    when value { yield 1 }
+    yield 0
+}
+
+# Small bounded polynomial digest. All values are reduced before folding to avoid overflow.
+export craft checksum_fold(checksum, value) {
+    make normalized := ((value % 1000003) + 1000003) % 1000003
+    yield ((checksum * 31 + normalized + 1) % 1000003)
+}
+
+export craft fighter_checksum(fighter, seed) {
+    vary checksum := seed
+    each value in [
+        fighter[0], fighter[3], fighter[4], fighter[5], fighter[6], fighter[7],
+        state_code(fighter[8]), fighter[9], fighter[10], bool_code(fighter[11]),
+        fighter[12], bool_code(fighter[13]), fighter[14], fighter[15]
+    ] {
+        change checksum := checksum_fold(checksum, value)
+    }
+    yield checksum
+}
+
+export craft world_checksum(world) {
+    vary checksum := fighter_checksum(world[0], 5381)
+    change checksum := fighter_checksum(world[1], checksum)
+    each value in [
+        world[2], world[3], world[4], phase_code(world[5]), world[6],
+        world[7], world[8], world[9], world[10]
+    ] {
+        change checksum := checksum_fold(checksum, value)
+    }
+    yield checksum
+}
+
+export craft make_replay_header(seed, stage_id, player1_id, player2_id) {
+    assert(seed >= 0 and stage_id > 0 and player1_id > 0 and player2_id > 0,
+           "replay header contains an invalid identifier")
+    yield [1, 60, seed, stage_id, player1_id, player2_id]
+}
+
+export craft replay_header_valid(header) {
+    yield (header :: size()) == 6 and header[0] == 1 and header[1] == 60 and
+          header[2] >= 0 and header[3] > 0 and header[4] > 0 and header[5] > 0
+}
+
+export craft make_replay_frame(tick, player1_input, player2_input, world) {
+    assert(input_packet_valid(player1_input), "invalid player one replay input")
+    assert(input_packet_valid(player2_input), "invalid player two replay input")
+    assert(tick == world[2] and tick > 0, "replay tick must match the post-step world")
+    yield [tick, player1_input, player2_input, world_checksum(world)]
+}
+
+export craft replay_frame_matches(frame, world) {
+    when (frame :: size()) != 4 { yield false }
+    when not input_packet_valid(frame[1]) or not input_packet_valid(frame[2]) { yield false }
+    yield frame[0] == world[2] and frame[3] == world_checksum(world)
+}
+
+export craft apply_replay_frame(world, frame) {
+    assert((frame :: size()) == 4, "replay frame must contain four fields")
+    assert(frame[0] == world[2] + 1, "replay frames must be applied in strict tick order")
+    assert(input_packet_valid(frame[1]) and input_packet_valid(frame[2]),
+           "replay frame contains an invalid input packet")
+    make next_world := engine["step_world"](world, frame[1], frame[2])
+    assert(replay_frame_matches(frame, next_world), "replay checksum mismatch")
+    yield next_world
+}

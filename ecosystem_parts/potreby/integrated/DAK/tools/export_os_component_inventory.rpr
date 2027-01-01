@@ -1,0 +1,24 @@
+# Converted from Python: integrated/DAK/tools/export_os_component_inventory.py
+# Target language: Reaper (.rpr)
+
+# Export the canonical DAK OS component inventory as UTF-8 CSV.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import shutil
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make DEFAULT_INPUT := (((ROOT / "contracts") / "os") / "os_component_inventory.v1.csv")
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--input", Path, DEFAULT_INPUT)
+    make _ := parser["add_argument"]("--output", Path, Path("os_component_inventory.v1.csv"))
+    make args := parser["parse_args"]()
+    make _ := args["output"]["parent"]["mkdir"](true, true)
+    make _ := shutil["copyfile"](args["input"], args["output"])
+    emit "Wrote " ++ text(args["output"])
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

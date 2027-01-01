@@ -1,0 +1,74 @@
+# Deterministic calibration contracts for the 60 Hz Potreby runtime.
+import "potreby_data.rpr" as data
+import "potreby_combat_calibration.rpr" as calibration
+
+export craft run() {
+    assert(calibration["calibration_version"]() == "potreby.combat-calibration.v1",
+           "calibration schema version must be stable")
+    assert(calibration["simulation_rate_hz"]() == 60,
+           "combat calibration must retain the canonical 60 Hz tick rate")
+
+    make light := data["move_definition"]("ivan", 1)
+    make base_timeline := calibration["move_timeline"](light, 1, 0, 0, 100)
+    assert(base_timeline[0] == 0 and base_timeline[1] == 5 and
+           base_timeline[2] == 7 and base_timeline[3] == 18,
+           "light move timeline must preserve authored startup/active/recovery")
+    make fast_tuning := calibration["adaptive_frame_tuning"](1, 8, 100, 100)
+    make tired_tuning := calibration["adaptive_frame_tuning"](1, 0, 0, 10)
+    assert(fast_tuning[0] == 1000 and fast_tuning[1] == 1000 and fast_tuning[2] == 940,
+           "adaptive tuning must preserve startup/active and clamp recovery acceleration")
+    assert(tired_tuning[2] == 1030,
+           "low stamina must slow recovery within the bounded tuning envelope")
+    make pattern_a := calibration["procedural_pattern_synthesis"](1001, 3, 2, 50, 42)
+    make pattern_b := calibration["procedural_pattern_synthesis"](1001, 3, 2, 50, 42)
+    assert(pattern_a == pattern_b and pattern_a >= 1 and pattern_a <= 3,
+           "procedural combat pattern selection must be deterministic and bounded")
+    assert(calibration["frame_phase"](light, 1, 0, 0, 100, 4) == 0,
+           "frame sequencer must identify startup")
+    assert(calibration["frame_phase"](light, 1, 0, 0, 100, 5) == 1,
+           "frame sequencer must identify active hit frames")
+    assert(calibration["frame_phase"](light, 1, 0, 0, 100, 7) == 2,
+           "frame sequencer must identify recovery")
+
+    assert(calibration["dynamic_hurtbox_extension"]("walk", 1) == 8,
+           "walking hurtbox extension must remain bounded")
+    assert(calibration["legacy_hitbox_hook"](76, "walk", 1) == 86,
+           "legacy hitbox hook must combine legacy reach and dynamic hurtbox")
+    assert((calibration["body_segments"]("attack") :: size()) == 4,
+           "attack pose must expose the extra striking body segment")
+    assert((calibration["body_segments"]("idle") :: size()) == 3,
+           "neutral pose must expose head, torso and legs")
+
+    assert(calibration["micro_cancel_window"](2, 1, 50, 80) == 2,
+           "late-recovery micro-cancel must be two logical ticks")
+    assert(calibration["micro_cancel_window"](2, 3, 50, 80) == 1,
+           "heavy-to-special cancel must use the tighter one-tick window")
+    assert(calibration["micro_cancel_window"](2, 3, 50, 2) == 0,
+           "micro-cancel must fail closed below the stamina floor")
+
+    assert(calibration["transient_hitstop"](1, false, 50) == 4,
+           "light contact hitstop must be four ticks")
+    assert(calibration["transient_hitstop"](2, false, 110) == 7,
+           "heavy impact hitstop must scale to seven ticks")
+    assert(calibration["transient_hitstop"](3, true, 120) == 2,
+           "guard contact hitstop must remain short")
+    assert(calibration["style_hype_multiplier"](8, 100) == 1044,
+           "style multiplier must respect its 1.044x ceiling")
+
+    make impact := calibration["impact_waveform"](2, false, 110)
+    assert(impact[0] == 1 and impact[1] == 2 and impact[2] == 32,
+           "heavy impact must reference waveform v1 and a 32 Hz sub-slam")
+    make launch := calibration["launch_vector"](3, -1, 130, false)
+    assert(launch[0] < 0 and launch[1] == 56,
+           "launch vector must respect facing and apex elevation")
+
+    make combo := calibration["heuristic_combo_synthesis"](100, 3, 60, 2, 42)
+    assert((combo :: size()) == 2 and combo[0] == 2,
+           "combo synthesis must produce a bounded deterministic follow-up")
+    assert(calibration["ai_combo_director"](100, 3, 50, 2, 42) == 2,
+           "AI combo director must choose the calibrated follow-up")
+
+    emit "POTREBY_COMBAT_CALIBRATION_TESTS: PASS"
+}
+
+run()

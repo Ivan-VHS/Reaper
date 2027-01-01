@@ -1,0 +1,61 @@
+# Transactional block-writer policy conformance.
+import "../../DAK/system/disk_writer.rpr" as writer
+
+make digest := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+make target := ["nvme-eui.0011223344556677", 68719476736, 512, 4096,
+                false, false, false, false, false, 4]
+make request := [2048, 2, 1024, digest, true, true, true, true, true, true, true]
+make backend := [true, true, true, true, true, true, true, true, true]
+
+assert(writer["device_valid"](target), "valid bounded NVMe descriptor")
+assert(writer["snapshot_matches"](target, target), "fresh target snapshot matches")
+assert(writer["write_admission"](target, target, "usb-installer-source", request, backend) ==
+    "eligible-for-native-transaction-preflight", "all write gates are present")
+assert(writer["write_admission"](target, target, target[0], request, backend) ==
+    "deny-installer-source-as-target", "installer source cannot be overwritten")
+assert(writer["write_admission"](
+    ["nvme-eui.0011223344556677", 68719476736, 512, 4096, false, true, false, false, false, 4],
+    target, "usb-installer-source", request, backend
+) == "deny-invalid-device", "malformed device descriptor is rejected")
+assert(not writer["snapshot_matches"](target,
+    ["nvme-eui.0011223344556677", 68719476736, 512, 4096,
+     false, false, false, false, false, 5]), "media generation change is detected")
+assert(writer["write_admission"](target, target, "usb-installer-source",
+    [2048, 2, 512, digest, true, true, true, true, true, true, true], backend
+) == "deny-invalid-write-request", "payload length must match complete sectors")
+assert(writer["write_admission"](target, target, "usb-installer-source", request,
+    [true, true, true, false, true, true, true, true, true]
+) == "deny-native-block-writer-incomplete", "missing write callback blocks installation")
+assert(writer["chunk_valid"](1048576, 4096, target[1], 512), "aligned bounded write chunk")
+assert(not writer["chunk_valid"](1048577, 4096, target[1], 512), "unaligned write is rejected")
+assert(not writer["chunk_valid"](target[1] - 512, 1024, target[1], 512),
+    "device-range overflow is rejected")
+assert(writer["gpt_write_order_valid"]([
+    "backup_entries", "backup_header", "flush_backup",
+    "primary_entries", "primary_header", "flush_primary",
+    "protective_mbr", "flush_final", "readback_verify"
+]), "GPT backup-before-primary journalled write order")
+assert(not writer["gpt_write_order_valid"]([
+    "primary_header", "primary_entries", "protective_mbr"
+]), "unsafe partial GPT sequence is rejected")
+
+assert(writer["transition_valid"]("planned", "target_locked"), "lock target before write")
+assert(writer["transition_valid"]("backup_verified", "journal_prepared"), "durable backup precedes journal")
+assert(writer["transition_valid"]("journal_prepared", "writing"), "write requires a prepared journal")
+assert(not writer["transition_valid"]("planned", "committed"), "no direct commit from plan")
+assert(writer["transition_valid"]("writing", "rolling_back"), "failed write enters rollback")
+assert(writer["transition_valid"]("rolling_back", "rolled_back"), "rollback completion is explicit")
+
+make complete_evidence := [true, true, true, true, true, true, true, true, true, true, true]
+assert(writer["commit_admission"]("metadata_flushed", complete_evidence) ==
+    "eligible-for-native-commit", "commit requires all readback and capability evidence")
+assert(writer["commit_admission"]("metadata_flushed",
+    [true, true, true, true, true, false, true, true, true, true, true]
+) == "deny-incomplete-write-evidence", "failed flush blocks commit")
+assert(writer["rollback_decision"](true, true, true, true) ==
+    "restore-and-readback-verify-original", "rollback uses verified backup")
+assert(writer["rollback_decision"](true, false, false, false) ==
+    "stop-further-writes-preserve-journal-and-enter-recovery",
+    "unproven rollback preserves evidence")
+
+emit "DAK_DISK_WRITER_V1:PASS"

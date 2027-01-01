@@ -1,0 +1,47 @@
+# Explicit host adapter contract for inference, artifacts, media and timeline effects.
+# This module advertises required bindings; it does not pretend they are installed.
+
+export make DIND_AI_HOST_ADAPTER_SCHEMA := "dind.ai.host-adapter.v1"
+
+export craft required_host_services() {
+    yield [
+        ["ai.provider_catalog.v1", "read", "Enumerate enabled local and explicitly approved remote providers."],
+        ["ai.job.submit.v1", "write", "Submit a validated inference job to a selected provider."],
+        ["ai.job.poll.v1", "read", "Read job state, progress and checkpoint metadata."],
+        ["ai.job.cancel.v1", "write", "Cancel a running or queued provider job."],
+        ["ai.artifact.fetch.v1", "read", "Resolve a provider artifact into managed DIND media storage."],
+        ["ai.artifact.verify.v1", "read", "Verify digest, media shape, provenance and safety metadata."],
+        ["media.probe.v1", "read", "Probe image, video, audio and sequence metadata."],
+        ["media.decode.frame.v1", "read", "Decode deterministic source frames for conditioning and preview."],
+        ["media.encode.sequence.v1", "write", "Encode image sequences into a delivery movie."],
+        ["project.asset.register.v1", "write", "Register verified generated assets in the project database."],
+        ["timeline.insert_generated_clip.v1", "write", "Insert an AI artifact clip with undo and generation checks."],
+        ["timeline.render.sequence.v1", "write", "Render timeline ranges with resumable checkpoints."],
+        ["render.cache.store.v1", "write", "Store content-addressed frames, previews and render checkpoints."],
+        ["review.publish.dailies.v1", "write", "Publish watermarked dailies for human review."]
+    ]
+}
+
+export craft validate_host_capabilities(capabilities) {
+    when kind(capabilities) != "list" { yield [false, "DIND-AI-HOST-0001: host capability set must be a list"] }
+    when size(unique(capabilities)) != size(capabilities) { yield [false, "DIND-AI-HOST-0002: host capability identifiers must be unique"] }
+    each capability in capabilities {
+        when kind(capability) != "text" or size(capability) == 0 or size(capability) > 128 { yield [false, "DIND-AI-HOST-0003: host capability identifier is invalid"] }
+    }
+    yield [true, "DIND-AI-HOST-CAPABILITIES-OK"]
+}
+
+export craft host_readiness(capabilities) {
+    make check := validate_host_capabilities(capabilities)
+    when not check[0] { yield ["ERR", check[1]] }
+    vary missing := []
+    each service in required_host_services() {
+        when not contains(capabilities, service[0]) { change missing := push(missing, service[0]) }
+    }
+    when size(missing) > 0 { yield ["PARTIAL", missing, size(required_host_services()) - size(missing), size(required_host_services())] }
+    yield ["READY", [], size(required_host_services()), size(required_host_services())]
+}
+
+export craft adapter_manifest() {
+    yield [DIND_AI_HOST_ADAPTER_SCHEMA, "1.0.0", "contract_only_until_host_binding", required_host_services(), "no credentials stored in Reaper source", "remote calls require explicit provider approval"]
+}

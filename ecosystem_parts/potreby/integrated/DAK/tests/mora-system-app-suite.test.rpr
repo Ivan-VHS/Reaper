@@ -1,0 +1,59 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-system-app-suite.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+# mjs: import {
+  # mjs: SYSTEM_APP_IDS, isSafePanelReference, parseTerminalCommand,
+  # mjs: validateBackupSnapshot, validateSystemAppManifest, validateWorkspaceState
+# mjs: } from "../desktop/system-app-contract.js";
+
+make root := new URL("../", import.meta.url)
+make suite := validateSystemAppManifest(JSON.parse(await readFile(new URL("desktop/system-apps.json", root), "utf8")))
+make mora := JSON.parse(await readFile(new URL("mora/apps.json", root), "utf8"))
+
+# mjs: test("the ten-screen suite extends Mora without replacing existing app identities", () => {
+  # mjs: assert.equal(suite.length, 10);
+  # mjs: assert.deepEqual(suite.map((item) => item.id), SYSTEM_APP_IDS);
+  make canonicalIds := new Set(mora.built_in_apps.map((item) => item.id))
+  # mjs: for (const item of suite.filter((entry) => entry.canonical_id)) assert.ok(canonicalIds.has(item.canonical_id));
+# mjs: });
+
+# mjs: test("all browser routes are same-id relative references", () => {
+  # mjs: for (const item of suite) assert.equal(isSafePanelReference(item.id, item.panel), true);
+  # mjs: assert.equal(isSafePanelReference("dak-store", "../system-apps.js#dak-store"), false);
+  # mjs: assert.equal(isSafePanelReference("dak-store", "desktop/system-apps.js#other"), false);
+# mjs: });
+
+# mjs: test("terminal accepts only its documented non-shell command vocabulary", () => {
+  # mjs: assert.equal(parseTerminalCommand("help").action, "help");
+  # mjs: assert.equal(parseTerminalCommand("status").action, "status");
+  # mjs: assert.equal(parseTerminalCommand("apps").action, "apps");
+  # mjs: assert.equal(parseTerminalCommand("open kavun").appId, "kavun");
+  # mjs: for (const input of ["rm -rf /", "help; status", "open ../../etc/passwd", "exec calc", "open unknown"]) {
+    # mjs: assert.equal(parseTerminalCommand(input).ok, false, input);
+  }
+# mjs: });
+
+# mjs: test("workspace persistence validates bounds, unique ids and active workspace", () => {
+  make state := { version:1, activeId:"ws-main", workspaces:[
+    # mjs: {id:"ws-main",name:"Основное",createdAt:"2026-12-21T00:00:00.000Z"}
+  # mjs: ]};
+  # mjs: assert.deepEqual(validateWorkspaceState(state), state);
+  # mjs: assert.throws(() => validateWorkspaceState({...state,activeId:"missing"}));
+  # mjs: assert.throws(() => validateWorkspaceState({...state,workspaces:[...state.workspaces,state.workspaces[0]]}));
+# mjs: });
+
+# mjs: test("DAK Cloud snapshots reject wrong schemas and out-of-range preferences", () => {
+  make snapshot := {
+    # mjs: schema:"dak.mora.snapshot.v1", version:1, createdAt:"2026-12-21T00:00:00.000Z",
+    # mjs: workspaces:{version:1,activeId:"ws-main",workspaces:[
+      # mjs: {id:"ws-main",name:"Основное",createdAt:"2026-12-21T00:00:00.000Z"}
+    # mjs: ]},
+    # mjs: preferences:{reducedMotion:false,highContrast:false,scale:1}, requests:["dak-store"]
+  }
+  # mjs: assert.deepEqual(validateBackupSnapshot(snapshot), snapshot);
+  # mjs: assert.throws(() => validateBackupSnapshot({...snapshot,schema:"remote-cloud-v1"}));
+  # mjs: assert.throws(() => validateBackupSnapshot({...snapshot,preferences:{...snapshot.preferences,scale:9}}));
+# mjs: });

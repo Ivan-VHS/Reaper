@@ -1,0 +1,13 @@
+# Retry classification only. Requests are POSTs; automatic retries are disabled
+# to avoid duplicate billing or duplicate conversation turns after ambiguous timeouts.
+
+export craft is_transient_status(status) {
+    yield status == 408 or status == 409 or status == 429 or status >= 500
+}
+
+export craft retry_policy() {
+    yield {
+        "automatic_retries": false,
+        "reason": "POST retries require an idempotency guarantee not supplied by this client."
+    }
+}

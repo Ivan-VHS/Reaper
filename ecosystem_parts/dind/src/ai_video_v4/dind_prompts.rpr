@@ -1,0 +1,53 @@
+# Prompt compiler. Builds per-shot positive/negative prompts and identity locks.
+import "dind_styles.rpr" as styles
+
+export craft compile_shot_prompt(project, shot) {
+    make style_text := styles["style_prompt"](shot["style_id"])
+    make camera_text := styles["camera_prompt"](shot["camera_id"])
+    make identity_text := "Maintain the same character identity, face, body proportions, costume, palette and signature details across every frame."
+    make anatomy_text := "Anatomically coherent pose, plausible joint ranges, grounded center of mass, natural hand structure, consistent silhouette."
+    vary positive := shot["prompt"] ++ ", " ++ style_text ++ ", " ++ camera_text ++ ", " ++ identity_text ++ ", " ++ anatomy_text
+
+    when len(shot["lighting"]) > 0 {
+        change positive := positive ++ ", lighting: " ++ shot["lighting"]
+    }
+    when len(shot["composition"]) > 0 {
+        change positive := positive ++ ", composition: " ++ shot["composition"]
+    }
+    when len(shot["motion"]) > 0 {
+        change positive := positive ++ ", motion: " ++ shot["motion"]
+    }
+    when len(shot["lens_profile"]) > 0 {
+        change positive := positive ++ ", optical character: " ++ shot["lens_profile"]
+    }
+    when len(project["global_look"]) > 0 {
+        change positive := positive ++ ", project look: " ++ project["global_look"]
+    }
+
+    vary negative := styles["baseline_negative_prompt"]()
+    when len(shot["negative_prompt"]) > 0 {
+        change negative := negative ++ ", " ++ shot["negative_prompt"]
+    }
+
+    yield {
+        "positive": positive,
+        "negative": negative,
+        "style_id": shot["style_id"],
+        "character_lock": shot["character_lock"],
+        "reference_images": shot["reference_images"],
+        "seed": shot["seed"],
+        "guidance": shot["guidance"],
+        "source_shot_id": shot["id"]
+    }
+}
+
+export craft compile_project_style(project) {
+    yield {
+        "style_id": project["style_id"],
+        "global_look": project["global_look"],
+        "fps": project["fps"],
+        "resolution": [project["width"], project["height"]],
+        "color_space": project["color_space"],
+        "hdr": project["hdr"]
+    }
+}

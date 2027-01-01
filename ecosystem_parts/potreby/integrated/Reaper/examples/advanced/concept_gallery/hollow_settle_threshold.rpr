@@ -1,0 +1,11 @@
+# Purpose: Hollow Concept concept gallery — hollow settle threshold.
+# Run: python -m reaper examples/advanced/concept_gallery/hollow_settle_threshold.rpr
+# Expected marker: REAPER_CONCEPT_HOLLOW_SETTLE_THRESHOLD:PASS
+
+import "../../../stdlib/hollow_concept.rpr" as hollow
+make state := hollow["hollow_make"](5, "dust", "zero")
+make held := hollow["hollow_settle"](state[1], 4)
+assert(held[0] == "ok" and held[1][1] == 5, "mass above tolerance must remain")
+make settled := hollow["hollow_settle"](state[1], 5)
+assert(settled[0] == "ok" and settled[1][1] == 0, "mass at tolerance must settle to zero")
+emit "REAPER_CONCEPT_HOLLOW_SETTLE_THRESHOLD:PASS"

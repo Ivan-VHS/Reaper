@@ -1,0 +1,95 @@
+# VentuSample deterministic media planning.
+# Audio DSP, device I/O, rendering and PCM export remain VentuSample-owned.
+
+craft supported_rate(rate) {
+    yield rate == 44100 or rate == 48000 or rate == 88200 or rate == 96000 or rate == 192000
+}
+
+craft contains(values, wanted) {
+    each value in values {
+        when value == wanted { yield true }
+    }
+    yield false
+}
+
+export craft validate_audio_asset(asset) {
+    when asset["asset_id"] == "" { yield ["error", "VS-MEDIA-001 asset_id is required"] }
+    when not supported_rate(asset["sample_rate"]) { yield ["error", "VS-MEDIA-002 unsupported sample rate"] }
+    when asset["channels"] != 1 and asset["channels"] != 2 { yield ["error", "VS-MEDIA-003 channels must be mono or stereo"] }
+    when asset["bit_depth"] != 16 and asset["bit_depth"] != 24 and asset["bit_depth"] != 32 {
+        yield ["error", "VS-MEDIA-004 unsupported PCM bit depth"]
+    }
+    when asset["sample_count"] <= 0 { yield ["error", "VS-MEDIA-005 sample_count must be positive"] }
+    when asset["content_digest"] == "" { yield ["error", "VS-MEDIA-006 content digest is required"] }
+    when asset["clipped_sample_count"] < 0 { yield ["error", "VS-MEDIA-007 clipped sample count cannot be negative"] }
+    yield ["ok", "asset metadata accepted"]
+}
+
+export craft inspect_asset_set(assets) {
+    vary valid := []
+    vary invalid := []
+    vary digests := []
+    vary duplicate_assets := []
+    each asset in assets {
+        make check := validate_audio_asset(asset)
+        when check[0] == "ok" {
+            change valid := push(valid, asset["asset_id"])
+            when contains(digests, asset["content_digest"]) {
+                change duplicate_assets := push(duplicate_assets, asset["asset_id"])
+            } otherwise {
+                change digests := push(digests, asset["content_digest"])
+            }
+        } otherwise {
+            change invalid := push(invalid, [asset["asset_id"], check[1]])
+        }
+    }
+    yield {
+        "schema": "ventusample.asset-audit.v1",
+        "valid_assets": valid,
+        "invalid_assets": invalid,
+        "duplicate_content_candidates": duplicate_assets,
+        "duplicate_policy": "review_before_deduplication"
+    }
+}
+
+export craft build_offline_session_plan(session, assets) {
+    when session["session_id"] == "" { yield ["error", "VS-MEDIA-008 session_id is required"] }
+    when session["seed"] < 0 { yield ["error", "VS-MEDIA-009 seed must be non-negative"] }
+    when size(assets) == 0 { yield ["error", "VS-MEDIA-010 at least one asset is required"] }
+
+    make audit := inspect_asset_set(assets)
+    when size(audit["invalid_assets"]) > 0 {
+        yield ["blocked", "invalid assets must be corrected", audit]
+    }
+    yield {
+        "schema": "ventusample.offline-session-plan.v1",
+        "session_id": session["session_id"],
+        "seed": session["seed"],
+        "ordered_asset_ids": audit["valid_assets"],
+        "stages": [
+            "validate_sources",
+            "seeded_sample_generation",
+            "arrangement_and_routing",
+            "offline_dsp_render",
+            "pcm16_wav_export",
+            "checksum_and_peak_verification"
+        ],
+        "duplicate_content_candidates": audit["duplicate_content_candidates"],
+        "engine_owner": "VentuSample",
+        "execution": "plan_only",
+        "rendered": false
+    }
+}
+
+export craft compare_session_revision(previous, current) {
+    when previous["session_id"] != current["session_id"] {
+        yield ["incomparable", "session identifiers differ"]
+    }
+    when previous["seed"] != current["seed"] {
+        yield ["creative_input_changed", "seed changed; output comparison is not a pure regression test"]
+    }
+    when previous["manifest_digest"] != current["manifest_digest"] {
+        yield ["source_manifest_changed", "asset or routing manifest changed"]
+    }
+    yield ["same_inputs", "same session, seed and manifest digest"]
+}

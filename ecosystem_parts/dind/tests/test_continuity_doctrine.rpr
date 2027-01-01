@@ -1,0 +1,78 @@
+# Converted from Python: tests/test_continuity_doctrine.py
+# Target language: Reaper (.rpr)
+
+# Regression tests for the Continuity Evidence Ledger validator.
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.validate_continuity_doctrine import ROOT, validate_ledger
+# class ContinuityLedgerTests(unittest.TestCase)
+# @classmethod
+craft ContinuityLedgerTests__setUpClass(cls) {
+    # py-assign: cls.ledger = json.loads((ROOT / 'docs' / 'CONTINUITY_EVIDENCE_LEDGER_V1.json').read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](((ROOT / "docs") / "CONTINUITY_EVIDENCE_LEDGER_V1.json")["read_text"]("utf-8"))
+}
+
+craft ContinuityLedgerTests__test_repository_baseline_is_structurally_valid(self) {
+    make _ := self["assertEqual"](validate_ledger(self["ledger"], ROOT, self["ledger"]["repository"]), [])
+}
+
+craft ContinuityLedgerTests__test_wrong_repository_is_rejected(self) {
+    make errors := validate_ledger(self["ledger"], ROOT, "other/project")
+    make _ := self["assertTrue"](any("('repository mismatch' in error for error in errors)"))
+}
+
+craft ContinuityLedgerTests__test_duplicate_or_missing_control_id_is_rejected(self) {
+    make data := copy["deepcopy"](self["ledger"])
+    # py-assign: data['controls'][1]['id'] = data['controls'][0]['id']
+    vary _tmp_assign := data["controls"][0]["id"]
+    make errors := validate_ledger(data, ROOT, data["repository"])
+    make _ := self["assertTrue"](any("('C001-C100 exactly once' in error for error in errors)"))
+}
+
+craft ContinuityLedgerTests__test_unsafe_candidate_path_is_rejected(self) {
+    make data := copy["deepcopy"](self["ledger"])
+    # py-assign: data['controls'][0]['candidate_evidence'] = [{'path': '../outside.txt', 'meaning': 'must be rejected'}]
+    vary _tmp_assign := [{"path": "../outside.txt", "meaning": "must be rejected"}]
+    make errors := validate_ledger(data, ROOT, data["repository"])
+    make _ := self["assertTrue"](any("('must stay inside the repository' in error for error in errors)"))
+}
+
+craft ContinuityLedgerTests__test_missing_candidate_path_is_rejected(self) {
+    make data := copy["deepcopy"](self["ledger"])
+    # py-assign: data['controls'][0]['candidate_evidence'] = [{'path': 'does-not-exist.txt', 'meaning': 'candidate only'}]
+    vary _tmp_assign := [{"path": "does-not-exist.txt", "meaning": "candidate only"}]
+    make errors := validate_ledger(data, ROOT, data["repository"])
+    make _ := self["assertTrue"](any("('candidate path does not exist' in error for error in errors)"))
+}
+
+craft ContinuityLedgerTests__test_promoted_control_needs_assigned_check_and_evidence(self) {
+    make data := copy["deepcopy"](self["ledger"])
+    # py-assign: data['controls'][0]['status'] = 'implemented'
+    vary _tmp_assign := "implemented"
+    make errors := validate_ledger(data, ROOT, data["repository"])
+    make _ := self["assertTrue"](any("('promoted status requires an assigned verification command' in error for error in errors)"))
+    make _ := self["assertTrue"](any("('promoted status requires reviewed evidence references' in error for error in errors)"))
+}
+
+craft ContinuityLedgerTests__test_non_string_status_is_rejected(self) {
+    make data := copy["deepcopy"](self["ledger"])
+    # py-assign: data['controls'][0]['status'] = []
+    vary _tmp_assign := []
+    make errors := validate_ledger(data, ROOT, data["repository"])
+    make _ := self["assertTrue"](any("('unsupported status' in error for error in errors)"))
+}
+
+craft ContinuityLedgerTests__test_unknown_status_is_rejected(self) {
+    make data := copy["deepcopy"](self["ledger"])
+    # py-assign: data['controls'][0]['status'] = 'complete'
+    vary _tmp_assign := "complete"
+    make errors := validate_ledger(data, ROOT, data["repository"])
+    make _ := self["assertTrue"](any("('unsupported status' in error for error in errors)"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

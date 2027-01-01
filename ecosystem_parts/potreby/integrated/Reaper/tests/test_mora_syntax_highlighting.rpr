@@ -1,0 +1,86 @@
+# Converted from Python: integrated/Reaper/tests/test_mora_syntax_highlighting.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.ide_support import highlight_spans
+# class MoraReaperSyntaxTests(unittest.TestCase)
+craft MoraReaperSyntaxTests___roles(self, source) {
+    make result := {}
+    each span in highlight_spans(source, "sample.rpr") {
+        make _ := result["setdefault"]((span["role"] or span["kind"]), [])["append"](source[slice_range(span["start"], span["end"])])
+    }
+    yield result
+}
+
+craft MoraReaperSyntaxTests__test_declarations_control_imports_literals_and_builtins_have_distinct_roles(self) {
+    make source := "craft double(value) {\n  make count := 42\n  when true { emit text(\"ready\") }\n  import \"stdlib\" as core\n}\nreg total := 0\nscenario add(a) { continue }"
+    make roles := self["_roles"](source)
+    make _ := self["assertIn"]("craft", roles["declaration"])
+    make _ := self["assertIn"]("make", roles["declaration"])
+    make _ := self["assertIn"]("reg", roles["declaration"])
+    make _ := self["assertIn"]("scenario", roles["declaration"])
+    make _ := self["assertIn"]("continue", roles["control"])
+    make _ := self["assertIn"]("when", roles["control"])
+    make _ := self["assertIn"]("emit", roles["control"])
+    make _ := self["assertIn"]("import", roles["import"])
+    make _ := self["assertIn"]("true", roles["constant"])
+    make _ := self["assertIn"]("42", roles["number"])
+    make _ := self["assertIn"]("double", roles["function"])
+    make _ := self["assertIn"]("value", roles["parameter"])
+    make typed_roles := self["_roles"]("craft parse_count(raw: Text) -> Result<Option<u64>, ParseError> { yield nothing }")
+    make _ := self["assertIn"]("Text", typed_roles["type"])
+    make _ := self["assertIn"]("Result", typed_roles["type"])
+    make _ := self["assertIn"]("Option", typed_roles["type"])
+    make _ := self["assertIn"]("u64", typed_roles["type"])
+    make _ := self["assertIn"]("ParseError", typed_roles["type"])
+    make _ := self["assertIn"]("text", roles["builtin"])
+    make _ := self["assertIn"]("\"ready\"", roles["string"])
+    make _ := self["assertIn"]("\"stdlib\"", roles["string"])
+}
+
+craft MoraReaperSyntaxTests__test_operators_pipeline_comments_and_reserved_words_are_separated(self) {
+    make source := "make output := values :: map(text)\n# note\nmodule future"
+    make roles := self["_roles"](source)
+    make _ := self["assertIn"](":=", roles["operator"])
+    make _ := self["assertIn"]("::", roles["pipeline"])
+    make _ := self["assertIn"]("# note", roles["comment"])
+    make _ := self["assertIn"]("module", roles["reserved"])
+    make _ := self["assertIn"]("drop", roles["reserved"])
+    make _ := self["assertNotIn"]("drop", roles["builtin"])
+    make _ := self["assertNotIn"]("module", roles["declaration"])
+}
+
+craft MoraReaperSyntaxTests__test_localized_keywords_use_the_same_semantic_roles(self) {
+    make roles := self["_roles"]("пусть значение := 7\nесли истина { вывести значение }")
+    make _ := self["assertIn"]("пусть", roles["declaration"])
+    make _ := self["assertIn"]("если", roles["control"])
+    make _ := self["assertIn"]("вывести", roles["control"])
+    make _ := self["assertIn"]("истина", roles["constant"])
+}
+
+craft MoraReaperSyntaxTests__test_string_escapes_are_separate_and_unknown_escapes_are_marked_invalid(self) {
+    make source := "emit \"line\\nnext\\q\""
+    make roles := self["_roles"](source)
+    make _ := self["assertIn"]("\\n", roles["escape"])
+    make _ := self["assertIn"]("\\q", roles["invalid"])
+    make flattened := "[(span.start, span.end) for span in highlight_spans(source, filename='sample.rpr')]"
+    make _ := self["assertEqual"](flattened, sorted(flattened))
+    each _item in zip(flattened, flattened[slice_range(1, nothing)]) {
+        make _ := self["assertLessEqual"](left[1], right[0])
+    }
+}
+
+craft MoraReaperSyntaxTests__test_generic_memory_highlighter_retains_legacy_contract(self) {
+    make source := "make count := 42\nemit \"ok\" // yield 12"
+    make spans := highlight_spans(source)
+    make values := "{(item.kind, source[item.start:item.end]) for item in spans}"
+    make _ := self["assertIn"](["keyword", "make"], values)
+    make _ := self["assertIn"](["string", "\"ok\""], values)
+    make _ := self["assertIn"](["number", "42"], values)
+    make _ := self["assertIn"](["comment", "// yield 12"], values)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

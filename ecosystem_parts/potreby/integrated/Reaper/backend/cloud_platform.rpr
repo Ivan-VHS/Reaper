@@ -1,0 +1,76 @@
+# IVHS Cloud Platform Host Contract v1.
+# Reaper owns the language-facing service catalogue and effect vocabulary.
+# C11 owns the actual host I/O, persistence, authentication and module dispatch.
+
+export make CLOUD_PLATFORM_SCHEMA := "ivhs.cloud-platform/v1"
+export make CLOUD_PLATFORM_VERSION := 1
+export make CLOUD_PLATFORM_HOST_ABI := "ivhs.cloud-host/v1"
+export make CLOUD_PLATFORM_EDGE_ABI := "ivhs.edge-handler/v1"
+
+export make CLOUD_PLATFORM_COMPONENTS := [
+    ["identity", "token-to-tenant binding and scoped capability admission", "C11 host", "implemented"],
+    ["relational-store", "tenant-scoped JSON records and transactional persistence", "C11 + embedded SQLite", "implemented"],
+    ["schema-migrations", "ordered forward migrations with immutable applied checksums", "SQL + C11 host", "implemented"],
+    ["object-store", "bounded binary objects under tenant/bucket/key identity", "C11 + embedded SQLite", "implemented"],
+    ["event-feed", "append-only tenant events with monotonic cursor polling", "C11 + embedded SQLite", "implemented"],
+    ["edge-runtime", "trusted native module ABI with bounded caller-owned buffers", "C11", "implemented-trusted-in-process"],
+    ["realtime-socket", "WebSocket and cross-process event fan-out", "future host adapter", "specified"],
+    ["edge-isolation", "process or WASI isolation with preemption and resource quotas", "future host adapter", "specified"]
+]
+
+export make CLOUD_PLATFORM_EFFECTS := [
+    "cloud.auth.inspect",
+    "cloud.db.read",
+    "cloud.db.write",
+    "cloud.schema.migrate",
+    "cloud.storage.read",
+    "cloud.storage.write",
+    "cloud.events.read",
+    "cloud.edge.invoke"
+]
+
+export make CLOUD_PLATFORM_SCOPES := [
+    ["read", "cloud.db.read", "cloud.events.read"],
+    ["write", "cloud.db.write"],
+    ["storage", "cloud.storage.read", "cloud.storage.write"],
+    ["functions", "cloud.edge.invoke"],
+    ["admin", "all-current-scopes"]
+]
+
+export craft cloud_platform_route_catalog() {
+    yield [
+        ["GET", "/health", "public", "cloud.auth.inspect"],
+        ["POST", "/v1/db/records", "write", "cloud.db.write"],
+        ["GET", "/v1/db/records", "read", "cloud.db.read"],
+        ["DELETE", "/v1/db/records", "write", "cloud.db.write"],
+        ["PUT", "/v1/storage/{bucket}/{key}", "storage", "cloud.storage.write"],
+        ["GET", "/v1/storage/{bucket}/{key}", "storage", "cloud.storage.read"],
+        ["GET", "/v1/realtime/events", "read", "cloud.events.read"],
+        ["POST", "/v1/functions/{name}", "functions", "cloud.edge.invoke"]
+    ]
+}
+
+export craft cloud_platform_migration_contract() {
+    yield [
+        "filename", "NNNN_name.sql",
+        "ordering", "lexical-numeric-prefix",
+        "execution", "single-write-transaction",
+        "history", "_ivhs_migrations",
+        "checksum", "fnv1a-64-change-detector",
+        "applied-change", "fail-closed",
+        "rollback", "new-compensating-forward-migration"
+    ]
+}
+
+export craft cloud_platform_edge_contract() {
+    yield [
+        "abi", CLOUD_PLATFORM_EDGE_ABI,
+        "symbol", "ivhs_edge_handler_v1",
+        "language", "C11",
+        "loading", "operator-configured-directory-only",
+        "buffers", "caller-owned-and-bounded",
+        "tenant", "derived-from-authenticated-token",
+        "trust", "trusted-in-process-native-code",
+        "sandbox", false
+    ]
+}

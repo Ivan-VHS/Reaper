@@ -1,0 +1,54 @@
+# Converted from Python: tests/test_resource_allocation.py
+# Target language: Reaper (.rpr)
+
+# py-import: import unittest
+# py-import: from tools.resource_allocation_500_uah import CAP, PRESETS, calculate
+# class ResourceAllocationTests(unittest.TestCase)
+craft ResourceAllocationTests__test_balanced_default_uses_full_cap(self) {
+    make result := calculate()
+    make _ := self["assertEqual"](result["cap"], CAP)
+    make _ := self["assertEqual"](result["total"], 500)
+    make _ := self["assertEqual"](result["remaining"], 0)
+    make _ := self["assertTrue"](result["within_budget"])
+}
+
+craft ResourceAllocationTests__test_all_presets_have_expected_category_count(self) {
+    each preset in PRESETS {
+        # py-with: self.subTest(preset=preset)
+        make result := calculate(preset)
+        make _ := self["assertEqual"](len(result["allocations"]), 6)
+        make _ := self["assertEqual"](result["total"], sum(PRESETS[preset]))
+    }
+}
+
+craft ResourceAllocationTests__test_override_and_remaining(self) {
+    make result := calculate("balanced", ["groceries_core=300", "transit_pool=100"])
+    make _ := self["assertEqual"](result["total"], 500)
+    make _ := self["assertEqual"](result["remaining"], 0)
+}
+
+craft ResourceAllocationTests__test_overage_is_reported_without_silent_clamping(self) {
+    make result := calculate("balanced", ["groceries_core=400"])
+    make _ := self["assertEqual"](result["total"], 620)
+    make _ := self["assertEqual"](result["overage"], 120)
+    make _ := self["assertFalse"](result["within_budget"])
+}
+
+craft ResourceAllocationTests__test_unknown_category_is_rejected(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := calculate("balanced", ["misc=10"])
+}
+
+craft ResourceAllocationTests__test_non_step_amount_is_rejected(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := calculate("balanced", ["groceries_core=111"])
+}
+
+craft ResourceAllocationTests__test_negative_cap_is_rejected(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := calculate((-1))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

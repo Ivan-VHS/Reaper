@@ -1,0 +1,167 @@
+# Converted from Python: integrated/DAK/.github/actions/validate-monolith-binding/validate_monolith_binding.py
+# Target language: Reaper (.rpr)
+
+# Validate the portfolio binding and local module map without third-party packages.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make EXPECTED_SCHEMA := "ivhs.monolith-binding.v1"
+make EXPECTED_SCHEMA_URL := "https://raw.githubusercontent.com/Ivan-VHS/DAK/main/.architecture/monolith-binding.v1.schema.json"
+make EXPECTED_STATUS := "governance-binding-added; implementation-inventory-required"
+make EXPECTED_DEPENDENCY_RULE := "acyclic; dependencies point inward; adapters and hosts depend on domain contracts"
+make EXPECTED_STANDARD := {"repository": "Ivan-VHS/DAK", "path": "docs/IVHS_MONOLITHIC_PLATFORM_STANDARD_V1.md", "version": "1.0.0"}
+# class ContractError(ValueError)
+# Raised when a repository binding violates the shared contract.
+craft require(condition, message) {
+    if (not condition) {
+        # py-stmt: raise ContractError(message)
+    }
+}
+
+craft check_object(value) {
+    make _ := require(isinstance(value, dict), text(label) ++ " must be an object")
+    make allowed := bin_op("BitOr", required, (optional or set()))
+    make missing := (required - set(value))
+    make extra := (set(value) - allowed)
+    make _ := require((not missing), text(label) ++ " is missing keys: " ++ text(", "["join"](sorted(missing))))
+    make _ := require((not extra), text(label) ++ " has unsupported keys: " ++ text(", "["join"](sorted(extra))))
+    yield value
+}
+
+craft check_string(value) {
+    make _ := require(isinstance(value, str), text(label) ++ " must be a string")
+    make _ := require((len(value["strip"]()) >= min_length), text(label) ++ " must contain at least " ++ text(min_length) ++ " characters")
+    yield value
+}
+
+craft check_unique_strings(value) {
+    make _ := require(isinstance(value, list), text(label) ++ " must be an array")
+    make _ := require((len(value) >= min_items), text(label) ++ " must contain at least " ++ text(min_items) ++ " items")
+    make items := "[check_string(item, label=f'{label}[{index}]', min_length=min_length) for index, item in enumerate(value)]"
+    make _ := require((len(items) == len(set(items))), text(label) ++ " must not contain duplicates")
+    yield items
+}
+
+craft validate_module_map(module_map, repository) {
+    make _ := require((module_map["get"]("repository") == repository), "module-boundaries repository must match the monolith binding")
+    make _ := check_string(module_map["get"]("schema"), "module-boundaries.schema")
+    make modules := module_map["get"]("modules")
+    make layers := module_map["get"]("layers")
+    if isinstance(modules, list) {
+        vary ids := set()
+        each _item in enumerate(modules) {
+            make _ := require(isinstance(module, dict), "modules[" ++ text(index) ++ "] must be an object")
+            vary module_id := check_string(module["get"]("id"), "modules[" ++ text(index) ++ "].id")
+            make _ := require((not (module_id in ids)), "duplicate module id: " ++ text(module_id))
+            make _ := ids["add"](module_id)
+        }
+        make edges := {}
+        each module in modules {
+            vary module_id := module["id"]
+            make dependencies := module["get"]("depends_on", [])
+            make _ := require(isinstance(dependencies, list), text(module_id) ++ ".depends_on must be an array")
+            # py-assign: edges[module_id] = [check_string(item, label=f'{module_id}.depends_on item') for item in dependencies if item in ids]
+            vary _tmp_assign := "[check_string(item, label=f'{module_id}.depends_on item') for item in dependencies if item in ids]"
+        }
+        make visiting := set()
+        make visited := set()
+        craft visit(module_id) {
+            make _ := require((not (module_id in visiting)), "cyclic module dependency detected at " ++ text(module_id))
+            if (module_id in visited) {
+                yield nothing
+            }
+            make _ := visiting["add"](module_id)
+            each dependency in edges[module_id] {
+                make _ := visit(dependency)
+            }
+            make _ := visiting["remove"](module_id)
+            make _ := visited["add"](module_id)
+        }
+
+        each module_id in ids {
+            make _ := visit(module_id)
+        }
+        yield text(len(modules)) ++ " declared modules; internal dependency graph acyclic"
+    }
+    if isinstance(layers, list) {
+        vary ids := set()
+        each _item in enumerate(layers) {
+            make _ := require(isinstance(layer, dict), "layers[" ++ text(index) ++ "] must be an object")
+            make layer_id := check_string(layer["get"]("id"), "layers[" ++ text(index) ++ "].id")
+            make _ := require((not (layer_id in ids)), "duplicate layer id: " ++ text(layer_id))
+            make _ := ids["add"](layer_id)
+        }
+        yield text(len(layers)) ++ " declared layers; boundary constraints retained"
+    }
+    # py-stmt: raise ContractError('module-boundaries must declare either a modules array or a layers array')
+}
+
+craft validate(binding, schema, module_map) {
+    make _ := require((schema["get"]("$schema") == "https://json-schema.org/draft/2020-12/schema"), "canonical schema must use JSON Schema 2020-12")
+    make _ := require((schema["get"]("$id") == EXPECTED_SCHEMA_URL), "canonical schema ID is unexpected")
+    make top_required := ["schema", "version", "repository", "standard", "architecture_style", "portfolio_role", "canonical_capabilities", "forbidden_duplicate_capabilities", "module_model", "runtime_boundaries", "integration_contracts", "migration_gates", "status"]
+    make _ := check_object(binding, "binding", top_required, ["$schema"])
+    if ("$schema" in binding) {
+        make _ := require((binding["$schema"] == EXPECTED_SCHEMA_URL), "binding $schema must reference the canonical DAK schema")
+    }
+    make _ := require((binding["schema"] == EXPECTED_SCHEMA), "schema must equal " ++ text(EXPECTED_SCHEMA))
+    make _ := require((binding["version"] == "1.0.0"), "binding version must equal 1.0.0")
+    make repository := check_string(binding["repository"], "repository")
+    make _ := require((re["fullmatch"]("Ivan-VHS/[A-Za-z0-9_.-]+", repository) != nothing), "repository must use the Ivan-VHS/owner/name form")
+    make _ := require((binding["architecture_style"] == "modular-monolith"), "architecture_style must be modular-monolith")
+    make _ := check_string(binding["portfolio_role"], "portfolio_role", 8)
+    make standard := check_object(binding["standard"], "standard", ["repository", "path", "version"])
+    make _ := require((standard == EXPECTED_STANDARD), "standard must point to the canonical DAK portfolio standard")
+    make _ := check_unique_strings(binding["canonical_capabilities"], "canonical_capabilities", 1, 2)
+    make _ := check_unique_strings(binding["forbidden_duplicate_capabilities"], "forbidden_duplicate_capabilities", 2)
+    make model := check_object(binding["module_model"], "module_model", ["composition_root", "layers", "dependency_rule"])
+    make _ := check_string(model["composition_root"], "module_model.composition_root", 2)
+    make _ := check_unique_strings(model["layers"], "module_model.layers", 3)
+    make _ := require((model["dependency_rule"] == EXPECTED_DEPENDENCY_RULE), "module_model.dependency_rule must match the shared acyclic dependency rule")
+    make boundaries := binding["runtime_boundaries"]
+    make _ := require(isinstance(boundaries, list), "runtime_boundaries must be an array")
+    each _item in enumerate(boundaries) {
+        make _ := check_string(boundary, "runtime_boundaries[" ++ text(index) ++ "]", 5)
+    }
+    make contracts := binding["integration_contracts"]
+    make _ := require(isinstance(contracts, list), "integration_contracts must be an array")
+    each _item in enumerate(contracts) {
+        make item := check_object(contract, "integration_contracts[" ++ text(index) ++ "]", ["peer", "purpose", "boundary"])
+        make peer := check_string(item["peer"], "integration_contracts[" ++ text(index) ++ "].peer")
+        make _ := require((re["fullmatch"]("Ivan-VHS/[A-Za-z0-9_.-]+", peer) != nothing), "integration_contracts[" ++ text(index) ++ "].peer must use Ivan-VHS/owner/name form")
+        make _ := check_string(item["purpose"], "integration_contracts[" ++ text(index) ++ "].purpose", 5)
+        make _ := check_string(item["boundary"], "integration_contracts[" ++ text(index) ++ "].boundary", 5)
+    }
+    make _ := check_unique_strings(binding["migration_gates"], "migration_gates", 5)
+    make _ := require((binding["status"] == EXPECTED_STATUS), "status must not claim implementation completion without inventory and migration evidence")
+    yield validate_module_map(module_map, repository)
+}
+
+craft main() {
+    make binding_path := Path(os["environ"]["get"]("BINDING_PATH", ".architecture/monolith-binding.v1.json"))
+    make schema_path := Path(os["environ"]["get"]("SCHEMA_PATH", ""))
+    make module_map_path := (binding_path["parent"] / "module-boundaries.v1.json")
+    # py-try
+    make _ := require(binding_path["is_file"](), "binding file not found: " ++ text(binding_path))
+    make _ := require(schema_path["is_file"](), "canonical schema not found: " ++ text(schema_path))
+    make _ := require(module_map_path["is_file"](), "module map not found: " ++ text(module_map_path))
+    make binding := json["loads"](binding_path["read_text"]("utf-8"))
+    make schema := json["loads"](schema_path["read_text"]("utf-8"))
+    make module_map := json["loads"](module_map_path["read_text"]("utf-8"))
+    make result := validate(binding, schema, module_map)
+    # py-except (OSError, json.JSONDecodeError, ContractError)
+    emit "modular-monolith contract: FAIL: " ++ text(exc)
+    yield 1
+    emit "modular-monolith contract: PASS (" ++ text(binding["repository"]) ++ ", v" ++ text(binding["version"]) ++ ")"
+    emit "module-boundaries: PASS (" ++ text(result) ++ ")"
+    emit "implementation status remains explicitly evidence-gated"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

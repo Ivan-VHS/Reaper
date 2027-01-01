@@ -1,0 +1,24 @@
+# Deterministic point-particle kinematics under constant gravity.
+# Fluid, cloth, rigid-body and GPU simulations require a real host solver.
+export craft dind_particle_new(identifier, x, y, velocity_x, velocity_y, gravity, lifetime) {
+    yield [identifier, x, y, velocity_x, velocity_y, gravity, lifetime]
+}
+export craft dind_particle_valid(particle) {
+    when kind(particle) != "list" or size(particle) != 7 { yield false }
+    when kind(particle[0]) != "text" or size(particle[0]) == 0 { yield false }
+    each value in [particle[1], particle[2], particle[3], particle[4], particle[5], particle[6]] {
+        when kind(value) != "number" { yield false }
+    }
+    yield particle[5] >= 0 and particle[6] > 0
+}
+export craft dind_particle_position(particle, elapsed_seconds) {
+    when not dind_particle_valid(particle) or kind(elapsed_seconds) != "number" { yield nothing }
+    when elapsed_seconds < 0 or elapsed_seconds > particle[6] { yield nothing }
+    make x := particle[1] + particle[3] * elapsed_seconds
+    make y := particle[2] + particle[4] * elapsed_seconds + 0.5 * particle[5] * elapsed_seconds * elapsed_seconds
+    yield [x, y]
+}
+export craft dind_particle_alive_at(particle, elapsed_seconds) {
+    when not dind_particle_valid(particle) or kind(elapsed_seconds) != "number" { yield false }
+    yield elapsed_seconds >= 0 and elapsed_seconds < particle[6]
+}

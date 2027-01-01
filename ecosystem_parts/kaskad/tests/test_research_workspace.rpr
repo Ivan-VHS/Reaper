@@ -1,0 +1,75 @@
+# Converted from Python: tests/test_research_workspace.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import unittest
+# py-import: from kaskad_k3.computation_pipeline import ComputationPlan, ComputationTask, InputArtifact, ResourceBudget, TaskResult, sha256_json
+# py-import: from kaskad_k3.research_ledger import ResearchLedger
+# py-import: from kaskad_k3.research_workspace import ResearchWorkspaceError, build_research_workspace
+craft make_plan_and_results() {
+    make artifact := InputArtifact("sample.input", ("a" * 64), "application/json", "fixture://sample", 128)
+    make budget := ResourceBudget(100, 4096, 5.0, 512)
+    make task := ComputationTask("task.normalize", "exact_arithmetic", "k3.normalize", [], ["sample.input"], {"value": "0007"}, budget)
+    make plan := ComputationPlan("plan.workspace", "Validate one exact normalization", "2026-12-10T00:00:00Z", [artifact], [task], "claim.workspace", ["A successful computation is not a proof."], budget)
+    make output := {"normalized": "7"}
+    make result := TaskResult("task.normalize", "computed", "2026-12-10T00:00:01Z", "2026-12-10T00:00:02Z", output, sha256_json(output), 4, 128, 0.25, "python-3.12/linux-x86_64")
+    yield [plan, [result]]
+}
+
+craft claim_registry() {
+    yield {"status_vocabulary": ["definition", "proof_written_pending_independent_review", "open_hypothesis", "catalogue_integrity_verified_by_ci"], "claims": [{"id": "claim.workspace", "kind": "theorem", "evidence_status": "proof_written_pending_independent_review", "dependencies": []}]}
+}
+
+# class ResearchWorkspaceTests(unittest.TestCase)
+craft ResearchWorkspaceTests__make_ledger(self) {
+    make ledger := ResearchLedger()
+    make _ := ledger["add_hypothesis"]("hypothesis.workspace", "A candidate statement used by the workspace fixture.", "fixture-only", "2026-12-10T00:00:00Z")
+    yield ledger
+}
+
+craft ResearchWorkspaceTests__test_workspace_composes_three_sources_without_promoting_claims(self) {
+    make ledger := self["make_ledger"]()
+    make registry := claim_registry()
+    make original_registry := copy["deepcopy"](registry)
+    # py-assign: plan, results = make_plan_and_results()
+    vary _tmp_assign := make_plan_and_results()
+    make plan := _tmp_assign[0]
+    make results := _tmp_assign[1]
+    make workspace := build_research_workspace(ledger, plan, results, registry)
+    make _ := self["assertEqual"](workspace["schema"], "kaskad.research-workspace.v1")
+    make _ := self["assertTrue"](workspace["semantics"]["computation_is_not_proof"])
+    make _ := self["assertTrue"](workspace["semantics"]["review_frontier_is_planning_only"])
+    make _ := self["assertEqual"](workspace["research_ledger"]["hypotheses"][0]["status"], "proposed")
+    make _ := self["assertEqual"](workspace["review_frontier"]["frontier"][0]["evidence_status"], "proof_written_pending_independent_review")
+    make _ := self["assertEqual"](registry, original_registry)
+    make _ := self["assertTrue"](ledger["verify_chain"]())
+    make _ := self["assertEqual"](len(workspace["workspace_sha256"]), 64)
+}
+
+craft ResearchWorkspaceTests__test_workspace_snapshot_is_deterministic(self) {
+    make ledger := self["make_ledger"]()
+    # py-assign: plan, results = make_plan_and_results()
+    vary _tmp_assign := make_plan_and_results()
+    make plan := _tmp_assign[0]
+    make results := _tmp_assign[1]
+    make first := build_research_workspace(ledger, plan, results, claim_registry())
+    make second := build_research_workspace(ledger, plan, results, claim_registry())
+    make _ := self["assertEqual"](first, second)
+}
+
+craft ResearchWorkspaceTests__test_invalid_ledger_chain_is_rejected(self) {
+    make ledger := self["make_ledger"]()
+    # py-assign: ledger.events[0]['payload']['status'] = 'reviewed'
+    vary _tmp_assign := "reviewed"
+    # py-assign: plan, results = make_plan_and_results()
+    change _tmp_assign := make_plan_and_results()
+    make plan := _tmp_assign[0]
+    make results := _tmp_assign[1]
+    # py-with: self.assertRaisesRegex(ResearchWorkspaceError, 'event chain')
+    make _ := build_research_workspace(ledger, plan, results, claim_registry())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

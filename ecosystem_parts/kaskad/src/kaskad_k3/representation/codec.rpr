@@ -1,0 +1,10 @@
+# Converted from Python: src/kaskad_k3/representation/codec.py
+# Target language: Reaper (.rpr)
+
+# Compatibility exports for the canonical K3 syntax implementation.
+#
+# The implementation is owned by :mod:`kaskad_k3.syntax`. Keeping this module
+# as a thin facade preserves historical imports without maintaining a second
+# copy of parsing, formatting and coefficient-normalization logic.
+# py-import: from ..syntax import GROUP_MAX, GROUP_MIN, RADIX, K3SyntaxError, _coerce_coefficients, _format_magnitude_groups, _normalize_nonnegative, _require_int, evaluate_coefficients, format_k3, normalize, parse_k3, parse_k3_pad, parse_k3_raw, to_groups
+make __all__ := ["GROUP_MAX", "GROUP_MIN", "RADIX", "K3SyntaxError", "evaluate_coefficients", "format_k3", "normalize", "parse_k3", "parse_k3_pad", "parse_k3_raw", "to_groups"]

@@ -1,0 +1,28 @@
+# Pytyliki workstation shell regressions.
+import "experience_shell.rpr" as shell
+
+assert(shell["page_valid"]("cpu") and shell["page_valid"]("simd"), "processor pages registered")
+assert(shell["page_valid"]("memory") and shell["page_valid"]("benchmarks"), "memory and benchmark pages registered")
+assert(not shell["page_valid"]("driver-installer"), "unknown page rejected")
+assert(shell["command_decision"]("cpu", "inspect", true, false) == "allow-read-only", "CPU inspection is read-only")
+assert(shell["command_decision"]("benchmarks", "preview-run", true, false) == "allow-preview-only", "benchmark preview is inert")
+assert(shell["command_decision"]("benchmarks", "run-benchmark", true, false) == "deny-confirmation-required", "benchmark execution needs confirmation")
+assert(shell["command_decision"]("benchmarks", "run-benchmark", true, true) == "request-bounded-host-operation", "approved benchmark delegates to host")
+assert(shell["command_decision"]("settings", "apply-local-profile", true, false) == "deny-confirmation-required", "profile mutation requires confirmation")
+assert(shell["command_decision"]("settings", "apply-local-profile", true, true) == "request-bounded-host-operation", "profile operation is host bounded")
+assert(shell["privileged_hardware_write_allowed"]() == false, "workstation policy grants no privileged hardware write")
+assert(shell["mmio_dma_firmware_action_allowed"]("flash-firmware") == false, "firmware flashing unavailable")
+assert(shell["discovery_default"]() == "read-only", "hardware discovery remains read-only")
+
+assert(shell["page_valid"]("profile") and shell["page_valid"]("measurements"), "native profile and measurement pages")
+assert(shell["page_valid"]("results") and shell["page_valid"]("reports"), "result evidence pages")
+assert(shell["page_valid"]("memory-primitives") and shell["page_valid"]("source-diagnostics"), "native support pages")
+assert(shell["page_valid"]("embedded-examples"), "test backend examples page")
+assert(shell["command_decision"]("measurements", "preview-run", true, false) == "allow-preview-only", "measurement preview is inert")
+assert(shell["command_decision"]("measurements", "run-bounded-measurement", true, false) == "deny-confirmation-required", "measurement run requires explicit action")
+assert(shell["command_decision"]("results", "export-report", true, true) == "allow-confirmed-evidence-export", "report export preserves evidence gate")
+assert(shell["command_decision"]("source-diagnostics", "inspect-source", true, false) == "allow-local-validation-only", "source diagnostics are inspect-only")
+assert(shell["command_decision"]("embedded-examples", "run-test-backend-example", true, false) == "allow-local-validation-only", "embedded examples use a test backend only")
+
+
+emit "PYTYLIKI_WORKSTATION_SHELL:PASS"

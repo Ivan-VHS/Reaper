@@ -1,0 +1,110 @@
+# Converted from Python: integrated/Reaper/scripts/check_mental_wellbeing_guardrails.py
+# Target language: Reaper (.rpr)
+
+# Validate the repository's Mental Wellbeing & Depression Awareness v1 guardrails.
+#
+# This is a policy-contract integrity check, not a clinical or source-code classifier.
+# It uses only the Python standard library and fails closed on missing/mismatched policy.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make CONTRACT := (ROOT / "mental-wellbeing-code-safety.v1.json")
+make POLICY_DOC := ((ROOT / "docs") / "MENTAL_WELLBEING_CODE_SAFETY_V1.md")
+make WORKFLOW := (((ROOT / ".github") / "workflows") / "mental-wellbeing-guardrails.yml")
+make COMMON_POLICY := {"not_a_clinical_protocol": true, "no_diagnosis_or_screening": true, "no_medication_or_treatment_advice": true, "no_crisis_triage_automation": true, "no_mental_health_inference": true, "no_health_or_productivity_surveillance": true, "no_background_collection_of_wellbeing_data": true, "no_unconsented_remote_telemetry": true, "no_raw_sensitive_content_logging": true, "data_minimization_required": true, "bounded_untrusted_input_required": true, "respectful_non_stigmatizing_language_required": true, "accessible_user_control_required": true, "blameless_incident_response_required": true, "evidence_and_uncertainty_required": true}
+make PROFILES := {"pytyliki": {"repository": "Ivan-VHS/Pytyliki", "language": "C11", "boundaries": {"source_review_executes_code": false, "cpu_benchmark_wellbeing_inference": false, "audio_emotion_analysis": false, "hardware_discovery_read_only": true, "memory_and_dsp_inputs_bounded": true, "c_abi_uses_caller_owned_buffers": true}}, "reaper": {"repository": "Ivan-VHS/Reaper", "language": "Python 3.10+ / C17", "boundaries": {"inspection_triggers_execution": false, "untrusted_runtime_input_bounded": true, "plugin_discovery_executes_code": false, "native_ffi_explicit_opt_in": true, "interpreter_claimed_as_os_sandbox": false, "sensitive_lsp_dap_logging": false}}, "oplague": {"repository": "Ivan-VHS/OPlague", "language": "Python 3.10+", "boundaries": {"device_inventory_read_only": true, "driver_install_or_load": false, "package_payload_execution": false, "archive_resource_limits": true, "device_identifier_minimization": true, "health_inference_from_hardware": false}}, "ventusample": {"repository": "Ivan-VHS/VentuSample", "language": "C++20", "boundaries": {"default_network_audio_upload": false, "implicit_microphone_capture": false, "plugin_manifest_executes_code": false, "dsp_input_bounds": true, "audio_metadata_minimization": true, "audio_features_used_for_health_inference": false}}}
+craft fail(message, errors) {
+    make _ := errors["append"](message)
+}
+
+craft main() {
+    make errors := []
+    if (not CONTRACT["is_file"]()) {
+        emit "ERROR: missing " ++ text(CONTRACT["relative_to"](ROOT))
+        yield 1
+    }
+    if (not POLICY_DOC["is_file"]()) {
+        emit "ERROR: missing " ++ text(POLICY_DOC["relative_to"](ROOT))
+        yield 1
+    }
+    if (not WORKFLOW["is_file"]()) {
+        emit "ERROR: missing " ++ text(WORKFLOW["relative_to"](ROOT))
+        yield 1
+    }
+    # py-try
+    make data := json["loads"](CONTRACT["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    emit "ERROR: invalid policy JSON: " ++ text(exc)
+    yield 1
+    if (data["get"]("schema") != "mental-wellbeing-code-safety.v1") {
+        make _ := fail("unexpected contract schema", errors)
+    }
+    if (data["get"]("version") != "1.0.0") {
+        make _ := fail("unexpected contract version", errors)
+    }
+    make source := data["get"]("source", {})
+    make expected_source := {"video_id": "brNbnipJ-i8", "channel": "ебаут", "published_at": "2025-11-23", "duration": "PT1H20M1S", "transcript_coverage": "partial_head_and_tail", "missing_middle": "not_reconstructed", "clinical_authority": false}
+    each _item in expected_source["items"]() {
+        if (source["get"](key) != expected) {
+            make _ := fail("source." ++ text(key) ++ " must be " ++ text(expected), errors)
+        }
+    }
+    if (data["get"]("policy") != COMMON_POLICY) {
+        make _ := fail("common policy flags are missing, changed or weaker than the v1 contract", errors)
+    }
+    make project := data["get"]("project", {})
+    make project_id := project["get"]("id")
+    make profile := PROFILES["get"](project_id)
+    if (profile == nothing) {
+        make _ := fail("unknown or missing project id: " ++ text(project_id), errors)
+    } else {
+        if (project["get"]("repository") != profile["repository"]) {
+            make _ := fail("project repository does not match the registered profile", errors)
+        }
+        if (project["get"]("language") != profile["language"]) {
+            make _ := fail("project language does not match the registered profile", errors)
+        }
+        if (data["get"]("boundaries") != profile["boundaries"]) {
+            make _ := fail("project-specific safety boundaries are missing or weakened", errors)
+        }
+        if ((not project["get"]("surfaces")) or (not all("(isinstance(item, str) and item.strip() for item in project['surfaces'])"))) {
+            make _ := fail("project.surfaces must list the repository's sensitive engineering surfaces", errors)
+        }
+    }
+    make enforcement := data["get"]("enforcement", {})
+    make expected_enforcement := {"contract_path": "mental-wellbeing-code-safety.v1.json", "validator_path": "scripts/check_mental_wellbeing_guardrails.py", "workflow_path": ".github/workflows/mental-wellbeing-guardrails.yml", "fail_closed": true, "standard_library_only": true}
+    each _item in expected_enforcement["items"]() {
+        if (enforcement["get"](key) != expected) {
+            make _ := fail("enforcement." ++ text(key) ++ " must be " ++ text(expected), errors)
+        }
+    }
+    make doc := POLICY_DOC["read_text"]("utf-8")["casefold"]()
+    make required_doc_phrases := ["not a clinical protocol", "no diagnosis or inference", "no medical advice", "change acceptance checklist", "automated enforcement", "scope and limitations", "blameless engineering"]
+    each phrase in required_doc_phrases {
+        if (not (phrase in doc)) {
+            make _ := fail("policy document is missing required section or phrase: " ++ text(phrase), errors)
+        }
+    }
+    make workflow := WORKFLOW["read_text"]("utf-8")
+    make required_workflow_tokens := ["pull_request:", "workflow_dispatch:", "permissions:", "contents: read", "scripts/check_mental_wellbeing_guardrails.py"]
+    each token in required_workflow_tokens {
+        if (not (token in workflow)) {
+            make _ := fail("guardrail workflow is missing " ++ text(token), errors)
+        }
+    }
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    emit "Mental Wellbeing & Depression Awareness v1 guardrails: PASS (" ++ text(project_id) ++ "; contract, source provenance, policy, project boundaries and CI wiring)"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

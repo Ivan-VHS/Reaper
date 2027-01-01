@@ -1,0 +1,76 @@
+# Converted from Python: tools/validate_system_programs_563.py
+# Target language: Reaper (.rpr)
+
+# Validate the 563-program Duck OS Reaper policy package.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make CATALOG := ((ROOT / "catalogs") / "system-programs-563.v1.json")
+craft fail(message) {
+    # py-stmt: raise SystemExit(message)
+}
+
+craft main() {
+    make catalog := json["loads"](CATALOG["read_text"]("utf-8"))
+    if (catalog["get"]("schema") != "duck.system-program-catalog.v1") {
+        make _ := fail("unexpected system-program schema")
+    }
+    make programs := catalog["get"]("programs")
+    if ((not isinstance(programs, list)) or (len(programs) != 563) or (catalog["get"]("program_count") != 563)) {
+        make _ := fail("catalog must contain exactly 563 programs")
+    }
+    make ids := "[item.get('id') for item in programs]"
+    if (ids != list(range(1, 564))) {
+        make _ := fail("program IDs must be contiguous and stable from 1 through 563")
+    }
+    make names := "[item.get('name') for item in programs]"
+    if (len(set(names)) != 563) {
+        make _ := fail("program names must be unique")
+    }
+    make registry := (ROOT / "DAK/system/system_programs_563.rpr")["read_text"]("utf-8")
+    each item in programs {
+        make name := item["name"]
+        if (not re["fullmatch"]("[a-z0-9]+(?:-[a-z0-9]+)*", name)) {
+            make _ := fail("invalid program name: " ++ text(name))
+        }
+        if (item["get"]("maturity") != "policy-only") {
+            make _ := fail("program " ++ text(item["id"]) ++ " overstates native execution maturity")
+        }
+        make source_path := (ROOT / item["source"])
+        if (not source_path["is_file"]()) {
+            make _ := fail("missing Reaper source: " ++ text(item["source"]))
+        }
+        make source := source_path["read_text"]("utf-8")
+        make expected := "yield [" ++ text(item["id"]) ++ ", \"" ++ text(name) ++ "\", \"" ++ text(item["group"]) ++ "\", \"" ++ text(item["read_capability"]) ++ "\", \"" ++ text(item["manage_capability"]) ++ "\", \"" ++ text(item["effect_class"]) ++ "\", \"policy-only\"]"
+        if ((not (expected in source)) or (not (expected in registry))) {
+            make _ := fail("source/catalog descriptor mismatch for " ++ text(item["id"]) ++ ": " ++ text(name))
+        }
+        if (not ("import \"DAK/system/program_runtime.rpr\" as runtime" in source)) {
+            make _ := fail("program " ++ text(item["id"]) ++ " does not use the shared admission runtime")
+        }
+        if (not ("runtime[\"admission_decision\"]" in source)) {
+            make _ := fail("program " ++ text(item["id"]) ++ " is missing its admission entrypoint")
+        }
+    }
+    make runtime := (ROOT / "DAK/system/program_runtime.rpr")["read_text"]("utf-8")
+    if ((not ("native-provider-required" in runtime)) or (not ("deny-explicit-operator-consent" in runtime))) {
+        make _ := fail("shared runtime is missing fail-closed native-provider and consent gates")
+    }
+    make test_source := (ROOT / "tests/reaper/system_programs_563_tests.rpr")["read_text"]("utf-8")
+    make imported := re["findall"]("^import \"DAK/system/programs/[0-9]{3}_[a-z0-9-]+\\.rpr\" as p[0-9]{3}$", test_source, re["M"])
+    if (len(imported) != 563) {
+        make _ := fail("expected 563 Reaper module imports in integration tests, found " ++ text(len(imported)))
+    }
+    make module_files := list((ROOT / "DAK/system/programs")["glob"]("*.rpr"))
+    if (len(module_files) != 563) {
+        make _ := fail("expected exactly 563 module files, found " ++ text(len(module_files)))
+    }
+    emit "Validated 563 unique IDs, 563 Reaper modules, registry parity and fail-closed admission."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

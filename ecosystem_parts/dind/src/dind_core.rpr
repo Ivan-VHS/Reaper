@@ -1,0 +1,587 @@
+# DIND Studio core — Reaper source only.
+# All timeline positions are integer frame indices. Intervals are half-open [start, end).
+
+export make DIND_STATE_SCHEMA := "dind.project-state.v1"
+export make DIND_PROJECT_SCHEMA := "dind.project.v1"
+export make DIND_SCENE_SCHEMA := "dind.scene.v1"
+export make DIND_SHOT_SCHEMA := "dind.shot.v1"
+export make DIND_TRACK_SCHEMA := "dind.track.v1"
+export make DIND_ASSET_SCHEMA := "dind.asset.v1"
+export make DIND_CLIP_SCHEMA := "dind.clip.v1"
+export make DIND_TASK_SCHEMA := "dind.task.v1"
+export make DIND_REVIEW_SCHEMA := "dind.review.v1"
+export make DIND_JOB_SCHEMA := "dind.render-job.v1"
+export make DIND_EVENT_SCHEMA := "dind.event.v1"
+export make DIND_DELIVERY_SCHEMA := "dind.delivery-manifest.v1"
+export make DIND_VERSION := 1
+export make DIND_MAX_FRAME := 2000000000
+
+export craft dind_text_valid(value, maximum) {
+    when kind(value) != "text" { yield false }
+    when size(trim(value)) < 1 or size(value) > maximum { yield false }
+    yield true
+}
+
+export craft dind_integer_valid(value, minimum, maximum) {
+    when kind(value) != "number" { yield false }
+    when value % 1 != 0 { yield false }
+    when value < minimum or value > maximum { yield false }
+    yield true
+}
+
+export craft dind_frame_rates() {
+    yield [
+        [24, 1], [25, 1], [30, 1], [48, 1], [50, 1], [60, 1],
+        [24000, 1001], [30000, 1001], [60000, 1001]
+    ]
+}
+
+export craft dind_frame_rate_valid(numerator, denominator) {
+    when not dind_integer_valid(numerator, 1, 120000) { yield false }
+    when not dind_integer_valid(denominator, 1, 1001) { yield false }
+    each rate in dind_frame_rates() {
+        when rate[0] == numerator and rate[1] == denominator { yield true }
+    }
+    yield false
+}
+
+export craft dind_nominal_frame_rate(numerator, denominator) {
+    yield (numerator + (denominator // 2)) // denominator
+}
+
+export craft dind_color_pipeline_valid(profile) {
+    yield contains([
+        "rec709", "display_p3", "acescg", "aces2065-1", "hdr10", "hlg"
+    ], profile)
+}
+
+export craft dind_delivery_profile_valid(profile) {
+    yield contains([
+        "proxy_720p", "broadcast_1080p", "cinema_2k", "cinema_4k",
+        "master_8k", "hdr_master", "social_9x16", "animation_review"
+    ], profile)
+}
+
+export craft dind_department_valid(department) {
+    yield contains([
+        "storyboard", "layout", "key_animation", "inbetween", "clean_line",
+        "background", "color", "rigging", "modeling", "texturing",
+        "lighting", "compositing", "vfx", "tracking", "roto", "keying",
+        "editing", "sound", "dubbing", "grading", "subtitles",
+        "quality_control", "delivery"
+    ], department)
+}
+
+export craft dind_track_kind_valid(track_kind) {
+    yield contains([
+        "video", "audio", "animation", "vfx", "titles", "reference"
+    ], track_kind)
+}
+
+export craft dind_asset_kind_valid(asset_kind) {
+    yield contains([
+        "video", "image", "audio", "image_sequence", "model",
+        "texture", "font", "lut", "project", "other"
+    ], asset_kind)
+}
+
+export craft dind_project_valid(project) {
+    when kind(project) != "list" or size(project) != 10 { yield false }
+    when project[0] != DIND_PROJECT_SCHEMA { yield false }
+    when not dind_text_valid(project[1], 96) or not dind_text_valid(project[2], 240) { yield false }
+    when not dind_frame_rate_valid(project[3], project[4]) { yield false }
+    when not dind_integer_valid(project[5], 320, 16384) { yield false }
+    when not dind_integer_valid(project[6], 200, 16384) { yield false }
+    when not dind_color_pipeline_valid(project[7]) { yield false }
+    when not contains(["active", "on_hold", "completed", "archived"], project[8]) { yield false }
+    when not dind_integer_valid(project[9], 1, 2000000000) { yield false }
+    yield true
+}
+
+export craft dind_state_shape_valid(state) {
+    when kind(state) != "list" or size(state) != 13 { yield false }
+    when state[0] != DIND_STATE_SCHEMA or state[1] != DIND_VERSION { yield false }
+    when not dind_project_valid(state[2]) { yield false }
+    each index in range(3, 13) {
+        when kind(state[index]) != "list" { yield false }
+    }
+    yield true
+}
+
+export craft dind_state_new(project_id, title, fps_num, fps_den, width, height, color_pipeline) {
+    when not dind_text_valid(project_id, 96) { yield ["ERR", "project id must be 1..96 characters"] }
+    when not dind_text_valid(title, 240) { yield ["ERR", "project title must be 1..240 characters"] }
+    when not dind_frame_rate_valid(fps_num, fps_den) { yield ["ERR", "unsupported frame rate; use capabilities to list the exact rates"] }
+    when not dind_integer_valid(width, 320, 16384) or not dind_integer_valid(height, 200, 16384) {
+        yield ["ERR", "resolution must be within 320x200 and 16384x16384"]
+    }
+    when not dind_color_pipeline_valid(color_pipeline) { yield ["ERR", "unknown color pipeline declaration"] }
+
+    make project := [
+        DIND_PROJECT_SCHEMA, project_id, title, fps_num, fps_den,
+        width, height, color_pipeline, "active", 1
+    ]
+    make created_event := [DIND_EVENT_SCHEMA, 1, "created", "project", project_id, "project state initialized"]
+    yield ["OK", [
+        DIND_STATE_SCHEMA, DIND_VERSION, project,
+        [], [], [], [], [], [], [], [], [],
+        [created_event]
+    ]]
+}
+
+export craft dind_find_record(records, record_id) {
+    each record in records {
+        when record[1] == record_id { yield record }
+    }
+    yield nothing
+}
+
+export craft dind_record_index(records, record_id) {
+    each index in range(0, size(records)) {
+        when records[index][1] == record_id { yield index }
+    }
+    yield -1
+}
+
+export craft dind_id_exists(state, record_id) {
+    when state[2][1] == record_id { yield true }
+    each record in state[3] { when record[1] == record_id { yield true } }
+    each record in state[4] { when record[1] == record_id { yield true } }
+    each record in state[5] { when record[1] == record_id { yield true } }
+    each record in state[6] { when record[1] == record_id { yield true } }
+    each record in state[7] { when record[1] == record_id { yield true } }
+    each record in state[8] { when record[1] == record_id { yield true } }
+    each record in state[9] { when record[1] == record_id { yield true } }
+    each record in state[10] { when record[1] == record_id { yield true } }
+    each record in state[11] { when record[1] == record_id { yield true } }
+    yield false
+}
+
+export craft dind_ids_unique(records) {
+    each index in range(0, size(records)) {
+        each other in range(index + 1, size(records)) {
+            when records[index][1] == records[other][1] { yield false }
+        }
+    }
+    yield true
+}
+
+export craft dind_next_state(state, scenes, shots, tracks, clips, assets, tasks, reviews, jobs, deliveries, action, entity_type, entity_id, detail) {
+    make project := state[2]
+    make bumped_project := [
+        project[0], project[1], project[2], project[3], project[4],
+        project[5], project[6], project[7], project[8], project[9] + 1
+    ]
+    make event := [
+        DIND_EVENT_SCHEMA, size(state[12]) + 1, action,
+        entity_type, entity_id, detail
+    ]
+    yield [
+        DIND_STATE_SCHEMA, DIND_VERSION, bumped_project,
+        scenes, shots, tracks, clips, assets, tasks, reviews, jobs,
+        deliveries, push(state[12], event)
+    ]
+}
+
+export craft dind_replace_record(records, record_id, replacement) {
+    vary result := []
+    each record in records {
+        when record[1] == record_id {
+            change result := push(result, replacement)
+        } otherwise {
+            change result := push(result, record)
+        }
+    }
+    yield result
+}
+
+export craft dind_scene_valid(scene) {
+    when kind(scene) != "list" or size(scene) != 6 { yield false }
+    when scene[0] != DIND_SCENE_SCHEMA { yield false }
+    when not dind_text_valid(scene[1], 96) or not dind_integer_valid(scene[2], 1, 1000000) { yield false }
+    when not dind_text_valid(scene[3], 240) or kind(scene[4]) != "text" { yield false }
+    yield contains(["planned", "in_progress", "review", "approved", "complete", "blocked"], scene[5])
+}
+
+export craft dind_shot_valid(shot) {
+    when kind(shot) != "list" or size(shot) != 10 { yield false }
+    when shot[0] != DIND_SHOT_SCHEMA { yield false }
+    when not dind_text_valid(shot[1], 96) or not dind_text_valid(shot[2], 96) { yield false }
+    when not dind_integer_valid(shot[3], 1, 1000000) or not dind_text_valid(shot[4], 240) { yield false }
+    when not dind_integer_valid(shot[5], 0, DIND_MAX_FRAME) { yield false }
+    when not dind_integer_valid(shot[6], 1, DIND_MAX_FRAME) { yield false }
+    when shot[5] + shot[6] > DIND_MAX_FRAME { yield false }
+    when not contains(["planned", "storyboard", "layout", "animation", "clean_line", "color", "compositing", "review", "approved", "final", "blocked"], shot[7]) { yield false }
+    when not dind_integer_valid(shot[8], 1, 2000000000) or kind(shot[9]) != "text" { yield false }
+    yield true
+}
+
+export craft dind_track_valid(track) {
+    when kind(track) != "list" or size(track) != 8 { yield false }
+    when track[0] != DIND_TRACK_SCHEMA { yield false }
+    when not dind_text_valid(track[1], 96) or not dind_track_kind_valid(track[2]) { yield false }
+    when not dind_text_valid(track[3], 160) or not dind_integer_valid(track[4], 1, 100000) { yield false }
+    when kind(track[5]) != "boolean" or kind(track[6]) != "boolean" or kind(track[7]) != "boolean" { yield false }
+    yield true
+}
+
+export craft dind_asset_valid(asset) {
+    when kind(asset) != "list" or size(asset) != 8 { yield false }
+    when asset[0] != DIND_ASSET_SCHEMA { yield false }
+    when not dind_text_valid(asset[1], 96) or not dind_asset_kind_valid(asset[2]) { yield false }
+    when not dind_text_valid(asset[3], 240) or not dind_text_valid(asset[4], 4096) { yield false }
+    when not dind_text_valid(asset[5], 80) or kind(asset[6]) != "text" { yield false }
+    yield contains(["declared", "proxy_pending", "offline", "approved", "archived"], asset[7])
+}
+
+export craft dind_clip_valid(clip) {
+    when kind(clip) != "list" or size(clip) != 9 { yield false }
+    when clip[0] != DIND_CLIP_SCHEMA { yield false }
+    when not dind_text_valid(clip[1], 96) or not dind_text_valid(clip[2], 96) { yield false }
+    when not dind_text_valid(clip[3], 96) or not dind_text_valid(clip[4], 96) { yield false }
+    when not dind_integer_valid(clip[5], 0, DIND_MAX_FRAME) or not dind_integer_valid(clip[6], 1, DIND_MAX_FRAME) { yield false }
+    when not dind_integer_valid(clip[7], 0, DIND_MAX_FRAME) or not dind_integer_valid(clip[8], 0, 100000) { yield false }
+    when clip[5] + clip[6] > DIND_MAX_FRAME or clip[7] + clip[6] > DIND_MAX_FRAME { yield false }
+    yield true
+}
+
+export craft dind_task_valid(task) {
+    when kind(task) != "list" or size(task) != 8 { yield false }
+    when task[0] != DIND_TASK_SCHEMA { yield false }
+    when not dind_text_valid(task[1], 96) or not dind_text_valid(task[2], 96) { yield false }
+    when not dind_department_valid(task[3]) or not dind_text_valid(task[4], 240) { yield false }
+    when kind(task[5]) != "text" or not contains(["planned", "in_progress", "review", "approved", "blocked", "done"], task[6]) { yield false }
+    when not dind_integer_valid(task[7], 1, 5) { yield false }
+    yield true
+}
+
+export craft dind_review_valid(review) {
+    when kind(review) != "list" or size(review) != 7 { yield false }
+    when review[0] != DIND_REVIEW_SCHEMA { yield false }
+    when not dind_text_valid(review[1], 96) or not dind_text_valid(review[2], 96) { yield false }
+    when not dind_integer_valid(review[3], 1, 2000000000) { yield false }
+    when not contains(["pending", "changes_requested", "approved"], review[4]) { yield false }
+    when not dind_text_valid(review[5], 160) or kind(review[6]) != "text" { yield false }
+    yield true
+}
+
+export craft dind_job_valid(job) {
+    when kind(job) != "list" or size(job) != 11 { yield false }
+    when job[0] != DIND_JOB_SCHEMA { yield false }
+    when not dind_text_valid(job[1], 96) or not dind_text_valid(job[2], 96) { yield false }
+    when not dind_delivery_profile_valid(job[3]) { yield false }
+    when not dind_integer_valid(job[4], 0, DIND_MAX_FRAME) or not dind_integer_valid(job[5], 0, DIND_MAX_FRAME) { yield false }
+    when job[5] <= job[4] { yield false }
+    when not dind_integer_valid(job[6], 1, 1000000) { yield false }
+    when job[7] != "blocked_backend" or not dind_text_valid(job[8], 120) { yield false }
+    when not dind_text_valid(job[9], 1000) or not dind_text_valid(job[10], 4096) { yield false }
+    yield true
+}
+
+export craft dind_state_valid(state) {
+    when not dind_state_shape_valid(state) { yield false }
+
+    each scene in state[3] {
+        when not dind_scene_valid(scene) { yield false }
+    }
+    each shot in state[4] {
+        when not dind_shot_valid(shot) { yield false }
+        when dind_find_record(state[3], shot[2]) == nothing { yield false }
+    }
+    each track in state[5] {
+        when not dind_track_valid(track) { yield false }
+    }
+    each asset in state[7] {
+        when not dind_asset_valid(asset) { yield false }
+    }
+    each clip in state[6] {
+        when not dind_clip_valid(clip) { yield false }
+        when dind_find_record(state[5], clip[2]) == nothing { yield false }
+        when dind_find_record(state[4], clip[3]) == nothing { yield false }
+        when dind_find_record(state[7], clip[4]) == nothing { yield false }
+    }
+    each task in state[8] {
+        when not dind_task_valid(task) { yield false }
+        when dind_find_record(state[4], task[2]) == nothing { yield false }
+    }
+    each review in state[9] {
+        when not dind_review_valid(review) { yield false }
+        when dind_find_record(state[4], review[2]) == nothing { yield false }
+    }
+    each job in state[10] {
+        when not dind_job_valid(job) { yield false }
+        when dind_find_record(state[4], job[2]) == nothing { yield false }
+    }
+    when not dind_ids_unique(state[3]) or not dind_ids_unique(state[4]) { yield false }
+    when not dind_ids_unique(state[5]) or not dind_ids_unique(state[6]) { yield false }
+    when not dind_ids_unique(state[7]) or not dind_ids_unique(state[8]) { yield false }
+    when not dind_ids_unique(state[9]) or not dind_ids_unique(state[10]) { yield false }
+    yield true
+}
+
+export craft dind_scene_add(state, scene_id, ordinal, title, description) {
+    when not dind_state_valid(state) { yield ["ERR", "current project state is invalid"] }
+    when not dind_text_valid(scene_id, 96) or dind_id_exists(state, scene_id) { yield ["ERR", "scene id is invalid or already used"] }
+    when not dind_integer_valid(ordinal, 1, 1000000) or not dind_text_valid(title, 240) { yield ["ERR", "scene ordinal or title is invalid"] }
+    when kind(description) != "text" { yield ["ERR", "scene description must be text"] }
+    make scene := [DIND_SCENE_SCHEMA, scene_id, ordinal, title, description, "planned"]
+    make scenes := push(state[3], scene)
+    yield ["OK", dind_next_state(state, scenes, state[4], state[5], state[6], state[7], state[8], state[9], state[10], state[11], "scene_added", "scene", scene_id, title)]
+}
+
+export craft dind_shot_add(state, shot_id, scene_id, ordinal, title, start_frame, duration_frames, notes) {
+    when not dind_state_valid(state) { yield ["ERR", "current project state is invalid"] }
+    when not dind_text_valid(shot_id, 96) or dind_id_exists(state, shot_id) { yield ["ERR", "shot id is invalid or already used"] }
+    when dind_find_record(state[3], scene_id) == nothing { yield ["ERR", "referenced scene does not exist"] }
+    when not dind_integer_valid(ordinal, 1, 1000000) or not dind_text_valid(title, 240) { yield ["ERR", "shot ordinal or title is invalid"] }
+    when not dind_integer_valid(start_frame, 0, DIND_MAX_FRAME) or not dind_integer_valid(duration_frames, 1, DIND_MAX_FRAME) { yield ["ERR", "shot frame range is invalid"] }
+    when start_frame + duration_frames > DIND_MAX_FRAME or kind(notes) != "text" { yield ["ERR", "shot frame range or notes are invalid"] }
+    make shot := [DIND_SHOT_SCHEMA, shot_id, scene_id, ordinal, title, start_frame, duration_frames, "planned", 1, notes]
+    make shots := push(state[4], shot)
+    yield ["OK", dind_next_state(state, state[3], shots, state[5], state[6], state[7], state[8], state[9], state[10], state[11], "shot_added", "shot", shot_id, title)]
+}
+
+export craft dind_track_add(state, track_id, track_kind, name, ordinal) {
+    when not dind_state_valid(state) { yield ["ERR", "current project state is invalid"] }
+    when not dind_text_valid(track_id, 96) or dind_id_exists(state, track_id) { yield ["ERR", "track id is invalid or already used"] }
+    when not dind_track_kind_valid(track_kind) or not dind_text_valid(name, 160) { yield ["ERR", "track kind or name is invalid"] }
+    when not dind_integer_valid(ordinal, 1, 100000) { yield ["ERR", "track order must be 1..100000"] }
+    make track := [DIND_TRACK_SCHEMA, track_id, track_kind, name, ordinal, true, false, false]
+    make tracks := push(state[5], track)
+    yield ["OK", dind_next_state(state, state[3], state[4], tracks, state[6], state[7], state[8], state[9], state[10], state[11], "track_added", "track", track_id, name)]
+}
+
+export craft dind_asset_add(state, asset_id, asset_kind, name, path, format, checksum) {
+    when not dind_state_valid(state) { yield ["ERR", "current project state is invalid"] }
+    when not dind_text_valid(asset_id, 96) or dind_id_exists(state, asset_id) { yield ["ERR", "asset id is invalid or already used"] }
+    when not dind_asset_kind_valid(asset_kind) or not dind_text_valid(name, 240) { yield ["ERR", "asset kind or name is invalid"] }
+    when not dind_text_valid(path, 4096) or not dind_text_valid(format, 80) or kind(checksum) != "text" { yield ["ERR", "asset path, format or checksum field is invalid"] }
+    make asset := [DIND_ASSET_SCHEMA, asset_id, asset_kind, name, path, format, checksum, "declared"]
+    make assets := push(state[7], asset)
+    yield ["OK", dind_next_state(state, state[3], state[4], state[5], state[6], assets, state[8], state[9], state[10], state[11], "asset_declared", "asset", asset_id, name)]
+}
+
+export craft dind_clip_add(state, clip_id, track_id, shot_id, asset_id, start_frame, duration_frames, source_in, layer_order) {
+    when not dind_state_valid(state) { yield ["ERR", "current project state is invalid"] }
+    when not dind_text_valid(clip_id, 96) or dind_id_exists(state, clip_id) { yield ["ERR", "clip id is invalid or already used"] }
+    when dind_find_record(state[5], track_id) == nothing { yield ["ERR", "referenced track does not exist"] }
+    when dind_find_record(state[4], shot_id) == nothing { yield ["ERR", "referenced shot does not exist"] }
+    when dind_find_record(state[7], asset_id) == nothing { yield ["ERR", "referenced asset does not exist"] }
+    when not dind_integer_valid(start_frame, 0, DIND_MAX_FRAME) or not dind_integer_valid(duration_frames, 1, DIND_MAX_FRAME) { yield ["ERR", "clip timeline range is invalid"] }
+    when not dind_integer_valid(source_in, 0, DIND_MAX_FRAME) or not dind_integer_valid(layer_order, 0, 100000) { yield ["ERR", "clip source in or layer order is invalid"] }
+    when start_frame + duration_frames > DIND_MAX_FRAME or source_in + duration_frames > DIND_MAX_FRAME { yield ["ERR", "clip frame arithmetic overflow"] }
+    make clip := [DIND_CLIP_SCHEMA, clip_id, track_id, shot_id, asset_id, start_frame, duration_frames, source_in, layer_order]
+    make clips := push(state[6], clip)
+    yield ["OK", dind_next_state(state, state[3], state[4], state[5], clips, state[7], state[8], state[9], state[10], state[11], "clip_added", "clip", clip_id, shot_id)]
+}
+
+export craft dind_task_add(state, task_id, shot_id, department, title, assignee, priority) {
+    when not dind_state_valid(state) { yield ["ERR", "current project state is invalid"] }
+    when not dind_text_valid(task_id, 96) or dind_id_exists(state, task_id) { yield ["ERR", "task id is invalid or already used"] }
+    when dind_find_record(state[4], shot_id) == nothing { yield ["ERR", "referenced shot does not exist"] }
+    when not dind_department_valid(department) or not dind_text_valid(title, 240) { yield ["ERR", "department or task title is invalid"] }
+    when kind(assignee) != "text" or not dind_integer_valid(priority, 1, 5) { yield ["ERR", "assignee or priority is invalid"] }
+    make task := [DIND_TASK_SCHEMA, task_id, shot_id, department, title, assignee, "planned", priority]
+    make tasks := push(state[8], task)
+    yield ["OK", dind_next_state(state, state[3], state[4], state[5], state[6], state[7], tasks, state[9], state[10], state[11], "task_added", "task", task_id, department)]
+}
+
+export craft dind_task_transition_valid(old_status, new_status) {
+    when old_status == new_status { yield true }
+    when old_status == "planned" and contains(["in_progress", "blocked"], new_status) { yield true }
+    when old_status == "in_progress" and contains(["review", "blocked"], new_status) { yield true }
+    when old_status == "review" and contains(["in_progress", "approved", "blocked"], new_status) { yield true }
+    when old_status == "approved" and contains(["done", "in_progress"], new_status) { yield true }
+    when old_status == "blocked" and contains(["planned", "in_progress"], new_status) { yield true }
+    when old_status == "done" and new_status == "in_progress" { yield true }
+    yield false
+}
+
+export craft dind_task_transition(state, task_id, new_status) {
+    when not dind_state_valid(state) { yield ["ERR", "current project state is invalid"] }
+    when not contains(["planned", "in_progress", "review", "approved", "blocked", "done"], new_status) { yield ["ERR", "unknown task status"] }
+    make task := dind_find_record(state[8], task_id)
+    when task == nothing { yield ["ERR", "task does not exist"] }
+    when not dind_task_transition_valid(task[6], new_status) { yield ["ERR", "task status transition is not permitted"] }
+    make updated := [task[0], task[1], task[2], task[3], task[4], task[5], new_status, task[7]]
+    make tasks := dind_replace_record(state[8], task_id, updated)
+    yield ["OK", dind_next_state(state, state[3], state[4], state[5], state[6], state[7], tasks, state[9], state[10], state[11], "task_status_changed", "task", task_id, new_status)]
+}
+
+export craft dind_review_add(state, review_id, shot_id, revision, reviewer, notes) {
+    when not dind_state_valid(state) { yield ["ERR", "current project state is invalid"] }
+    when not dind_text_valid(review_id, 96) or dind_id_exists(state, review_id) { yield ["ERR", "review id is invalid or already used"] }
+    when dind_find_record(state[4], shot_id) == nothing { yield ["ERR", "referenced shot does not exist"] }
+    when not dind_integer_valid(revision, 1, 2000000000) or not dind_text_valid(reviewer, 160) or kind(notes) != "text" { yield ["ERR", "review revision, reviewer or notes are invalid"] }
+    make review := [DIND_REVIEW_SCHEMA, review_id, shot_id, revision, "pending", reviewer, notes]
+    make reviews := push(state[9], review)
+    yield ["OK", dind_next_state(state, state[3], state[4], state[5], state[6], state[7], state[8], reviews, state[10], state[11], "review_created", "review", review_id, shot_id)]
+}
+
+export craft dind_review_resolve(state, review_id, resolution, notes) {
+    when not dind_state_valid(state) { yield ["ERR", "current project state is invalid"] }
+    when not contains(["approved", "changes_requested"], resolution) { yield ["ERR", "review resolution must be approved or changes_requested"] }
+    when kind(notes) != "text" { yield ["ERR", "review notes must be text"] }
+    make review := dind_find_record(state[9], review_id)
+    when review == nothing { yield ["ERR", "review does not exist"] }
+    when review[4] == "approved" and resolution != "changes_requested" { yield ["ERR", "approved review must be reopened explicitly before another approval"] }
+    make updated := [review[0], review[1], review[2], review[3], resolution, review[5], notes]
+    make reviews := dind_replace_record(state[9], review_id, updated)
+    yield ["OK", dind_next_state(state, state[3], state[4], state[5], state[6], state[7], state[8], reviews, state[10], state[11], "review_resolved", "review", review_id, resolution)]
+}
+
+export craft dind_shot_gate(state, shot_id) {
+    when not dind_state_valid(state) { yield ["ERR", "current project state is invalid"] }
+    make shot := dind_find_record(state[4], shot_id)
+    when shot == nothing { yield ["ERR", "shot does not exist"] }
+
+    make required_departments := [
+        "storyboard", "layout", "key_animation", "inbetween",
+        "clean_line", "color", "compositing", "quality_control"
+    ]
+    vary missing := []
+    each department in required_departments {
+        vary department_done := false
+        each task in state[8] {
+            when task[2] == shot_id and task[3] == department and contains(["approved", "done"], task[6]) {
+                change department_done := true
+            }
+        }
+        when not department_done { change missing := push(missing, department) }
+    }
+
+    vary approved_review := false
+    each review in state[9] {
+        when review[2] == shot_id and review[4] == "approved" { change approved_review := true }
+    }
+    when not approved_review { change missing := push(missing, "approved_review") }
+
+    vary timeline_clip := false
+    each clip in state[6] {
+        when clip[3] == shot_id { change timeline_clip := true }
+    }
+    when not timeline_clip { change missing := push(missing, "timeline_clip") }
+
+    when size(missing) == 0 { yield ["READY", []] }
+    yield ["BLOCKED", missing]
+}
+
+export craft dind_job_add(state, job_id, shot_id, profile, start_frame, end_frame, chunk_size, output_path) {
+    when not dind_state_valid(state) { yield ["ERR", "current project state is invalid"] }
+    when not dind_text_valid(job_id, 96) or dind_id_exists(state, job_id) { yield ["ERR", "render job id is invalid or already used"] }
+    make shot := dind_find_record(state[4], shot_id)
+    when shot == nothing { yield ["ERR", "referenced shot does not exist"] }
+    when not dind_delivery_profile_valid(profile) { yield ["ERR", "unknown delivery profile"] }
+    when not dind_integer_valid(start_frame, shot[5], shot[5] + shot[6]) { yield ["ERR", "render start is outside the shot"] }
+    when not dind_integer_valid(end_frame, start_frame + 1, shot[5] + shot[6]) { yield ["ERR", "render end must be after start and within the shot"] }
+    when not dind_integer_valid(chunk_size, 1, 1000000) or not dind_text_valid(output_path, 4096) { yield ["ERR", "chunk size or output path is invalid"] }
+
+    make job := [
+        DIND_JOB_SCHEMA, job_id, shot_id, profile, start_frame, end_frame,
+        chunk_size, "blocked_backend", "external_renderer_required",
+        "No media renderer or encoder is included in the .rpr-only DIND build.",
+        output_path
+    ]
+    make jobs := push(state[10], job)
+    yield ["OK", dind_next_state(state, state[3], state[4], state[5], state[6], state[7], state[8], state[9], jobs, state[11], "render_plan_created", "render_job", job_id, "blocked_backend")]
+}
+
+export craft dind_job_chunks(job) {
+    when not dind_job_valid(job) { yield [] }
+    vary cursor := job[4]
+    vary sequence := 0
+    vary chunks := []
+    loop while cursor < job[5] {
+        make chunk_end := cursor + job[6]
+        when chunk_end > job[5] { change chunk_end := job[5] }
+        change chunks := push(chunks, [sequence, cursor, chunk_end])
+        change cursor := chunk_end
+        change sequence := sequence + 1
+    }
+    yield chunks
+}
+
+export craft dind_delivery_manifest(state, profile) {
+    when not dind_state_valid(state) { yield ["ERR", "current project state is invalid"] }
+    when not dind_delivery_profile_valid(profile) { yield ["ERR", "unknown delivery profile"] }
+    make manifest := [
+        DIND_DELIVERY_SCHEMA, DIND_VERSION, state[2], profile,
+        state[3], state[4], state[5], state[6], state[7],
+        "manifest_only",
+        "This is a project manifest, not an encoded video master. Rendering, codecs and color processing require separately qualified host backends."
+    ]
+    yield ["OK", manifest]
+}
+
+export craft dind_rescale_frames(frame_count, source_num, source_den, target_num, target_den) {
+    when not dind_integer_valid(frame_count, 0, DIND_MAX_FRAME) { yield ["ERR", "frame count is invalid"] }
+    when not dind_frame_rate_valid(source_num, source_den) or not dind_frame_rate_valid(target_num, target_den) {
+        yield ["ERR", "source or target frame rate is unsupported"]
+    }
+    make numerator := frame_count * source_den * target_num
+    make denominator := source_num * target_den
+    yield ["OK", (numerator + (denominator // 2)) // denominator]
+}
+
+export craft dind_timecode_to_frames(hours, minutes, seconds, frames, fps_num, fps_den) {
+    when not dind_frame_rate_valid(fps_num, fps_den) { yield ["ERR", "unsupported frame rate"] }
+    when not dind_integer_valid(hours, 0, 99) or not dind_integer_valid(minutes, 0, 59) or not dind_integer_valid(seconds, 0, 59) {
+        yield ["ERR", "timecode hour, minute or second is out of range"]
+    }
+    make nominal := dind_nominal_frame_rate(fps_num, fps_den)
+    when not dind_integer_valid(frames, 0, nominal - 1) { yield ["ERR", "timecode frame field is out of range"] }
+    make total := (((hours * 60 + minutes) * 60 + seconds) * nominal) + frames
+    when total > DIND_MAX_FRAME { yield ["ERR", "timecode exceeds the supported frame range"] }
+    yield ["OK", total]
+}
+
+export craft dind_frames_to_timecode(frame_count, fps_num, fps_den) {
+    when not dind_frame_rate_valid(fps_num, fps_den) { yield ["ERR", "unsupported frame rate"] }
+    when not dind_integer_valid(frame_count, 0, DIND_MAX_FRAME) { yield ["ERR", "frame index is invalid"] }
+    make nominal := dind_nominal_frame_rate(fps_num, fps_den)
+    make total_seconds := frame_count // nominal
+    make frame_field := frame_count % nominal
+    make hours := total_seconds // 3600
+    make minutes := (total_seconds % 3600) // 60
+    make seconds := total_seconds % 60
+    yield ["OK", [hours, minutes, seconds, frame_field]]
+}
+
+export craft dind_project_summary(state) {
+    when not dind_state_valid(state) { yield ["ERR", "current project state is invalid"] }
+    vary blocked_jobs := 0
+    each job in state[10] {
+        when job[7] == "blocked_backend" { change blocked_jobs := blocked_jobs + 1 }
+    }
+    yield [
+        "dind.project-summary.v1", state[2][1], state[2][2],
+        size(state[3]), size(state[4]), size(state[5]), size(state[6]),
+        size(state[7]), size(state[8]), size(state[9]), size(state[10]),
+        blocked_jobs, state[2][9], size(state[12])
+    ]
+}
+
+export craft dind_capability_catalog() {
+    yield [
+        ["project_scene_shot_management", "implemented", "Versioned project state, scenes and shot records"],
+        ["rational_frame_timebase", "implemented", "Integer frame indices with exact rational frame-rate declarations"],
+        ["multitrack_timeline_model", "implemented", "Tracks, clip ranges, source in-points and layer ordering as project data"],
+        ["asset_library_manifest", "implemented", "Typed asset records and stable project references; no filesystem probe is claimed"],
+        ["department_task_tracking", "implemented", "Department queues, bounded task lifecycle and revision events"],
+        ["shot_review_and_approval", "implemented", "Revision-linked review records and explicit review decisions"],
+        ["animation_production_pipeline", "workflow_model", "Storyboard through layout, key animation, inbetween, clean line, color and comp task gates"],
+        ["render_chunk_planning", "implemented", "Deterministic frame-range partitioning; no render execution"],
+        ["delivery_manifest", "manifest_only", "Project and media metadata manifest; no encoded master"],
+        ["native_desktop_window_and_input", "host_required", "Reaper .rpr source does not create native windows or deliver OS input"],
+        ["video_decode_preview_playback", "backend_required", "Requires a qualified media decode and playback backend"],
+        ["frame_by_frame_drawing_and_light_table", "backend_required", "Requires a drawing surface, tablet input and raster/image-sequence engine"],
+        ["2d_vector_and_rig_animation", "backend_required", "Requires vector, deform, rig and animation evaluation engines"],
+        ["3d_modeling_rigging_and_simulation", "backend_required", "Requires geometry, skinning, simulation and 3D rendering engines"],
+        ["vfx_compositing_keying_tracking_roto", "backend_required", "Requires image processing, node graph and tracking/roto implementations"],
+        ["aces_hdr_color_management", "metadata_only", "Color pipeline can be declared but no ACES or HDR transform is executed"],
+        ["audio_dubbing_folly_and_mix", "backend_required", "Requires audio playback, DSP, routing and codec services"],
+        ["prores_dnXHR_and_8k_encoding", "backend_required", "Requires licensed/qualified codec and export backends"],
+        ["render_farm_and_cloud_render", "backend_required", "Requires worker transport, storage, retries and remote execution contracts"],
+        ["motion_capture_and_virtual_production", "backend_required", "Requires sensor, camera, tracking and LED-stage host adapters"]
+    ]
+}

@@ -1,0 +1,85 @@
+# Converted from JavaScript Module: tests/moontreach-center.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { validateOverview } from "../desktop/moontreach-center.mjs";
+
+make sha := (value) => value.repeat(40)
+make good := () => ({
+  # mjs: schema: "dak.moontreach.control-center.v1",
+  # mjs: version: 1,
+  # mjs: observed_at: "2026-12-26T12:00:00Z",
+  # mjs: source: {
+    # mjs: connected: true,
+    # mjs: runtime: "native-host",
+    # mjs: capabilities: ["updates.select_channel", "updates.stage"]
+  # mjs: },
+  # mjs: system: { overall_state: "degraded" },
+  # mjs: components: [
+    # mjs: { id: "kernel", state: "healthy", risk_score: 4, last_check: "2026-12-26T11:55:00Z" }
+  # mjs: ],
+  # mjs: risks: [
+    # mjs: {
+      # mjs: id: "risk-1", title: "Memory pressure", severity: "medium",
+      # mjs: score: 31, confidence_percent: 72, probability_percent: 18,
+      # mjs: observed_at: "2026-12-26T11:55:00Z", signals: ["page-fault rate increased"]
+    }
+  # mjs: ],
+  # mjs: improvements: [{ id: "improve-1", title: "Add scheduler regression", priority: "high", state: "queued" }],
+  # mjs: updates: {
+    # mjs: channel: "stable", channels: ["stable", "beta"], staged: false, rollback_ready: false,
+    # mjs: available: {
+      # mjs: version: "0.2.0", source_sha: sha("a"), artifact_sha256: "b".repeat(64),
+      # mjs: signature_verified: true, provenance_verified: true, target_profile_verified: true,
+      # mjs: qemu_boot_passed: true, rollback_test_passed: true
+    }
+  }
+# mjs: });
+
+# mjs: test("accepts a native-host overview snapshot", () => {
+  make value := good()
+  # mjs: assert.equal(validateOverview(value), value);
+# mjs: });
+
+# mjs: test("rejects a browser preview masquerading as native telemetry", () => {
+  make value := good()
+  # mjs: value.source.runtime = "browser";
+  # mjs: assert.throws(() => validateOverview(value), /нативный DAK Host/);
+# mjs: });
+
+# mjs: test("rejects unknown or duplicate Host capabilities", () => {
+  make value := good()
+  # mjs: value.source.capabilities.push("updates.flash-firmware");
+  # mjs: assert.throws(() => validateOverview(value), /Host capabilities/);
+# mjs: });
+
+# mjs: test("rejects a component reference that is not in the system graph", () => {
+  make value := good()
+  # mjs: value.improvements[0].component_id = "invented-subsystem";
+  # mjs: assert.throws(() => validateOverview(value), /очереди улучшений/);
+# mjs: });
+
+# mjs: test("rejects unknown component IDs", () => {
+  make value := good()
+  # mjs: value.components[0].id = "made-up-driver";
+  # mjs: assert.throws(() => validateOverview(value), /Компонент неизвестен/);
+# mjs: });
+
+# mjs: test("rejects out-of-range forecast probability", () => {
+  make value := good()
+  # mjs: value.risks[0].probability_percent = 101;
+  # mjs: assert.throws(() => validateOverview(value), /числом 0–100/);
+# mjs: });
+
+# mjs: test("rejects invalid artifact source SHA or digest", () => {
+  make value := good()
+  # mjs: value.updates.available.source_sha = "not-a-sha";
+  # mjs: assert.throws(() => validateOverview(value), /некорректные SHA/);
+# mjs: });
+
+# mjs: test("rejects stale or malformed observation timestamps", () => {
+  make value := good()
+  # mjs: value.observed_at = "not-a-date";
+  # mjs: assert.throws(() => validateOverview(value), /достоверное время/);
+# mjs: });

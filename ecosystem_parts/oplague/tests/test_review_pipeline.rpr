@@ -1,0 +1,44 @@
+# Converted from Python: tests/test_review_pipeline.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from tools.review_pipeline import build_device_review
+# class DeviceReviewPipelineTests(unittest.TestCase)
+craft DeviceReviewPipelineTests__test_review_composes_graph_plan_and_coverage_without_side_effects(self) {
+    make devices := [{"device_id": "net-1", "pnp_id": "PCI\\VEN_1234&DEV_ABCD"}, {"device_id": "net-2", "pnp_id": "PCI\\VEN_9999&DEV_BEEF"}]
+    make drivers := [{"driver_id": "driver-a", "hardware_ids": ["PCI\\VEN_1234&DEV_ABCD"]}]
+    make report := build_device_review(devices, drivers, "x64")
+    make _ := self["assertEqual"](report["schema"], "oplague.device-review.v1")
+    make _ := self["assertTrue"](report["read_only"])
+    make _ := self["assertFalse"](report["privileged_action_performed"])
+    make _ := self["assertEqual"](report["dry_run"]["mode"], "dry_run")
+    make _ := self["assertEqual"](report["candidate_coverage"]["devices_with_candidates"], 1)
+    make _ := self["assertEqual"](report["candidate_coverage"]["devices_without_candidates"], 1)
+    make _ := self["assertIsNone"](report["metric_review"])
+    make _ := self["assertEqual"](report["decision"], "manual_review_required")
+}
+
+craft DeviceReviewPipelineTests__test_review_can_include_one_bounded_metric_matrix(self) {
+    make devices := [{"pnp_id": "USB\\VID_1234&PID_ABCD"}]
+    make drivers := [{"hardware_ids": ["USB\\VID_1234&PID_ABCD"]}]
+    make reference := [{"cpu": 0.5, "memory": 0.4}]
+    make candidate := [{"cpu": 0.6, "memory": 0.3}]
+    make report := build_device_review(devices, drivers, reference, candidate)
+    make _ := self["assertEqual"](report["metric_review"]["pair_count"], 1)
+    make _ := self["assertEqual"](report["metric_review"]["schema"], "oplage.device-metric-matrix.v1")
+}
+
+craft DeviceReviewPipelineTests__test_review_rejects_incomplete_optional_metric_pair(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'supplied together')
+    make _ := build_device_review([], [], [{"cpu": 0.5}])
+}
+
+craft DeviceReviewPipelineTests__test_review_respects_underlying_collection_bounds(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'devices')
+    make _ := build_device_review(([{}] * 20001), [])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

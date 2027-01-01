@@ -1,0 +1,8 @@
+# Purpose: standalone concept gallery example — calc overflow guard.
+# Run: python -m reaper examples/advanced/concept_gallery/calc_overflow_guard.rpr
+# Expected marker: REAPER_CONCEPT_CALC_OVERFLOW_GUARD:PASS
+
+import "../../../stdlib/calculation_flow.rpr" as calc
+make result := calc["calc_apply"](1000000000000000000, 2, "multiply")
+assert(result[0] == "err" and result[1] == "RPR-CALC-0005", "out-of-profile result must be rejected")
+emit "REAPER_CONCEPT_CALC_OVERFLOW_GUARD:PASS"

@@ -1,0 +1,31 @@
+# Shared OPlague Workbench shell for the Python/Tk and Rust/Slint hosts.
+# Both visual hosts consume the same read-only route and action policy.
+import "../apps/desktop/experience_shell.rpr" as inspection
+
+export craft app_id() {
+    yield "oplague"
+}
+
+export craft page_valid(page) {
+    yield inspection["page_valid"](page)
+}
+
+export craft page_capability(page) {
+    yield inspection["page_capability"](page)
+}
+
+export craft action_valid(page, action) {
+    yield inspection["action_valid"](page, action)
+}
+
+export craft command_decision(page, action, capability_granted, confirmed) {
+    yield inspection["command_decision"](page, action, capability_granted, confirmed)
+}
+
+export craft driver_mutation_allowed(action) {
+    yield inspection["driver_mutation_allowed"](action)
+}
+
+export craft compatibility_certification_allowed() {
+    yield inspection["compatibility_certification_allowed"]()
+}

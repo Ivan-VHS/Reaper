@@ -1,0 +1,134 @@
+# DIND / Reaper colour science.
+# Contract: dind.reaper.color.v1
+# Implements AP1/ACEScg <-> Rec.2020 linear matrices, scene-linear grading primitives and ST 2084 PQ.
+# ACES RRT/ODT, ACES 1.3/2.x config evaluation and display rendering are explicitly delegated to OCIO.
+
+import "foundation.rpr" as base
+
+export craft dind_color_validate(rgb) {
+    when not base.dind_is_vec3(rgb) {
+        yield ["ERR", "DIND-COLOR-001", "colour must be a three-channel numeric vector"]
+    }
+    when rgb[0] != rgb[0] or rgb[1] != rgb[1] or rgb[2] != rgb[2] {
+        yield ["ERR", "DIND-COLOR-002", "colour contains a NaN value"]
+    }
+    yield ["OK", rgb]
+}
+
+export craft dind_matrix3_apply(matrix, rgb) {
+    when kind(matrix) != "list" or size(matrix) != 3 or not base.dind_is_vec3(rgb) {
+        yield ["ERR", "DIND-COLOR-003", "3x3 matrix or RGB vector is invalid"]
+    }
+    yield [
+        matrix[0][0] * rgb[0] + matrix[0][1] * rgb[1] + matrix[0][2] * rgb[2],
+        matrix[1][0] * rgb[0] + matrix[1][1] * rgb[1] + matrix[1][2] * rgb[2],
+        matrix[2][0] * rgb[0] + matrix[2][1] * rgb[1] + matrix[2][2] * rgb[2]
+    ]
+}
+
+export craft dind_acescg_to_rec2020(rgb) {
+    make matrix := [
+        [1.02582475, -0.02005319, -0.00577156],
+        [-0.00223437, 1.00458650, -0.00235213],
+        [-0.00501335, -0.02529007, 1.03030342]
+    ]
+    yield dind_matrix3_apply(matrix, rgb)
+}
+
+export craft dind_rec2020_to_acescg(rgb) {
+    make matrix := [
+        [0.97489498, 0.01959911, 0.00550591],
+        [0.00217956, 0.99553547, 0.00228497],
+        [0.00479724, 0.02453202, 0.97067074]
+    ]
+    yield dind_matrix3_apply(matrix, rgb)
+}
+
+export craft dind_grade_scene_linear(rgb, exposure_stops, contrast, saturation) {
+    make checked := dind_color_validate(rgb)
+    when checked[0] != "OK" {
+        yield checked
+    }
+    when exposure_stops < -16 or exposure_stops > 16 or contrast < 0 or contrast > 4 or saturation < 0 or saturation > 4 {
+        yield ["ERR", "DIND-COLOR-004", "scene-linear grade controls are outside bounds"]
+    }
+    make exposure_gain := 2 ** exposure_stops
+    make exposed := base.dind_v3_scale(rgb, exposure_gain)
+    make contrasted := [
+        0.18 + (exposed[0] - 0.18) * contrast,
+        0.18 + (exposed[1] - 0.18) * contrast,
+        0.18 + (exposed[2] - 0.18) * contrast
+    ]
+    make luminance := contrasted[0] * 0.2627 + contrasted[1] * 0.6780 + contrasted[2] * 0.0593
+    make neutral := [luminance, luminance, luminance]
+    yield ["OK", base.dind_v3_lerp(neutral, contrasted, saturation)]
+}
+
+export craft dind_pq_encode_nits(luminance_nits) {
+    when kind(luminance_nits) != "number" or luminance_nits < 0 or luminance_nits > 10000 {
+        yield ["ERR", "DIND-COLOR-010", "ST 2084 PQ input must be in the 0..10000 nit range"]
+    }
+    make m1 := 2610 / 16384
+    make m2 := (2523 / 4096) * 128
+    make c1 := 3424 / 4096
+    make c2 := (2413 / 4096) * 32
+    make c3 := (2392 / 4096) * 32
+    make normalized := luminance_nits / 10000
+    make power := normalized ** m1
+    make signal := ((c1 + c2 * power) / (1 + c3 * power)) ** m2
+    yield ["OK", signal]
+}
+
+export craft dind_pq_decode_signal(signal) {
+    when kind(signal) != "number" or signal < 0 or signal > 1 {
+        yield ["ERR", "DIND-COLOR-011", "ST 2084 PQ code value must be in the 0..1 range"]
+    }
+    make m1 := 2610 / 16384
+    make m2 := (2523 / 4096) * 128
+    make c1 := 3424 / 4096
+    make c2 := (2413 / 4096) * 32
+    make c3 := (2392 / 4096) * 32
+    make power := signal ** (1 / m2)
+    make numerator := power - c1
+    when numerator < 0 { change numerator := 0 }
+    make denominator := c2 - c3 * power
+    when denominator <= 0 {
+        yield ["ERR", "DIND-COLOR-012", "ST 2084 inverse denominator is not positive"]
+    }
+    yield ["OK", 10000 * (numerator / denominator) ** (1 / m1)]
+}
+
+export craft dind_aces_ocio_request(config_id, config_version, input_space, output_space, display_name, view_name) {
+    when kind(config_id) != "text" or size(config_id) == 0 or not contains(["aces_1.3", "aces_2.0"], config_version) {
+        yield ["ERR", "DIND-COLOR-020", "OCIO request must reference a named ACES 1.3 or ACES 2.0 configuration"]
+    }
+    when kind(input_space) != "text" or kind(output_space) != "text" or kind(display_name) != "text" or kind(view_name) != "text" {
+        yield ["ERR", "DIND-COLOR-021", "OCIO transform names must be explicit text values"]
+    }
+    yield ["HOST_REQUEST", ["OpenColorIO", config_id, config_version, input_space, output_space, display_name, view_name, "scene_linear_float32", "OCIO_runtime_required"]]
+}
+
+export craft dind_hdr10_metadata(mastering_min_nits, mastering_max_nits, max_cll, max_fall) {
+    when mastering_min_nits < 0 or mastering_max_nits <= mastering_min_nits or mastering_max_nits > 10000 or max_cll < 1 or max_cll > 10000 or max_fall < 1 or max_fall > max_cll {
+        yield ["ERR", "DIND-COLOR-030", "HDR10 mastering display or content-light metadata is invalid"]
+    }
+    yield ["OK", ["SMPTE_ST_2086", mastering_min_nits, mastering_max_nits, "MaxCLL", max_cll, "MaxFALL", max_fall, "transfer", "ST_2084_PQ", "primaries", "Rec.2020"]]
+}
+
+export craft dind_color_pipeline_contract(working_space, bit_depth, hdr_mode, ocio_request) {
+    when working_space != "ACEScg" or not contains([16, 32], bit_depth) or not contains(["SDR_Rec709", "HDR10_PQ", "HLG"], hdr_mode) {
+        yield ["ERR", "DIND-COLOR-031", "working-space, precision or HDR output mode is unsupported"]
+    }
+    when kind(ocio_request) != "list" or size(ocio_request) < 2 or ocio_request[0] != "HOST_REQUEST" {
+        yield ["ERR", "DIND-COLOR-032", "a validated OpenColorIO ACES transform request is required"]
+    }
+    yield ["HOST_REQUEST", ["dind.color.pipeline.v1", working_space, bit_depth, hdr_mode, ocio_request[1], "float_processing_required", "no_implicit_display_transform"]]
+}
+
+export craft dind_color_scope() {
+    yield [
+        "implemented", ["AP1_ACEScg_to_Rec2020_linear_matrix", "inverse_matrix", "scene_linear_exposure_contrast_saturation", "ST2084_PQ_encode_decode", "HDR10_metadata_validation"],
+        "provider_required", ["OpenColorIO_ACES_1.3_or_2.x", "ACES_RRT_ODT", "HLG_OETF_EOTF", "LUT_3D_processing", "GPU_float_pipeline", "display_calibration"],
+        "warning", "The matrix and PQ operations are real colour transforms; they are not a substitute for the complete ACES RRT/ODT pipeline."
+    ]
+}

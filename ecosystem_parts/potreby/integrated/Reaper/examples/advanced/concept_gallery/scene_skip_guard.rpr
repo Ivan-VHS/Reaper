@@ -1,0 +1,13 @@
+# Purpose: standalone concept gallery example — scene skip guard.
+# Run: python -m reaper examples/advanced/concept_gallery/scene_skip_guard.rpr
+# Expected marker: REAPER_CONCEPT_SCENE_SKIP_GUARD:PASS
+
+import "../../../stdlib/scene_flow.rpr" as scenes
+make a := scenes["scene_make"]("scene_a", "A", ["scene_b"])
+make b := scenes["scene_make"]("scene_b", "B", ["scene_c"])
+make c := scenes["scene_make"]("scene_c", "C", [])
+make graph := [a[1], b[1], c[1]]
+make start := scenes["scene_cursor_make"](graph, "scene_a")
+make skipped := scenes["scene_go_to"](start[1], "scene_c", graph)
+assert(skipped[0] == "err", "navigation must not skip an undeclared graph edge")
+emit "REAPER_CONCEPT_SCENE_SKIP_GUARD:PASS"

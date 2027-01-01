@@ -1,0 +1,32 @@
+# Converted from C#: projects/orbital-breach/Core/SlotTables.cs
+# Target language: Reaper (.rpr)
+
+# cs: namespace OrbitalBreach.Core;
+
+# cs: public static class SlotTables
+# cs: {
+    # cs: public const float FixedDt = 1f / 60f;
+    # cs: public const int SlotDurationTicks = 75;
+    # cs: public const int SectorDurationTicks = SlotPlan.Length * SlotDurationTicks;
+    # cs: public const float MinAngularSpeed = 1.15f;
+    # cs: public const float StallGraceSeconds = 0.35f;
+    # cs: public const int MinimumExtractedCargo = 2;
+
+    craft SynergyMultiplier(previous, current) {
+        # cs: (previous, current) switch
+        # cs: {
+            # cs: (SlotKind.K, SlotKind.A) => 1.35f,
+            # cs: (SlotKind.A, SlotKind.G) => 1.25f,
+            # cs: (SlotKind.G, SlotKind.K) => 1.30f,
+            # cs: _ => 1.0f
+        }
+
+    craft ActionCooldown(kind) {
+    # cs: {
+        # cs: SlotKind.A => 0.20f,
+        # cs: SlotKind.K => 0.42f,
+        # cs: SlotKind.G => 0.55f,
+        # cs: _ => 0.5f
+    }
+}
+}}

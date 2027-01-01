@@ -1,0 +1,114 @@
+# Reaper Game Script Sandbox Admission Policy v1.
+# Pure capability and quota validation; it does not execute or isolate scripts.
+
+export make GAME_SCRIPT_POLICY_SCHEMA := "reaper.game-script-sandbox/v1"
+export make GAME_SCRIPT_MAX_CAPABILITIES := 6
+export make GAME_SCRIPT_MAX_SAFE_INTEGER := 9007199254740991
+export make GAME_SCRIPT_MIN_MEMORY_BYTES := 65536
+export make GAME_SCRIPT_MAX_MEMORY_BYTES := 67108864
+export make GAME_SCRIPT_MAX_INSTRUCTIONS := 50000000
+export make GAME_SCRIPT_MIN_STACK_BYTES := 4096
+export make GAME_SCRIPT_MAX_STACK_BYTES := 1048576
+export make GAME_SCRIPT_MAX_COMMANDS := 4096
+export make GAME_SCRIPT_MAX_HOST_CALLS := 1024
+
+export craft game_script_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 {
+        yield false
+    }
+    yield value >= minimum and value <= maximum
+}
+
+export craft game_script_capability_valid(capability) {
+    when kind(capability) != "text" {
+        yield false
+    }
+    when capability == "world.read" or
+         capability == "world.command" or
+         capability == "assets.request" or
+         capability == "audio.emit" or
+         capability == "input.read" or
+         capability == "net.send" {
+        yield true
+    }
+    # Filesystem, native loading, raw syscalls, device and kernel capabilities
+    # are intentionally absent from this allowlist.
+    yield false
+}
+
+export craft game_script_capability_set_valid(capabilities) {
+    when kind(capabilities) != "list" or size(capabilities) > GAME_SCRIPT_MAX_CAPABILITIES {
+        yield false
+    }
+    vary index := 0
+    each capability in capabilities {
+        when not game_script_capability_valid(capability) {
+            yield false
+        }
+        vary previous_index := 0
+        each previous in capabilities {
+            when previous_index < index and previous == capability {
+                yield false
+            }
+            change previous_index := previous_index + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft game_script_profile_valid(memory_bytes, instruction_budget, stack_bytes, command_budget, host_call_budget) {
+    when not game_script_integer_between(memory_bytes, GAME_SCRIPT_MIN_MEMORY_BYTES, GAME_SCRIPT_MAX_MEMORY_BYTES) or
+         not game_script_integer_between(instruction_budget, 1, GAME_SCRIPT_MAX_INSTRUCTIONS) or
+         not game_script_integer_between(stack_bytes, GAME_SCRIPT_MIN_STACK_BYTES, GAME_SCRIPT_MAX_STACK_BYTES) or
+         not game_script_integer_between(command_budget, 1, GAME_SCRIPT_MAX_COMMANDS) or
+         not game_script_integer_between(host_call_budget, 1, GAME_SCRIPT_MAX_HOST_CALLS) {
+        yield false
+    }
+    yield stack_bytes <= memory_bytes
+}
+
+export craft game_script_manifest_valid(manifest) {
+    when kind(manifest) != "list" or size(manifest) != 8 {
+        yield false
+    }
+    when manifest[0] != GAME_SCRIPT_POLICY_SCHEMA or
+         not game_script_integer_between(manifest[1], 1, GAME_SCRIPT_MAX_SAFE_INTEGER) {
+        yield false
+    }
+    when not game_script_capability_set_valid(manifest[2]) {
+        yield false
+    }
+    yield game_script_profile_valid(
+        manifest[3], manifest[4], manifest[5], manifest[6], manifest[7]
+    )
+}
+
+export craft game_script_has_capability(manifest, capability) {
+    when not game_script_manifest_valid(manifest) or
+         not game_script_capability_valid(capability) {
+        yield false
+    }
+    each declared in manifest[2] {
+        when declared == capability {
+            yield true
+        }
+    }
+    yield false
+}
+
+export craft game_script_invocation_admissible(manifest, operation, memory_request_bytes, instruction_cost, commands_used, host_calls_used) {
+    when not game_script_manifest_valid(manifest) {
+        yield false
+    }
+    when not game_script_has_capability(manifest, operation) {
+        yield false
+    }
+    when not game_script_integer_between(memory_request_bytes, 0, manifest[3]) or
+         not game_script_integer_between(instruction_cost, 0, manifest[4]) or
+         not game_script_integer_between(commands_used, 0, manifest[6]) or
+         not game_script_integer_between(host_calls_used, 0, manifest[7]) {
+        yield false
+    }
+    yield true
+}

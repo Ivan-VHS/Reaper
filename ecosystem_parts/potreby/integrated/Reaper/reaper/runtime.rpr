@@ -1,0 +1,3154 @@
+# Converted from Python: integrated/Reaper/reaper/runtime.py
+# Target language: Reaper (.rpr)
+
+# Tree-walk reference runtime for the Reaper 0.2 language slice.
+# py-import: from __future__ import annotations
+# py-import: import math
+# py-import: import json
+# py-import: import re
+# py-import: import time
+# py-import: from datetime import datetime
+# py-import: from dataclasses import dataclass, field
+# py-import: from typing import Any, Callable
+# py-import: from . import algebra
+# py-import: from . import embedded
+# py-import: from .errors import FAILURE_KINDS, ExecutionLimitError, FailureContext, ReaperRuntimeError
+# py-import: from .fixed_width import fixed_integer_bounds, fixed_integer_fits, is_fixed_integer_type
+# py-import: from .mood import result_contract_expectation
+# class FixedInteger(int)
+# A checked integer that retains its declared Reaper width at runtime.
+craft FixedInteger____new__(cls, value, type_name) {
+    if (not fixed_integer_fits(value, type_name)) {
+        # py-stmt: raise ValueError(f'value is outside the {type_name} range')
+    }
+    make instance := int["__new__"](cls, value)
+    # py-assign: instance.type_name = type_name
+    vary _tmp_assign := type_name
+    yield instance
+}
+
+craft _coerce_fixed_integer(value, type_name) {
+    # Validate a value for a fixed-width binding without silent narrowing.
+    if isinstance(value, FixedInteger) {
+        if (value["type_name"] != type_name) {
+            # py-stmt: raise ValueError(f'expected {type_name}, got {value.type_name}')
+        }
+        yield value
+    }
+    if ((type(value) != int) or (not fixed_integer_fits(value, type_name))) {
+        # py-assign: minimum, maximum = fixed_integer_bounds(type_name)
+        vary _tmp_assign := fixed_integer_bounds(type_name)
+        make minimum := _tmp_assign[0]
+        make maximum := _tmp_assign[1]
+        # py-stmt: raise ValueError(f'expected an integer in the {type_name} range {minimum}..{maximum}')
+    }
+    yield FixedInteger(value, type_name)
+}
+
+# py-import: from .governance import ConsentAuthority
+# py-import: from .lexer import Token
+# py-import: from .parser import Node, parse
+# py-import: from .morph import MorphConcept, MorphRoleError
+# py-import: from .impact import catalog as impact_catalog, find_profile as impact_profile, rank_profiles as impact_rank, search_profiles as impact_search
+# py-import: from . import arithmetic, duck as duck_profile, metric_space, native as pytyliki_native, result as result_profile
+# py-import: from . import embedded
+# py-import: from pathlib import Path
+# py-import: from .debugger import RuntimeDebugger
+# py-import: from .ffi import CAbiLibrary, NativeFunction, PytylikiBridge
+# py-import: from .memory import HeapLimitError, MemoryManager, RegionError
+# py-import: from .zdmo import ObscuraPool, ZDMOError, display as zdmo_display, issue_medal, member_value as zdmo_member
+# py-import: from .capsule import CapsuleStore
+# py-import: from .modules import ModuleError, ModuleLoader
+# py-import: from .maza import MazaManager
+# py-import: from .resources import ResourceError, ResourceHandle, ResourceManager
+# py-import: from .source import SourceMap
+# py-import: from .token_catalog import token_catalog, token_info, token_is_reserved
+# py-import: from .streaming import ResultValue, StreamValue
+# py-import: from .system_functions import OverrideAuthority, ReaperSystemFunctions, WorkerBudgetExceeded
+craft _is_register_number(value) {
+    yield (isinstance(value, [int, float]) and (not isinstance(value, bool)) and ((not isinstance(value, float)) or math["isfinite"](value)))
+}
+
+craft is_finite_value(value) {
+    # Return whether value is a finite integer or floating-point number.
+    yield _is_register_number(value)
+}
+
+craft is_finite_value(value) {
+    # Return whether value is a finite numeric scalar (booleans are not numbers here).
+    if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+        yield false
+    }
+    yield ((not isinstance(value, float)) or math["isfinite"](value))
+}
+
+# class Binding
+# py-ann: value: Any
+# py-ann: mutable: bool
+make register := false
+make fixed_type := nothing
+# class Environment
+craft Environment____init__(self, parent) {
+    # py-assign: self.parent = parent
+    vary _tmp_assign := parent
+    # py-ann: self.values: dict[str, Binding] = {}
+    # py-ann: self.exports: set[str] = set()
+}
+
+craft Environment__define(self, name, value, mutable, register, fixed_type) {
+    if (name in self["values"]) {
+        # py-stmt: raise ReaperRuntimeError(f"'{name}' is already defined in this scope")
+    }
+    if (register and (not _is_register_number(value))) {
+        # py-stmt: raise ReaperRuntimeError("'reg' requires a finite numeric value")
+    }
+    if (fixed_type != nothing) {
+        if (not is_fixed_integer_type(fixed_type)) {
+            # py-stmt: raise ReaperRuntimeError(f"unsupported fixed-width integer type '{fixed_type}'")
+        }
+        # py-try
+        change value := _coerce_fixed_integer(value, fixed_type)
+        # py-except ValueError
+        # py-stmt: raise ReaperRuntimeError(f"'{name}' {error}") from error
+    }
+    # py-assign: self.values[name] = Binding(value, mutable, register, fixed_type)
+    vary _tmp_assign := Binding(value, mutable, register, fixed_type)
+}
+
+craft Environment__get(self, name) {
+    if (name in self["values"]) {
+        yield self["values"][name]["value"]
+    }
+    if (self["parent"] != nothing) {
+        yield self["parent"]["get"](name)
+    }
+    # py-stmt: raise ReaperRuntimeError(f"unknown name '{name}'")
+}
+
+craft Environment__change(self, name, value, token, filename) {
+    if (name in self["values"]) {
+        make binding := self["values"][name]
+        if (not binding["mutable"]) {
+            # py-stmt: raise ReaperRuntimeError(f"'{name}' was declared with 'make' and cannot be changed; use 'vary'")
+        }
+        if (binding["register"] and (not _is_register_number(value))) {
+            vary location := pick((token != nothing), text(filename) ++ ":" ++ text(token["line"]) ++ ":" ++ text(token["column"]) ++ ": ", "")
+            # py-stmt: raise ReaperRuntimeError(f"{location}register '{name}' only accepts finite numeric values")
+        }
+        if isinstance(binding["value"], FixedInteger) {
+            # py-try
+            if (isinstance(value, FixedInteger) and (value["type_name"] != binding["value"]["type_name"])) {
+                # py-stmt: raise ValueError(f'cannot assign {value.type_name} to {binding.value.type_name} binding')
+            }
+            # py-assign: binding.value = FixedInteger(value, binding.value.type_name)
+            vary _tmp_assign := FixedInteger(value, binding["value"]["type_name"])
+            # py-except (TypeError, ValueError)
+            vary location := pick((token != nothing), text(filename) ++ ":" ++ text(token["line"]) ++ ":" ++ text(token["column"]) ++ ": ", "")
+            # py-stmt: raise ReaperRuntimeError(f'{location}{error}') from error
+        } else {
+            # py-assign: binding.value = value
+            vary _tmp_assign := value
+        }
+        yield nothing
+    }
+    if (self["parent"] != nothing) {
+        make _ := self["parent"]["change"](name, value, token, filename)
+        yield nothing
+    }
+    # py-stmt: raise ReaperRuntimeError(f"unknown name '{name}'")
+}
+
+# class UserFunction
+# py-ann: name: str
+# py-ann: parameters: list[str]
+# py-ann: body: Node
+# py-ann: closure: Environment
+make mood := field(dict)
+# class ResultValue
+# py-ann: is_ok: bool
+make value := nothing
+make error := nothing
+# @classmethod
+craft ResultValue__ok(cls, value) {
+    yield cls(true, value)
+}
+
+# @classmethod
+craft ResultValue__err(cls, error) {
+    yield cls(false, error)
+}
+
+# @property
+craft ResultValue__is_err(self) {
+    yield (not self["is_ok"])
+}
+
+craft ResultValue____repr__(self) {
+    yield pick(self["is_ok"], "Ok(" ++ text(self["value"]) ++ ")", "Err(" ++ text(self["error"]) ++ ")")
+}
+
+# class OptionValue
+# py-ann: is_some: bool
+make value := nothing
+# @classmethod
+craft OptionValue__some(cls, value) {
+    yield cls(true, value)
+}
+
+# @classmethod
+craft OptionValue__none(cls) {
+    yield cls(false)
+}
+
+craft OptionValue____repr__(self) {
+    yield pick(self["is_some"], "Some(" ++ text(self["value"]) ++ ")", "None")
+}
+
+# class Builtin
+# py-ann: name: str
+# py-ann: callback: Callable[..., Any]
+# py-ann: minimum: int
+# py-ann: maximum: int | None
+# class VariantValue
+# py-ann: tag: str
+# py-ann: fields: tuple[Any, ...]
+# class FunctionAdapter
+# py-ann: kind: str
+make function := nothing
+make functions := []
+make bound := []
+make arity := nothing
+make cache := field(dict)
+make max_entries := 128
+make ttl_seconds := nothing
+# class TransducerStep
+# py-ann: kind: str
+make function := nothing
+make count := nothing
+make _NO_MATCH := object()
+craft _freeze_memo_value(value) {
+    if ((value == nothing) or isinstance(value, [bool, int, float, str])) {
+        yield [type(value)["__name__"], value]
+    }
+    if isinstance(value, [list, tuple]) {
+        yield [type(value)["__name__"], tuple("(_freeze_memo_value(item) for item in value)")]
+    }
+    if isinstance(value, dict) {
+        yield ["dict", tuple(sorted("((_freeze_memo_value(key), _freeze_memo_value(item)) for key, item in value.items())", repr))]
+    }
+    # py-stmt: raise TypeError('memoized function arguments must contain only immutable scalar/list/map values')
+}
+
+# class _ReturnSignal(Exception)
+craft _ReturnSignal____init__(self, value) {
+    # py-assign: self.value = value
+    vary _tmp_assign := value
+}
+
+# class _BreakSignal(Exception)
+# Internal control-flow signal consumed by the nearest loop.
+# class _ContinueSignal(Exception)
+# Internal control-flow signal consumed by the nearest loop.
+# class _BreakSignal(Exception)
+# Internal control-flow signal consumed by the nearest loop.
+# class Interpreter
+craft Interpreter____init__(self, output, max_steps, max_call_depth, max_collection_items, max_text_length, allow_native_ffi, max_heap_bytes, max_open_resources, debugger, consent_authority, neuro456_capabilities, maza_poll_interval_ms, capsule_root, max_capsule_bytes, max_capsule_snapshots, override_authority, pipeline_observer, program_arguments) {
+    if ((max_steps < 1) or (max_call_depth < 1) or (max_collection_items < 1) or (max_text_length < 1) or (max_capsule_bytes < 256) or (max_capsule_snapshots < 2)) {
+        # py-stmt: raise ValueError('execution and capsule limits must be positive and within their minimum bounds')
+    }
+    if ((program_arguments != nothing) and ((not isinstance(program_arguments, list)) or any("(not isinstance(item, str) for item in program_arguments)"))) {
+        # py-stmt: raise TypeError('program_arguments must be a list of text values')
+    }
+    # py-assign: self.program_arguments = list(program_arguments or [])
+    vary _tmp_assign := list((program_arguments or []))
+    # py-assign: self.output = output
+    change _tmp_assign := output
+    # py-assign: self.max_steps = max_steps
+    change _tmp_assign := max_steps
+    # py-assign: self.max_call_depth = max_call_depth
+    change _tmp_assign := max_call_depth
+    # py-assign: self.max_collection_items = max_collection_items
+    change _tmp_assign := max_collection_items
+    # py-assign: self.max_text_length = max_text_length
+    change _tmp_assign := max_text_length
+    # py-assign: self.steps = 0
+    change _tmp_assign := 0
+    # py-assign: self.call_depth = 0
+    change _tmp_assign := 0
+    # py-assign: self.filename = '<memory>'
+    change _tmp_assign := "<memory>"
+    # py-assign: self.globals = Environment()
+    change _tmp_assign := Environment()
+    # py-assign: self.allow_native_ffi = allow_native_ffi
+    change _tmp_assign := allow_native_ffi
+    # py-assign: self.memory = MemoryManager(max_heap_bytes=max_heap_bytes)
+    change _tmp_assign := MemoryManager(max_heap_bytes)
+    # py-assign: self.obscura = ObscuraPool(max_bytes=min(4096, max(1, max_heap_bytes // 64)))
+    change _tmp_assign := ObscuraPool(min(4096, max(1, (max_heap_bytes // 64))))
+    # py-assign: self._medal_serial = 1
+    change _tmp_assign := 1
+    # py-assign: self.resources = ResourceManager(max_open=max_open_resources)
+    change _tmp_assign := ResourceManager(max_open_resources)
+    # py-assign: self.module_loader = ModuleLoader(self)
+    change _tmp_assign := ModuleLoader(self)
+    # py-assign: self.maza = MazaManager(self, maza_poll_interval_ms)
+    change _tmp_assign := MazaManager(self, maza_poll_interval_ms)
+    # py-assign: self.functionalitet = FunctionalitetRegistry(max_entries=min(max_collection_items, 4096))
+    change _tmp_assign := FunctionalitetRegistry(min(max_collection_items, 4096))
+    # py-assign: self.debugger = debugger
+    change _tmp_assign := debugger
+    # py-assign: self.pipeline_observer = pipeline_observer
+    change _tmp_assign := pipeline_observer
+    # py-assign: self.consent_authority = consent_authority
+    change _tmp_assign := consent_authority
+    # py-assign: self.override_authority = override_authority
+    change _tmp_assign := override_authority
+    # py-ann: self._worker_budgets: list[dict[str, int]] = []
+    # py-assign: self.system_functions = ReaperSystemFunctions(self, override_authority)
+    change _tmp_assign := ReaperSystemFunctions(self, override_authority)
+    # py-assign: self.capsules = CapsuleStore(capsule_root, max_snapshot_bytes=max_capsule_bytes, max_snapshots=max_capsule_snapshots) if capsule_root is not None else None
+    change _tmp_assign := pick((capsule_root != nothing), CapsuleStore(capsule_root, max_capsule_bytes, max_capsule_snapshots), nothing)
+    # py-ann: self.call_stack: list[str] = []
+    # py-ann: self._worker_budgets: list[dict[str, Any]] = []
+    # py-ann: self._active_vm: Any = None
+    # py-ann: self._active_token: Token | None = None
+    # py-ann: self._current_environment: Environment | None = None
+    # py-ann: self._ffi_libraries: list[Any] = []
+    # py-ann: self.source_map: SourceMap | None = None
+    # py-assign: self.syntax_mode = 'reaper-classic'
+    change _tmp_assign := "reaper-classic"
+    # py-ann: self._active_span: Span | None = None
+    # py-assign: self.system_functions = ReaperSystemFunctions(self, override_authority=override_authority)
+    change _tmp_assign := ReaperSystemFunctions(self, override_authority)
+    # py-assign: self.neuro456 = Neuro456(self, capabilities=neuro456_capabilities, max_functions=min(max_collection_items, 4096), max_handlers_per_dispatch=min(max_collection_items, 256))
+    change _tmp_assign := Neuro456(self, neuro456_capabilities, min(max_collection_items, 4096), min(max_collection_items, 256))
+    make _ := self["_install_builtins"]()
+}
+
+craft Interpreter___memory_roots(self) {
+    make roots := [self["globals"], self["module_loader"]["cache"], self["maza"]["roots"](), self["obscura"]["roots"]()]
+    if (self["_current_environment"] != nothing) {
+        make _ := roots["append"](self["_current_environment"])
+    }
+    yield roots
+}
+
+craft Interpreter__run(self, source, filename, engine, syntax) {
+    if (not (engine in ["treewalk", "vm"])) {
+        # py-stmt: raise ValueError("engine must be 'treewalk' or 'vm'")
+    }
+    # py-assign: self.filename = filename
+    vary _tmp_assign := filename
+    # py-assign: self.steps = 0
+    change _tmp_assign := 0
+    make tree := parse(source, filename, syntax)
+    make root := self["module_loader"]["begin_root"](filename)
+    # py-try
+    if (engine == "vm") {
+        # py-import: from .ir import IRVerificationError, lower
+        # py-import: from .vm import VirtualMachine, assemble
+        # py-try
+        make program := assemble(lower(tree, filename))
+        # py-except IRVerificationError
+        # py-stmt: raise ReaperRuntimeError(f'{filename}: {error}') from error
+        make machine := VirtualMachine(self, program)
+        # py-assign: self._active_vm = machine
+        change _tmp_assign := machine
+        # py-try
+        yield machine["run"]()
+        # py-finally
+        # py-assign: self._active_vm = None
+        change _tmp_assign := nothing
+    }
+    yield self["_execute_block"](tree, self["globals"], false)
+    # py-except _ReturnSignal
+    # py-stmt: raise ReaperRuntimeError(f'{filename}: yield/return can only be used inside a craft function') from signal
+    # py-except _ContinueSignal
+    # py-stmt: raise ReaperRuntimeError(f'{filename}: continue can only be used inside a loop') from signal
+    # py-finally
+    make _ := self["resources"]["close_all"]()
+    make _ := self["obscura"]["close"](self["memory"])
+    each library in reversed(self["_ffi_libraries"]) {
+        make _ := library["close"]()
+    }
+    make _ := self["_ffi_libraries"]["clear"]()
+    make _ := self["module_loader"]["end_root"](root)
+    # py-assign: self._current_environment = None
+    change _tmp_assign := nothing
+    # py-assign: self._active_span = None
+    change _tmp_assign := nothing
+    make _ := self["memory"]["collect"](self["_memory_roots"]())
+}
+
+craft Interpreter___tick(self, token) {
+    # py-aug: self.steps += 1
+    if self["_worker_budgets"] {
+        make budget := self["_worker_budgets"][(-1)]
+        if (time["monotonic_ns"]() > budget["deadline_ns"]) {
+            # py-stmt: raise WorkerBudgetExceeded(f"worker exceeded its cooperative {budget['budget_ms']} ms time budget")
+        }
+    }
+    if (self["steps"] > self["max_steps"]) {
+        # py-stmt: raise ExecutionLimitError(f'{self.filename}:{token.line}:{token.column}: execution stopped after {self.max_steps} steps; increase --steps only for programs you trust', code='RPR-R0002', stage='runtime', span=token.span, syntax_mode=token.syntax_mode, details={'max_steps': self.max_steps})
+    }
+    make _ := self["obscura"]["expire"](self["steps"], self["memory"])
+    make _ := self["maza"]["poll"]()
+}
+
+craft Interpreter___coerce_declared_value(self, name, declared_type, value, token) {
+    if (declared_type == nothing) {
+        yield value
+    }
+    if (not is_fixed_integer_type(declared_type)) {
+        # py-stmt: raise self._error(token, f"unsupported fixed-width integer type '{declared_type}'")
+    }
+    if (isinstance(value, bool) or (not isinstance(value, int))) {
+        # py-stmt: raise self._error(token, f"declaration '{name}' requires {declared_type}, got {self._kind(value)}")
+    }
+    # py-try
+    yield FixedInteger(value, declared_type)
+    # py-except ValueError
+    # py-stmt: raise self._error(token, str(error)) from error
+}
+
+craft Interpreter___check_collection_size(self, values, token) {
+    # py-try
+    make size := len(values)
+    # py-except (OverflowError, TypeError)
+    # py-stmt: raise self._error(token, 'collection size cannot be represented') from error
+    if (size > self["max_collection_items"]) {
+        # py-stmt: raise self._error(token, f'collection item limit ({self.max_collection_items}) exceeded')
+    }
+    yield values
+}
+
+craft Interpreter___execute_block(self, block, environment, create_scope) {
+    make scope := pick(create_scope, Environment(environment), environment)
+    vary result := nothing
+    each statement in (block["children"] or []) {
+        change result := self["_execute"](statement, scope)
+    }
+    yield result
+}
+
+craft Interpreter___execute(self, node, environment) {
+    # py-assign: self._current_environment = environment
+    vary _tmp_assign := environment
+    # py-assign: self._active_span = node.span
+    change _tmp_assign := node["span"]
+    if (self["debugger"] != nothing) {
+        make _ := self["debugger"]["before_statement"](node["token"], environment, self["call_stack"], self["filename"])
+    }
+    make _ := self["_tick"](node["token"])
+    make children := (node["children"] or [])
+    if (node["kind"] == "import") {
+        # py-assign: specifier, alias = node.value
+        change _tmp_assign := node["value"]
+        make specifier := _tmp_assign[0]
+        make alias := _tmp_assign[1]
+        make exports := self["module_loader"]["load"](specifier, self["filename"])
+        if alias {
+            make _ := environment["define"](alias, exports)
+        } else {
+            each _item in exports["items"]() {
+                make _ := environment["define"](symbol, value)
+            }
+        }
+    } else {
+        if (node["kind"] == "maza") {
+            # py-assign: specifier, alias = node.value
+            change _tmp_assign := node["value"]
+            make specifier := _tmp_assign[0]
+            make alias := _tmp_assign[1]
+            make _ := self["maza"]["attach"](specifier, alias, self["filename"], environment)
+        } else {
+            if (node["kind"] == "export") {
+                if children {
+                    make declaration := children[0]
+                    make _ := self["_execute"](declaration, environment)
+                    if (declaration["kind"] == "declare") {
+                        vary name := declaration["value"][0]
+                    } else {
+                        vary name := declaration["value"][0]
+                    }
+                } else {
+                    vary name := node["value"]
+                }
+                if (not (name in environment["values"])) {
+                    # py-stmt: raise self._error(node.token, f"cannot export undefined local name '{name}'")
+                }
+                make _ := environment["exports"]["add"](name)
+            } else {
+                if (node["kind"] == "declare") {
+                    # py-assign: name, mutable = node.value[:2]
+                    change _tmp_assign := node["value"][slice_range(0, 2)]
+                    vary name := _tmp_assign[0]
+                    make mutable := _tmp_assign[1]
+                    make declared_type := pick((len(node["value"]) > 2), node["value"][2], nothing)
+                    vary value := self["_evaluate"](children[0], environment)
+                    if (declared_type != nothing) {
+                        vary value := self["_fixed_integer"](value, declared_type, node["token"])
+                    }
+                    make _ := environment["define"](name, value, mutable)
+                } else {
+                    if (node["kind"] == "register") {
+                        vary value := self["_evaluate"](children[0], environment)
+                        if (not _is_register_number(value)) {
+                            # py-stmt: raise self._error(node.token, "'reg' requires a finite numeric value")
+                        }
+                        make _ := environment["define"](node["value"], value, true, true)
+                    } else {
+                        if (node["kind"] == "morph") {
+                            make concept := MorphConcept(node["value"])
+                            make _ := environment["define"](node["value"], concept)
+                            each role_node in children {
+                                vary metadata := (role_node["metadata"] or {})
+                                if (metadata["get"]("role_kind") == "value") {
+                                    vary role_value := self["_evaluate"](role_node["children"][0], environment)
+                                } else {
+                                    vary role_value := UserFunction(text(node["value"]) ++ "::" ++ text(role_node["value"]), list(metadata["get"]("parameters", [])), role_node["children"][0], environment)
+                                }
+                                # py-assign: concept.roles[role_node.value] = role_value
+                                change _tmp_assign := role_value
+                            }
+                        } else {
+                            if (node["kind"] == "change") {
+                                make _ := environment["change"](node["value"], self["_evaluate"](children[0], environment), node["token"], self["filename"])
+                            } else {
+                                if (node["kind"] == "break") {
+                                    # py-stmt: raise _BreakSignal()
+                                } else {
+                                    if (node["kind"] == "continue") {
+                                        # py-stmt: raise _ContinueSignal()
+                                    } else {
+                                        if (node["kind"] == "match") {
+                                            make subject := self["_evaluate"](children[0], environment)
+                                            vary matched := false
+                                            each case_py in children[slice_range(1, nothing)] {
+                                                vary bindings := self["_match_pattern"](case_py["value"], subject)
+                                                if (bindings == _NO_MATCH) {
+                                                    continue
+                                                }
+                                                make case_children := (case_py["children"] or [])
+                                                if (len(case_children) == 2) {
+                                                    # py-assign: guard, body = case_children
+                                                    change _tmp_assign := case_children
+                                                    make guard := _tmp_assign[0]
+                                                    make body := _tmp_assign[1]
+                                                } else {
+                                                    # py-assign: guard, body = (None, case_children[0])
+                                                    change _tmp_assign := [nothing, case_children[0]]
+                                                    make guard := _tmp_assign[0]
+                                                    make body := _tmp_assign[1]
+                                                }
+                                                make case_environment := Environment(environment)
+                                                each _item in bindings["items"]() {
+                                                    make _ := case_environment["define"](name, self["memory"]["track"](value))
+                                                }
+                                                if ((guard != nothing) and (not self["_truthy"](self["_evaluate"](guard, case_environment)))) {
+                                                    continue
+                                                }
+                                                vary matched := true
+                                                yield self["_execute_block"](body, case_environment)
+                                            }
+                                            if (not matched) {
+                                                # py-stmt: raise self._error(node.token, 'no match case accepted the subject value')
+                                            }
+                                        } else {
+                                            if (node["kind"] == "let_else") {
+                                                vary value := self["_evaluate"](children[0], environment)
+                                                vary bindings := self["_match_pattern"](node["value"], value)
+                                                if (bindings == _NO_MATCH) {
+                                                    make _ := self["_execute_block"](children[1], environment)
+                                                    # py-stmt: raise self._error(node.token, 'let pattern fallback must leave the current function or control flow')
+                                                }
+                                                each _item in bindings["items"]() {
+                                                    make _ := environment["define"](name, self["memory"]["track"](bound_value))
+                                                }
+                                            } else {
+                                                if (node["kind"] == "emit") {
+                                                    make _ := self["output"](self["_display"](self["_evaluate"](children[0], environment)))
+                                                } else {
+                                                    if (node["kind"] == "yield") {
+                                                        vary value := pick(children, self["_evaluate"](children[0], environment), nothing)
+                                                        # py-stmt: raise _ReturnSignal(value)
+                                                    } else {
+                                                        if (node["kind"] == "throw") {
+                                                            vary value := self["_evaluate"](children[0], environment)
+                                                            if isinstance(value, FailureContext) {
+                                                                # py-stmt: raise self._error(node.token, str(value), kind=value.kind, code=value.code, retryable=value.retryable, severity=value.severity, action=value.action)
+                                                            }
+                                                            # py-stmt: raise self._error(node.token, f'thrown: {self._display(value)}')
+                                                        } else {
+                                                            if (node["kind"] == "function") {
+                                                                # py-assign: name, parameters = node.value
+                                                                change _tmp_assign := node["value"]
+                                                                vary name := _tmp_assign[0]
+                                                                make parameters := _tmp_assign[1]
+                                                                vary metadata := (node["metadata"] or {})
+                                                                make _ := environment["define"](name, UserFunction(name, parameters, children[0], environment, dict((metadata["get"]("mood_profile") or {}))))
+                                                            } else {
+                                                                if (node["kind"] == "attempt") {
+                                                                    # py-assign: handler_specs, has_final = node.value
+                                                                    change _tmp_assign := node["value"]
+                                                                    make handler_specs := _tmp_assign[0]
+                                                                    make has_final := _tmp_assign[1]
+                                                                    make handlers := []
+                                                                    each _item in enumerate(handler_specs) {
+                                                                        make _ := handlers["append"]([kind, name, children[(index + 1)]])
+                                                                    }
+                                                                    make final_block := pick(has_final, children[(-1)], nothing)
+                                                                    # py-try
+                                                                    # py-try
+                                                                    yield self["_execute_block"](children[0], environment)
+                                                                    # py-except ExecutionLimitError
+                                                                    # py-stmt: raise
+                                                                    # py-except ReaperRuntimeError
+                                                                    make selected := next("(item for item in handlers if item[0] is None or item[0] == error.kind)", nothing)
+                                                                    if (selected == nothing) {
+                                                                        # py-stmt: raise
+                                                                    }
+                                                                    # py-assign: _kind, recover_name, recover_block = selected
+                                                                    change _tmp_assign := selected
+                                                                    make _kind := _tmp_assign[0]
+                                                                    make recover_name := _tmp_assign[1]
+                                                                    make recover_block := _tmp_assign[2]
+                                                                    make recovery_scope := Environment(environment)
+                                                                    make _ := recovery_scope["define"](recover_name, error["as_failure_context"]())
+                                                                    yield self["_execute_block"](recover_block, recovery_scope)
+                                                                    # py-finally
+                                                                    if (final_block != nothing) {
+                                                                        make _ := self["_execute_block"](final_block, environment)
+                                                                    }
+                                                                } else {
+                                                                    if (node["kind"] == "when") {
+                                                                        if self["_truthy"](self["_evaluate"](children[0], environment)) {
+                                                                            yield self["_execute_block"](children[1], environment)
+                                                                        }
+                                                                        if (len(children) == 3) {
+                                                                            yield self["_execute_block"](children[2], environment)
+                                                                        }
+                                                                    } else {
+                                                                        if (node["kind"] == "each") {
+                                                                            make values := self["_evaluate"](children[0], environment)
+                                                                            make is_stream := isinstance(values, StreamValue)
+                                                                            if is_stream {
+                                                                                vary iterator := values["iter_fused"]()
+                                                                            } else {
+                                                                                if (not isinstance(values, [list, tuple, str, range])) {
+                                                                                    # py-stmt: raise self._error(node.token, "'each' needs a list, text, range, or Stream")
+                                                                                }
+                                                                                make _ := self["_check_collection_size"](values, node["token"])
+                                                                                vary iterator := iter(values)
+                                                                            }
+                                                                            vary result := nothing
+                                                                            each value in iterator {
+                                                                                if (not is_stream) {
+                                                                                    make _ := self["_tick"](node["token"])
+                                                                                }
+                                                                                make scope := Environment(environment)
+                                                                                make _ := scope["define"](node["value"], value)
+                                                                                # py-try
+                                                                                vary result := self["_execute_block"](children[1], scope)
+                                                                                # py-except _ContinueSignal
+                                                                                continue
+                                                                                # py-except _BreakSignal
+                                                                                break
+                                                                            }
+                                                                            yield result
+                                                                        } else {
+                                                                            if (node["kind"] == "while") {
+                                                                                vary result := nothing
+                                                                                while self["_truthy"](self["_evaluate"](children[0], environment)) {
+                                                                                    make _ := self["_tick"](node["token"])
+                                                                                    # py-try
+                                                                                    vary result := self["_execute_block"](children[1], environment)
+                                                                                    # py-except _ContinueSignal
+                                                                                    continue
+                                                                                    # py-except _BreakSignal
+                                                                                    break
+                                                                                }
+                                                                                yield result
+                                                                            } else {
+                                                                                if (node["kind"] == "expression") {
+                                                                                    yield self["_evaluate"](children[0], environment)
+                                                                                } else {
+                                                                                    if (node["kind"] == "block") {
+                                                                                        yield self["_execute_block"](node, environment)
+                                                                                    } else {
+                                                                                        # py-stmt: raise self._error(node.token, f"unknown statement kind '{node.kind}'")
+                                                                                    }
+                                                                                }
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    yield nothing
+}
+
+craft Interpreter___observe_pipeline_stage(self, parent, target, before, after) {
+    # Report the already-computed pipeline stage without re-evaluating it.
+    make observer := self["pipeline_observer"]
+    if (observer == nothing) {
+        yield nothing
+    }
+    make stage_node := pick(((target["kind"] == "call") and target["children"]), target["children"][0], target)
+    make token := (getattr(stage_node, "token", nothing) or target["token"])
+    vary stage_name := getattr(stage_node, "value", nothing)
+    if ((not isinstance(stage_name, str)) or (not stage_name)) {
+        change stage_name := "<dynamic>"
+    }
+    make stage_id := text(self["filename"]) ++ ":" ++ text(getattr(token, "line", 1)) ++ ":" ++ text(getattr(token, "column", 1)) ++ ":" ++ text(stage_name)
+    # py-try
+    make _ := observer(stage_id, stage_name, before, after, token, tuple(self["call_stack"]))
+    # py-except Exception
+    yield nothing
+}
+
+craft Interpreter___evaluate(self, node, environment) {
+    # py-assign: self._current_environment = environment
+    vary _tmp_assign := environment
+    # py-assign: self._active_span = node.span
+    change _tmp_assign := node["span"]
+    make _ := self["_tick"](node["token"])
+    make children := (node["children"] or [])
+    if (node["kind"] == "literal") {
+        yield node["value"]
+    }
+    if (node["kind"] == "name") {
+        yield environment["get"](node["value"])
+    }
+    if (node["kind"] == "list") {
+        if (len(children) > self["max_collection_items"]) {
+            # py-stmt: raise self._error(node.token, f'collection item limit ({self.max_collection_items}) exceeded')
+        }
+        yield self["memory"]["track"]("[self._evaluate(item, environment) for item in children]")
+    }
+    if (node["kind"] == "map") {
+        make item_count := (len(children) // 2)
+        if (item_count > self["max_collection_items"]) {
+            # py-stmt: raise self._error(node.token, f'collection item limit ({self.max_collection_items}) exceeded')
+        }
+        vary result := {}
+        each offset in range(0, len(children), 2) {
+            make key := self["_evaluate"](children[offset], environment)
+            vary value := self["_evaluate"](children[(offset + 1)], environment)
+            # py-try
+            # py-assign: result[key] = value
+            change _tmp_assign := value
+            # py-except TypeError
+            # py-stmt: raise self._error(node.token, f'dictionary key is not hashable: {error}') from error
+        }
+        yield self["memory"]["track"](result)
+    }
+    if (node["kind"] == "member") {
+        make owner := self["_evaluate"](children[0], environment)
+        # py-try
+        yield zdmo_member(owner, node["value"], self["steps"])
+        # py-except KeyError
+        # py-stmt: raise self._error(node.token, f"unknown member '{node.value}'") from error
+    }
+    if (node["kind"] == "index") {
+        make collection := self["_evaluate"](children[0], environment)
+        make index := self["_evaluate"](children[1], environment)
+        # py-try
+        if isinstance(collection, dict) {
+            yield collection[index]
+        }
+        if (isinstance(index, bool) or (not isinstance(index, int))) {
+            # py-stmt: raise TypeError('sequence indexes must be whole numbers')
+        }
+        yield collection[index]
+        # py-except (IndexError, KeyError, TypeError)
+        # py-stmt: raise self._error(node.token, f'cannot read this index: {error}') from error
+    }
+    if (node["kind"] == "unary") {
+        if (node["value"] == ":++") {
+            make target := children[0]
+            if (target["kind"] != "name") {
+                # py-stmt: raise self._error(node.token, "':++' expects a mutable variable name")
+            }
+            make current := environment["get"](target["value"])
+            if (not self["_is_number"](current)) {
+                # py-stmt: raise self._error(node.token, "':++' expects a numeric variable")
+            }
+            make incremented := (current + 1)
+            if (isinstance(incremented, float) and (not math["isfinite"](incremented))) {
+                # py-stmt: raise self._error(node.token, "':++' produced a non-finite number")
+            }
+            make _ := environment["change"](target["value"], incremented)
+            yield incremented
+        }
+        vary value := self["_evaluate"](children[0], environment)
+        yield self["_unary"](node["value"], value, node["token"])
+    }
+    if (node["kind"] == "call") {
+        vary callee := self["_evaluate"](children[0], environment)
+        vary arguments := "[self._evaluate(arg, environment) for arg in children[1:]]"
+        yield self["_call"](callee, arguments, node["token"])
+    }
+    if (node["kind"] == "binary") {
+        make operator := node["value"]
+        make left := self["_evaluate"](children[0], environment)
+        if (operator == "AND") {
+            yield pick(self["_truthy"](left), self["_evaluate"](children[1], environment), left)
+        }
+        if (operator == "OR") {
+            yield pick(self["_truthy"](left), left, self["_evaluate"](children[1], environment))
+        }
+        if (operator == "??") {
+            yield pick((left != nothing), left, self["_evaluate"](children[1], environment))
+        }
+        if (operator == "::") {
+            vary right := children[1]
+            if isinstance(left, MorphConcept) {
+                if (right["kind"] == "name") {
+                    # py-try
+                    yield left["resolve"](right["value"])
+                    # py-except MorphRoleError
+                    # py-stmt: raise self._error(node.token, str(error)) from error
+                }
+                if ((right["kind"] == "call") and right["children"] and (right["children"][0]["kind"] == "name")) {
+                    make role_name := right["children"][0]["value"]
+                    # py-try
+                    make role_value := left["resolve"](role_name)
+                    # py-except MorphRoleError
+                    # py-stmt: raise self._error(node.token, str(error)) from error
+                    vary arguments := "[self._evaluate(arg, environment) for arg in right.children[1:]]"
+                    vary result := self["_call"](role_value, arguments, node["token"])
+                    make _ := self["_observe_pipeline_stage"](node, right, left, result)
+                    yield result
+                }
+                # py-stmt: raise self._error(node.token, 'a morph role must be selected by name or called by role name')
+            }
+            if (right["kind"] == "call") {
+                vary callee := self["_evaluate"](right["children"][0], environment)
+                vary arguments := "[self._evaluate(arg, environment) for arg in right.children[1:]]"
+            } else {
+                # py-assign: callee, arguments = (self._evaluate(right, environment), [])
+                change _tmp_assign := [self["_evaluate"](right, environment), []]
+                vary callee := _tmp_assign[0]
+                vary arguments := _tmp_assign[1]
+            }
+            vary result := self["_call"](callee, [left, arguments], node["token"])
+            make _ := self["_observe_pipeline_stage"](node, right, left, result)
+            yield result
+        }
+        vary right := self["_evaluate"](children[1], environment)
+        yield self["_binary"](operator, left, right, node["token"])
+    }
+    # py-stmt: raise self._error(node.token, f"unknown expression kind '{node.kind}'")
+}
+
+craft Interpreter___unary(self, operator, value, token) {
+    if (operator == "NOT") {
+        yield (not self["_truthy"](value))
+    }
+    if ((operator == "-") and self["_is_number"](value)) {
+        if isinstance(value, FixedInteger) {
+            if value["type_name"]["startswith"]("u") {
+                # py-stmt: raise self._error(token, f"unary '-' is not valid for {value.type_name}")
+            }
+            make result := (-int(value))
+            if (not fixed_integer_fits(result, value["type_name"])) {
+                # py-stmt: raise self._error(token, f"unary '-' overflows {value.type_name}")
+            }
+            yield FixedInteger(result, value["type_name"])
+        }
+        yield (-value)
+    }
+    # py-stmt: raise self._error(token, "unary '-' expects a number")
+}
+
+craft Interpreter___binary(self, operator, left, right, token) {
+    vary fixed_type := pick(isinstance(left, FixedInteger), left["type_name"], nothing)
+    if isinstance(right, FixedInteger) {
+        if ((fixed_type != nothing) and (fixed_type != right["type_name"])) {
+            # py-stmt: raise self._error(token, f'cannot mix fixed-width integers {fixed_type} and {right.type_name}')
+        }
+        change fixed_type := right["type_name"]
+    }
+    if (operator == "..") {
+        if ((type(left) != int) or (type(right) != int)) {
+            # py-stmt: raise self._error(token, "'...' inclusive ranges require whole-number bounds")
+        }
+        make item_count := (abs((right - left)) + 1)
+        if (item_count > self["max_collection_items"]) {
+            # py-stmt: raise self._error(token, f'range item limit ({self.max_collection_items}) exceeded')
+        }
+        yield pick((left <= right), range(left, (right + 1)), range(left, (right - 1), (-1)))
+    }
+    if (operator == "==") {
+        yield self["_equal"](left, right)
+    }
+    if (operator == "!=") {
+        yield (not self["_equal"](left, right))
+    }
+    if (operator == "IN") {
+        if isinstance(right, [list, tuple, str, range, dict]) {
+            # py-try
+            yield (left in right)
+            # py-except TypeError
+            # py-stmt: raise self._error(token, f'membership check failed: {error}') from error
+        }
+        # py-stmt: raise self._error(token, "'in' expects a list, map, text, or range on the right")
+    }
+    if (operator == "++") {
+        if (isinstance(left, str) and isinstance(right, str)) {
+            if ((len(left) + len(right)) > self["max_text_length"]) {
+                # py-stmt: raise self._error(token, f'text length limit ({self.max_text_length}) exceeded')
+            }
+            yield (left + right)
+        }
+        # py-stmt: raise self._error(token, "'++' joins text values; convert other values with text()")
+    }
+    if (operator == "++:") {
+        if ((not isinstance(left, list)) or (not isinstance(right, list))) {
+            # py-stmt: raise self._error(token, "'++:' concatenates two lists")
+        }
+        if ((len(left) + len(right)) > self["max_collection_items"]) {
+            # py-stmt: raise self._error(token, f'collection item limit ({self.max_collection_items}) exceeded')
+        }
+        yield [left, right]
+    }
+    if (operator in ["<", "<=", ">", ">="]) {
+        make compatible := ((self["_is_number"](left) and self["_is_number"](right)) or ((type(left) == str) and (type(right) == str)))
+        if (not compatible) {
+            # py-stmt: raise self._error(token, f"'{operator}' needs two numbers or two text values")
+        }
+        yield {"<": (left < right), "<=": (left <= right), ">": (left > right), ">=": (left >= right)}[operator]
+    }
+    if (operator in ["+", "-", "*", "/", "//", "%", "**"]) {
+        if (not (self["_is_number"](left) and self["_is_number"](right))) {
+            # py-stmt: raise self._error(token, f"'{operator}' needs two numbers")
+        }
+        change fixed_type := nothing
+        make left_fixed := isinstance(left, FixedInteger)
+        make right_fixed := isinstance(right, FixedInteger)
+        if (left_fixed and right_fixed) {
+            if (left["type_name"] != right["type_name"]) {
+                # py-stmt: raise self._error(token, 'fixed-width arithmetic requires matching operand types')
+            }
+            change fixed_type := left["type_name"]
+        } else {
+            if (left_fixed and (type(right) == int)) {
+                change fixed_type := left["type_name"]
+                if (not fixed_integer_fits(right, fixed_type)) {
+                    # py-stmt: raise self._error(token, f'integer literal is outside the {fixed_type} range')
+                }
+            } else {
+                if (right_fixed and (type(left) == int)) {
+                    change fixed_type := right["type_name"]
+                    if (not fixed_integer_fits(left, fixed_type)) {
+                        # py-stmt: raise self._error(token, f'integer literal is outside the {fixed_type} range')
+                    }
+                }
+            }
+        }
+        if ((operator in ["/", "//", "%"]) and (right == 0)) {
+            # py-stmt: raise self._error(token, 'division by zero')
+        }
+        if ((fixed_type != nothing) and (operator == "**")) {
+            make exponent := int(right)
+            if (exponent < 0) {
+                # py-stmt: raise self._error(token, f'negative exponent is not supported for {fixed_type}')
+            }
+            vary base := int(left)
+            vary result := 1
+            vary remaining := exponent
+            while remaining {
+                if bin_op("BitAnd", remaining, 1) {
+                    change result := (result * base)
+                    if (not fixed_integer_fits(result, fixed_type)) {
+                        # py-stmt: raise self._error(token, f'numeric result overflows {fixed_type}')
+                    }
+                }
+                # py-aug: remaining >>= 1
+                if remaining {
+                    change base := (base * base)
+                    if (not fixed_integer_fits(base, fixed_type)) {
+                        # py-stmt: raise self._error(token, f'numeric result overflows {fixed_type}')
+                    }
+                }
+            }
+            yield FixedInteger(result, fixed_type)
+        }
+        # py-try
+        vary result := {"+": "lambda: left + right", "-": "lambda: left - right", "*": "lambda: left * right", "/": "lambda: left / right", "//": "lambda: left // right", "%": "lambda: left % right", "**": "lambda: left ** right"}[operator]()
+        # py-except (ArithmeticError, ValueError, TypeError)
+        # py-stmt: raise self._error(token, f'numeric operation failed: {error}') from error
+        if ((not isinstance(result, [int, float])) or isinstance(result, bool)) {
+            # py-stmt: raise self._error(token, 'numeric operations must produce real numbers')
+        }
+        if (isinstance(result, float) and (not math["isfinite"](result))) {
+            # py-stmt: raise self._error(token, 'numeric result is not finite')
+        }
+        if ((fixed_type != nothing) and (operator != "/") and (not isinstance(result, float))) {
+            if (not fixed_integer_fits(result, fixed_type)) {
+                # py-assign: minimum, _maximum = fixed_integer_bounds(fixed_type)
+                vary _tmp_assign := fixed_integer_bounds(fixed_type)
+                make minimum := _tmp_assign[0]
+                make _maximum := _tmp_assign[1]
+                make direction := pick((result < minimum), "underflows", "overflows")
+                # py-stmt: raise self._error(token, f'numeric result {direction} {fixed_type}')
+            }
+            yield FixedInteger(result, fixed_type)
+        }
+        yield result
+    }
+    # py-stmt: raise self._error(token, f"unknown operator '{operator}'")
+}
+
+craft Interpreter___call(self, callee, arguments, token) {
+    if isinstance(callee, FunctionAdapter) {
+        if (callee["kind"] == "partial") {
+            yield self["_call"](callee["function"], [callee["bound"], arguments], token)
+        }
+        if (callee["kind"] in ["compose", "pipe"]) {
+            make functions := callee["functions"]
+            if (not functions) {
+                yield pick((len(arguments) == 1), arguments[0], arguments)
+            }
+            make order := pick((callee["kind"] == "compose"), reversed(functions), functions)
+            vary value := arguments
+            each _item in enumerate(order) {
+                vary value := self["_call"](function, pick((index == 0), value, [value]), token)
+            }
+            yield value
+        }
+        if (callee["kind"] == "curry") {
+            make combined := [callee["bound"], arguments]
+            if (len(combined) < (callee["arity"] or 0)) {
+                yield FunctionAdapter("curry", callee["function"], combined, callee["arity"])
+            }
+            if (len(combined) != callee["arity"]) {
+                # py-stmt: raise self._error(token, f'curried function expects {callee.arity} total arguments, got {len(combined)}')
+            }
+            yield self["_call"](callee["function"], list(combined), token)
+        }
+        if (callee["kind"] == "memo") {
+            # py-try
+            make key := tuple("(_freeze_memo_value(item) for item in arguments)")
+            # py-except TypeError
+            # py-stmt: raise self._error(token, str(error)) from error
+            make now := time["monotonic"]()
+            make cached := callee["cache"]["get"](key)
+            if (cached != nothing) {
+                # py-assign: expires, value = cached
+                vary _tmp_assign := cached
+                make expires := _tmp_assign[0]
+                vary value := _tmp_assign[1]
+                if ((expires == nothing) or (expires > now)) {
+                    yield value
+                }
+                make _ := callee["cache"]["pop"](key, nothing)
+            }
+            vary value := self["_call"](callee["function"], arguments, token)
+            if (len(callee["cache"]) >= callee["max_entries"]) {
+                make _ := callee["cache"]["pop"](next(iter(callee["cache"])))
+            }
+            make expires := pick((callee["ttl_seconds"] == nothing), nothing, (now + callee["ttl_seconds"]))
+            # py-assign: callee.cache[key] = (expires, value)
+            vary _tmp_assign := [expires, value]
+            yield value
+        }
+        # py-stmt: raise self._error(token, f"unknown function adapter '{callee.kind}'")
+    }
+    if isinstance(callee, Builtin) {
+        make valid := ((len(arguments) >= callee["minimum"]) and ((callee["maximum"] == nothing) or (len(arguments) <= callee["maximum"])))
+        if (not valid) {
+            make expected := pick((callee["minimum"] == callee["maximum"]), str(callee["minimum"]), pick((callee["maximum"] == nothing), "at least " ++ text(callee["minimum"]), text(callee["minimum"]) ++ ".." ++ text(callee["maximum"])))
+            # py-stmt: raise self._error(token, f'{callee.name}() expects {expected} arguments, got {len(arguments)}')
+        }
+        make previous_token := self["_active_token"]
+        # py-assign: self._active_token = token
+        vary _tmp_assign := token
+        # py-try
+        yield self["memory"]["track"](callee["callback"]())
+        # py-except ReaperRuntimeError
+        # py-stmt: raise
+        # py-except (TypeError, ValueError, OverflowError)
+        # py-stmt: raise self._error(token, f'{callee.name}(): {error}') from error
+        # py-finally
+        # py-assign: self._active_token = previous_token
+        vary _tmp_assign := previous_token
+    }
+    if isinstance(callee, NativeFunction) {
+        # py-try
+        yield self["memory"]["track"](callee())
+        # py-except (TypeError, ValueError, OSError, RuntimeError)
+        # py-stmt: raise self._error(token, f'native call {callee.symbol} failed: {error}') from error
+    }
+    if getattr(callee, "__reaper_bytecode__", false) {
+        if (self["_active_vm"] == nothing) {
+            # py-stmt: raise self._error(token, 'bytecode function called outside the virtual machine')
+        }
+        yield self["memory"]["track"](self["_active_vm"]["call_function"](callee, arguments, token))
+    }
+    if isinstance(callee, UserFunction) {
+        if (len(arguments) != len(callee["parameters"])) {
+            # py-stmt: raise self._error(token, f'{callee.name}() expects {len(callee.parameters)} arguments, got {len(arguments)}')
+        }
+        if (self["call_depth"] >= self["max_call_depth"]) {
+            # py-stmt: raise self._error(token, f'call-depth limit ({self.max_call_depth}) exceeded')
+        }
+        make local := Environment(callee["closure"])
+        each _item in zip(callee["parameters"], arguments) {
+            make _ := local["define"](name, value)
+        }
+        # py-aug: self.call_depth += 1
+        make _ := self["call_stack"]["append"](callee["name"])
+        # py-try
+        # py-try
+        make result := self["memory"]["track"](self["_execute_block"](callee["body"], local, false))
+        # py-except _ReturnSignal
+        yield self["memory"]["track"](signal["value"])
+        # py-except _ContinueSignal
+        # py-stmt: raise self._error(token, 'continue cannot cross a function boundary') from signal
+        yield self["_enforce_mood_contract"](callee["name"], callee["mood"], result, token)
+        # py-finally
+        make _ := self["call_stack"]["pop"]()
+        # py-aug: self.call_depth -= 1
+    }
+    # py-stmt: raise self._error(token, 'this value cannot be called')
+}
+
+craft Interpreter___install_builtins(self) {
+    craft register(name, callback, minimum, maximum) {
+        if (name in self["globals"]["values"]) {
+            yield nothing
+        }
+        make _ := self["globals"]["define"](name, Builtin(name, callback, minimum, maximum))
+    }
+
+    craft max_or(left, right) {
+        if (isinstance(left, bool) or isinstance(right, bool)) {
+            # py-stmt: raise TypeError('max_or() expects comparable non-boolean values')
+        }
+        # py-try
+        yield pick((left >= right), left, right)
+        # py-except TypeError
+        # py-stmt: raise TypeError('max_or() arguments must be mutually comparable') from error
+    }
+
+    craft analysis_empty() {
+        yield {"total_lines": 0, "valid_lines": 0, "malformed_lines": 0, "server_errors": 0, "by_service": {}}
+    }
+
+    make _ := register("maza_status", self["maza"]["status"], 1, 1)
+    make _ := register("maza_links", self["maza"]["links"], 0, 0)
+    make _ := register("maza_refresh", self["maza"]["refresh"], 1, 1)
+    make _ := register("maza_detach", self["maza"]["detach"], 1, 1)
+    craft require_failure_context(value) {
+        if (not isinstance(value, FailureContext)) {
+            # py-stmt: raise TypeError('expected a failure value bound by a recover clause')
+        }
+        yield value
+    }
+
+    craft raise_failure(kind, message) {
+        make spec := FAILURE_KINDS[kind]
+        make token := (self["_active_token"] or Token("BUILTIN", kind, 1, 1))
+        # py-stmt: raise self._error(token, f'{kind}: {self._display(message)}', kind=kind, code=spec['code'], retryable=spec['retryable'], severity=spec['severity'], action=spec['action'])
+    }
+
+    each failure_kind in FAILURE_KINDS {
+        make _ := register(failure_kind, "lambda message, selected=failure_kind: raise_failure(selected, message)", 1, 1)
+    }
+    make _ := register("error_kind", "lambda value: require_failure_context(value).kind", 1, 1)
+    make _ := register("error_code", "lambda value: require_failure_context(value).code", 1, 1)
+    make _ := register("error_retryable", "lambda value: require_failure_context(value).retryable", 1, 1)
+    make _ := register("error_severity", "lambda value: require_failure_context(value).severity", 1, 1)
+    make _ := register("error_action", "lambda value: require_failure_context(value).action", 1, 1)
+    craft make_stream(value) {
+        make source := sequence(value)
+        make token := (self["_active_token"] or Token("BUILTIN", "stream", 1, 1))
+        yield StreamValue(source, self["max_collection_items"], "lambda: self._tick(token)")
+    }
+
+    craft sequence(value) {
+        if (not isinstance(value, [list, tuple, str, range])) {
+            # py-stmt: raise TypeError('expected a list, text, or range')
+        }
+        # py-try
+        make size := len(value)
+        # py-except OverflowError
+        # py-stmt: raise ValueError('collection length exceeds interpreter limits') from error
+        if (size > self["max_collection_items"]) {
+            # py-stmt: raise ValueError(f'collection item limit ({self.max_collection_items}) exceeded')
+        }
+        yield value
+    }
+
+    craft make_stream(value) {
+        yield StreamValue(sequence(value), self["max_collection_items"])
+    }
+
+    craft push(values, item) {
+        change values := sequence(values)
+        if (len(values) >= self["max_collection_items"]) {
+            # py-stmt: raise ValueError(f'collection item limit ({self.max_collection_items}) exceeded')
+        }
+        yield [values, item]
+    }
+
+    craft concat() {
+        if (not values) {
+            yield ""
+        }
+        if all("(isinstance(value, str) for value in values)") {
+            vary total := sum("(len(value) for value in values)")
+            if (total > self["max_text_length"]) {
+                # py-stmt: raise ValueError(f'text length limit ({self.max_text_length}) exceeded')
+            }
+            yield ""["join"](values)
+        }
+        if all("(isinstance(value, (list, tuple, range)) for value in values)") {
+            make checked := "[sequence(value) for value in values]"
+            vary total := sum("(len(value) for value in checked)")
+            if (total > self["max_collection_items"]) {
+                # py-stmt: raise ValueError(f'collection item limit ({self.max_collection_items}) exceeded')
+            }
+            yield "[item for value in checked for item in value]"
+        }
+        # py-stmt: raise TypeError('concat() expects only text values or only sequences')
+    }
+
+    craft join(separator, values) {
+        if (not isinstance(separator, str)) {
+            # py-stmt: raise TypeError('join() separator must be text')
+        }
+        change values := sequence(values)
+        if ((not isinstance(values, [list, tuple, range])) or any("(not isinstance(item, str) for item in values)")) {
+            # py-stmt: raise TypeError('join() expects a sequence containing only text values')
+        }
+        make result := separator["join"](values)
+        if (len(result) > self["max_text_length"]) {
+            # py-stmt: raise ValueError(f'text length limit ({self.max_text_length}) exceeded')
+        }
+        yield result
+    }
+
+    craft extend(values, additions) {
+        change values := sequence(values)
+        change additions := sequence(additions)
+        make total := (len(values) + len(additions))
+        if (total > self["max_collection_items"]) {
+            # py-stmt: raise ValueError(f'collection item limit ({self.max_collection_items}) exceeded')
+        }
+        yield [values, additions]
+    }
+
+    craft bounded_range() {
+        yield sequence(self["_range"]())
+    }
+
+    craft make_stream(values) {
+        change values := sequence(values)
+        make token := Token("BUILTIN", "stream", 1, 1)
+        yield StreamValue(values, self["max_collection_items"], "lambda: self._tick(token)")
+    }
+
+    craft bounded_size(value) {
+        if (not isinstance(value, [str, list, tuple, dict, range])) {
+            # py-stmt: raise TypeError('expected text, list, map, or range')
+        }
+        # py-try
+        make size := len(value)
+        # py-except OverflowError
+        # py-stmt: raise ValueError('collection length exceeds interpreter limits') from error
+        if (size > self["max_collection_items"]) {
+            # py-stmt: raise ValueError(f'collection item limit ({self.max_collection_items}) exceeded')
+        }
+        yield size
+    }
+
+    craft record_fields(value) {
+        if isinstance(value, dict) {
+            yield value
+        }
+        # py-try
+        make fields := object["__getattribute__"](value, "__dict__")
+        # py-except (AttributeError, TypeError)
+        # py-stmt: raise TypeError('expected a map or an object with instance fields') from error
+        if (not isinstance(fields, dict)) {
+            # py-stmt: raise TypeError('record instance fields must be a map')
+        }
+        yield fields
+    }
+
+    craft is_record(value) {
+        if isinstance(value, dict) {
+            yield true
+        }
+        # py-try
+        make fields := object["__getattribute__"](value, "__dict__")
+        # py-except (AttributeError, TypeError)
+        yield false
+        yield isinstance(fields, dict)
+    }
+
+    craft map_has_key(value, key) {
+        if (not isinstance(key, str)) {
+            # py-stmt: raise TypeError('has_key() key must be text')
+        }
+        yield (key in record_fields(value))
+    }
+
+    craft map_get(value, key, default) {
+        if (not isinstance(key, str)) {
+            # py-stmt: raise TypeError('get() key must be text')
+        }
+        yield record_fields(value)["get"](key, default)
+    }
+
+    craft _map_key(key) {
+        # py-try
+        make _ := hash(key)
+        # py-except TypeError
+        # py-stmt: raise TypeError('map key must be hashable') from error
+        yield key
+    }
+
+    craft map_keys(value) {
+        yield list(record_fields(value)["keys"]())
+    }
+
+    craft map_values_list(value) {
+        yield list(record_fields(value)["values"]())
+    }
+
+    craft map_entries(value) {
+        yield "[[key, item] for key, item in record_fields(value).items()]"
+    }
+
+    craft map_put(value, key, item) {
+        make result := dict(record_fields(value))
+        # py-assign: result[_map_key(key)] = item
+        vary _tmp_assign := item
+        if (len(result) > self["max_collection_items"]) {
+            # py-stmt: raise ValueError(f'collection item limit ({self.max_collection_items}) exceeded')
+        }
+        yield result
+    }
+
+    craft map_merge(left, right) {
+        make result := dict(record_fields(left))
+        make _ := result["update"](record_fields(right))
+        if (len(result) > self["max_collection_items"]) {
+            # py-stmt: raise ValueError(f'collection item limit ({self.max_collection_items}) exceeded')
+        }
+        yield result
+    }
+
+    craft map_pick(value, keys) {
+        make source := record_fields(value)
+        make selected := sequence(keys)
+        yield "{key: source[key] for key in selected if key in source}"
+    }
+
+    craft map_omit(value, keys) {
+        make result := dict(record_fields(value))
+        make remove := pick(isinstance(keys, [list, tuple, range]), sequence(keys), [keys])
+        each key in remove {
+            make _ := result["pop"](key, nothing)
+        }
+        yield result
+    }
+
+    craft map_from_entries(entries) {
+        make result := {}
+        each entry in sequence(entries) {
+            make pair := sequence(entry)
+            if (len(pair) != 2) {
+                # py-stmt: raise ValueError('from_entries() items must be a key, value pair')
+            }
+            # py-assign: result[_map_key(pair[0])] = pair[1]
+            vary _tmp_assign := pair[1]
+            if (len(result) > self["max_collection_items"]) {
+                # py-stmt: raise ValueError(f'collection item limit ({self.max_collection_items}) exceeded')
+            }
+        }
+        yield result
+    }
+
+    craft map_new() {
+        yield {}
+    }
+
+    craft map_alter(value, key, item) {
+        if (not isinstance(key, str)) {
+            # py-stmt: raise TypeError('map key must be text')
+        }
+        make result := dict(record_fields(value))
+        # py-assign: result[key] = item
+        vary _tmp_assign := item
+        if (len(result) > self["max_collection_items"]) {
+            # py-stmt: raise ValueError(f'collection item limit ({self.max_collection_items}) exceeded')
+        }
+        yield result
+    }
+
+    craft map_values_transform(value, function) {
+        make _ := callback(function)
+        make token := (self["_active_token"] or Token("BUILTIN", "map_values", 1, 1))
+        make source := record_fields(value)
+        yield "{key: self._call(function, [key, item], token) for key, item in source.items()}"
+    }
+
+    craft split_limit(value, separator, limit) {
+        if ((not isinstance(value, str)) or (not isinstance(separator, str))) {
+            # py-stmt: raise TypeError('split_limit() expects text and a text separator')
+        }
+        if (not separator) {
+            # py-stmt: raise ValueError('split_limit() separator cannot be empty')
+        }
+        make maximum := to_integer(limit)
+        if ((maximum < 0) or (maximum > self["max_collection_items"])) {
+            # py-stmt: raise ValueError('split_limit() limit is outside the configured collection bound')
+        }
+        make parts := value["split"](separator, maximum)
+        if (len(parts) > self["max_collection_items"]) {
+            # py-stmt: raise ValueError(f'collection item limit ({self.max_collection_items}) exceeded')
+        }
+        yield parts
+    }
+
+    craft value_kind(value) {
+        yield pick(is_record(value), "map", self["_kind"](value))
+    }
+
+    craft to_integer(value, fallback) {
+        # py-try
+        if isinstance(value, bool) {
+            # py-stmt: raise TypeError('booleans are not integers')
+        }
+        if isinstance(value, int) {
+            yield value
+        }
+        if isinstance(value, float) {
+            if ((not math["isfinite"](value)) or (not value["is_integer"]())) {
+                # py-stmt: raise ValueError('number must be a finite whole number')
+            }
+            yield int(value)
+        }
+        if isinstance(value, str) {
+            make source := value["strip"]()
+            make digits := pick((source[slice_range(0, 1)] in ["+", "-"]), source[slice_range(1, nothing)], source)
+            if ((not digits) or (not digits["isascii"]()) or (not digits["isdigit"]())) {
+                # py-stmt: raise ValueError('expected ASCII decimal digits')
+            }
+            yield int(source, 10)
+        }
+        # py-stmt: raise TypeError('expected a whole number or decimal integer text')
+        # py-except (TypeError, ValueError, OverflowError)
+        if (fallback != nothing) {
+            yield to_integer(fallback)
+        }
+        # py-stmt: raise
+    }
+
+    craft is_finite_value(value) {
+        if isinstance(value, bool) {
+            yield false
+        }
+        if isinstance(value, int) {
+            yield true
+        }
+        yield (isinstance(value, float) and math["isfinite"](value))
+    }
+
+    craft to_int_value(value) {
+        if isinstance(value, bool) {
+            # py-stmt: raise TypeError('to_int() does not accept booleans')
+        }
+        if isinstance(value, int) {
+            yield value
+        }
+        if isinstance(value, float) {
+            if ((not math["isfinite"](value)) or (not value["is_integer"]())) {
+                # py-stmt: raise ValueError('to_int() expects a finite whole number')
+            }
+            yield int(value)
+        }
+        if isinstance(value, str) {
+            make source := value["strip"]()
+            make digits := pick((source[slice_range(0, 1)] in ["+", "-"]), source[slice_range(1, nothing)], source)
+            if ((not digits) or (not digits["isascii"]()) or (not digits["isdigit"]())) {
+                # py-stmt: raise ValueError('expected ASCII decimal digits')
+            }
+            if (len(digits) > 4096) {
+                # py-stmt: raise ValueError('integer text exceeds the 4096-digit limit')
+            }
+            yield int(source, 10)
+        }
+        # py-stmt: raise TypeError('to_int() expects a whole number or decimal text')
+    }
+
+    craft to_float_value(value) {
+        if isinstance(value, bool) {
+            # py-stmt: raise TypeError('to_float() does not accept booleans')
+        }
+        if isinstance(value, [int, float]) {
+            # py-try
+            vary converted := float(value)
+            # py-except OverflowError
+            # py-stmt: raise ValueError('to_float() expects a finite number') from error
+        } else {
+            if isinstance(value, str) {
+                make source := value["strip"]()
+                if ((not source) or (len(source) > 4096)) {
+                    # py-stmt: raise ValueError('text is empty or exceeds the 4096-character numeric limit')
+                }
+                # py-try
+                vary converted := float(source)
+                # py-except ValueError
+                # py-stmt: raise ValueError('text must contain a valid decimal number') from error
+            } else {
+                # py-stmt: raise TypeError('to_float() expects a number or decimal text')
+            }
+        }
+        if (not math["isfinite"](converted)) {
+            # py-stmt: raise ValueError('to_float() expects a finite number')
+        }
+        yield converted
+    }
+
+    craft parse_rfc3339_value(value) {
+        if (not isinstance(value, str)) {
+            # py-stmt: raise TypeError('parse_rfc3339() expects text')
+        }
+        make pattern := "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})"
+        if (re["fullmatch"](pattern, value) == nothing) {
+            # py-stmt: raise ValueError('timestamp must be RFC 3339 with an explicit timezone and at most six fractional digits')
+        }
+        make normalized := pick(value["endswith"]("Z"), (value[slice_range(0, (-1))] + "+00:00"), value)
+        # py-try
+        make parsed := datetime["fromisoformat"](normalized)
+        # py-except ValueError
+        # py-stmt: raise ValueError('timestamp is not a valid calendar date and time') from error
+        if ((parsed["tzinfo"] == nothing) or (parsed["utcoffset"]() == nothing)) {
+            # py-stmt: raise ValueError('timestamp must include an explicit timezone')
+        }
+        yield parsed
+    }
+
+    craft parse_result(function, value) {
+        # py-try
+        yield result_profile["ok"](function(value))
+        # py-except (TypeError, ValueError, OverflowError)
+        yield result_profile["err"]("RPR-PARSE-0001", str(error))
+    }
+
+    craft max_or(left, right) {
+        if (isinstance(left, bool) or isinstance(right, bool)) {
+            # py-stmt: raise TypeError('max_or() does not accept booleans')
+        }
+        # py-try
+        yield pick((left >= right), left, right)
+        # py-except TypeError
+        # py-stmt: raise TypeError('max_or() expects comparable values') from error
+    }
+
+    craft analysis_empty() {
+        yield {"total_lines": 0, "valid_lines": 0, "invalid_lines": 0, "by_service": {}}
+    }
+
+    craft integer(value, label) {
+        if (isinstance(value, bool) or (not isinstance(value, int))) {
+            # py-stmt: raise TypeError(f'{label} must be a whole number')
+        }
+        yield value
+    }
+
+    craft euclidean_divmod(dividend, divisor) {
+        change dividend := integer(dividend, "dividend")
+        change divisor := integer(divisor, "divisor")
+        if (divisor == 0) {
+            # py-stmt: raise ValueError('division by zero')
+        }
+        # py-assign: quotient, remainder = divmod(dividend, abs(divisor))
+        vary _tmp_assign := divmod(dividend, abs(divisor))
+        make quotient := _tmp_assign[0]
+        make remainder := _tmp_assign[1]
+        if (divisor < 0) {
+            change quotient := (-quotient)
+        }
+        yield [quotient, remainder]
+    }
+
+    craft partition(values, count) {
+        change values := sequence(values)
+        change count := integer(count, "partition count")
+        if (count < 1) {
+            # py-stmt: raise ValueError('partition count must be positive')
+        }
+        if (count > self["max_collection_items"]) {
+            # py-stmt: raise ValueError(f'collection item limit ({self.max_collection_items}) exceeded')
+        }
+        make total := len(values)
+        # py-assign: base, extra = divmod(total, count)
+        vary _tmp_assign := divmod(total, count)
+        make base := _tmp_assign[0]
+        make extra := _tmp_assign[1]
+        make result := []
+        vary offset := 0
+        each index in range(count) {
+            make width := (base + pick((index < extra), 1, 0))
+            make piece := values[slice_range(offset, (offset + width))]
+            make _ := result["append"](pick(isinstance(values, str), piece, list(piece)))
+            change offset := (offset + width)
+        }
+        yield result
+    }
+
+    craft distribute(total, count) {
+        change total := integer(total, "total")
+        change count := integer(count, "distribution count")
+        if (count < 1) {
+            # py-stmt: raise ValueError('distribution count must be positive')
+        }
+        if (count > self["max_collection_items"]) {
+            # py-stmt: raise ValueError(f'collection item limit ({self.max_collection_items}) exceeded')
+        }
+        # py-assign: quotient, remainder = euclidean_divmod(total, count)
+        vary _tmp_assign := euclidean_divmod(total, count)
+        make quotient := _tmp_assign[0]
+        make remainder := _tmp_assign[1]
+        yield "[quotient + (1 if index < remainder else 0) for index in range(count)]"
+    }
+
+    craft proportional_split(total, weights) {
+        change total := integer(total, "total")
+        if (total < 0) {
+            # py-stmt: raise ValueError('proportional total cannot be negative')
+        }
+        change weights := sequence(weights)
+        if (isinstance(weights, str) or (not weights)) {
+            # py-stmt: raise TypeError('weights must be a non-empty list of whole numbers')
+        }
+        make normalized := "[integer(weight, 'weight') for weight in weights]"
+        if any("(weight < 0 for weight in normalized)") {
+            # py-stmt: raise ValueError('weights must be non-negative')
+        }
+        make weight_sum := sum(normalized)
+        if (weight_sum == 0) {
+            # py-stmt: raise ValueError('at least one weight must be positive')
+        }
+        make products := "[total * weight for weight in normalized]"
+        make allocations := "[product // weight_sum for product in products]"
+        make remainders := "[product % weight_sum for product in products]"
+        make undistributed := (total - sum(allocations))
+        make priority := sorted(range(len(normalized)), "lambda index: (-remainders[index], index)")
+        each index in priority[slice_range(0, undistributed)] {
+            # py-aug: allocations[index] += 1
+        }
+        yield allocations
+    }
+
+    craft callback(value) {
+        if ((not isinstance(value, [UserFunction, Builtin, NativeFunction, FunctionAdapter])) and (not getattr(value, "__reaper_bytecode__", false))) {
+            # py-stmt: raise TypeError('expected a Reaper function')
+        }
+    }
+
+    craft make_stream(values) {
+        make source := sequence(values)
+        make token := Token("BUILTIN", "stream", 1, 1)
+        yield StreamValue(source, self["max_collection_items"], "lambda: self._tick(token)")
+    }
+
+    craft map_values(values, function) {
+        make _ := callback(function)
+        make token := Token("BUILTIN", "map", 1, 1)
+        if isinstance(values, StreamValue) {
+            yield values["map"]("lambda item: self._call(function, [item], token)")
+        }
+        make source := sequence(values)
+        yield self["_map"](source, callback, function)
+    }
+
+    craft filter_values(values, function) {
+        make _ := callback(function)
+        make token := Token("BUILTIN", "filter", 1, 1)
+        if isinstance(values, StreamValue) {
+            yield values["filter"]("lambda item: self._truthy(self._call(function, [item], token))")
+        }
+        make source := sequence(values)
+        yield self["_keep"](source, callback, function)
+    }
+
+    craft fold_values(values, initial, function) {
+        make _ := callback(function)
+        make token := Token("BUILTIN", "fold", 1, 1)
+        vary result := initial
+        if isinstance(values, StreamValue) {
+            each item in values["iter_fused"]() {
+                change result := self["_call"](function, [result, item], token)
+            }
+            yield result
+        }
+        make source := sequence(values)
+        yield self["_fold"](source, initial, callback, function)
+    }
+
+    craft map_new() {
+        yield {}
+    }
+
+    craft map_alter(mapping, key, function) {
+        if (not isinstance(mapping, dict)) {
+            # py-stmt: raise TypeError('map_alter() expects a map')
+        }
+        if (len(mapping) > self["max_collection_items"]) {
+            # py-stmt: raise ValueError(f'collection item limit ({self.max_collection_items}) exceeded')
+        }
+        # py-try
+        make present := (key in mapping)
+        # py-except TypeError
+        # py-stmt: raise TypeError('map_alter() key must be hashable') from error
+        if ((not present) and (len(mapping) >= self["max_collection_items"])) {
+            # py-stmt: raise ValueError(f'collection item limit ({self.max_collection_items}) exceeded')
+        }
+        make _ := callback(function)
+        make current := mapping["get"](key)
+        make updated := self["_call"](function, [present, current], Token("BUILTIN", "map_alter", 1, 1))
+        # py-assign: mapping[key] = updated
+        vary _tmp_assign := updated
+        yield mapping
+    }
+
+    craft map_values_transform(mapping, function) {
+        if (not isinstance(mapping, dict)) {
+            # py-stmt: raise TypeError('map_values() expects a map')
+        }
+        if (len(mapping) > self["max_collection_items"]) {
+            # py-stmt: raise ValueError(f'collection item limit ({self.max_collection_items}) exceeded')
+        }
+        make _ := callback(function)
+        make token := Token("BUILTIN", "map_values", 1, 1)
+        yield "{key: self._call(function, [value], token) for key, value in mapping.items()}"
+    }
+
+    craft split_limit(value, separator, max_splits) {
+        change value := self["_require_text"](value)
+        change separator := self["_require_text"](separator)
+        if (not separator) {
+            # py-stmt: raise ValueError('split separator cannot be empty')
+        }
+        if (isinstance(max_splits, bool) or (not isinstance(max_splits, int)) or (max_splits < 0)) {
+            # py-stmt: raise ValueError('max_splits must be a non-negative whole number')
+        }
+        make parts := value["split"](separator, max_splits)
+        if (len(parts) > self["max_collection_items"]) {
+            # py-stmt: raise ValueError(f'collection item limit ({self.max_collection_items}) exceeded')
+        }
+        if any("(len(part) > self.max_text_length for part in parts)") {
+            # py-stmt: raise ValueError(f'text length limit ({self.max_text_length}) exceeded')
+        }
+        yield parts
+    }
+
+    craft is_finite_value(value) {
+        yield (isinstance(value, [int, float]) and (not isinstance(value, bool)) and ((not isinstance(value, float)) or math["isfinite"](value)))
+    }
+
+    craft to_int_value(value) {
+        if isinstance(value, bool) {
+            # py-stmt: raise TypeError('booleans are not integers')
+        }
+        if isinstance(value, int) {
+            yield value
+        }
+        if isinstance(value, float) {
+            if ((not math["isfinite"](value)) or (not value["is_integer"]())) {
+                # py-stmt: raise ValueError('number must be a finite whole number')
+            }
+            yield int(value)
+        }
+        if isinstance(value, str) {
+            make source := value["strip"]()
+            make digits := pick((source[slice_range(0, 1)] in ["+", "-"]), source[slice_range(1, nothing)], source)
+            if ((not digits) or (not digits["isascii"]()) or (not digits["isdigit"]())) {
+                # py-stmt: raise ValueError('expected ASCII decimal digits')
+            }
+            yield int(source, 10)
+        }
+        # py-stmt: raise TypeError('expected a whole number or decimal integer text')
+    }
+
+    craft to_float_value(value) {
+        if (isinstance(value, bool) or (not isinstance(value, [int, float, str]))) {
+            # py-stmt: raise TypeError('expected a number or decimal text')
+        }
+        # py-try
+        make result := float(value)
+        # py-except (TypeError, ValueError, OverflowError)
+        # py-stmt: raise ValueError('expected finite decimal number text') from error
+        if (not math["isfinite"](result)) {
+            # py-stmt: raise ValueError('number must be finite')
+        }
+        yield result
+    }
+
+    craft parse_result(parser, value) {
+        # py-try
+        yield ResultValue["ok"](parser(value))
+        # py-except (TypeError, ValueError, OverflowError)
+        yield ResultValue["err"](str(error))
+    }
+
+    craft parse_rfc3339_value(value) {
+        if (not isinstance(value, str)) {
+            # py-stmt: raise TypeError('RFC 3339 timestamp must be text')
+        }
+        make source := value["strip"]()
+        if (not re["fullmatch"]("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})", source)) {
+            # py-stmt: raise ValueError('expected RFC 3339 timestamp with explicit timezone and up to 6 fractional digits')
+        }
+        make normalized := pick(source["endswith"]("Z"), (source[slice_range(0, (-1))] + "+00:00"), source)
+        # py-try
+        make result := datetime["fromisoformat"](normalized)
+        # py-except ValueError
+        # py-stmt: raise ValueError('invalid RFC 3339 date or time') from error
+        if ((result["tzinfo"] == nothing) or (result["utcoffset"]() == nothing)) {
+            # py-stmt: raise ValueError('RFC 3339 timestamp must include an explicit timezone')
+        }
+        yield result
+    }
+
+    craft result_map_ok(value, function) {
+        yield map_ok(value, function)
+    }
+
+    craft result_map_err(value, function) {
+        yield map_err(value, function)
+    }
+
+    craft zip2_ok(left, right) {
+        yield zip_results([left, right])
+    }
+
+    craft zip3_ok(first, second, third) {
+        yield zip_results([first, second, third])
+    }
+
+    craft max_or(first, second) {
+        # py-try
+        yield max(first, second)
+        # py-except TypeError
+        # py-stmt: raise TypeError('max_or() expects comparable values') from error
+    }
+
+    craft analysis_empty() {
+        yield {"total_lines": 0, "valid_lines": 0, "invalid_lines": 0, "by_service": {}}
+    }
+
+    craft require_result(value) {
+        if (not isinstance(value, result_profile["ResultValue"])) {
+            # py-stmt: raise TypeError('expected a typed Result value created by ok() or err()')
+        }
+        yield value
+    }
+
+    craft require_option(value) {
+        if (not isinstance(value, OptionValue)) {
+            # py-stmt: raise TypeError('expected an Option value')
+        }
+        yield value
+    }
+
+    craft invoke_result_callback(function, arguments, name) {
+        yield self["_call"](function, arguments, Token("BUILTIN", name, 1, 1))
+    }
+
+    craft result_value(value) {
+        make result := require_result(value)
+        if (not result["succeeded"]) {
+            # py-stmt: assert result.error is not None
+            # py-stmt: raise ReaperRuntimeError(f'cannot unwrap Err ({result.error.code}: {result.error.message})')
+        }
+        yield result["value"]
+    }
+
+    craft result_error(value) {
+        make result := require_result(value)
+        make error := result_profile["result_error"](result)
+        if (error == nothing) {
+            yield nothing
+        }
+        if (error["code"] in ["RPR-EVO-0001", "RPR-PARSE-0001"]) {
+            yield error["message"]
+        }
+        yield error["as_dict"]()
+    }
+
+    craft result_context(value) {
+        yield result_profile["result_context"](require_result(value))
+    }
+
+    craft make_error_result() {
+        if (len(arguments) == 1) {
+            yield result_profile["err"]("RPR-EVO-0001", self["_display"](arguments[0]))
+        }
+        yield result_profile["err"]()
+    }
+
+    craft option_value(value) {
+        make option := require_option(value)
+        if (not option["is_some"]) {
+            # py-stmt: raise ValueError('option_value() cannot unwrap None')
+        }
+        yield option["value"]
+    }
+
+    craft option_or(value, fallback) {
+        make option := require_option(value)
+        yield pick(option["is_some"], option["value"], fallback)
+    }
+
+    craft option_is_some(value) {
+        yield (isinstance(value, OptionValue) and value["is_some"])
+    }
+
+    craft option_is_none(value) {
+        yield ((value == nothing) or (isinstance(value, OptionValue) and (not value["is_some"])))
+    }
+
+    craft option_coalesce(value, fallback) {
+        if isinstance(value, OptionValue) {
+            yield pick(value["is_some"], value["value"], fallback)
+        }
+        yield pick((value == nothing), fallback, value)
+    }
+
+    craft result_map_builtin(value, function) {
+        yield result_profile["result_map"](require_result(value), function, "lambda callback_fn, arguments: invoke_result_callback(callback_fn, arguments, 'result_map')")
+    }
+
+    craft result_bind_builtin(value, function) {
+        yield result_profile["result_and_then"](require_result(value), function, "lambda callback_fn, arguments: invoke_result_callback(callback_fn, arguments, 'result_bind')")
+    }
+
+    craft result_recover_builtin(value, function) {
+        yield result_profile["result_recover"](require_result(value), function, "lambda callback_fn, arguments: invoke_result_callback(callback_fn, arguments, 'result_recover')")
+    }
+
+    craft result_map_error(value, function) {
+        make result := require_result(value)
+        if result["succeeded"] {
+            yield result
+        }
+        # py-stmt: assert result.error is not None
+        make mapped := invoke_result_callback(function, [result["error"]["as_dict"]()], "map_err")
+        yield result_profile["err"](result["error"]["code"], self["_display"](mapped), result["error"]["details"], result["context"])
+    }
+
+    craft result_try_call(function) {
+        # py-try
+        yield result_profile["ok"](invoke_result_callback(function, list(arguments), "try_call"))
+        # py-except (ReaperRuntimeError, TypeError, ValueError, OverflowError)
+        yield result_profile["err"]("RPR-CALL-0001", str(error))
+    }
+
+    craft result_unwrap_or(value, fallback) {
+        yield result_profile["result_or"](require_result(value), fallback)
+    }
+
+    craft zip_results(values) {
+        make results := "[require_result(value) for value in values]"
+        each result in results {
+            if (not result["succeeded"]) {
+                yield result
+            }
+        }
+        make context := next("(result.context for result in results if result.context is not None)", nothing)
+        yield result_profile["ok"]("[result.value for result in results]", context)
+    }
+
+    craft iterate(seed, steps, function) {
+        make _ := callback(function)
+        if (isinstance(steps, bool) or (not isinstance(steps, int)) or (steps < 0)) {
+            # py-stmt: raise ValueError('iterate steps must be a non-negative whole number')
+        }
+        if ((steps + 1) > self["max_collection_items"]) {
+            # py-stmt: raise ValueError(f'collection item limit ({self.max_collection_items}) exceeded')
+        }
+        make token := Token("BUILTIN", "iterate", 1, 1)
+        make history := [seed]
+        vary value := seed
+        each _ in range(steps) {
+            make _ := self["_tick"](token)
+            change value := self["_call"](function, [value], token)
+            make _ := history["append"](value)
+        }
+        yield history
+    }
+
+    make _ := register("ok", result_profile["ok"], 1, 2)
+    make _ := register("err", make_error_result, 1, 4)
+    make _ := register("is_ok", result_profile["is_ok"], 1, 1)
+    make _ := register("is_err", result_profile["is_err"], 1, 1)
+    make _ := register("result_is_ok", result_profile["is_ok"], 1, 1)
+    make _ := register("result_is_err", result_profile["is_err"], 1, 1)
+    make _ := register("result_value", result_value, 1, 1)
+    make _ := register("result_error", result_error, 1, 1)
+    make _ := register("result_context", result_context, 1, 1)
+    make _ := register("result_map", result_map_builtin, 2, 2)
+    make _ := register("result_bind", result_bind_builtin, 2, 2)
+    make _ := register("result_and_then", result_bind_builtin, 2, 2)
+    make _ := register("result_recover", result_recover_builtin, 2, 2)
+    make _ := register("result_or", result_unwrap_or, 2, 2)
+    make _ := register("unwrap", result_value, 1, 1)
+    make _ := register("unwrap_or", result_unwrap_or, 2, 2)
+    make _ := register("recover", result_unwrap_or, 2, 2)
+    make _ := register("try_call", result_try_call, 1, 9)
+    make _ := register("map_ok", result_map_builtin, 2, 2)
+    make _ := register("map_err", result_map_error, 2, 2)
+    make _ := register("zip_ok", "lambda left, right: zip_results([left, right])", 2, 2)
+    make _ := register("zip3_ok", "lambda first, second, third: zip_results([first, second, third])", 3, 3)
+    make _ := register("request_context", result_profile["request_context"], 1, 4)
+    make _ := register("context_get", result_profile["context_get"], 2, 2)
+    make _ := register("context_with", result_profile["context_with"], 3, 3)
+    make _ := register("context_to_map", result_profile["context_to_map"], 1, 1)
+    make _ := register("option_is_some", option_is_some, 1, 1)
+    make _ := register("option_is_none", option_is_none, 1, 1)
+    make _ := register("option_value", option_value, 1, 1)
+    make _ := register("option_or", option_or, 2, 2)
+    make _ := register("some", OptionValue["some"], 1, 1)
+    make _ := register("none", OptionValue["none"], 0, 0)
+    make _ := register("is_some", option_is_some, 1, 1)
+    make _ := register("is_none", option_is_none, 1, 1)
+    make _ := register("some_value", option_value, 1, 1)
+    make _ := register("coalesce", option_coalesce, 2, 2)
+    make _ := register("divmod_euclidean", euclidean_divmod, 2, 2)
+    make _ := register("euclidean_divmod", euclidean_divmod, 2, 2)
+    make _ := register("quotient", "lambda dividend, divisor: euclidean_divmod(dividend, divisor)[0]", 2, 2)
+    make _ := register("remainder", "lambda dividend, divisor: euclidean_divmod(dividend, divisor)[1]", 2, 2)
+    make _ := register("is_divisible", "lambda dividend, divisor: euclidean_divmod(dividend, divisor)[1] == 0", 2, 2)
+    make _ := register("partition", partition, 2, 2)
+    make _ := register("distribute", distribute, 2, 2)
+    make _ := register("proportional_split", proportional_split, 2, 2)
+    make _ := register("size", bounded_size, 1, 1)
+    make _ := register("len", bounded_size, 1, 1)
+    make _ := register("text", self["_display"], 1, 1)
+    make _ := register("to_str", self["_display"], 1, 1)
+    make _ := register("number", self["_to_number"], 1, 1)
+    make _ := register("to_int", to_integer, 1, 2)
+    make _ := register("keys", map_keys, 1, 1)
+    make _ := register("values", map_values_list, 1, 1)
+    make _ := register("entries", map_entries, 1, 1)
+    make _ := register("get", map_get, 2, 3)
+    make _ := register("has_key", map_has_key, 2, 2)
+    make _ := register("put", map_put, 3, 3)
+    make _ := register("merge", map_merge, 2, 2)
+    make _ := register("pick", map_pick, 2, 2)
+    make _ := register("omit", map_omit, 2, 2)
+    make _ := register("from_entries", map_from_entries, 1, 1)
+    make _ := register("filter_entries", filter_entries, 2, 2)
+    make _ := register("kind", value_kind, 1, 1)
+    make _ := register("range", bounded_range, 1, 3)
+    make _ := register("push", push, 2, 2)
+    make _ := register("concat", concat, 0, nothing)
+    make _ := register("extend", extend, 2, 2)
+    make _ := register("first", "lambda values: _first(sequence(values))", 1, 1)
+    make _ := register("rest", "lambda values: sequence(values)[1:]", 1, 1)
+    make _ := register("sum", "lambda values: _sum(sequence(values))", 1, 1)
+    make _ := register("sorted", "lambda values, *options: self._sorted(sequence(values), callback, *options)", 1, 3)
+    make _ := register("sort_by", "lambda values, fn, *direction: self._sort_by(sequence(values), callback, fn, direction[0] if direction else 'asc')", 2, 3)
+    make _ := register("stream", make_stream, 1, 1)
+    make _ := register("map", map_values, 2, 2)
+    make _ := register("keep", filter_values, 2, 2)
+    make _ := register("filter", filter_values, 2, 2)
+    make _ := register("fold", fold_values, 3, 3)
+    make _ := register("reduce", fold_values, 3, 3)
+    make _ := register("map_new", map_new, 0, 0)
+    make _ := register("map_alter", map_alter, 3, 3)
+    make _ := register("map_values", map_values_transform, 2, 2)
+    make _ := register("split_limit", split_limit, 3, 3)
+    make _ := register("is_finite", is_finite_value, 1, 1)
+    make _ := register("to_float", to_float_value, 1, 1)
+    make _ := register("try_int", "lambda value: parse_result(to_integer, value)", 1, 1)
+    make _ := register("try_float", "lambda value: parse_result(to_float_value, value)", 1, 1)
+    make _ := register("parse_rfc3339", parse_rfc3339_value, 1, 1)
+    make _ := register("try_rfc3339", "lambda value: parse_result(parse_rfc3339_value, value)", 1, 1)
+    make _ := register("max_or", max_or, 2, 2)
+    make _ := register("analysis_empty", analysis_empty, 0, 0)
+    make _ := register("chunk", "lambda values, width: self._chunk(sequence(values), width)", 2, 2)
+    make _ := register("take", "lambda values, count: self._take(sequence(values), count)", 2, 2)
+    make _ := register("drop", "lambda values, count: self._drop(sequence(values), count)", 2, 2)
+    make _ := register("flatten", "lambda values: self._flatten(sequence(values))", 1, 1)
+    make _ := register("reverse", "lambda values: values[::-1] if isinstance(values, str) else list(reversed(sequence(values)))", 1, 1)
+    make _ := register("unique", "lambda values: self._unique(sequence(values))", 1, 1)
+    make _ := register("split", self["_split_text"], 2, 2)
+    make _ := register("trim", "lambda value: self._require_text(value).strip()", 1, 1)
+    make _ := register("lower", "lambda value: self._require_text(value).lower()", 1, 1)
+    make _ := register("upper", "lambda value: self._require_text(value).upper()", 1, 1)
+    make _ := register("replace", self["_replace_text"], 3, 4)
+    make _ := register("contains", self["_contains"], 2, 2)
+    make _ := register("starts_with", self["_starts_with"], 2, 2)
+    make _ := register("ends_with", self["_ends_with"], 2, 2)
+    craft json_encode(value) {
+        # py-try
+        make encoded := json["dumps"](value, false, true, [",", ":"], false)
+        # py-except (TypeError, ValueError, OverflowError)
+        # py-stmt: raise ValueError(f'value cannot be encoded as finite JSON: {error}') from error
+        if (len(encoded) > self["max_text_length"]) {
+            # py-stmt: raise ValueError('encoded JSON exceeds the configured text limit')
+        }
+        yield encoded
+    }
+
+    craft json_decode(value) {
+        if (not isinstance(value, str)) {
+            # py-stmt: raise TypeError('json_decode expects text')
+        }
+        if (len(value) > self["max_text_length"]) {
+            # py-stmt: raise ValueError('JSON text exceeds the configured text limit')
+        }
+        craft unique_object(pairs) {
+            make result := {}
+            each _item in pairs {
+                if (key in result) {
+                    # py-stmt: raise ValueError(f'duplicate JSON key: {key}')
+                }
+                # py-assign: result[key] = item
+                vary _tmp_assign := item
+            }
+            yield result
+        }
+
+        craft reject_constant(name) {
+            # py-stmt: raise ValueError(f'non-finite JSON number is not permitted: {name}')
+        }
+
+        # py-try
+        yield json["loads"](value, unique_object, reject_constant)
+        # py-except json.JSONDecodeError
+        # py-stmt: raise ValueError(f'invalid JSON text: {error}') from error
+    }
+
+    make _ := register("program_args", "lambda: list(self.program_arguments)", 0, 0)
+    make _ := register("json_encode", json_encode, 1, 1)
+    make _ := register("json_decode", json_decode, 1, 1)
+    make _ := register("say", "lambda *values: self.output(' '.join((self._display(v) for v in values)))", 1, nothing)
+    make _ := register("ask", "lambda prompt: input(self._display(prompt))", 1, 1)
+    make _ := register("assert", self["_assert"], 1, 2)
+    make _ := register("token_catalog", "lambda *group: token_catalog(group[0] if group else None)", 0, 1)
+    make _ := register("token_info", token_info, 1, 1)
+    make _ := register("token_is_reserved", token_is_reserved, 1, 1)
+    craft research_kernel_catalog(area_id) {
+        # py-import: from .research_math_contracts import load_research_math_catalog
+        if ((area_id != nothing) and (not isinstance(area_id, str))) {
+            # py-stmt: raise TypeError('research_kernel_catalog area id must be text')
+        }
+        make catalog := load_research_math_catalog()
+        make result := []
+        each area in catalog["areas"] {
+            if ((area_id != nothing) and (area["id"] != area_id)) {
+                continue
+            }
+            make _ := result["append"]({"id": area["id"], "name": area["name"], "problem_status": area["problem_status"], "claim_boundary": area["claim_boundary"], "functions": "[{'id': function['id'], 'api': function['api'], 'arguments': function['args'], 'returns': function['returns'], 'effect': function['effect'], 'evidence': function['evidence']} for function in area['functions']]"})
+        }
+        yield result
+    }
+
+    craft research_kernel_plan(function_id, arguments) {
+        # py-import: from .research_math_contracts import ResearchContractError, find_math_kernel, prepare_math_kernel_call
+        if (not isinstance(function_id, str)) {
+            # py-stmt: raise TypeError('research_kernel_plan function id must be text')
+        }
+        if isinstance(arguments, dict) {
+            vary normalized := arguments
+        } else {
+            if isinstance(arguments, [list, tuple]) {
+                make function := find_math_kernel(function_id)
+                make specs := function["args"]
+                if (len(arguments) != len(specs)) {
+                    # py-stmt: raise ValueError(f'{function_id} expects {len(specs)} positional argument(s), got {len(arguments)}')
+                }
+                vary normalized := "{spec['name']: value for spec, value in zip(specs, arguments)}"
+            } else {
+                # py-stmt: raise TypeError('research_kernel_plan arguments must be a map or positional list')
+            }
+        }
+        # py-try
+        yield prepare_math_kernel_call(function_id, normalized)["to_payload"]()
+        # py-except ResearchContractError
+        # py-stmt: raise
+    }
+
+    make _ := register("research_kernel_catalog", research_kernel_catalog, 0, 1)
+    make _ := register("research_kernel_plan", research_kernel_plan, 2, 2)
+    make _ := register("system_contract_graph_check", self["system_functions"]["contract_graph_check"], 1, 1)
+    make _ := register("system_arena_slot", self["system_functions"]["arena_slot"], 2, 2)
+    make _ := register("system_worker_budget", self["system_functions"]["worker_budget"], 5, 5)
+    make _ := register("system_diff_reconcile", self["system_functions"]["diff_reconcile"], 3, 3)
+    make _ := register("system_reconcile_apply", self["system_functions"]["reconcile_apply"], 3, 3)
+    make _ := register("system_ephemeral_match", self["system_functions"]["ephemeral_match"], 2, 2)
+    make _ := register("system_guarded_mutation", self["system_functions"]["guarded_mutation"], 5, 5)
+    make _ := register("system_revision_log", self["system_functions"]["revision_log"], 0, 0)
+    make _ := register("system_lease_window", self["system_functions"]["lease_window"], 3, 3)
+    make _ := register("system_latency_measure", self["system_functions"]["latency_measure"], 3, 3)
+    make _ := register("system_latency_report", self["system_functions"]["latency_report"], 0, 0)
+    make _ := register("system_latency_reset", self["system_functions"]["latency_reset"], 0, 0)
+    make _ := register("system_local_only_check", self["system_functions"]["local_only_check"], 3, 3)
+    make _ := register("system_rollback_plan_check", self["system_functions"]["rollback_plan_check"], 3, 3)
+    craft consent_check(token, subject, purpose, scope) {
+        if (self["consent_authority"] == nothing) {
+            # py-stmt: raise ReaperRuntimeError('consent_check requires a host-injected ConsentAuthority')
+        }
+        if (not all("(isinstance(value, str) for value in (subject, purpose, scope))")) {
+            # py-stmt: raise TypeError('consent_check subject, purpose and scope must be text')
+        }
+        yield self["consent_authority"]["verify"](token, subject, purpose, scope)
+    }
+
+    craft consent_revoke(token) {
+        if (self["consent_authority"] == nothing) {
+            # py-stmt: raise ReaperRuntimeError('consent_revoke requires a host-injected ConsentAuthority')
+        }
+        yield self["consent_authority"]["revoke"](token)
+    }
+
+    make _ := register("consent_check", consent_check, 4, 4)
+    make _ := register("consent_revoke", consent_revoke, 1, 1)
+    craft script_directory() {
+        if (self["filename"]["startswith"]("<") and self["filename"]["endswith"](">")) {
+            yield Path["cwd"]()
+        }
+        yield Path(self["filename"])["resolve"]()["parent"]
+    }
+
+    craft path_text(value, label) {
+        if ((not isinstance(value, str)) or (not value) or (" " in value)) {
+            # py-stmt: raise TypeError(f'{label} must be non-empty text without NUL')
+        }
+        if (len(value) > 4096) {
+            # py-stmt: raise ValueError(f'{label} exceeds 4096 characters')
+        }
+        yield value
+    }
+
+    craft resolve_path(value) {
+        make raw := Path(path_text(value))["expanduser"]()
+        make target := pick(raw["is_absolute"](), raw, (script_directory() / raw))
+        yield target["resolve"]()
+    }
+
+    craft path_join() {
+        if (not parts) {
+            # py-stmt: raise ValueError('path_join expects at least one path component')
+        }
+        make normalized := "[path_text(part, 'path component') for part in parts]"
+        make result := str(Path(normalized[0])["joinpath"]())
+        if (len(result) > 4096) {
+            # py-stmt: raise ValueError('joined path exceeds 4096 characters')
+        }
+        yield result
+    }
+
+    craft path_name(value) {
+        yield resolve_path(value)["name"]
+    }
+
+    craft path_stem(value) {
+        yield resolve_path(value)["stem"]
+    }
+
+    craft path_suffix(value) {
+        yield resolve_path(value)["suffix"]
+    }
+
+    craft path_exists(value) {
+        yield resolve_path(value)["exists"]()
+    }
+
+    craft path_is_file(value) {
+        yield resolve_path(value)["is_file"]()
+    }
+
+    craft path_is_dir(value) {
+        yield resolve_path(value)["is_dir"]()
+    }
+
+    craft open_file(path, mode) {
+        if ((not isinstance(path, str)) or (not isinstance(mode, str))) {
+            # py-stmt: raise TypeError('file_open expects text path and mode')
+        }
+        yield self["resources"]["open_text"](path, mode, script_directory())
+    }
+
+    craft with_file(path, mode, function) {
+        make _ := callback(function)
+        make handle := open_file(path, mode)
+        # py-try
+        yield self["_call"](function, [handle], Token("BUILTIN", "with_file", 1, 1))
+        # py-finally
+        make _ := self["resources"]["close"](handle)
+    }
+
+    craft ffi_open(path) {
+        if (not self["allow_native_ffi"]) {
+            # py-stmt: raise ValueError('native FFI is disabled; run with --allow-native-ffi')
+        }
+        if (not isinstance(path, str)) {
+            # py-stmt: raise TypeError('ffi_open expects a native library path')
+        }
+        make library := CAbiLibrary(path)
+        make _ := self["_ffi_libraries"]["append"](library)
+        yield library
+    }
+
+    craft ffi_bind(library, symbol, result_type, argument_types) {
+        if (not isinstance(library, CAbiLibrary)) {
+            # py-stmt: raise TypeError('ffi_bind expects a library returned by ffi_open')
+        }
+        if (not all("(isinstance(value, str) for value in (symbol, result_type, argument_types))")) {
+            # py-stmt: raise TypeError('ffi_bind symbol and type signatures must be text')
+        }
+        yield library["bind"](symbol, result_type, argument_types)
+    }
+
+    craft pytyliki_open(path) {
+        if (not self["allow_native_ffi"]) {
+            # py-stmt: raise ValueError('native FFI is disabled; run with --allow-native-ffi')
+        }
+        if (not isinstance(path, str)) {
+            # py-stmt: raise TypeError('pytyliki_open expects a native library path')
+        }
+        make bridge := PytylikiBridge(path)
+        make _ := self["_ffi_libraries"]["append"](bridge)
+        yield bridge
+    }
+
+    craft ffi_close(library) {
+        if (not isinstance(library, [CAbiLibrary, PytylikiBridge])) {
+            # py-stmt: raise TypeError('ffi_close expects a handle returned by ffi_open or pytyliki_open')
+        }
+        make _ := library["close"]()
+    }
+
+    make _ := register("absolute_path", "lambda value: str(resolve_path(value))", 1, 1)
+    make _ := register("path_join", path_join, 1, nothing)
+    make _ := register("path_name", path_name, 1, 1)
+    make _ := register("path_stem", path_stem, 1, 1)
+    make _ := register("path_suffix", path_suffix, 1, 1)
+    make _ := register("path_exists", path_exists, 1, 1)
+    make _ := register("path_is_file", path_is_file, 1, 1)
+    make _ := register("path_is_dir", path_is_dir, 1, 1)
+    craft file_path_metadata(path) {
+        if (not isinstance(path, str)) {
+            # py-stmt: raise TypeError('file format operations expect a text path')
+        }
+        yield path
+    }
+
+    make _ := register("file_format", "lambda path: describe_file_format(file_path_metadata(path))", 1, 1)
+    make _ := register("file_kind", "lambda path: describe_file_kind(file_path_metadata(path))", 1, 1)
+    make _ := register("file_backend", "lambda path: describe_file_backend(file_path_metadata(path))", 1, 1)
+    make _ := register("file_is_text", "lambda path: describe_file_text(file_path_metadata(path))", 1, 1)
+    make _ := register("file_is_generated", "lambda path: describe_file_generated(file_path_metadata(path))", 1, 1)
+    make _ := register("file_is_artifact", "lambda path: describe_file_artifact(file_path_metadata(path))", 1, 1)
+    make _ := register("file_is_secret", "lambda path: describe_file_secret(file_path_metadata(path))", 1, 1)
+    make _ := register("file_is_test", "lambda path: describe_file_test(file_path_metadata(path))", 1, 1)
+    make _ := register("file_format_registry", list_file_formats, 0, 0)
+    make _ := register("file_open", open_file, 1, 2)
+    make _ := register("file_read", self["resources"]["read"], 1, 1)
+    make _ := register("file_write", self["resources"]["write"], 2, 2)
+    make _ := register("file_close", self["resources"]["close"], 1, 1)
+    make _ := register("with_file", with_file, 3, 3)
+    make _ := register("resource_stats", self["resources"]["stats"], 0, 0)
+    make _ := register("heap_stats", self["memory"]["stats"], 0, 0)
+    make _ := register("heap_collect", "lambda: self.memory.collect(self._memory_roots())", 0, 0)
+    make _ := register("region_begin", self["memory"]["begin_region"], 0, 0)
+    make _ := register("region_end", "lambda token: self.memory.end_region(token, self._memory_roots())", 1, 1)
+    craft capsule_storage() {
+        if (self["capsules"] == nothing) {
+            # py-stmt: raise ReaperRuntimeError('capsule persistence is disabled; pass capsule_root=... to Interpreter')
+        }
+        yield self["capsules"]
+    }
+
+    craft capsule_checkpoint(capsule_id, payload) {
+        yield capsule_storage()["save"](capsule_id, payload)["to_dict"]()
+    }
+
+    craft capsule_restore(capsule_id) {
+        yield capsule_storage()["load"](capsule_id)["payload"]
+    }
+
+    make _ := register("capsule_checkpoint", capsule_checkpoint, 2, 2)
+    make _ := register("capsule_save", capsule_checkpoint, 2, 2)
+    make _ := register("capsule_restore", capsule_restore, 1, 1)
+    make _ := register("capsule_load", capsule_restore, 1, 1)
+    make _ := register("capsule_verify", "lambda capsule_id: capsule_storage().verify(capsule_id)", 1, 1)
+    make _ := register("capsule_list", "lambda: capsule_storage().list_capsules()", 0, 0)
+    make _ := register("ffi_open", ffi_open, 1, 1)
+    make _ := register("ffi_bind", ffi_bind, 3, 4)
+    make _ := register("ffi_close", ffi_close, 1, 1)
+    make _ := register("pytyliki_open", pytyliki_open, 1, 1)
+    make _ := register("pytyliki_cpu_profile", "lambda bridge: self._require_pytyliki(bridge).cpu_profile()", 1, 1)
+    make _ := register("pytyliki_benchmark", "lambda bridge, count: self._require_pytyliki(bridge).benchmark(count)", 2, 2)
+    make _ := register("pytyliki_analyze_file", "lambda bridge, path: self._require_pytyliki(bridge).analyze_file(path)", 2, 2)
+    make _ := register("pytyliki_write_json", "lambda bridge, path: self._require_pytyliki(bridge).write_json(path)", 2, 2)
+    # py-import: from . import embedded
+    make _ := register("embedded_targets", embedded["embedded_targets"], 0, 0)
+    make _ := register("embedded_profile", embedded["embedded_profile"], 1, 1)
+    make _ := register("embedded_toolchain", embedded["embedded_toolchain"], 1, 1)
+    make _ := register("embedded_inspect", embedded["embedded_inspect"], 1, 1)
+    make _ := register("embedded_build_plan", embedded["embedded_build_plan"], 2, 3)
+    craft pytyliki_embedded_targets(path) {
+        if (not self["allow_native_ffi"]) {
+            # py-stmt: raise ValueError('native FFI is disabled; run with --allow-native-ffi')
+        }
+        if (not isinstance(path, str)) {
+            # py-stmt: raise TypeError('pytyliki_embedded_targets expects an explicit library path')
+        }
+        yield pytyliki_native["pytyliki_embedded_targets"](path)
+    }
+
+    craft pytyliki_embedded_inspect(source, path) {
+        if (not self["allow_native_ffi"]) {
+            # py-stmt: raise ValueError('native FFI is disabled; run with --allow-native-ffi')
+        }
+        if ((not isinstance(source, str)) or (not isinstance(path, str))) {
+            # py-stmt: raise TypeError('pytyliki_embedded_inspect expects source text and an explicit library path')
+        }
+        yield pytyliki_native["pytyliki_embedded_inspect"](source, path)
+    }
+
+    make _ := register("pytyliki_embedded_targets", pytyliki_embedded_targets, 1, 1)
+    make _ := register("pytyliki_embedded_inspect", pytyliki_embedded_inspect, 2, 2)
+    craft pytyliki_plugin_catalog(path) {
+        if (not self["allow_native_ffi"]) {
+            # py-stmt: raise ValueError('native FFI is disabled; run with --allow-native-ffi')
+        }
+        if (not isinstance(path, str)) {
+            # py-stmt: raise TypeError('pytyliki_plugin_catalog expects an explicit library path')
+        }
+        yield pytyliki_native["pytyliki_plugins"](path)
+    }
+
+    craft pytyliki_plugin_info(query, path) {
+        if (not self["allow_native_ffi"]) {
+            # py-stmt: raise ValueError('native FFI is disabled; run with --allow-native-ffi')
+        }
+        if ((not isinstance(query, str)) or (not isinstance(path, str))) {
+            # py-stmt: raise TypeError('pytyliki_plugin_info expects a text query and explicit library path')
+        }
+        yield pytyliki_native["pytyliki_plugin_info"](query, path)
+    }
+
+    craft pytyliki_embedded_profiles(path) {
+        if (not self["allow_native_ffi"]) {
+            # py-stmt: raise ValueError('native FFI is disabled; run with --allow-native-ffi')
+        }
+        if (not isinstance(path, str)) {
+            # py-stmt: raise TypeError('pytyliki_embedded_profiles expects an explicit library path')
+        }
+        yield pytyliki_native["pytyliki_embedded_profiles"](path)
+    }
+
+    craft pytyliki_embedded_budget(profile_id, text_bytes, rodata_bytes, data_bytes, bss_bytes, noinit_bytes, stack_reserve_bytes, path) {
+        if (not self["allow_native_ffi"]) {
+            # py-stmt: raise ValueError('native FFI is disabled; run with --allow-native-ffi')
+        }
+        if ((not isinstance(profile_id, str)) or (not isinstance(path, str))) {
+            # py-stmt: raise TypeError('pytyliki_embedded_budget expects a profile id and an explicit library path')
+        }
+        make sections := {"text_bytes": text_bytes, "rodata_bytes": rodata_bytes, "data_bytes": data_bytes, "bss_bytes": bss_bytes, "noinit_bytes": noinit_bytes, "stack_reserve_bytes": stack_reserve_bytes}
+        yield pytyliki_native["pytyliki_embedded_budget"](profile_id, sections, path)
+    }
+
+    make _ := register("pytyliki_plugin_catalog", pytyliki_plugin_catalog, 1, 1)
+    make _ := register("pytyliki_plugin_info", pytyliki_plugin_info, 2, 2)
+    make _ := register("pytyliki_embedded_profiles", pytyliki_embedded_profiles, 1, 1)
+    make _ := register("pytyliki_embedded_budget", pytyliki_embedded_budget, 8, 8)
+    make _ := register("impact_catalog", impact_catalog, 0, 0)
+    make _ := register("impact_profile", impact_profile, 1, 1)
+    make _ := register("impact_search", impact_search, 1, 1)
+    make _ := register("impact_rank", "lambda profiles, dimension: impact_rank(sequence(profiles), dimension)", 2, 2)
+    make _ := register("metric_dot", "lambda left, right: metric_space.dot(sequence(left), sequence(right))", 2, 2)
+    make _ := register("vector_norm", "lambda values, *kind: metric_space.vector_norm(sequence(values), kind[0] if kind else 'l2')", 1, 2)
+    make _ := register("vector_normalize", "lambda values: metric_space.normalize(sequence(values))", 1, 1)
+    make _ := register("normalize_vector", "lambda values: metric_space.normalize(sequence(values))", 1, 1)
+    make _ := register("manhattan_distance", "lambda left, right: metric_space.manhattan_distance(sequence(left), sequence(right))", 2, 2)
+    make _ := register("chebyshev_distance", "lambda left, right: metric_space.chebyshev_distance(sequence(left), sequence(right))", 2, 2)
+    make _ := register("squared_euclidean_distance", "lambda left, right: metric_space.squared_euclidean_distance(sequence(left), sequence(right))", 2, 2)
+    make _ := register("cosine_similarity", "lambda left, right: metric_space.cosine_similarity(sequence(left), sequence(right))", 2, 2)
+    make _ := register("angle_between", "lambda left, right: metric_space.angle_between(sequence(left), sequence(right))", 2, 2)
+    make _ := register("vector_projection", "lambda vector, onto: metric_space.project(vector, onto)", 2, 2)
+    make _ := register("vector_centroid", "lambda vectors: metric_space.centroid(sequence(vectors))", 1, 1)
+    make _ := register("euclidean_distance", "lambda left, right: metric_space.euclidean_distance(sequence(left), sequence(right))", 2, 2)
+    make _ := register("is_orthogonal", "lambda left, right, *tol: metric_space.is_orthogonal(sequence(left), sequence(right), tol[0] if tol else 1e-12)", 2, 3)
+    make _ := register("quadratic_form", "lambda values, matrix: metric_space.quadratic_form(sequence(values), sequence(matrix))", 2, 2)
+    make _ := register("law_of_cosines", metric_space["law_of_cosines"], 3, 3)
+    make _ := register("de_gua_area", metric_space["de_gua_area"], 3, 3)
+    make _ := register("parseval_energy", "lambda values: metric_space.parseval_energy(sequence(values))", 1, 1)
+    make _ := register("unit_circle_residual", metric_space["unit_circle_residual"], 1, 1)
+    make _ := register("spherical_hypotenuse", metric_space["spherical_hypotenuse"], 2, 2)
+    make _ := register("hyperbolic_hypotenuse", metric_space["hyperbolic_hypotenuse"], 2, 2)
+    make _ := register("minkowski_interval", "lambda ct, spatial: metric_space.minkowski_interval(ct, sequence(spatial))", 2, 2)
+    make _ := register("combine_variances", "lambda values: metric_space.combine_uncorrelated_variances(sequence(values))", 1, 1)
+    make _ := register("reciprocal_altitude", metric_space["reciprocal_altitude"], 2, 2)
+    make _ := register("multiply", arithmetic["multiply"], 2, 2)
+    make _ := register("product", "lambda values: arithmetic.product(sequence(values))", 1, 1)
+    make _ := register("compute", arithmetic["compute"], 2, 3)
+    make _ := register("calculate", arithmetic["compute"], 2, 3)
+    make _ := register("scale_values", "lambda values, factor: arithmetic.scale(sequence(values), factor)", 2, 2)
+    make _ := register("amplify", arithmetic["amplify"], 2, 2)
+    make _ := register("compound", "lambda left, right: arithmetic.compound(sequence(left), sequence(right))", 2, 2)
+    make _ := register("expand", "lambda values, count: arithmetic.expand(sequence(values), count)", 2, 2)
+    make _ := register("accumulate", "lambda values: arithmetic.accumulate(sequence(values))", 1, 1)
+    make _ := register("iterate", iterate, 3, 3)
+    make _ := register("cross_multiply", "lambda left, right: arithmetic.cross_multiply(sequence(left), sequence(right))", 2, 2)
+    make _ := register("exponentiate", arithmetic["exponentiate"], 2, 2)
+    make _ := register("factorize", arithmetic["factor"], 1, 1)
+    make _ := register("combine", "lambda left, right: arithmetic.combine(sequence(left), sequence(right))", 2, 2)
+    make _ := register("fuse", "lambda left, right: arithmetic.fuse(sequence(left), sequence(right))", 2, 2)
+    make _ := register("aggregate", "lambda values: arithmetic.aggregate(sequence(values))", 1, 1)
+    make _ := register("pair", arithmetic["pair"], 2, 2)
+    make _ := register("couple", "lambda left, right: arithmetic.couple(sequence(left), sequence(right))", 2, 2)
+    make _ := register("convolve", "lambda signal, kernel: arithmetic.convolve(sequence(signal), sequence(kernel))", 2, 2)
+    make _ := register("cartesianize", "lambda left, right: arithmetic.cartesianize(sequence(left), sequence(right))", 2, 2)
+    make _ := register("map_contract", "lambda action, value, *options: duck_profile.contract(action, value, *options, item_limit=self.max_collection_items, text_limit=self.max_text_length)", 2, 4)
+    # py-import: from .federation import read_json, write_json, oplage_metrics, compare_oplage_snapshots
+    # py-import: from .gpu_telemetry import normalize_oplage_gpu_snapshot, load_oplage_gpu_snapshot
+    # py-import: from .ventusample import ventusample_metrics, compare_ventusample_packs
+    # py-import: from .native import pytyliki_norm, pytyliki_dot, pytyliki_distance, pytyliki_orthogonal
+    # py-import: from .apps import run_app as run_application
+    make _ := register("read_json", read_json, 1, 1)
+    make _ := register("write_json", write_json, 2, 2)
+    craft run_application(app_id, payload) {
+        # Dispatch only the registered first-party JSON application handlers.
+        if ((not isinstance(app_id, str)) or (not app_id)) {
+            # py-stmt: raise TypeError('app_run expects a non-empty application id')
+        }
+        # py-import: from .apps import run_app
+        yield run_app(app_id, payload)
+    }
+
+    make _ := register("app_run", run_application, 2, 2)
+    make _ := register("oplage_metrics", oplage_metrics, 1, 1)
+    make _ := register("oplage_compare", compare_oplage_snapshots, 2, 3)
+    make _ := register("oplage_gpu_normalize", normalize_oplage_gpu_snapshot, 1, 1)
+    make _ := register("oplage_gpu_load", load_oplage_gpu_snapshot, 1, 1)
+    make _ := register("ventusample_metrics", ventusample_metrics, 1, 1)
+    make _ := register("ventusample_compare", compare_ventusample_packs, 2, 2)
+    make _ := register("pytyliki_norm", pytyliki_norm, 2, 2)
+    make _ := register("pytyliki_dot", pytyliki_dot, 3, 3)
+    make _ := register("pytyliki_distance", pytyliki_distance, 3, 3)
+    make _ := register("pytyliki_orthogonal", pytyliki_orthogonal, 4, 4)
+    # py-import: from .evolution_pack import install_evolution_builtins
+    craft register_evolution(name, callback, minimum, maximum) {
+        if (not (name in self["globals"]["values"])) {
+            make _ := register(name, callback, minimum, maximum)
+        }
+    }
+
+    make _ := install_evolution_builtins(self, register_evolution)
+    # py-import: from . import octa8 as _octa8
+    craft octa8_map_language(envelope, function) {
+        make _ := callback(function)
+        yield _octa8["octa8_map"](envelope, "lambda value: self._call(function, [value], Token('BUILTIN', 'octa8_map', 1, 1))")
+    }
+
+    make _ := register("octa8_kind", _octa8["octa8_kind"], 1, 1)
+    make _ := register("octa8_pack", _octa8["octa8_pack"], 1, 1)
+    make _ := register("octa8_validate", _octa8["octa8_validate"], 1, 1)
+    make _ := register("octa8_unpack", _octa8["octa8_unpack"], 1, 1)
+    make _ := register("octa8_digest", _octa8["octa8_digest"], 1, 1)
+    make _ := register("octa8_assert_kind", _octa8["octa8_assert_kind"], 2, 2)
+    make _ := register("octa8_map", octa8_map_language, 2, 2)
+}
+
+craft Interpreter___fixed_integer(self, value, type_name, token) {
+    if (not is_fixed_integer_type(type_name)) {
+        # py-stmt: raise self._error(token, f"unsupported fixed-width integer type '{type_name}'")
+    }
+    if (isinstance(value, FixedInteger) and (value["type_name"] != type_name)) {
+        # py-stmt: raise self._error(token, f'cannot initialize {type_name} with {value.type_name}; use a value of the same fixed-width type')
+    }
+    # py-try
+    yield FixedInteger(value, type_name)
+    # py-except (TypeError, ValueError)
+    # py-stmt: raise self._error(token, str(error)) from error
+}
+
+# @staticmethod
+craft Interpreter___require_pytyliki(value) {
+    if (not isinstance(value, PytylikiBridge)) {
+        # py-stmt: raise TypeError('expected a Pytyliki bridge returned by pytyliki_open')
+    }
+    yield value
+}
+
+# @staticmethod
+craft Interpreter___require_text(value) {
+    if (not isinstance(value, str)) {
+        # py-stmt: raise TypeError('expected text')
+    }
+    yield value
+}
+
+craft Interpreter___sorted(self, values, validator) {
+    vary key_function := nothing
+    vary direction := "asc"
+    if (len(options) == 1) {
+        if isinstance(options[0], str) {
+            change direction := options[0]
+        } else {
+            change key_function := options[0]
+        }
+    } else {
+        if (len(options) == 2) {
+            # py-assign: key_function, direction = options
+            vary _tmp_assign := options
+            change key_function := _tmp_assign[0]
+            change direction := _tmp_assign[1]
+        }
+    }
+    if (not (direction in ["asc", "desc"])) {
+        # py-stmt: raise ValueError("sort direction must be 'asc' or 'desc'")
+    }
+    if (key_function != nothing) {
+        make _ := validator(key_function)
+        vary key := "lambda item: self._call(key_function, [item], Token('BUILTIN', 'sorted', 1, 1))"
+    } else {
+        vary key := nothing
+    }
+    yield sorted(values, key, (direction == "desc"))
+}
+
+craft Interpreter___sort_by(self, values, validator, function, direction) {
+    yield self["_sorted"](values, validator, function, direction)
+}
+
+craft Interpreter___chunk(self, values, width) {
+    if (isinstance(width, bool) or (not isinstance(width, int)) or (width < 1)) {
+        # py-stmt: raise ValueError('chunk width must be a positive whole number')
+    }
+    make result := "[values[index:index + width] for index in range(0, len(values), width)]"
+    if (len(result) > self["max_collection_items"]) {
+        # py-stmt: raise ValueError(f'collection item limit ({self.max_collection_items}) exceeded')
+    }
+    yield result
+}
+
+# @staticmethod
+craft Interpreter___slice_count(count, name) {
+    if (isinstance(count, bool) or (not isinstance(count, int)) or (count < 0)) {
+        # py-stmt: raise ValueError(f'{name} count must be a non-negative whole number')
+    }
+    yield count
+}
+
+craft Interpreter___take(self, values, count) {
+    yield values[slice_range(0, self["_slice_count"](count, "take"))]
+}
+
+craft Interpreter___drop(self, values, count) {
+    yield values[slice_range(self["_slice_count"](count, "drop"), nothing)]
+}
+
+craft Interpreter___flatten(self, values) {
+    make result := []
+    each item in values {
+        if (not isinstance(item, [list, tuple])) {
+            # py-stmt: raise TypeError('flatten() expects a list of lists')
+        }
+        if ((len(result) + len(item)) > self["max_collection_items"]) {
+            # py-stmt: raise ValueError(f'collection item limit ({self.max_collection_items}) exceeded')
+        }
+        make _ := result["extend"](item)
+    }
+    yield result
+}
+
+craft Interpreter___unique(self, values) {
+    make result := []
+    make seen := set()
+    each item in values {
+        # py-try
+        make marker := [type(item), item]
+        if (marker in seen) {
+            continue
+        }
+        make _ := seen["add"](marker)
+        # py-except TypeError
+        if any("(self._equal(item, previous) for previous in result)") {
+            continue
+        }
+        make _ := result["append"](item)
+    }
+    yield result
+}
+
+craft Interpreter___split_text(self, value, separator) {
+    change value := self["_require_text"](value)
+    change separator := self["_require_text"](separator)
+    if (not separator) {
+        # py-stmt: raise ValueError('split separator cannot be empty')
+    }
+    make result := value["split"](separator)
+    if (len(result) > self["max_collection_items"]) {
+        # py-stmt: raise ValueError(f'collection item limit ({self.max_collection_items}) exceeded')
+    }
+    yield result
+}
+
+craft Interpreter___join_text(self, values, separator) {
+    if (not isinstance(values, [list, tuple])) {
+        # py-stmt: raise TypeError('join() expects a list of text values')
+    }
+    change separator := self["_require_text"](separator)
+    if any("(not isinstance(item, str) for item in values)") {
+        # py-stmt: raise TypeError('join() expects a list of text values')
+    }
+    make result := separator["join"](values)
+    if (len(result) > self["max_text_length"]) {
+        # py-stmt: raise ValueError(f'text length limit ({self.max_text_length}) exceeded')
+    }
+    yield result
+}
+
+craft Interpreter___replace_text(self, value, old, new) {
+    # py-assign: value, old, new = (self._require_text(item) for item in (value, old, new))
+    vary _tmp_assign := "(self._require_text(item) for item in (value, old, new))"
+    change value := _tmp_assign[0]
+    change old := _tmp_assign[1]
+    change new := _tmp_assign[2]
+    if (count and (isinstance(count[0], bool) or (not isinstance(count[0], int)) or (count[0] < 0))) {
+        # py-stmt: raise ValueError('replace count must be a non-negative whole number')
+    }
+    make result := value["replace"](old, new, pick(count, count[0], (-1)))
+    if (len(result) > self["max_text_length"]) {
+        # py-stmt: raise ValueError(f'text length limit ({self.max_text_length}) exceeded')
+    }
+    yield result
+}
+
+craft Interpreter___contains(self, container, needle) {
+    if isinstance(container, str) {
+        if (not isinstance(needle, str)) {
+            # py-stmt: raise TypeError('text membership expects text')
+        }
+        yield (needle in container)
+    }
+    if isinstance(container, dict) {
+        yield (needle in container)
+    }
+    if isinstance(container, [list, tuple, range]) {
+        yield any("(self._equal(item, needle) for item in container)")
+    }
+    # py-stmt: raise TypeError('contains() expects text, a map or a sequence')
+}
+
+craft Interpreter___starts_with(self, value, prefix) {
+    yield self["_require_text"](value)["startswith"](self["_require_text"](prefix))
+}
+
+craft Interpreter___ends_with(self, value, suffix) {
+    yield self["_require_text"](value)["endswith"](self["_require_text"](suffix))
+}
+
+craft Interpreter___map(self, values, validator, function) {
+    make _ := validator(function)
+    make token := Token("BUILTIN", "map", 1, 1)
+    make result := []
+    each item in values {
+        make _ := self["_tick"](token)
+        make _ := result["append"](self["_call"](function, [item], token))
+    }
+    yield result
+}
+
+craft Interpreter___keep(self, values, validator, function) {
+    make _ := validator(function)
+    make token := Token("BUILTIN", "keep", 1, 1)
+    make result := []
+    each item in values {
+        make _ := self["_tick"](token)
+        if self["_truthy"](self["_call"](function, [item], token)) {
+            make _ := result["append"](item)
+        }
+    }
+    yield result
+}
+
+craft Interpreter___fold(self, values, initial, validator, function) {
+    make _ := validator(function)
+    make token := Token("BUILTIN", "fold", 1, 1)
+    vary result := initial
+    each item in values {
+        make _ := self["_tick"](token)
+        change result := self["_call"](function, [result, item], token)
+    }
+    yield result
+}
+
+# @staticmethod
+craft Interpreter___range() {
+    if any("(isinstance(value, bool) or not isinstance(value, int) for value in arguments)") {
+        # py-stmt: raise TypeError('range() arguments must be whole numbers')
+    }
+    if (len(arguments) == 1) {
+        yield range(arguments[0])
+    }
+    if (len(arguments) == 2) {
+        yield range(arguments[0], arguments[1])
+    }
+    if (arguments[2] == 0) {
+        # py-stmt: raise ValueError('range() step cannot be zero')
+    }
+    yield range()
+}
+
+# @staticmethod
+craft Interpreter___to_number(value) {
+    if isinstance(value, bool) {
+        # py-stmt: raise TypeError('booleans are not numbers')
+    }
+    if isinstance(value, [int, float]) {
+        yield value
+    }
+    if isinstance(value, str) {
+        make parsed := pick(("." in value), float(value), int(value))
+        if (isinstance(parsed, float) and (not math["isfinite"](parsed))) {
+            # py-stmt: raise ValueError('number must be finite')
+        }
+        yield parsed
+    }
+    # py-stmt: raise TypeError('cannot convert this value to a number')
+}
+
+# @staticmethod
+craft Interpreter___kind(value) {
+    if isinstance(value, result_profile["ResultValue"]) {
+        yield "result"
+    }
+    if isinstance(value, result_profile["RequestContext"]) {
+        yield "context"
+    }
+    if (value == nothing) {
+        yield "nothing"
+    }
+    if isinstance(value, bool) {
+        yield "boolean"
+    }
+    if isinstance(value, [int, float]) {
+        yield "number"
+    }
+    if isinstance(value, str) {
+        yield "text"
+    }
+    if isinstance(value, list) {
+        yield "list"
+    }
+    if isinstance(value, range) {
+        yield "range"
+    }
+    if isinstance(value, datetime) {
+        yield "datetime"
+    }
+    if isinstance(value, dict) {
+        yield "map"
+    }
+    if isinstance(value, ResultValue) {
+        yield "result"
+    }
+    if isinstance(value, OptionValue) {
+        yield "option"
+    }
+    if (isinstance(value, [UserFunction, Builtin, NativeFunction]) or getattr(value, "__reaper_bytecode__", false)) {
+        yield "craft"
+    }
+    if isinstance(value, ResourceHandle) {
+        yield "resource"
+    }
+    yield "unknown"
+}
+
+craft Interpreter___assert(self, condition, message) {
+    if (not self["_truthy"](condition)) {
+        # py-stmt: raise ReaperRuntimeError(self._display(message))
+    }
+}
+
+craft Interpreter___enforce_mood_contract(self, function_name, mood, value, token) {
+    make contract := mood["get"]("result_contract")
+    if (contract == nothing) {
+        yield value
+    }
+    make valid := {"truthy": "lambda: self._truthy(value)", "falsy": "lambda: not self._truthy(value)", "boolean": "lambda: type(value) is bool", "true": "lambda: type(value) is bool and value is True", "false": "lambda: type(value) is bool and value is False"}["get"](contract)
+    if (valid == nothing) {
+        # py-stmt: raise self._error(token, f'unknown mood result contract {contract!r}')
+    }
+    if (not valid()) {
+        make actual := pick((type(value) == bool), "Boolean", type(value)["__name__"])
+        make expected := result_contract_expectation(contract)
+        # py-stmt: raise self._error(token, f"mood contract '{contract}' failed for {function_name}(): expected {expected}, got {actual} ({self._display(value)})")
+    }
+    yield value
+}
+
+# @staticmethod
+craft Interpreter___truthy(value) {
+    yield bool(value)
+}
+
+# @staticmethod
+craft Interpreter___is_number(value) {
+    yield (isinstance(value, [int, float]) and (not isinstance(value, bool)))
+}
+
+craft Interpreter___match_pattern(self, pattern, value) {
+    # Return new bindings on a structural match, otherwise the sentinel.
+    if ((not isinstance(pattern, tuple)) or (not pattern)) {
+        yield _NO_MATCH
+    }
+    make kind := pattern[0]
+    if (kind == "wildcard") {
+        yield {}
+    }
+    if (kind == "bind") {
+        yield {text(pattern[1]): value}
+    }
+    if (kind == "literal") {
+        yield pick(self["_equal"](value, pattern[1]), {}, _NO_MATCH)
+    }
+    if (kind == "list") {
+        make items := pattern[1]
+        if ((not isinstance(value, [list, tuple])) or (len(value) != len(items))) {
+            yield _NO_MATCH
+        }
+        vary result := {}
+        each _item in zip(items, value) {
+            vary nested := self["_match_pattern"](item_pattern, item_value)
+            if (nested == _NO_MATCH) {
+                yield _NO_MATCH
+            }
+            each _item in nested["items"]() {
+                if (name in result) {
+                    yield _NO_MATCH
+                }
+                # py-assign: result[name] = bound_value
+                vary _tmp_assign := bound_value
+            }
+        }
+        yield result
+    }
+    if (kind == "map") {
+        if (not isinstance(value, dict)) {
+            yield _NO_MATCH
+        }
+        vary result := {}
+        each _item in pattern[1] {
+            if (not (key in value)) {
+                yield _NO_MATCH
+            }
+            vary nested := self["_match_pattern"](item_pattern, value[key])
+            if (nested == _NO_MATCH) {
+                yield _NO_MATCH
+            }
+            each _item in nested["items"]() {
+                if (name in result) {
+                    yield _NO_MATCH
+                }
+                # py-assign: result[name] = bound_value
+                vary _tmp_assign := bound_value
+            }
+        }
+        yield result
+    }
+    if (kind == "variant") {
+        # py-assign: tag, item_patterns = (pattern[1], pattern[2])
+        vary _tmp_assign := [pattern[1], pattern[2]]
+        make tag := _tmp_assign[0]
+        make item_patterns := _tmp_assign[1]
+        make actual_tag := nothing
+        make fields := []
+        if isinstance(value, VariantValue) {
+            # py-assign: actual_tag, fields = (value.tag, value.fields)
+            vary _tmp_assign := [value["tag"], value["fields"]]
+            make actual_tag := _tmp_assign[0]
+            make fields := _tmp_assign[1]
+        } else {
+            if isinstance(value, ResultValue) {
+                if value["is_ok"] {
+                    # py-assign: actual_tag, fields = ('Ok', (value.value,))
+                    vary _tmp_assign := ["Ok", [value["value"]]]
+                    make actual_tag := _tmp_assign[0]
+                    make fields := _tmp_assign[1]
+                } else {
+                    # py-assign: actual_tag, fields = ('Err', (value.error,))
+                    vary _tmp_assign := ["Err", [value["error"]]]
+                    make actual_tag := _tmp_assign[0]
+                    make fields := _tmp_assign[1]
+                }
+            } else {
+                if isinstance(value, OptionValue) {
+                    if value["is_some"] {
+                        # py-assign: actual_tag, fields = ('Some', (value.value,))
+                        vary _tmp_assign := ["Some", [value["value"]]]
+                        make actual_tag := _tmp_assign[0]
+                        make fields := _tmp_assign[1]
+                    } else {
+                        # py-assign: actual_tag, fields = ('None', ())
+                        vary _tmp_assign := ["None", []]
+                        make actual_tag := _tmp_assign[0]
+                        make fields := _tmp_assign[1]
+                    }
+                }
+            }
+        }
+        if ((actual_tag != tag) or (len(fields) != len(item_patterns))) {
+            yield _NO_MATCH
+        }
+        vary result := {}
+        each _item in zip(item_patterns, fields) {
+            vary nested := self["_match_pattern"](item_pattern, item_value)
+            if (nested == _NO_MATCH) {
+                yield _NO_MATCH
+            }
+            each _item in nested["items"]() {
+                if (name in result) {
+                    yield _NO_MATCH
+                }
+                # py-assign: result[name] = bound_value
+                vary _tmp_assign := bound_value
+            }
+        }
+        yield result
+    }
+    yield _NO_MATCH
+}
+
+craft Interpreter___equal(self, left, right) {
+    if (type(left) != type(right)) {
+        yield false
+    }
+    if isinstance(left, list) {
+        yield ((len(left) == len(right)) and all("(self._equal(a, b) for a, b in zip(left, right))"))
+    }
+    if isinstance(left, VariantValue) {
+        yield ((left["tag"] == right["tag"]) and (len(left["fields"]) == len(right["fields"])) and all("(self._equal(a, b) for a, b in zip(left.fields, right.fields))"))
+    }
+    if isinstance(left, dict) {
+        yield ((left["keys"]() == right["keys"]()) and all("(self._equal(left[key], right[key]) for key in left)"))
+    }
+    yield (left == right)
+}
+
+# @staticmethod
+craft Interpreter___whole_memory_integer(value, label) {
+    if (isinstance(value, bool) or (not isinstance(value, int)) or (value < 0)) {
+        # py-stmt: raise ValueError(f'{label} must be a non-negative whole number')
+    }
+    yield value
+}
+
+craft Interpreter___display(self, value) {
+    make zdmo_text := zdmo_display(value)
+    if (zdmo_text != nothing) {
+        yield zdmo_text
+    }
+    if isinstance(value, result_profile["ResultValue"]) {
+        if value["succeeded"] {
+            yield "ok(" ++ text(self["_display"](value["value"])) ++ ")"
+        }
+        # py-stmt: assert value.error is not None
+        yield "err(" ++ text(value["error"]["code"]) ++ ", " ++ text(value["error"]["message"]) ++ ")"
+    }
+    if isinstance(value, result_profile["RequestContext"]) {
+        yield str(value["as_dict"]())
+    }
+    if (value == nothing) {
+        yield "nothing"
+    }
+    if (value == true) {
+        yield "true"
+    }
+    if (value == false) {
+        yield "false"
+    }
+    if isinstance(value, list) {
+        yield (("[" + ", "["join"]("(self._display(item) for item in value)")) + "]")
+    }
+    if isinstance(value, dict) {
+        yield (("{" + ", "["join"]("(f'{self._display(key)}: {self._display(item)}' for key, item in value.items())")) + "}")
+    }
+    if isinstance(value, str) {
+        yield value
+    }
+    if isinstance(value, [ResultValue, OptionValue]) {
+        yield repr(value)
+    }
+    if isinstance(value, range) {
+        yield "range(" ++ text(value["start"]) ++ ", " ++ text(value["stop"]) ++ ", " ++ text(value["step"]) ++ ")"
+    }
+    if isinstance(value, ResultValue) {
+        make label := pick(value["is_ok"], "Ok", "Err")
+        yield text(label) ++ "(" ++ text(self["_display"](value["_payload"])) ++ ")"
+    }
+    if isinstance(value, StreamValue) {
+        yield repr(value)
+    }
+    if isinstance(value, datetime) {
+        yield value["isoformat"]()
+    }
+    yield str(value)
+}
+
+craft Interpreter___error(self, token, message) {
+    if (not isinstance(token, Token)) {
+        make candidate := getattr(token, "token", nothing)
+        if isinstance(candidate, Token) {
+            change token := candidate
+        }
+    }
+    vary selected_span := span
+    if (selected_span == nothing) {
+        change selected_span := pick((token["kind"] != "BUILTIN"), token["span"], self["_active_span"])
+    }
+    make mode := pick((selected_span != nothing), getattr(selected_span, "syntax_mode", self["syntax_mode"]), self["syntax_mode"])
+    yield ReaperRuntimeError(text(self["filename"]) ++ ":" ++ text(token["line"]) ++ ":" ++ text(token["column"]) ++ ": " ++ text(message), code, "runtime", selected_span, mode, kind, retryable, severity, action)
+}
+
+craft _raise_type(message) {
+    # py-stmt: raise TypeError(message)
+}
+
+craft _first(values) {
+    if (not values) {
+        # py-stmt: raise ValueError('first() cannot read an empty sequence')
+    }
+    yield values[0]
+}
+
+craft _sum(values) {
+    if any("(isinstance(value, bool) or not isinstance(value, (int, float)) for value in values)") {
+        # py-stmt: raise TypeError('sum() expects only numbers')
+    }
+    yield sum(values)
+}
+
+craft run(source, filename, output, max_steps, max_collection_items, max_text_length) {
+    yield Interpreter(output, max_steps, max_collection_items, max_text_length)["run"](source, filename)
+}

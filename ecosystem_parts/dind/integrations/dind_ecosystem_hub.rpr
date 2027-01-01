@@ -1,0 +1,218 @@
+# DIND Ecosystem Hub v1.
+# One Reaper-native admission layer for the nine repositories visible in the
+# linked Ivan-VHS GitHub installation. This module catalogs and gates peer
+# capabilities. It does not launch peer code, perform network calls, load
+# unverified weights, or claim that an adapter is already connected.
+
+export make DIND_ECOSYSTEM_SCHEMA := "dind.ecosystem-hub.v1"
+export make DIND_ECOSYSTEM_REPOSITORY_COUNT := 9
+export make DIND_ECOSYSTEM_DEFAULT_POLICY := "local_offline_deny_unbound"
+export make DIND_ECOSYSTEM_REPOSITORIES := [
+    {
+        id: "duck",
+        name: "Duck / Mora",
+        repository: "Ivan-VHS/DAK",
+        source_domains: ["Mora desktop", "platform services", "graphics", "audio/video ABI", "neural primitives", "Kavun visual search"],
+        capabilities: ["mora_app_manifest", "desktop_theme", "gpu_render_graph_contract", "framebuffer_compositor", "video_decode_contract", "audio_device_abi", "neural_primitives", "visual_search_planner"],
+        integration_state: "host_adapter_required",
+        authority: "OS, kernel, driver and platform policy",
+        policy: "no_kernel_or_driver_mutation_from_DIND"
+    },
+    {
+        id: "reaper",
+        name: "Reaper",
+        repository: "Ivan-VHS/Reaper",
+        source_domains: ["canonical .rpr language", "compiler/runtime", "RVoid", "AI primitives", "GPU contracts", "five generative studios", "GenreFlow"],
+        capabilities: ["canonical_rpr_runtime", "generative_glyphloom", "generative_markforge", "generative_surfacecraft", "generative_diagramica", "generative_kinetica", "rvoid_transformer", "ai_primitives", "gpu_compute_contract", "genreflow_metadata"],
+        integration_state: "shared_language_host_peer_modules_unbound",
+        authority: "sole owner of language grammar, semantics, compiler and runtime",
+        policy: "no_second_parser_or_compiler_in_DIND"
+    },
+    {
+        id: "pytyliki",
+        name: "Pytyliki",
+        repository: "Ivan-VHS/Pytyliki",
+        source_domains: ["Neuro Suite", "CPU/ISA characterization", "bounded benchmarks", "hardware evidence", "measurement reports"],
+        capabilities: ["neuro_suite", "cpu_isa_profile", "bounded_benchmarks", "processor_topology", "hardware_capacity_report", "measurement_provenance"],
+        integration_state: "native_abi_and_report_adapter_required",
+        authority: "processor discovery, benchmark and measurement",
+        policy: "read_only_host_observation_no_automatic_tuning"
+    },
+    {
+        id: "ventusample",
+        name: "VentuSample",
+        repository: "Ivan-VHS/VentuSample",
+        source_domains: ["66-effect offline DSP rack", "procedural MusicEngine", "MPC sample intelligence", "multitrack workstation", "CINEFORGE stem generation"],
+        capabilities: ["offline_dsp_66", "procedural_music_engine", "sample_intelligence_mpc", "audio_workstation", "cineforge_stems", "wav_midi_exchange", "audio_evidence"],
+        integration_state: "offline_audio_adapter_required",
+        authority: "all audio synthesis, DSP, mixing, routing and audio export",
+        policy: "no_duplicate_audio_engine_in_DIND"
+    },
+    {
+        id: "oplague",
+        name: "OPlague",
+        repository: "Ivan-VHS/OPlague",
+        source_domains: ["device inventory", "driver package inspection", "compatibility evidence", "read-only device snapshots"],
+        capabilities: ["device_inventory", "driver_package_metadata", "hardware_id_matching", "readonly_device_snapshot", "change_receipt_evidence"],
+        integration_state: "read_only_snapshot_adapter_required",
+        authority: "device and driver inventory and controlled lifecycle",
+        policy: "DIND_must_not_install_or_mutate_drivers"
+    },
+    {
+        id: "kaskad",
+        name: "Kaskad",
+        repository: "Ivan-VHS/Kaskad",
+        source_domains: ["CASCADE-H chromatic harmony", "computational evidence", "exact arithmetic", "research provenance"],
+        capabilities: ["cascade_h_oklch_harmony", "palette_cost_evaluation", "color_gamut_margin_reference", "computational_evidence_envelope", "reproducible_numeric_tests"],
+        integration_state: "research_and_evidence_adapter_required",
+        authority: "mathematical research models and evidence",
+        policy: "palette_optimum_is_relative_to_declared_model_and_profile"
+    },
+    {
+        id: "potreby",
+        name: "Potreby",
+        repository: "Ivan-VHS/Potreby",
+        source_domains: ["deterministic skeletal motion", "frame clip catalogue", "sprite atlases", "impact/audio event bridge"],
+        capabilities: ["skeletal_motion_profiles", "frame_clip_catalogue", "sprite_atlas_validation", "left_right_action_tracks", "impact_audio_events"],
+        integration_state: "motion_frame_adapter_required",
+        authority: "Potreby game, fighter identity and combat data",
+        policy: "do_not_claim_runtime_rig_clips_are_finished_raster_sprite_sheets"
+    },
+    {
+        id: "sam",
+        name: "SAM",
+        repository: "Ivan-VHS/SAM",
+        source_domains: ["safe auto-merge", "neural source bundle", "Kontexa provider", "native frame input ABI", "release policy"],
+        capabilities: ["safe_merge_gate", "native_frame_input_abi", "neural_bundle_manifest", "kontexa_provider", "release_receipts"],
+        integration_state: "versioned_frame_and_policy_adapters_required",
+        authority: "merge eligibility, decision receipts and sole GitHub auto-merge actuator",
+        policy: "never_bypass_branch_protection_or_required_checks"
+    },
+    {
+        id: "kungen",
+        name: "Kungen",
+        repository: "Ivan-VHS/Kungen",
+        source_domains: ["visual asset library", "editorial templates", "curriculum", "offline handbook publishing"],
+        capabilities: ["editorial_svg_assets", "visual_atlas_templates", "studio_academy_curriculum", "offline_handbook"],
+        integration_state: "asset_and_content_import_only",
+        authority: "Kungen learning material and asset provenance",
+        policy: "reuse_structure_and_assets_with_provenance_not_unrelated_karate_domain_content"
+    }
+]
+
+export craft dind_ecosystem_entry_valid(entry) {
+    when kind(entry) != "map" { yield false }
+    when not ("id" in entry) or kind(entry.id) != "text" or entry.id == "" { yield false }
+    when not ("name" in entry) or kind(entry.name) != "text" or entry.name == "" { yield false }
+    when not ("repository" in entry) or kind(entry.repository) != "text" { yield false }
+    when not ("source_domains" in entry) or kind(entry.source_domains) != "list" or size(entry.source_domains) < 1 { yield false }
+    when not ("capabilities" in entry) or kind(entry.capabilities) != "list" or size(entry.capabilities) < 1 { yield false }
+    when not ("integration_state" in entry) or kind(entry.integration_state) != "text" { yield false }
+    when not ("authority" in entry) or kind(entry.authority) != "text" { yield false }
+    when not ("policy" in entry) or kind(entry.policy) != "text" { yield false }
+    when size(unique(entry.capabilities)) != size(entry.capabilities) { yield false }
+    yield true
+}
+
+export craft dind_ecosystem_registry_valid() {
+    when DIND_ECOSYSTEM_SCHEMA != "dind.ecosystem-hub.v1" { yield false }
+    when kind(DIND_ECOSYSTEM_REPOSITORIES) != "list" or
+         size(DIND_ECOSYSTEM_REPOSITORIES) != DIND_ECOSYSTEM_REPOSITORY_COUNT {
+        yield false
+    }
+    vary ids := []
+    each entry in DIND_ECOSYSTEM_REPOSITORIES {
+        when not dind_ecosystem_entry_valid(entry) { yield false }
+        change ids := ids ++ [entry.id]
+    }
+    when size(unique(ids)) != DIND_ECOSYSTEM_REPOSITORY_COUNT { yield false }
+    yield true
+}
+
+export craft dind_ecosystem_find(repository_id) {
+    when kind(repository_id) != "text" { yield nothing }
+    each entry in DIND_ECOSYSTEM_REPOSITORIES {
+        when entry.id == repository_id { yield entry }
+    }
+    yield nothing
+}
+
+export craft dind_ecosystem_has_capability(repository_id, capability_id) {
+    make entry := dind_ecosystem_find(repository_id)
+    when entry == nothing { yield false }
+    when kind(capability_id) != "text" { yield false }
+    yield contains(entry.capabilities, capability_id)
+}
+
+# Request shape:
+# {repository_id, capability_id, adapter_bound, artifact_verified,
+#  user_approved, local_only}
+# Return values are admission decisions only. No peer action is executed here.
+export craft dind_ecosystem_admit(request) {
+    when kind(request) != "map" or size(request) != 6 {
+        yield ["DENY", "DIND-ECO-0001: request must contain exactly six fields"]
+    }
+    each field in ["repository_id", "capability_id", "adapter_bound",
+                   "artifact_verified", "user_approved", "local_only"] {
+        when not (field in request) {
+            yield ["DENY", "DIND-ECO-0002: required request field is missing"]
+        }
+    }
+    when kind(request.repository_id) != "text" or kind(request.capability_id) != "text" {
+        yield ["DENY", "DIND-ECO-0003: repository and capability IDs must be text"]
+    }
+    each flag in [request.adapter_bound, request.artifact_verified,
+                  request.user_approved, request.local_only] {
+        when kind(flag) != "boolean" {
+            yield ["DENY", "DIND-ECO-0004: admission flags must be boolean"]
+        }
+    }
+    make entry := dind_ecosystem_find(request.repository_id)
+    when entry == nothing {
+        yield ["DENY", "DIND-ECO-0005: repository is not in the inspected GitHub inventory"]
+    }
+    when not contains(entry.capabilities, request.capability_id) {
+        yield ["DENY", "DIND-ECO-0006: capability is not declared for this repository"]
+    }
+    when not request.local_only and not request.user_approved {
+        yield ["DENY", "DIND-ECO-0007: external transfer requires explicit user approval"]
+    }
+    when not request.adapter_bound {
+        yield ["BLOCKED", "DIND-ECO-0008: peer host adapter is not connected", entry.repository]
+    }
+    when not request.artifact_verified {
+        yield ["BLOCKED", "DIND-ECO-0009: source artifact, hash or provenance is not verified", entry.repository]
+    }
+    when not request.user_approved {
+        yield ["BLOCKED", "DIND-ECO-0010: explicit operation approval is missing", entry.repository]
+    }
+    yield ["ELIGIBLE_NOT_EXECUTED",
+           "DIND-ECO-0011: preflight passed; trusted host adapter must still execute and receipt the operation",
+           entry.repository, request.capability_id]
+}
+
+export craft dind_ecosystem_print() {
+    when not dind_ecosystem_registry_valid() {
+        emit "DIND-ECO-0099: ecosystem registry integrity check failed"
+        yield false
+    }
+    emit ""
+    emit "DIND ECOSYSTEM — NINE PEER REPOSITORIES"
+    emit "POLICY: " ++ DIND_ECOSYSTEM_DEFAULT_POLICY
+    each entry in DIND_ECOSYSTEM_REPOSITORIES {
+        emit entry.name ++ "  |  " ++ entry.repository
+        emit "  STATE: " ++ entry.integration_state
+        emit "  CAPABILITIES: " ++ text(entry.capabilities)
+        emit "  OWNER: " ++ entry.authority
+    }
+    emit ""
+    emit "All peer operations remain blocked until a trusted adapter, verified provenance and explicit approval are supplied."
+    yield true
+}
+
+export craft dind_ecosystem_summary() {
+    when not dind_ecosystem_registry_valid() {
+        yield ["INVALID", 0, 0, 0]
+    }
+    yield ["OK", size(DIND_ECOSYSTEM_REPOSITORIES), 0, 9]
+}

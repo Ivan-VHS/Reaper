@@ -1,0 +1,867 @@
+# Converted from Python: integrated/Reaper/reaper/backend.py
+# Target language: Reaper (.rpr)
+
+# Opt-in, loopback-only HTTP host for the Reaper reference runtime.
+#
+# The regular Reaper CLI remains offline. This server is started explicitly and
+# accepts only bounded JSON requests over a loopback socket.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import asyncio
+# py-import: import concurrent.futures
+# py-import: import hashlib
+# py-import: import hmac
+# py-import: import ipaddress
+# py-import: import json
+# py-import: import logging
+# py-import: import math
+# py-import: import os
+# py-import: import re
+# py-import: import secrets
+# py-import: import signal
+# py-import: import sys
+# py-import: import time
+# py-import: import uuid
+# py-try
+# py-import: import resource as _resource
+# py-except ImportError
+make _resource := nothing
+# py-import: from collections import Counter, deque
+# py-import: from dataclasses import dataclass
+# py-import: from functools import partial
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Callable
+# py-import: from urllib.parse import urlsplit
+# py-import: from . import __version__ as REAPER_VERSION
+# py-import: from .backend_service import API_VERSION, BackendService
+# py-import: from .backend_store import BackendStore, BackendStoreError
+make _LOG := logging["getLogger"]("reaper.backend")
+make _HEADER_NAME := re["compile"]("^[!#$%&'*+\\-.^_\\x60|~0-9A-Za-z]+$")
+make _METHOD := re["compile"]("^[A-Z]{1,16}$")
+make _REQUEST_ID := re["compile"]("^[A-Za-z0-9._:-]{1,96}$")
+make _IDEMPOTENCY_KEY := re["compile"]("^[A-Za-z0-9._:-]{1,128}$")
+make _CONTENT_LENGTH := re["compile"]("^[0-9]{1,10}$")
+make _REASONS := {text(200): "OK", text(400): "Bad Request", text(401): "Unauthorized", text(403): "Forbidden", text(404): "Not Found", text(405): "Method Not Allowed", text(408): "Request Timeout", text(411): "Length Required", text(413): "Content Too Large", text(415): "Unsupported Media Type", text(417): "Expectation Failed", text(422): "Unprocessable Content", text(429): "Too Many Requests", text(431): "Request Header Fields Too Large", text(500): "Internal Server Error", text(503): "Service Unavailable"}
+# class BackendConfig
+make host := "127.0.0.1"
+make port := 8765
+make database := ((Path["home"]() / ".reaper") / "backend.sqlite3")
+make token := ""
+make allow_execution := false
+make request_timeout := 10.0
+make shutdown_grace := 10.0
+make max_connections := 64
+make max_workers := 4
+make queue_depth := 16
+make max_requests_per_minute := 600
+make max_header_bytes := (16 * 1024)
+make max_header_count := 64
+make max_body_bytes := (((2 * 1024) * 1024) + 8192)
+make max_source_bytes := ((2 * 1024) * 1024)
+make max_steps := 250000
+make max_call_depth := 128
+make max_collection_items := 50000
+make max_text_length := 250000
+make max_heap_bytes := ((32 * 1024) * 1024)
+make max_output_chars := 128000
+make idempotency_ttl := 86400
+make idempotency_lease := 60
+make max_idempotency_rows := 50000
+craft BackendConfig____post_init__(self) {
+    if ((not isinstance(self["host"], str)) or (not self["host"])) {
+        # py-stmt: raise ValueError('backend host must be a numeric loopback IP address')
+    }
+    if (not isinstance(self["token"], str)) {
+        # py-stmt: raise ValueError('backend token must be a string')
+    }
+    # py-try
+    make address := ipaddress["ip_address"](self["host"])
+    # py-except ValueError
+    # py-stmt: raise ValueError('backend host must be a numeric loopback IP address') from error
+    if (not address["is_loopback"]) {
+        # py-stmt: raise ValueError('backend may bind only to a loopback IP address')
+    }
+    if (isinstance(self["port"], bool) or (not isinstance(self["port"], int)) or (not ((0 <= self["port"]) and (self["port"] <= 65535)))) {
+        # py-stmt: raise ValueError('port must be an integer from 0 through 65535')
+    }
+    if (isinstance(self["request_timeout"], bool) or (not isinstance(self["request_timeout"], [int, float])) or (not math["isfinite"](self["request_timeout"])) or (self["request_timeout"] <= 0)) {
+        # py-stmt: raise ValueError('request_timeout must be finite and positive')
+    }
+    if (isinstance(self["shutdown_grace"], bool) or (not isinstance(self["shutdown_grace"], [int, float])) or (not math["isfinite"](self["shutdown_grace"])) or (self["shutdown_grace"] <= 0)) {
+        # py-stmt: raise ValueError('shutdown_grace must be finite and positive')
+    }
+    make positive := [self["max_connections"], self["max_workers"], self["max_requests_per_minute"], self["max_header_bytes"], self["max_header_count"], self["max_body_bytes"], self["max_source_bytes"], self["max_steps"], self["max_call_depth"], self["max_collection_items"], self["max_text_length"], self["max_heap_bytes"], self["max_output_chars"], self["idempotency_ttl"], self["idempotency_lease"], self["max_idempotency_rows"]]
+    if any("(isinstance(value, bool) or not isinstance(value, int) or value < 1 for value in positive)") {
+        # py-stmt: raise ValueError('backend resource limits must be positive integers')
+    }
+    if (isinstance(self["queue_depth"], bool) or (not isinstance(self["queue_depth"], int)) or (self["queue_depth"] < 0)) {
+        # py-stmt: raise ValueError('queue_depth must be a non-negative integer')
+    }
+    if (self["max_source_bytes"] > self["max_body_bytes"]) {
+        # py-stmt: raise ValueError('max_source_bytes cannot exceed max_body_bytes')
+    }
+    if (self["max_header_bytes"] > (64 * 1024)) {
+        # py-stmt: raise ValueError('max_header_bytes cannot exceed 65536')
+    }
+    if (self["max_header_count"] > 256) {
+        # py-stmt: raise ValueError('max_header_count cannot exceed 256')
+    }
+    if (self["max_body_bytes"] > ((16 * 1024) * 1024)) {
+        # py-stmt: raise ValueError('max_body_bytes cannot exceed 16 MiB')
+    }
+    if (self["max_connections"] > 10000) {
+        # py-stmt: raise ValueError('max_connections cannot exceed 10000')
+    }
+    if (self["max_workers"] > 256) {
+        # py-stmt: raise ValueError('max_workers cannot exceed 256')
+    }
+    if (self["queue_depth"] > 10000) {
+        # py-stmt: raise ValueError('queue_depth cannot exceed 10000')
+    }
+    if (self["max_requests_per_minute"] > 1000000) {
+        # py-stmt: raise ValueError('max_requests_per_minute cannot exceed 1000000')
+    }
+    make token := pick(self["token"], self["token"]["strip"](), secrets["token_urlsafe"](32))
+    # py-try
+    make _ := token["encode"]("ascii")
+    # py-except UnicodeEncodeError
+    # py-stmt: raise ValueError('backend bearer token must contain only ASCII characters') from error
+    if (len(token) < 32) {
+        # py-stmt: raise ValueError('backend bearer token must contain at least 32 characters')
+    }
+    make _ := object["__setattr__"](self, "token", token)
+    make _ := object["__setattr__"](self, "database", Path(self["database"])["expanduser"]())
+}
+
+# class HttpRequest
+# py-ann: method: str
+# py-ann: path: str
+# py-ann: headers: dict[str, str]
+# py-ann: body: bytes
+# py-ann: request_id: str
+# py-ann: wire_bytes_received: int
+# class RequestFailure(Exception)
+craft RequestFailure____init__(self, status, code, message, headers) {
+    make _ := super()["__init__"](message)
+    # py-assign: self.status = status
+    vary _tmp_assign := status
+    # py-assign: self.code = code
+    change _tmp_assign := code
+    # py-assign: self.message = message
+    change _tmp_assign := message
+    # py-assign: self.headers = headers or {}
+    change _tmp_assign := (headers or {})
+}
+
+# class BackendMetrics
+# Bounded in-memory request counters and a rolling latency sample.
+craft BackendMetrics____init__(self, sample_size) {
+    # py-ann: self._counts: Counter[str] = Counter()
+    # py-ann: self._latencies: deque[float] = deque(maxlen=sample_size)
+    # py-assign: self._bytes_in = 0
+    vary _tmp_assign := 0
+    # py-assign: self._bytes_out = 0
+    change _tmp_assign := 0
+}
+
+craft BackendMetrics__record(self, status, duration_ms, bytes_in, bytes_out) {
+    # py-aug: self._counts[str(status)] += 1
+    # py-aug: self._counts['total'] += 1
+    if (status >= 400) {
+        # py-aug: self._counts['errors'] += 1
+    }
+    make _ := self["_latencies"]["append"](max(0.0, duration_ms))
+    # py-aug: self._bytes_in += max(0, bytes_in)
+    # py-aug: self._bytes_out += max(0, bytes_out)
+}
+
+craft BackendMetrics__snapshot(self) {
+    make values := sorted(self["_latencies"])
+    make usage := pick((_resource != nothing), _resource["getrusage"](_resource["RUSAGE_SELF"]), nothing)
+    vary max_rss := nothing
+    vary block_reads := nothing
+    vary block_writes := nothing
+    if (usage != nothing) {
+        change max_rss := int(pick((sys["platform"] == "darwin"), usage["ru_maxrss"], (usage["ru_maxrss"] * 1024)))
+        change block_reads := int(usage["ru_inblock"])
+        change block_writes := int(usage["ru_oublock"])
+    }
+    craft percentile(fraction) {
+        if (not values) {
+            yield 0.0
+        }
+        make index := max(0, (math["ceil"]((fraction * len(values))) - 1))
+        yield round(values[index], 3)
+    }
+
+    yield {"requests": dict(self["_counts"]), "active_connections": active_connections, "workers": {"active": active_workers, "waiting": waiting_workers, "capacity": worker_capacity}, "latency_ms": {"sample_count": len(values), "p50": percentile(0.5), "p95": percentile(0.95), "p99": percentile(0.99)}, "process": {"cpu_seconds": round(time["process_time"](), 3), "max_rss_bytes": max_rss, "block_reads": block_reads, "block_writes": block_writes}, "storage": {"sqlite_bytes": storage_bytes}, "network_bytes": {"received": self["_bytes_in"], "sent": self["_bytes_out"]}}
+}
+
+# class BackendServer
+# Bounded asyncio transport with a small, explicit Reaper service surface.
+craft BackendServer____init__(self, config) {
+    # py-assign: self.config = config
+    vary _tmp_assign := config
+    # py-assign: self.service = BackendService(max_steps=config.max_steps, max_call_depth=config.max_call_depth, max_collection_items=config.max_collection_items, max_text_length=config.max_text_length, max_heap_bytes=config.max_heap_bytes, max_output_chars=config.max_output_chars)
+    change _tmp_assign := BackendService(config["max_steps"], config["max_call_depth"], config["max_collection_items"], config["max_text_length"], config["max_heap_bytes"], config["max_output_chars"])
+    # py-assign: self.store = BackendStore(config.database, lease_seconds=config.idempotency_lease, retention_seconds=config.idempotency_ttl, max_rows=config.max_idempotency_rows)
+    change _tmp_assign := BackendStore(config["database"], config["idempotency_lease"], config["idempotency_ttl"], config["max_idempotency_rows"])
+    # py-assign: self.executor = concurrent.futures.ThreadPoolExecutor(max_workers=config.max_workers, thread_name_prefix='reaper-backend')
+    change _tmp_assign := concurrent["futures"]["ThreadPoolExecutor"](config["max_workers"], "reaper-backend")
+    # py-assign: self.metrics = BackendMetrics()
+    change _tmp_assign := BackendMetrics()
+    # py-ann: self._server: asyncio.AbstractServer | None = None
+    # py-ann: self._work_slots: asyncio.Semaphore | None = None
+    # py-ann: self._tasks: set[asyncio.Task[Any]] = set()
+    # py-assign: self._active_connections = 0
+    change _tmp_assign := 0
+    # py-assign: self._active_worker_jobs = 0
+    change _tmp_assign := 0
+    # py-assign: self._waiting_worker_jobs = 0
+    change _tmp_assign := 0
+    # py-ann: self._recent_requests: deque[float] = deque()
+    # py-assign: self._closing = False
+    change _tmp_assign := false
+    # py-assign: self._closed = False
+    change _tmp_assign := false
+}
+
+# @property
+craft BackendServer__address(self) {
+    if ((self["_server"] == nothing) or (not self["_server"]["sockets"])) {
+        # py-stmt: raise RuntimeError('backend server has not started')
+    }
+    # py-assign: host, port = self._server.sockets[0].getsockname()[:2]
+    vary _tmp_assign := self["_server"]["sockets"][0]["getsockname"]()[slice_range(0, 2)]
+    make host := _tmp_assign[0]
+    make port := _tmp_assign[1]
+    yield [str(host), int(port)]
+}
+
+# @property
+craft BackendServer__url(self) {
+    # py-assign: host, port = self.address
+    vary _tmp_assign := self["address"]
+    make host := _tmp_assign[0]
+    make port := _tmp_assign[1]
+    make rendered_host := pick((":" in host), "[" ++ text(host) ++ "]", host)
+    yield "http://" ++ text(rendered_host) ++ ":" ++ text(port)
+}
+
+# async function
+craft BackendServer__start(self) {
+    if ((self["_server"] != nothing) or self["_closed"]) {
+        # py-stmt: raise RuntimeError('backend server cannot be started in its current state')
+    }
+    # py-assign: self._work_slots = asyncio.Semaphore(self.config.max_workers + self.config.queue_depth)
+    vary _tmp_assign := asyncio["Semaphore"]((self["config"]["max_workers"] + self["config"]["queue_depth"]))
+    # py-assign: self._server = await asyncio.start_server(self._accept_connection, host=self.config.host, port=self.config.port, limit=self.config.max_header_bytes, backlog=self.config.max_connections)
+    change _tmp_assign := asyncio["start_server"](self["_accept_connection"], self["config"]["host"], self["config"]["port"], self["config"]["max_header_bytes"], self["config"]["max_connections"])
+}
+
+# async function
+craft BackendServer__wait_closed(self) {
+    if (self["_server"] != nothing) {
+        make _ := self["_server"]["wait_closed"]()
+    }
+}
+
+craft BackendServer___accept_connection(self, reader, writer) {
+    if (self["_closing"] or (self["_active_connections"] >= self["config"]["max_connections"])) {
+        make _ := writer["write"]("b'HTTP/1.1 503 Service Unavailable\\r\\nConnection: close\\r\\nContent-Length: 0\\r\\n\\r\\n'")
+        make _ := writer["close"]()
+        yield nothing
+    }
+    # py-aug: self._active_connections += 1
+    make task := asyncio["create_task"](self["_handle_connection"](reader, writer))
+    make _ := self["_tasks"]["add"](task)
+    make _ := task["add_done_callback"](self["_connection_finished"])
+}
+
+craft BackendServer___connection_finished(self, task) {
+    make _ := self["_tasks"]["discard"](task)
+    # py-assign: self._active_connections = max(0, self._active_connections - 1)
+    vary _tmp_assign := max(0, (self["_active_connections"] - 1))
+    if (not task["cancelled"]()) {
+        # py-try
+        make _ := task["exception"]()
+        # py-except Exception
+        # pass
+    }
+}
+
+# async function
+craft BackendServer___handle_connection(self, reader, writer) {
+    make started := time["monotonic"]()
+    vary request := nothing
+    vary status := 500
+    vary response_size := 0
+    vary request_size := 0
+    vary request_id := uuid["uuid4"]()["hex"]
+    vary response_headers := {}
+    vary payload := self["_error_payload"]("internal_error", "request failed", request_id)
+    # py-try
+    change request := self["_read_request"](reader)
+    change request_id := request["request_id"]
+    change request_size := request["wire_bytes_received"]
+    # py-assign: status, payload, response_headers = await self._dispatch(request)
+    vary _tmp_assign := self["_dispatch"](request)
+    change status := _tmp_assign[0]
+    change payload := _tmp_assign[1]
+    change response_headers := _tmp_assign[2]
+    # py-except RequestFailure
+    change status := error["status"]
+    change response_headers := error["headers"]
+    change payload := self["_error_payload"](error["code"], error["message"], request_id)
+    # py-except asyncio.TimeoutError
+    change status := 408
+    change payload := self["_error_payload"]("request_timeout", "request timed out", request_id)
+    # py-except (asyncio.IncompleteReadError, ConnectionError)
+    change status := 400
+    change payload := self["_error_payload"]("incomplete_request", "request was interrupted", request_id)
+    # py-except Exception
+    change status := 500
+    change payload := self["_error_payload"]("internal_error", "backend could not complete the request", request_id)
+    make _ := _LOG["exception"]("backend request failed", {"request_id": request_id})
+    # py-finally
+    make duration_ms := ((time["monotonic"]() - started) * 1000.0)
+    # py-try
+    change response_size := self["_write_response"](writer, status, payload, request_id, response_headers)
+    # py-except asyncio.CancelledError
+    make _ := writer["close"]()
+    make _ := writer["transport"]["abort"]()
+    # py-stmt: raise
+    # py-except (ConnectionError, asyncio.TimeoutError)
+    # pass
+    make _ := self["metrics"]["record"](status, duration_ms, request_size, response_size)
+    make _ := _LOG["info"](json["dumps"]({"event": "http_request", "request_id": request_id, "method": pick(request, request["method"], "UNKNOWN"), "path": pick(request, request["path"], "UNKNOWN"), "status": status, "duration_ms": round(duration_ms, 3), "request_bytes": request_size, "response_bytes": response_size}, [",", ":"], true))
+    make _ := writer["close"]()
+    # py-try
+    make _ := asyncio["wait_for"](writer["wait_closed"](), self["config"]["request_timeout"])
+    # py-except asyncio.CancelledError
+    make _ := writer["transport"]["abort"]()
+    # py-stmt: raise
+    # py-except (asyncio.TimeoutError, ConnectionError)
+    make _ := writer["transport"]["abort"]()
+}
+
+# async function
+craft BackendServer___read_request(self, reader) {
+    # py-try
+    make raw := asyncio["wait_for"](reader["readuntil"]("b'\\r\\n\\r\\n'"), self["config"]["request_timeout"])
+    # py-except asyncio.LimitOverrunError
+    # py-stmt: raise RequestFailure(431, 'headers_too_large', 'request headers exceed the configured limit') from error
+    if (len(raw) > self["config"]["max_header_bytes"]) {
+        # py-stmt: raise RequestFailure(431, 'headers_too_large', 'request headers exceed the configured limit')
+    }
+    make lines := raw[slice_range(0, (-4))]["split"]("b'\\r\\n'")
+    if ((not lines) or (not lines[0])) {
+        # py-stmt: raise RequestFailure(400, 'bad_request', 'request line is missing')
+    }
+    # py-try
+    make request_line := lines[0]["decode"]("ascii")
+    # py-except UnicodeDecodeError
+    # py-stmt: raise RequestFailure(400, 'bad_request', 'request line must be ASCII') from error
+    make parts := request_line["split"](" ")
+    if ((len(parts) != 3) or (not _METHOD["fullmatch"](parts[0]))) {
+        # py-stmt: raise RequestFailure(400, 'bad_request', 'request line is malformed')
+    }
+    # py-assign: method, target, version = parts
+    vary _tmp_assign := parts
+    make method := _tmp_assign[0]
+    make target := _tmp_assign[1]
+    make version := _tmp_assign[2]
+    if (not (version in ["HTTP/1.0", "HTTP/1.1"])) {
+        # py-stmt: raise RequestFailure(400, 'http_version', 'only HTTP/1.0 and HTTP/1.1 are supported')
+    }
+    if ((not target["startswith"]("/")) or any("(ord(char) < 33 or ord(char) > 126 for char in target)")) {
+        # py-stmt: raise RequestFailure(400, 'request_target', 'only an origin-form request path is accepted')
+    }
+    make parsed_target := urlsplit(target)
+    if (parsed_target["query"] or parsed_target["fragment"] or (parsed_target["path"] != target)) {
+        # py-stmt: raise RequestFailure(400, 'request_target', 'query strings and fragments are not accepted')
+    }
+    if ((len(lines) - 1) > self["config"]["max_header_count"]) {
+        # py-stmt: raise RequestFailure(431, 'too_many_headers', 'too many request headers')
+    }
+    make headers := {}
+    each line in lines[slice_range(1, nothing)] {
+        if ((not line) or (not ("b':'" in line))) {
+            # py-stmt: raise RequestFailure(400, 'bad_header', 'request header is malformed')
+        }
+        # py-assign: name_bytes, value_bytes = line.split(b':', 1)
+        change _tmp_assign := line["split"]("b':'", 1)
+        make name_bytes := _tmp_assign[0]
+        make value_bytes := _tmp_assign[1]
+        # py-try
+        make name := name_bytes["decode"]("ascii")["lower"]()
+        make value := value_bytes["decode"]("latin-1")["strip"]()
+        # py-except UnicodeDecodeError
+        # py-stmt: raise RequestFailure(400, 'bad_header', 'request header is malformed') from error
+        if ((not _HEADER_NAME["fullmatch"](name)) or any("(ord(char) < 32 and char != '\\t' or ord(char) == 127 for char in value)")) {
+            # py-stmt: raise RequestFailure(400, 'bad_header', 'request header contains invalid characters')
+        }
+        if (name in headers) {
+            # py-stmt: raise RequestFailure(400, 'duplicate_header', 'duplicate request headers are not accepted')
+        }
+        # py-assign: headers[name] = value
+        change _tmp_assign := value
+    }
+    if ((version == "HTTP/1.1") and (not headers["get"]("host"))) {
+        # py-stmt: raise RequestFailure(400, 'host_required', 'HTTP/1.1 requests require a Host header')
+    }
+    if ("expect" in headers) {
+        # py-stmt: raise RequestFailure(417, 'expectation_failed', 'Expect headers are not supported')
+    }
+    if ("transfer-encoding" in headers) {
+        # py-stmt: raise RequestFailure(400, 'transfer_encoding', 'chunked and encoded request bodies are not supported')
+    }
+    if (headers["get"]("content-encoding", "identity")["lower"]() != "identity") {
+        # py-stmt: raise RequestFailure(415, 'content_encoding', 'compressed request bodies are not supported')
+    }
+    make content_length_text := headers["get"]("content-length")
+    if (content_length_text == nothing) {
+        if (method == "POST") {
+            # py-stmt: raise RequestFailure(411, 'length_required', 'POST requests require Content-Length')
+        }
+        vary content_length := 0
+    } else {
+        if (not _CONTENT_LENGTH["fullmatch"](content_length_text)) {
+            # py-stmt: raise RequestFailure(400, 'content_length', 'Content-Length is invalid')
+        }
+        vary content_length := int(content_length_text)
+    }
+    if (content_length > self["config"]["max_body_bytes"]) {
+        # py-stmt: raise RequestFailure(413, 'body_too_large', 'request body exceeds the configured limit')
+    }
+    if ((method != "POST") and content_length) {
+        # py-stmt: raise RequestFailure(400, 'unexpected_body', 'request body is not accepted for this method')
+    }
+    if (method == "POST") {
+        make content_type := headers["get"]("content-type", "")["split"](";", 1)[0]["strip"]()["lower"]()
+        if (content_type != "application/json") {
+            # py-stmt: raise RequestFailure(415, 'content_type', 'POST requests require application/json')
+        }
+    }
+    # py-try
+    make body := asyncio["wait_for"](reader["readexactly"](content_length), self["config"]["request_timeout"])
+    # py-except asyncio.IncompleteReadError
+    # py-stmt: raise RequestFailure(400, 'incomplete_body', 'request body ended before Content-Length') from error
+    make incoming_id := headers["get"]("x-request-id", "")
+    make request_id := pick(_REQUEST_ID["fullmatch"](incoming_id), incoming_id, uuid["uuid4"]()["hex"])
+    yield HttpRequest(method, parsed_target["path"], headers, body, request_id, (len(raw) + len(body)))
+}
+
+# async function
+craft BackendServer___dispatch(self, request) {
+    if (request["path"] in ["/healthz", "/readyz"]) {
+        if (request["method"] != "GET") {
+            # py-stmt: raise RequestFailure(405, 'method_not_allowed', 'this endpoint accepts GET only')
+        }
+        if (request["path"] == "/healthz") {
+            yield [200, {"status": "alive"}, {}]
+        }
+        # py-try
+        vary ready := self["_run_blocking"](self["store"]["ping"])
+        # py-except Exception
+        change ready := false
+        if (not ready) {
+            yield [503, {"status": "not_ready"}, {}]
+        }
+        yield [200, {"status": "ready"}, {}]
+    }
+    if (not request["path"]["startswith"]("/v1/")) {
+        # py-stmt: raise RequestFailure(404, 'not_found', 'endpoint does not exist')
+    }
+    if (not self["_authorized"](request)) {
+        # py-stmt: raise RequestFailure(401, 'unauthorized', 'a valid bearer token is required', {'WWW-Authenticate': 'Bearer'})
+    }
+    if (not self["_allow_request_rate"]()) {
+        # py-stmt: raise RequestFailure(429, 'rate_limited', 'request rate limit exceeded', {'Retry-After': '1'})
+    }
+    if ((request["path"] == "/v1/info") and (request["method"] == "GET")) {
+        yield [200, {"api_version": API_VERSION, "reaper_version": REAPER_VERSION, "service": "reaper-local-backend", "capabilities": {"source_check": true, "restricted_execution": self["config"]["allow_execution"], "persistent_idempotency": true, "remote_binding": false, "native_ffi": false}, "limits": {"source_bytes": self["config"]["max_source_bytes"], "steps": self["config"]["max_steps"], "call_depth": self["config"]["max_call_depth"], "collection_items": self["config"]["max_collection_items"], "heap_bytes_estimate": self["config"]["max_heap_bytes"], "output_characters": self["config"]["max_output_chars"], "max_connections": self["config"]["max_connections"], "worker_threads": self["config"]["max_workers"]}}, {}]
+    }
+    if ((request["path"] == "/v1/metrics") and (request["method"] == "GET")) {
+        # py-try
+        vary storage_bytes := self["_run_blocking"](self["store"]["storage_bytes"])
+        # py-except Exception
+        change storage_bytes := nothing
+        yield [200, self["metrics"]["snapshot"](self["_active_connections"], self["_active_worker_jobs"], self["_waiting_worker_jobs"], (self["config"]["max_workers"] + self["config"]["queue_depth"]), storage_bytes), {}]
+    }
+    if ((request["path"] == "/v1/check") and (request["method"] == "POST")) {
+        vary payload := self["_decode_json"](request["body"])
+        vary source := self["_source"](payload, ["source"])
+        vary key := self["_idempotency_key"](request)
+        vary fingerprint := self["_fingerprint"]({"source": source})
+        yield self["_idempotent"]("check", key, fingerprint, partial(self["service"]["check_source"], source))
+    }
+    if ((request["path"] == "/v1/run") and (request["method"] == "POST")) {
+        if (not self["config"]["allow_execution"]) {
+            # py-stmt: raise RequestFailure(403, 'execution_disabled', 'execution is disabled; restart with --allow-execution to opt in')
+        }
+        vary payload := self["_decode_json"](request["body"])
+        vary source := self["_source"](payload, ["source", "engine"])
+        make engine := payload["get"]("engine", "treewalk")
+        if (not (engine in ["treewalk", "vm"])) {
+            # py-stmt: raise RequestFailure(422, 'invalid_engine', 'engine must be treewalk or vm')
+        }
+        vary key := self["_idempotency_key"](request)
+        vary fingerprint := self["_fingerprint"]({"source": source, "engine": engine})
+        yield self["_idempotent"]("run", key, fingerprint, partial(self["service"]["run_source"], source, engine))
+    }
+    if (request["path"] in ["/v1/info", "/v1/metrics", "/v1/check", "/v1/run"]) {
+        # py-stmt: raise RequestFailure(405, 'method_not_allowed', 'method is not allowed for this endpoint')
+    }
+    # py-stmt: raise RequestFailure(404, 'not_found', 'endpoint does not exist')
+}
+
+craft BackendServer___authorized(self, request) {
+    # py-assign: scheme, separator, supplied = request.headers.get('authorization', '').partition(' ')
+    vary _tmp_assign := request["headers"]["get"]("authorization", "")["partition"](" ")
+    make scheme := _tmp_assign[0]
+    make separator := _tmp_assign[1]
+    make supplied := _tmp_assign[2]
+    if ((separator != " ") or (scheme["lower"]() != "bearer") or (not supplied)) {
+        yield false
+    }
+    # py-try
+    yield hmac["compare_digest"](supplied, self["config"]["token"])
+    # py-except TypeError
+    yield false
+}
+
+craft BackendServer___allow_request_rate(self) {
+    make now := time["monotonic"]()
+    make cutoff := (now - 60.0)
+    while (self["_recent_requests"] and (self["_recent_requests"][0] <= cutoff)) {
+        make _ := self["_recent_requests"]["popleft"]()
+    }
+    if (len(self["_recent_requests"]) >= self["config"]["max_requests_per_minute"]) {
+        yield false
+    }
+    make _ := self["_recent_requests"]["append"](now)
+    yield true
+}
+
+craft BackendServer___decode_json(self, body) {
+    # py-try
+    make payload := json["loads"](body["decode"]("utf-8"), self["_unique_object"], self["_reject_constant"])
+    # py-except RequestFailure
+    # py-stmt: raise
+    # py-except (UnicodeDecodeError, json.JSONDecodeError, RecursionError)
+    # py-stmt: raise RequestFailure(400, 'invalid_json', 'request body must be valid UTF-8 JSON') from error
+    if (not isinstance(payload, dict)) {
+        # py-stmt: raise RequestFailure(400, 'invalid_json', 'top-level JSON value must be an object')
+    }
+    make _ := self["_validate_json_depth"](payload)
+    yield payload
+}
+
+# @staticmethod
+craft BackendServer___unique_object(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise RequestFailure(400, 'duplicate_json_key', 'duplicate JSON object keys are not accepted')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+# @staticmethod
+craft BackendServer___reject_constant(value) {
+    # py-stmt: raise RequestFailure(400, 'invalid_json_number', f'JSON constant {value} is not permitted')
+}
+
+# @staticmethod
+craft BackendServer___validate_json_depth(value) {
+    make pending := [[value, 0]]
+    vary visited := 0
+    while pending {
+        # py-assign: current, depth = pending.pop()
+        vary _tmp_assign := pending["pop"]()
+        make current := _tmp_assign[0]
+        make depth := _tmp_assign[1]
+        change visited := (visited + 1)
+        if ((depth > 32) or (visited > 20000)) {
+            # py-stmt: raise RequestFailure(400, 'json_too_complex', 'JSON nesting or item count exceeds the limit')
+        }
+        if isinstance(current, dict) {
+            make _ := pending["extend"]("((item, depth + 1) for item in current.values())")
+        } else {
+            if isinstance(current, list) {
+                make _ := pending["extend"]("((item, depth + 1) for item in current)")
+            }
+        }
+    }
+}
+
+craft BackendServer___source(self, payload) {
+    make unknown := (set(payload) - allowed)
+    if unknown {
+        # py-stmt: raise RequestFailure(422, 'unknown_fields', 'request contains unsupported fields')
+    }
+    make source := payload["get"]("source")
+    if (not isinstance(source, str)) {
+        # py-stmt: raise RequestFailure(422, 'source_required', 'source must be a UTF-8 string')
+    }
+    # py-try
+    make source_size := len(source["encode"]("utf-8"))
+    # py-except UnicodeEncodeError
+    # py-stmt: raise RequestFailure(422, 'source_encoding', 'source contains invalid Unicode') from error
+    if (source_size > self["config"]["max_source_bytes"]) {
+        # py-stmt: raise RequestFailure(413, 'source_too_large', 'source exceeds the configured byte limit')
+    }
+    yield source
+}
+
+# @staticmethod
+craft BackendServer___idempotency_key(request) {
+    make key := request["headers"]["get"]("idempotency-key", "")
+    if (not _IDEMPOTENCY_KEY["fullmatch"](key)) {
+        # py-stmt: raise RequestFailure(400, 'idempotency_key_required', 'Idempotency-Key must contain 1..128 safe ASCII characters')
+    }
+    yield key
+}
+
+# @staticmethod
+craft BackendServer___fingerprint(payload) {
+    make encoded := json["dumps"](payload, false, true, [",", ":"], false)["encode"]("utf-8")
+    yield hashlib["sha256"](encoded)["hexdigest"]()
+}
+
+# async function
+craft BackendServer___idempotent(self, scope, key, fingerprint, operation) {
+    # py-try
+    make claim := self["_run_blocking"](self["store"]["reserve"], scope, key, fingerprint)
+    # py-except (BackendStoreError, OSError)
+    # py-stmt: raise RequestFailure(503, 'storage_unavailable', 'idempotency storage is unavailable')
+    if (claim["state"] == "cached") {
+        yield [int((claim["status_code"] or 200)), (claim["response"] or {}), {"Idempotency-Replayed": "true"}]
+    }
+    if (claim["state"] == "conflict") {
+        # py-stmt: raise RequestFailure(409, 'idempotency_conflict', 'this idempotency key was already used with a different request')
+    }
+    if (claim["state"] == "pending") {
+        # py-stmt: raise RequestFailure(409, 'request_in_progress', 'an operation with this idempotency key is still in progress', {'Retry-After': '1'})
+    }
+    if ((claim["state"] != "claimed") or (claim["owner"] == nothing)) {
+        # py-stmt: raise RequestFailure(503, 'storage_state', 'idempotency storage returned an invalid state')
+    }
+    # py-try
+    # py-assign: status, response = await self._run_blocking(operation)
+    vary _tmp_assign := self["_run_blocking"](operation)
+    make status := _tmp_assign[0]
+    make response := _tmp_assign[1]
+    make _ := self["_run_blocking"](self["store"]["complete"], scope, key, fingerprint, claim["owner"], status, response)
+    # py-except RequestFailure
+    make _ := self["_best_effort_abandon"](scope, key, claim["owner"])
+    # py-stmt: raise
+    # py-except BackendStoreError
+    make _ := self["_best_effort_abandon"](scope, key, claim["owner"])
+    # py-stmt: raise RequestFailure(503, 'storage_unavailable', 'idempotency storage could not persist the result') from error
+    # py-except Exception
+    make _ := self["_best_effort_abandon"](scope, key, claim["owner"])
+    # py-stmt: raise
+    yield [status, response, {}]
+}
+
+# async function
+craft BackendServer___best_effort_abandon(self, scope, key, owner) {
+    # py-try
+    make _ := self["_run_blocking"](self["store"]["abandon"], scope, key, owner)
+    # py-except Exception
+    make _ := _LOG["warning"]("could not release an idempotency claim")
+}
+
+# async function
+craft BackendServer___run_blocking(self, function) {
+    if ((self["_work_slots"] == nothing) or self["_closed"]) {
+        # py-stmt: raise RequestFailure(503, 'shutting_down', 'backend is shutting down')
+    }
+    # py-aug: self._waiting_worker_jobs += 1
+    # py-try
+    make _ := asyncio["wait_for"](self["_work_slots"]["acquire"](), self["config"]["request_timeout"])
+    # py-except asyncio.TimeoutError
+    # py-stmt: raise RequestFailure(503, 'worker_capacity', 'backend worker capacity is exhausted', {'Retry-After': '1'}) from error
+    # py-finally
+    # py-assign: self._waiting_worker_jobs = max(0, self._waiting_worker_jobs - 1)
+    vary _tmp_assign := max(0, (self["_waiting_worker_jobs"] - 1))
+    # py-aug: self._active_worker_jobs += 1
+    make loop := asyncio["get_running_loop"]()
+    # py-try
+    make future := loop["run_in_executor"](self["executor"], partial(function))
+    # py-except Exception
+    make _ := self["_finish_worker_slot"]()
+    # py-stmt: raise
+    vary cancelled := false
+    # py-try
+    yield asyncio["shield"](future)
+    # py-except asyncio.CancelledError
+    change cancelled := true
+    make _ := future["add_done_callback"]("lambda _done: loop.call_soon_threadsafe(self._finish_worker_slot)")
+    # py-stmt: raise
+    # py-finally
+    if (not cancelled) {
+        make _ := self["_finish_worker_slot"]()
+    }
+}
+
+craft BackendServer___finish_worker_slot(self) {
+    # py-assign: self._active_worker_jobs = max(0, self._active_worker_jobs - 1)
+    vary _tmp_assign := max(0, (self["_active_worker_jobs"] - 1))
+    if (self["_work_slots"] != nothing) {
+        make _ := self["_work_slots"]["release"]()
+    }
+}
+
+# async function
+craft BackendServer___write_response(self, writer, status, payload, request_id, extra_headers) {
+    make body := json["dumps"]({"request_id": request_id}, false, true, [",", ":"], false)["encode"]("utf-8")
+    make header_items := {"Content-Type": "application/json; charset=utf-8", "Content-Length": str(len(body)), "Connection": "close", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Request-ID": request_id}
+    make head := (("HTTP/1.1 " ++ text(status) ++ " " ++ text(_REASONS["get"](status, "Unknown")) ++ "\r\n" + ""["join"]("(f'{name}: {value}\\r\\n' for name, value in header_items.items())")) + "\r\n")["encode"]("latin-1")
+    make _ := writer["write"]((head + body))
+    make _ := asyncio["wait_for"](writer["drain"](), self["config"]["request_timeout"])
+    yield (len(head) + len(body))
+}
+
+# @staticmethod
+craft BackendServer___error_payload(code, message, request_id) {
+    yield {"error": {"code": code, "message": message}, "request_id": request_id}
+}
+
+# async function
+craft BackendServer__close(self) {
+    if self["_closed"] {
+        yield nothing
+    }
+    # py-assign: self._closing = True
+    vary _tmp_assign := true
+    if (self["_server"] != nothing) {
+        make _ := self["_server"]["close"]()
+        make _ := self["_server"]["wait_closed"]()
+    }
+    make tasks := list(self["_tasks"])
+    if tasks {
+        # py-try
+        make _ := asyncio["wait_for"](asyncio["gather"](true), self["config"]["shutdown_grace"])
+        # py-except asyncio.TimeoutError
+        each task in tasks {
+            make _ := task["cancel"]()
+        }
+        make _ := asyncio["gather"](true)
+    }
+    make _ := self["executor"]["shutdown"](true, true)
+    make _ := self["store"]["close"]()
+    # py-assign: self._closed = True
+    change _tmp_assign := true
+}
+
+craft _configure_logging() {
+    make _ := logging["basicConfig"](logging["INFO"], "%(message)s", sys["stderr"])
+}
+
+# async function
+craft _serve(config) {
+    make server := BackendServer(config)
+    # py-try
+    make _ := server["start"]()
+    make _ := _configure_logging()
+    # py-assign: host, port = server.address
+    vary _tmp_assign := server["address"]
+    make host := _tmp_assign[0]
+    make port := _tmp_assign[1]
+    emit "Reaper local backend: " ++ text(server["url"])
+    emit "Bearer token (shown once; do not share): " ++ text(config["token"])
+    emit "Health: /healthz   Readiness: /readyz   API: /v1/info"
+    make _ := _LOG["info"](json["dumps"]({"event": "backend_started", "host": host, "port": port, "api_version": API_VERSION, "execution_enabled": config["allow_execution"]}, [",", ":"], true))
+    make stop := asyncio["Event"]()
+    make loop := asyncio["get_running_loop"]()
+    each signum in [signal["SIGINT"], signal["SIGTERM"]] {
+        # py-try
+        make _ := loop["add_signal_handler"](signum, stop["set"])
+        # py-except (NotImplementedError, RuntimeError)
+        # py-try
+        make _ := signal["signal"](signum, "lambda _signum, _frame: loop.call_soon_threadsafe(stop.set)")
+        # py-except (ValueError, OSError)
+        # pass
+    }
+    make _ := stop["wait"]()
+    # py-finally
+    make _ := server["close"]()
+}
+
+craft _database_from_env() {
+    yield os["environ"]["get"]("REAPER_BACKEND_DATABASE", str(((Path["home"]() / ".reaper") / "backend.sqlite3")))
+}
+
+craft _build_parser() {
+    make parser := argparse["ArgumentParser"]("reaper-backend", "Run or inspect Reaper's optional local backend.")
+    make commands := parser["add_subparsers"]("command", true)
+    make serve := commands["add_parser"]("serve", "start the loopback-only backend")
+    make _ := serve["add_argument"]("--host", os["environ"]["get"]("REAPER_BACKEND_HOST", "127.0.0.1"))
+    make _ := serve["add_argument"]("--port", int, int(os["environ"]["get"]("REAPER_BACKEND_PORT", "8765")))
+    make _ := serve["add_argument"]("--database", _database_from_env())
+    make _ := serve["add_argument"]("--token", os["environ"]["get"]("REAPER_BACKEND_TOKEN", ""))
+    make _ := serve["add_argument"]("--allow-execution", "store_true")
+    make _ := serve["add_argument"]("--request-timeout", float, 10.0)
+    make _ := serve["add_argument"]("--shutdown-grace", float, 10.0)
+    make _ := serve["add_argument"]("--max-connections", int, 64)
+    make _ := serve["add_argument"]("--workers", int, 4)
+    make _ := serve["add_argument"]("--queue-depth", int, 16)
+    make _ := serve["add_argument"]("--max-requests-per-minute", int, 600)
+    make _ := serve["add_argument"]("--max-header-bytes", int, (16 * 1024))
+    make _ := serve["add_argument"]("--max-header-count", int, 64)
+    make _ := serve["add_argument"]("--max-body-bytes", int, (((2 * 1024) * 1024) + 8192))
+    make _ := serve["add_argument"]("--max-source-bytes", int, ((2 * 1024) * 1024))
+    make _ := serve["add_argument"]("--max-steps", int, 250000)
+    make _ := serve["add_argument"]("--max-call-depth", int, 128)
+    make _ := serve["add_argument"]("--max-collection-items", int, 50000)
+    make _ := serve["add_argument"]("--max-text-length", int, 250000)
+    make _ := serve["add_argument"]("--max-heap-bytes", int, ((32 * 1024) * 1024))
+    make _ := serve["add_argument"]("--max-output-chars", int, 128000)
+    make _ := serve["add_argument"]("--idempotency-ttl", int, 86400)
+    make _ := serve["add_argument"]("--idempotency-lease", int, 60)
+    make _ := serve["add_argument"]("--max-idempotency-rows", int, 50000)
+    make verify := commands["add_parser"]("verify", "run SQLite integrity and schema checks")
+    make _ := verify["add_argument"]("--database", _database_from_env())
+    make backup := commands["add_parser"]("backup", "create an atomic, verified SQLite backup")
+    make _ := backup["add_argument"]("destination")
+    make _ := backup["add_argument"]("--database", _database_from_env())
+    yield parser
+}
+
+craft main(argv) {
+    make args := _build_parser()["parse_args"](argv)
+    # py-try
+    if (args["command"] == "serve") {
+        make config := BackendConfig(args["host"], args["port"], Path(args["database"]), args["token"], args["allow_execution"], args["request_timeout"], args["shutdown_grace"], args["max_connections"], args["workers"], args["queue_depth"], args["max_requests_per_minute"], args["max_header_bytes"], args["max_header_count"], args["max_body_bytes"], args["max_source_bytes"], args["max_steps"], args["max_call_depth"], args["max_collection_items"], args["max_text_length"], args["max_heap_bytes"], args["max_output_chars"], args["idempotency_ttl"], args["idempotency_lease"], args["max_idempotency_rows"])
+        make _ := asyncio["run"](_serve(config))
+        yield 0
+    }
+    make store := BackendStore(args["database"])
+    # py-try
+    if (args["command"] == "verify") {
+        make result := store["integrity_check"]()
+        emit json["dumps"]({"integrity": result, "schema_version": store["SCHEMA_VERSION"]})
+        yield pick((result == "ok"), 0, 1)
+    }
+    if (args["command"] == "backup") {
+        make destination := store["backup"](args["destination"])
+        emit json["dumps"]({"backup": str(destination), "integrity": "ok"})
+        yield 0
+    }
+    # py-finally
+    make _ := store["close"]()
+    # py-except (ValueError, BackendStoreError, OSError)
+    emit "reaper-backend: " ++ text(error)
+    yield 2
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

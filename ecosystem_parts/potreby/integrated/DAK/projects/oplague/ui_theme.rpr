@@ -1,0 +1,237 @@
+# Converted from Python: integrated/DAK/projects/oplague/ui_theme.py
+# Target language: Reaper (.rpr)
+
+# Single-palette DuckOS theme for the OPlague read-only workbench.
+# py-import: from __future__ import annotations
+# py-import: import ctypes
+# py-import: import json
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import tkinter as tk
+# py-import: from tkinter import font as tkfont
+# py-import: from tkinter import ttk
+# py-import: from typing import Iterator
+make THEME_ENV := "OPLAGUE_UI_THEME"
+make PALETTES := {"duck": {"bg": "#050505", "surface": "#101010", "elevated": "#181818", "fg": "#FFFFFF", "secondary": "#E5E5E5", "muted": "#A6A6A6", "heading": "#FFFFFF", "blue": "#FFD700", "blue_hover": "#FFE45C", "on_blue": "#080808", "red": "#C43A45", "red_hover": "#D64C57", "on_red": "#FFFFFF", "border": "#3A3A3A", "focus": "#FFE45C", "selection": "#3A3100", "selection_fg": "#FFFFFF", "disabled": "#A6A6A6", "log": "#050505", "log_text": "#FFFFFF", "mode": "duck", "success": "#2EAD68", "warning": "#FFD700", "error": "#FF6B72", "info": "#6CA8FF", "brand": "#FFD700", "brand_hover": "#FFE45C", "on_brand": "#080808", "brand_secondary": "#FFD700", "on_brand_secondary": "#080808", "page": "#050505", "surface_alt": "#181818", "text": "#FFFFFF", "accent": "#FFD700", "accent_hover": "#FFE45C", "danger": "#C43A45", "editor": "#101010", "editor_text": "#FFFFFF"}}
+craft contrast_ratio(foreground, background) {
+    # Return WCAG contrast ratio for two #RRGGBB colors.
+    craft luminance(value) {
+        make raw := value["lstrip"]("#")
+        if (len(raw) != 6) {
+            # py-stmt: raise ValueError(f'Expected #RRGGBB color, got {value!r}')
+        }
+        make channels := "[int(raw[i:i + 2], 16) / 255 for i in (0, 2, 4)]"
+        make linear := "[channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4 for channel in channels]"
+        yield (((0.2126 * linear[0]) + (0.7152 * linear[1])) + (0.0722 * linear[2]))
+    }
+
+    # py-assign: first, second = sorted((luminance(foreground), luminance(background)), reverse=True)
+    vary _tmp_assign := sorted([luminance(foreground), luminance(background)], true)
+    make first := _tmp_assign[0]
+    make second := _tmp_assign[1]
+    yield ((first + 0.05) / (second + 0.05))
+}
+
+craft palette_contrast_issues(palette) {
+    # Return WCAG AA violations for the fixed semantic palette.
+    make pairs := [["fg", "bg"], ["fg", "surface"], ["muted", "bg"], ["heading", "bg"], ["on_blue", "blue"], ["on_red", "red"], ["selection_fg", "selection"], ["success", "bg"], ["warning", "bg"], ["error", "bg"], ["info", "bg"], ["on_brand", "brand"], ["on_brand_secondary", "brand_secondary"]]
+    make issues := []
+    each _item in pairs {
+        if ((not (foreground in palette)) or (not (background in palette))) {
+            make _ := issues["append"]("missing token: " ++ text(foreground) ++ "/" ++ text(background))
+        } else {
+            if (contrast_ratio(palette[foreground], palette[background]) < 4.5) {
+                make _ := issues["append"](text(foreground) ++ "/" ++ text(background) ++ " below 4.5:1")
+            }
+        }
+    }
+    yield issues
+}
+
+craft set_dpi_awareness() {
+    # Request Per-Monitor V2 DPI awareness before creating the Tk root.
+    if (os["name"] != "nt") {
+        yield nothing
+    }
+    # py-try
+    make setter := getattr(ctypes["windll"]["user32"], "SetProcessDpiAwarenessContext", nothing)
+    if (setter != nothing) {
+        make _ := setter(ctypes["c_void_p"]((-4)))
+    } else {
+        make _ := ctypes["windll"]["user32"]["SetProcessDPIAware"]()
+    }
+    # py-except (AttributeError, OSError)
+    yield nothing
+}
+
+craft _settings_path() {
+    if os["environ"]["get"]("APPDATA") {
+        yield ((Path(os["environ"]["APPDATA"]) / "OPlague") / "ui-settings.json")
+    }
+    make root := Path(os["environ"]["get"]("XDG_CONFIG_HOME", (Path["home"]() / ".config")))
+    yield ((root / "oplague") / "ui-settings.json")
+}
+
+craft load_preferred_theme() {
+    # Return the fixed Duck palette; legacy preferences are normalized on apply.
+    yield "duck"
+}
+
+craft _save_preferred_theme(mode) {
+    # Persist the fixed Duck palette with same-directory atomic replacement.
+    if (not (str((mode or ""))["casefold"]() in ["system", "light", "dark", "amber", "duck"])) {
+        # py-stmt: raise ValueError("Theme must be one of the legacy modes or 'duck'")
+    }
+    vary temporary := nothing
+    # py-try
+    make path := _settings_path()
+    make _ := path["parent"]["mkdir"](true, true)
+    # py-with: tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', prefix=f'.{path.name}.', suffix='.tmp', dir=path.parent, delete=False)
+    change temporary := Path(stream["name"])
+    make _ := json["dump"]({"version": 1, "mode": "duck"}, stream, false, 2)
+    make _ := stream["write"](chr(10))
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary, path)
+    change temporary := nothing
+    # py-except OSError
+    yield nothing
+    # py-finally
+    if (temporary != nothing) {
+        # py-try
+        make _ := temporary["unlink"](true)
+        # py-except OSError
+        # pass
+    }
+}
+
+craft _system_dark() {
+    if (sys["platform"] == "win32") {
+        # py-try
+        # py-import: import winreg
+        # py-with: winreg.OpenKey(winreg.HKEY_CURRENT_USER, 'Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize')
+        # py-assign: value, _ = winreg.QueryValueEx(key, 'AppsUseLightTheme')
+        vary _tmp_assign := winreg["QueryValueEx"](key, "AppsUseLightTheme")
+        make value := _tmp_assign[0]
+        make _ := _tmp_assign[1]
+        yield (int(value) == 0)
+        # py-except (OSError, ImportError, ValueError)
+        yield false
+    }
+    if (sys["platform"] == "darwin") {
+        # py-try
+        make result := subprocess["run"](["defaults", "read", "-g", "AppleInterfaceStyle"], true, true, 1, false)
+        yield (result["stdout"]["strip"]()["casefold"]() == "dark")
+        # py-except (OSError, subprocess.SubprocessError)
+        yield false
+    }
+    make gtk_theme := os["environ"]["get"]("GTK_THEME", "")["casefold"]()
+    yield (gtk_theme["endswith"](":dark") or ("-dark" in gtk_theme))
+}
+
+craft palette_for(mode) {
+    # Return the same Duck palette for current and legacy theme identifiers.
+    make requested := str((mode or "duck"))["casefold"]()
+    if (not (requested in ["duck", "system", "light", "dark", "amber"])) {
+        # py-stmt: raise ValueError("Theme must be one of 'duck', 'system', 'light', 'dark' or 'amber'")
+    }
+    make result := dict(PALETTES["duck"])
+    make _ := result["update"]({"page": result["bg"], "surface_alt": result["elevated"], "text": result["fg"], "accent": result["brand"], "accent_hover": result["brand_hover"], "danger": result["red"], "editor": result["surface"], "editor_text": result["fg"], "log_text": result["log_text"]})
+    make issues := palette_contrast_issues(result)
+    if issues {
+        # py-stmt: raise ValueError('Duck palette fails UI/UX 40026: ' + '; '.join(issues))
+    }
+    yield result
+}
+
+craft _walk(widget) {
+    each child in widget["winfo_children"]() {
+        make _ := "(yield child)"
+        make _ := "(yield from _walk(child))"
+    }
+}
+
+craft apply_ui_theme(root, mode) {
+    # Apply a complete theme atomically to ttk and classic Tk data widgets.
+    make colors := palette_for(mode)
+    # py-assign: root._oplague_theme_mode = 'duck'
+    vary _tmp_assign := "duck"
+    make style := ttk["Style"](root)
+    # py-try
+    vary installed := "{family.casefold(): family for family in tkfont.families(root)}"
+    # py-except tk.TclError
+    change installed := {}
+    make display_font := next("(installed[name.casefold()] for name in ('Lobster', 'Pacifico') if name.casefold() in installed)", "Georgia")
+    make script_font := next("(installed[name.casefold()] for name in ('Caveat', 'Marck Script', 'Bad Script') if name.casefold() in installed)", "Georgia")
+    # py-try
+    if (("clam" in style["theme_names"]()) and (style["theme_use"]() != "clam")) {
+        make _ := style["theme_use"]("clam")
+    }
+    # py-except tk.TclError
+    # pass
+    # py-try
+    make _ := root["configure"](colors["bg"])
+    make _ := root["option_add"]("*Font", ["Segoe UI", 10])
+    make _ := root["option_add"]("*Text.background", colors["surface"])
+    make _ := root["option_add"]("*Text.foreground", colors["fg"])
+    make _ := root["option_add"]("*Text.insertBackground", colors["fg"])
+    make _ := root["option_add"]("*Text.selectBackground", colors["selection"])
+    make _ := root["option_add"]("*Text.selectForeground", colors["selection_fg"])
+    # py-except tk.TclError
+    # pass
+    make _ := style["configure"](".", ["Segoe UI", 10], colors["bg"], colors["fg"])
+    make _ := style["configure"]("TFrame", colors["bg"])
+    make _ := style["configure"]("Panel.TFrame", colors["surface"])
+    make _ := style["configure"]("Card.TFrame", colors["elevated"])
+    make _ := style["configure"]("TLabel", colors["bg"], colors["fg"])
+    make _ := style["configure"]("Title.TLabel", colors["bg"], colors["heading"], [display_font, 18])
+    make _ := style["configure"]("Section.TLabel", colors["bg"], colors["heading"], [script_font, 12], [4, 5])
+    make _ := style["configure"]("Muted.TLabel", colors["bg"], colors["muted"])
+    each status_name in ["Success", "Warning", "Error", "Info"] {
+        make token := status_name["lower"]()
+        make _ := style["configure"]("Status." ++ text(status_name) ++ ".TLabel", colors["bg"], colors[token], [6, 3])
+    }
+    make _ := style["configure"]("TButton", [14, 13], colors["focus"], colors["fg"], colors["surface"], colors["border"], colors["surface"], colors["border"], 1, "flat", 2)
+    make _ := style["map"]("TButton", [["disabled", colors["disabled"]], ["pressed", colors["selection_fg"]], ["active", colors["fg"]]], [["disabled", colors["elevated"]], ["pressed", colors["selection"]], ["active", colors["elevated"]]])
+    make _ := style["configure"]("Primary.TButton", [15, 13], colors["on_brand"], colors["brand"], colors["brand"], colors["brand"], colors["brand"])
+    make _ := style["map"]("Primary.TButton", [["disabled", colors["disabled"]], ["!disabled", colors["on_brand"]]], [["disabled", colors["elevated"]], ["pressed", colors["brand"]], ["active", colors["brand_hover"]]])
+    make _ := style["configure"]("Danger.TButton", [14, 13], colors["fg"], colors["surface"], colors["red"], colors["surface"], colors["red"])
+    make _ := style["map"]("Danger.TButton", [["disabled", colors["disabled"]], ["!disabled", colors["fg"]]], [["disabled", colors["elevated"]], ["pressed", colors["selection"]], ["active", colors["surface"]]])
+    make _ := style["configure"]("TEntry", colors["surface"], colors["fg"], colors["border"], colors["border"], colors["border"], [8, 8])
+    make _ := style["map"]("TEntry", [["focus", colors["surface"]]], [["focus", colors["focus"]]])
+    make _ := style["configure"]("TNotebook", colors["bg"], 0, [0, 3, 0, 0])
+    make _ := style["configure"]("TNotebook.Tab", [16, 13], colors["elevated"], colors["secondary"], 0)
+    make _ := style["map"]("TNotebook.Tab", [["selected", colors["surface"]], ["active", colors["selection"]]], [["selected", colors["fg"]], ["active", colors["fg"]]])
+    make _ := style["configure"]("TLabelframe", colors["surface"], colors["border"])
+    make _ := style["configure"]("TLabelframe.Label", colors["surface"], colors["heading"], [script_font, 11])
+    make _ := style["configure"]("Treeview", 42, colors["surface"], colors["surface"], colors["fg"], colors["border"], "flat")
+    make _ := style["map"]("Treeview", [["selected", colors["selection"]]], [["selected", colors["selection_fg"]]])
+    make _ := style["configure"]("Treeview.Heading", [9, 9], colors["elevated"], colors["fg"], "flat", ["Segoe UI Semibold", 10])
+    make _ := style["configure"]("TSeparator", colors["border"])
+    make _ := style["configure"]("Horizontal.TProgressbar", colors["brand"], colors["elevated"])
+    each widget in _walk(root) {
+        # py-try
+        if isinstance(widget, tk["Text"]) {
+            make _ := widget["configure"](colors["editor"], colors["editor_text"], colors["editor_text"], colors["selection"], colors["selection_fg"], colors["border"], colors["focus"], 1, "flat", 1)
+        } else {
+            if isinstance(widget, tk["Listbox"]) {
+                make _ := widget["configure"](colors["surface"], colors["fg"], colors["selection"], colors["selection_fg"], colors["border"], colors["focus"], 1, "flat", 1)
+            } else {
+                if isinstance(widget, tk["Entry"]) {
+                    make _ := widget["configure"](colors["editor"], colors["editor_text"], colors["editor_text"], colors["selection"], colors["selection_fg"], colors["border"], colors["focus"], "flat")
+                } else {
+                    if isinstance(widget, tk["Menu"]) {
+                        make _ := widget["configure"](colors["surface"], colors["fg"], colors["selection"], colors["selection_fg"], "flat", 0)
+                    }
+                }
+            }
+        }
+        # py-except tk.TclError
+        continue
+    }
+    make _ := _save_preferred_theme("duck")
+    yield colors
+}

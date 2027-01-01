@@ -1,0 +1,470 @@
+# Converted from Python: integrated/Reaper/reaper/semantic_obligations.py
+# Target language: Reaper (.rpr)
+
+# Versioned semantic admission checks for effects, ownership and target budgets.
+#
+# This module is a compiler-side verifier. It does not grant host capabilities,
+# execute code, estimate actual runtime cost, or prove borrow safety across CFG
+# branches. Ownership events are a deterministic, linearized trace supplied by
+# an earlier compiler pass.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Final
+make SEMANTIC_OBLIGATIONS_VERSION := 1
+make UINT32_MAX := (bin_op("LShift", 1, 32) - 1)
+make UINT64_MAX := (bin_op("LShift", 1, 64) - 1)
+make NO_ID := UINT32_MAX
+make MAX_FUNCTIONS := 4096
+make MAX_CALL_EDGES := 16384
+make MAX_REGIONS := 4096
+make MAX_RESOURCES := 4096
+make MAX_OWNERSHIP_EVENTS := 4096
+make EFFECTS := ["file.read", "file.write", "process", "clock", "network", "device.read", "device.write", "randomness"]
+make _EFFECT_SET := frozenset(EFFECTS)
+make _OPERATIONS := frozenset(["read", "write", "borrow_read", "borrow_write", "borrow_shared", "borrow_mut", "end_borrow", "move", "drop"])
+# class SemanticObligationError(ValueError)
+# A stable, path-addressed failure in the semantic admission contract.
+craft SemanticObligationError____init__(self, code, path, message) {
+    # py-assign: self.code = code
+    vary _tmp_assign := code
+    # py-assign: self.path = path
+    change _tmp_assign := path
+    make _ := super()["__init__"](text(code) ++ " at " ++ text(path) ++ ": " ++ text(message))
+}
+
+# class TargetABI
+# py-ann: target_triple: str
+# py-ann: pointer_size: int
+# py-ann: pointer_alignment: int
+make calling_convention := "host-c"
+make abi_version := 1
+# class FunctionEffects
+# py-ann: function_id: int
+make direct_effects := []
+make declared_effects := []
+make calls := []
+# class MemoryRegion
+# py-ann: region_id: int
+make parent_region_id := nothing
+# class Resource
+# py-ann: resource_id: int
+# py-ann: region_id: int
+make ownership := "owned"
+make must_consume := true
+make mutable_access := false
+# class OwnershipEvent
+# py-ann: resource_id: int
+# py-ann: operation: str
+make borrow_id := nothing
+make region_id := nothing
+# class ResourceBudget
+# py-ann: max_steps: int
+# py-ann: max_memory_bytes: int
+# py-ann: max_wall_time_ms: int
+# py-ann: max_child_processes: int
+make estimated_steps := 0
+make estimated_memory_bytes := 0
+make estimated_wall_time_ms := 0
+make estimated_child_processes := 0
+# class SemanticObligationContract
+# py-ann: target: TargetABI
+make granted_effects := []
+make functions := []
+make regions := []
+make resources := []
+make ownership_events := []
+make budget := ResourceBudget(1, 0, 0, 0)
+make version := SEMANTIC_OBLIGATIONS_VERSION
+# class SemanticAnalysis
+# py-ann: inferred_effects: tuple[tuple[int, tuple[str, ...]], ...]
+# py-ann: required_effects: tuple[str, ...]
+craft _fail(code, path, message) {
+    # py-stmt: raise SemanticObligationError(code, path, message)
+}
+
+craft _uint(value, maximum, path) {
+    if ((type(value) != int) or (value < 0) or (value > maximum)) {
+        make _ := _fail("RPR-SEM-0001", path, "expected an unsigned bounded integer")
+    }
+    yield value
+}
+
+craft _effect_tuple(value, path) {
+    if (not isinstance(value, tuple)) {
+        make _ := _fail("RPR-SEM-0003", path, "effects must be an immutable tuple")
+    }
+    make result := set()
+    each _item in enumerate(value) {
+        if ((not isinstance(effect, str)) or (not (effect in _EFFECT_SET))) {
+            make _ := _fail("RPR-SEM-0003", text(path) ++ "[" ++ text(index) ++ "]", "unknown effect")
+        }
+        if (effect in result) {
+            make _ := _fail("RPR-SEM-0003", text(path) ++ "[" ++ text(index) ++ "]", "duplicate effect")
+        }
+        make _ := result["add"](effect)
+    }
+    yield frozenset(result)
+}
+
+craft _validate_target(target) {
+    if (not isinstance(target, TargetABI)) {
+        make _ := _fail("RPR-SEM-0002", "$.target", "expected a TargetABI")
+    }
+    if ((not isinstance(target["target_triple"], str)) or (not target["target_triple"]["strip"]()) or (len(target["target_triple"]) > 256)) {
+        make _ := _fail("RPR-SEM-0002", "$.target.target_triple", "target triple must contain 1..256 characters")
+    }
+    make _ := _uint(target["abi_version"], UINT32_MAX, "$.target.abi_version")
+    if (target["abi_version"] != 1) {
+        make _ := _fail("RPR-SEM-0002", "$.target.abi_version", "unsupported ABI contract version")
+    }
+    make pointer_size := _uint(target["pointer_size"], 16, "$.target.pointer_size")
+    if (not (pointer_size in [4, 8, 16])) {
+        make _ := _fail("RPR-SEM-0002", "$.target.pointer_size", "pointer size must be 4, 8 or 16 bytes")
+    }
+    if (not isinstance(target["calling_convention"], str)) {
+        make _ := _fail("RPR-SEM-0002", "$.target.calling_convention", "calling convention must be text")
+    }
+    make alignment := _uint(target["pointer_alignment"], 64, "$.target.pointer_alignment")
+    if ((alignment == 0) or bin_op("BitAnd", alignment, (alignment - 1)) or (alignment > pointer_size)) {
+        make _ := _fail("RPR-SEM-0002", "$.target.pointer_alignment", "pointer alignment must be a power of two no larger than pointer size")
+    }
+    if (target["calling_convention"] == "dabi64") {
+        if ((pointer_size != 8) or (alignment != 8) or (not any("(marker in target.target_triple.casefold() for marker in ('x86_64', 'amd64'))"))) {
+            make _ := _fail("RPR-SEM-0002", "$.target", "DABI64 v1 requires an x86-64 target with 8-byte pointers and alignment")
+        }
+    } else {
+        if (target["calling_convention"] != "host-c") {
+            make _ := _fail("RPR-SEM-0002", "$.target.calling_convention", "unsupported calling convention")
+        }
+    }
+}
+
+craft _validate_budget(budget) {
+    if (not isinstance(budget, ResourceBudget)) {
+        make _ := _fail("RPR-SEM-0007", "$.budget", "expected a ResourceBudget")
+    }
+    make fields := ["max_steps", "max_memory_bytes", "max_wall_time_ms", "max_child_processes", "estimated_steps", "estimated_memory_bytes", "estimated_wall_time_ms", "estimated_child_processes"]
+    each name in fields {
+        make _ := _uint(getattr(budget, name), UINT64_MAX, "$.budget." ++ text(name))
+    }
+    each _item in [["estimated_steps", "max_steps"], ["estimated_memory_bytes", "max_memory_bytes"], ["estimated_wall_time_ms", "max_wall_time_ms"], ["estimated_child_processes", "max_child_processes"]] {
+        if (getattr(budget, estimate) > getattr(budget, ceiling)) {
+            make _ := _fail("RPR-SEM-0007", "$.budget." ++ text(estimate), "estimated usage exceeds " ++ text(ceiling))
+        }
+    }
+}
+
+craft _effect_closure(functions, granted) {
+    if (len(functions) > MAX_FUNCTIONS) {
+        make _ := _fail("RPR-SEM-0001", "$.functions", "function count exceeds " ++ text(MAX_FUNCTIONS))
+    }
+    make by_id := {}
+    make inferred := {}
+    vary total_edges := 0
+    each _item in enumerate(functions) {
+        make path := "$.functions[" ++ text(index) ++ "]"
+        if (not isinstance(function, FunctionEffects)) {
+            make _ := _fail("RPR-SEM-0001", path, "expected a FunctionEffects record")
+        }
+        make function_id := _uint(function["function_id"], (UINT32_MAX - 1), text(path) ++ ".function_id")
+        if (function_id in by_id) {
+            make _ := _fail("RPR-SEM-0001", text(path) ++ ".function_id", "duplicate function identifier")
+        }
+        make direct := _effect_tuple(function["direct_effects"], text(path) ++ ".direct_effects")
+        make _ := _effect_tuple(function["declared_effects"], text(path) ++ ".declared_effects")
+        if (not isinstance(function["calls"], tuple)) {
+            make _ := _fail("RPR-SEM-0004", text(path) ++ ".calls", "calls must be an immutable tuple")
+        }
+        change total_edges := (total_edges + len(function["calls"]))
+        if (total_edges > MAX_CALL_EDGES) {
+            make _ := _fail("RPR-SEM-0004", "$.functions", "call edge count exceeds " ++ text(MAX_CALL_EDGES))
+        }
+        make call_ids := set()
+        each _item in enumerate(function["calls"]) {
+            make _ := _uint(callee_id, (UINT32_MAX - 1), text(path) ++ ".calls[" ++ text(call_index) ++ "]")
+            if (callee_id in call_ids) {
+                make _ := _fail("RPR-SEM-0004", text(path) ++ ".calls[" ++ text(call_index) ++ "]", "duplicate call edge")
+            }
+            make _ := call_ids["add"](callee_id)
+        }
+        # py-assign: by_id[function_id] = function
+        vary _tmp_assign := function
+        # py-assign: inferred[function_id] = set(direct)
+        change _tmp_assign := set(direct)
+    }
+    each _item in enumerate(functions) {
+        each _item in enumerate(function["calls"]) {
+            if (not (callee_id in by_id)) {
+                make _ := _fail("RPR-SEM-0004", "$.functions[" ++ text(index) ++ "].calls[" ++ text(call_index) ++ "]", "call references an unknown function")
+            }
+        }
+    }
+    vary changed := true
+    vary remaining_changes := max(1, ((len(functions) * len(EFFECTS)) + 1))
+    while (changed and remaining_changes) {
+        change changed := false
+        change remaining_changes := (remaining_changes - 1)
+        each function_id in sorted(by_id) {
+            make expanded := set(inferred[function_id])
+            each callee_id in by_id[function_id]["calls"] {
+                make _ := expanded["update"](inferred[callee_id])
+            }
+            if (expanded != inferred[function_id]) {
+                # py-assign: inferred[function_id] = expanded
+                vary _tmp_assign := expanded
+                change changed := true
+            }
+        }
+    }
+    if changed {
+        make _ := _fail("RPR-SEM-0004", "$.functions", "effect fixed-point analysis exceeded its finite bound")
+    }
+    make required := set()
+    make rows := []
+    each _item in enumerate(functions) {
+        make required_by_function := inferred[function["function_id"]]
+        make _ := required["update"](required_by_function)
+        make declared := _effect_tuple(function["declared_effects"], "$.functions[" ++ text(index) ++ "].declared_effects")
+        make missing := (required_by_function - declared)
+        if missing {
+            make _ := _fail("RPR-SEM-0005", "$.functions[" ++ text(index) ++ "].declared_effects", "transitive effects not declared: " ++ text(", "["join"](sorted(missing))))
+        }
+        make denied := (required_by_function - granted)
+        if denied {
+            make _ := _fail("RPR-SEM-0006", "$.functions[" ++ text(index) ++ "]", "required capabilities not granted: " ++ text(", "["join"](sorted(denied))))
+        }
+        make _ := rows["append"]([function["function_id"], tuple(sorted(required_by_function))])
+    }
+    make _ := rows["sort"]("lambda row: row[0]")
+    yield SemanticAnalysis(tuple(rows), tuple(sorted(required)))
+}
+
+craft _validate_regions(regions) {
+    if (len(regions) > MAX_REGIONS) {
+        make _ := _fail("RPR-SEM-0008", "$.regions", "region count exceeds " ++ text(MAX_REGIONS))
+    }
+    make parents := {}
+    each _item in enumerate(regions) {
+        make path := "$.regions[" ++ text(index) ++ "]"
+        if (not isinstance(region, MemoryRegion)) {
+            make _ := _fail("RPR-SEM-0008", path, "expected a MemoryRegion record")
+        }
+        make region_id := _uint(region["region_id"], (UINT32_MAX - 1), text(path) ++ ".region_id")
+        if (region_id in parents) {
+            make _ := _fail("RPR-SEM-0008", text(path) ++ ".region_id", "duplicate region identifier")
+        }
+        make parent := region["parent_region_id"]
+        if (parent != nothing) {
+            make _ := _uint(parent, (UINT32_MAX - 1), text(path) ++ ".parent_region_id")
+        }
+        # py-assign: parents[region_id] = parent
+        vary _tmp_assign := parent
+    }
+    each _item in enumerate(parents["items"]()) {
+        if ((parent != nothing) and (not (parent in parents))) {
+            make _ := _fail("RPR-SEM-0008", "$.regions[" ++ text(index) ++ "].parent_region_id", "unknown parent region")
+        }
+        make visited := set()
+        vary current := region_id
+        while (current != nothing) {
+            if (current in visited) {
+                make _ := _fail("RPR-SEM-0008", "$.regions[" ++ text(index) ++ "]", "region hierarchy contains a cycle")
+            }
+            make _ := visited["add"](current)
+            change current := parents[current]
+        }
+    }
+    yield parents
+}
+
+craft _is_ancestor(parents, ancestor, region_id) {
+    vary current := region_id
+    while (current != nothing) {
+        if (current == ancestor) {
+            yield true
+        }
+        change current := parents[current]
+    }
+    yield false
+}
+
+craft _validate_ownership(regions, resources, events) {
+    if (len(resources) > MAX_RESOURCES) {
+        make _ := _fail("RPR-SEM-0009", "$.resources", "resource count exceeds " ++ text(MAX_RESOURCES))
+    }
+    if (len(events) > MAX_OWNERSHIP_EVENTS) {
+        make _ := _fail("RPR-SEM-0009", "$.ownership_events", "ownership event count exceeds " ++ text(MAX_OWNERSHIP_EVENTS))
+    }
+    make parents := _validate_regions(regions)
+    make resources_by_id := {}
+    make states := {}
+    make active_borrows := {}
+    make used_borrow_ids := set()
+    each _item in enumerate(resources) {
+        vary path := "$.resources[" ++ text(index) ++ "]"
+        if (not isinstance(resource, Resource)) {
+            make _ := _fail("RPR-SEM-0009", path, "expected a Resource record")
+        }
+        vary resource_id := _uint(resource["resource_id"], (UINT32_MAX - 1), text(path) ++ ".resource_id")
+        vary region_id := _uint(resource["region_id"], (UINT32_MAX - 1), text(path) ++ ".region_id")
+        if (resource_id in resources_by_id) {
+            make _ := _fail("RPR-SEM-0009", text(path) ++ ".resource_id", "duplicate resource identifier")
+        }
+        if (not (region_id in parents)) {
+            make _ := _fail("RPR-SEM-0009", text(path) ++ ".region_id", "resource references an unknown region")
+        }
+        if ((not isinstance(resource["ownership"], str)) or (not (resource["ownership"] in ["owned", "borrowed"]))) {
+            make _ := _fail("RPR-SEM-0009", text(path) ++ ".ownership", "ownership must be 'owned' or 'borrowed'")
+        }
+        if (type(resource["must_consume"]) != bool) {
+            make _ := _fail("RPR-SEM-0009", text(path) ++ ".must_consume", "must_consume must be boolean")
+        }
+        if (type(resource["mutable_access"]) != bool) {
+            make _ := _fail("RPR-SEM-0009", text(path) ++ ".mutable_access", "mutable_access must be boolean")
+        }
+        if ((resource["ownership"] == "borrowed") and resource["must_consume"]) {
+            make _ := _fail("RPR-SEM-0009", text(path) ++ ".must_consume", "borrowed resources cannot carry an owner drop obligation")
+        }
+        # py-assign: resources_by_id[resource_id] = resource
+        vary _tmp_assign := resource
+        # py-assign: states[resource_id] = 'live'
+        change _tmp_assign := "live"
+    }
+    each _item in enumerate(events) {
+        vary path := "$.ownership_events[" ++ text(index) ++ "]"
+        if (not isinstance(event, OwnershipEvent)) {
+            make _ := _fail("RPR-SEM-0009", path, "expected an OwnershipEvent record")
+        }
+        vary resource_id := _uint(event["resource_id"], (UINT32_MAX - 1), text(path) ++ ".resource_id")
+        make resource := resources_by_id["get"](resource_id)
+        if (resource == nothing) {
+            make _ := _fail("RPR-SEM-0009", text(path) ++ ".resource_id", "event references an unknown resource")
+        }
+        make operation := event["operation"]
+        if ((not isinstance(operation, str)) or (not (operation in _OPERATIONS))) {
+            make _ := _fail("RPR-SEM-0009", text(path) ++ ".operation", "unknown ownership operation")
+        }
+        make state := states[resource_id]
+        if (state != "live") {
+            make _ := _fail("RPR-SEM-0009", path, "resource is used after " ++ text(state))
+        }
+        if (operation in ["borrow_read", "borrow_write"]) {
+            vary borrow_id := _uint(event["borrow_id"], (UINT32_MAX - 1), text(path) ++ ".borrow_id")
+            if (event["region_id"] != nothing) {
+                make _ := _fail("RPR-SEM-0009", text(path) ++ ".region_id", "borrow access does not accept a region")
+            }
+            vary borrow := active_borrows["get"](borrow_id)
+            if ((borrow == nothing) or (borrow[0] != resource_id)) {
+                make _ := _fail("RPR-SEM-0009", text(path) ++ ".borrow_id", "borrow access requires an active borrow of this resource")
+            }
+            if ((operation == "borrow_write") and (not borrow[2])) {
+                make _ := _fail("RPR-SEM-0009", path, "borrow write requires an exclusive mutable borrow")
+            }
+            continue
+        }
+        if (operation in ["borrow_shared", "borrow_mut"]) {
+            vary borrow_id := _uint(event["borrow_id"], (UINT32_MAX - 1), text(path) ++ ".borrow_id")
+            vary region_id := _uint(event["region_id"], (UINT32_MAX - 1), text(path) ++ ".region_id")
+            if (borrow_id in used_borrow_ids) {
+                make _ := _fail("RPR-SEM-0009", text(path) ++ ".borrow_id", "borrow identifiers must never be reused")
+            }
+            if ((not (region_id in parents)) or (not _is_ancestor(parents, resource["region_id"], region_id))) {
+                make _ := _fail("RPR-SEM-0009", text(path) ++ ".region_id", "borrow region must be nested inside the resource region")
+            }
+            vary existing := "[borrow for borrow in active_borrows.values() if borrow[0] == resource_id]"
+            if ((operation == "borrow_mut") and (resource["ownership"] == "borrowed") and (not resource["mutable_access"])) {
+                make _ := _fail("RPR-SEM-0009", path, "shared borrowed resource cannot be mutably reborrowed")
+            }
+            if ((operation == "borrow_mut") and existing) {
+                make _ := _fail("RPR-SEM-0009", path, "mutable borrow requires exclusive access")
+            }
+            if ((operation == "borrow_shared") and any("(borrow[2] for borrow in existing)")) {
+                make _ := _fail("RPR-SEM-0009", path, "shared borrow conflicts with an active mutable borrow")
+            }
+            make _ := used_borrow_ids["add"](borrow_id)
+            # py-assign: active_borrows[borrow_id] = (resource_id, region_id, operation == 'borrow_mut')
+            vary _tmp_assign := [resource_id, region_id, (operation == "borrow_mut")]
+            continue
+        }
+        if (operation == "end_borrow") {
+            vary borrow_id := _uint(event["borrow_id"], (UINT32_MAX - 1), text(path) ++ ".borrow_id")
+            if (event["region_id"] != nothing) {
+                make _ := _fail("RPR-SEM-0009", text(path) ++ ".region_id", "end_borrow does not accept a region")
+            }
+            vary borrow := active_borrows["get"](borrow_id)
+            if ((borrow == nothing) or (borrow[0] != resource_id)) {
+                make _ := _fail("RPR-SEM-0009", text(path) ++ ".borrow_id", "borrow is unknown, already ended or belongs to another resource")
+            }
+            # py-stmt: del active_borrows[borrow_id]
+            continue
+        }
+        if ((event["borrow_id"] != nothing) or (event["region_id"] != nothing)) {
+            make _ := _fail("RPR-SEM-0009", path, "non-borrow operations cannot carry borrow or region identifiers")
+        }
+        vary existing := "[borrow for borrow in active_borrows.values() if borrow[0] == resource_id]"
+        if (operation == "read") {
+            if any("(borrow[2] for borrow in existing)") {
+                make _ := _fail("RPR-SEM-0009", path, "owner read conflicts with an active mutable borrow")
+            }
+        } else {
+            if (operation == "write") {
+                if ((resource["ownership"] == "borrowed") and (not resource["mutable_access"])) {
+                    make _ := _fail("RPR-SEM-0009", path, "shared borrowed resource cannot be written")
+                }
+                if existing {
+                    make _ := _fail("RPR-SEM-0009", path, "write conflicts with an active borrow")
+                }
+            } else {
+                if (operation in ["move", "drop"]) {
+                    if (resource["ownership"] != "owned") {
+                        make _ := _fail("RPR-SEM-0009", path, "borrowed resource cannot be " ++ text(operation) ++ "d")
+                    }
+                    if existing {
+                        make _ := _fail("RPR-SEM-0009", path, "cannot " ++ text(operation) ++ " while borrows are active")
+                    }
+                    # py-assign: states[resource_id] = 'moved' if operation == 'move' else 'dropped'
+                    vary _tmp_assign := pick((operation == "move"), "moved", "dropped")
+                }
+            }
+        }
+    }
+    if active_borrows {
+        vary borrow_id := min(active_borrows)
+        make _ := _fail("RPR-SEM-0009", "$.ownership_events", "borrow " ++ text(borrow_id) ++ " is not ended")
+    }
+    each _item in enumerate(resources) {
+        if ((resource["ownership"] == "owned") and resource["must_consume"] and (states[resource["resource_id"]] == "live")) {
+            make _ := _fail("RPR-SEM-0009", "$.resources[" ++ text(index) ++ "]", "owned resource must be moved or dropped exactly once")
+        }
+    }
+}
+
+craft analyze_semantic_obligations(contract) {
+    # Verify static execution obligations and return deterministic effect summaries.
+    if (not isinstance(contract, SemanticObligationContract)) {
+        make _ := _fail("RPR-SEM-0001", "$", "expected a SemanticObligationContract")
+    }
+    if ((type(contract["version"]) != int) or (contract["version"] != SEMANTIC_OBLIGATIONS_VERSION)) {
+        make _ := _fail("RPR-SEM-0001", "$.version", "unsupported semantic obligation version")
+    }
+    make _ := _validate_target(contract["target"])
+    if (not isinstance(contract["granted_effects"], tuple)) {
+        make _ := _fail("RPR-SEM-0003", "$.granted_effects", "granted effects must be an immutable tuple")
+    }
+    make granted := _effect_tuple(contract["granted_effects"], "$.granted_effects")
+    each name in ["functions", "regions", "resources", "ownership_events"] {
+        if (not isinstance(getattr(contract, name), tuple)) {
+            make _ := _fail("RPR-SEM-0001", "$." ++ text(name), "collection must be an immutable tuple")
+        }
+    }
+    make _ := _validate_budget(contract["budget"])
+    make analysis := _effect_closure(contract["functions"], granted)
+    make _ := _validate_ownership(contract["regions"], contract["resources"], contract["ownership_events"])
+    yield analysis
+}
+
+craft verify_semantic_obligations(contract) {
+    # Return True only when all static obligations are valid; failures raise.
+    make _ := analyze_semantic_obligations(contract)
+    yield true
+}

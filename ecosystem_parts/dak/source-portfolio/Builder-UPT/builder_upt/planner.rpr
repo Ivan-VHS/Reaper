@@ -1,0 +1,59 @@
+# Converted from Python: source-portfolio/Builder-UPT/builder_upt/planner.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: from typing import Any
+# py-import: from .errors import PlanError
+# py-import: from .models import BuildPlan, BuildStep
+craft resolve_order(steps) {
+    make identifiers := []
+    make duplicates := []
+    each step in steps {
+        make sid := step["step_id"]
+        if (sid in identifiers) {
+            make _ := duplicates["append"](sid)
+        } else {
+            make _ := identifiers["append"](sid)
+        }
+    }
+    if duplicates {
+        # py-stmt: raise PlanError('BUILDER-E001 duplicate step identifiers', details=duplicates)
+    }
+    make known := set(identifiers)
+    make missing := "[[s['step_id'], dep] for s in steps for dep in s.get('dependencies', []) if dep not in known]"
+    if missing {
+        # py-stmt: raise PlanError('BUILDER-E006 unresolved build dependencies', details=missing)
+    }
+    make remaining := set(identifiers)
+    make ordered := []
+    while remaining {
+        make selected := next("(s['step_id'] for s in steps if s['step_id'] in remaining and all((dep not in remaining for dep in s.get('dependencies', []))))", nothing)
+        if (selected == nothing) {
+            # py-stmt: raise PlanError('BUILDER-E002 dependency cycle or unresolved edge', details=ordered)
+        }
+        make _ := ordered["append"](selected)
+        make _ := remaining["remove"](selected)
+    }
+    yield ordered
+}
+
+craft build_plan(project_id, target, steps) {
+    if (not project_id) {
+        # py-stmt: raise PlanError('BUILDER-E003 project_id is required')
+    }
+    make target_id := target["get"]("target_id", "")
+    if (not target_id) {
+        # py-stmt: raise PlanError('BUILDER-E004 target_id is required')
+    }
+    make maturity := target["get"]("maturity", "partial")
+    if (not (maturity in ["verified", "partial"])) {
+        # py-stmt: raise PlanError('Target is not eligible for normal build', details=maturity)
+    }
+    if (not steps) {
+        # py-stmt: raise PlanError('BUILDER-E005 no build steps supplied')
+    }
+    make order := resolve_order(steps)
+    make by_id := "{step['step_id']: step for step in steps}"
+    make ordered_steps := tuple("(BuildStep(step_id=sid, dependencies=tuple(by_id[sid].get('dependencies', [])), toolchain=by_id[sid].get('toolchain', ''), argv=tuple(by_id[sid]['argv']), expected_artifacts=tuple(by_id[sid].get('expected_artifacts', [])), timeout_seconds=by_id[sid].get('timeout_seconds', 1800)) for sid in order)")
+    yield BuildPlan("builder-upt.build-plan.v1", project_id, target_id, maturity, ordered_steps)
+}

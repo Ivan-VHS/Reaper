@@ -1,0 +1,77 @@
+# Noi China media review experience v1.
+# Offline-first playback contract. FFmpeg/FFplay remain the playback and decode owners.
+export craft noi_cn_profile() { yield {"locale":"zh-CN","timezone":"Asia/Shanghai","encoding":"UTF-8","subtitle_default":"zh-CN","library":"local-first","player":"ffplay-ffmpeg"} }
+export craft noi_cn_locale_valid(locale) { yield locale == "zh-CN" or locale == "zh-Hans" or locale == "en-US" }
+export craft noi_cn_timezone_valid(zone) { yield zone == "Asia/Shanghai" }
+export craft noi_cn_font_fallbacks() { yield ["Noto Sans CJK SC","Microsoft YaHei","Source Han Sans SC","sans-serif"] }
+export craft noi_cn_subtitle_language_valid(language) { yield language == "zh-CN" or language == "en-US" }
+export craft noi_cn_subtitle_format_valid(format) { yield format == "srt" or format == "ass" or format == "vtt" }
+export craft noi_cn_subtitle_track_valid(language, format, utf8_valid, source_present) {
+    yield noi_cn_subtitle_language_valid(language) and noi_cn_subtitle_format_valid(format) and utf8_valid == true and source_present == true
+}
+export craft noi_cn_dual_subtitle_policy(primary, secondary, user_enabled) {
+    yield primary == "zh-CN" and secondary == "en-US" and user_enabled == true
+}
+export craft noi_cn_subtitle_cue_valid(start_ms, end_ms, text, utf8_valid, order_valid) {
+    yield start_ms >= 0 and end_ms > start_ms and kind(text) == "text" and size(trim(text)) > 0 and utf8_valid == true and order_valid == true
+}
+export craft noi_cn_subtitle_style(font_available, fallback_ready, contrast_checked, safe_area_checked) {
+    yield (font_available == true or fallback_ready == true) and contrast_checked == true and safe_area_checked == true
+}
+export craft noi_cn_subtitle_font_size(size_px, minimum_px, maximum_px) {
+    yield size_px >= minimum_px and size_px <= maximum_px and minimum_px > 0
+}
+export craft noi_cn_timecode_valid(hours, minutes, seconds, frames, fps) {
+    yield hours >= 0 and minutes >= 0 and minutes < 60 and seconds >= 0 and seconds < 60 and frames >= 0 and fps > 0 and frames < fps
+}
+export craft noi_cn_frame_rate_valid(fps) { yield fps == 23.976 or fps == 24 or fps == 25 or fps == 29.97 or fps == 30 or fps == 50 or fps == 60 }
+export craft noi_cn_aspect_valid(width, height) {
+    yield width > 0 and height > 0 and width <= 16384 and height <= 16384
+}
+export craft noi_cn_color_space_valid(space) {
+    yield space == "rec709" or space == "rec2020" or space == "display-p3"
+}
+export craft noi_cn_hdr_transfer_valid(transfer) { yield transfer == "sdr" or transfer == "hlg" or transfer == "pq" }
+export craft noi_cn_color_metadata_valid(space, transfer, metadata_present, display_capability_known) {
+    yield noi_cn_color_space_valid(space) and noi_cn_hdr_transfer_valid(transfer) and metadata_present == true and display_capability_known == true
+}
+export craft noi_cn_media_path_policy(utf8_valid, root_confined, traversal_free, file_present) {
+    yield utf8_valid == true and root_confined == true and traversal_free == true and file_present == true
+}
+export craft noi_cn_network_open_policy(user_requested, scheme_valid, tls_valid, host_allowlisted, timeout_bounded) {
+    yield user_requested == true and scheme_valid == true and tls_valid == true and host_allowlisted == true and timeout_bounded == true
+}
+export craft noi_cn_queue_limit(count, maximum) { yield count >= 0 and maximum > 0 and count <= maximum }
+export craft noi_cn_playback_state_transition(current, next) {
+    when current == "stopped" { yield next == "playing" or next == "error" }
+    when current == "playing" { yield next == "paused" or next == "buffering" or next == "stopped" or next == "error" }
+    when current == "paused" { yield next == "playing" or next == "stopped" or next == "error" }
+    when current == "buffering" { yield next == "playing" or next == "paused" or next == "error" }
+    yield false
+}
+export craft noi_cn_decoder_claim_allowed(codec_known, backend_reported, output_verified) {
+    yield codec_known == true and backend_reported == true and output_verified == true
+}
+export craft noi_cn_metadata_privacy(user_opted_in, content_scan, local_only) {
+    yield user_opted_in == true and content_scan == false and local_only == true
+}
+export craft noi_cn_screenshot_export(user_requested, local_destination, path_confined, metadata_reviewed) {
+    yield user_requested == true and local_destination == true and path_confined == true and metadata_reviewed == true
+}
+export craft noi_cn_recent_history_policy(user_enabled, local_only, retention_days, maximum_days) {
+    yield user_enabled == true and local_only == true and retention_days > 0 and retention_days <= maximum_days and maximum_days <= 90
+}
+export craft noi_cn_accessibility(high_contrast, large_subtitles, reduced_motion, keyboard_navigation) {
+    yield high_contrast == true or large_subtitles == true or reduced_motion == true or keyboard_navigation == true
+}
+export craft noi_cn_plugin_mod_admission(data_only, schema_valid, user_enabled, no_executable_payload) {
+    yield data_only == true and schema_valid == true and user_enabled == true and no_executable_payload == true
+}
+export craft noi_cn_locale_fallback(zh_available, english_available) {
+    when zh_available == true { yield "zh-CN" }
+    when english_available == true { yield "en-US" }
+    yield "stable-label-key"
+}
+export craft noi_cn_release_gate(subtitle_tests, path_tests, playback_tests, color_tests, privacy_tests) {
+    yield subtitle_tests == true and path_tests == true and playback_tests == true and color_tests == true and privacy_tests == true
+}

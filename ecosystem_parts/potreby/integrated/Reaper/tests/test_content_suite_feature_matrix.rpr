@@ -1,0 +1,52 @@
+# Converted from Python: integrated/Reaper/tests/test_content_suite_feature_matrix.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make CONFORMANCE := (((ROOT / "domains") / "content_suite") / "feature_matrix_conformance.rpr")
+make SCHEMA := ((ROOT / "schemas") / "reaper.content-suite-feature-matrix.v1.schema.json")
+make PASS_MARKER := "CONTENT_SUITE_FEATURE_MATRIX:PASS"
+# class ContentSuiteFeatureMatrixTests(unittest.TestCase)
+craft ContentSuiteFeatureMatrixTests__run_reaper(self) {
+    yield subprocess["run"]([sys["executable"], "-m", "reaper", arguments, str(CONFORMANCE)], ROOT, false, true, true, "utf-8", 30)
+}
+
+craft ContentSuiteFeatureMatrixTests__test_feature_matrix_parses_and_typechecks(self) {
+    make result := self["run_reaper"]("--check")
+    make _ := self["assertEqual"](result["returncode"], 0, (result["stdout"] + result["stderr"]))
+}
+
+craft ContentSuiteFeatureMatrixTests__test_feature_matrix_passes_treewalk(self) {
+    make result := self["run_reaper"]()
+    make _ := self["assertEqual"](result["returncode"], 0, (result["stdout"] + result["stderr"]))
+    make _ := self["assertIn"](PASS_MARKER, result["stdout"]["splitlines"]())
+}
+
+craft ContentSuiteFeatureMatrixTests__test_feature_matrix_passes_bytecode_vm(self) {
+    make result := self["run_reaper"]("--engine", "vm")
+    make _ := self["assertEqual"](result["returncode"], 0, (result["stdout"] + result["stderr"]))
+    make _ := self["assertIn"](PASS_MARKER, result["stdout"]["splitlines"]())
+}
+
+craft ContentSuiteFeatureMatrixTests__test_schema_pins_all_59_tool_records(self) {
+    make schema := json["loads"](SCHEMA["read_text"]("utf-8"))
+    make _ := self["assertEqual"](schema["properties"]["schema"]["const"], "reaper.content-suite-feature-matrix/v1")
+    make _ := self["assertEqual"](schema["properties"]["version"]["const"], 1)
+    make tools := schema["properties"]["tools"]
+    make _ := self["assertEqual"](tools["minItems"], 59)
+    make _ := self["assertEqual"](tools["maxItems"], 59)
+    make record := schema["$defs"]["tool"]
+    make _ := self["assertEqual"](record["minItems"], 3)
+    make _ := self["assertEqual"](record["maxItems"], 3)
+    make _ := self["assertEqual"](len(record["prefixItems"]), 3)
+    make _ := self["assertIs"](record["items"], false)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

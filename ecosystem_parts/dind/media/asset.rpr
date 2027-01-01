@@ -1,0 +1,24 @@
+# Asset: [asset_id, kind, source_path, width, height, duration_frames, color_space].
+export craft asset_kind_valid(asset_kind) {
+    yield asset_kind == "image" or asset_kind == "video" or asset_kind == "audio" or asset_kind == "sequence" or asset_kind == "font" or asset_kind == "model"
+}
+
+export craft asset_valid(asset) {
+    when kind(asset) != "list" or size(asset) != 7 { yield false }
+    when kind(asset[0]) != "text" or size(trim(asset[0])) == 0 { yield false }
+    when not asset_kind_valid(asset[1]) { yield false }
+    when kind(asset[2]) != "text" or size(trim(asset[2])) == 0 { yield false }
+    when kind(asset[3]) != "number" or kind(asset[4]) != "number" or kind(asset[5]) != "number" { yield false }
+    when asset[3] < 0 or asset[4] < 0 or asset[5] < 0 { yield false }
+    when kind(asset[6]) != "text" { yield false }
+    yield true
+}
+
+export craft duplicate_asset_ids_valid(assets) {
+    each candidate in assets {
+        each other in assets {
+            when candidate[0] == other[0] and candidate != other { yield false }
+        }
+    }
+    yield true
+}

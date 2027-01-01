@@ -1,0 +1,28 @@
+# Layered compositing and VFX render-pass planning.
+
+export craft build_composite_plan(shot) {
+    yield {
+        "shot_id": shot["id"],
+        "graph_schema": "dind.composite_graph.v1",
+        "layers": ["background", "environment", "character_beauty", "hair", "particles", "atmosphere", "foreground", "titles"],
+        "aov_passes": ["beauty", "diffuse", "specular", "normal", "z_depth", "motion_vectors", "alpha", "cryptomatte", "emission"],
+        "operations": ["keying", "roto_mask", "camera_tracking", "stabilization", "denoise", "grain_match", "lens_effects", "final_grade"],
+        "alpha_mode": "premultiplied",
+        "depth_mode": "linear_z",
+        "color_management": "ACEScg",
+        "composite_order": "back_to_front"
+    }
+}
+
+export craft build_vfx_simulation_request(shot) {
+    yield {
+        "cloth": shot["simulate_cloth"],
+        "hair": shot["simulate_hair"],
+        "particles": shot["simulate_particles"],
+        "fluid": shot["simulate_fluid"],
+        "destruction": shot["simulate_destruction"],
+        "gravity_m_per_s2": 9.81,
+        "solver_mode": "provider_selected",
+        "cache_policy": "versioned_per_shot"
+    }
+}

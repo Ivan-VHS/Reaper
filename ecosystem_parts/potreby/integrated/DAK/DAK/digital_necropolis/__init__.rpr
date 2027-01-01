@@ -1,0 +1,10 @@
+# Converted from Python: integrated/DAK/DAK/digital_necropolis/__init__.py
+# Target language: Reaper (.rpr)
+
+# Governed, local-first digital heritage archive services.
+#
+# This package implements archive preservation and directive enforcement only.
+# It does not implement a consciousness upload, a living-person preservation
+# workflow, or an autonomous post-mortem agent runtime.
+# py-import: from .service import ArchiveError, AuthorizationError, DigitalDirective, DigitalNecropolisService, FixityReport, IntegrityError
+make __all__ := ["ArchiveError", "AuthorizationError", "DigitalDirective", "DigitalNecropolisService", "FixityReport", "IntegrityError"]

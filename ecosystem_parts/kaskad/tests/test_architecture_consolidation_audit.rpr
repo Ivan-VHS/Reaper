@@ -1,0 +1,140 @@
+# Converted from Python: tests/test_architecture_consolidation_audit.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from scripts.architecture_consolidation_audit import audit_register
+# class ArchitectureConsolidationAuditTests(unittest.TestCase)
+craft ArchitectureConsolidationAuditTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+    make register := ((self["root"] / ".vhs") / "architecture-consolidation-100.v1.json")
+    make _ := register["parent"]["mkdir"](true)
+    # py-assign: self.document = {'schema': 'vhs.architecture-consolidation-100.v1', 'version': '1.0.0', 'repository': 'example/project', 'assessment': {'assessed_entries': 100, 'verified_count': 0, 'ready': False}, 'threshold': {'minimum_closed': 80}, 'entries': []}
+    change _tmp_assign := {"schema": "vhs.architecture-consolidation-100.v1", "version": "1.0.0", "repository": "example/project", "assessment": {"assessed_entries": 100, "verified_count": 0, "ready": false}, "threshold": {"minimum_closed": 80}, "entries": []}
+    each number in range(1, 101) {
+        make _ := self["document"]["entries"]["append"]({"number": number, "group": "Core", "title": "Item " ++ text(number), "acceptance": "Observable, bounded behavior with negative tests.", "id": text(number) ++ "-item-" ++ text(number), "applicability": "required", "status": "not_assessed", "evidence": [], "analog": "", "next_action": "Inspect implementation and tests."})
+    }
+    make _ := register["write_text"](json["dumps"](self["document"]), "utf-8")
+    # py-assign: self.register = register
+    change _tmp_assign := register
+}
+
+craft ArchitectureConsolidationAuditTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft ArchitectureConsolidationAuditTests__save(self) {
+    make _ := self["register"]["write_text"](json["dumps"](self["document"]), "utf-8")
+}
+
+craft ArchitectureConsolidationAuditTests__test_valid_open_register_is_structurally_valid_but_not_ready(self) {
+    make report := audit_register(self["root"], "example/project")
+    make _ := self["assertTrue"](report["ok"])
+    make _ := self["assertFalse"](report["ready"])
+    make _ := self["assertEqual"](report["closed_count"], 0)
+    make _ := self["assertEqual"](report["entries"], 100)
+}
+
+craft ArchitectureConsolidationAuditTests__test_closed_status_requires_existing_evidence_file(self) {
+    make evidence := ((self["root"] / "tests") / "test_core.py")
+    make _ := evidence["parent"]["mkdir"]()
+    make _ := evidence["write_text"]("# tested", "utf-8")
+    # py-assign: self.document['entries'][0]['status'] = 'verified'
+    vary _tmp_assign := "verified"
+    # py-assign: self.document['entries'][0]['evidence'] = ['tests/test_core.py']
+    change _tmp_assign := ["tests/test_core.py"]
+    # py-assign: self.document['assessment']['verified_count'] = 1
+    change _tmp_assign := 1
+    make _ := self["save"]()
+    make report := audit_register(self["root"], "example/project")
+    make _ := self["assertTrue"](report["ok"])
+    make _ := self["assertEqual"](report["closed_count"], 1)
+    make _ := self["assertFalse"](report["ready"])
+}
+
+craft ArchitectureConsolidationAuditTests__test_missing_verified_evidence_is_an_error(self) {
+    # py-assign: self.document['entries'][0]['status'] = 'verified'
+    vary _tmp_assign := "verified"
+    # py-assign: self.document['assessment']['verified_count'] = 1
+    change _tmp_assign := 1
+    make _ := self["save"]()
+    make report := audit_register(self["root"])
+    make _ := self["assertFalse"](report["ok"])
+    make _ := self["assertTrue"](any("('without evidence' in item for item in report['errors'])"))
+}
+
+craft ArchitectureConsolidationAuditTests__test_path_traversal_is_rejected(self) {
+    # py-assign: self.document['entries'][0]['evidence'] = ['../../outside.txt']
+    vary _tmp_assign := ["../../outside.txt"]
+    make _ := self["save"]()
+    make report := audit_register(self["root"])
+    make _ := self["assertFalse"](report["ok"])
+    make _ := self["assertTrue"](any("('unsafe path' in item for item in report['errors'])"))
+}
+
+craft ArchitectureConsolidationAuditTests__test_duplicate_numbers_and_ids_are_rejected(self) {
+    # py-assign: self.document['entries'][1]['number'] = 1
+    vary _tmp_assign := 1
+    # py-assign: self.document['entries'][1]['id'] = self.document['entries'][0]['id']
+    change _tmp_assign := self["document"]["entries"][0]["id"]
+    make _ := self["save"]()
+    make report := audit_register(self["root"])
+    make _ := self["assertFalse"](report["ok"])
+    make _ := self["assertTrue"](any("('duplicate entry numbers' in item for item in report['errors'])"))
+    make _ := self["assertTrue"](any("('duplicate entry ids' in item for item in report['errors'])"))
+}
+
+craft ArchitectureConsolidationAuditTests__test_not_applicable_with_analog_requires_explanation(self) {
+    make item := self["document"]["entries"][0]
+    # py-assign: item['status'] = 'not_applicable'
+    vary _tmp_assign := "not_applicable"
+    # py-assign: item['applicability'] = 'not_applicable_with_analog'
+    change _tmp_assign := "not_applicable_with_analog"
+    make _ := self["save"]()
+    make report := audit_register(self["root"])
+    make _ := self["assertFalse"](report["ok"])
+    make _ := self["assertTrue"](any("('requires a non-empty domain analog' in item for item in report['errors'])"))
+}
+
+craft ArchitectureConsolidationAuditTests__test_metadata_counts_must_match_actual_statuses(self) {
+    # py-assign: self.document['assessment']['verified_count'] = 20
+    vary _tmp_assign := 20
+    # py-assign: self.document['assessment']['ready'] = True
+    change _tmp_assign := true
+    make _ := self["save"]()
+    make report := audit_register(self["root"])
+    make _ := self["assertFalse"](report["ok"])
+    make _ := self["assertTrue"](any("('verified_count' in item for item in report['errors'])"))
+    make _ := self["assertTrue"](any("('assessment.ready' in item for item in report['errors'])"))
+}
+
+craft ArchitectureConsolidationAuditTests__test_threshold_controls_readiness_without_falsely_closing_items(self) {
+    each item in self["document"]["entries"][slice_range(0, 80)] {
+        # py-assign: item['status'] = 'verified_analog'
+        vary _tmp_assign := "verified_analog"
+        # py-assign: item['evidence'] = ['tests/test_core.py']
+        change _tmp_assign := ["tests/test_core.py"]
+    }
+    make tests := (self["root"] / "tests")
+    make _ := tests["mkdir"]()
+    make _ := (tests / "test_core.py")["write_text"]("# tested", "utf-8")
+    # py-assign: self.document['assessment']['verified_count'] = 80
+    vary _tmp_assign := 80
+    # py-assign: self.document['assessment']['ready'] = True
+    change _tmp_assign := true
+    make _ := self["save"]()
+    make report := audit_register(self["root"])
+    make _ := self["assertTrue"](report["ok"])
+    make _ := self["assertTrue"](report["ready"])
+    make _ := self["assertEqual"](report["closed_count"], 80)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,67 @@
+# DIND Temporal and Cinematic QC — metrics are normalized to [0, 1].
+# Report: [schema, shot_id, identity, anatomy, flicker, motion, camera,
+#          style, environment, issues, source_asset_id, model_revision].
+# The host must measure these values; Reaper only validates and routes decisions.
+
+export craft normalized_score(value) {
+    yield kind(value) == "number" and value >= 0.0 and value <= 1.0
+}
+
+export craft temporal_report_valid(report) {
+    when kind(report) != "list" or size(report) != 12 { yield false }
+    when report[0] != "dind.temporal-qc.v1" { yield false }
+    when kind(report[1]) != "text" or size(trim(report[1])) == 0 { yield false }
+    each index in range(2, 9) {
+        when not normalized_score(report[index]) { yield false }
+    }
+    when kind(report[9]) != "list" { yield false }
+    when kind(report[10]) != "text" or kind(report[11]) != "text" { yield false }
+    yield true
+}
+
+export craft quality_thresholds() {
+    yield {
+        "identity": 0.97,
+        "anatomy": 0.96,
+        "flicker": 0.97,
+        "motion": 0.92,
+        "camera": 0.92,
+        "style": 0.95,
+        "environment": 0.94
+    }
+}
+
+export craft failed_metric_names(report) {
+    when not temporal_report_valid(report) { yield [] }
+    make thresholds := quality_thresholds()
+    vary failed := []
+    when report[2] < thresholds["identity"] { change failed := push(failed, "identity") }
+    when report[3] < thresholds["anatomy"] { change failed := push(failed, "anatomy") }
+    when report[4] < thresholds["flicker"] { change failed := push(failed, "flicker") }
+    when report[5] < thresholds["motion"] { change failed := push(failed, "motion") }
+    when report[6] < thresholds["camera"] { change failed := push(failed, "camera") }
+    when report[7] < thresholds["style"] { change failed := push(failed, "style") }
+    when report[8] < thresholds["environment"] { change failed := push(failed, "environment") }
+    each issue in report[9] { change failed := push(failed, issue) }
+    yield failed
+}
+
+export craft quality_decision(report, repair_attempt, max_repairs) {
+    when not temporal_report_valid(report) { yield ["reject", "invalid-qc-report", []] }
+    when kind(repair_attempt) != "number" or repair_attempt < 0 or repair_attempt % 1 != 0 { yield ["reject", "invalid-repair-attempt", []] }
+    when kind(max_repairs) != "number" or max_repairs < 0 or max_repairs > 2 { yield ["reject", "repair-budget-must-be-between-zero-and-two", []] }
+    make failed := failed_metric_names(report)
+    when len(failed) == 0 { yield ["accept", "all-cinematic-thresholds-passed", []] }
+    when repair_attempt < max_repairs { yield ["targeted-repair", "repair-only-failed-metrics", failed] }
+    yield ["manual-review", "repair-budget-exhausted; preserve source and escalate to artist", failed]
+}
+
+export craft qc_policy() {
+    yield [
+        "No generated shot is a final shot until temporal and identity QC evidence is attached.",
+        "Repairs are targeted to failed metrics and never overwrite the original source.",
+        "Maximum automatic repair passes are bounded to two.",
+        "Low-confidence anatomy, identity or rights findings require human review.",
+        "A score is supplied by a qualified host evaluator; this module does not fabricate metrics."
+    ]
+}

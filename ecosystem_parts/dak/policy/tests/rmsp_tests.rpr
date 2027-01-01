@@ -1,0 +1,101 @@
+# RMSP v1 policy conformance tests.
+# Run through Reaper tree-walk and VM engines from the DAK repository root.
+
+import "policy/specs/network/rmsp.rpr" as rmsp
+
+make clock_a := [["desktop-01.g1", 14], ["mobile-01.g1", 9]]
+make clock_b := [["desktop-01.g1", 14], ["mobile-01.g1", 10]]
+make clock_concurrent := [["desktop-01.g1", 15], ["mobile-01.g1", 8]]
+make clock_duplicate := [["desktop-01.g1", 14], ["desktop-01.g1", 15]]
+
+assert(rmsp["vector_clock_valid"](clock_a, 64), "valid vector clock is accepted")
+assert(rmsp["replica_id_valid"]("mobile-01.g1"), "generation-bound replica identifier is accepted")
+assert(not rmsp["replica_id_valid"](""), "empty replica identifier is rejected")
+make operation_clock := rmsp["operation_version_clock"]([["desktop-01.g1", 14], ["mobile-01.g1", 8]], "mobile-01.g1", 9)
+assert(operation_clock == [["desktop-01.g1", 14], ["mobile-01.g1", 9]], "operation sequence extends its observed causal clock")
+assert(rmsp["operation_version_clock"]([["mobile-01.g1", 8]], "mobile-01.g1", 10) == [], "operation sequence cannot skip its own observed predecessor")
+assert(not rmsp["vector_clock_valid"](clock_duplicate, 64), "duplicate vector node is rejected")
+assert(not rmsp["vector_clock_valid"]([["", 1]], 64), "empty vector node is rejected")
+assert(not rmsp["vector_clock_valid"]([["desktop-01.g1", -1]], 64), "negative vector component is rejected")
+assert(not rmsp["vector_clock_valid"](clock_a, 65), "unsupported vector bound is rejected")
+assert(rmsp["vector_clock_relation"](clock_a, clock_b, 64) == "before", "lower causal clock is before higher clock")
+assert(rmsp["vector_clock_relation"](clock_b, clock_a, 64) == "after", "higher causal clock is after lower clock")
+assert(rmsp["vector_clock_relation"](clock_a, clock_a, 64) == "equal", "identical clocks are equal")
+assert(rmsp["vector_clock_relation"](clock_a, clock_concurrent, 64) == "concurrent", "independent changes are concurrent")
+
+make valid_header := [1, "DELTA_PUSH", "session-a", 1, "mobile-01", 1, "mobile-01.g1", "Mobile", 12, [["desktop-01.g1", 14], ["mobile-01.g1", 2]], 1, 2, 0, 2, 256, 2, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]
+make valid_ops := [
+    ["mobile-01:1", 1, 11, [["desktop-01.g1", 14], ["mobile-01.g1", 0]], "SET", "ui.theme", 64, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+    ["mobile-01:2", 2, 12, [["desktop-01.g1", 14], ["mobile-01.g1", 1]], "DELETE", "ui.obsolete", 0, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]
+]
+assert(rmsp["frame_header_valid"](valid_header), "valid v1 delta header is admitted")
+assert(rmsp["delta_operation_valid"](valid_ops[0]), "valid SET operation is admitted")
+assert(rmsp["delta_operation_valid"](valid_ops[1]), "zero-payload DELETE operation is admitted")
+assert(rmsp["delta_batch_valid"](valid_header, valid_ops), "contiguous bounded batch is admitted")
+assert(not rmsp["frame_header_valid"]([2, "DELTA_PUSH", "session-a", 1, "mobile-01", 1, "mobile-01.g1", "Mobile", 12, [["desktop-01.g1", 14], ["mobile-01.g1", 2]], 1, 2, 0, 2, 256, 2, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]), "unsupported wire version is rejected")
+assert(not rmsp["frame_header_valid"]([1, "UNKNOWN", "session-a", 1, "mobile-01", 1, "mobile-01.g1", "Mobile", 12, [["desktop-01.g1", 14], ["mobile-01.g1", 2]], 1, 2, 0, 2, 256, 2, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]), "unknown message kind is rejected")
+assert(not rmsp["frame_header_valid"]([1, "DELTA_PUSH", "session-a", 1, "mobile-01", 1, "mobile-01.g1", "Mobile", 12, [["desktop-01.g1", 14], ["mobile-01.g1", 2]], 1, 2, 0, 2, 1048577, 2, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]), "oversized frame is rejected")
+assert(not rmsp["delta_batch_valid"](valid_header, [valid_ops[1], valid_ops[0]]), "out-of-order operations are rejected")
+assert(not rmsp["delta_batch_valid"](valid_header, [valid_ops[0], valid_ops[0]]), "duplicate operation identifiers are rejected")
+assert(not rmsp["delta_batch_valid"](valid_header, [valid_ops[0]]), "operation count mismatch is rejected")
+make bad_causal_ops := [
+    valid_ops[0],
+    ["mobile-01:2", 2, 12, [["desktop-01.g1", 14], ["mobile-01.g1", 0]], "DELETE", "ui.obsolete", 0, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]
+]
+assert(not rmsp["delta_batch_valid"](valid_header, bad_causal_ops), "operation observed clock must immediately precede its sequence")
+
+assert(rmsp["receive_sequence_decision"](8, 9, 10) == "apply-next", "next contiguous sequence is admitted")
+assert(rmsp["receive_sequence_decision"](8, 12, 12) == "nack-gap", "missing sequence range requests repair")
+assert(rmsp["receive_sequence_decision"](8, 6, 8) == "duplicate", "fully committed range is deduplicated")
+assert(rmsp["receive_sequence_decision"](8, 7, 10) == "trim-committed-prefix", "overlapping range trims committed prefix")
+assert(rmsp["receive_sequence_decision"](8, 0, 10) == "reject-invalid-range", "zero sequence range is rejected")
+assert(rmsp["repair_range_valid"]([11, 20]), "bounded missing range is accepted")
+assert(not rmsp["repair_range_valid"]([20, 11]), "reversed missing range is rejected")
+assert(not rmsp["repair_range_valid"]([1, 5000]), "excessive repair range is rejected")
+
+assert(rmsp["ack_decision"](true, true, true) == "ACK", "ACK requires durable complete commit")
+assert(rmsp["ack_decision"](false, true, true) == "NO_ACK", "packet receipt without durable commit cannot be ACKed")
+assert(rmsp["ack_decision"](true, false, true) == "NO_ACK", "partial application cannot be ACKed")
+assert(rmsp["ack_decision"](true, true, false) == "NO_ACK", "inconsistent journal cannot be ACKed")
+
+assert(rmsp["peer_claim_matches"]("mobile-01", 1, "Mobile", "mobile-01.g1", "mobile-01", 1, "Mobile", "mobile-01.g1"), "authenticated peer claims match")
+assert(not rmsp["peer_claim_matches"]("mobile-01", 1, "Mobile", "mobile-01.g1", "desktop-01", 1, "Desktop", "desktop-01.g1"), "packet cannot impersonate another device")
+assert(not rmsp["peer_claim_matches"]("mobile-01", 2, "Mobile", "mobile-01.g2", "mobile-01", 1, "Mobile", "mobile-01.g1"), "stale device generation is rejected")
+assert(not rmsp["peer_claim_matches"]("mobile-01", 1, "Mobile", "mobile-01.g1", "mobile-01", 1, "Mobile", "mobile-01.g2"), "replica identity mismatch is rejected")
+
+# Causality takes precedence over LWW authority rank: the causally later mobile value wins.
+assert(rmsp["lww_winner"](clock_a, clock_b, 12, 13, 100, 1, 20, 10, "desktop:14", "mobile:10") == "incoming-wins", "causally later mobile value wins even with a lower desktop rank")
+# Only concurrent writes enter the deterministic LWW tuple.
+make concurrent_local := [["desktop-01.g1", 15], ["mobile-01.g1", 9]]
+make concurrent_remote := [["desktop-01.g1", 14], ["mobile-01.g1", 10]]
+assert(rmsp["lww_winner"](concurrent_local, concurrent_remote, 20, 21, 10, 5, 2, 1, "d:15", "m:10") == "incoming-wins", "higher Lamport value wins concurrent write")
+assert(rmsp["lww_winner"](concurrent_local, concurrent_remote, 21, 20, 10, 5, 2, 1, "d:15", "m:10") == "local-wins", "Lamport order precedes authority rank")
+assert(rmsp["lww_winner"](concurrent_local, concurrent_remote, 20, 20, 1, 5, 2, 1, "d:15", "m:10") == "incoming-wins", "trusted authority rank breaks concurrent tie")
+assert(rmsp["lww_winner"](concurrent_local, concurrent_remote, 20, 20, 5, 5, 1, 2, "d:15", "m:10") == "incoming-wins", "stable peer order breaks remaining tie")
+assert(rmsp["lww_winner"](clock_a, clock_a, 12, 12, 1, 1, 1, 1, "same-op", "same-op") == "same-operation", "same operation is idempotent")
+assert(rmsp["lww_winner"](clock_a, clock_a, 12, 12, 1, 1, 1, 1, "local-op", "remote-op") == "reject-divergent-equal-clock", "different operations at equal clocks require repair")
+
+assert(rmsp["pn_counter_component_valid"](4, 1), "non-negative PN-Counter components are accepted")
+assert(not rmsp["pn_counter_component_valid"](-1, 0), "negative PN-Counter components are rejected")
+assert(rmsp["pn_counter_component_merge"](4, 1, 6, 1) == [6, 1], "positive PN-Counter component merges by maximum")
+assert(rmsp["pn_counter_component_merge"](4, 1, 4, 3) == [4, 3], "negative PN-Counter component merges independently by maximum")
+assert(rmsp["pn_counter_component_merge"](6, 3, 6, 3) == [6, 3], "replaying a PN-Counter component is idempotent")
+assert(rmsp["pn_counter_component_merge"](4, 1, -1, 3) == [], "invalid PN-Counter component update is rejected")
+
+assert(rmsp["state_digest_decision"](clock_a, clock_a, "same", "same") == "NO_OP", "equal clock and digest requires no transfer")
+assert(rmsp["state_digest_decision"](clock_a, clock_a, "left", "right") == "rebuild-or-repair-divergence", "equal clock with divergent digest is repaired")
+assert(rmsp["state_digest_decision"](clock_a, clock_b, "left", "right") == "request-remote-deltas", "older local replica requests newer peer operations")
+assert(rmsp["state_digest_decision"](clock_b, clock_a, "left", "right") == "send-local-deltas", "newer local replica sends its missing operations")
+assert(rmsp["state_digest_decision"](clock_a, clock_concurrent, "left", "right") == "exchange-concurrent-deltas", "concurrent replicas exchange missing operations")
+
+assert(rmsp["mobile_outbox_decision"](false, false, false, false) == "persist-offline", "offline mutations remain durable")
+assert(rmsp["mobile_outbox_decision"](true, true, true, true) == "defer-telemetry", "low-battery replaceable telemetry is deferred")
+assert(rmsp["mobile_outbox_decision"](true, false, false, true) == "coalesce-latest", "replaceable state may be coalesced")
+assert(rmsp["mobile_outbox_decision"](true, true, false, false) == "transmit-durable-operation", "non-replaceable mutations are preserved")
+
+assert(rmsp["snapshot_seal_decision"](true, true, false) == "append-immutable", "new snapshot seal is append-only")
+assert(rmsp["snapshot_seal_decision"](true, true, true) == "already-sealed", "replayed snapshot seal is idempotent")
+assert(rmsp["snapshot_seal_decision"](true, false, false) == "reject-missing-digest", "snapshot without digest is rejected")
+assert(rmsp["snapshot_seal_decision"](false, true, false) == "reject-not-a-seal", "non-seal operation cannot seal a snapshot")
+
+emit "DAK_RMSP_V1_POLICY:PASS"

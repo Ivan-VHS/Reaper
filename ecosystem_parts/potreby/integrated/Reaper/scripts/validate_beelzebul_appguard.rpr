@@ -1,0 +1,254 @@
+# Converted from Python: integrated/Reaper/scripts/validate_beelzebul_appguard.py
+# Target language: Reaper (.rpr)
+
+# Validate Beelzebul AppGuard catalog structure; does not enforce runtime security.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make CATALOG := ((ROOT / ".beelzebul") / "appguard.v1.json")
+make SCHEMA := ((ROOT / "schemas") / "beelzebul-appguard.v1.schema.json")
+make EXPECTED_ECHELONS := [["I", 1, 111], ["II", 112, 222], ["III", 223, 333], ["IV", 334, 444], ["V", 445, 555], ["VI", 556, 666]]
+make EXPECTED_PREFIX_COUNTS := {"A": 15, "M": 15, "Y": 15, "K": 15, "O": 6}
+make ACTIVE_STATES := ["implemented", "verified"]
+craft _read_json(path) {
+    # py-with: path.open('r', encoding='utf-8')
+    make value := json["load"](stream)
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise ValueError(f'{path.name}: root must be a JSON object')
+    }
+    yield value
+}
+
+craft validate_manifest(data) {
+    make errors := []
+    if (data["get"]("schema_version") != "beelzebul.appguard/v1") {
+        make _ := errors["append"]("schema_version must be beelzebul.appguard/v1")
+    }
+    if (data["get"]("catalog_status") != "policy_catalog_only") {
+        make _ := errors["append"]("catalog_status must remain policy_catalog_only")
+    }
+    if (data["get"]("runtime_enforcement") != "not_implemented_by_catalog") {
+        make _ := errors["append"]("runtime_enforcement must not imply runtime activation")
+    }
+    vary echelons := data["get"]("echelons")
+    if ((not isinstance(echelons, list)) or (len(echelons) != 6)) {
+        make _ := errors["append"]("exactly six echelons are required")
+        change echelons := []
+    }
+    each _item in enumerate(EXPECTED_ECHELONS) {
+        if ((index >= len(echelons)) or (not isinstance(echelons[index], dict))) {
+            make _ := errors["append"]("missing echelon at index " ++ text(index))
+            continue
+        }
+        make item := echelons[index]
+        make actual := [item["get"]("id"), item["get"]("start"), item["get"]("end")]
+        if (actual != expected) {
+            make _ := errors["append"]("echelon " ++ text(expected[0]) ++ " range must be " ++ text(expected[1]) ++ ".." ++ text(expected[2]))
+        }
+        make domains := item["get"]("domains")
+        if ((not isinstance(domains, list)) or (len(domains) != 11) or any("(not isinstance(v, str) or not v.strip() for v in domains)")) {
+            make _ := errors["append"]("echelon " ++ text(expected[0]) ++ " must define exactly eleven non-empty domains")
+        }
+    }
+    vary levels := data["get"]("levels")
+    if ((not isinstance(levels, list)) or (len(levels) != 666)) {
+        make _ := errors["append"]("levels must contain exactly 666 entries")
+        change levels := []
+    }
+    make seen := set()
+    make counts_by_echelon := "{item[0]: 0 for item in EXPECTED_ECHELONS}"
+    vary active_claims := 0
+    each _item in enumerate(levels) {
+        if (not isinstance(item, dict)) {
+            make _ := errors["append"]("levels[" ++ text(index) ++ "] must be an object")
+            continue
+        }
+        make number := (index + 1)
+        make expected_id := "L" ++ text(number)
+        make level_id := item["get"]("level_id")
+        if (level_id != expected_id) {
+            make _ := errors["append"]("levels[" ++ text(index) ++ "] must have sequential id " ++ text(expected_id))
+        }
+        if (level_id in seen) {
+            make _ := errors["append"]("duplicate level id: " ++ text(level_id))
+        }
+        make _ := seen["add"](str(level_id))
+        if (item["get"]("number") != number) {
+            make _ := errors["append"](text(expected_id) ++ ": number must equal " ++ text(number))
+        }
+        make expected_echelon := next("(eid for eid, start, end in EXPECTED_ECHELONS if start <= number <= end)", nothing)
+        if (item["get"]("echelon_id") != expected_echelon) {
+            make _ := errors["append"](text(expected_id) ++ ": incorrect echelon_id")
+        }
+        if expected_echelon {
+            # py-aug: counts_by_echelon[expected_echelon] += 1
+        }
+        each field in ["subsystem", "control_id", "control_title", "objective"] {
+            if ((not isinstance(item["get"](field), str)) or (not item[field]["strip"]())) {
+                make _ := errors["append"](text(expected_id) ++ ": " ++ text(field) ++ " must be a non-empty string")
+            }
+        }
+        make state := item["get"]("implementation_state")
+        make enforcement := item["get"]("enforcement")
+        make source_refs := item["get"]("source_refs")
+        make test_refs := item["get"]("test_refs")
+        make verification_refs := item["get"]("verification_refs")
+        each _item in [["source_refs", source_refs], ["test_refs", test_refs], ["verification_refs", verification_refs]] {
+            if ((not isinstance(value, list)) or any("(not isinstance(ref, str) or not ref.strip() for ref in value)")) {
+                make _ := errors["append"](text(expected_id) ++ ": " ++ text(field) ++ " must be an array of non-empty strings")
+            }
+        }
+        if (state in ACTIVE_STATES) {
+            change active_claims := (active_claims + 1)
+            if (enforcement != "enforced") {
+                make _ := errors["append"](text(expected_id) ++ ": active state requires enforcement=enforced")
+            }
+            if ((not isinstance(source_refs, list)) or (not source_refs)) {
+                make _ := errors["append"](text(expected_id) ++ ": active state requires source_refs")
+            }
+            if ((not isinstance(test_refs, list)) or (not test_refs)) {
+                make _ := errors["append"](text(expected_id) ++ ": active state requires test_refs")
+            }
+            if ((state == "verified") and ((not isinstance(verification_refs, list)) or (not verification_refs))) {
+                make _ := errors["append"](text(expected_id) ++ ": verified state requires verification_refs")
+            }
+        } else {
+            if (state == "partial") {
+                if (enforcement != "partially_enforced") {
+                    make _ := errors["append"](text(expected_id) ++ ": partial state requires enforcement=partially_enforced")
+                }
+                if ((not isinstance(source_refs, list)) or (not source_refs) or (not isinstance(test_refs, list)) or (not test_refs)) {
+                    make _ := errors["append"](text(expected_id) ++ ": partial state requires source_refs and test_refs")
+                }
+            } else {
+                if (state in ["planned", "specified", "deferred", "not_applicable"]) {
+                    if (enforcement != "not_enforced") {
+                        make _ := errors["append"](text(expected_id) ++ ": non-active state requires enforcement=not_enforced")
+                    }
+                } else {
+                    make _ := errors["append"](text(expected_id) ++ ": unknown implementation_state " ++ text(state))
+                }
+            }
+        }
+    }
+    each _item in EXPECTED_ECHELONS {
+        if (counts_by_echelon[echelon_id] != 111) {
+            make _ := errors["append"]("echelon " ++ text(echelon_id) ++ " must contain exactly 111 levels")
+        }
+    }
+    if (data["get"]("implementation_claims") != active_claims) {
+        make _ := errors["append"]("implementation_claims must equal implemented + verified count (" ++ text(active_claims) ++ ")")
+    }
+    vary groups := data["get"]("repository_rule_groups")
+    if ((not isinstance(groups, list)) or (len(groups) != 5)) {
+        make _ := errors["append"]("repository_rule_groups must contain A, M, Y, K and O")
+        change groups := []
+    }
+    make gathered := []
+    make seen_prefixes := set()
+    each group in groups {
+        if (not isinstance(group, dict)) {
+            make _ := errors["append"]("each repository rule group must be an object")
+            continue
+        }
+        make prefix := group["get"]("prefix")
+        if ((not (prefix in EXPECTED_PREFIX_COUNTS)) or (prefix in seen_prefixes)) {
+            make _ := errors["append"]("unknown or duplicate repository rule prefix: " ++ text(prefix))
+            continue
+        }
+        make _ := seen_prefixes["add"](prefix)
+        make expected_count := EXPECTED_PREFIX_COUNTS[prefix]
+        make ids := group["get"]("rule_ids")
+        if ((not isinstance(ids, list)) or (len(ids) != expected_count)) {
+            make _ := errors["append"](text(prefix) ++ " must contain exactly " ++ text(expected_count) ++ " rule ids")
+            continue
+        }
+        make expected_ids := "[f'{prefix}-{i:02d}' for i in range(1, expected_count + 1)]"
+        if (ids != expected_ids) {
+            make _ := errors["append"](text(prefix) ++ " rule ids must be sequential from " ++ text(expected_ids[0]) ++ " to " ++ text(expected_ids[(-1)]))
+        }
+        make _ := gathered["extend"](ids)
+        if (group["get"]("count") != expected_count) {
+            make _ := errors["append"](text(prefix) ++ ".count must be " ++ text(expected_count))
+        }
+        if (group["get"]("per_rule_mapping_status") != "pending_full_rule_text") {
+            make _ := errors["append"](text(prefix) ++ ": per-rule mapping must remain pending until full rule text is linked")
+        }
+        make candidates := group["get"]("candidate_echelons")
+        if ((not isinstance(candidates, list)) or (not candidates) or any("(e not in {x[0] for x in EXPECTED_ECHELONS} for e in candidates)")) {
+            make _ := errors["append"](text(prefix) ++ ": candidate_echelons must reference known echelons")
+        }
+    }
+    if (seen_prefixes != set(EXPECTED_PREFIX_COUNTS)) {
+        make _ := errors["append"]("all A, M, Y, K and O rule groups are required")
+    }
+    if ((len(gathered) != 66) or (len(set(gathered)) != 66)) {
+        make _ := errors["append"]("repository rule crosswalk must contain exactly 66 unique rule ids")
+    }
+    make verdict := data["get"]("verdict_contract")
+    if (not isinstance(verdict, dict)) {
+        make _ := errors["append"]("verdict_contract must be an object")
+    } else {
+        if (verdict["get"]("allowed_verdicts") != ["allow", "quarantine", "deny", "degrade"]) {
+            make _ := errors["append"]("verdict_contract.allowed_verdicts must be allow/quarantine/deny/degrade")
+        }
+        make required_fields := ["level_id", "rule_id", "object_ref", "reason", "verdict", "timestamp"]
+        make actual_fields := verdict["get"]("required_event_fields")
+        if ((not isinstance(actual_fields, list)) or (not required_fields["issubset"](set(actual_fields)))) {
+            make _ := errors["append"]("verdict contract is missing required event fields")
+        }
+        make overrides := verdict["get"]("override_requirements")
+        if ((not isinstance(overrides, list)) or (not ["owner", "reason", "expires_at"]["issubset"](set(overrides)))) {
+            make _ := errors["append"]("overrides must require owner, reason and expires_at")
+        }
+    }
+    make profile := data["get"]("repository_profile")
+    if (not isinstance(profile, dict)) {
+        make _ := errors["append"]("repository_profile must be an object")
+    } else {
+        each field in ["project", "runtime"] {
+            if ((not isinstance(profile["get"](field), str)) or (not profile[field]["strip"]())) {
+                make _ := errors["append"]("repository_profile." ++ text(field) ++ " must be non-empty")
+            }
+        }
+        each field in ["surfaces", "guardrails"] {
+            if ((not isinstance(profile["get"](field), list)) or (not profile[field])) {
+                make _ := errors["append"]("repository_profile." ++ text(field) ++ " must be a non-empty array")
+            }
+        }
+    }
+    yield errors
+}
+
+craft main() {
+    # py-try
+    make data := _read_json(CATALOG)
+    make schema := _read_json(SCHEMA)
+    if (schema["get"]("$schema") != "https://json-schema.org/draft/2020-12/schema") {
+        # py-stmt: raise ValueError('schema must declare JSON Schema Draft 2020-12')
+    }
+    make required := set(schema["get"]("required", []))
+    if (not required["issubset"](data)) {
+        # py-stmt: raise ValueError('catalog is missing one or more schema-required top-level fields')
+    }
+    make errors := validate_manifest(data)
+    if errors {
+        each error in errors {
+            emit "AppGuard catalog: FAIL: " ++ text(error)
+        }
+        yield 1
+    }
+    # py-except (OSError, json.JSONDecodeError, ValueError)
+    emit "AppGuard catalog: FAIL: " ++ text(exc)
+    yield 1
+    emit "AppGuard catalog: PASS — 666 sequential control positions, 6×111 echelons, 66 repository-rule IDs; " ++ text(data["implementation_claims"]) ++ " runtime implementation claims."
+    emit "This validates the catalog only; it does not prove or activate runtime enforcement."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

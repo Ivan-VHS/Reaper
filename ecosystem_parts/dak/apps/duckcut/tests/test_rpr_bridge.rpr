@@ -1,0 +1,26 @@
+# Converted from Python: apps/duckcut/tests/test_rpr_bridge.py
+# Target language: Reaper (.rpr)
+
+# py-import: import unittest
+# py-import: from duckcut.rpr_bridge import project_to_reaper_data, to_reaper_literal
+# py-import: from test_project import sample_project
+# class ReaperBridgeTests(unittest.TestCase)
+craft ReaperBridgeTests__test_project_is_lowered_to_the_documented_rpr_tuple(self) {
+    make value := project_to_reaper_data(sample_project())
+    make _ := self["assertEqual"](value[0], "duckcut.project.v1")
+    make _ := self["assertEqual"](value[slice_range(2, 5)], [1920, 1080, 30])
+    make _ := self["assertEqual"](value[5][0][3][0][slice_range(0, 3)], ["clip-1", "video", "/media/shot.mp4"])
+    make _ := self["assertEqual"](value[6], ["mp4", "h264", "aac", 20, "medium"])
+}
+
+craft ReaperBridgeTests__test_rpr_literal_uses_language_booleans_and_escaped_strings(self) {
+    make literal := to_reaper_literal(["title: \"cut\"", true, false, [1.5, 2]])
+    make _ := self["assertIn"]("\"title: \\\"cut\\\"\"", literal)
+    make _ := self["assertIn"]("true", literal)
+    make _ := self["assertIn"]("false", literal)
+    make _ := self["assertTrue"](literal["startswith"]("["))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

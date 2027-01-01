@@ -1,0 +1,50 @@
+# Converted from C#: integrated/DAK/projects/arcade1b-dx/contracts/Program.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Text.Json;
+# cs: using Arcade1B.Contracts;
+
+# cs: Arcade1BAbi.ValidateLayout();
+
+vary rosterPath := Path.Combine(AppContext.BaseDirectory, "dx-roster.v1.json")
+# cs: using var rosterDocument = JsonDocument.Parse(File.ReadAllText(rosterPath));
+vary fighters := rosterDocument.RootElement.GetProperty("fighters")
+# cs: if (fighters.ValueKind != JsonValueKind.Array || fighters.GetArrayLength() != 16)
+    # cs: throw new InvalidOperationException("DX roster must contain exactly CH-01 through CH-16.");
+
+vary ids := new HashSet<string>(StringComparer.Ordinal)
+vary names := new HashSet<string>(StringComparer.Ordinal)
+# cs: foreach (var fighter in fighters.EnumerateArray())
+# cs: {
+    vary id := fighter.GetProperty("id").GetString()
+    vary name := fighter.GetProperty("name").GetString()
+    # cs: if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(name) ||
+        # cs: !ids.Add(id) || !names.Add(name))
+        # cs: throw new InvalidOperationException("DX roster identifiers and names must be unique.");
+    # cs: if (fighter.GetProperty("hp").GetInt32() <= 0 ||
+        # cs: fighter.GetProperty("punch").GetInt32() <= 0 ||
+        # cs: fighter.GetProperty("kick").GetInt32() <= 0 ||
+        # cs: fighter.GetProperty("speed").GetInt32() is < 1 or > 10 ||
+        # cs: string.IsNullOrWhiteSpace(fighter.GetProperty("signature").GetString()))
+        # cs: throw new InvalidOperationException($"Invalid combat data for {id}.");
+}
+
+vary expectedIds := Enumerable.Range(1, 16).Select(i => $"CH-{i:00}").ToHashSet()
+# cs: if (!ids.SetEquals(expectedIds))
+    # cs: throw new InvalidOperationException("The DX roster IDs must be contiguous CH-01..CH-16.");
+
+vary report := new RunReport(
+    # cs: Author: "Ivan-VHS",
+    # cs: TaskId: "DAK-ARCADE1B-DX-ABI",
+    # cs: Status: "ABI_AND_ROSTER_PASS",
+    # cs: FinalStateCrc32: 0U,
+    # cs: FinalStateXxHash64: 0UL,
+    # cs: FinalTick: 0UL);
+
+# cs: if (string.IsNullOrWhiteSpace(report.Author) ||
+    # cs: string.IsNullOrWhiteSpace(report.TaskId))
+    # cs: throw new InvalidOperationException("RunReport author and task identity are required.");
+
+emit "ARCADE1B_DX_DOTNET9_ABI:PASS"
+emit "ARCADE1B_DX_ROSTER_16:PASS"
+# cs: RunReportWriter.WriteAtomic(Path.Combine(AppContext.BaseDirectory, "arcade1b-run-report.json"), report);

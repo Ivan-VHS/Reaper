@@ -1,0 +1,57 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_octa_pyramid.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.validate_octa_pyramid import TOPOLOGY_PATH, validate
+# class OctaPyramidTests(unittest.TestCase)
+craft OctaPyramidTests__test_complete_four_project_product(self) {
+    make result := validate()
+    make _ := self["assertTrue"](result["valid"])
+    make _ := self["assertEqual"]([result["projects"], result["facets"], result["directed_peer_links"], result["self_loops"]], [4, 8, 12, 4])
+}
+
+craft OctaPyramidTests___assert_invalid(self, mutate) {
+    make topology := json["loads"](TOPOLOGY_PATH["read_text"]("utf-8"))
+    make _ := mutate(topology)
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "topology.json")
+    make _ := path["write_text"](json["dumps"](topology), "utf-8")
+    # py-with: self.assertRaises(ValueError)
+    make _ := validate(path)
+}
+
+craft OctaPyramidTests__test_missing_directed_link(self) {
+    make _ := self["_assert_invalid"]("lambda topology: topology['peer_links'].pop()")
+}
+
+craft OctaPyramidTests__test_duplicate_facet(self) {
+    make _ := self["_assert_invalid"]("lambda topology: topology['facets'][0].update(id=topology['facets'][1]['id'])")
+}
+
+craft OctaPyramidTests__test_executable_apex(self) {
+    make _ := self["_assert_invalid"]("lambda topology: topology['apex'].update(executable=True)")
+}
+
+craft OctaPyramidTests__test_missing_self_loop(self) {
+    make _ := self["_assert_invalid"]("lambda topology: topology['self_loops'].pop()")
+}
+
+craft OctaPyramidTests__test_wrong_transport(self) {
+    make _ := self["_assert_invalid"]("lambda topology: topology['peer_links'][0].update(transport='none')")
+}
+
+craft OctaPyramidTests__test_planned_and_not_applicable_edges_are_explicit(self) {
+    make topology := json["loads"](TOPOLOGY_PATH["read_text"]("utf-8"))
+    make status_by_id := "{item['id']: item['status'] for item in topology['peer_links']}"
+    make _ := self["assertEqual"](status_by_id["reaper-to-ventusample"], "planned")
+    make _ := self["assertEqual"](status_by_id["ventusample-to-pytyliki"], "planned")
+    make _ := self["assertEqual"](status_by_id["ventusample-to-oplage"], "not_applicable")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

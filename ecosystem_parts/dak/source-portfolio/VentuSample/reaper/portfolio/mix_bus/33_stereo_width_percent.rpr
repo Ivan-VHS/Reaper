@@ -1,0 +1,17 @@
+# VentuSample / mix_bus / stereo_width_percent
+# Pure Reaper reference contract for deterministic offline audio generation and production.
+# Accepted integer range: 0..200. Host adapters must supply verified values.
+export craft validate_stereo_width_percent(value) {
+    when kind(value) != "number" { yield "REJECT_TYPE" }
+    when value % 1 != 0 { yield "REJECT_INTEGER" }
+    when value < 0 or value > 200 { yield "REJECT_RANGE" }
+    yield "ACCEPT"
+}
+
+assert(validate_stereo_width_percent(0) == "ACCEPT", "lower boundary must be accepted")
+assert(validate_stereo_width_percent(200) == "ACCEPT", "upper boundary must be accepted")
+assert(validate_stereo_width_percent(-1) == "REJECT_RANGE", "below-range value must be rejected")
+assert(validate_stereo_width_percent(201) == "REJECT_RANGE", "above-range value must be rejected")
+assert(validate_stereo_width_percent("invalid") == "REJECT_TYPE", "non-numeric value must be rejected")
+assert(validate_stereo_width_percent(0.5) == "REJECT_INTEGER", "fractional value must be rejected")
+emit "VENTUSAMPLE_MIX_BUS_STEREO_WIDTH_PERCENT:PASS"

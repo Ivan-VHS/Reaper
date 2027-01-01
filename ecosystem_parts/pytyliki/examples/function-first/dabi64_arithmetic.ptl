@@ -1,0 +1,27 @@
+# Pytyliki Core v1 — DABI64 scalar arithmetic qualification fixture.
+# The source frontend parses and checks signatures/effects. The typed IR
+# verifier checks slots and operation types independently; the DABI64 backend
+# emits x86-64 assembly for these scalar functions.
+module duck.native.arithmetic;
+target x86_64;
+
+fn add(left: i64, right: i64) -> i64 effects(pure) {
+    return i64.add(left, right);
+}
+
+fn subtract(left: i64, right: i64) -> i64 effects(pure) {
+    return i64.sub(left, right);
+}
+
+fn multiply(left: i64, right: i64) -> i64 effects(pure) {
+    return i64.mul(left, right);
+}
+
+fn divide(left: i64, right: i64) -> i64 effects(pure) {
+    return i64.div(left, right);
+}
+
+fn add_then_subtract(left: i64, right: i64) -> i64 effects(pure) {
+    let total: i64 = i64.add(left, right);
+    return i64.sub(total, right);
+}

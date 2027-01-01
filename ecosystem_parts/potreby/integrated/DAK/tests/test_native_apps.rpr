@@ -1,0 +1,170 @@
+# Converted from Python: integrated/DAK/tests/test_native_apps.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: from duckos.desktop.native_apps import NativeApplicationError, NativeApplicationHub
+# class NativeApplicationHubTests(unittest.TestCase)
+craft NativeApplicationHubTests__setUp(self) {
+    make temporary := tempfile["TemporaryDirectory"]()
+    make _ := self["addCleanup"](temporary["cleanup"])
+    # py-assign: self.root = Path(temporary.name)
+    vary _tmp_assign := Path(temporary["name"])
+    make _ := (self["root"] / "projects")["mkdir"]()
+}
+
+craft NativeApplicationHubTests__project(self, name) {
+    make path := ((self["root"] / "projects") / name)
+    make _ := path["mkdir"](true, true)
+    yield path
+}
+
+craft NativeApplicationHubTests__hub(self, system) {
+    yield NativeApplicationHub(self["root"], system, "python-test")
+}
+
+craft NativeApplicationHubTests__test_missing_checkouts_are_reported_without_launching(self) {
+    make states := self["hub"]()["inspect_all"]()
+    make _ := self["assertEqual"]("{item['id'] for item in states}", ["reaper", "pytyliki", "oplague", "ventusample"])
+    make _ := self["assertTrue"](all("(item['status'] == 'checkout_missing' for item in states)"))
+    make _ := self["assertTrue"](all("(item['available'] is False for item in states)"))
+}
+
+craft NativeApplicationHubTests__test_pytyliki_requires_a_built_windows_gui(self) {
+    make project := self["project"]("pytyliki")
+    make _ := ((project / "build") / "Release")["mkdir"](true)
+    make _ := (((project / "build") / "Release") / "pytyliki-gui.exe")["write_bytes"]("b'test'")
+    make state := self["hub"]("windows")["inspect"]("pytyliki")
+    make _ := self["assertEqual"](state["status"], "ready")
+    make _ := self["assertTrue"](state["available"])
+}
+
+craft NativeApplicationHubTests__test_pytyliki_is_not_advertised_as_native_on_linux(self) {
+    make _ := self["project"]("pytyliki")
+    make state := self["hub"]("linux")["inspect"]("pytyliki")
+    make _ := self["assertEqual"](state["status"], "unsupported_platform")
+    make _ := self["assertFalse"](state["available"])
+}
+
+craft NativeApplicationHubTests__test_missing_ventusample_binary_is_not_built_implicitly(self) {
+    make _ := self["project"]("ventusample")
+    make state := self["hub"]("linux")["inspect"]("ventusample")
+    make _ := self["assertEqual"](state["status"], "not_built")
+    make _ := self["assertFalse"](state["automatic_build"])
+    # py-with: self.assertRaisesRegex(NativeApplicationError, 'native GUI binary was not found')
+    make _ := self["hub"]("linux")["open"]("ventusample")
+}
+
+craft NativeApplicationHubTests__test_ventusample_linux_binary_is_discovered(self) {
+    make project := self["project"]("ventusample")
+    make build := (project / "build")
+    make _ := build["mkdir"]()
+    make binary := (build / "VentuSample")
+    make _ := binary["write_bytes"]("b'test'")
+    make state := self["hub"]("linux")["inspect"]("ventusample")
+    make _ := self["assertEqual"](state["status"], "ready")
+    make _ := self["assertEqual"](state["launch_target"], str(binary["resolve"]()))
+}
+
+craft NativeApplicationHubTests__test_oplague_requires_python_entry_and_tkinter(self) {
+    make project := self["project"]("oplague")
+    make _ := (project / "oplague_app.py")["write_text"]("raise SystemExit(0)\n", "utf-8")
+    # py-with: patch('duckos.desktop.native_apps.importlib.util.find_spec', return_value=None)
+    make state := self["hub"]()["inspect"]("oplague")
+    make _ := self["assertEqual"](state["status"], "runtime_unavailable")
+    make _ := self["assertFalse"](state["available"])
+}
+
+craft NativeApplicationHubTests__test_oplague_launch_uses_python_and_never_a_shell(self) {
+    make project := self["project"]("oplague")
+    make entry := (project / "oplague_app.py")
+    make _ := entry["write_text"]("raise SystemExit(0)\n", "utf-8")
+    make process := subprocess["CompletedProcess"]([], 0)
+    # py-with: patch('duckos.desktop.native_apps.importlib.util.find_spec', return_value=object())
+    # py-with: patch('duckos.desktop.native_apps.subprocess.Popen', return_value=process)
+    make result := self["hub"]()["open"]("oplague")
+    make _ := self["assertIs"](result, process)
+    make _ := self["assertEqual"](launch["call_args"]["args"][0], ["python-test", str(entry["resolve"]())])
+    make _ := self["assertFalse"](launch["call_args"]["kwargs"]["shell"])
+    make _ := self["assertEqual"](launch["call_args"]["kwargs"]["cwd"], project["resolve"]())
+}
+
+craft NativeApplicationHubTests__test_pytyliki_launch_uses_only_the_verified_binary(self) {
+    make project := self["project"]("pytyliki")
+    make _ := ((project / "build") / "Release")["mkdir"](true)
+    make binary := (((project / "build") / "Release") / "pytyliki-gui.exe")
+    make _ := binary["write_bytes"]("b'test'")
+    make process := subprocess["CompletedProcess"]([], 0)
+    # py-with: patch('duckos.desktop.native_apps.subprocess.Popen', return_value=process)
+    make result := self["hub"]()["open"]("pytyliki")
+    make _ := self["assertIs"](result, process)
+    make _ := self["assertEqual"](launch["call_args"]["args"][0], [str(binary["resolve"]())])
+    make _ := self["assertFalse"](launch["call_args"]["kwargs"]["shell"])
+}
+
+craft NativeApplicationHubTests__test_project_symlink_is_rejected(self) {
+    make external := Path(tempfile["mkdtemp"]())
+    make _ := self["addCleanup"]("lambda: shutil.rmtree(external, ignore_errors=True)")
+    # py-try
+    make _ := ((self["root"] / "projects") / "oplague")["symlink_to"](external, true)
+    # py-except OSError
+    make _ := self["skipTest"]("directory symlinks are unavailable in this environment")
+    make state := self["hub"]()["inspect"]("oplague")
+    make _ := self["assertEqual"](state["status"], "checkout_missing")
+    make _ := self["assertFalse"](state["available"])
+}
+
+craft NativeApplicationHubTests__test_reaper_uses_the_existing_bounded_workbench(self) {
+    make project := self["project"]("reaper")
+    make package := (project / "reaper")
+    make _ := package["mkdir"]()
+    make _ := (project / "pyproject.toml")["write_text"]("[project]\nname='reaper'\n", "utf-8")
+    make _ := (package / "__main__.py")["write_text"]("from .cli import main\n", "utf-8")
+    make _ := (package / "cli.py")["write_text"]("def main():\n    return 0\n", "utf-8")
+    make _ := (package / "desktop.py")["write_text"]("def main():\n    return 0\n", "utf-8")
+    make state := self["hub"]()["inspect"]("reaper")
+    make _ := self["assertEqual"](state["status"], "ready")
+    make _ := self["assertTrue"](state["available"])
+}
+
+craft NativeApplicationHubTests__test_mora_registry_exposes_all_federated_projects(self) {
+    make registry_path := ((((Path(__file__)["resolve"]()["parents"][1] / "duckos") / "mora") / "data") / "apps.json")
+    make registry := json["loads"](registry_path["read_text"]("utf-8"))
+    make ids := "{item['id'] for item in registry['built_in_apps']}"
+    make _ := self["assertTrue"](["reaper", "pytyliki", "oplague", "ventusample"]["issubset"](ids))
+    each item in registry["built_in_apps"] {
+        if (item["id"] in ["reaper", "pytyliki", "oplague", "ventusample"]) {
+            make _ := self["assertEqual"](item["scope"], "user-space")
+            make _ := self["assertTrue"](item["source"]["startswith"]("projects/"))
+        }
+    }
+}
+
+craft NativeApplicationHubTests__test_native_binary_resolving_outside_project_is_rejected(self) {
+    make project := self["project"]("ventusample")
+    make external := Path(tempfile["mkdtemp"]())
+    make _ := self["addCleanup"]("lambda: shutil.rmtree(external, ignore_errors=True)")
+    make _ := (external / "VentuSample")["write_bytes"]("b'test'")
+    # py-try
+    make _ := (project / "build")["symlink_to"](external, true)
+    # py-except OSError
+    make _ := self["skipTest"]("directory symlinks are unavailable in this environment")
+    make state := self["hub"]("linux")["inspect"]("ventusample")
+    make _ := self["assertEqual"](state["status"], "not_built")
+    make _ := self["assertFalse"](state["available"])
+}
+
+craft NativeApplicationHubTests__test_unknown_app_id_is_rejected(self) {
+    # py-with: self.assertRaisesRegex(NativeApplicationError, 'Unknown native application')
+    make _ := self["hub"]()["inspect"]("arbitrary-command")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

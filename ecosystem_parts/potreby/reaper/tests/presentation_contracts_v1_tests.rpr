@@ -1,0 +1,121 @@
+# Potreby C# presentation contract Reaper conformance fixtures.
+import "../presentation_contracts.rpr" as presentation
+
+make default_profile := presentation["potreby_default_visual_profile"]()
+assert(presentation["potreby_validate_visual_profile"](default_profile)[0],
+    "default visual profile is valid")
+assert(presentation["potreby_validate_visual_profile"](
+    merge(default_profile, {"SourceTextureMaxEdge": 8192})
+)[0], "8K source texture ceiling remains valid")
+assert(not presentation["potreby_validate_visual_profile"](
+    merge(default_profile, {"SourceTextureMaxEdge": 8193})
+)[0], "texture dimensions above the profile ceiling are rejected")
+assert(not presentation["potreby_validate_visual_profile"](
+    merge(default_profile, {"RequestRayTracing": true})
+)[0], "unsupported renderer capability request is rejected")
+assert(not presentation["potreby_validate_visual_profile"](
+    merge(default_profile, {"PreservePixelGrid": false})
+)[0], "pixel-grid preservation is mandatory")
+
+make impact := {
+    "MatchId": 17,
+    "MatchSeed": 676302,
+    "EventSequence": 1,
+    "SimulationTick": 120,
+    "AttackerSlot": 0,
+    "DefenderSlot": 1,
+    "Kind": "CounterHit",
+    "Zone": "UpperBody",
+    "Material": "Flesh",
+    "ContactXpx": 318,
+    "ContactYpx": 76,
+    "ContactNormalXQ15": -32767,
+    "ContactNormalYQ15": 0,
+    "RelativeSpeedQ8": 740,
+    "ImpulseQ8": 1024,
+    "ComboIndex": 3,
+    "NativeHitStopFrames": 8,
+    "DefenderHasController": true
+}
+assert(presentation["potreby_validate_confirmed_impact"](impact)[0],
+    "valid confirmed impact accepted")
+assert(not presentation["potreby_validate_confirmed_impact"](
+    merge(impact, {"NativeHitStopFrames": 31})
+)[0], "native hit-stop above C ABI limit rejected")
+assert(not presentation["potreby_validate_confirmed_impact"](
+    merge(impact, {"ContactNormalXQ15": 0, "ContactNormalYQ15": 0})
+)[0], "zero contact normal rejected")
+assert(not presentation["potreby_validate_confirmed_impact"](
+    merge(impact, {"AttackerSlot": 1})
+)[0], "same fighter cannot attack itself")
+assert(not presentation["potreby_validate_confirmed_impact"](
+    merge(impact, {"Kind": "UnknownImpact"})
+)[0], "unknown impact enum rejected")
+
+make vfx := {
+    "Kind": "HitSparks",
+    "IntensityPermille": 1000,
+    "DurationFrames": 8,
+    "Xpx": 318,
+    "Ypx": 76,
+    "Seed": 123456
+}
+make camera := {
+    "Kind": "Shake",
+    "IntensityPermille": 750,
+    "DurationFrames": 5,
+    "ParameterQ8": 0
+}
+make audio := {
+    "Layer": "PunchTransient",
+    "GainPermille": 900,
+    "DurationFrames": 3,
+    "PitchCents": 0,
+    "MaterialVariant": 0
+}
+make haptics := {
+    "LeftIntensityPermille": 900,
+    "RightIntensityPermille": 100,
+    "DurationMilliseconds": 35,
+    "TriggerResistancePermille": 0
+}
+make visual_state := {
+    "Bruise": 20,
+    "Cuts": 10,
+    "ClothDamage": 0,
+    "ArmorDamage": 0,
+    "Sweat": 30,
+    "LastHitZone": "UpperBody",
+    "LastImpactTick": 120
+}
+make cue := {
+    "EventSequence": 1,
+    "SimulationTick": 120,
+    "AttackerSlot": 0,
+    "DefenderSlot": 1,
+    "ImpactFrames": 3,
+    "NativeHitStopFrames": 8,
+    "FreezePresentationDuringNativeHitStop": true,
+    "Animation": ["ContactIk", "Recoil", "CounterHitExtension"],
+    "Vfx": [vfx],
+    "Camera": [camera],
+    "Audio": [audio],
+    "Haptics": haptics,
+    "DefenderVisualState": visual_state
+}
+assert(presentation["potreby_validate_presentation_cue"](cue),
+    "complete presentation cue passes contract validation")
+assert(not presentation["potreby_validate_vfx_cue"](
+    merge(vfx, {"IntensityPermille": 1001})
+), "VFX intensity above 1000 rejected")
+assert(not presentation["potreby_validate_audio_cue"](
+    merge(audio, {"PitchCents": 32768})
+), "audio pitch outside int16 rejected")
+assert(not presentation["potreby_validate_haptic_cue"](
+    merge(haptics, {"TriggerResistancePermille": 1001})
+), "haptic intensity above 1000 rejected")
+assert(not presentation["potreby_validate_fighter_visual_state"](
+    merge(visual_state, {"Bruise": 101})
+), "persistent visual damage above 100 rejected")
+
+emit "POTREBY_REAPER_PRESENTATION_CONTRACTS_V1:PASS"

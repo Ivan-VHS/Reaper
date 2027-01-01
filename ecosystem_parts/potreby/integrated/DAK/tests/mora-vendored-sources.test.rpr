@@ -1,0 +1,57 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-vendored-sources.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { execFileSync } from "node:child_process";
+# mjs: import { readFile } from "node:fs/promises";
+
+make root := new URL("../", import.meta.url)
+make federation := JSON.parse(await readFile(new URL("federation/repositories.v1.json", root), "utf8"))
+make vendor := JSON.parse(await readFile(new URL("federation/vendor-sources.v1.json", root), "utf8"))
+
+craft git(___args) {
+  yield execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim()
+}
+
+# mjs: test("DuckOS is a self-contained monorepo with no submodule checkout requirement", () => {
+  # mjs: assert.equal(federation.checkout_strategy, "vendored-monorepo");
+  # mjs: assert.equal(vendor.strategy, "git-fetch-read-tree");
+  # mjs: assert.equal(vendor.sources.length, 4);
+  # mjs: assert.throws(() => git("cat-file", "-e", "HEAD:.gitmodules"));
+# mjs: });
+
+# mjs: test("every upstream project is a normal directory at its exact source tree", () => {
+  # mjs: assert.deepEqual(
+    # mjs: [...vendor.sources.map((source) => source.id)].sort(),
+    # mjs: [...federation.repositories.map((source) => source.id)].sort()
+  # mjs: );
+
+  # mjs: for (const source of vendor.sources) {
+    make manifest := federation.repositories.find((item) => item.id === source.id)
+    # mjs: assert.equal(source.repository, manifest.repository);
+    # mjs: assert.equal(source.path, manifest.path);
+    # mjs: assert.equal(source.upstream_commit, manifest.pinned_commit);
+    # mjs: assert.equal(source.upstream_tree_sha, manifest.upstream_tree_sha);
+    # mjs: assert.equal(source.license, manifest.license);
+    # mjs: assert.equal(source.commit_signature_verified, true);
+
+    make entry := git("ls-tree", "HEAD", "--", source.path).split(/\s+/)
+    # mjs: assert.equal(entry[0], "040000", source.id + " must be a normal directory");
+    # mjs: assert.equal(entry[1], "tree", source.id);
+    # mjs: assert.equal(entry[2], source.upstream_tree_sha, source.id + " source tree must be exact");
+
+    make files := git("ls-tree", "-r", "--name-only", "HEAD", "--", source.path)
+      # mjs: .split("\n")
+      # mjs: .filter(Boolean);
+    # mjs: assert.equal(files.length, source.file_count, source.id + " file count");
+    # mjs: assert.ok(files.includes(source.path + "/LICENSE"), source.id + " license is preserved");
+  }
+# mjs: });
+
+# mjs: test("the source import remains declarative and does not auto-execute upstream programs", () => {
+  # mjs: assert.ok(federation.repositories.every((source) => source.auto_build === false));
+  # mjs: assert.ok(federation.repositories.every((source) => source.auto_execute === false));
+  # mjs: assert.equal(vendor.total_source_files, vendor.sources.reduce((n, source) => n + source.file_count, 0));
+  # mjs: assert.equal(vendor.total_source_bytes, vendor.sources.reduce((n, source) => n + source.content_bytes, 0));
+# mjs: });

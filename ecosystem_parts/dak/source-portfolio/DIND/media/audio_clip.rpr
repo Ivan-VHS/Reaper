@@ -1,0 +1,14 @@
+# Audio timeline clip; this is a media lane contract, not a separate audio workstation.
+# [clip_id, asset_id, source_in, source_out, timeline_start, gain_db, muted].
+export craft audio_clip_valid(item) {
+    when kind(item) != "list" or size(item) != 7 { yield false }
+    when kind(item[0]) != "text" or kind(item[1]) != "text" { yield false }
+    when kind(item[2]) != "number" or kind(item[3]) != "number" or kind(item[4]) != "number" or kind(item[5]) != "number" { yield false }
+    when item[2] < 0 or item[3] <= item[2] or item[4] < 0 { yield false }
+    when kind(item[6]) != "boolean" { yield false }
+    yield true
+}
+
+export craft audio_device_state() {
+    yield ["backend-required", "Realtime output device, decoder and mixer."]
+}

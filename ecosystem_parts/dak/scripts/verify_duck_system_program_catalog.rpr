@@ -1,0 +1,74 @@
+# Converted from Python: scripts/verify_duck_system_program_catalog.py
+# Target language: Reaper (.rpr)
+
+# Verify the Duck system-program catalogue and its checked-in Reaper/C projections.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make catalog_path := (ROOT / "reaper/system-programs/catalog.v1.json")
+make rpr_path := (ROOT / "reaper/system-programs/all.rpr")
+make native_path := (ROOT / "native/reaper/src/system_programs.c")
+craft fail(message) {
+    emit "DUCK_SYSTEM_PROGRAM_CATALOG:FAIL: " ++ text(message)
+    # py-stmt: raise SystemExit(1)
+}
+
+craft main() {
+    # py-try
+    make catalog := json["loads"](catalog_path["read_text"]("utf-8"))
+    make rpr := rpr_path["read_text"]("utf-8")
+    make native := native_path["read_text"]("utf-8")
+    # py-except (OSError, json.JSONDecodeError)
+    make _ := fail("cannot read required artifact: " ++ text(error))
+    make programs := catalog["get"]("programs")
+    if ((catalog["get"]("schema") != "duck.system-program-catalog.v1") or (catalog["get"]("operating_system") != "Duck")) {
+        make _ := fail("catalog schema or OS identity mismatch")
+    }
+    if ((catalog["get"]("source_language") != "Reaper") or (catalog["get"]("count") != 563)) {
+        make _ := fail("language identity or catalog count mismatch")
+    }
+    if ((not isinstance(programs, list)) or (len(programs) != 563)) {
+        make _ := fail("exactly 563 program records are required")
+    }
+    make ids := "[item.get('id') for item in programs]"
+    make commands := "[item.get('command') for item in programs]"
+    if ((len(set(ids)) != 563) or (len(set(commands)) != 563)) {
+        make _ := fail("IDs and command names must be unique")
+    }
+    if (ids != "[f'DUCK-SYS-{index:04d}' for index in range(1, 564)]") {
+        make _ := fail("stable IDs must be sequential")
+    }
+    each item in programs {
+        if (not (item["get"]("access") in ["read-only", "mutating", "privileged"])) {
+            make _ := fail("invalid access class: " ++ text(item["get"]("id")))
+        }
+        if (item["get"]("requires_confirmation") != (item["access"] != "read-only")) {
+            make _ := fail("confirmation policy mismatch: " ++ text(item["get"]("id")))
+        }
+        make symbol := item["get"]("source_symbol", "")
+        if ((not ("craft " ++ text(symbol) ++ "(payload)" in rpr)) or (not ("export " ++ text(symbol) in rpr))) {
+            make _ := fail("Reaper function missing: " ++ text(item["get"]("id")))
+        }
+        if (not ("\"" ++ text(item["id"]) ++ "\", \"" ++ text(item["command"]) ++ "\"" in rpr)) {
+            make _ := fail("Reaper request descriptor missing: " ++ text(item["get"]("id")))
+        }
+    }
+    make native_ids := re["findall"]("PROGRAM\\(\"(DUCK-SYS-[0-9]{4})\"", native)
+    if (native_ids != ids) {
+        make _ := fail("native registry does not match manifest order and IDs")
+    }
+    make routes := sum("(item.get('maturity') == 'host-abi-route' for item in programs)")
+    make adapters := (len(programs) - routes)
+    if ((catalog["get"]("direct_host_abi_routes") != routes) or (catalog["get"]("adapter_required") != adapters)) {
+        make _ := fail("maturity counters do not match records")
+    }
+    emit "DUCK_SYSTEM_PROGRAM_CATALOG:PASS programs=563 host_abi_routes=" ++ text(routes) ++ " adapter_required=" ++ text(adapters)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,45 @@
+# Converted from Python: integrated/Reaper/reaper/profile_converter_cli.py
+# Target language: Reaper (.rpr)
+
+# Command-line wrapper for safe Reaper syntax-profile conversion.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: from pathlib import Path
+# py-import: import sys
+# py-import: from .profile_converter import ProfileConversionError, convert_source
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Convert .rpr/.ka using canonical Reaper AST parity")
+    make _ := parser["add_argument"]("source")
+    make _ := parser["add_argument"]("--target", ["reaper", "ka"], true)
+    make _ := parser["add_argument"]("--output")
+    make _ := parser["add_argument"]("--force", "store_true")
+    make _ := parser["add_argument"]("--check", "store_true")
+    make args := parser["parse_args"](argv)
+    make source_path := Path(args["source"])
+    # py-try
+    make text := source_path["read_text"]("utf-8")
+    make result := convert_source(text, str(source_path), args["target"])
+    if args["check"] {
+        emit "OK " ++ text(result["semantic_sha256"]) ++ " changed_tokens=" ++ text(result["changed_tokens"])
+        yield 0
+    }
+    if args["output"] {
+        make destination := Path(args["output"])
+        if (destination["exists"]() and (not args["force"])) {
+            # py-stmt: raise ProfileConversionError(f'refusing to overwrite {destination}; pass --force explicitly')
+        }
+        make _ := destination["parent"]["mkdir"](true, true)
+        # py-with: destination.open('w', encoding='utf-8', newline='')
+        make _ := handle["write"](result["converted"])
+    } else {
+        make _ := sys["stdout"]["write"](result["converted"])
+    }
+    yield 0
+    # py-except (OSError, UnicodeError, ValueError)
+    emit "profile conversion failed: " ++ text(error)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

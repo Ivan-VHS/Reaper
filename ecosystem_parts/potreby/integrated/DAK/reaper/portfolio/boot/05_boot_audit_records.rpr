@@ -1,0 +1,17 @@
+# DAK / boot / boot_audit_records
+# Pure Reaper reference contract for experimental kernel, memory, driver and MORA host-shell reference contracts.
+# Accepted integer range: 0..4096. Host adapters must supply verified values.
+export craft validate_boot_audit_records(value) {
+    when kind(value) != "number" { yield "REJECT_TYPE" }
+    when value % 1 != 0 { yield "REJECT_INTEGER" }
+    when value < 0 or value > 4096 { yield "REJECT_RANGE" }
+    yield "ACCEPT"
+}
+
+assert(validate_boot_audit_records(0) == "ACCEPT", "lower boundary must be accepted")
+assert(validate_boot_audit_records(4096) == "ACCEPT", "upper boundary must be accepted")
+assert(validate_boot_audit_records(-1) == "REJECT_RANGE", "below-range value must be rejected")
+assert(validate_boot_audit_records(4097) == "REJECT_RANGE", "above-range value must be rejected")
+assert(validate_boot_audit_records("invalid") == "REJECT_TYPE", "non-numeric value must be rejected")
+assert(validate_boot_audit_records(0.5) == "REJECT_INTEGER", "fractional value must be rejected")
+emit "DAK_BOOT_BOOT_AUDIT_RECORDS:PASS"

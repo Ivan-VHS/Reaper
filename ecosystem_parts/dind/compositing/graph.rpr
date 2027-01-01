@@ -1,0 +1,35 @@
+import "../core/limits.rpr" as limits
+
+# Node: [node_id, node_kind, input_ids].
+# Edge: [source_node_id, destination_node_id, input_index].
+export craft node_valid(node) {
+    when kind(node) != "list" or size(node) != 3 { yield false }
+    when kind(node[0]) != "text" or size(trim(node[0])) == 0 { yield false }
+    when kind(node[1]) != "text" or size(trim(node[1])) == 0 { yield false }
+    when kind(node[2]) != "list" { yield false }
+    yield true
+}
+
+export craft edge_valid(edge) {
+    when kind(edge) != "list" or size(edge) != 3 { yield false }
+    when kind(edge[0]) != "text" or kind(edge[1]) != "text" { yield false }
+    when kind(edge[2]) != "number" or edge[2] < 0 or edge[2] % 1 != 0 { yield false }
+    yield true
+}
+
+export craft graph_valid(graph) {
+    when kind(graph) != "list" or size(graph) != 2 { yield false }
+    when kind(graph[0]) != "list" or kind(graph[1]) != "list" { yield false }
+    when len(graph[0]) > limits.max_graph_nodes() { yield false }
+    each node in graph[0] {
+        when not node_valid(node) { yield false }
+    }
+    each edge in graph[1] {
+        when not edge_valid(edge) { yield false }
+    }
+    yield true
+}
+
+export craft graph_execution_state() {
+    yield ["backend-required", "Topological sort, typed node kernels, GPU scheduler and resource fencing."]
+}

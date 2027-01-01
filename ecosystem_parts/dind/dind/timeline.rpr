@@ -1,0 +1,356 @@
+# DIND timeline and media model.
+# All times are integer sequence frames. Media execution belongs to registered host engines.
+
+import "core.rpr" as core
+
+craft dind_non_empty_text(value, maximum) {
+    yield core["dind_non_empty_text"](value, maximum)
+}
+
+craft dind_integer_between(value, minimum, maximum) {
+    yield core["dind_integer_between"](value, minimum, maximum)
+}
+
+export craft dind_sequence_valid(sequence) {
+    when kind(sequence) != "list" or size(sequence) != 10 {
+        yield false
+    }
+    when sequence[0] != "dind.sequence.v1" or kind(sequence[1]) != "text" {
+        yield false
+    }
+    when size(trim(sequence[1])) == 0 or size(sequence[1]) > 96 {
+        yield false
+    }
+    when not dind_integer_between(sequence[2], 16, 8192) or not dind_integer_between(sequence[3], 16, 4320) {
+        yield false
+    }
+    when not dind_integer_between(sequence[4], 1, 240000) or not dind_integer_between(sequence[5], 1, 1001) {
+        yield false
+    }
+    when sequence[4] / sequence[5] < 1 or sequence[4] / sequence[5] > 120 {
+        yield false
+    }
+    when not dind_integer_between(sequence[6], 1, 10000000) {
+        yield false
+    }
+    when kind(sequence[7]) != "text" or kind(sequence[8]) != "number" or kind(sequence[9]) != "boolean" {
+        yield false
+    }
+    when sequence[7] != "Rec.709" and sequence[7] != "Rec.2020" and sequence[7] != "P3-D65" and sequence[7] != "ACEScg" and sequence[7] != "ACES2065-1" {
+        yield false
+    }
+    when sequence[8] != 8 and sequence[8] != 10 and sequence[8] != 12 and sequence[8] != 16 {
+        yield false
+    }
+    when sequence[9] == true and sequence[8] < 10 {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_frame_valid(frame, sequence) {
+    when kind(frame) != "number" or not dind_sequence_valid(sequence) {
+        yield false
+    }
+    yield frame % 1 == 0 and frame >= 0 and frame < sequence[6]
+}
+
+export craft dind_track_valid(track) {
+    when kind(track) != "list" or size(track) != 10 {
+        yield false
+    }
+    when track[0] != "dind.track.v1" or not dind_non_empty_text(track[1], 96) or not dind_non_empty_text(track[2], 128) {
+        yield false
+    }
+    when track[3] != "video" and track[3] != "image" and track[3] != "audio" and track[3] != "animation" and track[3] != "matte" and track[3] != "subtitle" and track[3] != "guide" {
+        yield false
+    }
+    when not dind_integer_between(track[4], 0, 4096) {
+        yield false
+    }
+    when kind(track[5]) != "boolean" or kind(track[6]) != "boolean" or kind(track[7]) != "boolean" or kind(track[8]) != "boolean" {
+        yield false
+    }
+    when kind(track[9]) != "number" or track[9] < 0 or track[9] > 1 {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_track_id(track) {
+    yield track[1]
+}
+
+export craft dind_tracks_valid(tracks) {
+    when kind(tracks) != "list" or size(tracks) > 4096 {
+        yield false
+    }
+    each track in tracks {
+        when not dind_track_valid(track) {
+            yield false
+        }
+    }
+    make ids := tracks :: map(dind_track_id)
+    when size(ids) != size(ids :: unique()) {
+        yield false
+    }
+    vary orders := []
+    each track in tracks {
+        change orders := push(orders, track[4])
+    }
+    yield size(orders) == size(orders :: unique())
+}
+
+export craft dind_asset_valid(asset) {
+    when kind(asset) != "list" or size(asset) != 11 {
+        yield false
+    }
+    when asset[0] != "dind.asset.v1" or not dind_non_empty_text(asset[1], 96) or not dind_non_empty_text(asset[2], 4096) {
+        yield false
+    }
+    when asset[3] != "video" and asset[3] != "audio" and asset[3] != "image" and asset[3] != "sequence" and asset[3] != "scene3d" and asset[3] != "subtitle" and asset[3] != "font" {
+        yield false
+    }
+    when not dind_non_empty_text(asset[4], 32) {
+        yield false
+    }
+    when not dind_integer_between(asset[5], 0, 8192) or not dind_integer_between(asset[6], 0, 4320) {
+        yield false
+    }
+    when not dind_integer_between(asset[7], 0, 240000) or not dind_integer_between(asset[8], 0, 1001) {
+        yield false
+    }
+    when not dind_integer_between(asset[9], 1, 1000000000) {
+        yield false
+    }
+    when kind(asset[10]) != "text" or (size(asset[10]) != 0 and size(asset[10]) != 64) {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_asset_id(asset) {
+    yield asset[1]
+}
+
+export craft dind_assets_valid(assets) {
+    when kind(assets) != "list" or size(assets) > 100000 {
+        yield false
+    }
+    each asset in assets {
+        when not dind_asset_valid(asset) {
+            yield false
+        }
+    }
+    make ids := assets :: map(dind_asset_id)
+    yield size(ids) == size(ids :: unique())
+}
+
+export craft dind_find_asset(assets, asset_id) {
+    vary found := []
+    each asset in assets {
+        when asset[1] == asset_id {
+            change found := asset
+        }
+    }
+    yield found
+}
+
+export craft dind_find_track(tracks, track_id) {
+    vary found := []
+    each track in tracks {
+        when track[1] == track_id {
+            change found := track
+        }
+    }
+    yield found
+}
+
+export craft dind_track_accepts_asset(track, asset) {
+    when kind(track) != "list" or kind(asset) != "list" {
+        yield false
+    }
+    when track[3] == "audio" {
+        yield asset[3] == "audio"
+    }
+    when track[3] == "subtitle" {
+        yield asset[3] == "subtitle"
+    }
+    when track[3] == "video" or track[3] == "image" {
+        yield asset[3] == "video" or asset[3] == "image" or asset[3] == "sequence"
+    }
+    when track[3] == "animation" {
+        yield asset[3] == "image" or asset[3] == "sequence" or asset[3] == "scene3d"
+    }
+    when track[3] == "matte" or track[3] == "guide" {
+        yield asset[3] == "image" or asset[3] == "sequence"
+    }
+    yield false
+}
+
+export craft dind_clip_valid(clip) {
+    when kind(clip) != "list" or size(clip) != 10 {
+        yield false
+    }
+    when clip[0] != "dind.clip.v1" or not dind_non_empty_text(clip[1], 96) or not dind_non_empty_text(clip[2], 96) or not dind_non_empty_text(clip[3], 96) {
+        yield false
+    }
+    when not dind_integer_between(clip[4], 0, 10000000) or not dind_integer_between(clip[5], 0, 1000000000) or not dind_integer_between(clip[6], 1, 1000000000) {
+        yield false
+    }
+    when clip[6] <= clip[5] or not dind_integer_between(clip[7], 0, 4096) {
+        yield false
+    }
+    when kind(clip[8]) != "boolean" or kind(clip[9]) != "number" or clip[9] < 0 or clip[9] > 1 {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_clip_id(clip) {
+    yield clip[1]
+}
+
+export craft dind_clip_end(clip) {
+    yield clip[4] + clip[6] - clip[5]
+}
+
+export craft dind_clip_conflicts(candidate, clips) {
+    make candidate_end := dind_clip_end(candidate)
+    vary conflict := false
+    each existing in clips {
+        when existing[1] == candidate[1] {
+            change conflict := true
+        }
+        when existing[3] == candidate[3] and existing[7] == candidate[7] {
+            when candidate[4] < dind_clip_end(existing) and existing[4] < candidate_end {
+                change conflict := true
+            }
+        }
+    }
+    yield conflict
+}
+
+export craft dind_timeline_valid(sequence, tracks, assets, clips) {
+    when not dind_sequence_valid(sequence) or not dind_tracks_valid(tracks) or not dind_assets_valid(assets) {
+        yield false
+    }
+    when kind(clips) != "list" or size(clips) > 1000000 {
+        yield false
+    }
+    each clip in clips {
+        when not dind_clip_valid(clip) {
+            yield false
+        }
+        when dind_clip_end(clip) > sequence[6] {
+            yield false
+        }
+        make asset := dind_find_asset(assets, clip[2])
+        make track := dind_find_track(tracks, clip[3])
+        when size(asset) == 0 or size(track) == 0 {
+            yield false
+        }
+        when clip[6] > asset[9] or not dind_track_accepts_asset(track, asset) {
+            yield false
+        }
+    }
+    make ids := clips :: map(dind_clip_id)
+    when size(ids) != size(ids :: unique()) {
+        yield false
+    }
+    vary conflicts := false
+    each candidate in clips {
+        each other in clips {
+            when other[1] != candidate[1] and other[3] == candidate[3] and other[7] == candidate[7] {
+                when candidate[4] < dind_clip_end(other) and other[4] < dind_clip_end(candidate) {
+                    change conflicts := true
+                }
+            }
+        }
+    }
+    yield not conflicts
+}
+
+export craft dind_timeline_add_clip(sequence, tracks, assets, clips, candidate) {
+    when not dind_timeline_valid(sequence, tracks, assets, clips) {
+        yield [false, "invalid_existing_timeline", clips]
+    }
+    when not dind_clip_valid(candidate) or dind_clip_end(candidate) > sequence[6] {
+        yield [false, "invalid_candidate_clip", clips]
+    }
+    make asset := dind_find_asset(assets, candidate[2])
+    make track := dind_find_track(tracks, candidate[3])
+    when size(asset) == 0 or size(track) == 0 {
+        yield [false, "missing_asset_or_track", clips]
+    }
+    when candidate[6] > asset[9] or not dind_track_accepts_asset(track, asset) {
+        yield [false, "asset_track_mismatch", clips]
+    }
+    when dind_clip_conflicts(candidate, clips) {
+        yield [false, "clip_id_or_lane_collision", clips]
+    }
+    make updated := push(clips, candidate)
+    when not dind_timeline_valid(sequence, tracks, assets, updated) {
+        yield [false, "timeline_invariant_failed", clips]
+    }
+    yield [true, updated]
+}
+
+export craft dind_timeline_move_clip(sequence, tracks, assets, clips, clip_id, next_start) {
+    when kind(clip_id) != "text" or not dind_integer_between(next_start, 0, 10000000) {
+        yield [false, "invalid_move_request", clips]
+    }
+    vary found := false
+    vary updated := []
+    each clip in clips {
+        when clip[1] == clip_id {
+            change found := true
+            change updated := push(updated, [clip[0], clip[1], clip[2], clip[3], next_start, clip[5], clip[6], clip[7], clip[8], clip[9]])
+        } otherwise {
+            change updated := push(updated, clip)
+        }
+    }
+    when not found {
+        yield [false, "clip_not_found", clips]
+    }
+    when not dind_timeline_valid(sequence, tracks, assets, updated) {
+        yield [false, "move_rejected_by_timeline", clips]
+    }
+    yield [true, updated]
+}
+
+export craft dind_timeline_trim_clip(sequence, tracks, assets, clips, clip_id, source_in, source_out) {
+    when kind(clip_id) != "text" or not dind_integer_between(source_in, 0, 1000000000) or not dind_integer_between(source_out, 1, 1000000000) or source_out <= source_in {
+        yield [false, "invalid_trim_request", clips]
+    }
+    vary found := false
+    vary updated := []
+    each clip in clips {
+        when clip[1] == clip_id {
+            change found := true
+            change updated := push(updated, [clip[0], clip[1], clip[2], clip[3], clip[4], source_in, source_out, clip[7], clip[8], clip[9]])
+        } otherwise {
+            change updated := push(updated, clip)
+        }
+    }
+    when not found {
+        yield [false, "clip_not_found", clips]
+    }
+    when not dind_timeline_valid(sequence, tracks, assets, updated) {
+        yield [false, "trim_rejected_by_timeline", clips]
+    }
+    yield [true, updated]
+}
+
+export craft dind_timeline_duration(clips) {
+    when kind(clips) != "list" {
+        yield 0
+    }
+    vary duration := 0
+    each clip in clips {
+        when dind_clip_end(clip) > duration {
+            change duration := dind_clip_end(clip)
+        }
+    }
+    yield duration
+}

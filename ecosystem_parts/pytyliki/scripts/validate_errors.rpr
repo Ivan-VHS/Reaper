@@ -1,0 +1,42 @@
+# Converted from Python: scripts/validate_errors.py
+# Target language: Reaper (.rpr)
+
+# Keep the compiled Pytyliki diagnostic registry and its Markdown help in sync.
+# py-import: from __future__ import annotations
+# py-import: import re
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SOURCE := ((ROOT / "src") / "errors.c")
+make DOCS := ((ROOT / "docs") / "errors")
+make CODE := re["compile"]("\"(PYT-[EW][0-9]{4})\"")
+craft main() {
+    make source_codes := set(CODE["findall"](SOURCE["read_text"]("utf-8")))
+    make documented_codes := set()
+    each path in DOCS["glob"]("PYT-*.md") {
+        make match_py := re["search"]("^#\\s+(PYT-[EW][0-9]{4})\\b", path["read_text"]("utf-8"), re["MULTILINE"])
+        if match_py {
+            make _ := documented_codes["add"](match_py["group"](1))
+        }
+    }
+    make missing := sorted((source_codes - documented_codes))
+    make orphaned := sorted((documented_codes - source_codes))
+    if (missing or orphaned) {
+        if missing {
+            emit text("Missing error documentation:") ++ " " ++ text(", "["join"](missing))
+        }
+        if orphaned {
+            emit text("Documentation without a registry entry:") ++ " " ++ text(", "["join"](orphaned))
+        }
+        yield 1
+    }
+    if (not source_codes) {
+        emit "The Pytyliki error registry is empty."
+        yield 1
+    }
+    emit "Pytyliki error registry: PASS (" ++ text(len(source_codes)) ++ " documented codes)"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,64 @@
+import "../../DAK/storage/image_layout_core.rpr" as layout
+
+make valid := layout.dak_image_plan([
+    {"name": "efi", "type": "system", "size_bytes": 67108864},
+    {"name": "boot", "type": "boot", "size_bytes": 134217728},
+    {"name": "rootfs", "type": "linux", "size_bytes": 2147483648}
+], 512, 1048576, 1048576)
+assert(layout.dak_image_validate_layout(valid) == true,
+    "DAK-PY-PARITY-T001: valid aligned image plan")
+assert(valid.partitions[0].start_byte == 1048576 and
+    valid.partitions[1].start_byte >= valid.partitions[0].end_byte_exclusive,
+    "DAK-PY-PARITY-T002: aligned non-overlapping regions")
+assert(valid.write_performed == false,
+    "DAK-PY-PARITY-T003: layout planning remains dry-run")
+
+assert(is_err(try_call(layout.dak_image_plan, [
+    {"name": "boot", "size_bytes": 100},
+    {"name": "boot", "size_bytes": 200}
+], 512, 1048576, 1048576)),
+    "DAK-PY-PARITY-T004: duplicate names")
+assert(is_err(try_call(layout.dak_image_plan, [
+    {"name": "boot", "size_bytes": 100}
+], 512, 3000, 1048576)),
+    "DAK-PY-PARITY-T005: invalid alignment")
+
+make changed_sector := map_alter(valid.partitions[0], "start_sector",
+    valid.partitions[0].start_sector + 1)
+make bad_sector := map_alter(valid, "partitions",
+    [changed_sector, valid.partitions[1], valid.partitions[2]])
+assert(is_err(try_call(layout.dak_image_validate_layout, bad_sector)),
+    "DAK-PY-PARITY-T006: tampered sector metadata")
+
+make changed_size := map_alter(valid.partitions[0], "size_bytes",
+    valid.partitions[0].size_bytes - 512)
+make bad_size := map_alter(valid, "partitions",
+    [changed_size, valid.partitions[1], valid.partitions[2]])
+assert(is_err(try_call(layout.dak_image_validate_layout, bad_size)),
+    "DAK-PY-PARITY-T007: tampered partition size")
+
+make extra_field := map_alter(valid, "trusted", true)
+assert(is_err(try_call(layout.dak_image_validate_layout, extra_field)),
+    "DAK-PY-PARITY-T008: unknown top-level field")
+make false_claim := map_alter(valid, "bootability_verified", true)
+assert(is_err(try_call(layout.dak_image_validate_layout, false_claim)),
+    "DAK-PY-PARITY-T009: cannot claim bootability from a dry run")
+make boolean_size := map_alter(valid, "image_size_bytes", true)
+assert(is_err(try_call(layout.dak_image_validate_layout, boolean_size)),
+    "DAK-PY-PARITY-T010: booleans are not image byte counts")
+make oversized := map_alter(valid, "image_size_bytes", 68719476737)
+assert(is_err(try_call(layout.dak_image_validate_layout, oversized)),
+    "DAK-PY-PARITY-T011: image size ceiling")
+
+make two_parts := layout.dak_image_plan([
+    {"name": "boot", "size_bytes": 1000000},
+    {"name": "rootfs", "size_bytes": 1000000}
+], 512, 1048576, 1048576)
+make overlap := map_alter(two_parts.partitions[1], "start_byte",
+    two_parts.partitions[0].start_byte)
+make bad_overlap := map_alter(two_parts, "partitions",
+    [two_parts.partitions[0], overlap])
+assert(is_err(try_call(layout.dak_image_validate_layout, bad_overlap)),
+    "DAK-PY-PARITY-T012: overlapping external layout")
+
+emit "DAK_IMAGE_LAYOUT_PYTHON_PARITY:PASS"

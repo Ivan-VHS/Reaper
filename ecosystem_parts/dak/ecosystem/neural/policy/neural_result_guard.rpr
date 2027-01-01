@@ -1,0 +1,40 @@
+# Duck OS Neural Result Guard v1.
+# Reaper evaluates the policy; inference is an isolated user-space service.
+# Model output is advisory and cannot mutate kernel, drivers, firmware or boot state.
+
+make RESULT_SCHEMA := "duck.neural-result.v1"
+make MAX_RESULT_BYTES := 16777216
+
+craft valid_digest(value) {
+    yield kind(value) == "text" and size(value) == 64
+}
+
+export craft validate_result(result, request_id, input_digest) {
+    when kind(result) != "list" or size(result) != 9 { yield "DAK-NN-RES-0001: result must contain nine fields" }
+    when result[0] != RESULT_SCHEMA { yield "DAK-NN-RES-0002: unsupported result schema" }
+    when result[1] != request_id { yield "DAK-NN-RES-0003: request identity mismatch" }
+    when not valid_digest(input_digest) or result[2] != input_digest { yield "DAK-NN-RES-0004: input digest mismatch" }
+    when kind(result[3]) != "text" or size(trim(result[3])) == 0 { yield "DAK-NN-RES-0005: model identity is required" }
+    when kind(result[4]) != "text" or size(trim(result[4])) == 0 { yield "DAK-NN-RES-0006: model version is required" }
+    when not valid_digest(result[5]) { yield "DAK-NN-RES-0007: output digest is invalid" }
+    when kind(result[6]) != "number" or result[6] < 0 or result[6] > 1 { yield "DAK-NN-RES-0008: uncertainty must be normalized to 0..1" }
+    when kind(result[7]) != "list" or size(result[7]) == 0 { yield "DAK-NN-RES-0009: evidence references are mandatory" }
+    when result[8] != "user_space_advisory" { yield "DAK-NN-RES-0010: result authority is not advisory user space" }
+    yield ""
+}
+
+export craft authorize_effect(effect, explicit_user_approval) {
+    when kind(effect) != "text" or kind(explicit_user_approval) != "boolean" { yield "DENY-invalid-effect-envelope" }
+    when contains(["kernel-write", "driver-install", "firmware-write", "boot-change", "privilege-escalation", "secret-read"], effect) { yield "DENY-privileged-system-effect" }
+    when effect == "network-transfer" { yield "DENY-network-by-default" }
+    when effect == "local-report" { yield "ALLOW-read-only-report" }
+    when effect == "user-approved-export" and explicit_user_approval == true { yield "ALLOW-explicit-export-only" }
+    yield "DENY-unknown-effect"
+}
+
+make good_result := [RESULT_SCHEMA, "task-001", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "model.local", "1.0.0", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", 0.12, ["evidence://snapshot/001"], "user_space_advisory"]
+assert(validate_result(good_result, "task-001", good_result[2]) == "", "well-formed advisory result must pass")
+assert(validate_result(good_result, "task-other", good_result[2]) != "", "cross-request replay must fail")
+assert(authorize_effect("kernel-write", true) == "DENY-privileged-system-effect", "neural output must not write the kernel")
+assert(authorize_effect("local-report", false) == "ALLOW-read-only-report", "read-only report is permitted")
+emit "DUCK_NEURAL_RESULT_GUARD:PASS"

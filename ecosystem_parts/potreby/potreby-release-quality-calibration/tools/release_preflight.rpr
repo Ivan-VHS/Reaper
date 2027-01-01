@@ -1,0 +1,253 @@
+# Converted from Python: potreby-release-quality-calibration/tools/release_preflight.py
+# Target language: Reaper (.rpr)
+
+# Inspect the Potreby staged install and build a SHA-256 release set.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import re
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import tarfile
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make PROJECT_FILE := (ROOT / "02-Current-Source/v0.4.0/project.json")
+make CMAKE_FILES := [(ROOT / "CMakeLists.txt"), (ROOT / "02-Current-Source/v0.4.0/CMakeLists.txt")]
+make MEDIA_SUFFIXES := [".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".apng", ".bmp", ".avif", ".wav", ".mp3", ".ogg", ".flac", ".aif", ".aiff", ".m4a", ".aac", ".opus", ".oga", ".mid", ".midi", ".mp4", ".m4v", ".webm"]
+# class PreflightError(ValueError)
+# A staged installation or release archive failed verification.
+craft require(condition, message) {
+    if (not condition) {
+        # py-stmt: raise PreflightError(message)
+    }
+}
+
+craft sha256(path) {
+    make digest := hashlib["sha256"]()
+    # py-with: path.open('rb')
+    each chunk in iter("lambda: stream.read(1024 * 1024)", "b''") {
+        make _ := digest["update"](chunk)
+    }
+    yield digest["hexdigest"]()
+}
+
+craft get_version() {
+    # py-try
+    make project := json["loads"](PROJECT_FILE["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise PreflightError(f'cannot read project version: {exc}') from exc
+    make _ := require(isinstance(project, dict), "project.json must contain a JSON object")
+    make version := project["get"]("version")
+    make _ := require((isinstance(version, str) and re["fullmatch"]("\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?", version)), "project.json has an invalid semantic version")
+    each path in CMAKE_FILES {
+        make source := path["read_text"]("utf-8")
+        make match_py := re["search"]("project\\s*\\(\\s*Potreby\\s+VERSION\\s+([^\\s)]+)", source, re["I"])
+        make _ := require(((match_py != nothing) and (match_py["group"](1) == version)), text(path["name"]) ++ " version does not match project.json")
+    }
+    yield version
+}
+
+craft safe_member(name) {
+    make path := PurePosixPath(name)
+    make _ := require((bool(name["strip"]()) and (not ("\\" in name)) and (re["match"]("^[A-Za-z]:", name) == nothing) and (not path["is_absolute"]()) and (not (".." in path["parts"]))), "unsafe archive path: " ++ text(name))
+    yield path
+}
+
+craft check_cli(binary, version) {
+    each option in ["--help", "--version", "--self-test"] {
+        # py-try
+        make result := subprocess["run"]([str(binary), option], true, true, 20, false)
+        # py-except (OSError, subprocess.TimeoutExpired)
+        # py-stmt: raise PreflightError(f'{binary.name} {option} failed to execute: {exc}') from exc
+        make _ := require((result["returncode"] == 0), text(binary["name"]) ++ " " ++ text(option) ++ " failed: " ++ text((result["stdout"] + result["stderr"])["strip"]()))
+        if (option == "--version") {
+            make _ := require((version in (result["stdout"] + result["stderr"])), "--version output does not match the release version")
+        }
+    }
+}
+
+craft validate_stage(stage, tested_binary) {
+    make binary := (stage / "bin/potreby")
+    make readme := (stage / "share/doc/potreby/README.md")
+    make license_file := (stage / "share/doc/potreby/LICENSE")
+    each path in [binary, readme, license_file] {
+        make _ := require((path["is_file"]() and (not path["is_symlink"]()) and (path["stat"]()["st_size"] > 0)), "staged install is missing or unsafe: " ++ text(path["relative_to"](stage)))
+    }
+    make _ := require((binary["read_bytes"]() == tested_binary["read_bytes"]()), "staged executable is not byte-identical to the tested build")
+}
+
+craft inspect_archive(package, tested_binary) {
+    # py-try
+    make archive := tarfile["open"](package, "r:gz")
+    # py-except (OSError, tarfile.TarError)
+    # py-stmt: raise PreflightError(f'cannot open CPack archive: {exc}') from exc
+    # py-try
+    make entries := []
+    make seen := set()
+    each member in archive["getmembers"]() {
+        make path := safe_member(member["name"])
+        make normalized := PurePosixPath()
+        if ((not normalized["parts"]) and member["isdir"]()) {
+            continue
+        }
+        make _ := require((not (normalized["as_posix"]() in seen)), "duplicate archive member: " ++ text(member["name"]))
+        make _ := seen["add"](normalized["as_posix"]())
+        make _ := require((member["isfile"]() or member["isdir"]()), "unsupported archive entry: " ++ text(member["name"]))
+        make _ := entries["append"]([member, normalized])
+    }
+    make binaries := "[(m, p) for m, p in entries if p.parts[-2:] == ('bin', 'potreby')]"
+    make readmes := "[(m, p) for m, p in entries if p.parts[-4:] == ('share', 'doc', 'potreby', 'README.md')]"
+    make licenses := "[(m, p) for m, p in entries if p.parts[-4:] == ('share', 'doc', 'potreby', 'LICENSE')]"
+    make _ := require(((len(binaries) == len(readmes)) and (len(readmes) == len(licenses)) and (len(licenses) == 1)), "archive must contain exactly one binary, README and license")
+    make _ := require(((readmes[0][0]["size"] > 0) and (licenses[0][0]["size"] > 0)), "packaged README and license must be non-empty")
+    make binary_member := binaries[0][0]
+    make _ := require(bool(bin_op("BitAnd", binary_member["mode"], 73)), "packaged executable is not marked executable")
+    make stream := archive["extractfile"](binary_member)
+    make _ := require((stream != nothing), "cannot read packaged executable")
+    # py-with: stream
+    make packed_hash := hashlib["sha256"](stream["read"]())["hexdigest"]()
+    make built_hash := sha256(tested_binary)
+    make _ := require((packed_hash == built_hash), "archive binary differs from tested build")
+    make media := "[path.as_posix() for _, path in entries if path.suffix.lower() in MEDIA_SUFFIXES]"
+    make _ := require((not media), "unapproved media/audio payload found: " ++ text(media[slice_range(0, 5)]))
+    yield {"binary_path": binaries[0][1]["as_posix"](), "readme_path": readmes[0][1]["as_posix"](), "license_path": licenses[0][1]["as_posix"](), "binary_sha256": built_hash, "member_count": len(entries), "unapproved_media_count": 0}
+    # py-finally
+    make _ := archive["close"]()
+}
+
+craft validate_calibration_report(path) {
+    # py-try
+    make report := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise PreflightError(f'cannot read ecosystem calibration report: {exc}') from exc
+    make _ := require(isinstance(report, dict), "ecosystem calibration report must be a JSON object")
+    make _ := require((report["get"]("schema") == "potreby.ecosystem-calibration-report.v1"), "unexpected ecosystem calibration report schema")
+    make _ := require(((report["get"]("source_checkout_verification") == "complete") and (report["get"]("status") == "pass")), "ecosystem source checkouts have not been fully verified")
+    make repositories := report["get"]("repositories")
+    make expected := ["Reaper", "Pytyliki", "OPlague", "VentuSample", "DAK", "Kaskad", "SAM", "Kungen"]
+    make _ := require(isinstance(repositories, list), "ecosystem calibration repository inventory is missing")
+    make actual := "{item.get('repository') for item in repositories if isinstance(item, dict)}"
+    make _ := require(((len(repositories) == 8) and (actual == expected)), "ecosystem calibration must verify exactly the eight pinned peer repositories")
+    each item in repositories {
+        make repository := str(item["get"]("repository", "unknown"))
+        make _ := require((item["get"]("status") == "verified"), text(repository) ++ ": source inventory is not verified")
+        make object_format := item["get"]("object_format")
+        make expected_revision_length := pick((object_format == "sha1"), 40, pick((object_format == "sha256"), 64, 0))
+        make revision := str(item["get"]("revision", ""))
+        make _ := require(((expected_revision_length > 0) and (len(revision) == expected_revision_length)), text(repository) ++ ": invalid pinned revision or Git object format")
+        each field in ["capability_domains", "module_surfaces", "integration_rules"] {
+            make _ := require((isinstance(item["get"](field), list) and item[field]), text(repository) ++ ": " ++ text(field) ++ " inventory is missing")
+        }
+        make module_paths := item["get"]("module_paths")
+        make count := item["get"]("module_path_count")
+        make _ := require((isinstance(module_paths, list) and isinstance(count, int) and (count == len(module_paths)) and (count > 0)), text(repository) ++ ": source module path inventory is empty or inconsistent")
+        make _ := require(all("(isinstance(path_value, str) for path_value in module_paths)"), text(repository) ++ ": source module inventory contains non-string paths")
+        make _ := require((module_paths == sorted(set(module_paths))), text(repository) ++ ": source module inventory must be sorted and unique")
+        each module_path in module_paths {
+            change path := PurePosixPath(str(module_path))
+            make _ := require(((not path["is_absolute"]()) and (not (".." in path["parts"])) and (not ("\\" in str(module_path)))), text(repository) ++ ": unsafe module path in calibration report: " ++ text(module_path))
+        }
+        make calculated_digest := hashlib["sha256"]("\n"["join"](module_paths)["encode"]("utf-8"))["hexdigest"]()
+        make _ := require((calculated_digest == item["get"]("module_path_sha256")), text(repository) ++ ": source module inventory digest does not match its paths")
+    }
+    yield report
+}
+
+craft write_release_set(binary, package, output, version, source_ref, source_commit, layout, calibration_report) {
+    make _ := output["mkdir"](true, true)
+    make binary_out := (output / "potreby-linux-x86_64")
+    make package_out := (output / package["name"])
+    make _ := shutil["copy2"](binary, binary_out)
+    make _ := shutil["copy2"](package, package_out)
+    make artifacts := []
+    each path in [binary_out, package_out] {
+        make _ := artifacts["append"]({"name": path["name"], "sha256": sha256(path), "size_bytes": path["stat"]()["st_size"]})
+    }
+    vary calibration_out := nothing
+    vary calibration_metadata := nothing
+    if (calibration_report != nothing) {
+        make verified_report := validate_calibration_report(calibration_report)
+        change calibration_out := (output / "ECOSYSTEM-CALIBRATION.json")
+        make _ := shutil["copy2"](calibration_report, calibration_out)
+        make _ := artifacts["append"]({"name": calibration_out["name"], "sha256": sha256(calibration_out), "size_bytes": calibration_out["stat"]()["st_size"]})
+        change calibration_metadata := {"status": "verified", "repository_count": len(verified_report["repositories"]), "report": calibration_out["name"], "sha256": sha256(calibration_out)}
+    }
+    make manifest := {"schema": "potreby.release-manifest.v1", "schema_version": 1, "product": "Potreby", "version": version, "platform": "linux-x86_64", "repository": "Ivan-VHS/Potreby", "source_ref": source_ref, "source_commit": source_commit, "created_at_utc": datetime["now"](timezone["utc"])["replace"](0)["isoformat"](), "package_layout": layout, "ecosystem_calibration": calibration_metadata, "artifacts": artifacts, "claims": {"native_host": "C++20/X11", "canonical_simulation": "Reaper; deterministic 60 Hz contract", "audio_runtime": false, "online_pvp": false, "dak_native_process_launch": false, "supported_platform": "Linux x86_64"}}
+    make manifest_path := (output / "RELEASE-MANIFEST.json")
+    make _ := manifest_path["write_text"]((json["dumps"](manifest, false, 2) + "\n"), "utf-8")
+    make checksummed := [binary_out, package_out, manifest_path]
+    if (calibration_out != nothing) {
+        make _ := checksummed["append"](calibration_out)
+    }
+    make sums_path := (output / "SHA256SUMS")
+    make _ := sums_path["write_text"](("\n"["join"]("(f'{sha256(path)}  {path.name}' for path in sorted(checksummed, key=lambda item: item.name))") + "\n"), "utf-8")
+    each line in sums_path["read_text"]("utf-8")["splitlines"]() {
+        # py-assign: digest, name = line.split('  ', 1)
+        vary _tmp_assign := line["split"]("  ", 1)
+        make digest := _tmp_assign[0]
+        make name := _tmp_assign[1]
+        make _ := require((sha256((output / name)) == digest), "checksum mismatch: " ++ text(name))
+    }
+}
+
+craft self_test() {
+    make _ := safe_member("./usr/local/bin/potreby")
+    each invalid in ["../outside", "/etc/passwd"] {
+        # py-try
+        make _ := safe_member(invalid)
+        # py-except PreflightError
+        continue
+        # py-stmt: raise PreflightError(f'unsafe path accepted: {invalid}')
+    }
+    emit "POTREBY_RELEASE_PREFLIGHT_SELF_TEST:PASS"
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--binary", Path)
+    make _ := parser["add_argument"]("--package", Path)
+    make _ := parser["add_argument"]("--install-root", Path)
+    make _ := parser["add_argument"]("--output-dir", Path)
+    make _ := parser["add_argument"]("--source-ref", "unknown")
+    make _ := parser["add_argument"]("--source-commit", "unknown")
+    make _ := parser["add_argument"]("--version")
+    make _ := parser["add_argument"]("--calibration-report", Path, "include a fully verified eight-repository calibration report in the release set")
+    make _ := parser["add_argument"]("--self-test", "store_true")
+    make args := parser["parse_args"](argv)
+    # py-try
+    if args["self_test"] {
+        make _ := self_test()
+        yield 0
+    }
+    make _ := require(((args["binary"] != nothing) and (args["package"] != nothing) and (args["install_root"] != nothing) and (args["output_dir"] != nothing)), "--binary, --package, --install-root and --output-dir are required")
+    # py-assign: binary, package, stage = (args.binary.resolve(), args.package.resolve(), args.install_root.resolve())
+    vary _tmp_assign := [args["binary"]["resolve"](), args["package"]["resolve"](), args["install_root"]["resolve"]()]
+    make binary := _tmp_assign[0]
+    make package := _tmp_assign[1]
+    make stage := _tmp_assign[2]
+    make _ := require((binary["is_file"]() and (binary["stat"]()["st_size"] > 0)), "tested build executable is missing")
+    make _ := require((package["is_file"]() and (package["stat"]()["st_size"] > 0)), "CPack archive is missing")
+    make version := get_version()
+    make _ := require(((not args["version"]) or (args["version"] == version)), "requested version does not match project version")
+    make _ := require((package["name"] == "Potreby-" ++ text(version) ++ "-Linux-x86_64.tar.gz"), "unexpected CPack archive name")
+    make _ := check_cli(binary, version)
+    make _ := validate_stage(stage, binary)
+    make layout := inspect_archive(package, binary)
+    if (args["calibration_report"] != nothing) {
+        make _ := require(args["calibration_report"]["is_file"](), "ecosystem calibration report is missing")
+    }
+    make _ := write_release_set(binary, package, args["output_dir"]["resolve"](), version, args["source_ref"], args["source_commit"], layout, pick(args["calibration_report"], args["calibration_report"]["resolve"](), nothing))
+    emit "POTREBY_RELEASE_PREFLIGHT:PASS version=" ++ text(version)
+    yield 0
+    # py-except (PreflightError, OSError, ValueError, KeyError)
+    emit "POTREBY_RELEASE_PREFLIGHT:FAIL " ++ text(exc)
+    yield 1
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

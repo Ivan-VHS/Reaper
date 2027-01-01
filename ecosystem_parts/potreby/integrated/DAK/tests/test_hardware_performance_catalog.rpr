@@ -1,0 +1,53 @@
+# Converted from Python: integrated/DAK/tests/test_hardware_performance_catalog.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from jsonschema import Draft202012Validator
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class HardwarePerformanceCatalogTests(unittest.TestCase)
+# @classmethod
+craft HardwarePerformanceCatalogTests__setUpClass(cls) {
+    # py-assign: cls.schema = json.loads((ROOT / 'schemas' / 'hardware-performance-suite.v1.schema.json').read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](((ROOT / "schemas") / "hardware-performance-suite.v1.schema.json")["read_text"]("utf-8"))
+    # py-assign: cls.catalog = json.loads((ROOT / 'catalogs' / 'hardware-performance-suite.v1.json').read_text(encoding='utf-8'))
+    change _tmp_assign := json["loads"](((ROOT / "catalogs") / "hardware-performance-suite.v1.json")["read_text"]("utf-8"))
+}
+
+craft HardwarePerformanceCatalogTests__test_schema_is_valid_and_catalog_conforms(self) {
+    make _ := Draft202012Validator["check_schema"](self["schema"])
+    make errors := sorted(Draft202012Validator(self["schema"])["iter_errors"](self["catalog"]), "lambda error: list(error.absolute_path)")
+    make _ := self["assertEqual"](errors, [], "\n"["join"]("(f'{list(error.absolute_path)}: {error.message}' for error in errors)"))
+}
+
+craft HardwarePerformanceCatalogTests__test_catalog_has_fifteen_unique_applications_and_real_entrypoints(self) {
+    make applications := self["catalog"]["applications"]
+    make _ := self["assertEqual"](len(applications), 15)
+    make _ := self["assertEqual"](len("{app['id'] for app in applications}"), 15)
+    each app in applications {
+        make relative_path := app["entrypoint"]["split"]("#", 1)[0]
+        make _ := self["assertTrue"]((ROOT / relative_path)["is_file"](), app["id"])
+    }
+}
+
+craft HardwarePerformanceCatalogTests__test_no_application_claims_verified_maturity_without_evidence(self) {
+    make _ := self["assertEqual"](self["catalog"]["maturity_status"], "partial")
+    make _ := self["assertTrue"](all("(app['maturity_status'] == 'specified' for app in self.catalog['applications'])"))
+    make _ := self["assertTrue"](all("(app['prototype_status'] == 'partial' for app in self.catalog['applications'])"))
+}
+
+craft HardwarePerformanceCatalogTests__test_system_changing_operations_are_clearly_bounded(self) {
+    make modes := "{app['id']: app['operation_mode'] for app in self.catalog['applications']}"
+    make _ := self["assertEqual"](modes["device-atlas"], "read-only")
+    make _ := self["assertEqual"](modes["firmware-atlas"], "read-only")
+    make _ := self["assertEqual"](modes["uefi-guard"], "read-only")
+    make _ := self["assertEqual"](modes["driver-capture"], "export-only")
+    make _ := self["assertEqual"](modes["driver-restore"], "explicit-apply")
+    make _ := self["assertEqual"](modes["gameframe"], "profile-only")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

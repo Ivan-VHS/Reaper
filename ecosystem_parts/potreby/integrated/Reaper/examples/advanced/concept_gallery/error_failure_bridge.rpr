@@ -1,0 +1,11 @@
+# Purpose: Error Envelope concept gallery — error failure bridge.
+# Run: python -m reaper examples/advanced/concept_gallery/error_failure_bridge.rpr
+# Expected marker: REAPER_CONCEPT_ERROR_FAILURE_BRIDGE:PASS
+
+import "../../../stdlib/error_envelope.rpr" as errors
+import "../../../stdlib/failure_flow.rpr" as failure
+make item := errors["error_make"]("UPSTREAM_TIMEOUT", "upstream did not answer", "http_adapter", "error", ["request=42"])
+make retryable := failure["failure_make"](item[1][1], item[1][2], item[1][3], true, 1)
+assert(retryable[0] == "ok", "an error envelope can be classified as a retryable failure")
+assert(retryable[1][1] == item[1][1], "stable error code must be preserved")
+emit "REAPER_CONCEPT_ERROR_FAILURE_BRIDGE:PASS"

@@ -1,0 +1,52 @@
+# Converted from Python: integrated/Reaper/tests/test_framework_federation_registry.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import re
+# py-import: import unittest
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class FrameworkFederationRegistryTests(unittest.TestCase)
+craft FrameworkFederationRegistryTests__test_registry_matches_all_reaper_source_handlers(self) {
+    make manifest := json["loads"](((ROOT / "language") / "frameworks.v1.json")["read_text"]("utf-8"))
+    make schema := json["loads"](((ROOT / "schemas") / "reaper-framework-registry.v1.schema.json")["read_text"]("utf-8"))
+    make _ := self["assertEqual"](manifest["version"], "1.1.0")
+    make _ := self["assertEqual"](schema["properties"]["version"]["const"], "1.1.0")
+    make _ := self["assertEqual"](manifest["registry"]["framework_count"], 20)
+    make _ := self["assertEqual"](manifest["registry"]["function_contract_count"], 120)
+    make _ := self["assertEqual"](manifest["registry"]["reference_runtime_handlers"], 120)
+    make _ := self["assertEqual"](manifest["public_statistics"]["reaper_reference_handlers"], 120)
+    make _ := self["assertEqual"](manifest["public_statistics"]["executable_domain_handlers"], 0)
+    make _ := self["assertEqual"](manifest["public_statistics"]["reaper_source_bindings"], 0)
+    make seen_frameworks := set()
+    make seen_function_keys := set()
+    vary source_handler_count := 0
+    each framework in manifest["frameworks"] {
+        make framework_id := framework["id"]
+        make _ := self["assertNotIn"](framework_id, seen_frameworks)
+        make _ := seen_frameworks["add"](framework_id)
+        make _ := self["assertEqual"](framework["maturity"], "reference-handler-v1-partial")
+        make _ := self["assertEqual"](len(framework["functions"]), 6)
+        make source_path := (ROOT / framework["source_module"])
+        make _ := self["assertTrue"](source_path["is_file"](), str(source_path))
+        make source := source_path["read_text"]("utf-8")
+        make _ := self["assertIn"]("export make handler_status := \"reference-source-handler-v1\"", source, framework_id)
+        each operation in framework["functions"] {
+            make key := operation["key"]
+            make _ := self["assertNotIn"](key, seen_function_keys)
+            make _ := seen_function_keys["add"](key)
+            make _ := self["assertEqual"](operation["status"], "reference-source-handler-v1")
+            make pattern := (("export\\s+craft\\s+" + re["escape"](operation["name"])) + "\\s*\\(")
+            make _ := self["assertRegex"](source, pattern, text(framework_id) ++ "." ++ text(operation["name"]))
+            change source_handler_count := (source_handler_count + 1)
+        }
+    }
+    make _ := self["assertEqual"](len(seen_frameworks), 20)
+    make _ := self["assertEqual"](len(seen_function_keys), 120)
+    make _ := self["assertEqual"](source_handler_count, 120)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

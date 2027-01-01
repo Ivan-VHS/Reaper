@@ -1,0 +1,20 @@
+# Converted from Python: integrated/Reaper/tests/test_next10_frameworks.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: from pathlib import Path
+# py-import: import unittest
+# py-import: from reaper import Interpreter
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SMOKE_SOURCE := ((ROOT / "examples") / "next10_frameworks_smoke.rpr")
+# class Next10FrameworkTests(unittest.TestCase)
+craft Next10FrameworkTests__test_all_ten_framework_contracts_through_reference_runtime(self) {
+    make output := []
+    make source := SMOKE_SOURCE["read_text"]("utf-8")
+    make _ := Interpreter(output["append"])["run"](source, str(SMOKE_SOURCE))
+    make _ := self["assertEqual"](output, ["Next10 source framework checks passed"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

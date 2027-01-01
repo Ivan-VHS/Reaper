@@ -1,0 +1,195 @@
+# DIND extended Reaper conformance.
+# This test validates editing math and deterministic domain contracts only.
+import "../src/dind_core.rpr" as core
+import "../src/dind_timeline.rpr" as edit
+import "../src/dind_animation.rpr" as animation
+import "../src/animation/keyframes.rpr" as keyframes
+import "../src/animation/exposure.rpr" as exposure
+import "../src/animation/rig.rpr" as rig
+import "../src/animation/storyboard.rpr" as storyboard
+import "../src/render/compositor.rpr" as compositor
+import "../src/render/pipeline.rpr" as render
+import "../src/ui/shell.rpr" as shell
+import "../src/quality/gates.rpr" as quality
+import "../src/dind_ai.rpr" as ai
+
+make created := core["dind_state_new"](
+    "studio-test", "DIND Extended Conformance", 24, 1, 1920, 1080, "rec709"
+)
+assert(created[0] == "OK", "project creation")
+vary state := created[1]
+make scene := core["dind_scene_add"](state, "scene-1", 1, "Opening", "Test scene")
+assert(scene[0] == "OK", "scene creation")
+change state := scene[1]
+make shot := core["dind_shot_add"](state, "shot-1", "scene-1", 1, "Hero", 0, 120, "A test shot")
+assert(shot[0] == "OK", "shot creation")
+change state := shot[1]
+make track := core["dind_track_add"](state, "track-1", "animation", "Hero cels", 1)
+assert(track[0] == "OK", "track creation")
+change state := track[1]
+make asset := core["dind_asset_add"](
+    state, "asset-1", "image_sequence", "Hero sequence", "media/hero", "png_sequence", ""
+)
+assert(asset[0] == "OK", "asset declaration")
+change state := asset[1]
+make clip := core["dind_clip_add"](
+    state, "clip-1", "track-1", "shot-1", "asset-1", 0, 100, 10, 0
+)
+assert(clip[0] == "OK", "clip creation")
+change state := clip[1]
+
+make moved := edit["dind_clip_move"](state, "clip-1", 10)
+assert(moved[0] == "OK", "clip move")
+change state := moved[1]
+make trimmed_left := edit["dind_clip_trim_left"](state, "clip-1", 20)
+assert(trimmed_left[0] == "OK", "left trim")
+change state := trimmed_left[1]
+make left_clip := core["dind_find_record"](state[6], "clip-1")
+assert(left_clip[5] == 20 and left_clip[6] == 90 and left_clip[7] == 20,
+       "left trim advances source in-point and preserves source continuity")
+make trimmed_right := edit["dind_clip_trim_right"](state, "clip-1", 100)
+assert(trimmed_right[0] == "OK", "right trim")
+change state := trimmed_right[1]
+make right_trimmed_clip := core["dind_find_record"](state[6], "clip-1")
+assert(right_trimmed_clip[5] == 20 and right_trimmed_clip[6] == 80,
+       "right trim changes duration without moving source in-point")
+make split := edit["dind_clip_split"](state, "clip-1", 60, "clip-left", "clip-right")
+assert(split[0] == "OK", "clip split")
+change state := split[1]
+make left_part := core["dind_find_record"](state[6], "clip-left")
+make right_part := core["dind_find_record"](state[6], "clip-right")
+assert(left_part[5] == 20 and left_part[6] == 40 and left_part[7] == 20,
+       "left split preserves first source range")
+assert(right_part[5] == 60 and right_part[6] == 40 and right_part[7] == 60,
+       "right split preserves contiguous source range")
+make removed := edit["dind_clip_remove"](state, "clip-right")
+assert(removed[0] == "OK" and size(removed[1][6]) == 1, "clip removal")
+
+make take_result := animation["dind_animation_take_new"]("take-1", "shot-1", 120, "Hero transform")
+assert(take_result[0] == "OK", "animation take creation")
+vary take := take_result[1]
+make key_a := animation["dind_animation_keyframe_add"](take, "hero-opacity", "opacity", "key-a", 0, 0, "linear")
+assert(key_a[0] == "OK", "first animation key")
+change take := key_a[1]
+make key_b := animation["dind_animation_keyframe_add"](take, "hero-opacity", "opacity", "key-b", 24, 1, "linear")
+assert(key_b[0] == "OK", "second animation key")
+change take := key_b[1]
+make sample := animation["dind_animation_evaluate"](take, "hero-opacity", 6)
+assert(sample[0] == "OK" and sample[1] == 0.25, "linear keyframe evaluation")
+make out_of_order := animation["dind_animation_keyframe_add"](take, "hero-opacity", "opacity", "key-c", 12, 0.5, "linear")
+assert(out_of_order[0] == "ERR", "out-of-order keys must be rejected")
+make exposure_a := animation["dind_exposure_add"](take, "cel-a", 0, 12, "asset-1")
+assert(exposure_a[0] == "OK", "exposure creation")
+change take := exposure_a[1]
+make exposure_b := animation["dind_exposure_add"](take, "cel-b", 12, 12, "asset-1")
+assert(exposure_b[0] == "OK", "adjacent exposure is allowed")
+change take := exposure_b[1]
+assert(animation["dind_exposure_at"](take, 18) == ["OK", "asset-1"], "exposure lookup")
+assert(animation["dind_exposure_add"](take, "cel-overlap", 8, 8, "asset-1")[0] == "ERR",
+       "overlapping exposures are rejected")
+
+make easing_keys := [[0, 0, "linear"], [24, 240, "smoothstep"]]
+assert(keyframes["dind_keyframes_valid"](easing_keys), "keyframe curve contract")
+assert(keyframes["dind_keyframes_evaluate"](easing_keys, 12)[1] == 120,
+       "smoothstep midpoint is symmetric")
+assert(keyframes["dind_ease_value"]("ease_in", 5000)[1] == 2500,
+       "fixed point ease-in result")
+
+make exposure_cells := [
+    ["cel-1", "hero-key-1", 0, 0, 2, "key", "hero"],
+    ["cel-2", "hero-douga-2", 0, 2, 2, "inbetween", "hero"],
+    ["cel-3", "hero-hold", 0, 4, 8, "hold", "hero"]
+]
+assert(exposure["dind_exposure_sheet_validate"](exposure_cells, 120, 2)[0] == "OK",
+       "anime exposure sheet validation")
+assert(exposure["dind_douga_schedule"](0, 8, 2)[1] == [0, 2, 4, 6, 8],
+       "inbetween schedule includes endpoints")
+
+make humanoid := {
+    "schema": "dind.rig.v1",
+    "rig_id": "hero-rig",
+    "joints": ["hip", "knee", "ankle"],
+    "bones": [["hip", "knee", 1000, 100], ["knee", "ankle", 1000, 100]]
+}
+make pose_a := {"hip": [0, 0, 0], "knee": [1000, 0, 0], "ankle": [2000, 0, 0]}
+make pose_b := {"hip": [0, 0, 0], "knee": [1050, 0, 0], "ankle": [2050, 0, 0]}
+assert(rig["dind_rig_valid"](humanoid), "rig descriptor")
+assert(rig["dind_pose_valid"](humanoid, pose_a), "authored bone lengths")
+assert(rig["dind_pose_temporal_check"](humanoid, pose_a, pose_b, 100)[0] == "OK",
+       "bounded pose continuity")
+
+make storyboard_shot := [
+    "sb-1", "scene-1", 0, 120, "Hero enters a rain-lit street",
+    "helios-44-2", "tracking", ["hero"]
+]
+assert(storyboard["dind_storyboard_validate"]([storyboard_shot], 120)[0] == "OK",
+       "storyboard and camera metadata")
+assert(storyboard["dind_lens_note"]("helios-44-2")[0] == "OK",
+       "vintage lens profile lookup")
+
+make nodes := [
+    ["source", "image-source", "asset-1", true, "final"],
+    ["grade", "color-grade", "ACEScg", true, "final"],
+    ["output", "output", "master", true, "final"]
+]
+make edges := [[0, 1], [1, 2]]
+make graph := compositor["dind_graph_validate"](nodes, edges)
+assert(graph[0] == "OK", "valid compositor graph")
+assert(graph[1][3] == ["source", "grade", "output"], "deterministic graph execution order")
+assert(compositor["dind_graph_validate"](nodes, [[0, 1], [1, 0]])[0] == "ERR",
+       "cyclic graph rejection")
+
+make project_document := {
+    "schema": "dind.project.v1",
+    "project_id": "render-test",
+    "name": "DIND Render Test",
+    "revision": 1,
+    "width": 1920,
+    "height": 1080,
+    "fps_num": 24,
+    "fps_den": 1,
+    "duration_frames": 120,
+    "color_space": "ACEScg"
+}
+make profile := render["dind_render_profile_create"](
+    1920, 1080, 24, 1, 16, "exr_sequence", "ACEScg", false, 90
+)
+assert(profile[0] == "OK", "EXR render profile")
+make clips := [
+    ["clip-a", "media/a.exr", "image", 0, 120, 0, 0, true]
+]
+make plan := render["dind_render_plan"](
+    project_document, clips, 8, nodes, edges, profile[1], []
+)
+assert(plan[0] == "BLOCKED" and plan[2].render_started == false,
+       "render plan must block missing backend and never claim rendering")
+assert(render["dind_render_profile_create"](
+    1920, 1080, 24, 1, 8, "hevc", "Rec.2020", true, 90
+)[0] == "ERR", "8-bit HDR output is rejected")
+
+make shell_model := shell["dind_studio_shell_model"]()
+assert(shell["dind_studio_shell_valid"](shell_model), "semantic studio shell")
+assert(shell["dind_native_ui_status"]() == "semantic-shell-defined-native-gui-host-required",
+       "native UI is not claimed")
+make empty_evidence := {
+    "reaper_parse_check": false, "reaper_typecheck": false, "conformance_suite": false,
+    "native_gui_host": false, "media_decode": false, "media_encode": false,
+    "gpu_renderer": false, "vfx_simulation": false, "aces_color_pipeline": false,
+    "hdr_output": false, "reproducible_build": false, "security_review": false,
+    "performance_budget": false, "crash_recovery": false, "human_release_review": false
+}
+assert(quality["dind_release_gate"](empty_evidence)[0] == "BLOCKED",
+       "missing production evidence blocks release")
+assert(quality["dind_readiness_summary"]().production_ready == false,
+       "DIND must not claim production readiness")
+
+make ai_request := ai["dind_ai_request_new"](
+    state, "ai-1", "shot-1", "frame", "model-unbound",
+    "A fictional anime hero in cinematic rain", "flicker, malformed hands",
+    42, 0, 24, ["asset-1"], "hero-consistency-1", "review"
+)
+assert(ai_request[0] == "OK", "AI generation request contract")
+assert(ai_request[1][14] == "not_generated",
+       "AI request manifest must not pretend a frame exists")
+
+emit "DIND_STUDIO_CONFORMANCE:PASS"

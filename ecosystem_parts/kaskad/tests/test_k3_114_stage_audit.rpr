@@ -1,0 +1,130 @@
+# Converted from Python: tests/test_k3_114_stage_audit.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import unittest
+# py-import: from scripts.validate_k3_114_stage_plan import validate_execution_ledger
+craft make_ledger() {
+    make stages := "[{'stage_id': f'K3-ETM-S{i:03d}', 'ordinal': i, 'workstream': f'Workstream {(i - 1) // 6 + 1:02d}', 'title': f'Stage {i}', 'action': 'Perform a bounded action and record evidence.', 'deliverable': f'evidence for stage {i}', 'exit_criterion': 'Reviewable artifact pinned to a commit.', 'required_for_all_models': True} for i in range(1, 115)]"
+    make models := []
+    each i in range(1, 26) {
+        make _ := models["append"]({"model_id": "K3-M" ++ text(i), "completed_stage_ids": list(range(1, 7)), "captured_pending_review_stage_ids": list(range(7, 13)), "not_started_stage_range": [13, 114], "next_stage_id": "K3-ETM-S013", "model_specific_blockers": "Formal model-specific proof obligations remain.", "proof_status": "not_proved", "implementation_status": "not_implemented", "independent_review_status": "not_reviewed"})
+    }
+    make plan := {"schema_version": "1.0.0", "plan_id": "K3-ETM-114", "catalogue_id": "K3-ETM-25", "stage_count": 114, "workstream_count": 19, "models_count": 25, "total_model_stage_cells": 2850, "stages": stages, "model_progress": copy["deepcopy"](models)}
+    make status := {"schema_version": "1.0.0", "status_id": "K3-ETM-114-STATUS", "plan_id": "K3-ETM-114", "catalogue_id": "K3-ETM-25", "completion_summary": {"models": 25, "stages_per_model": 114, "total_model_stage_cells": 2850, "completed_cells": 150, "captured_pending_review_cells": 150, "not_started_cells": 2550, "completed_fraction": (150 / 2850), "proven_models": 0, "implemented_models": 0, "independently_reviewed_models": 0}, "status_semantics": {"proof_status": "The stage ledger does not establish mathematical proof."}, "model_progress": copy["deepcopy"](models)}
+    yield [plan, status]
+}
+
+# class K3ExtendedStageAuditTests(unittest.TestCase)
+craft K3ExtendedStageAuditTests__test_valid_114_stage_ledger_is_consistent(self) {
+    # py-assign: plan, status = make_ledger()
+    vary _tmp_assign := make_ledger()
+    make plan := _tmp_assign[0]
+    make status := _tmp_assign[1]
+    make report := validate_execution_ledger(plan, status)
+    make _ := self["assertTrue"](report["ok"], report["errors"])
+    make _ := self["assertEqual"](report["stages"], 114)
+    make _ := self["assertEqual"](report["models"], 25)
+    make _ := self["assertEqual"](report["total_model_stage_cells"], 2850)
+    make _ := self["assertEqual"](report["completed_cells"], 150)
+    make _ := self["assertFalse"](report["mathematical_proof_claimed"])
+}
+
+craft K3ExtendedStageAuditTests__test_duplicate_stage_id_is_rejected(self) {
+    # py-assign: plan, status = make_ledger()
+    vary _tmp_assign := make_ledger()
+    make plan := _tmp_assign[0]
+    make status := _tmp_assign[1]
+    # py-assign: plan['stages'][1]['stage_id'] = plan['stages'][0]['stage_id']
+    change _tmp_assign := plan["stages"][0]["stage_id"]
+    make report := validate_execution_ledger(plan, status)
+    make _ := self["assertFalse"](report["ok"])
+    make _ := self["assertTrue"](any("('duplicate stage_id' in error for error in report['errors'])"))
+}
+
+craft K3ExtendedStageAuditTests__test_stage_ordinal_gap_is_rejected(self) {
+    # py-assign: plan, status = make_ledger()
+    vary _tmp_assign := make_ledger()
+    make plan := _tmp_assign[0]
+    make status := _tmp_assign[1]
+    # py-assign: plan['stages'][1]['ordinal'] = 1
+    change _tmp_assign := 1
+    make report := validate_execution_ledger(plan, status)
+    make _ := self["assertTrue"](any("('duplicate stage ordinal' in error for error in report['errors'])"))
+    make _ := self["assertTrue"](any("('cover 1 through 114' in error for error in report['errors'])"))
+}
+
+craft K3ExtendedStageAuditTests__test_stage_progress_overlap_is_rejected(self) {
+    # py-assign: plan, status = make_ledger()
+    vary _tmp_assign := make_ledger()
+    make plan := _tmp_assign[0]
+    make status := _tmp_assign[1]
+    make _ := plan["model_progress"][0]["captured_pending_review_stage_ids"]["append"](3)
+    make _ := status["model_progress"][0]["captured_pending_review_stage_ids"]["append"](3)
+    make report := validate_execution_ledger(plan, status)
+    make _ := self["assertTrue"](any("('both completed and pending review' in error for error in report['errors'])"))
+}
+
+craft K3ExtendedStageAuditTests__test_unaccounted_stage_is_rejected(self) {
+    # py-assign: plan, status = make_ledger()
+    vary _tmp_assign := make_ledger()
+    make plan := _tmp_assign[0]
+    make status := _tmp_assign[1]
+    # py-assign: plan['model_progress'][0]['not_started_stage_range'] = [14, 114]
+    change _tmp_assign := [14, 114]
+    # py-assign: status['model_progress'][0]['not_started_stage_range'] = [14, 114]
+    change _tmp_assign := [14, 114]
+    make report := validate_execution_ledger(plan, status)
+    make _ := self["assertTrue"](any("('does not account for stage ordinals' in error for error in report['errors'])"))
+}
+
+craft K3ExtendedStageAuditTests__test_stale_aggregate_summary_is_rejected(self) {
+    # py-assign: plan, status = make_ledger()
+    vary _tmp_assign := make_ledger()
+    make plan := _tmp_assign[0]
+    make status := _tmp_assign[1]
+    # py-assign: status['completion_summary']['completed_cells'] = 151
+    change _tmp_assign := 151
+    make report := validate_execution_ledger(plan, status)
+    make _ := self["assertTrue"](any("('completed_cells must be 150' in error for error in report['errors'])"))
+}
+
+craft K3ExtendedStageAuditTests__test_plan_and_snapshot_cannot_disagree(self) {
+    # py-assign: plan, status = make_ledger()
+    vary _tmp_assign := make_ledger()
+    make plan := _tmp_assign[0]
+    make status := _tmp_assign[1]
+    # py-assign: status['model_progress'][0]['proof_status'] = 'proved'
+    change _tmp_assign := "proved"
+    make report := validate_execution_ledger(plan, status)
+    make _ := self["assertTrue"](any("('differs between plan and status snapshot' in error for error in report['errors'])"))
+}
+
+craft K3ExtendedStageAuditTests__test_next_stage_must_match_first_open_ordinal(self) {
+    # py-assign: plan, status = make_ledger()
+    vary _tmp_assign := make_ledger()
+    make plan := _tmp_assign[0]
+    make status := _tmp_assign[1]
+    # py-assign: plan['model_progress'][0]['next_stage_id'] = 'K3-ETM-S014'
+    change _tmp_assign := "K3-ETM-S014"
+    # py-assign: status['model_progress'][0]['next_stage_id'] = 'K3-ETM-S014'
+    change _tmp_assign := "K3-ETM-S014"
+    make report := validate_execution_ledger(plan, status)
+    make _ := self["assertTrue"](any("('next_stage_id' in error for error in report['errors'])"))
+}
+
+craft K3ExtendedStageAuditTests__test_proof_status_is_not_inferred_from_completed_intake(self) {
+    # py-assign: plan, status = make_ledger()
+    vary _tmp_assign := make_ledger()
+    make plan := _tmp_assign[0]
+    make status := _tmp_assign[1]
+    make report := validate_execution_ledger(plan, status)
+    make _ := self["assertEqual"](report["completed_cells"], 150)
+    make _ := self["assertEqual"](report["proven_models"], 0)
+    make _ := self["assertFalse"](report["mathematical_proof_claimed"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

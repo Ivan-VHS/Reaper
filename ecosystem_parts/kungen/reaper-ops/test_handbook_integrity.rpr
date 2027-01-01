@@ -1,0 +1,21 @@
+import "handbook_integrity.rpr" as handbook
+
+make entries := [
+    ["kihon.basics", "kihon", "authored", [], ["asset.cover"]],
+    ["history.reference", "history", "sourced", ["source.book.1"], ["asset.diagram"]]
+]
+make source_ids := ["source.book.1"]
+make asset_ids := ["asset.cover", "asset.diagram"]
+make audit := handbook["audit_handbook"](entries, source_ids, asset_ids)
+assert(audit["status"] == true, "complete handbook references accepted")
+
+make curriculum := handbook["validate_curriculum"]([
+    ["kihon", []],
+    ["kata", ["kihon"]],
+    ["bunkai", ["kata"]]
+])
+assert(curriculum["references_valid"] == true, "curriculum prerequisites resolve")
+
+make unsafe_entry := [["claim", "history", "official_certification", [], []]]
+make unsafe := handbook["audit_handbook"](unsafe_entry, [], [])
+assert(size(unsafe["unsupported_authority_claims"]) == 1, "handbook does not claim certification authority")

@@ -1,0 +1,67 @@
+# Converted from Python: tools/validate_live_humanizer_catalog.py
+# Target language: Reaper (.rpr)
+
+# Validate the checked-in live humanizer descriptor catalog.
+# py-import: from __future__ import annotations
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make CATALOG := ((ROOT / "src") / "live_humanizer_catalog.inc")
+make EXPECTED_COUNT := 133
+make ROW := re["compile"]("^\\s*\\{(?P<id>\\d+)u,\\s*\"(?P<slug>[^\"]+)\",\\s*\"(?P<name>[^\"]+)\",\\s*\"[^\"]*\",\\s*LiveHumanizerFamily::[A-Za-z_][A-Za-z0-9_]*,\\s*\\{(?P<values>[^}]+)\\}\\},?\\s*$")
+make FLOAT := re["compile"]("^-?(?:\\d+\\.\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?f$")
+make INTEGER_FLOAT_SUFFIX := re["compile"]("(?<![A-Za-z0-9_.])-?\\d+f\\b")
+craft main() {
+    if (not CATALOG["is_file"]()) {
+        emit "missing catalog: " ++ text(CATALOG)
+        yield 1
+    }
+    make text := CATALOG["read_text"]("utf-8")
+    make invalid := INTEGER_FLOAT_SUFFIX["findall"](text)
+    if invalid {
+        emit ("invalid C++ float literals (add a decimal point): " + ", "["join"](invalid[slice_range(0, 12)]))
+        yield 1
+    }
+    make rows := []
+    make malformed := []
+    each _item in enumerate(text["splitlines"](), 1) {
+        if (not line["strip"]()) {
+            continue
+        }
+        make match_py := ROW["fullmatch"](line)
+        if (match_py == nothing) {
+            make _ := malformed["append"](line_number)
+            continue
+        }
+        make values := "[value.strip() for value in match.group('values').split(',')]"
+        if ((len(values) != 5) or any("(FLOAT.fullmatch(value) is None for value in values)")) {
+            emit "line " ++ text(line_number) ++ ": expected five valid float parameters"
+            yield 1
+        }
+        make _ := rows["append"]([int(match_py["group"]("id")), match_py["group"]("slug")])
+    }
+    if malformed {
+        emit "malformed catalog rows at lines: " ++ text(malformed[slice_range(0, 12)])
+        yield 1
+    }
+    if (len(rows) != EXPECTED_COUNT) {
+        emit "expected " ++ text(EXPECTED_COUNT) ++ " descriptors, found " ++ text(len(rows))
+        yield 1
+    }
+    if ("[row[0] for row in rows]" != list(range(1, (EXPECTED_COUNT + 1)))) {
+        emit "descriptor ids must be unique and contiguous from 1 to 133"
+        yield 1
+    }
+    make slugs := "[row[1] for row in rows]"
+    if (len(set(slugs)) != len(slugs)) {
+        emit "descriptor slugs must be unique"
+        yield 1
+    }
+    emit "live humanizer catalog: " ++ text(len(rows)) ++ " descriptors, 5 valid float parameters each"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

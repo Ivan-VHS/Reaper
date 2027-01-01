@@ -1,0 +1,219 @@
+# Runtime Capability Completion (RCC) v1.
+# This is a Reaper decision contract, not a code generator or module loader.
+# Runtime activation is restricted to verified, user-approved user-space modules.
+
+export craft contract_synthesis_decision(required_evidence, observed_evidence) {
+    when kind(required_evidence) != "list" or kind(observed_evidence) != "list" {
+        yield "invalid"
+    }
+    each required in required_evidence {
+        when kind(required) != "text" or required == "" {
+            yield "invalid"
+        }
+        vary found := false
+        each observed in observed_evidence {
+            when observed == required {
+                change found := true
+            }
+        }
+        when not found {
+            yield "clarification-required"
+        }
+    }
+    yield "synthesize-contract"
+}
+
+export craft gap_decision(feature_state, contract_complete, synthesis_inputs_complete, dependencies_ready, hardware_supported) {
+    when kind(feature_state) != "text" or
+         kind(contract_complete) != "boolean" or
+         kind(synthesis_inputs_complete) != "boolean" or
+         kind(dependencies_ready) != "boolean" or
+         kind(hardware_supported) != "boolean" {
+        yield "invalid"
+    }
+    when feature_state != "implemented" and
+         feature_state != "partial" and
+         feature_state != "specified" and
+         feature_state != "missing" {
+        yield "reject-unknown-state"
+    }
+    when not hardware_supported {
+        yield "unsupported-hardware"
+    }
+    when not dependencies_ready {
+        yield "wait-for-dependency"
+    }
+    when feature_state == "implemented" {
+        yield "use-existing"
+    }
+    when not contract_complete and synthesis_inputs_complete {
+        yield "synthesize-contract"
+    }
+    when not contract_complete {
+        yield "clarification-required"
+    }
+    yield "complete-userland-gap"
+}
+
+export craft control_set_supported(advertised_controls, requested_controls) {
+    when kind(advertised_controls) != "list" or kind(requested_controls) != "list" {
+        yield false
+    }
+    each requested in requested_controls {
+        when kind(requested) != "text" or requested == "" {
+            yield false
+        }
+        vary found := false
+        each available in advertised_controls {
+            when available == requested {
+                change found := true
+            }
+        }
+        when not found {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft module_admission(
+    layer,
+    contract_valid,
+    abi_valid,
+    provenance_valid,
+    sandbox_passed,
+    capability_granted,
+    tests_passed,
+    rollback_ready,
+    resource_budget_ok,
+    user_approved
+) {
+    when kind(layer) != "text" or
+         kind(contract_valid) != "boolean" or
+         kind(abi_valid) != "boolean" or
+         kind(provenance_valid) != "boolean" or
+         kind(sandbox_passed) != "boolean" or
+         kind(capability_granted) != "boolean" or
+         kind(tests_passed) != "boolean" or
+         kind(rollback_ready) != "boolean" or
+         kind(resource_budget_ok) != "boolean" or
+         kind(user_approved) != "boolean" {
+        yield ["deny", "invalid-input"]
+    }
+    when layer != "userland" {
+        yield ["deny", "privileged-layer-requires-reviewed-release"]
+    }
+    when not contract_valid {
+        yield ["deny", "contract-invalid"]
+    }
+    when not abi_valid {
+        yield ["deny", "abi-incompatible"]
+    }
+    when not provenance_valid {
+        yield ["deny", "artifact-provenance-invalid"]
+    }
+    when not sandbox_passed {
+        yield ["deny", "sandbox-check-failed"]
+    }
+    when not capability_granted {
+        yield ["deny", "required-capability-not-granted"]
+    }
+    when not tests_passed {
+        yield ["deny", "verification-failed"]
+    }
+    when not rollback_ready {
+        yield ["deny", "rollback-not-ready"]
+    }
+    when not resource_budget_ok {
+        yield ["deny", "resource-budget-exceeded"]
+    }
+    when not user_approved {
+        yield ["awaiting-approval", "explicit-user-approval-required"]
+    }
+    yield ["stage", "userland-module"]
+}
+
+export craft next_state(current_state, event) {
+    when current_state == "requested" and event == "resolve" {
+        yield "resolving"
+    }
+    when current_state == "requested" and event == "cancel" {
+        yield "cancelled"
+    }
+    when current_state == "resolving" and event == "reuse" {
+        yield "reused"
+    }
+    when current_state == "resolving" and event == "synthesize-contract" {
+        yield "contracting"
+    }
+    when current_state == "resolving" and event == "generate" {
+        yield "generating"
+    }
+    when current_state == "resolving" and event == "block" {
+        yield "blocked"
+    }
+    when current_state == "resolving" and event == "cancel" {
+        yield "cancelled"
+    }
+    when current_state == "contracting" and event == "contract-ready" {
+        yield "generating"
+    }
+    when current_state == "contracting" and event == "needs-clarification" {
+        yield "awaiting-clarification"
+    }
+    when current_state == "contracting" and event == "contract-invalid" {
+        yield "blocked"
+    }
+    when current_state == "contracting" and event == "cancel" {
+        yield "cancelled"
+    }
+    when current_state == "awaiting-clarification" and event == "supply-evidence" {
+        yield "contracting"
+    }
+    when current_state == "awaiting-clarification" and event == "cancel" {
+        yield "cancelled"
+    }
+    when current_state == "generating" and event == "build" {
+        yield "building"
+    }
+    when current_state == "generating" and event == "fail" {
+        yield "blocked"
+    }
+    when current_state == "generating" and event == "cancel" {
+        yield "cancelled"
+    }
+    when current_state == "building" and event == "verify" {
+        yield "verifying"
+    }
+    when current_state == "building" and event == "fail" {
+        yield "blocked"
+    }
+    when current_state == "building" and event == "cancel" {
+        yield "cancelled"
+    }
+    when current_state == "verifying" and event == "checks-passed" {
+        yield "awaiting-approval"
+    }
+    when current_state == "verifying" and event == "checks-failed" {
+        yield "blocked"
+    }
+    when current_state == "verifying" and event == "cancel" {
+        yield "cancelled"
+    }
+    when current_state == "awaiting-approval" and event == "approve" {
+        yield "staging"
+    }
+    when current_state == "awaiting-approval" and event == "deny" {
+        yield "cancelled"
+    }
+    when current_state == "staging" and event == "commit" {
+        yield "active"
+    }
+    when current_state == "staging" and event == "commit-failed" {
+        yield "rolled-back"
+    }
+    when current_state == "active" and event == "revoke" {
+        yield "rolled-back"
+    }
+    yield "reject-transition"
+}

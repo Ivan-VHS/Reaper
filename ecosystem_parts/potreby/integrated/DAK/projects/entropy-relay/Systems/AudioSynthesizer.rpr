@@ -1,0 +1,108 @@
+# Converted from C#: integrated/DAK/projects/entropy-relay/Systems/AudioSynthesizer.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Runtime.InteropServices;
+
+# cs: namespace EntropyRelay.Systems;
+
+# cs: public sealed class AudioSynthesizer : IDisposable
+# cs: {
+    # cs: private const uint SoundMemory = 0x0004;
+    # cs: private const uint SoundNoDefault = 0x0002;
+    # cs: private readonly bool _enabled;
+    # cs: private readonly object _playbackGate = new();
+    # cs: private volatile bool _disposed;
+
+    # cs: public AudioSynthesizer(bool enabled) => _enabled = enabled;
+
+    craft PlayPulse(accuracy) {
+    # cs: {
+        vary frequency := 78.0 + Math.Clamp(accuracy, 0f, 1f) * 168.0
+        vary duration := accuracy >= 0.82f ? 0.18 : 0.09
+        # cs: PlayTone(frequency, duration, 0.22);
+    }
+
+    craft PlayTransition(frequency) {
+
+    craft PlayTone(frequency, durationSeconds, volume) {
+    # cs: {
+        # cs: if (!_enabled || _disposed) return;
+        # cs: if (!OperatingSystem.IsWindows())
+        # cs: {
+            # cs: try { Console.Write('\a'); } catch (IOException) { }
+            yield nothing
+        }
+
+        # cs: _ = Task.Run(() =>
+        # cs: {
+            # cs: lock (_playbackGate)
+            # cs: {
+                # cs: if (_disposed) return;
+                # cs: try
+                # cs: {
+                    vary wave := BuildWave(frequency, durationSeconds, volume)
+                    vary handle := GCHandle.Alloc(wave, GCHandleType.Pinned)
+                    # cs: try
+                    # cs: {
+                        # cs: PlaySound(handle.AddrOfPinnedObject(), IntPtr.Zero, SoundMemory | SoundNoDefault);
+                    }
+                    # cs: finally
+                    # cs: {
+                        # cs: handle.Free();
+                    }
+                }
+                # cs: catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException)
+                # cs: {
+                    # The game remains fully playable when the platform audio API is absent.
+                }
+            }
+        # cs: });
+    }
+
+    craft BuildWave(frequency, durationSeconds, volume) {
+    # cs: {
+        # cs: const int sampleRate = 22050;
+        # cs: const short bitsPerSample = 16;
+        # cs: const short channels = 1;
+        vary sampleCount := Math.Max(1, (int)(sampleRate * durationSeconds))
+        vary dataLength := sampleCount * sizeof(short)
+        # cs: using var stream = new MemoryStream(44 + dataLength);
+        # cs: using var writer = new BinaryWriter(stream);
+
+        # cs: writer.Write("RIFF"u8);
+        # cs: writer.Write(36 + dataLength);
+        # cs: writer.Write("WAVE"u8);
+        # cs: writer.Write("fmt "u8);
+        # cs: writer.Write(16);
+        # cs: writer.Write((short)1);
+        # cs: writer.Write(channels);
+        # cs: writer.Write(sampleRate);
+        # cs: writer.Write(sampleRate * channels * bitsPerSample / 8);
+        # cs: writer.Write((short)(channels * bitsPerSample / 8));
+        # cs: writer.Write(bitsPerSample);
+        # cs: writer.Write("data"u8);
+        # cs: writer.Write(dataLength);
+
+        # cs: for (var index = 0; index < sampleCount; index++)
+        # cs: {
+            vary time := index / (double)sampleRate
+            vary envelope := Math.Exp(-time * (durationSeconds > 0.14 ? 8.5 : 13.0))
+            vary fundamental := Math.Sin(Math.Tau * frequency * time)
+            vary overtone := Math.Sin(Math.Tau * frequency * 2.01 * time) * 0.18
+            vary sample := Math.Clamp((fundamental + overtone) * envelope * volume, -1.0, 1.0)
+            # cs: writer.Write((short)(sample * short.MaxValue));
+        }
+
+        yield stream.ToArray()
+    }
+
+    # cs: [DllImport("winmm.dll", SetLastError = true)]
+    # cs: [return: MarshalAs(UnmanagedType.Bool)]
+    # cs: private static extern bool PlaySound(IntPtr sound, IntPtr module, uint flags);
+
+    craft Dispose() {
+    # cs: {
+        # cs: _disposed = true;
+    }
+}
+}}}}}

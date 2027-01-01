@@ -1,0 +1,18 @@
+# NOI VISUAL LAB — OPlague-owned codec/filter evidence and visual pipeline
+
+export craft visual_lab_function(media, preferences, driver_report) {
+    yield {
+        "schema": "noi.visual-lab-function.v1",
+        "owner": "OPlague",
+        "stages": [
+            "field_reconstruction", "source_cleanup", "bounded_mods",
+            "optical_character", "3D_LUT", "focus_peaking", "scale_and_color"
+        ],
+        "scopes": ["RGB_histogram", "luma_waveform", "vectorscope"],
+        "gpu": "negotiate_only_after_driver_evidence",
+        "shader_policy": "FFplay_has_no_MPV_GLSL_FBO_hooks",
+        "AI": "optional_local_noi.ai-scale.v1_provider",
+        "HDR": "preserve_source_metadata_when_supported",
+        "unknown_capabilities_fail_closed": true
+    }
+}

@@ -1,0 +1,148 @@
+# Converted from Python: tools/validate_system_program_catalog.py
+# Target language: Reaper (.rpr)
+
+# Validate the 563-entry Duck userland catalogue and its Reaper source of truth.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from collections import Counter
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from jsonschema import Draft202012Validator
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make CATALOG_PATH := ((ROOT / "catalogs") / "system-programs.v1.json")
+make PACKAGED_PATH := (((((ROOT / "rootfs") / "usr") / "share") / "duck") / "system-programs.v1.json")
+make SCHEMA_PATH := ((ROOT / "schemas") / "system-programs.v1.schema.json")
+make SOURCE_PATH := (((ROOT / "DAK") / "userland") / "system_programs.rpr")
+make POLICY_PATH := ((ROOT / "distribution") / "system-programs-policy.v1.json")
+make BROKER_PATH := (((ROOT / "dak") / "system_programs") / "broker.py")
+make HOOK_PATH := (((ROOT / "packaging") / "live-build") / "0500-install-dak.hook.chroot")
+make BUILD_SCRIPT_PATH := ((ROOT / "tools") / "build-live-image.sh")
+make ROW := re["compile"]("^\\s*\\[\"(SYS-[0-9]{3})\", \"([^\"]+)\", \"([^\"]+)\", \"([^\"]+)\", \"([^\"]+)\", (true|false), \"([^\"]+)\"\\],\\s*$", re["MULTILINE"])
+craft read_json(path) {
+    yield json["loads"](path["read_text"]("utf-8"))
+}
+
+craft source_programs() {
+    make source_text := SOURCE_PATH["read_text"]("utf-8")
+    make records := []
+    each match_py in ROW["finditer"](source_text) {
+        # py-assign: program_id, name, category, capability, mode, privileged, summary = match.groups()
+        vary _tmp_assign := match_py["groups"]()
+        make program_id := _tmp_assign[0]
+        make name := _tmp_assign[1]
+        make category := _tmp_assign[2]
+        make capability := _tmp_assign[3]
+        make mode := _tmp_assign[4]
+        make privileged := _tmp_assign[5]
+        make summary := _tmp_assign[6]
+        make _ := records["append"]({"id": program_id, "name": name, "category": category, "capability": capability, "mode": mode, "privileged": (privileged == "true"), "summary": summary})
+    }
+    yield records
+}
+
+craft validate() {
+    make errors := []
+    # py-try
+    make catalog := read_json(CATALOG_PATH)
+    make packaged := read_json(PACKAGED_PATH)
+    make schema := read_json(SCHEMA_PATH)
+    make source := source_programs()
+    make policy := read_json(POLICY_PATH)
+    # py-except (OSError, json.JSONDecodeError)
+    yield ["cannot load catalogue inputs: " ++ text(exc)]
+    # py-try
+    make _ := Draft202012Validator["check_schema"](schema)
+    make _ := errors["extend"]("(f'catalogue schema: {error.message}' for error in Draft202012Validator(schema).iter_errors(catalog))")
+    # py-except Exception
+    make _ := errors["append"]("invalid JSON Schema: " ++ text(exc))
+    make programs := pick(isinstance(catalog, dict), catalog["get"]("programs", []), [])
+    if (catalog != packaged) {
+        make _ := errors["append"]("rootfs package manifest differs from source catalogue")
+    }
+    if ((catalog["get"]("count") != 563) or (len(programs) != 563)) {
+        make _ := errors["append"]("expected exactly 563 applets, got " ++ text(len(programs)))
+    }
+    if (len(source) != 563) {
+        make _ := errors["append"]("expected exactly 563 Reaper source rows, got " ++ text(len(source)))
+    }
+    if (source != programs) {
+        make _ := errors["append"]("Reaper descriptor rows and JSON catalogue differ")
+    }
+    make names := "[item.get('name') for item in programs if isinstance(item, dict)]"
+    make ids := "[item.get('id') for item in programs if isinstance(item, dict)]"
+    if (len(names) != len(set(names))) {
+        make _ := errors["append"]("program names are not unique")
+    }
+    if (len(ids) != len(set(ids))) {
+        make _ := errors["append"]("program IDs are not unique")
+    }
+    make expected_ids := "[f'SYS-{index:03d}' for index in range(1, 564)]"
+    if (ids != expected_ids) {
+        make _ := errors["append"]("IDs must be contiguous from SYS-001 through SYS-563")
+    }
+    make expected_counts := dict(Counter("(item.get('category') for item in programs if isinstance(item, dict))"))
+    if (catalog["get"]("category_counts") != expected_counts) {
+        make _ := errors["append"]("category_counts does not match the catalogue")
+    }
+    make native := "{item.get('name') for item in programs if item.get('mode') == 'reaper-native'}"
+    if (native != ["true", "false", "help", "version"]) {
+        make _ := errors["append"]("unexpected builtin set: " ++ text(sorted(native)))
+    }
+    if any("(item.get('privileged') and item.get('mode') == 'reaper-native' for item in programs)") {
+        make _ := errors["append"]("privileged commands cannot be direct Reaper builtins")
+    }
+    if ((not isinstance(policy, dict)) or (policy["get"]("schema") != "duck.system-programs-policy/v1")) {
+        make _ := errors["append"]("default image policy schema is missing or invalid")
+    } else {
+        make privileged_commands := policy["get"]("privileged_commands", [])
+        make allowed_capabilities := policy["get"]("allowed_capabilities", [])
+        if ((policy["get"]("allow_privileged") != false) or (privileged_commands != [])) {
+            make _ := errors["append"]("image policy must keep privileged commands disabled by default")
+        }
+        make expected_caps := sorted("{item.get('capability') for item in programs if not item.get('privileged')}")
+        if (sorted(allowed_capabilities) != expected_caps) {
+            make _ := errors["append"]("default policy capabilities do not match non-privileged catalogue entries")
+        }
+    }
+    # py-try
+    make broker_text := BROKER_PATH["read_text"]("utf-8")
+    make hook_text := HOOK_PATH["read_text"]("utf-8")
+    make build_text := BUILD_SCRIPT_PATH["read_text"]("utf-8")
+    make pyproject_text := (ROOT / "pyproject.toml")["read_text"]("utf-8")
+    if ((not ("shell=False" in broker_text)) or (not ("subprocess.run(" in broker_text))) {
+        make _ := errors["append"]("host broker must use direct argv subprocess execution")
+    }
+    if (not ("duck-system" in pyproject_text)) {
+        make _ := errors["append"]("duck-system console entry point is missing from pyproject.toml")
+    }
+    if ((not ("system-programs.v1.json" in hook_text)) or (not ("/usr/local/bin/duck-system" in hook_text))) {
+        make _ := errors["append"]("live rootfs hook does not install the catalogue and applet links")
+    }
+    if ((not ("dak.list.chroot" in build_text)) or (not ("0500-install-dak.hook.chroot" in build_text))) {
+        make _ := errors["append"]("live image builder does not use the current DAK package list and hook")
+    }
+    if (("duckos.list.chroot" in build_text) or ("0500-install-duckos.hook.chroot" in build_text)) {
+        make _ := errors["append"]("live image builder still references missing legacy DuckOS packaging files")
+    }
+    # py-except OSError
+    make _ := errors["append"]("host broker or live image packaging input is missing: " ++ text(exc))
+    yield errors
+}
+
+craft main() {
+    make errors := validate()
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    emit "Validated 563 Duck applets, Reaper/rootfs parity, host broker, least-privilege policy and live-image wiring."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,72 @@
+# Reaper migration surface catalog v1.
+# The machine-readable JSON registry remains the interchange manifest.
+# This module provides the executable Reaper-side policy view.
+# Lookup accepts one canonical file extension or an exact filename token.
+
+craft migration_surface_catalog() {
+    yield [
+        ["python", "executable_source", [".py"], [], "translate_to_reaper", false],
+        ["c", "executable_source", [".c", ".h"], [], "translate_to_reaper", false],
+        ["cpp", "executable_source", [".cc", ".cpp", ".cxx", ".hh", ".hpp", ".hxx", ".h"], [], "translate_to_reaper", false],
+        ["csharp", "executable_source", [".cs"], [], "translate_to_reaper", false],
+        ["javascript", "executable_source", [".js", ".mjs", ".cjs"], [], "translate_to_reaper", false],
+        ["typescript", "executable_source", [".ts", ".tsx"], [], "translate_to_reaper", false],
+        ["rust", "executable_source", [".rs"], [], "translate_to_reaper", false],
+        ["go", "executable_source", [".go"], [], "translate_to_reaper", false],
+        ["java", "executable_source", [".java"], [], "translate_to_reaper", false],
+        ["kotlin", "executable_source", [".kt", ".kts"], [], "translate_to_reaper", false],
+        ["swift", "executable_source", [".swift"], [], "translate_to_reaper", false],
+        ["php", "executable_source", [".php"], [], "translate_to_reaper", false],
+        ["ruby", "executable_source", [".rb"], [], "translate_to_reaper", false],
+        ["lua", "executable_source", [".lua"], [], "translate_to_reaper", false],
+        ["zig", "executable_source", [".zig"], [], "translate_to_reaper", false],
+        ["haskell", "executable_source", [".hs", ".lhs"], [], "translate_to_reaper", false],
+        ["erlang", "executable_source", [".erl", ".hrl"], [], "translate_to_reaper", false],
+        ["elixir", "executable_source", [".ex", ".exs"], [], "translate_to_reaper", false],
+        ["sql", "query_source", [".sql"], [], "reaper_query_contract", false],
+        ["bash", "executable_source", [".sh", ".bash"], [], "translate_to_reaper", false],
+        ["powershell", "executable_source", [".ps1", ".psm1", ".psd1"], [], "translate_to_reaper", false],
+        ["assembly", "target_artifact", [".s", ".S", ".asm"], [], "emit_target_artifact", false],
+        ["html", "document_format", [".html", ".htm"], [], "preserve_and_parse", false],
+        ["css", "style_format", [".css"], [], "preserve_and_parse", false],
+        ["json", "data_format", [".json"], [], "preserve_and_parse", false],
+        ["yaml", "data_format", [".yaml", ".yml"], [], "preserve_and_parse", false],
+        ["markdown", "document_format", [".md", ".markdown"], [], "preserve_and_parse", false],
+        ["dockerfile", "build_descriptor", [], ["Dockerfile"], "preserve_and_parse", false],
+        ["malbolge", "esoteric_source", [".mb"], [], "bounded_compatibility_vm", false]
+    ]
+}
+
+craft migration_surface_lookup(token) {
+    vary matches := []
+    each surface in migration_surface_catalog() {
+        each extension in surface[2] {
+            when extension == token {
+                change matches := push(matches, surface[0])
+            }
+        }
+        each filename in surface[3] {
+            when filename == token {
+                change matches := push(matches, surface[0])
+            }
+        }
+    }
+    yield matches
+}
+
+craft migration_surface_find(language_id) {
+    each surface in migration_surface_catalog() {
+        when surface[0] == language_id {
+            yield surface
+        }
+    }
+    yield []
+}
+
+craft migration_surface_execution_enabled(language_id) {
+    make surface := migration_surface_find(language_id)
+    when size(surface) == 0 {
+        yield false
+    }
+    yield surface[5]
+}

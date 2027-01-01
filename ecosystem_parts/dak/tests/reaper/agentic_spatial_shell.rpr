@@ -1,0 +1,93 @@
+import "../../policy/specs/ui/agentic_spatial_shell.rpr" as shell
+import "../../policy/specs/input/spatial.rpr" as input
+
+make surface := ["surface-1", "files", 2, 45, "user_session", true]
+assert(shell["ephemeral_surface_valid"](surface), "ephemeral surface is bounded and scoped")
+assert(not shell["ephemeral_surface_valid"](["surface-2", "files", 9, 45, "user_session", true]), "ephemeral actions are capped")
+assert(shell["entropy_surface_disposition"](40, false, false, true) == "quiet-with-search-access", "unused controls recede but remain discoverable")
+assert(shell["entropy_surface_disposition"](90, true, false, true) == "retain-visible", "pinned controls never decay")
+
+make plan := ["dak.intent-plan.v1", "release-plan", 3, true, true, true, 12]
+assert(shell["intent_plan_valid"](plan), "preview plan is valid")
+assert(shell["intent_plan_decision"](plan, 12, true) == "require-explicit-human-approval", "preview is not execution")
+assert(shell["intent_plan_decision"](plan, 13, true) == "deny-stale-plan", "changed context invalidates preview")
+assert(shell["intent_approval_decision"](plan, 12, true, false) == "deny-user-approval", "agent needs explicit approval")
+assert(shell["intent_approval_decision"](plan, 12, true, true) == "dispatch-approved-local-plan", "approved local plan dispatches")
+
+make snapshot := ["dak.semantic-workspace.v1", "local-owner-1", "main", 12, 1000, false, false]
+assert(shell["semantic_snapshot_valid"](snapshot), "UI-only semantic snapshot is valid")
+assert(not shell["semantic_snapshot_valid"](["dak.semantic-workspace.v1", "local-owner-1", "main", 12, 1000, true, false]), "external resources are excluded")
+assert(shell["semantic_restore_decision"](snapshot, "local-owner-1", true, true) == "restore-local-semantic-state", "same-owner restore is admitted")
+assert(shell["semantic_restore_decision"](snapshot, "other-owner", true, true) == "deny-owner-mismatch", "cross-owner restore is denied")
+
+assert(shell["universal_rollback_decision"](true, true, true, true) == "dispatch-rollback-to-owning-service", "rollback remains service-owned")
+assert(shell["universal_rollback_decision"](false, true, true, true) == "deny-nonreversible-operation", "irreversible operation cannot be rolled back")
+
+assert(shell["privacy_flow_decision"](["workspace", "local-index", true, true, true, "user_session"]) == "allow-declared-local-flow", "declared local flow requires consent and capability")
+assert(shell["privacy_flow_decision"](["clipboard", "remote-network", true, true, true, "user_session"]) == "deny-external-transfer", "remote transfer is denied")
+assert(shell["privacy_flow_decision"](["microphone", "local-agent", true, false, true, "user_session"]) == "deny-by-default", "sensor access needs explicit consent")
+
+assert(shell["gaze_activation_decision"]([false, "button-1", 900, 0.99, true, false]) == "deny-no-consent", "gaze is opt-in")
+assert(shell["gaze_activation_decision"]([true, "button-1", 300, 0.99, true, false]) == "deny-dwell-threshold", "brief gaze cannot activate")
+assert(shell["gaze_activation_decision"]([true, "button-1", 900, 0.5, true, false]) == "deny-low-confidence", "low confidence gaze is rejected")
+assert(shell["gaze_activation_decision"]([true, "button-1", 900, 0.99, true, false]) == "require-independent-confirmation", "gaze only focuses")
+assert(shell["ambient_anchor_valid"](["anchor-1", "physical-object", "local-owner-1", true, true]), "physical anchor needs local adapter")
+assert(not shell["ambient_anchor_valid"](["anchor-1", "physical-object", "local-owner-1", false, true]), "remote spatial anchor is rejected")
+
+assert(shell["haptic_feedback_decision"](false, true, 0.5, "user_session") == "fallback-visual-feedback", "missing haptic hardware falls back visually")
+assert(shell["haptic_feedback_decision"](true, false, 0.5, "user_session") == "deny-no-consent", "haptics require opt-in")
+
+make pipeline := ["downloads", "document", "previewer", "document", true, true, true]
+assert(shell["pipeline_descriptor_valid"](pipeline), "typed local pipeline is valid")
+assert(shell["pipeline_execution_decision"](pipeline) == "dispatch-approved-local-pipeline", "approved reversible pipeline dispatches")
+assert(not shell["pipeline_descriptor_valid"](["downloads", "document", "previewer", "image", true, true, true]), "type mismatch is rejected")
+
+make capsule := ["build-1", "running", 75, true, true, true]
+assert(shell["process_capsule_valid"](capsule), "process capsule carries bounded progress")
+assert(shell["process_capsule_action"](capsule, "pause", true, false) == "dispatch-pause-to-process-owner", "running owner can pause")
+assert(shell["process_capsule_action"](capsule, "cancel", true, false) == "deny-invalid-capsule-transition", "cancellation is confirmed")
+
+assert(shell["adaptive_render_profile_valid"]([true, false, 30, true, 0.8]), "reduced motion uses bounded rendering")
+assert(not shell["adaptive_render_profile_valid"]([true, false, 60, true, 0.8]), "reduced motion caps optional frame rate")
+assert(shell["optical_surface_decision"](["glass", true, false, 4.5]) == "allow-bounded-optical-material", "glass preserves readable opaque fallback")
+assert(shell["optical_surface_decision"](["glass", false, false, 7]) == "deny-no-opaque-fallback", "transparency without fallback is denied")
+assert(shell["optical_surface_decision"](["glass", true, true, 7]) == "render-opaque-reduced-effect", "reduced effects use opaque surfaces")
+
+
+# Remaining concept contracts: morphing surfaces, semantic layer, clipboard and continuity.
+assert(shell["liquid_app_surface_decision"]("video-editor", 3, true, true, true) == "show-task-scoped-application-surface", "application morphing is scoped to the selected task")
+assert(shell["liquid_app_surface_decision"]("video-editor", 3, false, true, true) == "deny-context-mismatch", "morphing cannot guess an unrelated target")
+assert(shell["semantic_binding_valid"](["node-1", "button", "Сохранить", true, true]), "human and machine semantic projections are linked")
+assert(not shell["semantic_binding_valid"](["node-1", "button", "", true, true]), "semantic action requires accessible label")
+assert(shell["anticipatory_clipboard_decision"](["clip-1", false, true, 1024, true], true, true, false) == "suggestion-only-no-autopaste", "clipboard anticipation never pastes automatically")
+assert(shell["anticipatory_clipboard_decision"](["clip-2", true, true, 1024, true], true, true, true) == "deny-sensitive-clipboard-item", "sensitive clipboard data is excluded")
+assert(shell["anticipatory_clipboard_decision"](["clip-1", false, true, 1024, true], true, true, true) == "allow-explicit-local-paste", "explicit local paste is allowed")
+make handoff := ["device-tablet", "device-desktop", true, false, false]
+assert(shell["cross_device_handoff_decision"](handoff, true, true, true) == "dispatch-minimal-state-handoff", "same-owner encrypted handoff transfers minimal state")
+assert(shell["cross_device_handoff_decision"](handoff, false, true, true) == "deny-owner-mismatch", "cross-owner handoff is denied")
+assert(shell["quiet_mode_decision"](true, true, true, false) == "defer-secondary-notification", "opted-in focus mode defers secondary notices")
+assert(shell["quiet_mode_decision"](true, true, true, true) == "deliver-critical-notification", "critical notice bypasses quiet mode")
+assert(shell["ambient_light_profile_valid"]([300, 5200, 7, 65, true]), "consented ambient-light profile is bounded")
+assert(not shell["ambient_light_profile_valid"]([300, 5200, 2, 65, true]), "ambient adaptation cannot violate minimum contrast")
+make ghost := ["agent-1", "running", 4, 2, true, true, true]
+assert(shell["agent_ghost_state_valid"](ghost), "agent ghost state is visible, local and cancellable")
+assert(not shell["agent_ghost_state_valid"](["agent-1", "running", 4, 2, true, false, true]), "agent cursor cannot hide cancellation affordance")
+assert(shell["live_data_flow_aura_decision"](false, true, true, 3) == "show-declared-flows-only", "unavailable native audit adapter is not represented as live")
+assert(shell["live_data_flow_aura_decision"](true, false, true, 3) == "unknown-unverifiable-flow", "unverified live audit is not displayed")
+assert(shell["live_data_flow_aura_decision"](true, true, true, 3) == "show-verified-live-flow", "only current verified telemetry may be displayed")
+assert(shell["perceptual_profile_valid"]([125, 80, 25, true, false]), "perceptual comfort profile is valid")
+assert(not shell["perceptual_profile_valid"]([125, 80, 75, true, false]), "reduce-motion profile caps motion intensity")
+assert(shell["temporal_depth_decision"](true, true, true, 12) == "restore-confirmed-time-layer", "confirmed time layer restores local state")
+assert(shell["temporal_depth_decision"](true, true, false, 12) == "preview-time-layer-only", "timeline selection remains a preview until confirmed")
+
+# Gaze can focus, never activate; a separate opt-in pinch is required.
+make gaze := ["gaze", "sensor-1", "target-1", 10, 20, 0.9, 0.95, 1000, "local", true]
+make gaze_no_consent := ["gaze", "sensor-1", "target-1", 10, 20, 0.9, 0.95, 1000, "local", false]
+make pinch := ["pinch", "sensor-1", "target-1", 10, 20, 0.9, 0.95, 1001, "local", true]
+assert(input["input_event_valid"](gaze), "consented gaze sample is valid")
+assert(not input["input_event_valid"](gaze_no_consent), "gaze input requires opt-in")
+assert(input["resolve_spatial_intent"](gaze, "activate", "") == ["focus-only", "target-1"], "gaze only moves focus")
+assert(input["resolve_spatial_intent"](pinch, "activate", "") == ["dispatch", "activate", "target-1"], "separate pinch gesture may confirm intent")
+assert(not input["input_source_allowed"]("camera"), "unregistered sensor sources are rejected")
+
+emit "DAK_AGENTIC_SPATIAL_SHELL_V1:PASS"

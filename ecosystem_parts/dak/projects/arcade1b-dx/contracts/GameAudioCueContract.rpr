@@ -1,0 +1,76 @@
+# Converted from C#: projects/arcade1b-dx/contracts/GameAudioCueContract.cs
+# Target language: Reaper (.rpr)
+
+# cs: namespace Arcade1B.Contracts;
+
+# / <summary>
+# / Shared Reaper game-audio cue envelope. This contract carries intent only;
+# / the native game host validates and routes every cue to its own output backend.
+# / </summary>
+# cs: public readonly record struct ReaperGameAudioCueV1(
+    # cs: string Schema,
+    # cs: ulong Sequence,
+    # cs: ulong TickIndex,
+    # cs: uint AssetId,
+    # cs: uint EntityIndex,
+    # cs: uint EntityGeneration,
+    # cs: ushort VolumePermille,
+    # cs: short PanPermille,
+    # cs: byte Priority,
+    # cs: byte BusId,
+    # cs: bool Loop);
+
+# cs: public static class GameAudioCueContract
+# cs: {
+    # cs: public const string Schema = "reaper.game-audio-cue/v1";
+    # cs: public const uint NoEntity = uint.MaxValue;
+    # cs: public const byte MusicBus = 0;
+    # cs: public const byte AmbienceBus = 1;
+    # cs: public const byte CombatBus = 2;
+    # cs: public const byte UiBus = 3;
+    # cs: public const ulong MaxSafeTick = 9_007_199_254_740_991UL;
+
+    # cs: public static bool IsValid(
+        # cs: in ReaperGameAudioCueV1 cue,
+        # cs: uint maxEntitySlots,
+        # cs: uint maxAssetId)
+    # cs: {
+        # cs: if (cue.Schema != Schema || cue.Sequence == 0UL ||
+            # cs: cue.TickIndex > MaxSafeTick || cue.AssetId == 0U ||
+            # cs: cue.AssetId > maxAssetId || cue.VolumePermille > 1000 ||
+            # cs: cue.PanPermille < -1000 || cue.PanPermille > 1000 ||
+            # cs: cue.BusId > UiBus)
+            yield false
+
+        # cs: if (cue.EntityIndex == NoEntity)
+            yield cue.EntityGeneration == 0U
+
+        yield cue.EntityIndex < maxEntitySlots && cue.EntityGeneration != 0U
+    }
+
+    # cs: public static bool IsOrderedBatch(
+        # cs: IReadOnlyList<ReaperGameAudioCueV1> cues,
+        # cs: uint maximumCount,
+        # cs: uint maxEntitySlots,
+        # cs: uint maxAssetId)
+    # cs: {
+        # cs: if (cues is null || maximumCount == 0U || cues.Count > maximumCount)
+            yield false
+
+        # cs: ulong lastSequence = 0UL;
+        # cs: ulong lastTick = 0UL;
+        # cs: for (int index = 0; index < cues.Count; index++)
+        # cs: {
+            # cs: ReaperGameAudioCueV1 cue = cues[index];
+            # cs: if (!IsValid(cue, maxEntitySlots, maxAssetId) ||
+                # cs: cue.Sequence <= lastSequence ||
+                # cs: (index > 0 && cue.TickIndex < lastTick))
+                yield false
+
+            # cs: lastSequence = cue.Sequence;
+            # cs: lastTick = cue.TickIndex;
+        }
+
+        yield true
+    }
+}

@@ -1,0 +1,33 @@
+# Reaper-native admission, anonymity and publication policy regression checks.
+import "../reaper/operations/storm_doctrine_policy_v1.rpr" as storm
+
+assert(storm["storm_role_allowed"]("participant_a"), "neutral participant role accepted")
+assert(storm["storm_role_allowed"]("instructor"), "instructor role accepted")
+assert(not storm["storm_role_allowed"]("raijin"), "mythological persona cannot become a training role")
+assert(not storm["storm_role_allowed"]("named_student"), "named character role rejected")
+
+assert(storm["storm_claim_status_allowed"]("sourced_reference"), "sourced claim accepted")
+assert(storm["storm_claim_status_allowed"]("authorial_proposal"), "authored proposal accepted")
+assert(not storm["storm_claim_status_allowed"]("ancient_lineage"), "unsupported lineage claim rejected")
+assert(not storm["storm_claim_status_allowed"]("official_certification"), "unsupported certification claim rejected")
+
+assert(storm["storm_practice_admitted"]("solo",true,true,true,false,false,false,false,false,false,false,false), "familiar non-contact solo work admitted")
+assert(not storm["storm_practice_admitted"]("solo",true,true,false,false,false,false,false,false,false,false,false), "contact work cannot pass as solo practice")
+assert(not storm["storm_practice_admitted"]("equipment",true,true,true,false,false,false,false,true,false,true,false), "equipment practice requires instructor")
+assert(storm["storm_practice_admitted"]("equipment",true,true,true,true,false,false,false,true,false,true,false), "instructor-led bounded equipment work admitted")
+assert(not storm["storm_practice_admitted"]("partner",true,true,false,true,false,true,true,false,false,true,false), "partner practice requires explicit consent")
+assert(storm["storm_practice_admitted"]("partner",true,true,false,true,true,true,true,false,false,true,false), "consented supervised partner work admitted")
+assert(not storm["storm_practice_admitted"]("high_risk",true,true,false,true,true,true,true,false,false,true,true), "high-risk work requires mats and a separate admission")
+assert(storm["storm_practice_admitted"]("high_risk",true,true,false,true,true,true,true,false,true,true,true), "separately admitted supervised practice accepted")
+
+assert(storm["storm_visual_release_admitted"](false,false,false,true,true), "anonymous rights-reviewed visual can publish")
+assert(not storm["storm_visual_release_admitted"](true,false,false,true,true), "personification rejected")
+assert(not storm["storm_visual_release_admitted"](false,true,false,true,true), "named training character rejected")
+assert(not storm["storm_visual_release_admitted"](false,false,false,false,true), "unreviewed visual rights rejected")
+assert(not storm["storm_visual_release_admitted"](false,false,false,true,false), "non-anonymous alt text rejected")
+
+assert(storm["storm_content_release_admitted"](true,true,true,true,true,true), "reviewed content package admitted")
+assert(not storm["storm_content_release_admitted"](true,true,false,true,true,true), "safety review required")
+assert(not storm["storm_content_release_admitted"](true,true,true,false,true,true), "instructor review required")
+
+emit "KUNGEN_STORM_DOCTRINE_V1:PASS"

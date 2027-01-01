@@ -1,0 +1,108 @@
+# DIND StopMotion Core — data-driven Reaper command binding.
+import "animation_panel_data.rpr" as data
+
+export craft animation_panel_contract() {
+    yield ["dind.animation-panel.v1", 1, "StopMotion_Core", "Dock_Left", 280, "#1A1A1D", "#C5A059", 50]
+}
+
+export craft animation_group_catalog() {
+    yield data.groups
+}
+
+export craft animation_control_catalog() {
+    yield data.controls
+}
+
+export craft animation_menu_catalog() {
+    yield data.menus
+}
+
+export craft animation_menu_action_known(action_id) {
+    each menu in animation_menu_catalog() {
+        when menu[0] == action_id { yield true }
+    }
+    yield false
+}
+
+export craft animation_menu_action_spec(action_id) {
+    each menu in animation_menu_catalog() {
+        when menu[0] == action_id { yield menu }
+    }
+    yield []
+}
+
+export craft animation_control_count() {
+    yield len(animation_control_catalog())
+}
+
+export craft animation_action_spec(action_id) {
+    each item in animation_control_catalog() {
+        when item[4] == action_id { yield item }
+    }
+    yield []
+}
+
+export craft animation_action_known(action_id) {
+    yield len(animation_action_spec(action_id)) == 10
+}
+
+export craft animation_action_repeat_delay(action_id) {
+    make item := animation_action_spec(action_id)
+    when len(item) != 10 { yield 0 }
+    yield item[8]
+}
+
+export craft animation_action_confirmation_required(action_id) {
+    yield action_id == "layer.delete" or action_id == "project.save" or
+          action_id == "export.sequence" or action_id == "export.video"
+}
+
+export craft animation_panel_valid() {
+    make groups := animation_group_catalog()
+    make controls := animation_control_catalog()
+    make menus := animation_menu_catalog()
+    when len(groups) != 5 or len(controls) != 50 or len(menus) != 10 { yield false }
+
+    each group in groups {
+        when kind(group) != "list" or size(group) != 2 or
+             kind(group[0]) != "text" or kind(group[1]) != "number" { yield false }
+        vary actual_count := 0
+        each item in controls {
+            when kind(item) != "list" or size(item) != 10 { yield false }
+            when item[2] == group[0] { change actual_count := actual_count + 1 }
+        }
+        when actual_count != group[1] { yield false }
+    }
+
+    make routed_actions := []
+    each menu in menus {
+        when kind(menu) != "list" or size(menu) != 4 or
+             kind(menu[0]) != "text" or kind(menu[1]) != "text" or
+             kind(menu[2]) != "text" or kind(menu[3]) != "list" { yield false }
+        each action_id in menu[3] {
+            when not animation_action_known(action_id) { yield false }
+            each existing in routed_actions {
+                when existing == action_id { yield false }
+            }
+            change routed_actions := routed_actions + [action_id]
+        }
+    }
+    when len(routed_actions) != 50 { yield false }
+
+    each item in controls {
+        when item[0] < 1 or item[0] > 50 or
+             kind(item[1]) != "text" or size(trim(item[1])) == 0 { yield false }
+        when kind(item[3]) != "text" or kind(item[4]) != "text" or
+             kind(item[5]) != "text" or kind(item[6]) != "text" or
+             kind(item[7]) != "text" { yield false }
+        when kind(item[8]) != "number" or item[8] < 0 or item[8] > 1000 { yield false }
+        when kind(item[9]) != "text" or size(trim(item[9])) == 0 { yield false }
+        each other in controls {
+            when other[0] > item[0] and
+                 (other[1] == item[1] or other[4] == item[4] or other[5] == item[5]) {
+                yield false
+            }
+        }
+    }
+    yield true
+}

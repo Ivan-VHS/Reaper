@@ -1,0 +1,309 @@
+# Converted from Python: apps/duckcut/duckcut/model.py
+# Target language: Reaper (.rpr)
+
+# Bounded project and timeline model shared by the DuckCut host adapter.
+# py-import: from __future__ import annotations
+# py-import: from copy import deepcopy
+# py-import: from math import isfinite
+# py-import: from typing import Any, Mapping
+make PROJECT_SCHEMA := "duckcut.project.v1"
+make PROJECT_VERSION := 1
+make MAX_TRACKS := 8
+make MAX_CLIPS_PER_TRACK := 256
+make MAX_TIMELINE_SECONDS := ((24 * 60) * 60)
+make MAX_TITLE_CHARS := 500
+make ALLOWED_FPS := [24, 25, 30, 48, 50, 60]
+make ALLOWED_CONTAINERS := ["mp4", "mkv", "mov"]
+make ALLOWED_VIDEO_CODECS := ["h264", "h265", "av1"]
+make ALLOWED_AUDIO_CODECS := ["aac", "opus", "pcm_s16le"]
+make ALLOWED_PRESETS := ["ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow"]
+make ALLOWED_EFFECTS := ["brightness", "contrast", "saturation", "blur", "sharpen", "grayscale", "vignette"]
+make DEFAULT_PROJECT := {"schema": PROJECT_SCHEMA, "version": PROJECT_VERSION, "name": "Без названия", "profile": {"width": 1920, "height": 1080, "fps": 30}, "tracks": [{"id": "video-1", "kind": "video", "name": "Видео 1", "clips": []}, {"id": "video-2", "kind": "video", "name": "Видео 2", "clips": []}, {"id": "audio-1", "kind": "audio", "name": "Звук 1", "clips": []}, {"id": "audio-2", "kind": "audio", "name": "Звук 2", "clips": []}], "render": {"container": "mp4", "video_codec": "h264", "audio_codec": "aac", "crf": 20, "preset": "medium"}}
+# class ProjectError(ValueError)
+# The project or timeline violates a documented DuckCut invariant.
+craft _number(value, label, minimum, maximum) {
+    if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+        # py-stmt: raise ProjectError(f'{label} должен быть числом.')
+    }
+    make number := float(value)
+    if ((not isfinite(number)) or (number < minimum) or (number > maximum)) {
+        # py-stmt: raise ProjectError(f'{label} должен быть в диапазоне {minimum}–{maximum}.')
+    }
+    yield number
+}
+
+craft _integer(value, label, minimum, maximum) {
+    make number := _number(value, label, minimum, maximum)
+    if (not number["is_integer"]()) {
+        # py-stmt: raise ProjectError(f'{label} должен быть целым числом.')
+    }
+    yield int(number)
+}
+
+craft _text(value, label, maximum) {
+    if (not isinstance(value, str)) {
+        # py-stmt: raise ProjectError(f'{label} должен быть текстом.')
+    }
+    make result := value["strip"]()
+    if ((len(result) > maximum) or ((not allow_empty) and (not result))) {
+        make qualifier := pick(allow_empty, "не должен превышать", "должен содержать 1–")
+        # py-stmt: raise ProjectError(f'{label} {qualifier} {maximum} символов.')
+    }
+    if any("(ord(char) < 32 and char not in '\\n\\t' for char in result)") {
+        # py-stmt: raise ProjectError(f'{label} содержит управляющие символы.')
+    }
+    yield result
+}
+
+craft _clip_duration(clip) {
+    yield (float(clip["source_out"]) - float(clip["source_in"]))
+}
+
+craft validate_project(value) {
+    # Return a detached, normalized project or raise ProjectError.
+    if ((not isinstance(value, Mapping)) or (value["get"]("schema") != PROJECT_SCHEMA)) {
+        # py-stmt: raise ProjectError('Неизвестный формат проекта DuckCut.')
+    }
+    if (value["get"]("version") != PROJECT_VERSION) {
+        # py-stmt: raise ProjectError('Эта версия проекта DuckCut не поддерживается.')
+    }
+    make name := _text(value["get"]("name"), "Название проекта", 80)
+    make profile := value["get"]("profile")
+    if (not isinstance(profile, Mapping)) {
+        # py-stmt: raise ProjectError('В проекте отсутствует профиль видео.')
+    }
+    make width := _integer(profile["get"]("width"), "Ширина кадра", 320, 7680)
+    make height := _integer(profile["get"]("height"), "Высота кадра", 240, 4320)
+    if ((width % 2) or (height % 2)) {
+        # py-stmt: raise ProjectError('Ширина и высота должны быть чётными.')
+    }
+    if ((width * height) > 33177600) {
+        # py-stmt: raise ProjectError('Слишком большое разрешение кадра.')
+    }
+    make fps := _integer(profile["get"]("fps"), "Частота кадров", 24, 60)
+    if (not (fps in ALLOWED_FPS)) {
+        # py-stmt: raise ProjectError('Поддерживаются 24, 25, 30, 48, 50 или 60 кадров/с.')
+    }
+    make raw_tracks := value["get"]("tracks")
+    if ((not isinstance(raw_tracks, list)) or (not ((1 <= len(raw_tracks)) and (len(raw_tracks) <= MAX_TRACKS)))) {
+        # py-stmt: raise ProjectError(f'Количество дорожек должно быть от 1 до {MAX_TRACKS}.')
+    }
+    make tracks := []
+    make track_ids := set()
+    make clip_ids := set()
+    each _item in enumerate(raw_tracks) {
+        if (not isinstance(raw_track, Mapping)) {
+            # py-stmt: raise ProjectError(f'Дорожка {track_index + 1} имеет неверный формат.')
+        }
+        make track_id := _text(raw_track["get"]("id"), "ID дорожки", 64)
+        if (track_id in track_ids) {
+            # py-stmt: raise ProjectError('ID дорожек должны быть уникальными.')
+        }
+        make _ := track_ids["add"](track_id)
+        make kind := raw_track["get"]("kind")
+        if (not (kind in ["video", "audio"])) {
+            # py-stmt: raise ProjectError('Тип дорожки должен быть video или audio.')
+        }
+        make track_name := _text(raw_track["get"]("name"), "Название дорожки", 64)
+        make raw_clips := raw_track["get"]("clips")
+        if ((not isinstance(raw_clips, list)) or (len(raw_clips) > MAX_CLIPS_PER_TRACK)) {
+            # py-stmt: raise ProjectError(f'На одной дорожке допускается не более {MAX_CLIPS_PER_TRACK} клипов.')
+        }
+        make clips := []
+        each _item in enumerate(raw_clips) {
+            if (not isinstance(raw_clip, Mapping)) {
+                # py-stmt: raise ProjectError('Клип имеет неверный формат.')
+            }
+            make clip_id := _text(raw_clip["get"]("id"), "ID клипа", 64)
+            if (clip_id in clip_ids) {
+                # py-stmt: raise ProjectError('ID клипов должны быть уникальными во всём проекте.')
+            }
+            make _ := clip_ids["add"](clip_id)
+            make clip_kind := raw_clip["get"]("kind")
+            make allowed_kinds := pick((kind == "video"), ["video", "image"], ["audio"])
+            if (not (clip_kind in allowed_kinds)) {
+                # py-stmt: raise ProjectError(f'Тип клипа не подходит для дорожки {track_name}.')
+            }
+            make path := _text(raw_clip["get"]("path"), "Путь к медиафайлу", 4096)
+            make position := _number(raw_clip["get"]("position"), "Позиция клипа", 0, MAX_TIMELINE_SECONDS)
+            make source_in := _number(raw_clip["get"]("source_in"), "Начало исходного фрагмента", 0, MAX_TIMELINE_SECONDS)
+            make source_out := _number(raw_clip["get"]("source_out"), "Конец исходного фрагмента", 0, MAX_TIMELINE_SECONDS)
+            make duration := (source_out - source_in)
+            if ((duration <= 0) or ((position + duration) > MAX_TIMELINE_SECONDS)) {
+                # py-stmt: raise ProjectError('У клипа должна быть положительная длительность, а таймлайн не может превышать 24 часа.')
+            }
+            make volume_db := _number(raw_clip["get"]("volume_db", 0), "Громкость", (-60), 12)
+            make fade_in := _number(raw_clip["get"]("fade_in", 0), "Плавное появление", 0, duration)
+            make fade_out := _number(raw_clip["get"]("fade_out", 0), "Плавное затухание", 0, duration)
+            if ((fade_in + fade_out) > (duration + 1e-09)) {
+                # py-stmt: raise ProjectError('Сумма плавного появления и затухания не может превышать длительность клипа.')
+            }
+            make title := _text(raw_clip["get"]("title", ""), "Титр", MAX_TITLE_CHARS, true)
+            make effects_value := raw_clip["get"]("effects", [])
+            if ((not isinstance(effects_value, list)) or (len(effects_value) > 8)) {
+                # py-stmt: raise ProjectError('У клипа может быть не более 8 эффектов.')
+            }
+            make effects := []
+            each effect in effects_value {
+                if ((not isinstance(effect, Mapping)) or (not (effect["get"]("kind") in ALLOWED_EFFECTS))) {
+                    # py-stmt: raise ProjectError('Неизвестный видеоэффект.')
+                }
+                make effect_kind := str(effect["kind"])
+                # py-assign: minimum, maximum = {'brightness': (-1.0, 1.0), 'contrast': (0.0, 2.0), 'saturation': (0.0, 3.0), 'blur': (0.0, 20.0), 'sharpen': (0.0, 5.0), 'grayscale': (0.0, 1.0), 'vignette': (0.0, 1.0)}[effect_kind]
+                vary _tmp_assign := {"brightness": [(-1.0), 1.0], "contrast": [0.0, 2.0], "saturation": [0.0, 3.0], "blur": [0.0, 20.0], "sharpen": [0.0, 5.0], "grayscale": [0.0, 1.0], "vignette": [0.0, 1.0]}[effect_kind]
+                make minimum := _tmp_assign[0]
+                make maximum := _tmp_assign[1]
+                make _ := effects["append"]({"kind": effect_kind, "value": _number(effect["get"]("value", 0), "Параметр эффекта " ++ text(effect_kind), minimum, maximum)})
+            }
+            make has_audio := raw_clip["get"]("has_audio", (clip_kind == "audio"))
+            make has_video := raw_clip["get"]("has_video", (clip_kind in ["video", "image"]))
+            if ((not isinstance(has_audio, bool)) or (not isinstance(has_video, bool))) {
+                # py-stmt: raise ProjectError('Флаги аудио- и видеопотоков должны быть логическими.')
+            }
+            if ((clip_kind in ["video", "image"]) and (not has_video)) {
+                # py-stmt: raise ProjectError('Видео- или графический клип должен содержать видеопоток.')
+            }
+            if ((clip_kind == "audio") and (not has_audio)) {
+                # py-stmt: raise ProjectError('Аудиоклип должен содержать аудиопоток.')
+            }
+            make _ := clips["append"]({"id": clip_id, "kind": clip_kind, "path": path, "position": position, "source_in": source_in, "source_out": source_out, "volume_db": volume_db, "fade_in": fade_in, "fade_out": fade_out, "title": title, "effects": effects, "has_audio": has_audio, "has_video": has_video})
+        }
+        make _ := clips["sort"]("lambda clip: (clip['position'], clip['id'])")
+        make _ := tracks["append"]({"id": track_id, "kind": kind, "name": track_name, "clips": clips})
+    }
+    make render := value["get"]("render")
+    if (not isinstance(render, Mapping)) {
+        # py-stmt: raise ProjectError('В проекте отсутствуют настройки экспорта.')
+    }
+    make container := render["get"]("container", "mp4")
+    make video_codec := render["get"]("video_codec", "h264")
+    make audio_codec := render["get"]("audio_codec", "aac")
+    make preset := render["get"]("preset", "medium")
+    make crf := _integer(render["get"]("crf", 20), "Качество CRF", 0, 51)
+    if (not (container in ALLOWED_CONTAINERS)) {
+        # py-stmt: raise ProjectError('Контейнер должен быть MP4, MKV или MOV.')
+    }
+    if ((not (video_codec in ALLOWED_VIDEO_CODECS)) or (not (audio_codec in ALLOWED_AUDIO_CODECS))) {
+        # py-stmt: raise ProjectError('Выбран неподдерживаемый кодек.')
+    }
+    if (not (preset in ALLOWED_PRESETS)) {
+        # py-stmt: raise ProjectError('Неизвестный профиль скорости экспорта.')
+    }
+    if ((container in ["mp4", "mov"]) and (audio_codec == "opus")) {
+        # py-stmt: raise ProjectError('Opus можно использовать с контейнером MKV.')
+    }
+    yield {"schema": PROJECT_SCHEMA, "version": PROJECT_VERSION, "name": name, "profile": {"width": width, "height": height, "fps": fps}, "tracks": tracks, "render": {"container": container, "video_codec": video_codec, "audio_codec": audio_codec, "crf": crf, "preset": preset}}
+}
+
+craft new_project(name) {
+    make project := deepcopy(DEFAULT_PROJECT)
+    # py-assign: project['name'] = name
+    vary _tmp_assign := name
+    yield validate_project(project)
+}
+
+craft add_track(project, kind, name) {
+    # Append a bounded video/audio track with a stable, Reaper-compatible ID.
+    make checked := validate_project(project)
+    if (not (kind in ["video", "audio"])) {
+        # py-stmt: raise ProjectError('Можно добавить только видео- или аудиодорожку.')
+    }
+    if (len(checked["tracks"]) >= MAX_TRACKS) {
+        # py-stmt: raise ProjectError(f'В одном проекте допускается не более {MAX_TRACKS} дорожек.')
+    }
+    make used_ids := "{track['id'] for track in checked['tracks']}"
+    vary serial := 1
+    while (text(kind) ++ "-" ++ text(serial) in used_ids) {
+        change serial := (serial + 1)
+    }
+    vary track_name := pick(isinstance(name, str), name["strip"](), "")
+    if (not track_name) {
+        change track_name := (pick((kind == "video"), "Видео ", "Звук ") + str(serial))
+    }
+    make result := deepcopy(checked)
+    make _ := result["tracks"]["append"]({"id": text(kind) ++ "-" ++ text(serial), "kind": kind, "name": _text(track_name, "Название дорожки", 64), "clips": []})
+    yield validate_project(result)
+}
+
+craft timeline_duration(project) {
+    make checked := validate_project(project)
+    yield max("(clip['position'] + _clip_duration(clip) for track in checked['tracks'] for clip in track['clips'])", 0.0)
+}
+
+craft split_clip(project, track_id, clip_id, timeline_time) {
+    make checked := validate_project(project)
+    make at := _number(timeline_time, "Точка разреза", 0, MAX_TIMELINE_SECONDS)
+    make result := deepcopy(checked)
+    each track in result["tracks"] {
+        if (track["id"] != track_id) {
+            continue
+        }
+        each _item in enumerate(track["clips"]) {
+            if (clip["id"] != clip_id) {
+                continue
+            }
+            make relative := (at - clip["position"])
+            make duration := _clip_duration(clip)
+            if ((relative <= 0) or (relative >= duration)) {
+                # py-stmt: raise ProjectError('Точка разреза должна находиться внутри выбранного клипа.')
+            }
+            make split_source := (clip["source_in"] + relative)
+            make first := deepcopy(clip)
+            make second := deepcopy(clip)
+            # py-assign: first['source_out'] = split_source
+            vary _tmp_assign := split_source
+            # py-assign: first['fade_out'] = min(first['fade_out'], relative)
+            change _tmp_assign := min(first["fade_out"], relative)
+            # py-assign: second['id'] = f'{clip_id}-part-2'
+            change _tmp_assign := text(clip_id) ++ "-part-2"
+            make used_ids := "{item['id'] for other in result['tracks'] for item in other['clips']}"
+            if (second["id"] in used_ids) {
+                # py-stmt: raise ProjectError('ID второй части клипа уже существует в Reaper-проекте.')
+            }
+            # py-assign: second['position'] = at
+            change _tmp_assign := at
+            # py-assign: second['source_in'] = split_source
+            change _tmp_assign := split_source
+            # py-assign: second['fade_in'] = min(second['fade_in'], duration - relative)
+            change _tmp_assign := min(second["fade_in"], (duration - relative))
+            # py-assign: track['clips'][index:index + 1] = [first, second]
+            change _tmp_assign := [first, second]
+            yield validate_project(result)
+        }
+    }
+    # py-stmt: raise ProjectError('Выбранный клип не найден.')
+}
+
+craft remove_clip(project, track_id, clip_id) {
+    make result := deepcopy(validate_project(project))
+    each track in result["tracks"] {
+        if (track["id"] == track_id) {
+            make original := len(track["clips"])
+            # py-assign: track['clips'] = [clip for clip in track['clips'] if clip['id'] != clip_id]
+            vary _tmp_assign := "[clip for clip in track['clips'] if clip['id'] != clip_id]"
+            if (len(track["clips"]) == original) {
+                # py-stmt: raise ProjectError('Выбранный клип не найден.')
+            }
+            yield validate_project(result)
+        }
+    }
+    # py-stmt: raise ProjectError('Дорожка не найдена.')
+}
+
+craft move_clip(project, track_id, clip_id, new_position) {
+    make result := deepcopy(validate_project(project))
+    make position := _number(new_position, "Новая позиция", 0, MAX_TIMELINE_SECONDS)
+    each track in result["tracks"] {
+        if (track["id"] == track_id) {
+            each clip in track["clips"] {
+                if (clip["id"] == clip_id) {
+                    # py-assign: clip['position'] = position
+                    vary _tmp_assign := position
+                    yield validate_project(result)
+                }
+            }
+            # py-stmt: raise ProjectError('Выбранный клип не найден.')
+        }
+    }
+    # py-stmt: raise ProjectError('Дорожка не найдена.')
+}

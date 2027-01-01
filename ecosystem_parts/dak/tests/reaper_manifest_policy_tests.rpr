@@ -1,0 +1,102 @@
+# DAK system manifest Reaper conformance fixtures.
+import "../DAK/manifest_policy.rpr" as manifest
+
+make components := [
+    {
+        "name": "bootloader",
+        "path": "boot/DAKBoot.efi",
+        "size_bytes": 100,
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+        "name": "kernel",
+        "path": "boot/kernel.elf",
+        "size_bytes": 200,
+        "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+        "name": "initramfs",
+        "path": "boot/initramfs.img",
+        "size_bytes": 300,
+        "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    {
+        "name": "rootfs",
+        "path": "root/rootfs.img",
+        "size_bytes": 400,
+        "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    }
+]
+make base := {
+    "schema": "DAK.system-manifest.v1",
+    "name": "Duck",
+    "version": "0.1.0",
+    "architecture": "x86_64",
+    "kernel_abi": "DABI64-v1",
+    "components": components
+}
+make valid := manifest["dak_manifest_validate"](base, false, nothing)
+assert(valid[0] and valid[1]["valid"] and
+       valid[1]["component_count"] == 4 and
+       valid[1]["total_bytes"] == 1000,
+    "structurally valid system manifest is accepted")
+
+make evidence := {
+    "boot/DAKBoot.efi": {
+        "exists": true, "regular": true, "inside_root": true,
+        "symlink_path": false, "size_bytes": 100,
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "boot/kernel.elf": {
+        "exists": true, "regular": true, "inside_root": true,
+        "symlink_path": false, "size_bytes": 200,
+        "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "boot/initramfs.img": {
+        "exists": true, "regular": true, "inside_root": true,
+        "symlink_path": false, "size_bytes": 300,
+        "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    "root/rootfs.img": {
+        "exists": true, "regular": true, "inside_root": true,
+        "symlink_path": false, "size_bytes": 400,
+        "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    }
+}
+make verified := manifest["dak_manifest_validate"](base, true, evidence)
+assert(verified[0] and verified[1]["files_verified"] == 4,
+    "all safe component evidence is verified")
+
+assert(not manifest["dak_manifest_validate"](
+    merge(base, {"architecture": "mips"}), false, nothing
+)[0], "unsupported architecture is rejected")
+assert(not manifest["dak_manifest_validate"](
+    merge(base, {"unexpected": true}), false, nothing
+)[0], "unknown top-level fields are rejected")
+assert(not manifest["dak_manifest_validate"](
+    merge(base, {"components": push(components, components[0])}),
+    false, nothing
+)[0], "duplicate component names are rejected")
+assert(not manifest["dak_manifest_validate"](
+    merge(base, {"components": [
+        merge(components[0], {"path": "../outside"}),
+        components[1], components[2], components[3]
+    ]}), false, nothing
+)[0], "parent-directory traversal is rejected")
+assert(not manifest["dak_manifest_validate"](
+    merge(base, {"components": [
+        merge(components[0], {"sha256": "BAD"}),
+        components[1], components[2], components[3]
+    ]}), false, nothing
+)[0], "malformed checksum is rejected")
+
+make unsafe_evidence := merge(evidence, {
+    "boot/kernel.elf": merge(evidence["boot/kernel.elf"], {
+        "symlink_path": true
+    })
+})
+assert(not manifest["dak_manifest_validate"](
+    base, true, unsafe_evidence
+)[0], "symlink component evidence is rejected")
+
+emit "DAK_REAPER_MANIFEST_POLICY_V1:PASS"

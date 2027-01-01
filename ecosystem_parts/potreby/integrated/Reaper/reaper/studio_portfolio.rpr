@@ -1,0 +1,421 @@
+# Converted from Python: integrated/Reaper/reaper/studio_portfolio.py
+# Target language: Reaper (.rpr)
+
+# Native, capability-aware portfolio workspace for Reaper Studio.
+#
+# The module is deliberately an orchestration surface: domain operations stay in
+# source repositories and are invoked only through explicit, allow-listed
+# commands. Unknown and unavailable operations fail closed.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass, field
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: import queue
+# py-import: import shlex
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import threading
+# py-import: import tkinter as tk
+# py-import: from tkinter import filedialog, messagebox, ttk
+# py-import: from typing import Iterable, Mapping
+# class PortfolioFeature
+# py-ann: id: str
+# py-ann: title: str
+# py-ann: description: str
+# py-ann: maturity: str
+# class PortfolioProduct
+# py-ann: id: str
+# py-ann: name: str
+# py-ann: repository: str
+# py-ann: description: str
+# py-ann: maturity: str
+# py-ann: features: tuple[PortfolioFeature, ...]
+make actions := []
+# class ActionResolution
+# py-ann: action_id: str
+# py-ann: available: bool
+# py-ann: reason: str
+make command := []
+make cwd := nothing
+make environment := field(dict)
+make target := nothing
+make timeout_seconds := 120
+craft _features(rows) {
+    yield tuple("(PortfolioFeature(*row) for row in rows)")
+}
+
+make PORTFOLIO_PRODUCTS := [PortfolioProduct("reaper", "Reaper", "Reaper", "Flow-first language, compiler and IDE.", "implemented / partial backends", _features([["editor", "Editor and projects", "Edit .rpr/.ka source, open/save projects and navigate code.", "implemented"], ["check", "Lexer, parser and diagnostics", "Syntax/semantic checks with stable source diagnostics.", "implemented"], ["run", "Reference runtime", "Run supported programs through the Python reference semantics.", "implemented"], ["debug", "Debugger", "Breakpoints, continue, step and runtime inspection.", "implemented"], ["native", "Native C17 backend", "Inspect the supported native subset; parity remains partial.", "partial"], ["lsp", "LSP / DAP", "Protocol services with capability-specific coverage.", "partial"], ["studio", "Studio experience", "Nine-region shell contracts, semantic view model and UI policy.", "contract implemented; host rendering partial"], ["plugins", "Extensions", "Inspect registered local extensions and explicit capability grants.", "implemented / bounded"]]), ["open-repository"]), PortfolioProduct("dak", "DAK", "DAK", "Operating-system foundation and Mora desktop/application concepts.", "kernel / native desktop integration in progress; app catalog mixed", _features([["shell", "Mora desktop and workspaces", "Window/workspace shell contracts and app catalogue.", "partial / specified"], ["illidia", "Illidia game library", "Local library, manifest discovery, executable scan and launch profiles.", "host-side implementation"], ["po", "Po browser", "Vertical tabs, reader view and tracker controls.", "specified"], ["glovery", "Glovery automation", "Trigger/action rules, gestures and macros with host permission gates.", "specified / partial"], ["kabon", "Ka-bon finances", "Expense records, receipts and shared-budget concepts; no payment rails.", "specified"], ["kavun", "Kavun gallery", "Albums, non-destructive image workflows and memory collections.", "specified / partial"], ["unify", "Unify continuity", "Pairing, clipboard, notification and file-transfer permission model.", "specified"], ["jora", "Jora", "Documentation and knowledge assistance workspace.", "specified"], ["sestem", "Sestem", "System overview and local resource dashboard.", "specified"], ["setupup", "SetupUP", "Guided first-run setup and configuration review.", "specified"], ["orriganize", "Orriganize", "Project and task organisation.", "specified"], ["abriganza", "Abriganza", "Archive browsing and inspection.", "specified"], ["olaab", "Olaab", "Media collection organisation.", "specified"], ["seu-beu", "Seu-Beu", "Sharing review and explicit consent controls.", "specified"], ["love-il", "Love-IL", "Private journal and local reflection records.", "specified"], ["poi", "Poi", "Quick capture and inbox processing.", "specified"], ["poi-2", "Poi-2", "Knowledge cards and linked notes.", "specified"], ["po-2", "Po-2", "Manual route planning and saved itineraries.", "specified"], ["gamecharager", "GameCharager", "Local game-library organisation; overlaps with Illidia.", "specified / overlap review"], ["exedotexe", "EXEdotEXE", "Executable metadata inspection without launching the file.", "specified"], ["beelzebul", "Beelzebul", "User-space file scanning and policy reporting.", "specified / bounded"], ["cockos", "Cockos audio module", "Legacy audio/recording concept retained for traceability only.", "excluded: audio modules live only in VentuSample"], ["concrete-thump", "Concrete Thump", "Legacy beat/chant preparation concept retained for traceability only.", "excluded: audio modules live only in VentuSample"], ["kernel", "Kernel and desktop host", "Kernel services, compositor, IPC, drivers and native DABI64 host.", "in progress; not asserted as complete"]]), ["open-repository"]), PortfolioProduct("pytyliki", "Pytyliki", "Pytyliki", "C11 processor diagnostics and bounded benchmark workbench.", "native CLI / desktop workbench", _features([["cpu-profile", "CPU profile", "Read-only processor identity, topology, memory and reported ISA.", "implemented"], ["cpu-benchmark", "Bounded benchmark suite", "Warm-up plus repeated CPU, memory and numerical workloads with checksums.", "implemented"], ["report", "Evidence report", "Versioned pytyliki.report.v1 output tied to host and run.", "implemented"], ["memory", "Memory primitives", "Checked views, slices, arenas and pools.", "implemented"], ["source", "Source diagnostics", "Inspect source and report diagnostics without rewriting it.", "implemented"], ["embedded", "Embedded examples", "MCU/register/MMIO contracts using fake/test backends.", "implemented; no physical device access"], ["tuning", "Hardware tuning", "Clock, voltage, firmware, affinity and device mutation.", "not supported"]]), ["open-repository", "open-workbench", "cpu-profile", "cpu-benchmark"]), PortfolioProduct("oplague", "OPlague", "OPlague", "Read-only device inventory and driver-package inspection.", "Python workbench / Rust-Slint desktop; read-only", _features([["devices", "PnP device inventory", "Collect Windows Plug-and-Play identity and status metadata.", "Windows host only"], ["package", "Package inspection", "Bounded INF, ZIP and UDRV parsing, paths, hashes and metadata.", "implemented"], ["signature", "Signature metadata", "Inspect signer, signature and timestamp metadata.", "implemented"], ["hardware-id", "Hardware ID matching", "Normalize IDs and present candidate relations for manual review.", "implemented; not a compatibility verdict"], ["evidence", "Evidence cases", "Local source-attributed JSON records and append-only hash linkage.", "implemented; not a digital signature"], ["opl", "OPL inspection plans", "Check/run bounded workspace-confined inspection plans.", "implemented"], ["mutation", "Driver installation / modification", "Install, load, enable, disable or modify drivers and firmware.", "prohibited / not supported"]]), ["open-repository", "open-workbench", "inspect-package"]), PortfolioProduct("ventusample", "VentuSample", "VentuSample", "Deterministic offline sample and beat-production engine.", "Qt 6 workstation / offline renderer", _features([["crate", "Crate Scout", "Bounded PCM16 WAV import and source notes.", "implemented"], ["chop", "Chop Bench", "Four-slice placement and semitone resampling.", "implemented"], ["pocket", "Pocket Engine", "BPM, swing, snare offset, triplet rolls and micro-humanization.", "implemented"], ["drums", "Drum Room", "Seeded kick/snare/hat voicing.", "implemented"], ["loop", "Loop Lab", "Melody, drums, bass, phrase and one-shot generation profiles.", "implemented"], ["arrangement", "Arrangement Grid", "Bar-based sections and seeded variations; not a full song timeline.", "bounded"], ["texture", "Texture Rack", "Offline DSP catalogue and reusable processing kernels.", "implemented"], ["routing", "Beat Router", "Deterministic offline routing through bounded processors.", "implemented"], ["mix", "Mix Booth", "Peak/RMS/crest and linked-stereo bus processing.", "implemented; no mastering certification"], ["print", "Pressing Plant", "PCM16 WAV export and pack manifest.", "implemented"], ["realtime", "Live DAW / recording / VST host", "Real-time tracking and plug-in hosting.", "not supported by offline engine"]]), ["open-repository", "open-workbench"]), PortfolioProduct("kaskad", "Kaskad", "Kaskad", "K3 mathematical research corpus and exact finite arithmetic.", "native research workbench / exact reference package", _features([["notation", "K3 notation", "Canonical base-1000 positional groups and formatting.", "implemented"], ["arithmetic", "Exact finite arithmetic", "Parse, normalize, add, compare and serialize finite values.", "implemented"], ["claims", "Claim registry", "Definitions, claims, assumptions and proof obligations.", "repository records"], ["proofs", "Proof review", "Proof documents, counterexamples and independent review records.", "evidence-dependent"], ["experiments", "Finite experiments", "Reproducible finite computation with explicit input scope.", "implemented; not proof of conjecture"], ["corpus", "Research corpus", "Canonical source documents and reader navigation.", "implemented"]]), ["open-repository", "open-workbench"]), PortfolioProduct("ynifed", "Ynifed", "Ynifed", "Local decision archive, YNI graph language and proof prototype.", "independent local tools; proof core alpha", _features([["archive", "Decision Archive", "Local SQLite timeline, revision history and stale-write checks.", "implemented"], ["graph", "YNI v1 graph", "C11 lexer/parser/validator and read-only repository identity tracer.", "implemented; no remote fetch/mutation"], ["proof", "Ynifed-Core", "Compiler/proof prototype for the supported .ynf subset; optional Z3.", "alpha"], ["sync", "Cloud synchronization", "Remote synchronization and service transport.", "not supported"]]), ["open-repository", "open-workbench"]), PortfolioProduct("memento", "MEMENTO", "MEMENTO", "Local-first tasks, memos and alerts built around RIFT.", "Qt 6 downloadable host application / native C11 contracts", _features([["tasks", "Tasks, memos and alerts", "Typed, versioned RIFT stickers with bounded fields and lifecycle.", "implemented"], ["projection", "Notification projection", "Deterministic due-record projection using injected time.", "implemented; no background delivery"], ["capsules", "Capsule snapshots", "Atomic local snapshots with revision metadata.", "implemented"], ["history", "History and recovery", "Bounded history, stale-safe undo/redo and explicit restore.", "implemented"], ["sync", "Cloud sync / push notifications", "Remote synchronization and push delivery.", "not supported"]]), ["open-repository", "open-workbench"]), PortfolioProduct("sam", "SAM", "SAM", "Safe Auto-Merge policy, eligibility and queue control plane.", "multi-language policy; GitHub adapter is effectful", _features([["allowlist", "Repository allow-list", "Only explicitly configured repository targets are inspected.", "implemented"], ["eligibility", "Eligibility gate", "Open, non-draft, title, CI, human approval, resolved threads, opt-in and labels.", "implemented; fail-closed"], ["queue", "Queue planning", "Speculative dependency-aware queue planning and idempotent attempts.", "implemented in host layers"], ["dry-run", "Fleet dry-run", "Run the configured fleet adapter with DRY_RUN=1.", "available when gh/config are present"], ["auto-merge", "GitHub auto-merge request", "Request GitHub auto-merge; GitHub still owns the final merge decision.", "implemented with explicit target/config; never immediate merge"], ["bypass", "Bypass / force-push", "Disable protections, bypass checks or rewrite branches.", "not supported"]]), ["open-repository", "fleet-dry-run"])]
+make _PRODUCT_BY_ID := "{product.id: product for product in PORTFOLIO_PRODUCTS}"
+craft portfolio_products() {
+    # Return an immutable snapshot of the current nine-repository catalogue.
+    yield tuple(list(PORTFOLIO_PRODUCTS))
+}
+
+craft get_product(product_id) {
+    # py-try
+    yield _PRODUCT_BY_ID[product_id["strip"]()["casefold"]()]
+    # py-except (AttributeError, KeyError)
+    # py-stmt: raise KeyError(f'Unknown portfolio product: {product_id!r}') from None
+}
+
+craft detect_workspace_root() {
+    # Resolve the multi-repo parent without changing the process working dir.
+    make configured := (os["environ"]["get"]("REAPER_WORKSPACE_ROOT") or os["environ"]["get"]("IVHS_WORKSPACE_ROOT"))
+    if configured {
+        yield Path(configured)["expanduser"]()["resolve"]()
+    }
+    yield Path(__file__)["resolve"]()["parents"][2]
+}
+
+craft resolve_repository(product_id, workspace_root) {
+    make product := get_product(product_id)
+    make override := os["environ"]["get"]("REAPER_REPO_" ++ text(product["id"]["upper"]()))
+    if override {
+        yield Path(override)["expanduser"]()["resolve"]()
+    }
+    make root := pick((workspace_root != nothing), Path(workspace_root)["expanduser"]()["resolve"](), detect_workspace_root())
+    if (root["name"]["casefold"]() == product["repository"]["casefold"]()) {
+        yield root
+    }
+    yield (root / product["repository"])["resolve"]()
+}
+
+craft _unavailable(action_id, reason) {
+    yield ActionResolution(action_id, false, reason)
+}
+
+craft _inside_workspace(path, root) {
+    # py-try
+    make _ := path["relative_to"](root)
+    yield true
+    # py-except ValueError
+    yield false
+}
+
+craft resolve_action(product_id, action_id, workspace_root, input_path, bash_path) {
+    # Resolve a known operation to a concrete command or an explanatory denial.
+    #
+    #     Commands are argv arrays (never shell strings), constrained to documented
+    #     app entrypoints. This function performs no process launch and no mutation.
+    #
+    # py-try
+    make product := get_product(product_id)
+    # py-except KeyError
+    yield _unavailable(action_id, "Unknown product: " ++ text(product_id))
+    if (not (action_id in product["actions"])) {
+        yield _unavailable(action_id, "Unknown action for " ++ text(product["name"]) ++ ": " ++ text(action_id))
+    }
+    make root := pick((workspace_root != nothing), Path(workspace_root)["expanduser"]()["resolve"](), detect_workspace_root())
+    make repo := resolve_repository(product["id"], root)
+    if (not repo["is_dir"]()) {
+        yield _unavailable(action_id, "Repository checkout not found: " ++ text(repo) ++ ". Set REAPER_REPO_" ++ text(product["id"]["upper"]()) ++ " or REAPER_WORKSPACE_ROOT.")
+    }
+    if (action_id == "open-repository") {
+        yield ActionResolution(action_id, true, "Open local repository folder", repo, repo)
+    }
+    if (action_id in ["cpu-profile", "cpu-benchmark"]) {
+        vary candidates := [(repo / "build/Release/pytyliki-workbench-cli.exe"), (repo / "build/bin/pytyliki-workbench-cli"), (repo / "build/pytyliki-workbench-cli")]
+        make binary := next("(path for path in candidates if path.is_file())", nothing)
+        if (binary == nothing) {
+            yield _unavailable(action_id, "Build the documented pytyliki-workbench-cli target first.")
+        }
+        make args := pick((action_id == "cpu-profile"), ["--profile", "--json"], ["--suite", "--repeat", "3", "--json"])
+        yield ActionResolution(action_id, true, pick((action_id == "cpu-profile"), "Read-only CPU profile", "Bounded benchmark: three recorded passes"), [str(binary["resolve"]()), args], repo, pick((action_id == "cpu-profile"), 60, 180))
+    }
+    if (action_id == "inspect-package") {
+        if (input_path == nothing) {
+            yield _unavailable(action_id, "Choose an INF, ZIP or UDRV package file to inspect.")
+        }
+        make package := Path(input_path)["expanduser"]()["resolve"]()
+        if (not package["is_file"]()) {
+            yield _unavailable(action_id, "Package file does not exist: " ++ text(package))
+        }
+        if (not _inside_workspace(package, root)) {
+            yield _unavailable(action_id, "For safety, inspect only files inside the configured workspace root.")
+        }
+        make inspector := (repo / "tools/udrv_inspector.py")
+        if (not inspector["is_file"]()) {
+            yield _unavailable(action_id, "OPlague tools/udrv_inspector.py was not found in this checkout.")
+        }
+        yield ActionResolution(action_id, true, "Read-only bounded package inspection", [sys["executable"], str(inspector), str(package), "--json"], repo, 90)
+    }
+    if (action_id == "fleet-dry-run") {
+        make script := (repo / "scripts/fleet_automerge.sh")
+        make config := (repo / ".github/federation-repos.json")
+        make shell := (bash_path or shutil["which"]("bash"))
+        if ((not script["is_file"]()) or (not config["is_file"]())) {
+            yield _unavailable(action_id, "SAM fleet script or explicit repository allow-list is missing.")
+        }
+        if (not shell) {
+            yield _unavailable(action_id, "Bash is required to run the SAM dry-run adapter.")
+        }
+        yield ActionResolution(action_id, true, "Non-mutating SAM fleet dry-run (DRY_RUN=1)", [str(Path(shell)["resolve"]()), "scripts/fleet_automerge.sh", ".github/federation-repos.json"], repo, {"DRY_RUN": "1"}, 180)
+    }
+    if (action_id == "open-workbench") {
+        vary candidates := {"pytyliki": [(repo / "dist/Pytyliki-Workbench.exe"), (repo / "desktop/pytyliki_desktop.py")], "oplague": [(repo / "oplague_app.py")], "ventusample": [(repo / "build/Release/VentuSample.exe"), (repo / "build/VentuSample.exe"), (repo / "build/Release/VentuSample"), (repo / "build/VentuSample")], "kaskad": [(repo / "desktop/kaskad_desktop.py")], "ynifed": [(repo / "desktop/ynifed_desktop.py")], "memento": [(repo / "build/desktop/Release/memento-desktop.exe"), (repo / "build/desktop/memento-desktop.exe"), (repo / "build/desktop/Release/memento-desktop"), (repo / "build/desktop/memento-desktop")]}
+        make target := next("(path for path in candidates.get(product.id, ()) if path.is_file())", nothing)
+        if (target != nothing) {
+            make command := pick(((target["suffix"]["lower"]() in [".exe", ".app"]) or os["access"](target, os["X_OK"])), [str(target["resolve"]())], [sys["executable"], str(target)])
+            yield ActionResolution(action_id, true, "Launch verified local workbench", command, repo, 120)
+        }
+        yield _unavailable(action_id, "No built workbench or documented desktop entrypoint was found in this checkout.")
+    }
+    yield _unavailable(action_id, "Action is not supported by the native portfolio adapter.")
+}
+
+# class PortfolioWorkspaceWindow
+# A native ttk control room for the linked project portfolio.
+craft PortfolioWorkspaceWindow____init__(self, parent, workspace_root) {
+    # py-assign: self.parent = parent
+    vary _tmp_assign := parent
+    # py-assign: self.workspace_root = Path(workspace_root).expanduser().resolve() if workspace_root else detect_workspace_root()
+    change _tmp_assign := pick(workspace_root, Path(workspace_root)["expanduser"]()["resolve"](), detect_workspace_root())
+    # py-assign: self.window = tk.Toplevel(parent)
+    change _tmp_assign := tk["Toplevel"](parent)
+    make _ := self["window"]["title"]("Reaper Studio · Portfolio Workspace")
+    make _ := self["window"]["geometry"]("1440x900")
+    make _ := self["window"]["minsize"](960, 640)
+    # py-assign: self._selected_id = 'reaper'
+    change _tmp_assign := "reaper"
+    # py-ann: self._action_queue: queue.Queue[tuple[str, str]] = queue.Queue()
+    # py-assign: self._busy = False
+    change _tmp_assign := false
+    make _ := self["_build"]()
+    make _ := self["_select_product"]("reaper")
+    make _ := self["window"]["after"](80, self["_drain_actions"])
+    make _ := self["window"]["transient"](parent)
+}
+
+craft PortfolioWorkspaceWindow___build(self) {
+    make shell := ttk["Frame"](self["window"], 12)
+    make _ := shell["pack"]("both", true)
+    make header := ttk["Frame"](shell)
+    make _ := header["pack"]("x", [0, 10])
+    make _ := ttk["Label"](header, "PROJECT UNIVERSE", ["Segoe UI", 16, "bold"])["pack"]("left")
+    make _ := ttk["Label"](header, "Reaper native control room · local repositories", "Muted.TLabel")["pack"]("left", 14)
+    # py-assign: self.workspace_label = ttk.Label(header, text=str(self.workspace_root), style='Muted.TLabel')
+    vary _tmp_assign := ttk["Label"](header, str(self["workspace_root"]), "Muted.TLabel")
+    make _ := self["workspace_label"]["pack"]("right")
+    make panes := ttk["Panedwindow"](shell, "horizontal")
+    make _ := panes["pack"]("both", true)
+    make left := ttk["Frame"](panes, [0, 0, 8, 0], 220)
+    make center := ttk["Frame"](panes, 8)
+    make right := ttk["Frame"](panes, [8, 0, 0, 0], 285)
+    make _ := panes["add"](left, 1)
+    make _ := panes["add"](center, 4)
+    make _ := panes["add"](right, 2)
+    make _ := ttk["Label"](left, "REPOSITORIES", ["Segoe UI", 10, "bold"])["pack"]("w", [0, 8])
+    # py-assign: self.project_list = tk.Listbox(left, activestyle='none', exportselection=False, height=18, borderwidth=0, highlightthickness=1)
+    change _tmp_assign := tk["Listbox"](left, "none", false, 18, 0, 1)
+    make _ := self["project_list"]["pack"]("both", true)
+    each product in portfolio_products() {
+        make _ := self["project_list"]["insert"]("end", text(product["name"]) ++ "  ·  " ++ text(product["id"]["upper"]()))
+    }
+    make _ := self["project_list"]["bind"]("<<ListboxSelect>>", self["_on_product_select"])
+    # py-assign: self.title_var = tk.StringVar(value='')
+    change _tmp_assign := tk["StringVar"]("")
+    # py-assign: self.description_var = tk.StringVar(value='')
+    change _tmp_assign := tk["StringVar"]("")
+    make _ := ttk["Label"](center, self["title_var"], ["Segoe UI", 15, "bold"])["pack"]("w")
+    make _ := ttk["Label"](center, self["description_var"], 620, "left")["pack"]("w", [4, 10])
+    # py-assign: self.feature_table = ttk.Treeview(center, columns=('maturity', 'description'), show='tree headings', height=14)
+    change _tmp_assign := ttk["Treeview"](center, ["maturity", "description"], "tree headings", 14)
+    make _ := self["feature_table"]["heading"]("#0", "FEATURE")
+    make _ := self["feature_table"]["heading"]("maturity", "STATE / MATURITY")
+    make _ := self["feature_table"]["heading"]("description", "SCOPE")
+    make _ := self["feature_table"]["column"]("#0", 190, 140)
+    make _ := self["feature_table"]["column"]("maturity", 170, 120)
+    make _ := self["feature_table"]["column"]("description", 470, 210)
+    make _ := self["feature_table"]["pack"]("both", true)
+    make _ := self["feature_table"]["bind"]("<<TreeviewSelect>>", self["_on_feature_select"])
+    make action_bar := ttk["LabelFrame"](center, "PROJECT ACTIONS", 8)
+    make _ := action_bar["pack"]("x", [10, 8])
+    # py-assign: self.actions_frame = ttk.Frame(action_bar)
+    change _tmp_assign := ttk["Frame"](action_bar)
+    make _ := self["actions_frame"]["pack"]("x")
+    make _ := ttk["Label"](center, "ACTIVITY / COMMAND OUTPUT", ["Segoe UI", 9, "bold"])["pack"]("w", [4, 4])
+    # py-assign: self.output = tk.Text(center, height=8, wrap='word', state='disabled', font=('Cascadia Code', 9), borderwidth=0)
+    change _tmp_assign := tk["Text"](center, 8, "word", "disabled", ["Cascadia Code", 9], 0)
+    make _ := self["output"]["pack"]("both", false)
+    make _ := ttk["Label"](right, "INSPECTOR", ["Segoe UI", 10, "bold"])["pack"]("w", [0, 8])
+    # py-assign: self.inspector_title = ttk.Label(right, text='Project context', font=('Segoe UI', 12, 'bold'))
+    change _tmp_assign := ttk["Label"](right, "Project context", ["Segoe UI", 12, "bold"])
+    make _ := self["inspector_title"]["pack"]("w")
+    # py-assign: self.inspector = tk.Text(right, height=17, width=35, wrap='word', state='disabled', borderwidth=0)
+    change _tmp_assign := tk["Text"](right, 17, 35, "word", "disabled", 0)
+    make _ := self["inspector"]["pack"]("both", true, [6, 8])
+    # py-assign: self.status_var = tk.StringVar(value='Ready · actions are resolved from local capabilities')
+    change _tmp_assign := tk["StringVar"]("Ready · actions are resolved from local capabilities")
+    make _ := ttk["Label"](right, self["status_var"], 260)["pack"]("w", [4, 0])
+    make footer := ttk["Frame"](shell)
+    make _ := footer["pack"]("x", [10, 0])
+    make _ := ttk["Label"](footer, "Ctrl+K: Reaper commands · Ctrl+Shift+P: Portfolio Workspace", "Muted.TLabel")["pack"]("left")
+    make _ := ttk["Button"](footer, "Refresh", "lambda: self._select_product(self._selected_id)")["pack"]("right")
+}
+
+craft PortfolioWorkspaceWindow___on_product_select(self, _event) {
+    make selection := self["project_list"]["curselection"]()
+    if selection {
+        make product := portfolio_products()[selection[0]]
+        make _ := self["_select_product"](product["id"])
+    }
+}
+
+craft PortfolioWorkspaceWindow___select_product(self, product_id) {
+    make product := get_product(product_id)
+    # py-assign: self._selected_id = product.id
+    vary _tmp_assign := product["id"]
+    make index := "[item.id for item in portfolio_products()]"["index"](product["id"])
+    make _ := self["project_list"]["selection_clear"](0, "end")
+    make _ := self["project_list"]["selection_set"](index)
+    make _ := self["project_list"]["activate"](index)
+    make _ := self["title_var"]["set"](text(product["name"]) ++ "  /  " ++ text(product["repository"]))
+    make _ := self["description_var"]["set"](product["description"])
+    make _ := self["feature_table"]["delete"]()
+    each feature in product["features"] {
+        make _ := self["feature_table"]["insert"]("", "end", feature["id"], feature["title"], [feature["maturity"], feature["description"]])
+    }
+    make repo := resolve_repository(product["id"], self["workspace_root"])
+    make _ := self["inspector_title"]["configure"](product["name"])
+    make details := ["Repository: " ++ text(product["repository"]), "Local path: " ++ text(repo), "Maturity: " ++ text(product["maturity"]), "", "Maturity legend:", "implemented — source-backed workflow", "partial / alpha — constrained capability", "specified — design or contract only", "not supported — intentionally unavailable", "", "Trust boundary:", "This workspace calls only documented local entrypoints. It does not claim backend parity or silently grant system privileges."]
+    make _ := self["_set_text"](self["inspector"], "\n"["join"](details))
+    make _ := self["_rebuild_actions"](product)
+    make _ := self["status_var"]["set"](pick(repo["is_dir"](), "Repository available", "Checkout not found: " ++ text(repo)))
+}
+
+craft PortfolioWorkspaceWindow___on_feature_select(self, _event) {
+    make selection := self["feature_table"]["selection"]()
+    if (not selection) {
+        yield nothing
+    }
+    make feature_id := selection[0]
+    make feature := next("(item for item in get_product(self._selected_id).features if item.id == feature_id)", nothing)
+    if feature {
+        make _ := self["_set_text"](self["inspector"], text(feature["title"]) ++ "\n\n" ++ text(feature["description"]) ++ "\n\nMaturity: " ++ text(feature["maturity"]) ++ "\n\nActions are available only when a verified local adapter exists.")
+    }
+}
+
+craft PortfolioWorkspaceWindow___rebuild_actions(self, product) {
+    each child in self["actions_frame"]["winfo_children"]() {
+        make _ := child["destroy"]()
+    }
+    make specs := [["open-repository", "Open repository"]]
+    if ("open-workbench" in product["actions"]) {
+        make _ := specs["append"](["open-workbench", "Launch workbench"])
+    }
+    if (product["id"] == "pytyliki") {
+        make _ := specs["extend"]([["cpu-profile", "CPU profile"], ["cpu-benchmark", "Run benchmark ×3"]])
+    }
+    if (product["id"] == "oplague") {
+        make _ := specs["append"](["inspect-package", "Inspect package…"])
+    }
+    if (product["id"] == "sam") {
+        make _ := specs["append"](["fleet-dry-run", "Fleet dry-run"])
+    }
+    each _item in specs {
+        make resolution := resolve_action(product["id"], action_id, self["workspace_root"])
+        make enabled := (resolution["available"] or (action_id == "inspect-package"))
+        make button := ttk["Button"](self["actions_frame"], label, "lambda key=action_id: self._invoke_action(key)", pick(enabled, "normal", "disabled"))
+        make _ := button["pack"]("left", [0, 6], 3)
+        if ((not resolution["available"]) and (action_id != "inspect-package")) {
+            make _ := button["configure"]("lambda reason=resolution.reason: self._log(f'Unavailable: {reason}')")
+        }
+    }
+}
+
+craft PortfolioWorkspaceWindow___invoke_action(self, action_id) {
+    make product_id := self["_selected_id"]
+    vary input_path := nothing
+    if (action_id == "inspect-package") {
+        make selected := filedialog["askopenfilename"](self["window"], "Choose driver package", [["Driver packages", "*.inf *.zip *.udrv"], ["All files", "*.*"]])
+        if (not selected) {
+            yield nothing
+        }
+        change input_path := Path(selected)
+    }
+    make action := resolve_action(product_id, action_id, self["workspace_root"], input_path)
+    if (not action["available"]) {
+        make _ := self["_log"]("Unavailable: " ++ text(action["reason"]))
+        make _ := self["status_var"]["set"](action["reason"])
+        yield nothing
+    }
+    if (action["target"] != nothing) {
+        make _ := self["_open_folder"](action["target"])
+        make _ := self["_log"]("Opened folder: " ++ text(action["target"]))
+        yield nothing
+    }
+    if self["_busy"] {
+        make _ := self["status_var"]["set"]("Another command is still running")
+        yield nothing
+    }
+    # py-assign: self._busy = True
+    vary _tmp_assign := true
+    make _ := self["status_var"]["set"]("Running: " ++ text(action_id))
+    make _ := self["_log"]("$ " ++ text(shlex["join"](action["command"])))
+    make _ := threading["Thread"](self["_run_worker"], [action], true)["start"]()
+}
+
+craft PortfolioWorkspaceWindow___run_worker(self, action) {
+    make env := os["environ"]["copy"]()
+    make _ := env["update"](action["environment"])
+    # py-try
+    make completed := subprocess["run"](action["command"], action["cwd"], env, subprocess["DEVNULL"], subprocess["PIPE"], subprocess["STDOUT"], true, "utf-8", "replace", action["timeout_seconds"], false, false)
+    make _ := self["_action_queue"]["put"](["result", "Exit code: " ++ text(completed["returncode"]) ++ "\n" ++ text(completed["stdout"][slice_range((-50000), nothing)])])
+    # py-except subprocess.TimeoutExpired
+    vary partial := (exc["stdout"] or "")
+    if isinstance(partial, bytes) {
+        vary partial := partial["decode"]("utf-8", "replace")
+    }
+    make _ := self["_action_queue"]["put"](["error", "Command timed out after " ++ text(action["timeout_seconds"]) ++ "s\n" ++ text(partial[slice_range((-10000), nothing)])])
+    # py-except OSError
+    make _ := self["_action_queue"]["put"](["error", "Could not start command: " ++ text(exc)])
+}
+
+craft PortfolioWorkspaceWindow___drain_actions(self) {
+    # py-try
+    while true {
+        # py-assign: kind, content = self._action_queue.get_nowait()
+        vary _tmp_assign := self["_action_queue"]["get_nowait"]()
+        make kind := _tmp_assign[0]
+        make content := _tmp_assign[1]
+        # py-assign: self._busy = False
+        vary _tmp_assign := false
+        make _ := self["_log"](content)
+        make _ := self["status_var"]["set"](pick((kind == "result"), "Command finished", "Command failed"))
+    }
+    # py-except queue.Empty
+    # pass
+    if self["window"]["winfo_exists"]() {
+        make _ := self["window"]["after"](80, self["_drain_actions"])
+    }
+}
+
+craft PortfolioWorkspaceWindow___open_folder(self, path) {
+    # py-try
+    if (sys["platform"] == "win32") {
+        make _ := os["startfile"](str(path))
+    } else {
+        if (sys["platform"] == "darwin") {
+            make _ := subprocess["Popen"](["open", str(path)], true)
+        } else {
+            make _ := subprocess["Popen"](["xdg-open", str(path)], true)
+        }
+    }
+    # py-except (OSError, AttributeError)
+    make _ := messagebox["showerror"]("Open repository", str(exc), self["window"])
+}
+
+craft PortfolioWorkspaceWindow___set_text(self, widget, value) {
+    make _ := widget["configure"]("normal")
+    make _ := widget["delete"]("1.0", "end")
+    make _ := widget["insert"]("1.0", value)
+    make _ := widget["configure"]("disabled")
+}
+
+craft PortfolioWorkspaceWindow___log(self, message) {
+    make _ := self["output"]["configure"]("normal")
+    make _ := self["output"]["insert"]("end", (message["rstrip"]() + "\n\n"))
+    make _ := self["output"]["see"]("end")
+    make _ := self["output"]["configure"]("disabled")
+}

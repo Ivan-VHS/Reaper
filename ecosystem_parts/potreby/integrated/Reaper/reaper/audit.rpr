@@ -1,0 +1,137 @@
+# Converted from Python: integrated/Reaper/reaper/audit.py
+# Target language: Reaper (.rpr)
+
+# Hash-chained local execution audit records for Reaper.
+#
+# The chain is tamper-evident, not a digital signature or a trusted remote
+# attestation. Program output is deliberately not recorded.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: from dataclasses import dataclass
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ZERO_HASH := ("0" * 64)
+make _HASH_RE := re["compile"]("^[0-9a-f]{64}$")
+make _EVENT_RE := re["compile"]("^[a-z][a-z0-9_.-]{0,63}$")
+make _REQUIRED_FIELDS := ["sequence", "timestamp_utc", "event", "details", "previous_hash", "hash"]
+# class AuditLogError(ValueError)
+# Raised when an audit log cannot be written or fails verification.
+# class AuditSummary
+# py-ann: records: int
+# py-ann: last_hash: str
+craft _canonical_json(value) {
+    # py-try
+    yield json["dumps"](value, true, [",", ":"], false, false)["encode"]("utf-8")
+    # py-except (TypeError, ValueError)
+    # py-stmt: raise AuditLogError(f'audit data is not canonical JSON: {error}') from error
+}
+
+craft _unique_object(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise AuditLogError(f'duplicate JSON key: {key}')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft verify_audit_log(path) {
+    # Verify sequence numbers, previous-hash links, and every record digest.
+    make log_path := Path(path)
+    if (not log_path["exists"]()) {
+        yield AuditSummary(0, ZERO_HASH)
+    }
+    if (not log_path["is_file"]()) {
+        # py-stmt: raise AuditLogError('audit log path is not a regular file')
+    }
+    vary sequence := 0
+    vary previous_hash := ZERO_HASH
+    # py-try
+    # py-with: log_path.open('r', encoding='utf-8')
+    each _item in enumerate(stream, 1) {
+        if (not line["strip"]()) {
+            # py-stmt: raise AuditLogError(f'blank record at line {line_number}')
+        }
+        # py-try
+        make record := json["loads"](line, _unique_object)
+        # py-except (json.JSONDecodeError, AuditLogError)
+        # py-stmt: raise AuditLogError(f'invalid JSON at line {line_number}: {error}') from error
+        if ((not isinstance(record, dict)) or (set(record) != _REQUIRED_FIELDS)) {
+            # py-stmt: raise AuditLogError(f'unexpected record schema at line {line_number}')
+        }
+        change sequence := (sequence + 1)
+        if ((type(record["get"]("sequence")) != int) or (record["sequence"] != sequence)) {
+            # py-stmt: raise AuditLogError(f'sequence mismatch at line {line_number}')
+        }
+        if (record["get"]("previous_hash") != previous_hash) {
+            # py-stmt: raise AuditLogError(f'broken hash link at line {line_number}')
+        }
+        if ((not isinstance(record["get"]("timestamp_utc"), str)) or (not record["timestamp_utc"])) {
+            # py-stmt: raise AuditLogError(f'missing timestamp at line {line_number}')
+        }
+        if ((not isinstance(record["get"]("event"), str)) or (not _EVENT_RE["fullmatch"](record["event"]))) {
+            # py-stmt: raise AuditLogError(f'invalid event name at line {line_number}')
+        }
+        if (not isinstance(record["get"]("details"), dict)) {
+            # py-stmt: raise AuditLogError(f'details must be an object at line {line_number}')
+        }
+        make stored_hash := record["get"]("hash")
+        if ((not isinstance(stored_hash, str)) or (not _HASH_RE["fullmatch"](stored_hash))) {
+            # py-stmt: raise AuditLogError(f'invalid record hash at line {line_number}')
+        }
+        make unhashed := "{key: value for key, value in record.items() if key != 'hash'}"
+        make actual_hash := hashlib["sha256"](_canonical_json(unhashed))["hexdigest"]()
+        if (actual_hash != stored_hash) {
+            # py-stmt: raise AuditLogError(f'record digest mismatch at line {line_number}')
+        }
+        change previous_hash := stored_hash
+    }
+    # py-except UnicodeDecodeError
+    # py-stmt: raise AuditLogError(f'audit log is not valid UTF-8: {error}') from error
+    # py-except OSError
+    # py-stmt: raise AuditLogError(f'cannot read audit log: {error}') from error
+    yield AuditSummary(sequence, previous_hash)
+}
+
+# class AuditLog
+# Append-only, single-writer JSONL journal with a SHA-256 hash chain.
+craft AuditLog____init__(self, path) {
+    # py-assign: self.path = Path(path)
+    vary _tmp_assign := Path(path)
+    make summary := verify_audit_log(self["path"])
+    # py-assign: self._sequence = summary.records
+    change _tmp_assign := summary["records"]
+    # py-assign: self._last_hash = summary.last_hash
+    change _tmp_assign := summary["last_hash"]
+}
+
+craft AuditLog__record(self, event) {
+    if ((not isinstance(event, str)) or (not _EVENT_RE["fullmatch"](event))) {
+        # py-stmt: raise AuditLogError('event names must be lowercase identifiers')
+    }
+    make payload := {"sequence": (self["_sequence"] + 1), "timestamp_utc": datetime["now"](timezone["utc"])["isoformat"]("milliseconds")["replace"]("+00:00", "Z"), "event": event, "details": details, "previous_hash": self["_last_hash"]}
+    make digest := hashlib["sha256"](_canonical_json(payload))["hexdigest"]()
+    make stored := dict(payload)
+    # py-assign: stored['hash'] = digest
+    vary _tmp_assign := digest
+    make line := _canonical_json(stored)["decode"]("utf-8")
+    # py-try
+    make _ := self["path"]["parent"]["mkdir"](true, true)
+    # py-with: self.path.open('a', encoding='utf-8', newline='\n')
+    make _ := stream["write"]((line + "\n"))
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    # py-except OSError
+    # py-stmt: raise AuditLogError(f'cannot append audit record: {error}') from error
+    # py-aug: self._sequence += 1
+    # py-assign: self._last_hash = digest
+    change _tmp_assign := digest
+    yield digest
+}

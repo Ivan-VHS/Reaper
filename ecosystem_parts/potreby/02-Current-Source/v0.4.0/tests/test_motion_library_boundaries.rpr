@@ -1,0 +1,30 @@
+# Converted from Python: 02-Current-Source/v0.4.0/tests/test_motion_library_boundaries.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import math
+# py-import: import unittest
+# py-import: from tools.validate_motion_library import finite_profile_value, valid_frame_count
+# class MotionLibraryBoundaryTests(unittest.TestCase)
+craft MotionLibraryBoundaryTests__test_profile_values_must_be_finite_numbers_not_booleans(self) {
+    each value in [true, false, math["nan"], math["inf"], (-math["inf"]), "1.0", nothing] {
+        # py-with: self.subTest(value=value)
+        make _ := self["assertFalse"](finite_profile_value(value))
+    }
+    make _ := self["assertTrue"](finite_profile_value(0.2))
+    make _ := self["assertTrue"](finite_profile_value(1.0))
+    make _ := self["assertTrue"](finite_profile_value(2.0))
+}
+
+craft MotionLibraryBoundaryTests__test_frame_count_requires_exact_integer_bounds(self) {
+    each value in [true, false, 3, 17, 4.0, "8", nothing] {
+        # py-with: self.subTest(value=value)
+        make _ := self["assertFalse"](valid_frame_count(value))
+    }
+    make _ := self["assertTrue"](valid_frame_count(4))
+    make _ := self["assertTrue"](valid_frame_count(16))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

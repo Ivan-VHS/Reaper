@@ -1,0 +1,222 @@
+# DAK OS component authority contract v1.
+# The complete 1,853-entry component inventory is versioned separately.
+# This module is pure admission policy: it does not execute syscalls, touch devices,
+# map memory, switch privilege level, draw windows, or start user processes.
+
+import "policy/specs/kernel/memory.rpr" as memory
+import "policy/specs/kernel/process.rpr" as process
+import "policy/specs/kernel/syscall.rpr" as syscall
+import "policy/specs/storage/vfs.rpr" as vfs
+import "policy/specs/security/capabilities.rpr" as capabilities
+
+export craft component_id_valid(component_id) {
+    when kind(component_id) != "number" { yield false }
+    when component_id % 1 != 0 { yield false }
+    yield component_id >= 1 and component_id <= 1853
+}
+
+export craft owner_layer_valid(owner_layer) {
+    yield owner_layer == "kernel" or
+          owner_layer == "system-service" or
+          owner_layer == "desktop-session" or
+          owner_layer == "desktop-service" or
+          owner_layer == "application" or
+          owner_layer == "userland-tool" or
+          owner_layer == "ui_toolkit" or
+          owner_layer == "compatibility"
+}
+
+export craft domain_valid(domain) {
+    yield domain == "kernel_mechanism" or
+          domain == "kernel_service" or
+          domain == "filesystem_storage" or
+          domain == "desktop_shell" or
+          domain == "settings_and_preferences" or
+          domain == "input_and_peripherals" or
+          domain == "identity_security" or
+          domain == "media_and_capture" or
+          domain == "command_line_and_admin" or
+          domain == "system_app_or_utility" or
+          domain == "desktop_or_user_service" or
+          domain == "ui_control"
+}
+
+# Descriptor tuple:
+# [source_index, domain, owner_layer, kernel_boundary, capability, max_payload_bytes]
+export craft component_descriptor_valid(descriptor) {
+    when kind(descriptor) != "list" or size(descriptor) != 6 { yield false }
+    when not component_id_valid(descriptor[0]) { yield false }
+    when kind(descriptor[1]) != "text" or not domain_valid(descriptor[1]) { yield false }
+    when kind(descriptor[2]) != "text" or not owner_layer_valid(descriptor[2]) { yield false }
+    when kind(descriptor[3]) != "text" or descriptor[3] == "" { yield false }
+    when kind(descriptor[4]) != "text" { yield false }
+    when kind(descriptor[5]) != "number" or descriptor[5] % 1 != 0 { yield false }
+    when descriptor[5] < 0 or descriptor[5] > 1048576 { yield false }
+
+    when descriptor[2] == "kernel" {
+        yield descriptor[1] == "kernel_mechanism" and
+              descriptor[3] == "privileged-mechanism" and descriptor[4] != ""
+    }
+    when descriptor[2] == "system-service" {
+        yield (descriptor[3] == "capability-mediated-service" or
+               descriptor[3] == "vfs-or-storage-service" or
+               descriptor[3] == "device-service" or
+               descriptor[3] == "media-service" or
+               descriptor[3] == "security-service") and descriptor[4] != ""
+    }
+    when descriptor[2] == "desktop-session" {
+        yield descriptor[3] == "user-session" and descriptor[4] == "none"
+    }
+    when descriptor[2] == "desktop-service" {
+        yield (descriptor[3] == "settings-service" or descriptor[3] == "not-kernel") and
+              descriptor[4] == "none"
+    }
+    when descriptor[2] == "application" or descriptor[2] == "userland-tool" or
+         descriptor[2] == "ui_toolkit" or descriptor[2] == "compatibility" {
+        yield descriptor[3] == "not-kernel" and descriptor[4] == "none"
+    }
+    yield false
+}
+
+export craft kernel_operation_valid(operation) {
+    yield operation == "inspect" or operation == "reserve" or
+          operation == "commit" or operation == "release" or
+          operation == "revoke"
+}
+
+# The returned admit-policy-only value is never an executable authorization token.
+# The native DAK provider must authenticate the caller, re-check generations,
+# reserve resources and produce completion evidence at the actual privilege boundary.
+export craft kernel_effect_decision(descriptor, caller_state, operation, granted,
+                                    capability, generation, payload_bytes,
+                                    transfer_limit) {
+    when not component_descriptor_valid(descriptor) {
+        yield ["deny", "invalid-component-descriptor"]
+    }
+    when descriptor[2] != "kernel" or descriptor[3] != "privileged-mechanism" {
+        yield ["deny", "component-is-not-a-kernel-mechanism"]
+    }
+    when caller_state != "running" {
+        yield ["deny", "caller-is-not-running"]
+    }
+    when not kernel_operation_valid(operation) {
+        yield ["deny", "unsupported-kernel-operation"]
+    }
+    when capability != descriptor[4] or
+         not capabilities["permits"](granted, descriptor[4]) {
+        yield ["deny", "missing-or-mismatched-capability"]
+    }
+    when kind(generation) != "number" or generation <= 0 or generation % 1 != 0 {
+        yield ["deny", "invalid-resource-generation"]
+    }
+    when kind(payload_bytes) != "number" or kind(transfer_limit) != "number" {
+        yield ["deny", "invalid-transfer-bounds"]
+    }
+    when payload_bytes < 0 or transfer_limit < 0 or
+         payload_bytes > transfer_limit or payload_bytes > descriptor[5] {
+        yield ["deny", "transfer-limit-exceeded"]
+    }
+    yield ["admit-policy-only", descriptor[0], operation, generation, payload_bytes]
+}
+
+# The kernel may supervise lifecycle; it must not host the service's application logic.
+export craft service_lifecycle_decision(descriptor, caller, operation, granted,
+                                       generation, restart_count, restart_budget) {
+    when not component_descriptor_valid(descriptor) {
+        yield ["deny", "invalid-component-descriptor"]
+    }
+    when descriptor[2] != "system-service" and descriptor[2] != "desktop-service" and
+         descriptor[2] != "desktop-session" and descriptor[2] != "application" {
+        yield ["deny", "component-is-not-a-supervised-service"]
+    }
+    when caller != "kernel-supervisor" {
+        yield ["deny", "supervisor-authority-required"]
+    }
+    when operation != "start" and operation != "stop" and
+         operation != "restart" and operation != "quarantine" {
+        yield ["deny", "unsupported-service-transition"]
+    }
+    when not capabilities["permits"](granted, "service.manage") {
+        yield ["deny", "service-management-capability-required"]
+    }
+    when kind(generation) != "number" or generation <= 0 or
+         generation >= 9223372036854775807 {
+        yield ["deny", "invalid-or-exhausted-service-generation"]
+    }
+    when kind(restart_count) != "number" or kind(restart_budget) != "number" or
+         restart_count < 0 or restart_budget < 0 or restart_count > restart_budget {
+        yield ["deny", "invalid-restart-budget"]
+    }
+    when operation == "restart" and restart_count >= restart_budget {
+        yield ["deny", "restart-budget-exceeded"]
+    }
+    when operation == "restart" {
+        yield ["admit-policy-only", descriptor[0], operation, generation + 1]
+    }
+    yield ["admit-policy-only", descriptor[0], operation, generation]
+}
+
+# UI, controls, applications and command-line tools are explicitly delegated to user space.
+export craft user_surface_decision(descriptor, operation) {
+    when not component_descriptor_valid(descriptor) {
+        yield ["deny", "invalid-component-descriptor"]
+    }
+    when descriptor[2] == "kernel" or descriptor[2] == "system-service" {
+        yield ["deny", "use-kernel-or-service-contract"]
+    }
+    when operation == "draw" or operation == "interact" or
+         operation == "launch" or operation == "configure" {
+        yield ["delegate-to-user-space", descriptor[0], operation]
+    }
+    yield ["deny", "unsupported-user-surface-operation"]
+}
+
+export craft memory_region_admission(base, bytes, limit, alignment) {
+    yield memory["region_fits"](base, bytes, limit, alignment)
+}
+
+export craft process_spawn_admission(parent, child) {
+    yield process["spawn_policy"](parent, child)
+}
+
+export craft syscall_request_admission(descriptor, args, payload_bytes,
+                                       caller_state, grants) {
+    yield syscall["request_decision"](descriptor, args, payload_bytes,
+                                       caller_state, grants)
+}
+
+export craft filesystem_request_admission(mount, operation, grants) {
+    yield vfs["access_policy"](mount, operation, grants)
+}
+
+export craft capability_attenuation_admission(parent_grants, child_grants) {
+    yield capabilities["child_is_subset"](parent_grants, child_grants)
+}
+
+export craft service_state_transition_valid(current, next) {
+    when current == "created" and next == "ready" { yield true }
+    when current == "ready" and (next == "running" or next == "stopped") { yield true }
+    when current == "running" and (next == "stopping" or next == "quarantined") { yield true }
+    when current == "stopping" and (next == "stopped" or next == "failed") { yield true }
+    when current == "stopped" and next == "ready" { yield true }
+    when current == "failed" and next == "quarantined" { yield true }
+    when current == "quarantined" and next == "stopped" { yield true }
+    yield false
+}
+
+export craft maturity_boundary() {
+    yield [
+        ["inventory", "1853 catalogued source entries; not implementation evidence"],
+        ["kernel-boot", "partial-stage-1"],
+        ["physical-and-virtual-memory", "partial"],
+        ["capability-ledger", "bootstrap-core"],
+        ["process-ring3", "missing"],
+        ["preemptive-smp-scheduler", "missing-or-partial"],
+        ["dabi64-syscall-enforcement", "missing"],
+        ["vfs-and-block-drivers", "missing"],
+        ["native-network-stack", "missing"],
+        ["device-mmio-dma-irq-broker", "missing"],
+        ["kernel-compositor-and-user-session", "missing"],
+        ["desktop-and-applications", "user-space-not-kernel"]
+    ]
+}

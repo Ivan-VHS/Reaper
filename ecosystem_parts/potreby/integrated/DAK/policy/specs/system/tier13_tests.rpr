@@ -1,0 +1,16 @@
+import "tier13.rpr" as tier13
+
+assert(tier13["tier13_contracts_valid"](true, true, true, true), "all four policy domains are present")
+assert(not tier13["tier13_contracts_valid"](true, true, false, true), "missing capsule policy blocks readiness")
+assert(tier13["tier13_status"](true, true, true, true, false, false) == "policy-contracts-ready-providers-pending", "contract presence does not claim provider readiness")
+assert(tier13["tier13_status"](true, true, true, true, true, false) == "provider-attested-host-only", "provider attestation alone does not qualify a target")
+assert(tier13["tier13_status"](true, true, true, true, true, true) == "target-qualified", "target is qualified only with explicit evidence")
+assert(tier13["tier13_status"](true, false, true, true, true, true) == "contract-failed", "an invalid subsystem blocks the tier")
+
+assert(tier13["tier13_next_gate"](false, false, false, false) == "implement-and-verify-telemetry-provider", "telemetry provider is the first dependency")
+assert(tier13["tier13_next_gate"](true, false, false, false) == "qualify-typed-ir-and-native-code-tier-boundary", "native code tier depends on compiler qualification")
+assert(tier13["tier13_next_gate"](true, true, false, false) == "implement-durable-capsule-checkpoint-provider", "capsule provider requires durability evidence")
+assert(tier13["tier13_next_gate"](true, true, true, false) == "qualify-federation-transport-and-crdt-provider", "federation is gated by transport and CRDT")
+assert(tier13["tier13_next_gate"](true, true, true, true) == "run-target-specific-integration-qualification", "final gate requires target evidence")
+
+emit "DAK_TIER13_SYSTEM:PASS"

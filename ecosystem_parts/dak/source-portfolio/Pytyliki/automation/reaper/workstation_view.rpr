@@ -1,0 +1,68 @@
+# Pytyliki Station semantic view model; workstation policy and native probes remain separate.
+import "workstation_shell.rpr" as workstation
+
+export make PYTYLIKI_VIEW_SCHEMA := "reaper.pytyliki-workstation-view.v1"
+
+export craft navigation_catalog() {
+    yield [
+        ["overview", "Overview", "hardware.inventory.read"],
+        ["processors", "Processors", "hardware.inventory.read"],
+        ["isa", "Instruction sets", "hardware.inventory.read"],
+        ["benchmarks", "Benchmarks", "benchmark.run.bounded"],
+        ["memory", "Memory maps", "memory.map.read"],
+        ["telemetry", "Telemetry", "telemetry.snapshot.read"],
+        ["source_review", "Static source review", "source.review.static"],
+        ["qcs", "Quality and capability status", "qcs.inspect"],
+        ["trace", "Execution trace", "trace.read"],
+        ["snapshots", "Evidence snapshots", "snapshot.local.manage"],
+        ["reports", "Reports", "report.local.export"],
+        ["settings", "Workstation preferences", "workstation.preferences.write"]
+    ]
+}
+
+# Node: [id, parent, component, region, accessible_name, action, state, focus_order].
+export craft view_nodes() {
+    yield [
+        ["py.root", "", "workstation_shell", "shell", "Pytyliki Station", "", "visible", 0],
+        ["py.rail", "py.root", "navigation_rail", "global_rail", "Workstation sections", "Ctrl+1..9", "visible", 1],
+        ["py.header", "py.root", "command_header", "command_header", "Machine profile and selected target", "Ctrl+K", "visible", 2],
+        ["py.command", "py.header", "command_palette", "command_header", "Workstation command palette", "Ctrl+K", "closed", 3],
+        ["py.primary", "py.root", "primary_surface", "section_primary", "Processor and resource workspace", "", "visible", 4],
+        ["py.processors", "py.primary", "processor_inventory", "section_primary", "Processor topology and ISA", "", "available", 5],
+        ["py.memory", "py.primary", "memory_inspector", "section_primary", "Bounded memory map", "", "available", 6],
+        ["py.telemetry", "py.primary", "telemetry_panel", "section_primary", "Measured telemetry", "", "available", 7],
+        ["py.evidence", "py.root", "evidence_inspector", "section_inspector", "Capability and provenance evidence", "", "visible", 8],
+        ["py.source", "py.root", "source_inspector", "section_inspector", "Static source review", "", "available", 9],
+        ["py.drawer", "py.root", "output_drawer", "bottom_drawer", "Benchmark and diagnostic output", "Ctrl+J", "collapsed", 10],
+        ["py.status", "py.root", "status_bar", "status_bar", "Target and measurement status", "", "visible", 0]
+    ]
+}
+
+export craft navigation_valid() {
+    each item in navigation_catalog() {
+        when not workstation["screen_valid"](item[0]) { yield false }
+        when workstation["screen_capability"](item[0]) != item[2] { yield false }
+    }
+    yield size(navigation_catalog()) == 12
+}
+
+export craft view_model_valid() {
+    make nodes := view_nodes()
+    when kind(nodes) != "list" or size(nodes) != 12 { yield false }
+    vary ids := []
+    vary focus := []
+    each node in nodes {
+        when kind(node) != "list" or size(node) != 8 { yield false }
+        when contains(ids, node[0]) { yield false }
+        when node[1] != "" and not contains(ids, node[1]) { yield false }
+        when size(trim(node[4])) == 0 { yield false }
+        when node[7] > 0 and contains(focus, node[7]) { yield false }
+        when node[7] > 0 { change focus := push(focus, node[7]) }
+        change ids := push(ids, node[0])
+    }
+    yield navigation_valid()
+}
+
+export craft action_decision(screen, action, capability_granted, scope) {
+    yield workstation["action_decision"](screen, action, capability_granted, scope)
+}

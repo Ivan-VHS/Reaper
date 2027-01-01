@@ -1,0 +1,16 @@
+# Embedded Reaper Ecosystem Part: Ivan-VHS/Potreby
+# Imported directly into Ivan-VHS/Reaper under ecosystem_parts/potreby/
+
+make PART_SCHEMA := "reaper.ecosystem-part.v1"
+make PART_SLUG := "potreby"
+make SOURCE_REPO := "Ivan-VHS/Potreby"
+make EMBEDDED_FILE_COUNT := 4377
+
+craft part_info() {
+    yield {
+        "schema": PART_SCHEMA,
+        "slug": PART_SLUG,
+        "source_repo": SOURCE_REPO,
+        "embedded_files": EMBEDDED_FILE_COUNT
+    }
+}

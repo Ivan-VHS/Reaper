@@ -1,0 +1,99 @@
+# Converted from JavaScript Module: tools/build_download_portal.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+# mjs: import path from "node:path";
+# mjs: import { fileURLToPath } from "node:url";
+
+make root := path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+make portal := path.join(root, "portal")
+make anthem := path.join(portal, "anthem")
+
+make required := [
+  # mjs: "mobile-dak/index.html",
+  # mjs: "mobile-dak/app.js",
+  # mjs: "mobile-dak/styles.css",
+  # mjs: "mobile-dak/shell-ux.css",
+  # mjs: "mobile-dak/shell-ux.js",
+  # mjs: "mobile-dak/blackline-theme.css",
+  # mjs: "mobile-dak/blackline.html",
+  # mjs: "mobile-dak/manifest.webmanifest",
+  # mjs: "mobile-dak/sw.js",
+  # mjs: "mobile-dak/bridge/anthem-host.js",
+  # mjs: "mobile-dak/catalog/mobile-app-catalog.v1.json",
+  # mjs: "mobile-dak/assets/dak-mark.svg",
+  # mjs: "mobile/anthem.tokens.css",
+  # mjs: "design-system/ivhs-concept-2027.css"
+# mjs: ];
+
+# mjs: for (const relative of required) {
+  # mjs: await readFile(path.join(root, relative));
+}
+
+# mjs: await rm(anthem, { recursive: true, force: true });
+# mjs: await mkdir(anthem, { recursive: true });
+
+# mjs: for (const relative of required) {
+  make source := path.join(root, relative)
+  # mjs: let destination;
+  # mjs: if (relative.startsWith("mobile-dak/")) {
+    # mjs: destination = path.join(anthem, relative.slice("mobile-dak/".length));
+  # mjs: } else if (relative === "mobile/anthem.tokens.css") {
+    # mjs: destination = path.join(anthem, "shared/anthem.tokens.css");
+  # mjs: } else {
+    # mjs: destination = path.join(anthem, "shared/ivhs-concept-2027.css");
+  }
+  # mjs: await mkdir(path.dirname(destination), { recursive: true });
+  # mjs: await cp(source, destination);
+}
+
+make indexPath := path.join(anthem, "index.html")
+vary indexHtml := await readFile(indexPath, "utf8")
+# mjs: indexHtml = indexHtml
+  # mjs: .replace("../mobile/anthem.tokens.css", "./shared/anthem.tokens.css")
+  # mjs: .replace("../design-system/ivhs-concept-2027.css", "./shared/ivhs-concept-2027.css");
+# mjs: indexHtml = indexHtml.replace(
+  # mjs: "</body>",
+  # mjs: '<script>if ("serviceWorker" in navigator) { window.addEventListener("load", function () { navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(function () {}); }); }</script></body>'
+# mjs: );
+# mjs: await writeFile(indexPath, indexHtml, "utf8");
+
+make blacklinePath := path.join(anthem, "blackline.html")
+vary blacklineHtml := await readFile(blacklinePath, "utf8")
+# mjs: blacklineHtml = blacklineHtml
+  # mjs: .replace("../mobile/anthem.tokens.css", "./shared/anthem.tokens.css")
+  # mjs: .replace("../design-system/ivhs-concept-2027.css", "./shared/ivhs-concept-2027.css");
+# mjs: blacklineHtml = blacklineHtml.replace(
+  # mjs: '<meta name="theme-color" content="#101114">',
+  # mjs: '<meta name="theme-color" content="#101114">' +
+    # mjs: '<meta name="description" content="DAK ANTHEM touch-first companion preview.">' +
+    # mjs: '<meta name="apple-mobile-web-app-capable" content="yes">' +
+    # mjs: '<link rel="manifest" href="./manifest.webmanifest">' +
+    # mjs: '<link rel="icon" href="./assets/dak-mark.svg" type="image/svg+xml">'
+# mjs: );
+# mjs: blacklineHtml = blacklineHtml.replace(
+  # mjs: "</body>",
+  # mjs: '<script>if ("serviceWorker" in navigator) { window.addEventListener("load", function () { navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(function () {}); }); }</script></body>'
+# mjs: );
+# mjs: await writeFile(blacklinePath, blacklineHtml, "utf8");
+
+make serviceWorkerPath := path.join(anthem, "sw.js")
+vary serviceWorker := await readFile(serviceWorkerPath, "utf8")
+# mjs: serviceWorker = serviceWorker
+  # mjs: .replace('const CACHE="dak-anthem-shell-v4";', 'const CACHE="dak-anthem-shell-v5-download-center";')
+  # mjs: .replace('"./shell-ux.css"]', '"./shell-ux.css","./blackline-theme.css","./shared/anthem.tokens.css","./shared/ivhs-concept-2027.css"]');
+# mjs: await writeFile(serviceWorkerPath, serviceWorker, "utf8");
+
+make manifest := JSON.parse(await readFile(path.join(anthem, "manifest.webmanifest"), "utf8"))
+# mjs: if (manifest.start_url !== "./blackline.html" || manifest.scope !== "./") {
+  # mjs: throw new Error("DAK ANTHEM PWA manifest scope/start_url contract changed.");
+}
+# mjs: if (!blacklineHtml.includes('rel="manifest"') ||
+    # mjs: !blacklineHtml.includes('navigator.serviceWorker.register')) {
+  # mjs: throw new Error("BLACKLINE start page must expose the PWA manifest and service worker.");
+}
+# mjs: if (!serviceWorker.includes("./shared/anthem.tokens.css")) {
+  # mjs: throw new Error("PWA offline cache is missing the shared theme assets.");
+}
+
+emit "Download Center site prepared: portal/downloads/ and portal/anthem/."

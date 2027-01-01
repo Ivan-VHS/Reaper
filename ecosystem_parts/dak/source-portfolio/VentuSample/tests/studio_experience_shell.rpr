@@ -1,0 +1,23 @@
+import "../studio/experience_shell.rpr" as shell
+
+assert(shell["page_valid"]("generator"), "generator page is available")
+assert(shell["page_valid"]("offline_render"), "offline renderer is available")
+assert(not shell["page_valid"]("realtime_host"), "real-time host surface is outside the product boundary")
+assert(shell["dispatch_decision"]("generator", "generate-variation", "ventu_audio_workspace", true, true) == "dispatch-offline-audio-workflow", "confirmed generation dispatches")
+assert(shell["dispatch_decision"]("offline_render", "render-offline", "ventu_audio_workspace", true, false) == "deny-confirmation", "offline render requires confirmation")
+assert(shell["forbidden_audio_action"]("start-realtime-engine"), "real-time engine action is forbidden")
+assert(shell["forbidden_audio_action"]("open-audio-device"), "device hosting is forbidden")
+assert(not shell["action_valid"]("effects", "host-vst-plugin"), "VST hosting is not an offline effect action")
+assert(shell["render_profile_valid"]([48000, 2, 16, 4, true]), "bounded offline render profile is valid")
+assert(not shell["render_profile_valid"]([0, 2, 16, 4, true]), "invalid sample rate is rejected")
+assert(shell["shell_component_valid"]("waveform-view"), "waveform view is registered")
+assert(shell["shell_component_valid"]("render-queue"), "render queue is registered")
+assert(not shell["shell_component_valid"]("live-input-monitor"), "live input monitor is absent")
+emit "VENTUSAMPLE_REAPER_STUDIO_SHELL:PASS"
+
+make manifest := shell["shell_manifest"]()
+assert(manifest["schema"] == "vhs.application-shell.v1", "VentuSample shell manifest schema")
+assert(manifest["layout"] == "offline-audio-workstation", "VentuSample is an offline workstation")
+assert(size(manifest["navigation"]) == 11, "VentuSample navigation is complete")
+assert(manifest["interaction"]["audio_mode"] == "offline", "VentuSample remains offline")
+assert(manifest["interaction"]["device_hosting"] == false, "VentuSample does not host devices")

@@ -1,0 +1,197 @@
+# Converted from Python: integrated/DAK/projects/oplague/oplague/impact.py
+# Target language: Reaper (.rpr)
+
+# OPlague's read-only semantic impact-profile registry.
+#
+# This first functional slice supports searchable diagnostic/event labels. It does not
+# inspect hardware, infer driver compatibility, install drivers, or modify devices.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make REGISTRY_PATH := (Path(__file__)["resolve"]()["parents"][1] / "impact_profiles.json")
+make DIMENSIONS := ["acoustic", "scale", "kinetic", "reach", "impulse"]
+craft load_profiles(path) {
+    make payload := json["loads"](path["read_text"]("utf-8"))
+    if ((not isinstance(payload, dict)) or (payload["get"]("schema_version") != 1)) {
+        # py-stmt: raise ValueError('unsupported impact-profile registry schema')
+    }
+    make rows := payload["get"]("profiles")
+    if ((not isinstance(rows, list)) or (len(rows) != 20)) {
+        # py-stmt: raise ValueError('registry must contain exactly 20 profiles')
+    }
+    make profiles := []
+    make seen_ids := set()
+    make seen_terms := set()
+    each row in rows {
+        if (not isinstance(row, dict)) {
+            # py-stmt: raise ValueError('profile entries must be objects')
+        }
+        make profile_id := row["get"]("id")
+        if (isinstance(profile_id, bool) or (not isinstance(profile_id, int)) or (profile_id in seen_ids)) {
+            # py-stmt: raise ValueError('profile IDs must be unique integers')
+        }
+        if (not all("(isinstance(row.get(key), str) and row[key].strip() for key in ('sound', 'scale', 'motion'))")) {
+            # py-stmt: raise ValueError(f'profile {profile_id} has an empty lexical component')
+        }
+        make terms := tuple("(row[key].casefold() for key in ('sound', 'scale', 'motion'))")
+        if (terms in seen_terms) {
+            # py-stmt: raise ValueError('profile terms must be unique')
+        }
+        make _ := seen_terms["add"](terms)
+        make _ := seen_ids["add"](profile_id)
+        make ranks := row["get"]("ranks")
+        if ((not isinstance(ranks, dict)) or (set(ranks) != set(DIMENSIONS))) {
+            # py-stmt: raise ValueError(f'profile {profile_id} has invalid dimensions')
+        }
+        each _item in ranks["items"]() {
+            if (isinstance(rank, bool) or (not isinstance(rank, int)) or (not ((1 <= rank) and (rank <= 5)))) {
+                # py-stmt: raise ValueError(f'profile {profile_id} has invalid {dimension} rank')
+            }
+        }
+        make _ := profiles["append"]({"id": profile_id, "sound": row["sound"], "scale": row["scale"], "motion": row["motion"], "ranks": dict(ranks)})
+    }
+    if (seen_ids != set(range(1, 21))) {
+        # py-stmt: raise ValueError('profile IDs must be sequential from 1 to 20')
+    }
+    yield tuple(profiles)
+}
+
+make PROFILES := load_profiles()
+craft search_profiles(query) {
+    if ((not isinstance(query, str)) or (not query["strip"]())) {
+        # py-stmt: raise ValueError('query must be non-empty text')
+    }
+    make terms := query["casefold"]()["split"]()
+    make result := []
+    each profile in PROFILES {
+        make haystack := " "["join"]("(profile[key] for key in ('sound', 'scale', 'motion'))")["casefold"]()
+        if all("(term in haystack for term in terms)") {
+            make _ := result["append"]({"ranks": dict(profile["ranks"])})
+        }
+    }
+    yield result
+}
+
+craft get_profile(query) {
+    if isinstance(query, bool) {
+        # py-stmt: raise ValueError('profile query must be an ID or text')
+    }
+    if isinstance(query, int) {
+        vary matches := "[p for p in PROFILES if p['id'] == query]"
+    } else {
+        vary matches := search_profiles(query)
+    }
+    if (not matches) {
+        # py-stmt: raise KeyError(f'no impact profile matches {query!r}')
+    }
+    if (len(matches) != 1) {
+        # py-stmt: raise ValueError(f'ambiguous impact profile query {query!r}')
+    }
+    make profile := matches[0]
+    yield {"ranks": dict(profile["ranks"])}
+}
+
+craft rank_profiles(dimension, profiles) {
+    if (not (dimension in DIMENSIONS)) {
+        # py-stmt: raise ValueError(f"dimension must be one of: {', '.join(DIMENSIONS)}")
+    }
+    make checked := []
+    each profile in profiles {
+        make ranks := pick(isinstance(profile, dict), profile["get"]("ranks"), nothing)
+        make value := pick(isinstance(ranks, dict), ranks["get"](dimension), nothing)
+        if (isinstance(value, bool) or (not isinstance(value, int)) or (not ((1 <= value) and (value <= 5)))) {
+            # py-stmt: raise ValueError(f'profile has an invalid {dimension!r} rank')
+        }
+        make _ := checked["append"](profile)
+    }
+    yield sorted(checked, "lambda item: item['ranks'][dimension]", true)
+}
+
+craft rank_profiles_by_total_native(library_path, profiles) {
+    # Rank ordinal profile totals through Reaper's native signed-i64 evaluator.
+    #
+    #     The shared engine receives only the five already-validated integer ranks.
+    #     The caller must pass an explicit trusted Reaper shared-library path.
+    #
+    # py-import: from tools.reaper_ffi import evaluate_i64
+    make scored := []
+    each profile in profiles {
+        make ranks := pick(isinstance(profile, dict), profile["get"]("ranks"), nothing)
+        if ((not isinstance(ranks, dict)) or (set(ranks) != set(DIMENSIONS))) {
+            # py-stmt: raise ValueError('profile has incomplete or malformed impact dimensions')
+        }
+        make values := []
+        each dimension in DIMENSIONS {
+            make value := ranks["get"](dimension)
+            if (isinstance(value, bool) or (not isinstance(value, int)) or (not ((1 <= value) and (value <= 5)))) {
+                # py-stmt: raise ValueError(f'profile has an invalid {dimension!r} rank')
+            }
+            make _ := values["append"](value)
+        }
+        make expression := " + "["join"]("(str(value) for value in values)")
+        make score := evaluate_i64(expression, library_path)
+        make _ := scored["append"]({"ranks": dict(ranks), "native_total_score": score})
+    }
+    yield sorted(scored, "lambda item: (-item['native_total_score'], item['id'])")
+}
+
+craft format_catalog() {
+    make lines := ["OPlague impact profile registry — 20 semantic profiles"]
+    each p in PROFILES {
+        make r := p["ranks"]
+        make _ := lines["append"]((text(p["id"]) ++ " | " ++ text(p["sound"]) ++ " | " ++ text(p["scale"]) ++ " | " ++ text(p["motion"]) ++ " | " + " "["join"]("(str(r[key]) for key in DIMENSIONS)")))
+    }
+    make _ := lines["append"]("Ordinal lexical ranks only; no hardware or physical measurement is implied.")
+    yield "\n"["join"](lines)
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Inspect OPlague's semantic impact-profile registry.")
+    make group := parser["add_mutually_exclusive_group"](true)
+    make _ := group["add_argument"]("--catalog", "store_true", "list all 20 profiles")
+    make _ := group["add_argument"]("--search", "TEXT", "search profile terms")
+    make _ := group["add_argument"]("--profile", "ID_OR_TERM", "show one profile")
+    make _ := group["add_argument"]("--rank", DIMENSIONS, "rank profiles by an ordinal dimension")
+    make _ := group["add_argument"]("--rank-total-native", "store_true", "rank summed dimensions using Reaper native C17")
+    make _ := parser["add_argument"]("--reaper-library", "explicit absolute path to a trusted Reaper ABI v1 shared library")
+    make _ := parser["add_argument"]("--verify", "store_true", "validate the on-disk registry")
+    make args := parser["parse_args"](argv)
+    if (args["reaper_library"] and (not args["rank_total_native"])) {
+        make _ := parser["error"]("--reaper-library requires --rank-total-native")
+    }
+    if (args["rank_total_native"] and (not args["reaper_library"])) {
+        make _ := parser["error"]("--rank-total-native requires an explicit --reaper-library path")
+    }
+    if args["verify"] {
+        make _ := load_profiles()
+        emit "Impact profile registry: PASS (20 profiles)"
+    } else {
+        if args["catalog"] {
+            emit format_catalog()
+        } else {
+            if args["search"] {
+                emit json["dumps"](search_profiles(args["search"]), false, 2)
+            } else {
+                if args["profile"] {
+                    make query := pick(args["profile"]["isdigit"](), int(args["profile"]), args["profile"])
+                    emit json["dumps"](get_profile(query), false, 2)
+                } else {
+                    if args["rank"] {
+                        emit json["dumps"](rank_profiles(args["rank"]), false, 2)
+                    } else {
+                        if args["rank_total_native"] {
+                            emit json["dumps"](rank_profiles_by_total_native(args["reaper_library"]), false, 2)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

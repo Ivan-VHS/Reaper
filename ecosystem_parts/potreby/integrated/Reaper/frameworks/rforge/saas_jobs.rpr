@@ -1,0 +1,58 @@
+# RForge SaaS job lifecycle and idempotency policy.
+# This module validates records; storage, queueing and execution belong to adapters.
+export make SAAS_JOBS_ID := "rforge.saas_jobs"
+export make SAAS_JOBS_VERSION := "1.0.0"
+
+export craft saas_idempotency_record_valid(record) {
+    when kind(record) != "list" or size(record) != 7 { yield false }
+    when kind(record[0]) != "text" or kind(record[1]) != "text" or kind(record[2]) != "text" or kind(record[3]) != "text" { yield false }
+    when size(trim(record[0])) == 0 or size(record[0]) > 96 or size(trim(record[1])) == 0 or size(record[1]) > 96 { yield false }
+    when size(trim(record[2])) < 8 or size(record[2]) > 128 or size(record[3]) != 64 { yield false }
+    when record[4] != "pending" and record[4] != "complete" { yield false }
+    when kind(record[5]) != "number" or record[5] % 1 != 0 or record[5] < 1 { yield false }
+    when kind(record[6]) != "number" or record[6] % 1 != 0 { yield false }
+    when record[4] == "pending" and record[6] != 0 { yield false }
+    when record[4] == "complete" and (record[6] < 100 or record[6] > 599) { yield false }
+    yield true
+}
+
+export craft saas_idempotency_decision(record, tenant_id, operation, key, fingerprint, now_ms) {
+    when not saas_idempotency_record_valid(record) { yield "deny-invalid-idempotency-record" }
+    when kind(now_ms) != "number" or now_ms % 1 != 0 or now_ms < 1 { yield "deny-invalid-clock" }
+    when record[0] != tenant_id or record[1] != operation or record[2] != key { yield "deny-idempotency-scope-conflict" }
+    when record[3] != fingerprint { yield "deny-idempotency-payload-conflict" }
+    when record[5] <= now_ms { yield "deny-idempotency-expired" }
+    when record[4] == "pending" { yield "in-progress" }
+    yield "replay-stored-response"
+}
+
+export craft saas_job_record_valid(job) {
+    when kind(job) != "list" or size(job) != 7 { yield false }
+    when kind(job[0]) != "text" or kind(job[1]) != "text" or kind(job[6]) != "text" { yield false }
+    when size(trim(job[0])) == 0 or size(job[0]) > 96 or size(trim(job[1])) == 0 or size(job[1]) > 128 or size(job[6]) != 64 { yield false }
+    when job[2] != "pending" and job[2] != "queued" and job[2] != "running" and job[2] != "cancel_requested" and job[2] != "succeeded" and job[2] != "failed" and job[2] != "cancelled" { yield false }
+    when kind(job[3]) != "number" or kind(job[4]) != "number" or kind(job[5]) != "number" { yield false }
+    when job[3] % 1 != 0 or job[4] % 1 != 0 or job[5] % 1 != 0 { yield false }
+    when job[3] < 1 or job[4] < job[3] or job[5] < 1 { yield false }
+    yield true
+}
+
+export craft saas_job_transition_allowed(current, next) {
+    when kind(current) != "text" or kind(next) != "text" { yield false }
+    when current == next {
+        yield current == "pending" or current == "queued" or current == "running" or current == "cancel_requested" or current == "succeeded" or current == "failed" or current == "cancelled"
+    }
+    when current == "pending" { yield next == "queued" or next == "failed" or next == "cancelled" }
+    when current == "queued" { yield next == "running" or next == "failed" or next == "cancelled" }
+    when current == "running" { yield next == "succeeded" or next == "failed" or next == "cancel_requested" }
+    when current == "cancel_requested" { yield next == "cancelled" or next == "failed" }
+    yield false
+}
+
+export craft saas_job_update_decision(job, next, expected_generation) {
+    when not saas_job_record_valid(job) { yield "deny-invalid-job" }
+    when kind(expected_generation) != "number" or expected_generation % 1 != 0 or expected_generation < 1 { yield "deny-invalid-generation" }
+    when job[5] != expected_generation { yield "deny-generation-conflict" }
+    when not saas_job_transition_allowed(job[2], next) { yield "deny-invalid-transition" }
+    yield "admit-transition"
+}

@@ -1,0 +1,51 @@
+# USB mass-storage installer policy conformance.
+import "../../DAK/system/usb_installer.rpr" as usb
+
+make digest := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+make controller := ["xhci0", 256, 8, 32, true, true, true, true]
+make interface := ["usb-installer", 4660, 22136, 8, 6, 80, 129, 1, "xhci0", true]
+make source := ["usb-installer", 8589934592, digest, true, true, true, true, 7]
+make host := [true, true, true, true, true, true, true]
+make target := ["nvme-eui.target", 68719476736, 512, 4096,
+                false, false, false, false, false, 3]
+make request := [2048, 2, 1024, digest, true, true, true, true, true, true, true]
+make writer_backend := [true, true, true, true, true, true, true, true, true]
+
+assert(usb["controller_valid"](controller), "valid xHCI capability snapshot")
+assert(usb["mass_storage_interface_valid"](interface), "USB MSC BOT interface is recognized")
+assert(usb["source_media_valid"](source), "verified read-only installer media")
+assert(usb["installer_admission"](controller, interface, source, host,
+    target, target, request, writer_backend) ==
+    "eligible-for-usb-installer-native-qualification",
+    "USB source and internal target satisfy the complete preflight")
+assert(usb["installer_admission"](
+    ["xhci0", 256, 8, 32, true, false, true, true],
+    interface, source, host, target, target, request, writer_backend
+) == "deny-xhci-not-running-or-not-isolated", "DMA isolation is mandatory")
+assert(usb["installer_admission"](controller, interface, source,
+    [true, true, false, true, true, true, true],
+    target, target, request, writer_backend
+) == "deny-usb-host-stack-incomplete", "no mass-storage driver means no install")
+assert(usb["installer_admission"](controller, interface, source, host,
+    target, target, request,
+    [true, true, true, true, true, false, true, true, true]
+) == "deny-native-disk-writer-preflight", "USB cannot bypass the block-writer gate")
+assert(usb["installer_admission"](controller, interface, source, host,
+    target, target, request, writer_backend) ==
+    "eligible-for-usb-installer-native-qualification", "USB installation remains gated")
+assert(usb["transfer_admission"](4096, 4096, target[1], 512, 2, true) ==
+    "eligible-for-bounded-usb-transfer", "bounded sector-aligned USB transfer")
+assert(usb["transfer_admission"](4097, 4096, target[1], 512, 2, true) ==
+    "deny-invalid-transfer-range", "unaligned USB transfer rejected")
+assert(usb["removal_decision"]("installing", false, false) ==
+    "deny-removal-during-active-transaction", "do not remove active installation media")
+assert(usb["removal_decision"]("installing", true, true) ==
+    "enter-recovery-before-removal", "quiesce and persist journal before removal")
+
+assert(usb["transition_valid"]("discovered", "controller_ready"), "controller startup phase")
+assert(usb["transition_valid"]("mass_storage_ready", "source_verified"), "source verification phase")
+assert(usb["transition_valid"]("installing", "readback_verified"), "readback required")
+assert(not usb["transition_valid"]("discovered", "complete"), "no skipped install phases")
+assert(usb["transition_valid"]("installing", "rolling_back"), "interrupted install can roll back")
+
+emit "DAK_USB_INSTALLER_V1:PASS"

@@ -1,0 +1,101 @@
+# Converted from Python: integrated/Reaper/tests/test_ecosystem_synthesis.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.ecosystem_synthesis import build_synthesis_plan, load_registry, rank_synthesis_patterns, validate_registry
+# class EcosystemSynthesisTests(unittest.TestCase)
+craft EcosystemSynthesisTests__setUp(self) {
+    # py-assign: self.registry = load_registry()
+    vary _tmp_assign := load_registry()
+}
+
+craft EcosystemSynthesisTests__test_registry_covers_all_nine_connected_repositories(self) {
+    make _ := self["assertEqual"](validate_registry(self["registry"]), 9)
+    make _ := self["assertEqual"]("{item['id'] for item in self.registry['repositories']}", ["reaper", "dak", "pytyliki", "oplague", "ventusample", "kaskad", "ynifed", "memento", "sam"])
+}
+
+craft EcosystemSynthesisTests__test_six_original_patterns_have_valid_participants(self) {
+    make _ := self["assertEqual"](len(self["registry"]["patterns"]), 6)
+    make _ := self["assertEqual"](validate_registry(self["registry"]), 9)
+}
+
+craft EcosystemSynthesisTests__test_plan_is_deterministic_and_not_executable_by_default(self) {
+    make first := build_synthesis_plan("proof-carrying-change", self["registry"])
+    make second := build_synthesis_plan("proof-carrying-change", self["registry"])
+    make _ := self["assertEqual"](first, second)
+    make _ := self["assertEqual"](len(first["plan_digest"]), 64)
+    make _ := self["assertFalse"](first["execution"]["admitted"])
+    make _ := self["assertEqual"](first["execution"]["foreign_code_state"], "inspect-only")
+    make _ := self["assertEqual"](len(first["participants"]), 4)
+}
+
+craft EcosystemSynthesisTests__test_plan_is_detached_from_the_source_registry(self) {
+    make plan := build_synthesis_plan("proof-carrying-change", self["registry"])
+    make _ := plan["pattern"]["repositories"]["clear"]()
+    make _ := self["assertEqual"](len(self["registry"]["patterns"][0]["repositories"]), 4)
+}
+
+craft EcosystemSynthesisTests__test_pattern_rank_prefers_the_largest_overlap(self) {
+    make ranked := rank_synthesis_patterns(["reaper", "dak", "pytyliki", "oplague"], self["registry"])
+    make _ := self["assertEqual"](ranked[0]["id"], "capability-aware-execution")
+    make _ := self["assertEqual"](ranked[0]["overlap"], 4)
+}
+
+craft EcosystemSynthesisTests__test_rank_order_is_stable_for_no_selected_repositories(self) {
+    make first := rank_synthesis_patterns([], self["registry"])
+    make second := rank_synthesis_patterns([], self["registry"])
+    make _ := self["assertEqual"](first, second)
+    make _ := self["assertEqual"]("[item['id'] for item in first]", sorted("(item['id'] for item in first)"))
+}
+
+craft EcosystemSynthesisTests__test_unknown_repository_and_pattern_are_rejected(self) {
+    # py-with: self.assertRaisesRegex(KeyError, 'unknown repositories')
+    make _ := rank_synthesis_patterns(["not-a-repository"], self["registry"])
+    # py-with: self.assertRaisesRegex(KeyError, 'unknown synthesis pattern')
+    make _ := build_synthesis_plan("not-a-pattern", self["registry"])
+}
+
+craft EcosystemSynthesisTests__test_duplicate_participant_and_incomplete_registry_are_rejected(self) {
+    vary broken := copy["deepcopy"](self["registry"])
+    make _ := broken["patterns"][0]["repositories"]["append"](broken["patterns"][0]["repositories"][0])
+    # py-with: self.assertRaisesRegex(ValueError, 'must be unique')
+    make _ := validate_registry(broken)
+    change broken := copy["deepcopy"](self["registry"])
+    make _ := broken["repositories"]["pop"]()
+    # py-with: self.assertRaisesRegex(ValueError, 'exactly 9')
+    make _ := validate_registry(broken)
+    change broken := copy["deepcopy"](self["registry"])
+    # py-assign: broken['patterns'][0]['repositories'][0] = ['nested']
+    vary _tmp_assign := ["nested"]
+    # py-with: self.assertRaisesRegex(ValueError, 'non-empty strings')
+    make _ := validate_registry(broken)
+}
+
+craft EcosystemSynthesisTests__test_non_denied_execution_policy_is_rejected(self) {
+    make broken := copy["deepcopy"](self["registry"])
+    # py-assign: broken['execution_policy']['default_admitted'] = True
+    vary _tmp_assign := true
+    # py-with: self.assertRaisesRegex(ValueError, 'default to denied')
+    make _ := validate_registry(broken)
+}
+
+craft EcosystemSynthesisTests__test_registry_file_round_trip(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "registry.json")
+    make _ := path["write_text"](json["dumps"](self["registry"]), "utf-8")
+    make _ := self["assertEqual"](load_registry(path), self["registry"])
+}
+
+craft EcosystemSynthesisTests__test_text_is_not_accepted_as_repository_iterable(self) {
+    # py-with: self.assertRaisesRegex(TypeError, 'not text')
+    make _ := rank_synthesis_patterns("dak", self["registry"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,43 @@
+# VentuSample adapter for Reaper's canonical audio-intelligence policy.
+# Reaper decides and validates. VentuSample remains the sole audio/DSP executor.
+import "../../_deps/Reaper/ecosystem/ventusample/audio_intelligence_v1.rpr" as policy
+
+export craft audio_snapshot_valid(snapshot) {
+    yield policy["audio_snapshot_valid"](snapshot)
+}
+
+export craft generation_intent_valid(intent) {
+    yield policy["generation_intent_valid"](intent)
+}
+
+export craft quality_findings(snapshot) {
+    yield policy["quality_findings"](snapshot)
+}
+
+export craft build_assist_profile(snapshot, intent, style) {
+    yield policy["build_assist_profile"](snapshot, intent, style)
+}
+
+export craft assist_profile_valid(profile) {
+    yield policy["assist_profile_valid"](profile)
+}
+
+export craft assist_profile_admission(profile, user_confirmed) {
+    yield policy["assist_profile_admission"](profile, user_confirmed)
+}
+
+export craft export_profile_valid(profile) {
+    yield policy["export_profile_valid"](profile)
+}
+
+export craft export_admission(profile, destination_local, user_confirmed) {
+    yield policy["export_admission"](profile, destination_local, user_confirmed)
+}
+
+export craft candidate_review(baseline, candidate) {
+    yield policy["candidate_review"](baseline, candidate)
+}
+
+export craft candidate_promotion(baseline, candidate, human_approved) {
+    yield policy["candidate_promotion"](baseline, candidate, human_approved)
+}

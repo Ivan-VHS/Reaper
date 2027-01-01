@@ -1,0 +1,125 @@
+# Converted from Python: apps/duckcut/duckcut/rpr_bridge.py
+# Target language: Reaper (.rpr)
+
+# Narrow bridge that asks the installed Reaper reference runtime to validate projects.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import os
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import tempfile
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Mapping
+# py-import: from .model import validate_project
+# class RprBridgeError(RuntimeError)
+# The authoritative Reaper project contract could not be verified.
+craft project_to_reaper_data(project) {
+    make checked := validate_project(project)
+    make tracks := []
+    each track in checked["tracks"] {
+        make clips := []
+        each clip in track["clips"] {
+            make effects := "[[effect['kind'], effect['value']] for effect in clip['effects']]"
+            make _ := clips["append"]([clip["id"], clip["kind"], clip["path"], clip["position"], clip["source_in"], clip["source_out"], clip["volume_db"], clip["fade_in"], clip["fade_out"], clip["title"], effects, clip["has_audio"], clip["has_video"]])
+        }
+        make _ := tracks["append"]([track["id"], track["kind"], track["name"], clips])
+    }
+    make profile := checked["render"]
+    yield [checked["schema"], checked["name"], checked["profile"]["width"], checked["profile"]["height"], checked["profile"]["fps"], tracks, [profile["container"], profile["video_codec"], profile["audio_codec"], profile["crf"], profile["preset"]]]
+}
+
+craft to_reaper_literal(value) {
+    if (value == nothing) {
+        # py-stmt: raise RprBridgeError('Null values are not supported in the Reaper project bridge.')
+    }
+    if (value == true) {
+        yield "true"
+    }
+    if (value == false) {
+        yield "false"
+    }
+    if isinstance(value, str) {
+        yield json["dumps"](value, false)
+    }
+    if isinstance(value, bool) {
+        yield pick(value, "true", "false")
+    }
+    if isinstance(value, int) {
+        yield str(value)
+    }
+    if isinstance(value, float) {
+        if (not ((value == value) and (abs(value) != float("inf")))) {
+            # py-stmt: raise RprBridgeError('Non-finite numbers are not permitted in project data.')
+        }
+        yield repr(value)
+    }
+    if isinstance(value, [list, tuple]) {
+        yield (("[" + ", "["join"]("(to_reaper_literal(item) for item in value)")) + "]")
+    }
+    # py-stmt: raise RprBridgeError(f'Unsupported project literal type: {type(value).__name__}')
+}
+
+craft _find_repo_root(app_root) {
+    each parent in [app_root, app_root["parents"]] {
+        if ((((parent / "projects") / "reaper") / "reaper") / "__main__.py")["is_file"]() {
+            yield parent
+        }
+    }
+    # py-stmt: raise RprBridgeError('Не найден Reaper runtime в составе DAK (projects/reaper).')
+}
+
+craft validate_with_reaper(project) {
+    make checked := validate_project(project)
+    make app_root := Path(__file__)["resolve"]()["parents"][1]
+    make root := pick((repo_root != nothing), Path(repo_root)["resolve"](), _find_repo_root(app_root))
+    make reaper_root := ((root / "projects") / "reaper")
+    make contract := ((app_root / "core") / "project.rpr")
+    if (not contract["is_file"]()) {
+        # py-stmt: raise RprBridgeError('Не найден контракт DuckCut на Reaper.')
+    }
+    # py-with: tempfile.TemporaryDirectory(prefix='duckcut-rpr-')
+    make wrapper_path := (Path(directory) / "validate_project.rpr")
+    make module_specifier := os["path"]["relpath"](contract, Path(directory))["replace"](os["sep"], "/")
+    make literal := to_reaper_literal(project_to_reaper_data(checked))
+    make wrapper := "import \"" ++ text(module_specifier) ++ "\" as core\nmake project_data := " ++ text(literal) ++ "\nwhen core[\"project_valid\"](project_data) { emit \"DUCKCUT_RPR_VALID\" } otherwise { emit \"DUCKCUT_RPR_INVALID\" }\n"
+    make _ := wrapper_path["write_text"](wrapper, "utf-8")
+    make environment := os["environ"]["copy"]()
+    make existing := environment["get"]("PYTHONPATH", "")
+    # py-assign: environment['PYTHONPATH'] = os.pathsep.join((part for part in (str(reaper_root), existing) if part))
+    vary _tmp_assign := os["pathsep"]["join"]("(part for part in (str(reaper_root), existing) if part)")
+    make command := [sys["executable"], "-m", "reaper", "--json", str(wrapper_path)]
+    # py-try
+    make result := subprocess["run"](command, root, environment, true, true, "utf-8", "replace", timeout, false)
+    # py-except (OSError, subprocess.TimeoutExpired)
+    # py-stmt: raise RprBridgeError(f'Не удалось выполнить проверку Reaper: {error}') from error
+    if (result["returncode"] != 0) {
+        make detail := (result["stderr"] or result["stdout"] or "неизвестная ошибка")["strip"]()[slice_range((-1600), nothing)]
+        # py-stmt: raise RprBridgeError(f'Reaper отклонил проект:\n{detail}')
+    }
+    # py-try
+    make payload := json["loads"](result["stdout"])
+    # py-except json.JSONDecodeError
+    # py-stmt: raise RprBridgeError('Reaper вернул нераспознаваемый ответ.') from error
+    if ((payload["get"]("ok") != true) or (not ("DUCKCUT_RPR_VALID" in payload["get"]("output", [])))) {
+        # py-stmt: raise RprBridgeError('Проект не прошёл проверку контракта Reaper.')
+    }
+}
+
+craft check_application_sources() {
+    make app_root := Path(__file__)["resolve"]()["parents"][1]
+    make root := pick((repo_root != nothing), Path(repo_root)["resolve"](), _find_repo_root(app_root))
+    make reaper_root := ((root / "projects") / "reaper")
+    make entry := ((app_root / "app") / "duckcut.rpr")
+    make environment := os["environ"]["copy"]()
+    make existing := environment["get"]("PYTHONPATH", "")
+    # py-assign: environment['PYTHONPATH'] = os.pathsep.join((part for part in (str(reaper_root), existing) if part))
+    vary _tmp_assign := os["pathsep"]["join"]("(part for part in (str(reaper_root), existing) if part)")
+    # py-try
+    make result := subprocess["run"]([sys["executable"], "-m", "reaper", str(entry)], root, environment, true, true, "utf-8", "replace", timeout, false)
+    # py-except (OSError, subprocess.TimeoutExpired)
+    # py-stmt: raise RprBridgeError(f'Не удалось проверить исходники DuckCut: {error}') from error
+    if ((result["returncode"] != 0) or (not ("DUCKCUT_V1:READY" in result["stdout"]))) {
+        make detail := (result["stderr"] or result["stdout"] or "неизвестная ошибка")["strip"]()[slice_range((-1600), nothing)]
+        # py-stmt: raise RprBridgeError(f'Исходники DuckCut не прошли Reaper runtime:\n{detail}')
+    }
+}

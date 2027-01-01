@@ -1,0 +1,47 @@
+# Converted from Python: integrated/Reaper/tests/test_ast_diff.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.ast_diff import ast_to_data, compare_sources, diff_data
+# py-import: from reaper.parser import parse
+# class AstDiffTests(unittest.TestCase)
+craft AstDiffTests__test_formatting_and_comment_changes_are_ignored(self) {
+    make before := "make answer := 40 + 2\nemit answer"
+    make after := "# a harmless note\nmake answer:=40+2\n\nemit answer"
+    make report := compare_sources(before, after)
+    make _ := self["assertTrue"](report["equal"])
+    make _ := self["assertEqual"](report["change_count"], 0)
+}
+
+craft AstDiffTests__test_russian_and_english_keyword_aliases_share_semantics(self) {
+    make report := compare_sources("пусть count := 3\nвывести count", "make count := 3\nemit count")
+    make _ := self["assertTrue"](report["equal"])
+}
+
+craft AstDiffTests__test_literal_and_operator_changes_are_reported(self) {
+    make report := compare_sources("make count := 3 + 4", "make count := 3 * 4")
+    make _ := self["assertFalse"](report["equal"])
+    make _ := self["assertGreaterEqual"](report["change_count"], 1)
+    make paths := "[change['path'] for change in report['changes']]"
+    make _ := self["assertTrue"](any("(path.endswith('.value') for path in paths)"))
+}
+
+craft AstDiffTests__test_locations_are_optional(self) {
+    make compact := ast_to_data(parse("make value := 1"))
+    make with_locations := ast_to_data(parse("\nmake value := 1"), true)
+    make _ := self["assertNotIn"]("location", compact)
+    make _ := self["assertIn"]("location", with_locations["children"][0])
+    make _ := self["assertFalse"]((compare_sources("make value := 1", "\nmake value := 1")["equal"] == false))
+}
+
+craft AstDiffTests__test_diff_handles_added_and_removed_nodes(self) {
+    make changes := diff_data({"items": [1, 2]}, {"items": [1, 2, 3]})
+    make _ := self["assertEqual"](len(changes), 1)
+    make _ := self["assertEqual"](changes[0]["change"], "added")
+    make _ := self["assertEqual"](changes[0]["path"], "$.items[2]")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

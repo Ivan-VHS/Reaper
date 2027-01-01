@@ -1,0 +1,141 @@
+# Converted from Python: integrated/DAK/native/initramfs/mkinitramfs.py
+# Target language: Reaper (.rpr)
+
+# Build a deterministic, path-safe newc initramfs using only Python's stdlib.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import os
+# py-import: import stat
+# py-import: import tempfile
+# py-import: from pathlib import Path
+craft _align4(stream) {
+    make padding := ((-stream["tell"]()) % 4)
+    if padding {
+        make _ := stream["write"](("b'\\x00'" * padding))
+    }
+}
+
+craft _safe_archive_name(path, root) {
+    make name := path["relative_to"](root)["as_posix"]()
+    if ((not name) or (name == ".")) {
+        # py-stmt: raise ValueError('the initramfs root itself is not an archive entry')
+    }
+    if (name["startswith"]("/") or ("\\" in name)) {
+        # py-stmt: raise ValueError(f'unsafe archive path: {name!r}')
+    }
+    if any("(part in ('', '.', '..') for part in name.split('/'))") {
+        # py-stmt: raise ValueError(f'unsafe archive path: {name!r}')
+    }
+    yield name
+}
+
+craft _entries(root) {
+    make items := []
+    each _item in os["walk"](root, false) {
+        make current_path := Path(current)
+        make _ := directory_names["sort"]()
+        make _ := file_names["sort"]()
+        each name in list(directory_names) {
+            make path := (current_path / name)
+            if path["is_symlink"]() {
+                make _ := items["append"](path)
+                make _ := directory_names["remove"](name)
+            } else {
+                make _ := items["append"](path)
+            }
+        }
+        make _ := items["extend"]("(current_path / name for name in file_names)")
+    }
+    yield sorted(items, "lambda item: item.relative_to(root).as_posix()")
+}
+
+craft _entry_data(path) {
+    make info := path["lstat"]()
+    make mode := info["st_mode"]
+    if stat["S_ISDIR"](mode) {
+        yield [bin_op("BitOr", stat["S_IFDIR"], stat["S_IMODE"](mode)), "b''", 2]
+    }
+    if stat["S_ISREG"](mode) {
+        yield [bin_op("BitOr", stat["S_IFREG"], stat["S_IMODE"](mode)), path["read_bytes"](), 1]
+    }
+    if stat["S_ISLNK"](mode) {
+        make target := os["readlink"](path)
+        if (os["path"]["isabs"](target) or ("\\" in target)) {
+            # py-stmt: raise ValueError(f'unsafe symlink target at {path}: {target!r}')
+        }
+        if any("(part == '..' for part in Path(target).parts)") {
+            # py-stmt: raise ValueError(f'symlink leaves the initramfs tree: {path} -> {target}')
+        }
+        yield [bin_op("BitOr", stat["S_IFLNK"], 511), os["fsencode"](target), 1]
+    }
+    # py-stmt: raise ValueError(f'unsupported special file in initramfs: {path}')
+}
+
+craft _write_entry(stream, inode, name, mode, data, nlink, mtime) {
+    make encoded_name := (os["fsencode"](name) + "b'\\x00'")
+    make fields := [inode, mode, 0, 0, nlink, mtime, len(data), 0, 0, 0, 0, len(encoded_name), 0]
+    make header := ("b'070701'" + "b''"["join"]("(f'{value:08x}'.encode('ascii') for value in fields)"))
+    if (len(header) != 110) {
+        # py-stmt: raise AssertionError('newc header must be exactly 110 bytes')
+    }
+    make _ := stream["write"](header)
+    make _ := stream["write"](encoded_name)
+    make _ := _align4(stream)
+    make _ := stream["write"](data)
+    make _ := _align4(stream)
+}
+
+craft build_archive(root, output, epoch) {
+    change root := root["resolve"](true)
+    if (not root["is_dir"]()) {
+        # py-stmt: raise ValueError(f'initramfs root is not a directory: {root}')
+    }
+    if (epoch == nothing) {
+        make epoch_text := os["environ"]["get"]("SOURCE_DATE_EPOCH")
+        change epoch := pick((epoch_text != nothing), int(epoch_text), 0)
+    }
+    if ((epoch < 0) or (epoch > 4294967295)) {
+        # py-stmt: raise ValueError('SOURCE_DATE_EPOCH must fit the newc 32-bit timestamp field')
+    }
+    make _ := output["parent"]["mkdir"](true, true)
+    vary temporary_path := nothing
+    # py-try
+    # py-with: tempfile.NamedTemporaryFile(mode='wb', prefix=f'.{output.name}.', suffix='.tmp', dir=output.parent, delete=False)
+    change temporary_path := Path(stream["name"])
+    each _item in enumerate(_entries(root), 1) {
+        make name := _safe_archive_name(path, root)
+        # py-assign: mode, data, nlink = _entry_data(path)
+        vary _tmp_assign := _entry_data(path)
+        make mode := _tmp_assign[0]
+        make data := _tmp_assign[1]
+        make nlink := _tmp_assign[2]
+        make _ := _write_entry(stream, inode, name, mode, data, nlink, epoch)
+    }
+    make _ := _write_entry(stream, pick(("inode" in locals()), (inode + 1), 1), "TRAILER!!!", 0, "b''", 1, epoch)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary_path, output)
+    change temporary_path := nothing
+    # py-finally
+    if (temporary_path != nothing) {
+        make _ := temporary_path["unlink"](true)
+    }
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--root", Path, true)
+    make _ := parser["add_argument"]("--output", Path, true)
+    make _ := parser["add_argument"]("--epoch", int, nothing)
+    make args := parser["parse_args"]()
+    # py-try
+    make _ := build_archive(args["root"], args["output"], args["epoch"])
+    # py-except (OSError, ValueError)
+    make _ := parser["error"](str(error))
+    emit "created " ++ text(args["output"])
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,99 @@
+# Converted from Python: integrated/Reaper/reaper/budget.py
+# Target language: Reaper (.rpr)
+
+# Offline micro-budget planner seeded from the supplied 500 UAH article.
+#
+# All prices are user-provided planning estimates, not live store or tariff quotes.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: from typing import Any, Mapping
+make DEFAULT_AMOUNT := 500
+make MAX_AMOUNT := 1000000
+make CATEGORIES := ["food", "transport", "household", "digital", "leisure", "reserve"]
+make LABELS := {"food": "Продукты и питание", "transport": "Транспорт", "household": "Быт и здоровье", "digital": "Связь и обучение", "leisure": "Досуг и кофе", "reserve": "Резерв"}
+make SCENARIOS := {"weekly": {"food": 280, "transport": 120, "household": 0, "digital": 0, "leisure": 50, "reserve": 50}, "groceries": {"food": 500, "transport": 0, "household": 0, "digital": 0, "leisure": 0, "reserve": 0}, "transport": {"food": 0, "transport": 500, "household": 0, "digital": 0, "leisure": 0, "reserve": 0}, "coffee": {"food": 0, "transport": 0, "household": 0, "digital": 0, "leisure": 460, "reserve": 40}, "household": {"food": 0, "transport": 0, "household": 500, "digital": 0, "leisure": 0, "reserve": 0}, "learning": {"food": 0, "transport": 0, "household": 0, "digital": 500, "leisure": 0, "reserve": 0}, "reserve": {"food": 0, "transport": 0, "household": 0, "digital": 0, "leisure": 0, "reserve": 500}}
+make SCENARIO_LABELS := {"weekly": "Недельный баланс", "groceries": "Продуктовый минимум", "transport": "Транспортный запас", "coffee": "Кофе и перезагрузка", "household": "Бытовой рефилл", "learning": "Инвестиция в себя", "reserve": "Неприкосновенный резерв"}
+make REFERENCE_PRICES := [{"item": "Эспрессо", "unit": "чашка", "min_uah": 46, "max_uah": 46}, {"item": "Гречка", "unit": "кг", "min_uah": 75, "max_uah": 88}, {"item": "Рис", "unit": "кг", "min_uah": 52, "max_uah": 61}, {"item": "Макароны", "unit": "кг", "min_uah": 40, "max_uah": 43}, {"item": "Мука", "unit": "кг", "min_uah": 23, "max_uah": 24}, {"item": "Хлеб", "unit": "кг", "min_uah": 50, "max_uah": 68}, {"item": "Капучино или латте", "unit": "чашка, расчётный ориентир", "min_uah": 64, "max_uah": 74, "derived_from_espresso": true}, {"item": "Батон", "unit": "500 г", "min_uah": 33, "max_uah": 35}, {"item": "Молоко", "unit": "л", "min_uah": 50, "max_uah": 54}, {"item": "Яйца", "unit": "10 шт.", "min_uah": 40, "max_uah": 61}, {"item": "Картофель", "unit": "кг", "min_uah": 16, "max_uah": 24}, {"item": "Яблоки", "unit": "кг", "min_uah": 35, "max_uah": 57}, {"item": "Куриная тушка", "unit": "кг", "min_uah": 110, "max_uah": 116}, {"item": "Куриное филе", "unit": "кг", "min_uah": 208, "max_uah": 220}]
+make TRANSPORT_ESTIMATES := {"Киев": {"metro": 30, "municipal": 30}, "Днепр": {"bus": 23, "tram_trolleybus": 25, "metro": 10}, "Львов": {"electronic_ticket_min": 23, "electronic_ticket_max": 30}}
+make PRICE_BASIS := "Оценки взяты из предоставленного пользователем материала; актуальность не проверена."
+# class BudgetError(ValueError)
+# Invalid amount, scenario or allocation.
+craft calculate_budget(amount, scenario, overrides) {
+    if (isinstance(amount, bool) or (not isinstance(amount, int)) or (not ((0 <= amount) and (amount <= MAX_AMOUNT)))) {
+        # py-stmt: raise BudgetError(f'Сумма должна быть целым числом от 0 до {MAX_AMOUNT} грн')
+    }
+    if (not (scenario in SCENARIOS)) {
+        # py-stmt: raise BudgetError(f'Неизвестный сценарий: {scenario}')
+    }
+    make allocations := dict(SCENARIOS[scenario])
+    if overrides {
+        each _item in overrides["items"]() {
+            if (not (category in CATEGORIES)) {
+                # py-stmt: raise BudgetError(f'Неизвестная категория: {category}')
+            }
+            if (isinstance(value, bool) or (not isinstance(value, int)) or (not ((0 <= value) and (value <= MAX_AMOUNT)))) {
+                # py-stmt: raise BudgetError(f'Некорректная сумма категории {category}')
+            }
+            # py-assign: allocations[category] = value
+            vary _tmp_assign := value
+        }
+    }
+    make planned := sum(allocations["values"]())
+    make remaining := (amount - planned)
+    yield {"schema": "reaper.microbudget.v1", "currency": "UAH", "budget_uah": amount, "scenario": scenario, "scenario_label": SCENARIO_LABELS[scenario], "allocations": "[{'id': key, 'label': LABELS[key], 'amount_uah': allocations[key]} for key in CATEGORIES]", "planned_uah": planned, "remaining_uah": remaining, "over_budget_uah": max(0, (-remaining)), "utilization_percent": pick(amount, round(((planned / amount) * 100), 1), 0.0), "within_budget": (remaining >= 0), "reference_prices": list(REFERENCE_PRICES), "transport_estimates": TRANSPORT_ESTIMATES, "price_basis": PRICE_BASIS}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("reaper budget", "Планировщик микробюджета в гривнах.")
+    make _ := parser["add_argument"]("--amount", int, DEFAULT_AMOUNT, "общий лимит в грн (0..1000000)")
+    make _ := parser["add_argument"]("--scenario", tuple(SCENARIOS), "weekly")
+    make _ := parser["add_argument"]("--set", "append", [], "CATEGORY=UAH", "переопределить food, transport, household, digital, leisure или reserve")
+    make _ := parser["add_argument"]("--json", "store_true", "вывести полный план, оценки цен и тарифов в JSON")
+    make args := parser["parse_args"](argv)
+    make overrides := {}
+    # py-try
+    each raw in args["set"] {
+        # py-assign: key, separator, value = raw.partition('=')
+        vary _tmp_assign := raw["partition"]("=")
+        make key := _tmp_assign[0]
+        make separator := _tmp_assign[1]
+        make value := _tmp_assign[2]
+        if ((not separator) or (not value)) {
+            # py-stmt: raise BudgetError(f'Ожидается CATEGORY=UAH, получено {raw!r}')
+        }
+        if (key in overrides) {
+            # py-stmt: raise BudgetError(f'Категория указана повторно: {key}')
+        }
+        # py-try
+        # py-assign: overrides[key] = int(value)
+        change _tmp_assign := int(value)
+        # py-except ValueError
+        # py-stmt: raise BudgetError(f'Сумма должна быть целым числом: {raw!r}') from error
+    }
+    make result := calculate_budget(args["amount"], args["scenario"], overrides)
+    # py-except BudgetError
+    make _ := parser["error"](str(error))
+    if args["json"] {
+        emit json["dumps"](result, false, 2)
+    } else {
+        emit text(result["scenario_label"]) ++ " · лимит " ++ text(result["budget_uah"]) ++ " грн"
+        each row in result["allocations"] {
+            emit "  " ++ text(row["label"]) ++ " " ++ text(row["amount_uah"]) ++ " грн"
+        }
+        emit "Запланировано: " ++ text(result["planned_uah"]) ++ " грн"
+        if result["within_budget"] {
+            emit "Остаток: " ++ text(result["remaining_uah"]) ++ " грн"
+        } else {
+            emit "Превышение: " ++ text(result["over_budget_uah"]) ++ " грн"
+        }
+        emit "Использовано: " ++ text(result["utilization_percent"]) ++ "%"
+        emit PRICE_BASIS
+        emit "Для JSON-деталей и справочника цен: reaper budget --json"
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

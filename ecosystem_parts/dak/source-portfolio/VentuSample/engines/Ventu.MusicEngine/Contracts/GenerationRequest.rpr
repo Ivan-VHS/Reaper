@@ -1,0 +1,65 @@
+# Converted from C#: source-portfolio/VentuSample/engines/Ventu.MusicEngine/Contracts/GenerationRequest.cs
+# Target language: Reaper (.rpr)
+
+# cs: namespace Ventu.MusicEngine.Contracts;
+
+# cs: public sealed record GenerationRequest
+# cs: {
+    # cs: public string Prompt { get; init; } = "cinematic modern trap with soulful harmony";
+    # cs: public string Lyrics { get; init; } = "";
+    # cs: public string Style { get; init; } = "modern trap";
+    # cs: public string Mood { get; init; } = "cinematic";
+    # cs: public string Key { get; init; } = "D minor";
+    # cs: public int TempoBpm { get; init; } = 93;
+    # cs: public int DurationSeconds { get; init; } = 45;
+    # cs: public int SampleRate { get; init; } = 44100;
+    # cs: public int Seed { get; init; } = 2500;
+    # cs: public bool GenerateVocals { get; init; } = true;
+    # cs: public bool ExportStems { get; init; } = true;
+    # cs: public bool ExportMidi { get; init; } = true;
+    # cs: public bool ExportPcm24 { get; init; } = true;
+    # cs: public string OutputDirectory { get; init; } = "VentuSong";
+    # cs: public double MasterCeilingDbfs { get; init; } = -1.0;
+
+    craft Validate() {
+    # cs: {
+        vary errors := new List<string>()
+        # cs: if (string.IsNullOrWhiteSpace(Prompt) || Prompt.Length > 4000)
+            # cs: errors.Add("Prompt must contain 1..4000 characters.");
+        # cs: if (Style.Length > 80 || Mood.Length > 80 || Key.Length > 32)
+            # cs: errors.Add("Style, mood or key exceeds its length limit.");
+        # cs: if (TempoBpm is < 55 or > 190)
+            # cs: errors.Add("TempoBpm must be between 55 and 190.");
+        # cs: if (DurationSeconds is < 8 or > 120)
+            # cs: errors.Add("DurationSeconds must be between 8 and 120.");
+        # cs: if (SampleRate is not (44100 or 48000 or 96000))
+            # cs: errors.Add("SampleRate must be 44100, 48000 or 96000 Hz.");
+        # cs: if (Lyrics.Length > 12000)
+            # cs: errors.Add("Lyrics must not exceed 12000 characters.");
+        # cs: if (!double.IsFinite(MasterCeilingDbfs) || MasterCeilingDbfs is < -12.0 or > -0.1)
+            # cs: errors.Add("MasterCeilingDbfs must be between -12 and -0.1 dBFS.");
+        # cs: if (string.IsNullOrWhiteSpace(OutputDirectory) || OutputDirectory.Length > 1024)
+            # cs: errors.Add("OutputDirectory is required and must not exceed 1024 characters.");
+        yield errors
+    }
+}
+
+# cs: public sealed record GenerationResult
+# cs: {
+    # cs: public required string EngineVersion { get; init; }
+    # cs: public required string Backend { get; init; }
+    # cs: public required string NeuralModelStatus { get; init; }
+    # cs: public required string OutputDirectory { get; init; }
+    # cs: public required string MasterWave { get; init; }
+    # cs: public required string MidiFile { get; init; }
+    # cs: public required IReadOnlyList<string> StemFiles { get; init; }
+    # cs: public required string ManifestFile { get; init; }
+    # cs: public required int TempoBpm { get; init; }
+    # cs: public required int Bars { get; init; }
+    # cs: public required double DurationSeconds { get; init; }
+    # cs: public required int SampleRate { get; init; }
+    # cs: public required int Seed { get; init; }
+    # cs: public required IReadOnlyList<string> Sections { get; init; }
+    # cs: public required IReadOnlyList<string> Warnings { get; init; }
+}
+}

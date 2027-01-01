@@ -1,0 +1,32 @@
+import "../studio/brand.rpr" as brand
+
+# Native RGUI palette values. Colors are transferred as #RRGGBB strings;
+# the native provider maps them to Reaper GUI Builder uint32 theme fields.
+export craft native_theme() {
+    yield [
+        "dind.native-theme.v1",
+        ["canvas", "#08090B"],
+        ["surface", "#111417"],
+        ["elevated", "#171B1F"],
+        ["text", "#F5F6F4"],
+        ["muted", "#A4ACB0"],
+        ["accent", "#F4D34E"],
+        ["border", "#343A40"],
+        ["button-text", "#101113"],
+        ["danger", "#E17D75"],
+        ["success", "#85C99A"],
+        ["warning", "#E6B968"]
+    ]
+}
+
+export craft native_theme_valid(theme) {
+    when kind(theme) != "list" or size(theme) != 12 { yield false }
+    when theme[0] != "dind.native-theme.v1" { yield false }
+    each index in range(1, size(theme)) {
+        make item := theme[index]
+        when kind(item) != "list" or size(item) != 2 { yield false }
+        when kind(item[0]) != "text" or kind(item[1]) != "text" { yield false }
+        when size(item[1]) != 7 or not starts_with(item[1], "#") { yield false }
+    }
+    yield brand.brand_contract_valid()
+}

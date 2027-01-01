@@ -1,0 +1,23 @@
+import "clip.rpr" as clip
+
+export craft can_insert_clip(track_clips, candidate) {
+    when kind(track_clips) != "list" or not clip.clip_valid(candidate) { yield false }
+    each existing in track_clips {
+        when not clip.clip_valid(existing) { yield false }
+        when existing[0] == candidate[0] { yield false }
+        when existing[1] == candidate[1] and clip.clips_overlap(existing, candidate) { yield false }
+    }
+    yield true
+}
+
+export craft split_frame_valid(frame, candidate) {
+    when not clip.clip_valid(candidate) { yield false }
+    yield frame > candidate[5] and frame < clip.clip_end_frame(candidate)
+}
+
+export craft split_clip(candidate, frame, left_id, right_id) {
+    when not split_frame_valid(frame, candidate) { yield ["error", "DIND-TL-0001", "Split frame must be inside the clip.", []] }
+    make left := [left_id, candidate[1], candidate[2], candidate[3], candidate[3] + frame - candidate[5], candidate[5], candidate[6]]
+    make right := [right_id, candidate[1], candidate[2], candidate[3] + frame - candidate[5], candidate[4], frame, candidate[6]]
+    yield ["ok", [left, right]]
+}

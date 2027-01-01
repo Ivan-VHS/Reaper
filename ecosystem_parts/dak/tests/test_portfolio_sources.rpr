@@ -1,0 +1,67 @@
+# Converted from Python: tests/test_portfolio_sources.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.sync_portfolio_sources import validate_manifest
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class PortfolioSourceManifestTests(unittest.TestCase)
+# @classmethod
+craft PortfolioSourceManifestTests__setUpClass(cls) {
+    # py-assign: cls.manifest = json.loads((ROOT / 'federation' / 'full-portfolio-import.v1.json').read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](((ROOT / "federation") / "full-portfolio-import.v1.json")["read_text"]("utf-8"))
+}
+
+craft PortfolioSourceManifestTests__test_eight_external_sources_are_registered(self) {
+    make _ := self["assertEqual"](validate_manifest(self["manifest"]), [])
+    make _ := self["assertEqual"]("{item['id'] for item in self.manifest['sources']}", ["pytyliki", "reaper", "oplague", "ventusample", "kaskad", "sam", "potreby", "dind"])
+}
+
+craft PortfolioSourceManifestTests__test_sha256_sources_use_full_clones(self) {
+    make by_id := "{item['id']: item for item in self.manifest['sources']}"
+    each source_id in ["sam", "potreby", "dind"] {
+        make _ := self["assertEqual"](by_id[source_id]["git_object_format"], "sha256")
+        make _ := self["assertEqual"](by_id[source_id]["checkout"]["strategy"], "full-git-clone")
+        make _ := self["assertEqual"](len(by_id[source_id]["pinned_commit"]), 64)
+    }
+}
+
+craft PortfolioSourceManifestTests__test_sha1_sources_use_canonical_submodules(self) {
+    make by_id := "{item['id']: item for item in self.manifest['sources']}"
+    each source_id in ["pytyliki", "reaper", "oplague", "ventusample", "kaskad"] {
+        make _ := self["assertEqual"](by_id[source_id]["git_object_format"], "sha1")
+        make _ := self["assertEqual"](by_id[source_id]["checkout"]["strategy"], "git-submodule")
+        make _ := self["assertEqual"](len(by_id[source_id]["pinned_commit"]), 40)
+    }
+}
+
+craft PortfolioSourceManifestTests__test_no_source_is_auto_built_or_executed(self) {
+    each source in self["manifest"]["sources"] {
+        make _ := self["assertFalse"](source["auto_build"], source["id"])
+        make _ := self["assertFalse"](source["auto_execute"], source["id"])
+    }
+}
+
+craft PortfolioSourceManifestTests__test_kungen_is_explicitly_excluded(self) {
+    make _ := self["assertEqual"](self["manifest"]["excluded"][0]["repository"], "Ivan-VHS/Kungen")
+    make _ := self["assertTrue"](self["manifest"]["policy"]["exclude_kungen"])
+}
+
+craft PortfolioSourceManifestTests__test_dind_license_remains_review_required(self) {
+    make dind := next("(item for item in self.manifest['sources'] if item['id'] == 'dind')")
+    make _ := self["assertIsNone"](dind["license"]["spdx"])
+    make _ := self["assertIn"]("review-required", dind["license"]["status"])
+}
+
+craft PortfolioSourceManifestTests__test_wrong_object_format_pin_is_rejected(self) {
+    make altered := json["loads"](json["dumps"](self["manifest"]))
+    # py-assign: altered['sources'][0]['pinned_commit'] = '0' * 64
+    vary _tmp_assign := ("0" * 64)
+    make _ := self["assertTrue"](any("('pinned commit' in error for error in validate_manifest(altered))"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

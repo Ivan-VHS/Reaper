@@ -1,0 +1,73 @@
+# Bounded IPC metadata and mailbox admission contracts for DAK.
+# This source validates policy; C code owns memory, capabilities and queue effects.
+
+craft valid_ipc_message(message) {
+    when size(message) != 5 { yield false }
+    when message[0] == "" or message[1] == "" { yield false }
+    when message[2] < 0 or message[2] > 65536 { yield false }
+    when message[3] < 0 or message[3] > 7 { yield false }
+    when message[4] < 0 or message[4] > 15 { yield false }
+    yield true
+}
+
+craft mailbox_admits(queue_depth, queue_capacity, payload_bytes, payload_limit, total_bytes, total_limit) {
+    yield queue_depth >= 0 and queue_capacity > 0 and queue_depth < queue_capacity and payload_bytes >= 0 and payload_bytes <= payload_limit and total_bytes >= 0 and total_bytes + payload_bytes <= total_limit
+}
+
+# Endpoint identities and generations are taken from kernel-owned task state.
+# The capability ledger remains the authority for READ/SUBMIT admission.
+craft valid_system_endpoint(endpoint) {
+    when size(endpoint) != 7 { yield false }
+    when endpoint[0] <= 0 or endpoint[1] <= 0 { yield false }
+    when endpoint[2] <= 0 or endpoint[3] <= 0 { yield false }
+    when endpoint[4] <= 0 or endpoint[5] <= 0 { yield false }
+    when endpoint[2] == endpoint[4] and endpoint[3] == endpoint[5] { yield false }
+    when endpoint[6] < 40 or endpoint[6] > 65576 { yield false }
+    yield true
+}
+
+craft bridge_message_admits(message, message_kind, queue_depth, queue_capacity, capability_admitted) {
+    when not valid_ipc_message(message) { yield "reject-message" }
+    when message_kind != "request" and message_kind != "response" and message_kind != "event" { yield "reject-kind" }
+    when not capability_admitted { yield "deny-capability" }
+    when queue_depth < 0 or queue_capacity <= 0 or queue_depth >= queue_capacity { yield "backpressure" }
+    yield "admit"
+}
+
+craft response_correlation(pending_request_id, response_request_id, expires_at, now) {
+    when pending_request_id <= 0 or response_request_id <= 0 { yield "reject-identity" }
+    when pending_request_id != response_request_id { yield "reject-unmatched" }
+    when now >= expires_at { yield "reject-timeout" }
+    yield "complete"
+}
+
+make valid_message := ["desktop", "compositor", 4096, 3, 0]
+make oversized_message := ["desktop", "compositor", 65537, 3, 0]
+make invalid_priority := ["audio", "mixer", 128, 8, 0]
+
+assert(valid_ipc_message(valid_message), "valid IPC metadata must pass")
+assert(not valid_ipc_message(oversized_message), "oversized IPC payload must fail")
+assert(not valid_ipc_message(invalid_priority), "priority outside the scheduler range must fail")
+assert(mailbox_admits(3, 8, 4096, 65536, 8192, 32768), "mailbox with remaining capacity must admit")
+assert(not mailbox_admits(8, 8, 128, 65536, 0, 32768), "full mailbox must reject")
+assert(not mailbox_admits(1, 8, 70000, 65536, 0, 32768), "payload over the message limit must reject")
+assert(not mailbox_admits(1, 8, 1024, 65536, 32000, 32768), "aggregate memory limit must reject")
+
+make endpoint_valid := [77, 2, 11, 3, 22, 8, 65576]
+make endpoint_same_peer := [77, 2, 11, 3, 11, 3, 65576]
+make endpoint_oversized := [77, 2, 11, 3, 22, 8, 65577]
+assert(valid_system_endpoint(endpoint_valid), "kernel endpoint with distinct generated principals is valid")
+assert(not valid_system_endpoint(endpoint_same_peer), "endpoint cannot connect a principal to itself")
+assert(not valid_system_endpoint(endpoint_oversized), "endpoint frame capacity is bounded")
+
+assert(bridge_message_admits(valid_message, "request", 3, 8, true) == "admit", "authorized request may enter a non-full queue")
+assert(bridge_message_admits(valid_message, "event", 3, 8, true) == "admit", "authorized event may enter a non-full queue")
+assert(bridge_message_admits(valid_message, "response", 3, 8, true) == "admit", "authorized response may enter a non-full queue")
+assert(bridge_message_admits(valid_message, "request", 3, 8, false) == "deny-capability", "missing endpoint capability is denied")
+assert(bridge_message_admits(valid_message, "unknown", 3, 8, true) == "reject-kind", "unknown message kinds are denied")
+assert(bridge_message_admits(valid_message, "request", 8, 8, true) == "backpressure", "full queues apply backpressure")
+assert(response_correlation(42, 42, 100, 99) == "complete", "matching response before deadline completes request")
+assert(response_correlation(42, 43, 100, 99) == "reject-unmatched", "response ID mismatch is rejected")
+assert(response_correlation(42, 42, 100, 100) == "reject-timeout", "response deadline is exclusive")
+
+emit "DAK_REAPER_IPC_CONTRACT:PASS"

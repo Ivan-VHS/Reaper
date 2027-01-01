@@ -1,0 +1,70 @@
+# Converted from Swift: source-portfolio/Pytyliki/adapters/swift/Tests/PTFRPlatformTests/RASReportTests.swift
+# Target language: Reaper (.rpr)
+
+# swift: import Foundation
+# swift: import XCTest
+# swift: @testable import PTFRPlatform
+
+# swift: final class RASReportTests: XCTestCase {
+    craft testAcceptsReadOnlyLinuxEDACDelta() {
+        vary json := """
+        # swift: {
+          # swift: "schema":"pytyliki.ras-provider-report.v1",
+          # swift: "provider":"Linux EDAC sysfs counters",
+          # swift: "status":"ok",
+          # swift: "read_only":true,
+          # swift: "hardware_writes":false,
+          # swift: "worker_attribution":"not_inferred",
+          # swift: "events":[{
+            # swift: "recordId":1,"timestampNs":500,"clockDomain":"process-monotonic",
+            # swift: "source":"linux-edac","eventId":1,"level":0,"severity":"corrected",
+            # swift: "countDelta":4,"controllerId":0,"flags":2,"attribution":"system-wide"
+          # swift: }],
+          # swift: "droppedRecords":0,
+          # swift: "mayHaveMore":false
+        }
+        # swift: """
+        vary report := try RASReportValidator.decode(Data(json.utf8))
+        vary summary := try RASReportValidator.summarize(report)
+        # swift: XCTAssertEqual(summary.eventCount, 1)
+        # swift: XCTAssertEqual(summary.corrected, 4)
+        # swift: XCTAssertEqual(summary.uncorrected, 0)
+    }
+
+    craft testBaselineCountersAreNotCountedAsFreshFaults() {
+        vary json := """
+        # swift: {
+          # swift: "schema":"pytyliki.ras-provider-report.v1",
+          # swift: "provider":"Linux EDAC",
+          # swift: "status":"ok","read_only":true,
+          # swift: "events":[{
+            # swift: "recordId":2,"timestampNs":500,"clockDomain":"process-monotonic",
+            # swift: "source":"linux-edac","eventId":1,"level":0,"severity":"corrected",
+            # swift: "countDelta":12,"controllerId":0,"flags":6,"attribution":"system-wide"
+          # swift: }]
+        }
+        # swift: """
+        vary report := try RASReportValidator.decode(Data(json.utf8))
+        vary summary := try RASReportValidator.summarize(report)
+        # swift: XCTAssertEqual(summary.corrected, 0)
+        # swift: XCTAssertEqual(summary.baselineRecords, 1)
+    }
+
+    craft testRejectsInventedWorkerAttribution() {
+        vary json := """
+        # swift: {
+          # swift: "schema":"pytyliki.ras-provider-report.v1",
+          # swift: "provider":"Windows WHEA",
+          # swift: "status":"ok","read_only":true,
+          # swift: "events":[{
+            # swift: "recordId":3,"timestampNs":500,"clockDomain":"unix-realtime",
+            # swift: "source":"windows-whea","eventId":17,"level":2,"severity":"unknown",
+            # swift: "countDelta":1,"controllerId":0,"flags":2,"attribution":"worker-7"
+          # swift: }]
+        }
+        # swift: """
+        # swift: XCTAssertThrowsError(try RASReportValidator.decode(Data(json.utf8))) { error in
+            # swift: XCTAssertEqual(error as? RASReportError, .malformedEvent(3))
+        }
+    }
+}

@@ -1,0 +1,99 @@
+# Converted from Python: tests/test_dry_run.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import unittest
+# py-import: from tools.dry_run import build_dry_run_plan, check_plan_freshness, DryRunError
+# class DryRunTests(unittest.TestCase)
+craft DryRunTests__setUp(self) {
+    # py-assign: self.device = {'instance_id': 'PCI\\VEN_1234&DEV_5678', 'name': 'Network Adapter', 'hardware_ids': ['PCI\\VEN_1234&DEV_5678'], 'compatible_ids': ['PCI\\VEN_1234']}
+    vary _tmp_assign := {"instance_id": "PCI\\VEN_1234&DEV_5678", "name": "Network Adapter", "hardware_ids": ["PCI\\VEN_1234&DEV_5678"], "compatible_ids": ["PCI\\VEN_1234"]}
+    # py-assign: self.package = {'package_id': 'vendor.net', 'version': '2.0', 'sha256': 'a' * 64, 'device_ids': ['PCI\\VEN_1234&DEV_5678', 'PCI\\VEN_1234']}
+    change _tmp_assign := {"package_id": "vendor.net", "version": "2.0", "sha256": ("a" * 64), "device_ids": ["PCI\\VEN_1234&DEV_5678", "PCI\\VEN_1234"]}
+    # py-assign: self.match = {'matched': True, 'match_type': 'hardware-id', 'matched_device_id': 'PCI\\VEN_1234&DEV_5678', 'matched_inf_id': 'PCI\\VEN_1234&DEV_5678'}
+    change _tmp_assign := {"matched": true, "match_type": "hardware-id", "matched_device_id": "PCI\\VEN_1234&DEV_5678", "matched_inf_id": "PCI\\VEN_1234&DEV_5678"}
+}
+
+craft DryRunTests__test_trusted_exact_match_produces_non_applying_plan(self) {
+    make plan := build_dry_run_plan(self["device"], self["package"], self["match"], "passed", "trusted", 8, ("b" * 64))
+    make _ := self["assertEqual"](plan["status"], "ready-for-review")
+    make _ := self["assertFalse"](plan["will_modify_system"])
+    make _ := self["assertFalse"](plan["execution_supported"])
+    make _ := self["assertEqual"](len(plan["plan_sha256"]), 64)
+    make _ := self["assertTrue"](all("(action['mutates_system'] is False for action in plan['actions'])"))
+}
+
+craft DryRunTests__test_read_only_plan_keeps_inf_digest_optional(self) {
+    make plan := build_dry_run_plan(self["device"], self["package"], self["match"], "passed", "trusted")
+    make _ := self["assertFalse"](plan["execution_supported"])
+    make _ := self["assertIsNone"](plan["preconditions"]["inf_sha256"])
+    make fresh := check_plan_freshness(plan, ("a" * 64), self["device"]["instance_id"])
+    make _ := self["assertTrue"](fresh["fresh"])
+    # py-with: self.assertRaisesRegex(DryRunError, 'inf_sha256')
+    make _ := build_dry_run_plan(self["device"], self["package"], self["match"], "passed", "trusted", "bad")
+}
+
+craft DryRunTests__test_unknown_or_unsigned_signature_is_blocked_by_default(self) {
+    make unknown := build_dry_run_plan(self["device"], self["package"], self["match"], "passed")
+    make unsigned := build_dry_run_plan(self["device"], self["package"], self["match"], "passed", "unsigned")
+    make _ := self["assertEqual"](unknown["status"], "blocked")
+    make _ := self["assertEqual"](unsigned["status"], "blocked")
+}
+
+craft DryRunTests__test_compatible_only_match_requires_review(self) {
+    make match_py := {"matched": true, "match_type": "compatible-id", "matched_device_id": "PCI\\VEN_1234", "matched_inf_id": "PCI\\VEN_1234"}
+    make plan := build_dry_run_plan(self["device"], self["package"], match_py, "passed", "trusted")
+    make _ := self["assertEqual"](plan["status"], "ready-for-review")
+    make _ := self["assertTrue"](any("('Compatible ID' in warning for warning in plan['warnings'])"))
+}
+
+craft DryRunTests__test_failed_audit_invalid_signature_and_mismatched_evidence_block(self) {
+    make failed := build_dry_run_plan(self["device"], self["package"], self["match"], "failed", "trusted")
+    make invalid := build_dry_run_plan(self["device"], self["package"], self["match"], "passed", "invalid")
+    make _ := self["assertEqual"](failed["status"], "blocked")
+    make _ := self["assertEqual"](invalid["status"], "blocked")
+    make bad_match := {"matched_device_id": "PCI\\OTHER"}
+    # py-with: self.assertRaisesRegex(DryRunError, 'does not belong')
+    make _ := build_dry_run_plan(self["device"], self["package"], bad_match, "passed", "trusted")
+    make undeclared := {"matched_inf_id": "PCI\\OTHER"}
+    # py-with: self.assertRaisesRegex(DryRunError, 'not declared')
+    make _ := build_dry_run_plan(self["device"], self["package"], undeclared, "passed", "trusted")
+}
+
+craft DryRunTests__test_plan_freshness_detects_changed_digest_device_revision_and_tampering(self) {
+    make plan := build_dry_run_plan(self["device"], self["package"], self["match"], "passed", "trusted", 7)
+    make fresh := check_plan_freshness(plan, ("a" * 64), self["device"]["instance_id"], 7)
+    make stale := check_plan_freshness(plan, ("b" * 64), "PCI\\OTHER", 8)
+    make _ := self["assertTrue"](fresh["fresh"])
+    make _ := self["assertFalse"](stale["fresh"])
+    make _ := self["assertEqual"](len(stale["reasons"]), 3)
+    make tampered := dict(plan)
+    # py-assign: tampered['target'] = {**plan['target'], 'package_version': '9.9'}
+    vary _tmp_assign := {"package_version": "9.9"}
+    make check := check_plan_freshness(tampered, ("a" * 64), self["device"]["instance_id"], 7)
+    make _ := self["assertFalse"](check["fresh"])
+    make _ := self["assertIn"]("content digest", check["reasons"][0])
+}
+
+craft DryRunTests__test_freshness_rejects_blocked_or_modified_to_apply_plans(self) {
+    make blocked := build_dry_run_plan(self["device"], self["package"], self["match"], "passed", "unknown", 7)
+    vary result := check_plan_freshness(blocked, ("a" * 64), self["device"]["instance_id"], 7)
+    make _ := self["assertFalse"](result["fresh"])
+    make _ := self["assertTrue"](any("('blocked' in reason for reason in result['reasons'])"))
+    make safe := build_dry_run_plan(self["device"], self["package"], self["match"], "passed", "trusted", 7)
+    make unsafe := dict(safe)
+    # py-assign: unsafe['will_modify_system'] = True
+    vary _tmp_assign := true
+    make unsigned := "{key: value for key, value in unsafe.items() if key != 'plan_sha256'}"
+    # py-assign: unsafe['plan_sha256'] = hashlib.sha256(json.dumps(unsigned, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False).encode('utf-8')).hexdigest()
+    change _tmp_assign := hashlib["sha256"](json["dumps"](unsigned, false, true, [",", ":"], false)["encode"]("utf-8"))["hexdigest"]()
+    change result := check_plan_freshness(unsafe, ("a" * 64), self["device"]["instance_id"], 7)
+    make _ := self["assertFalse"](result["fresh"])
+    make _ := self["assertTrue"](any("('preflight contract' in reason for reason in result['reasons'])"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}
